@@ -87,22 +87,23 @@ const OUTSIDE: readonly (readonly [name: string, source: string])[] = [
 ]
 
 describe('Markdown round trip through the editor', () => {
-	it.each(PRESERVED)('keeps the rendering of %s', (_name, source, rewritten) => {
-		const saved = roundTrip(source)
-		expect(renderMarkdown(saved)).toBe(renderMarkdown(source))
-		expect(saved).toBe(rewritten)
+	it('keeps the rendering of every supported construct', () => {
+		for (const [, source, rewritten] of PRESERVED) {
+			const saved = roundTrip(source)
+			expect(renderMarkdown(saved)).toBe(renderMarkdown(source))
+			expect(saved).toBe(rewritten)
+		}
 	})
 
 	it('is stable once rewritten', () => {
 		for (const [, , rewritten] of PRESERVED) expect(roundTrip(rewritten)).toBe(rewritten)
 	})
 
-	it.each(OUTSIDE)(
-		'changes the rendering of %s, which sends the post to source mode',
-		(_name, source) => {
+	it('changes the rendering of what it cannot hold, which sends the post to source mode', () => {
+		for (const [, source] of OUTSIDE) {
 			expect(renderMarkdown(roundTrip(source))).not.toBe(renderMarkdown(source))
-		},
-	)
+		}
+	})
 
 	it('saves nothing for an empty editor', () => {
 		expect(roundTrip('')).toBe('')

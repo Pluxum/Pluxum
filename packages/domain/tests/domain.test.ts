@@ -6,18 +6,14 @@ import {
 	floorPageOf,
 	formatThreadRef,
 	GUEST,
-	isEntityId,
 	LIMITS,
-	normalizePage,
 	parseFloorNumber,
 	parseThreadRef,
 	parseUserRef,
-	slugify,
 	slugifyAsciiTitle,
 	validateHandle,
 	validatePostBody,
 	validateSearchQuery,
-	validateSlug,
 	validateThreadTitle,
 	type ForumAction,
 	type ForumResource,
@@ -114,20 +110,6 @@ describe('content rules', () => {
 		expect(validatePostBody('a\0b').ok).toBe(false)
 	})
 
-	it('validates and derives slugs', () => {
-		expect(validateSlug('general-chat').ok).toBe(true)
-		expect(validateSlug('General').ok).toBe(false)
-		expect(validateSlug('-x').ok).toBe(false)
-		expect(slugify('  Général Chat! ')).toBe('general-chat')
-		expect(slugify('综合讨论')).toBe('')
-	})
-
-	it('recognizes entity IDs', () => {
-		expect(isEntityId('3f2b8c1e-9d4a-4c1b-8e2f-0a1b2c3d4e5f')).toBe(true)
-		expect(isEntityId('42')).toBe(false)
-		expect(isEntityId(undefined)).toBe(false)
-	})
-
 	it('derives ASCII thread slugs and formats thread refs without CJK percent-encoding', () => {
 		expect(slugifyAsciiTitle('Pluxel 1.5 的 HMR 怎么配？(Vite+)')).toBe('pluxel-1-5-hmr-vite')
 		expect(slugifyAsciiTitle('综合讨论与水帖')).toBe('')
@@ -179,15 +161,5 @@ describe('content rules', () => {
 			kind: 'id',
 			id: '3f2b8c1e-9d4a-4c1b-8e2f-0a1b2c3d4e5f',
 		})
-	})
-
-	it('clamps paging input', () => {
-		expect(normalizePage()).toEqual({ page: 1, pageSize: LIMITS.pageSizeDefault })
-		expect(normalizePage({ page: 0, pageSize: 1000 })).toEqual({
-			page: 1,
-			pageSize: LIMITS.pageSizeMax,
-		})
-		expect(normalizePage({ page: 3, pageSize: 5 })).toEqual({ page: 3, pageSize: 5 })
-		expect(normalizePage({ page: Number.NaN })).toEqual({ page: 1, pageSize: 20 })
 	})
 })

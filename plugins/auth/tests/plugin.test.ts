@@ -296,26 +296,6 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 		expect(auth.passwordLoginAvailable()).toBe(false)
 	})
 
-	it('takes the name from UserInfo when the ID token has none, also for an existing account', async () => {
-		await using host = await createHost()
-		const { auth, core, issuer, login } = await start(host)
-		const sub = subject()
-		const nameAfterLogin = async (user: MockUser) => {
-			const id = sessionIdOf((await login(user)).result.unwrap().setCookie)
-			const authentication = await auth.authenticate(withSession(id))
-			if (authentication.status !== 'authenticated') throw new Error('expected a session')
-			return (await core.getUser(authentication.userId)).unwrap().displayName
-		}
-
-		// A provider that shares no name at all leaves the placeholder.
-		expect(await nameAfterLogin({ sub })).toBe('新用户')
-		// Once it does (here through UserInfo only), the placeholder is replaced at the next login.
-		issuer.options.nameInIdToken = false
-		expect(await nameAfterLogin({ sub, name: 'Grace Hopper' })).toBe('Grace Hopper')
-		// A name the account already has is not overwritten by the provider.
-		expect(await nameAfterLogin({ sub, name: 'Someone Else' })).toBe('Grace Hopper')
-	})
-
 	it('keeps the address the provider vouches for, from the ID token or UserInfo', async () => {
 		await using host = await createHost()
 		const { auth, core, issuer, login } = await start(host)

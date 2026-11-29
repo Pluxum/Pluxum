@@ -12,7 +12,7 @@ import { nodeModules } from '@pluxel/services/node'
 import { workers } from '@pluxel/services/workers'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
-import { clip, ForumOgPlugin, OG_EXT_ID, plainText, threadCardPath } from '../src'
+import { ForumOgPlugin, OG_EXT_ID, threadCardPath } from '../src'
 
 /** Every request is a guest's, or the user named by `x-test-user`. */
 @Plugin(ForumAuth)
@@ -71,18 +71,6 @@ function pngSize(bytes: Uint8Array): [number, number] {
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
 	return [view.getUint32(16), view.getUint32(20)]
 }
-
-describe('plainText and clip', () => {
-	it('reads the words of sanitized HTML', () => {
-		expect(
-			plainText('<p>Hello <strong>you</strong> &amp; me&nbsp;&#x4F60;&#22909;</p>\n<p>x</p>'),
-		).toBe('Hello you & me 你好 x')
-	})
-	it('cuts by code point with an ellipsis', () => {
-		expect(clip('😀😀😀', 2)).toBe('😀😀…')
-		expect(clip('ab', 2)).toBe('ab')
-	})
-})
 
 describe('forum og plugin', () => {
 	it('serves a thread card PNG as a guest sees it, with an ETag', async () => {

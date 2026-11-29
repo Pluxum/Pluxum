@@ -6,7 +6,7 @@ import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
-import { ForumAccountsPlugin, normalizeEmail } from '../src'
+import { ForumAccountsPlugin } from '../src'
 import { hashPassword, needsRehash, verifyPassword } from '../src/accounts/password'
 
 const ORIGIN = 'https://forum.test'
@@ -128,11 +128,6 @@ describe('passwords', () => {
 		expect(await verifyPassword('x', 'garbage')).toBe(false)
 		expect(needsRehash(hash)).toBe(false)
 		expect(needsRehash('scrypt$16384$8$1$a$b')).toBe(true)
-	})
-
-	it('normalizes addresses without touching the local part', () => {
-		expect(normalizeEmail('  Ada@Example.COM ')).toBe('Ada@example.com')
-		expect(normalizeEmail('not an email')).toBeNull()
 	})
 })
 

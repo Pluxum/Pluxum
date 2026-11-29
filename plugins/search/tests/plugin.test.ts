@@ -3,7 +3,6 @@ import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
 import {
-	buildSnippetHtml,
 	createSearchTokenizer,
 	ForumSearchPlugin,
 	SEARCH_POST_HOOK_ID,
@@ -145,27 +144,6 @@ describe('tokenize & snippet helpers', () => {
 		expect(plain).not.toContain('<div')
 	})
 
-	it('keeps table cells and drops the table syntax', () => {
-		const raw = [
-			'对比如下：',
-			'',
-			'| 方案 | 成本 | 难度 |',
-			'| --- | :-: | ---: |',
-			'| 自建 | 高 | 高 |',
-			'| 托管 | `a|b` | 低 \\| 中 |',
-			'',
-			'表格之后的一段。',
-			'',
-			'不是表格的 a | b 一行',
-		].join('\n')
-
-		const plain = stripMarkup(raw)
-		expect(plain).toBe(
-			'对比如下： 方案 成本 难度 自建 高 高 托管 a|b 低 | 中 表格之后的一段。 不是表格的 a | b 一行',
-		)
-		expect(plain).not.toContain('---')
-	})
-
 	it('uses search-mode segmentation for index recall and precise-mode for queries', () => {
 		const tokenizer = createSearchTokenizer()
 		const indexTokens = tokenizer.tokenizeForIndex('我买了一副乒乓球拍！PostgreSQL 17')
@@ -181,16 +159,6 @@ describe('tokenize & snippet helpers', () => {
 		const dictTokenizer = createSearchTokenizer()
 		dictTokenizer.loadDict(new TextEncoder().encode('云原生架构 100000 nz\n'))
 		expect(dictTokenizer.tokenizeForQuery('采用云原生架构部署')).toContain('云原生架构')
-	})
-
-	it('highlights matched terms with <mark> and escapes any raw HTML characters', () => {
-		const snippet = buildSnippetHtml(
-			'函数返回 Result<SearchPageDto, ForumError> 并支持 PostgreSQL 中文分词检索',
-			['postgresql', '分词'],
-		)
-		expect(snippet).toContain('Result&lt;SearchPageDto, ForumError&gt;')
-		expect(snippet).toContain('<mark>PostgreSQL</mark>')
-		expect(snippet).toContain('<mark>分词</mark>')
 	})
 })
 

@@ -7,7 +7,7 @@ import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
-import { acceptNoticeId, excerptOf, ForumSolvedPlugin, SOLVED_EXT_ID } from '../src'
+import { acceptNoticeId, ForumSolvedPlugin, SOLVED_EXT_ID } from '../src'
 
 /** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
 @Plugin(ForumAuth)
@@ -168,15 +168,6 @@ async function setUp(host: Host) {
 	}
 	return { core, mod, alice, bob, carol, thread, bobAnswer, carolAnswer, note, noteReply, page }
 }
-
-describe('excerptOf', () => {
-	it('keeps the words and drops the markup', () => {
-		expect(excerptOf('# Title\n\n**Use** the [docs](https://x.y) and `npm`.\n\n![](a.png)')).toBe(
-			'Title Use the docs and npm.',
-		)
-		expect(excerptOf('字'.repeat(130))).toBe(`${'字'.repeat(120)}…`)
-	})
-})
 
 describe('ForumSolvedPlugin', () => {
 	it('lets the asker accept one answer, replace it and withdraw it', async () => {

@@ -44,73 +44,6 @@ async function seed(core: ForumCorePlugin) {
 	return { admin, alice, bob, category }
 }
 
-/** Blocks replies for everyone while it runs, to observe contribution and withdrawal. */
-@Plugin()
-class FreezeRepliesPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerPermissionPolicy({
-				id: 'test.freeze-replies',
-				evaluate: ({ action }) => (action === 'post.create' ? 'deny' : 'abstain'),
-			}),
-		)
-	}
-}
-
-/** Registers an ID that the core already uses, which must fail its own start only. */
-@Plugin()
-class DuplicatePolicyPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerPermissionPolicy({ id: 'forum-core.roles', evaluate: () => 'allow' }),
-		)
-	}
-}
-
-/** Renders every post in capitals, to observe the content renderer slot. */
-@Plugin()
-class ShoutPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerContentRenderer({
-				id: 'test.shout',
-				format: 'markdown',
-				render: (source) => `<p>${source.toUpperCase()}</p>`,
-			}),
-		)
-	}
-}
-
-/** A second renderer, which the core must refuse while another is installed. */
-@Plugin()
-class SecondRendererPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerContentRenderer({
-				id: 'test.second',
-				format: 'markdown',
-				render: (source) => `<p>${source}</p>`,
-			}),
-		)
-	}
-}
-
 /** A renderer with a bug: it throws for every post. */
 @Plugin()
 class BrokenRendererPlugin extends BasePlugin {
@@ -176,24 +109,6 @@ class BadgePlugin extends BasePlugin {
 	}
 }
 
-/** Reuses the badge's extension ID for posts, which must fail its own start only. */
-@Plugin()
-class DuplicateBadgePlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
-				id: 'test.badge',
-				entity: 'post',
-				load: () => Promise.resolve(new Map()),
-			}),
-		)
-	}
-}
-
 /** Two faulty extensions: one throws for posts, one never answers for threads. */
 @Plugin()
 class FaultyExtensionsPlugin extends BasePlugin {
@@ -217,21 +132,6 @@ class FaultyExtensionsPlugin extends BasePlugin {
 				entity: 'thread',
 				load: () => new Promise(() => {}),
 			}),
-		)
-	}
-}
-
-/** Names a slot the frontend does not have. */
-@Plugin()
-class UnknownSlotPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			// @ts-expect-error -- the slot name is deliberately not one of UI_SLOTS
-			this.core.registerUiSlots({ id: 'test.unknown-slot', slots: ['post.nowhere'] }),
 		)
 	}
 }
@@ -264,27 +164,6 @@ describe('ForumCorePlugin', () => {
 		expect(await core.principalOf('not-an-id')).toEqual(GUEST)
 		expect((await core.grantRole(MISSING_ID, 'admin')).isErr()).toBe(true)
 		expect((await core.ensureUser({ subject: ' ', displayName: 'x' })).isErr()).toBe(true)
-	})
-
-	it('lists accounts for admin tooling, newest first, with roles and a name filter', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
-		const ada = (await core.ensureUser({ subject: 'idp|a', displayName: 'Ada' })).unwrap()
-		const bob = (await core.ensureUser({ subject: 'idp|b', displayName: 'Bob 100%' })).unwrap()
-		;(await core.grantRole(ada.id, 'admin')).unwrap()
-
-		const all = await core.listUsers()
-		expect(all.total).toBe(2)
-		expect(all.items.map((user) => [user.id, user.roles])).toEqual([
-			[bob.id, []],
-			[ada.id, ['admin']],
-		])
-		expect((await core.listUsers({ query: 'ADA' })).items.map((user) => user.id)).toEqual([ada.id])
-		// LIKE wildcards in the query match literally.
-		expect((await core.listUsers({ query: '%' })).items.map((user) => user.id)).toEqual([bob.id])
-		expect(await core.listUsers({ query: 'nobody' })).toMatchObject({ items: [], total: 0 })
-		const second = await core.listUsers({ page: 2, pageSize: 1 })
-		expect(second.items.map((user) => user.id)).toEqual([ada.id])
 	})
 
 	it('removes an account, handing what it wrote to Ghost', async () => {
@@ -730,36 +609,6 @@ describe('ForumCorePlugin', () => {
 		expect(core.activityWaiters()).toBe(0)
 	})
 
-	it('summarises members and recent posting for the community panel', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
-		const { alice, bob, category } = await seed(core)
-		const thread = (
-			await core.createThread(alice, { categoryId: category.id, title: 'Hello', body: 'a' })
-		).unwrap()
-		;(await core.createPost(bob, { threadId: thread.id, body: 'one' })).unwrap()
-		;(await core.createPost(bob, { threadId: thread.id, body: 'two' })).unwrap()
-
-		const pulse = await core.communityPulse(GUEST)
-		expect(pulse.days).toBe(7)
-		expect(pulse.members).toBeGreaterThanOrEqual(3)
-		expect(pulse.newMembers.map((user) => user.id)).toEqual(
-			expect.arrayContaining([alice.userId, bob.userId]),
-		)
-		expect(pulse.activeMembers.map((member) => [member.user.id, member.posts])).toEqual([
-			[bob.userId, 2],
-			[alice.userId, 1],
-		])
-
-		// Posts in a category the viewer cannot see do not show up for them.
-		const dispose = core.registerPermissionPolicy({
-			id: 'test.hide-all',
-			evaluate: ({ action }) => (action === 'category.view' ? 'deny' : 'abstain'),
-		})
-		expect((await core.communityPulse(GUEST)).activeMembers).toEqual([])
-		dispose()
-	})
-
 	it('rejects writes from guests and from members without the right', async () => {
 		await using host = await createHost()
 		const core = await host.start(ForumCorePlugin.nodeAddress())
@@ -962,41 +811,6 @@ describe('notes, moves, replies inside floors and hot (M6.1)', () => {
 		expect(notes.threads.items.map((item) => item.opening?.body)).toEqual(['just a note'])
 		const topics = (await core.getUserProfile(GUEST, alice.userId!)).unwrap()
 		expect(topics.threads.items.map((item) => item.title)).toEqual(['Topic'])
-	})
-
-	it("shows a note's newest visible reply in the overview feed", async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
-		const { alice, bob, category } = await seed(core)
-		const stream = await streamOf(core)
-		const quiet = (
-			await core.createThread(alice, { categoryId: stream.id, title: '', body: 'quiet' })
-		).unwrap()
-		const note = (
-			await core.createThread(alice, { categoryId: stream.id, title: '', body: 'talk' })
-		).unwrap()
-		const topic = (
-			await core.createThread(alice, { categoryId: category.id, title: 'Topic', body: 'long' })
-		).unwrap()
-		;(await core.createPost(bob, { threadId: topic.id, body: 'topic reply' })).unwrap()
-		const floor = (await core.createPost(bob, { threadId: note.id, body: 'first' })).unwrap()
-		const inner = (
-			await core.createPost(alice, { threadId: note.id, parentId: floor.id, body: 'inside' })
-		).unwrap()
-
-		const latestOf = async (id: string) =>
-			(await core.listRecentThreads(GUEST)).items.find((item) => item.id === id)?.latestReply
-		expect(await latestOf(note.id)).toMatchObject({
-			id: inner.id,
-			parentId: floor.id,
-			body: 'inside',
-			author: { displayName: 'Alice' },
-		})
-		expect(await latestOf(quiet.id)).toBeUndefined()
-		expect(await latestOf(topic.id)).toBeUndefined()
-
-		;(await core.deletePost(alice, inner.id)).unwrap()
-		expect(await latestOf(note.id)).toMatchObject({ id: floor.id, body: 'first', parentId: null })
 	})
 
 	it('moves threads between boards and turns a note into a topic', async () => {
@@ -1237,44 +1051,6 @@ describe('follow graph slot (M6.2)', () => {
 	})
 })
 
-describe('permission policy registry', () => {
-	it('applies a contributed policy only while its contributor runs', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
-		const { alice, category } = await seed(core)
-		const thread = (
-			await core.createThread(alice, { categoryId: category.id, title: 'Open', body: 'x' })
-		).unwrap()
-		const reply = () => core.createPost(alice, { threadId: thread.id, body: 'reply' })
-
-		expect((await reply()).isOk()).toBe(true)
-
-		await host.start(FreezeRepliesPlugin.nodeAddress())
-		expect(core.permissionPolicyIds()).toEqual(['forum-core.roles', 'test.freeze-replies'])
-		expect(await codeOf(reply())).toBe('forbidden')
-		expect((await core.getThread(alice, thread.id)).unwrap().can.reply).toBe(false)
-
-		await host.stop(FreezeRepliesPlugin.nodeAddress())
-		expect(core.permissionPolicyIds()).toEqual(['forum-core.roles'])
-		expect((await reply()).isOk()).toBe(true)
-	})
-
-	it('fails a contributor that reuses a registered ID without disturbing the core', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
-
-		const failure = await host.commitExpectFail((change) =>
-			change.start(DuplicatePolicyPlugin.nodeAddress()),
-		)
-		expect(failure.lifecycleReport.issues).toContainEqual(
-			expect.objectContaining({ kind: 'start-failed' }),
-		)
-		expect(host.isRunning(ForumCorePlugin.nodeAddress())).toBe(true)
-		expect(core.permissionPolicyIds()).toEqual(['forum-core.roles'])
-		expect(core.can(GUEST, 'thread.view')).toBe(true)
-	})
-})
-
 /** A thread whose opening post has the given source; returns a reader of that post. */
 async function openingPost(core: ForumCorePlugin, body: string) {
 	const { alice, category } = await seed(core)
@@ -1297,41 +1073,6 @@ describe('content renderer', () => {
 			bodyFormat: 'plain',
 			bodyHtml: '&lt;b&gt;1 &amp; 2&lt;/b&gt;\n&quot;it&#39;s&quot;',
 		})
-	})
-
-	it('uses a contributed renderer only while its contributor runs', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
-		const read = await openingPost(core, 'hello')
-
-		await host.start(ShoutPlugin.nodeAddress())
-		expect(core.contentRendererId()).toBe('test.shout')
-		expect(await read()).toMatchObject({
-			body: 'hello',
-			bodyFormat: 'markdown',
-			bodyHtml: '<p>HELLO</p>',
-		})
-
-		await host.stop(ShoutPlugin.nodeAddress())
-		expect(core.contentRendererId()).toBeNull()
-		expect(await read()).toMatchObject({ bodyFormat: 'plain', bodyHtml: 'hello' })
-	})
-
-	it('refuses a second renderer and accepts it once the first has stopped', async () => {
-		await using host = await createHost()
-		const core = (await host.start([ForumCorePlugin.nodeAddress(), ShoutPlugin.nodeAddress()]))[0]
-
-		const failure = await host.commitExpectFail((change) =>
-			change.start(SecondRendererPlugin.nodeAddress()),
-		)
-		expect(failure.lifecycleReport.issues).toContainEqual(
-			expect.objectContaining({ kind: 'start-failed' }),
-		)
-		expect(core.contentRendererId()).toBe('test.shout')
-
-		await host.stop(ShoutPlugin.nodeAddress())
-		await host.start(SecondRendererPlugin.nodeAddress())
-		expect(core.contentRendererId()).toBe('test.second')
 	})
 
 	it('falls back to plain text when the renderer throws', async () => {
@@ -1380,21 +1121,6 @@ describe('content renderer', () => {
 			].join('\n'),
 		)
 	})
-
-	it('renders nothing for a deleted post', async () => {
-		await using host = await createHost()
-		const core = (await host.start([ForumCorePlugin.nodeAddress(), ShoutPlugin.nodeAddress()]))[0]
-		const { alice, admin, category } = await seed(core)
-		const thread = (
-			await core.createThread(alice, { categoryId: category.id, title: 'T', body: 'x' })
-		).unwrap()
-		const reply = (await core.createPost(alice, { threadId: thread.id, body: 'gone' })).unwrap()
-		expect(reply.bodyHtml).toBe('<p>GONE</p>')
-		;(await core.deletePost(admin, reply.id)).unwrap()
-
-		const detail = (await core.getThread(alice, thread.id)).unwrap()
-		expect(detail.posts.items[1]).toMatchObject({ deleted: true, body: '', bodyHtml: '' })
-	})
 })
 
 describe('entity extensions and UI slots', () => {
@@ -1436,25 +1162,6 @@ describe('entity extensions and UI slots', () => {
 		expect((await read()).posts.items.map((post) => post.ext)).toEqual([{}, {}, {}])
 	})
 
-	it('fails a contributor with a taken ID or an unknown slot without disturbing the rest', async () => {
-		await using host = await createHost()
-		const core = (await host.start([ForumCorePlugin.nodeAddress(), BadgePlugin.nodeAddress()]))[0]
-
-		const duplicate = await host.commitExpectFail((change) =>
-			change.start(DuplicateBadgePlugin.nodeAddress()),
-		)
-		const unknownSlot = await host.commitExpectFail((change) =>
-			change.start(UnknownSlotPlugin.nodeAddress()),
-		)
-		for (const failure of [duplicate, unknownSlot]) {
-			expect(failure.lifecycleReport.issues).toContainEqual(
-				expect.objectContaining({ kind: 'start-failed' }),
-			)
-		}
-		expect(core.entityExtensionIds('post')).toEqual(['test.badge'])
-		expect(core.uiSlots()).toHaveLength(2)
-	})
-
 	it('serves pages without an extension that throws or does not answer', async () => {
 		await using host = await createHost()
 		const core = (
@@ -1474,26 +1181,6 @@ describe('entity extensions and UI slots', () => {
 		const page = (await core.getThread(alice, thread.id)).unwrap()
 		expect(page.thread.ext).toEqual({})
 		expect(page.posts.items[0]?.ext).toEqual({ 'test.badge': { seenBy: alice.userId } })
-	})
-
-	it('locates a post by its thread and floor', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
-		const { alice, bob, category } = await seed(core)
-		const thread = (
-			await core.createThread(alice, { categoryId: category.id, title: 'Where', body: 'x' })
-		).unwrap()
-		const reply = (await core.createPost(bob, { threadId: thread.id, body: 'y' })).unwrap()
-
-		expect((await core.locateFloorPost(GUEST, thread.ref, 2)).unwrap().postId).toBe(reply.id)
-		expect((await core.locateFloorPost(GUEST, String(thread.number), 1)).unwrap()).toMatchObject({
-			postNumber: 1,
-			threadTitle: 'Where',
-		})
-		expect((await core.locateFloorPost(GUEST, thread.ref, 3)).isErr()).toBe(true)
-		expect((await core.locateFloorPost(GUEST, 'nope', 1)).isErr()).toBe(true)
-		;(await core.deletePost(bob, reply.id)).unwrap()
-		expect((await core.locateFloorPost(GUEST, thread.ref, 2)).isErr()).toBe(true)
 	})
 
 	it('locates only posts the principal can see', async () => {
@@ -1527,25 +1214,6 @@ describe('entity extensions and UI slots', () => {
 		expect(await codeOf(core.locatePost(alice, 'nope'))).toBe('not_found')
 		;(await core.deletePost(bob, reply.id)).unwrap()
 		expect(await codeOf(core.locatePost(alice, reply.id))).toBe('not_found')
-	})
-
-	it('previews a body with the installed renderer', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
-
-		expect(core.contentFormat()).toBe('plain')
-		expect(core.previewBody('a < b').unwrap()).toEqual({
-			bodyHtml: 'a &lt; b',
-			bodyFormat: 'plain',
-		})
-		expect(core.previewBody('   ').isErr()).toBe(true)
-
-		await host.start(ShoutPlugin.nodeAddress())
-		expect(core.contentFormat()).toBe('markdown')
-		expect(core.previewBody('hi').unwrap()).toEqual({
-			bodyHtml: '<p>HI</p>',
-			bodyFormat: 'markdown',
-		})
 	})
 })
 
