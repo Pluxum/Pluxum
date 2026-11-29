@@ -57,7 +57,6 @@
 		"@pluxel/host": "catalog:pluxel",
 		"@pluxel/services": "catalog:pluxel",
 		"@pluxel/workbench": "catalog:pluxel",
-		"@pluxum/api": "workspace:^",
 		"@pluxum/core": "workspace:^"
 	},
 	"peerDependenciesMeta": {
@@ -70,7 +69,6 @@
 		"nodeArtifacts": true,
 		"workbenchArtifacts": true,
 		"pluginPackages": {
-			"@pluxum/api": "required",
 			"@pluxum/core": "required"
 		},
 		"control": "./dist/control/manifest.json"
