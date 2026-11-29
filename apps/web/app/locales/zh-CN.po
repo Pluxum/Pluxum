@@ -56,6 +56,10 @@ msgid "{actor} 给你发了私信"
 msgstr "{actor} 给你发了私信"
 
 #: app/lib/notices.ts
+msgid "{actor} 转发了你的帖子"
+msgstr "{actor} 转发了你的帖子"
+
+#: app/lib/notices.ts
 msgid "{actor} 采纳了你的回答"
 msgstr "{actor} 采纳了你的回答"
 
@@ -159,6 +163,7 @@ msgstr "{newReplies} 条新回复"
 #: app/components/forum/rows.tsx
 #: app/components/hover/hover-cards.tsx
 #: app/routes/thread.tsx
+#: app/slots/forum-quotes/quotes.tsx
 msgid "{noteAuthor} 的动态"
 msgstr "{noteAuthor} 的动态"
 
@@ -271,6 +276,7 @@ msgstr "Markdown 源码"
 msgid "PNG、JPEG、WebP 或 GIF"
 msgstr "PNG、JPEG、WebP 或 GIF"
 
+#: app/slots/forum-quotes/quotes.tsx
 #: app/slots/forum-solved/solved.tsx
 msgid "一位成员"
 msgstr "一位成员"
@@ -781,6 +787,7 @@ msgid "动态不需要标题"
 msgstr "动态不需要标题"
 
 #: app/components/forum/note-card.tsx
+#: app/slots/forum-quotes/quotes.tsx
 msgid "动态内容"
 msgstr "动态内容"
 
@@ -826,6 +833,7 @@ msgstr "发布"
 
 #: app/components/forum/note-card.tsx
 #: app/routes/thread-new.tsx
+#: app/slots/forum-quotes/quotes.tsx
 msgctxt "verb"
 msgid "发布"
 msgstr "发布"
@@ -893,6 +901,7 @@ msgstr "发送重设链接"
 #: app/routes/user.tsx
 #: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-moderation/report-button.tsx
+#: app/slots/forum-quotes/quotes.tsx
 msgid "取消"
 msgstr "取消"
 
@@ -2039,6 +2048,10 @@ msgstr "群聊名称（可选）"
 msgid "行内代码"
 msgstr "行内代码"
 
+#: app/slots/forum-quotes/quotes.tsx
+msgid "被引用"
+msgstr "被引用"
+
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "解封备注（可选）"
 msgstr "解封备注（可选）"
@@ -2068,6 +2081,10 @@ msgstr "设置新密码"
 #: app/components/shell/user-menu.tsx
 msgid "语言"
 msgstr "语言"
+
+#: app/slots/forum-quotes/quotes.tsx
+msgid "说点什么…"
+msgstr "说点什么…"
 
 #: app/lib/api-errors.ts
 #: app/routes/messages.tsx
@@ -2152,6 +2169,10 @@ msgstr "转为主题帖后，正文和回复都会保留。"
 #: app/lib/api-errors.ts
 msgid "转为主题帖需要一个标题"
 msgstr "转为主题帖需要一个标题"
+
+#: app/slots/forum-quotes/quotes.tsx
+msgid "转发"
+msgstr "转发"
 
 #: app/routes/search.tsx
 msgid "输入关键词开始搜索"

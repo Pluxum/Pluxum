@@ -36,6 +36,7 @@ import { Shell } from './components/shell/shell'
 import { useTheme } from './components/shell/theme-picker'
 import { DockProvider } from './components/dock/composer-dock'
 import { HoverCards } from './components/hover/hover-cards'
+import { PostEmbedSlots } from './slots/slots'
 import { WindowSmoothScroll } from './components/stage/smooth-scroll'
 import { GlobalShortcuts } from './components/shell/shortcuts'
 import { ShortcutSheet } from './components/shell/shortcut-sheet'
@@ -175,6 +176,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
 							<ShortcutSheet />
 							<WindowSmoothScroll />
 							<HoverCards />
+							<PostEmbedSlots meta={loaderData.meta} />
 							<Shell meta={loaderData.meta}>
 								<Outlet />
 							</Shell>

@@ -328,6 +328,8 @@ export type PostLocation = Readonly<{
 	threadKind: ThreadKind
 	/** Author of the thread it belongs to. */
 	threadAuthorId: string
+	/** Title of that thread; empty for a note. */
+	threadTitle: string
 	authorId: string
 	/** Source text as written. */
 	body: string
@@ -1077,6 +1079,7 @@ export class ForumCorePlugin extends BasePlugin {
 			postNumber: found.post.number,
 			threadKind: kindOf(found.kind),
 			threadAuthorId: found.thread.authorId,
+			threadTitle: found.thread.title,
 			authorId: found.post.authorId,
 			body: found.post.body,
 			resource: this.postResource(found.post, found.thread),
@@ -1098,6 +1101,30 @@ export class ForumCorePlugin extends BasePlugin {
 			threadRef: formatThreadRef(found.thread.number, found.thread.slug),
 			resource: this.threadResource(found.thread),
 		})
+	}
+
+	/**
+	 * For extension plugins: the post at floor `floor` of a thread (1 is the opening post), checked
+	 * as `locatePost` checks it. What a link to `/t/<ref>/<floor>` names.
+	 */
+	async locateFloorPost(
+		principal: Principal,
+		threadRef: string,
+		floor: number,
+	): Promise<ForumResult<PostLocation>> {
+		if (!parseThreadRef(threadRef)) return notFound('thread')
+		if (!Number.isSafeInteger(floor) || floor < 1) return notFound('floor')
+		const postId = await this.database.read(async (db) => {
+			const found = await this.findThread(db, threadRef)
+			if (!found) return null
+			const [row] = await db
+				.select({ id: posts.id })
+				.from(posts)
+				.where(and(eq(posts.threadId, found.thread.id), eq(posts.number, floor)))
+			return row?.id ?? null
+		})
+		if (postId === null) return notFound('floor')
+		return this.locatePost(principal, postId)
 	}
 
 	/**

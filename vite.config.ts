@@ -30,6 +30,7 @@ export default defineConfig({
 					'@pluxum/messages#check-tests',
 					'@pluxum/push#check-tests',
 					'@pluxum/solved#check-tests',
+					'@pluxum/quotes#check-tests',
 					'@pluxum/notifications#check-tests',
 					'@pluxum/search#check-tests',
 					'@pluxum/moderation#check-tests',

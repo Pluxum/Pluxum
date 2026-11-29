@@ -56,6 +56,10 @@ msgid "{actor} 给你发了私信"
 msgstr "{actor} sent you a message"
 
 #: app/lib/notices.ts
+msgid "{actor} 转发了你的帖子"
+msgstr "{actor} reposted your post"
+
+#: app/lib/notices.ts
 msgid "{actor} 采纳了你的回答"
 msgstr "{actor} accepted your answer"
 
@@ -159,6 +163,7 @@ msgstr "{newReplies} new"
 #: app/components/forum/rows.tsx
 #: app/components/hover/hover-cards.tsx
 #: app/routes/thread.tsx
+#: app/slots/forum-quotes/quotes.tsx
 msgid "{noteAuthor} 的动态"
 msgstr "{noteAuthor}'s update"
 
@@ -271,6 +276,7 @@ msgstr "Markdown source"
 msgid "PNG、JPEG、WebP 或 GIF"
 msgstr "PNG, JPEG, WebP or GIF"
 
+#: app/slots/forum-quotes/quotes.tsx
 #: app/slots/forum-solved/solved.tsx
 msgid "一位成员"
 msgstr "A member"
@@ -781,6 +787,7 @@ msgid "动态不需要标题"
 msgstr "A note does not need a title"
 
 #: app/components/forum/note-card.tsx
+#: app/slots/forum-quotes/quotes.tsx
 msgid "动态内容"
 msgstr "Note"
 
@@ -826,6 +833,7 @@ msgstr "Publish"
 
 #: app/components/forum/note-card.tsx
 #: app/routes/thread-new.tsx
+#: app/slots/forum-quotes/quotes.tsx
 msgctxt "verb"
 msgid "发布"
 msgstr "Post"
@@ -893,6 +901,7 @@ msgstr "Send reset link"
 #: app/routes/user.tsx
 #: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-moderation/report-button.tsx
+#: app/slots/forum-quotes/quotes.tsx
 msgid "取消"
 msgstr "Cancel"
 
@@ -2039,6 +2048,10 @@ msgstr "Group name (optional)"
 msgid "行内代码"
 msgstr "Inline code"
 
+#: app/slots/forum-quotes/quotes.tsx
+msgid "被引用"
+msgstr "Quoted by"
+
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "解封备注（可选）"
 msgstr "Note on unbanning (optional)"
@@ -2068,6 +2081,10 @@ msgstr "Set new password"
 #: app/components/shell/user-menu.tsx
 msgid "语言"
 msgstr "Language"
+
+#: app/slots/forum-quotes/quotes.tsx
+msgid "说点什么…"
+msgstr "Say something…"
 
 #: app/lib/api-errors.ts
 #: app/routes/messages.tsx
@@ -2152,6 +2169,10 @@ msgstr "The text and replies are kept when it becomes a thread."
 #: app/lib/api-errors.ts
 msgid "转为主题帖需要一个标题"
 msgstr "Converting to a thread needs a title"
+
+#: app/slots/forum-quotes/quotes.tsx
+msgid "转发"
+msgstr "Repost"
 
 #: app/routes/search.tsx
 msgid "输入关键词开始搜索"

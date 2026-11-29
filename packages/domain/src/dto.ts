@@ -360,6 +360,8 @@ export const UI_SLOTS = [
 	'composer.toolbar',
 	'composer.editor',
 	'shell.actions',
+	/** Once per page: turns links in rendered posts into cards (a quoted thread). */
+	'post.embeds',
 	/** No component: a running extension here serves the thread page's social card image. */
 	'thread.social',
 ] as const

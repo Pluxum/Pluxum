@@ -37,6 +37,7 @@
 		"@pluxum/og": "workspace:*",
 		"@pluxum/posts": "workspace:*",
 		"@pluxum/push": "workspace:*",
+		"@pluxum/quotes": "workspace:*",
 		"@pluxum/reactions": "workspace:*",
 		"@pluxum/reads": "workspace:*",
 		"@pluxum/redis": "workspace:*",

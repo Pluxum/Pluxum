@@ -16,6 +16,7 @@ import { ForumFooterPlugin } from '@pluxum/footer'
 import { ForumNotificationsPlugin } from '@pluxum/notifications'
 import { ForumMentionsPlugin, ForumOutlinePlugin } from '@pluxum/posts'
 import { ForumPushPlugin } from '@pluxum/push'
+import { ForumQuotesPlugin } from '@pluxum/quotes'
 import { ForumReactionsPlugin } from '@pluxum/reactions'
 import { ForumReadsPlugin } from '@pluxum/reads'
 import { ForumSearchPlugin } from '@pluxum/search'
@@ -48,6 +49,7 @@ const forumPlugins = [
 	ForumMentionsPlugin,
 	ForumFollowsPlugin,
 	ForumSolvedPlugin,
+	ForumQuotesPlugin,
 	ForumDraftsPlugin,
 	ForumPushPlugin,
 	ForumMessagesPlugin,

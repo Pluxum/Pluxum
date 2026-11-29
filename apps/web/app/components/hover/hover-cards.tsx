@@ -12,7 +12,8 @@ import { excerptOf, previewTarget, type PreviewTarget } from '../../lib/preview'
 import { UserHeaderSlots } from '../../slots/slots'
 import { STREAM_LABEL } from '../../lib/stream'
 
-type Card =
+/** What a preview of a thread or profile link shows. */
+export type Card =
 	| Readonly<{
 			kind: 'thread'
 			/** Null for a note: it has no title and is named by its author. */
@@ -29,9 +30,10 @@ const CLOSE_DELAY_MS = 180
 const EXCERPT_CHARS = 150
 
 /** A preview stays this long before a new hover asks again. */
-const CARD_STALE_MS = 5 * 60_000
+export const CARD_STALE_MS = 5 * 60_000
 
-async function loadCard(target: PreviewTarget, signal: AbortSignal): Promise<Card> {
+/** The preview of a link, fetched; shared with the quote cards (`['hover-card', key]`). */
+export async function loadCard(target: PreviewTarget, signal: AbortSignal): Promise<Card> {
 	if (target.kind === 'user') {
 		const profile = await getForumJson<UserProfileDto>(
 			`/users/${encodeURIComponent(target.handle)}?pageSize=1`,
@@ -88,6 +90,8 @@ export function HoverCards() {
 			const element = event.target
 			if (!(element instanceof Element)) return null
 			const anchor = element.closest('a')
+			// A link drawn as a quote card already shows what the preview would.
+			if (anchor?.dataset.quoteCard !== undefined) return null
 			return anchor?.closest('.post-body') ? anchor : null
 		}
 		const onOver = (event: MouseEvent) => {

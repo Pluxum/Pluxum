@@ -73,6 +73,7 @@ const EN_TITLES: Record<NoticeKey, (actor: string, title: string) => string> = {
 	'notice.mention.in_note': (actor) => `${actor} mentioned you in a note`,
 	'notice.follow': (actor) => `${actor} followed you`,
 	'notice.accepted': (actor) => `${actor} accepted your answer`,
+	'notice.quoted': (actor) => `${actor} reposted your post`,
 	'notice.message': (actor) => `${actor} sent you a message`,
 }
 

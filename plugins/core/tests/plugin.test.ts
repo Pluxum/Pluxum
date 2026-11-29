@@ -1523,6 +1523,26 @@ describe('entity extensions and UI slots', () => {
 		expect(page.posts.items[0]?.ext).toEqual({ 'test.badge': { seenBy: alice.userId } })
 	})
 
+	it('locates a post by its thread and floor', async () => {
+		await using host = await createHost()
+		const core = await host.start(ForumCorePlugin.nodeAddress())
+		const { alice, bob, category } = await seed(core)
+		const thread = (
+			await core.createThread(alice, { categoryId: category.id, title: 'Where', body: 'x' })
+		).unwrap()
+		const reply = (await core.createPost(bob, { threadId: thread.id, body: 'y' })).unwrap()
+
+		expect((await core.locateFloorPost(GUEST, thread.ref, 2)).unwrap().postId).toBe(reply.id)
+		expect((await core.locateFloorPost(GUEST, String(thread.number), 1)).unwrap()).toMatchObject({
+			postNumber: 1,
+			threadTitle: 'Where',
+		})
+		expect((await core.locateFloorPost(GUEST, thread.ref, 3)).isErr()).toBe(true)
+		expect((await core.locateFloorPost(GUEST, 'nope', 1)).isErr()).toBe(true)
+		;(await core.deletePost(bob, reply.id)).unwrap()
+		expect((await core.locateFloorPost(GUEST, thread.ref, 2)).isErr()).toBe(true)
+	})
+
 	it('locates only posts the principal can see', async () => {
 		await using host = await createHost()
 		const core = await host.start(ForumCorePlugin.nodeAddress())
@@ -1539,6 +1559,7 @@ describe('entity extensions and UI slots', () => {
 			postNumber: 2,
 			threadKind: 'topic',
 			threadAuthorId: alice.userId,
+			threadTitle: 'Where',
 			authorId: bob.userId,
 			body: 'y',
 			resource: {
