@@ -357,15 +357,15 @@ export function evaluatePolicies(
 export const CORE_PERMISSION_NODES: readonly PermissionNodeDef[] = Object.freeze([
 	{
 		node: 'category.view',
-		label: '查看分类',
-		description: '看到分类及其中的主题',
+		label: '查看版块',
+		description: '看到版块及其中的主题',
 		default: 'guest',
 		contextual: true,
 	},
 	{
 		node: 'category.manage',
-		label: '管理分类',
-		description: '新建、编辑、排序和删除分类',
+		label: '管理版块',
+		description: '新建、编辑、排序和删除版块',
 		default: 'admin',
 		contextual: false,
 	},
