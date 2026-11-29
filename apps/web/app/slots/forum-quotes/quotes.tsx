@@ -8,7 +8,7 @@ import { Link, useFetcher, useNavigate, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Composer } from '../../components/composer/composer'
-import { CARD_STALE_MS, loadCard } from '../../components/hover/hover-cards'
+import { CARD_STALE_MS, loadCard, type Card } from '../../components/hover/hover-cards'
 import { Button } from '../../components/ui/button'
 import { FormError } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
@@ -62,8 +62,10 @@ function linkText(text: string): string {
 }
 
 /**
- * `post.actions`: 「转发」 in a post's menu, for members who may post notes. It opens a note box
- * holding a link to the floor (the thread, for the opening post); once posted, the new note opens.
+ * `post.actions`: 「转发」 in a post's menu, for members who may post notes. It opens a box for a
+ * comment over a card of the floor (the thread, for the opening post); the note it posts is the
+ * comment with the floor's link as a paragraph of its own, which shows as that card. Once posted,
+ * the new note opens.
  */
 export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions']) {
 	const { t } = useLingui()
@@ -96,8 +98,22 @@ export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions'])
 				? thread.title
 				: `${thread.title} #${post.number}`
 			: `${post.author.displayName} #${post.number}`
-	// The link on a line of its own, below the words, so it shows as a card.
-	const draft = `\n\n[${linkText(name)}](${path})`
+	const link = `[${linkText(name)}](${path})`
+	const target: PreviewTarget = {
+		kind: 'thread',
+		ref: thread.ref,
+		floor: post.number === 1 ? null : post.number,
+	}
+	const submit = (event: React.FormEvent<HTMLFormElement>) => {
+		event.preventDefault()
+		const form = new FormData(event.currentTarget)
+		const comment = form.get('comment')
+		const words = typeof comment === 'string' ? comment.trim() : ''
+		void fetcher.submit(
+			{ intent: 'note', body: words === '' ? link : `${words}\n\n${link}` },
+			{ method: 'post', action: '/?index' },
+		)
+	}
 
 	return (
 		<Modal isOpen={open} onOpenChange={setOpen}>
@@ -105,25 +121,28 @@ export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions'])
 				<Modal.Container size="md">
 					<Modal.Dialog>
 						<KeyboardScope>
-							<fetcher.Form method="post" action="/?index" className="flex flex-col gap-3">
+							<form onSubmit={submit} className="flex flex-col gap-3">
 								<Modal.Header>
 									<Modal.Heading className="text-ink-strong text-heading font-bold">
 										<Trans>转发</Trans>
 									</Modal.Heading>
 								</Modal.Header>
 								<Modal.Body className="flex flex-col gap-2">
-									<input type="hidden" name="intent" value="note" />
 									<FormError message={error} />
 									<Composer
+										name="comment"
 										label={t`动态内容`}
 										hideLabel
-										required
-										maxLength={meta?.limits.noteBodyMax}
-										rows={4}
+										maxLength={
+											meta === undefined || meta === null
+												? undefined
+												: meta.limits.noteBodyMax - link.length - 2
+										}
+										rows={3}
 										placeholder={t`说点什么…`}
 										autoFocus
-										defaultValue={draft}
 									/>
+									<QuotePreview target={target} />
 								</Modal.Body>
 								<Modal.Footer className="flex justify-end gap-2">
 									<Button tone="ghost" size="sm" onPress={() => setOpen(false)}>
@@ -139,7 +158,7 @@ export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions'])
 										<Trans context="verb">发布</Trans>
 									</Button>
 								</Modal.Footer>
-							</fetcher.Form>
+							</form>
 						</KeyboardScope>
 					</Modal.Dialog>
 				</Modal.Container>
@@ -271,43 +290,62 @@ export function QuoteCards() {
 	)
 }
 
-function QuoteCard({ target, text }: { target: PreviewTarget; text: HTMLElement }) {
-	const { t, i18n } = useLingui()
+/** The card of the floor being reposted, under the comment box. */
+function QuotePreview({ target }: { target: PreviewTarget }) {
+	const shown = useCard(target)
+	if (shown?.kind !== 'thread') return null
+	return <CardBody card={shown} floor={target.kind === 'thread' ? target.floor : null} />
+}
+
+function useCard(target: PreviewTarget): Card | undefined {
 	const key = target.kind === 'thread' ? `t:${target.ref}` : `u:${target.handle}`
-	const card = useQuery({
+	return useQuery({
 		queryKey: ['hover-card', key],
 		queryFn: ({ signal }) => loadCard(target, signal),
 		staleTime: CARD_STALE_MS,
 		retry: false,
-	})
-	const shown = card.data
+	}).data
+}
+
+function QuoteCard({ target, text }: { target: PreviewTarget; text: HTMLElement }) {
+	const shown = useCard(target)
 	const ready = shown?.kind === 'thread'
 	// Until it loads, or when the thread is gone or hidden, the link shows as its words.
 	useEffect(() => {
 		text.classList.toggle('sr-only', ready)
 	}, [text, ready])
-	if (!ready) return null
-	const floor = target.kind === 'thread' ? target.floor : null
-	const noteAuthor = shown.author
+	if (shown?.kind !== 'thread') return null
+	return <CardBody card={shown} floor={target.kind === 'thread' ? target.floor : null} />
+}
+
+function CardBody({
+	card,
+	floor,
+}: {
+	card: Extract<Card, Readonly<{ kind: 'thread' }>>
+	floor: number | null
+}) {
+	const { t, i18n } = useLingui()
+	const noteAuthor = card.author
 	return (
 		<span className="border-line bg-panel hover:border-ink-weak text-ink my-1 flex max-w-xl flex-col gap-1 rounded-[2px] border px-3 py-2.5 no-underline transition-colors">
 			<span className="text-ink-strong leading-snug font-bold break-words">
-				{shown.title ?? t`${noteAuthor} 的动态`}
+				{card.title ?? t`${noteAuthor} 的动态`}
 				{floor !== null && floor > 1 && (
 					<span className="text-ink-weak ml-1.5 font-normal tabular-nums">#{floor}</span>
 				)}
 			</span>
 			<span className="text-ink-weak flex flex-wrap items-center gap-x-2 text-meta">
-				<span>{shown.category ?? i18n._(STREAM_LABEL)}</span>
+				<span>{card.category ?? i18n._(STREAM_LABEL)}</span>
 				<span aria-hidden>·</span>
-				<span>{shown.author}</span>
+				<span>{card.author}</span>
 				<span className="flex items-center gap-1 tabular-nums">
 					<MessageSquare aria-hidden size={12} />
-					{shown.replies}
+					{card.replies}
 				</span>
 			</span>
-			{shown.excerpt !== '' && (
-				<span className="text-ink line-clamp-3 leading-relaxed break-words">{shown.excerpt}</span>
+			{card.excerpt !== '' && (
+				<span className="text-ink line-clamp-3 leading-relaxed break-words">{card.excerpt}</span>
 			)}
 		</span>
 	)
