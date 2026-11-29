@@ -53,6 +53,11 @@ const TEXT: Readonly<Record<NoticeKey, (i18n: I18n, params: Params) => string>> 
 		const actor = text(params, 'actor')
 		return t(i18n)`${actor} 转发了你的帖子`
 	},
+	'notice.collection': (i18n, params) => {
+		const actor = text(params, 'actor')
+		const name = text(params, 'name')
+		return t(i18n)`${actor} 的收藏夹「${name}」有新内容`
+	},
 	'notice.message': (i18n, params) => {
 		const actor = text(params, 'actor')
 		return t(i18n)`${actor} 给你发了私信`

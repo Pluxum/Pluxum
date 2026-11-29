@@ -29,6 +29,7 @@ import { data } from 'react-router'
 import type { feedQuery } from './home'
 import type { ConversationDetail, ConversationList } from './messages'
 import type { TagOrder, TagPageDto } from './tags'
+import type { CollectionPageDto } from './collections'
 import { apiErrorText } from './api-errors'
 import { localizeBody } from './notices'
 import { i18nFromRequest } from './i18n.server'
@@ -615,6 +616,12 @@ export const forumApi = {
 		})
 		if (result.ok) metaCache.clear()
 		return result
+	},
+	/** One page of a collection (Pluxum Collections); 404 while stopped, unknown or private. */
+	collection: (request: Request, id: string, page: number) => {
+		const query = new URLSearchParams({ id })
+		if (page > 1) query.set('page', String(page))
+		return call<CollectionPageDto>(request, `/ext/forum-collections/get?${query}`)
 	},
 	/** One page of a topic (Pluxum Tags); 404 while the plugin is stopped or the topic is unknown. */
 	tagThreads: (request: Request, name: string, order: TagOrder, page: number) => {

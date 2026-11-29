@@ -128,6 +128,15 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'solved.not_allowed': (i18n) => t(i18n)`只有楼主或版主可以采纳答案`,
 	'solved.note': (i18n) => t(i18n)`动态不能采纳答案`,
 	'solved.opening': (i18n) => t(i18n)`主楼不能被采纳为答案`,
+	'collections.limit': (i18n, params) => {
+		const max = count(params, 'max')
+		return t(i18n)`最多创建 ${max} 个收藏夹`
+	},
+	'collections.full': (i18n, params) => {
+		const max = count(params, 'max')
+		return t(i18n)`一个收藏夹最多收 ${max} 个帖子`
+	},
+	'collections.follow_own': (i18n) => t(i18n)`不能关注自己的收藏夹`,
 	'reactions.useful_off': (i18n) => t(i18n)`这个版块没有开启「有用」`,
 	'ban.cannot_post': (i18n) => t(i18n)`账号已被封禁，无法发帖或编辑内容`,
 	'ban.cannot_act': (i18n) => t(i18n)`账号已被封禁，无法执行此操作`,
@@ -189,6 +198,8 @@ function fieldLabel(i18n: I18n, field: string): string {
 		ban_reason: '封禁原因',
 		resolution_note: '处理备注',
 		unban_note: '解封说明',
+		collection_name: '收藏夹名称',
+		collection_description: '收藏夹简介',
 		other: '内容',
 	})}`
 }

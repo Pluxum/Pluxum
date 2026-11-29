@@ -34,6 +34,7 @@ import { ForumRedisPlugin } from '@pluxum/redis'
 import { ForumSearchPlugin } from '@pluxum/search'
 import { ForumSolvedPlugin } from '@pluxum/solved'
 import { ForumTagsPlugin } from '@pluxum/tags'
+import { ForumCollectionsPlugin } from '@pluxum/collections'
 
 import { listenAdminRelay } from './admin-relay'
 import { product } from './product'
@@ -99,6 +100,8 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumQuotesPlugin, autoStart: true },
 			// Topics: #话题# in opening posts, topic pages, hot topics.
 			{ plugin: ForumTagsPlugin, autoStart: true },
+			// Collections of threads, public or private, that others can follow.
+			{ plugin: ForumCollectionsPlugin, autoStart: true },
 			// Drafts kept on the server, so writing continues on another device.
 			{ plugin: ForumDraftsPlugin, autoStart: true },
 			// Browser push notifications; its key pair lives in its Vault.

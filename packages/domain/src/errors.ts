@@ -32,6 +32,8 @@ export const FIELD_NAMES = [
 	'ban_reason',
 	'resolution_note',
 	'unban_note',
+	'collection_name',
+	'collection_description',
 ] as const
 export type FieldName = (typeof FIELD_NAMES)[number]
 
@@ -108,6 +110,9 @@ export type ErrorSpecs = {
 	'solved.not_allowed': undefined
 	'solved.note': undefined
 	'solved.opening': undefined
+	'collections.limit': { max: number }
+	'collections.full': { max: number }
+	'collections.follow_own': undefined
 	'reactions.useful_off': undefined
 	// Moderation
 	'ban.cannot_post': undefined
@@ -170,6 +175,8 @@ const FIELD_TEXT: Readonly<Record<FieldName, string>> = {
 	ban_reason: '封禁原因',
 	resolution_note: '处理备注',
 	unban_note: '解封说明',
+	collection_name: '收藏夹名称',
+	collection_description: '收藏夹简介',
 }
 
 const BUCKET_TEXT: Readonly<Record<RateBucket, string>> = {
@@ -248,6 +255,9 @@ export const ERROR_TEXT: Texts = {
 	'solved.not_allowed': () => '只有楼主或版主可以采纳答案',
 	'solved.note': () => '动态不能采纳答案',
 	'solved.opening': () => '主楼不能被采纳为答案',
+	'collections.limit': ({ max }) => `最多创建 ${max} 个收藏夹`,
+	'collections.full': ({ max }) => `一个收藏夹最多收 ${max} 个帖子`,
+	'collections.follow_own': () => '不能关注自己的收藏夹',
 	'reactions.useful_off': () => '这个版块没有开启「有用」',
 	'ban.cannot_post': () => '账号已被封禁，无法发帖或编辑内容',
 	'ban.cannot_act': () => '账号已被封禁，无法执行此操作',

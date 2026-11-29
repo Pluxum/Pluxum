@@ -32,6 +32,7 @@ import { ReactionsFooter } from './forum-reactions/reactions'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
 import { HotTags } from './forum-tags/hot-tags'
+import { ProfileCollections, SaveAction } from './forum-collections/collections'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -106,6 +107,7 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.embeds': QuoteCards,
 	},
 	'forum-tags': { 'home.sidebar': HotTags },
+	'forum-collections': { 'post.actions': SaveAction, 'user.profile.tabs': ProfileCollections },
 	'forum-attachments': {
 		'post.footer': AttachmentsFooter,
 		'composer.toolbar': UploadButton,

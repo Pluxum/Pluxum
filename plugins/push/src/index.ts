@@ -74,6 +74,7 @@ const EN_TITLES: {
 	'notice.follow': (p) => `${p.actor} followed you`,
 	'notice.accepted': (p) => `${p.actor} accepted your answer`,
 	'notice.quoted': (p) => `${p.actor} reposted your post`,
+	'notice.collection': (p) => `${p.actor} added to “${p.name}”`,
 	'notice.message': (p) => `${p.actor} sent you a message`,
 }
 

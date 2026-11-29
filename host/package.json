@@ -26,6 +26,7 @@
 		"@pluxum/api": "workspace:*",
 		"@pluxum/attachments": "workspace:*",
 		"@pluxum/auth": "workspace:*",
+		"@pluxum/collections": "workspace:*",
 		"@pluxum/core": "workspace:*",
 		"@pluxum/drafts": "workspace:*",
 		"@pluxum/follows": "workspace:*",

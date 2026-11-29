@@ -52,6 +52,10 @@ msgid "{actor} 在动态中提到了你"
 msgstr "{actor} mentioned you in a note"
 
 #: app/lib/notices.ts
+msgid "{actor} 的收藏夹「{name}」有新内容"
+msgstr "{actor} added to “{name}”, a collection you follow"
+
+#: app/lib/notices.ts
 msgid "{actor} 给你发了私信"
 msgstr "{actor} sent you a message"
 
@@ -79,6 +83,7 @@ msgstr "{categoryCount, plural, one {# category} other {# categories}}"
 msgid "{categoryName} 主题列表"
 msgstr "{categoryName} threads"
 
+#: app/routes/collection.tsx
 #: app/routes/tag.tsx
 msgid "{count} 个帖子"
 msgstr "{count, plural, one {# post} other {# posts}}"
@@ -96,9 +101,11 @@ msgid "{entity, select, category {版块} user {用户} post {帖子} thread {�
 msgstr "{entity, select, category {Category} user {User} post {Post} thread {Thread} floor {Floor} report {Report} notification {Notification} file {File} conversation {Conversation} tag {Topic} collection {Collection} poll {Poll} other {Item}} not found"
 
 #: app/lib/api-errors.ts
-msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} other {内容}}"
-msgstr "{field, select, title {title} category_name {category name} category_description {category description} display_name {display name} search_query {search query} content {content} slug {slug} handle {username} report_reason {report reason} ban_reason {ban reason} resolution_note {resolution note} unban_note {unban note} other {content}}"
+msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} other {内容}}"
+msgstr "{field, select, title {title} category_name {category name} category_description {category description} display_name {display name} search_query {search query} content {content} slug {slug} handle {username} report_reason {report reason} ban_reason {ban reason} resolution_note {resolution note} unban_note {unban note} collection_name {collection name} collection_description {collection description} other {content}}"
 
+#: app/routes/collection.tsx
+#: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-follows/follow.tsx
 msgid "{followers} 人关注"
 msgstr "{followers, plural, one {# follower} other {# followers}}"
@@ -224,6 +231,7 @@ msgstr "{threadCount, plural, one {# thread} other {# threads}}"
 msgid "{threads} 主题"
 msgstr "{threads, plural, one {# thread} other {# threads}}"
 
+#: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-tags/editor.ts
 #: app/slots/forum-tags/hot-tags.tsx
 msgid "{threads} 帖"
@@ -284,6 +292,10 @@ msgstr "Markdown source"
 #: app/slots/forum-attachments/avatar.tsx
 msgid "PNG、JPEG、WebP 或 GIF"
 msgstr "PNG, JPEG, WebP or GIF"
+
+#: app/lib/api-errors.ts
+msgid "一个收藏夹最多收 {max} 个帖子"
+msgstr "A collection holds at most {max} posts"
 
 #: app/slots/forum-quotes/quotes.tsx
 #: app/slots/forum-solved/solved.tsx
@@ -362,6 +374,10 @@ msgstr "Unsupported notification action"
 #: app/lib/api-errors.ts
 msgid "不能关注自己"
 msgstr "You cannot follow yourself"
+
+#: app/lib/api-errors.ts
+msgid "不能关注自己的收藏夹"
+msgstr "You can’t follow your own collection"
 
 #: app/lib/api-errors.ts
 msgid "不能封禁管理员"
@@ -525,7 +541,12 @@ msgstr "You have already reported this; it is waiting to be handled"
 msgid "你没有在这个版块发布主题的权限。"
 msgstr "You do not have permission to post threads in this category."
 
+#: app/slots/forum-collections/collections.tsx
+msgid "你还没有收藏夹，在下面建一个。"
+msgstr "You have no collections yet. Make one below."
+
 #: app/components/forum/post.tsx
+#: app/routes/collection.tsx
 #: app/routes/conversation.tsx
 #: app/slots/forum-accounts/account-settings.tsx
 msgid "保存"
@@ -584,6 +605,11 @@ msgstr "All categories"
 msgid "全部通知 · {total}"
 msgstr "All notifications · {total}"
 
+#: app/routes/collection.tsx
+#: app/slots/forum-collections/collections.tsx
+msgid "公开（别人能看到和关注）"
+msgstr "Public (others can see and follow it)"
+
 #: app/routes/moderation.tsx
 msgid "共 {queueTotal} 条"
 msgstr "{queueTotal, plural, one {# item} other {# items}}"
@@ -598,6 +624,7 @@ msgctxt "home feed tab"
 msgid "关注"
 msgstr "Following"
 
+#: app/routes/collection.tsx
 #: app/slots/forum-follows/follow.tsx
 msgctxt "verb"
 msgid "关注"
@@ -638,6 +665,10 @@ msgstr "The content contains blocked words. Please edit it and try again"
 #: app/components/forum/rows.tsx
 msgid "最后回复"
 msgstr "Last reply"
+
+#: app/lib/api-errors.ts
+msgid "最多创建 {max} 个收藏夹"
+msgstr "You can have at most {max} collections"
 
 #: app/components/dock/composer-dock.tsx
 msgid "最小化"
@@ -718,6 +749,7 @@ msgid "创建群聊"
 msgstr "Create group"
 
 #: app/components/forum/post.tsx
+#: app/routes/collection.tsx
 msgid "删除"
 msgstr "Delete"
 
@@ -728,6 +760,10 @@ msgstr "Delete thread"
 #: app/components/composer/rich-editor.tsx
 msgid "删除列"
 msgstr "Delete column"
+
+#: app/routes/collection.tsx
+msgid "删除收藏夹？"
+msgstr "Delete this collection?"
 
 #: app/components/composer/rich-editor.tsx
 msgid "删除线"
@@ -772,9 +808,14 @@ msgstr "Joined"
 #: app/components/forum/post-history.tsx
 #: app/components/forum/post.tsx
 #: app/components/palette/command-palette.tsx
+#: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-notifications/bell.tsx
 msgid "加载中…"
 msgstr "Loading…"
+
+#: app/slots/forum-collections/collections.tsx
+msgid "加载失败"
+msgstr "Couldn’t load"
 
 #: app/components/forum/post-history.tsx
 #: app/components/forum/post.tsx
@@ -903,6 +944,7 @@ msgstr "Send reset link"
 #: app/components/forum/post.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/components/ui/overlay.tsx
+#: app/routes/collection.tsx
 #: app/routes/conversation.tsx
 #: app/routes/home.tsx
 #: app/routes/messages.tsx
@@ -943,6 +985,7 @@ msgstr "Unaccept answer"
 msgid "只有楼主或版主可以采纳答案"
 msgstr "Only the thread author or a moderator can accept an answer"
 
+#: app/routes/collection.tsx
 #: app/routes/home.tsx
 msgid "名称"
 msgstr "Name"
@@ -1036,6 +1079,10 @@ msgstr "Insert row below"
 msgid "在右侧插入列"
 msgstr "Insert column to the right"
 
+#: app/routes/collection.tsx
+msgid "在帖子的「⋯」菜单里选「收藏到…」。"
+msgstr "Choose “Save to…” in a post’s “⋯” menu."
+
 #: app/routes/home.tsx
 msgid "在用户主页或版块页点「关注」，就能在这里看到那里的新帖。"
 msgstr "Follow people or categories from their pages to see their new posts here."
@@ -1095,6 +1142,10 @@ msgstr "The avatar cannot be larger than {limit}"
 #: app/routes/reset-password.tsx
 msgid "如果这个邮箱注册过，重设链接已经发出。"
 msgstr "If this address has an account, a reset link is on its way."
+
+#: app/slots/forum-collections/collections.tsx
+msgid "完成"
+msgstr "Done"
 
 #: app/components/shell/user-menu.tsx
 #: app/routes/forum-stage.tsx
@@ -1196,6 +1247,7 @@ msgstr "{hidden, plural, one {Show # more reply} other {Show # more replies}}"
 msgid "已举报"
 msgstr "Reported"
 
+#: app/routes/collection.tsx
 #: app/slots/forum-follows/follow.tsx
 msgid "已关注"
 msgstr "Following"
@@ -1427,6 +1479,7 @@ msgstr "Undo"
 #: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-attachments/avatar.tsx
 #: app/slots/forum-attachments/shared.ts
+#: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-follows/follow.tsx
 #: app/slots/forum-mail/mail-settings.tsx
 #: app/slots/forum-messages/messages.tsx
@@ -1437,6 +1490,26 @@ msgstr "The action failed. Please try again later."
 #: app/components/composer/composer.tsx
 msgid "支持 Markdown"
 msgstr "Markdown supported"
+
+#: app/slots/forum-collections/collections.tsx
+msgid "收藏到…"
+msgstr "Save to…"
+
+#: app/slots/forum-collections/collections.tsx
+msgid "收藏夹"
+msgstr "Collections"
+
+#: app/routes/collection.tsx
+msgid "收藏夹 {name}"
+msgstr "Collection {name}"
+
+#: app/routes/collection.tsx
+msgid "收藏夹里的帖子不会被删除，关注它的人也不会再收到提醒。"
+msgstr "The posts in it are not deleted, and its followers stop hearing about it."
+
+#: app/routes/collection.tsx
+msgid "收藏夹里还没有你能看到的帖子"
+msgstr "No posts you can see in this collection yet"
 
 #: app/components/forum/note-card.tsx
 #: app/components/forum/post.tsx
@@ -1481,10 +1554,22 @@ msgstr "Newly posted"
 msgid "新密码"
 msgstr "New password"
 
+#: app/slots/forum-collections/collections.tsx
+msgid "新建"
+msgstr "Create"
+
 #: app/routes/forum-stage.tsx
 #: app/routes/home.tsx
 msgid "新建版块"
 msgstr "New category"
+
+#: app/slots/forum-collections/collections.tsx
+msgid "新收藏夹"
+msgstr "New collection"
+
+#: app/slots/forum-collections/collections.tsx
+msgid "新收藏夹的名称"
+msgstr "Name of the new collection"
 
 #: app/slots/forum-tags/editor.ts
 msgid "新话题"
@@ -1938,6 +2023,11 @@ msgstr "Messages ({unread} unread)"
 msgid "私信功能未启用"
 msgstr "Messages are not turned on"
 
+#: app/routes/collection.tsx
+#: app/slots/forum-collections/collections.tsx
+msgid "私密"
+msgstr "Private"
+
 #: app/routes/thread.tsx
 msgid "移到版块"
 msgstr "Move to category"
@@ -1987,6 +2077,7 @@ msgstr "Version {number}"
 msgid "第 {replyNumber} 楼的操作"
 msgstr "Actions for floor {replyNumber}"
 
+#: app/routes/collection.tsx
 #: app/routes/home.tsx
 msgid "简介"
 msgstr "Description"
@@ -2012,6 +2103,7 @@ msgid "综合讨论"
 msgstr "General discussion"
 
 #: app/components/forum/post.tsx
+#: app/routes/collection.tsx
 msgid "编辑"
 msgstr "Edit"
 
@@ -2022,6 +2114,10 @@ msgstr "Edited {editedAt}"
 #: app/components/forum/post.tsx
 msgid "编辑内容"
 msgstr "Edit content"
+
+#: app/routes/collection.tsx
+msgid "编辑收藏夹"
+msgstr "Edit collection"
 
 #: app/components/forum/post-history.tsx
 msgid "编辑记录"
@@ -2037,6 +2133,7 @@ msgstr "The report has no target"
 
 #: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-attachments/shared.ts
+#: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-follows/follow.tsx
 #: app/slots/forum-mail/mail-settings.tsx
 msgid "网络错误，请稍后再试。"
@@ -2129,6 +2226,7 @@ msgstr "Please enter the {name}"
 msgid "请求内容无法解析"
 msgstr "The request body could not be parsed"
 
+#: app/routes/collection.tsx
 #: app/routes/ext-action.ts
 msgid "请求内容无法解析。"
 msgstr "The request could not be parsed."
@@ -2223,6 +2321,7 @@ msgid "返回主页"
 msgstr "Back to profile"
 
 #: app/routes/category.tsx
+#: app/routes/collection.tsx
 #: app/routes/tag.tsx
 msgid "返回列表"
 msgstr "Back to list"
@@ -2270,6 +2369,7 @@ msgid "还没有讨论"
 msgstr "No discussions yet"
 
 #: app/routes/category.tsx
+#: app/routes/collection.tsx
 #: app/routes/tag.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx

@@ -74,6 +74,7 @@ const EN_TITLES: Record<NoticeKey, (actor: string, title: string) => string> = {
 	'notice.follow': (actor) => `${actor} followed you`,
 	'notice.accepted': (actor) => `${actor} accepted your answer`,
 	'notice.quoted': (actor) => `${actor} reposted your post`,
+	'notice.collection': (actor) => `${actor} added to a collection you follow`,
 	'notice.message': (actor) => `${actor} sent you a message`,
 }
 

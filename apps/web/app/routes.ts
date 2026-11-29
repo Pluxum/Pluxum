@@ -18,6 +18,10 @@ export default [
 		route('tags/:name', 'routes/tag.tsx', [
 			route('t/:id', 'routes/thread.tsx', { id: 'routes/tag-thread' }),
 		]),
+		// A collection (Pluxum Collections); 404 while the plugin is stopped.
+		route('collections/:collectionId', 'routes/collection.tsx', [
+			route('t/:id', 'routes/thread.tsx', { id: 'routes/collection-thread' }),
+		]),
 		route('u/:userId', 'routes/user.tsx', [
 			route('t/:id', 'routes/thread.tsx', { id: 'routes/user-thread' }),
 		]),

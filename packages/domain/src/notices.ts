@@ -17,6 +17,7 @@ export type NoticeSpecs = {
 	'notice.follow': { actor: string }
 	'notice.accepted': { actor: string }
 	'notice.quoted': { actor: string }
+	'notice.collection': { actor: string; name: string }
 	'notice.message': { actor: string }
 }
 export type NoticeKey = keyof NoticeSpecs
@@ -35,6 +36,7 @@ export const NOTICE_TEXT: Texts = {
 	'notice.follow': ({ actor }) => `${actor} 关注了你`,
 	'notice.accepted': ({ actor }) => `${actor} 采纳了你的回答`,
 	'notice.quoted': ({ actor }) => `${actor} 转发了你的帖子`,
+	'notice.collection': ({ actor, name }) => `${actor} 的收藏夹「${name}」有新内容`,
 	'notice.message': ({ actor }) => `${actor} 给你发了私信`,
 }
 
