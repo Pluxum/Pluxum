@@ -34,6 +34,7 @@ import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quote
 import { HotTags } from './forum-tags/hot-tags'
 import { ProfileCollections, SaveAction } from './forum-collections/collections'
 import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
+import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -116,6 +117,7 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.actions': AddPollAction,
 		'thread.badges': PollBadge,
 	},
+	'forum-revive': { 'thread.badges': RevivedBadge, 'post.before': RevivalDivider },
 	'forum-attachments': {
 		'post.footer': AttachmentsFooter,
 		'composer.toolbar': UploadButton,

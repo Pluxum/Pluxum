@@ -537,6 +537,10 @@ msgstr "仅看主题"
 msgid "代码块"
 msgstr "代码块"
 
+#: app/slots/forum-revive/revive.tsx
+msgid "以下是 {days} 天后的回复"
+msgstr "以下是 {days} 天后的回复"
+
 #: app/routes/messages.tsx
 msgid "会话"
 msgstr "会话"
@@ -1891,6 +1895,10 @@ msgstr "此浏览器不支持推送"
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "永久封禁"
 msgstr "永久封禁"
+
+#: app/slots/forum-revive/revive.tsx
+msgid "沉睡 {days} 天后被顶起"
+msgstr "沉睡 {days} 天后被顶起"
 
 #: app/components/palette/command-palette.tsx
 msgid "没有匹配的内容"

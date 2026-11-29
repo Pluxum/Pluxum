@@ -43,6 +43,7 @@
 		"@pluxum/reactions": "workspace:*",
 		"@pluxum/reads": "workspace:*",
 		"@pluxum/redis": "workspace:*",
+		"@pluxum/revive": "workspace:*",
 		"@pluxum/search": "workspace:*",
 		"@pluxum/solved": "workspace:*",
 		"@pluxum/tags": "workspace:*",

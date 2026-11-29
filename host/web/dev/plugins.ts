@@ -24,6 +24,7 @@ import { ForumSolvedPlugin } from '@pluxum/solved'
 import { ForumTagsPlugin } from '@pluxum/tags'
 import { ForumCollectionsPlugin } from '@pluxum/collections'
 import { ForumPollsPlugin } from '@pluxum/polls'
+import { ForumRevivePlugin } from '@pluxum/revive'
 
 // Forum plugins that run in every dev session by default.
 const forumPlugins = [
@@ -56,6 +57,7 @@ const forumPlugins = [
 	ForumTagsPlugin,
 	ForumCollectionsPlugin,
 	ForumPollsPlugin,
+	ForumRevivePlugin,
 	ForumDraftsPlugin,
 	ForumPushPlugin,
 	ForumMessagesPlugin,
