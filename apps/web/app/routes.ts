@@ -14,6 +14,10 @@ export default [
 		route('search', 'routes/search.tsx', [
 			route('t/:id', 'routes/thread.tsx', { id: 'routes/search-thread' }),
 		]),
+		// A topic (Pluxum Tags); 404 while the plugin is stopped.
+		route('tags/:name', 'routes/tag.tsx', [
+			route('t/:id', 'routes/thread.tsx', { id: 'routes/tag-thread' }),
+		]),
 		route('u/:userId', 'routes/user.tsx', [
 			route('t/:id', 'routes/thread.tsx', { id: 'routes/user-thread' }),
 		]),

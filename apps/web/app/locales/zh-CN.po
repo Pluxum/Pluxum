@@ -79,6 +79,10 @@ msgstr "{categoryCount} 版块"
 msgid "{categoryName} 主题列表"
 msgstr "{categoryName} 主题列表"
 
+#: app/routes/tag.tsx
+msgid "{count} 个帖子"
+msgstr "{count} 个帖子"
+
 #: app/lib/format.ts
 msgid "{days, plural, other {#天前}}"
 msgstr "{days, plural, other {#天前}}"
@@ -88,8 +92,8 @@ msgid "{days, plural, other {#天后}}"
 msgstr "{days, plural, other {#天后}}"
 
 #: app/lib/api-errors.ts
-msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} other {内容}}不存在"
-msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} other {内容}}不存在"
+msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} other {内容}}不存在"
+msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} other {内容}}不存在"
 
 #: app/lib/api-errors.ts
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} other {内容}}"
@@ -219,6 +223,11 @@ msgstr "{threadCount} 主题"
 #: app/components/hover/hover-cards.tsx
 msgid "{threads} 主题"
 msgstr "{threads} 主题"
+
+#: app/slots/forum-tags/editor.ts
+#: app/slots/forum-tags/hot-tags.tsx
+msgid "{threads} 帖"
+msgstr "{threads} 帖"
 
 #: app/routes/home.tsx
 msgid "{total} 帖"
@@ -643,6 +652,7 @@ msgid "最新活跃讨论"
 msgstr "最新活跃讨论"
 
 #: app/lib/home.ts
+#: app/lib/tags.ts
 msgid "最近回复"
 msgstr "最近回复"
 
@@ -1329,6 +1339,7 @@ msgid "按版块筛选"
 msgstr "按版块筛选"
 
 #: app/routes/home.tsx
+#: app/routes/tag.tsx
 msgid "排序"
 msgstr "排序"
 
@@ -1461,6 +1472,7 @@ msgid "新加入"
 msgstr "新加入"
 
 #: app/lib/home.ts
+#: app/lib/tags.ts
 msgid "新发布"
 msgstr "新发布"
 
@@ -1473,6 +1485,10 @@ msgstr "新密码"
 #: app/routes/home.tsx
 msgid "新建版块"
 msgstr "新建版块"
+
+#: app/slots/forum-tags/editor.ts
+msgid "新话题"
+msgstr "新话题"
 
 #: app/slots/forum-accounts/account-settings.tsx
 msgid "新邮箱"
@@ -1751,6 +1767,10 @@ msgstr "点赞"
 #: app/lib/home.ts
 msgid "热门"
 msgstr "热门"
+
+#: app/slots/forum-tags/hot-tags.tsx
+msgid "热门话题"
+msgstr "热门话题"
 
 #: app/lib/roles.ts
 msgid "版主"
@@ -2077,6 +2097,14 @@ msgstr "论坛服务暂时不可用"
 msgid "设置新密码"
 msgstr "设置新密码"
 
+#: app/slots/forum-tags/editor.ts
+msgid "话题"
+msgstr "话题"
+
+#: app/routes/tag.tsx
+msgid "话题 {name}"
+msgstr "话题 {name}"
+
 #: app/components/shell/locale-switcher.tsx
 #: app/components/shell/user-menu.tsx
 msgid "语言"
@@ -2195,6 +2223,7 @@ msgid "返回主页"
 msgstr "返回主页"
 
 #: app/routes/category.tsx
+#: app/routes/tag.tsx
 msgid "返回列表"
 msgstr "返回列表"
 
@@ -2241,6 +2270,7 @@ msgid "还没有讨论"
 msgstr "还没有讨论"
 
 #: app/routes/category.tsx
+#: app/routes/tag.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "这一页没有内容"
@@ -2253,6 +2283,10 @@ msgstr "这个版块没有开启「有用」"
 #: app/routes/category.tsx
 msgid "这个版块还没有主题"
 msgstr "这个版块还没有主题"
+
+#: app/routes/tag.tsx
+msgid "这个话题下还没有你能看到的帖子"
+msgstr "这个话题下还没有你能看到的帖子"
 
 #: app/lib/api-errors.ts
 msgid "这个邮箱已经注册过了"

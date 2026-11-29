@@ -71,6 +71,11 @@ const PRESERVED: readonly (readonly [name: string, source: string, rewritten: st
 		'前文\n\n| 左 | 中 | 右 |\n|:--|:-:|--:|\n| **粗** | `a\\|b` | [链](/t/1) |\n| 1<br>2 |  | x |\n\n后文',
 		'前文\n\n\n| 左      | 中      | 右         |\n| :------ | :------: | ---------: |\n| **粗**  | `a\\|b` | [链](/t/1) |\n| 1<br>2 |        | x         |\n\n\n后文',
 	],
+	[
+		'topics, as links and bare',
+		'[#天气#](/tags/%E5%A4%A9%E6%B0%94) 和 #闲聊#',
+		'[#天气#](/tags/%E5%A4%A9%E6%B0%94) 和 #闲聊#',
+	],
 	// Shown as typed text by the renderer, before and after.
 	['images from elsewhere', '![图](https://example.com/a.png)', '![图](https://example.com/a.png)'],
 ]

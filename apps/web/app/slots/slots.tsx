@@ -31,6 +31,7 @@ import { MarkThreadRead } from './forum-reads/mark-read'
 import { ReactionsFooter } from './forum-reactions/reactions'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
+import { HotTags } from './forum-tags/hot-tags'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -73,6 +74,8 @@ export type SlotProps = {
 	'shell.actions': { meta: MetaDto | null }
 	/** Once per page: an extension that turns links in posts into cards (it needs no props). */
 	'post.embeds': { meta: MetaDto | null }
+	/** Beside the home feed on wide screens, under the community panel (hot topics). */
+	'home.sidebar': object
 }
 
 export type MountedSlot = Extract<UiSlot, keyof SlotProps>
@@ -102,6 +105,7 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'thread.sidebar': QuotedBySidebar,
 		'post.embeds': QuoteCards,
 	},
+	'forum-tags': { 'home.sidebar': HotTags },
 	'forum-attachments': {
 		'post.footer': AttachmentsFooter,
 		'composer.toolbar': UploadButton,
@@ -137,6 +141,7 @@ export type ComposerEditorExtension = Readonly<{ extensions: (i18n: I18n) => Ext
 
 const EDITOR_EXTENSIONS: Readonly<Record<string, () => Promise<ComposerEditorExtension>>> = {
 	'forum-mentions': () => import('./forum-mentions/editor').then((module) => module.mentionsEditor),
+	'forum-tags': () => import('./forum-tags/editor').then((module) => module.tagsEditor),
 }
 
 /** The editor extensions running plugins ask for, as a key and a loader for their Tiptap parts. */
@@ -311,4 +316,9 @@ export function ThreadViewSlots({ thread, atEnd }: { thread: ThreadDto; atEnd: b
 /** What running extensions do to the links inside posts (quote cards); mounted once per page. */
 export function PostEmbedSlots({ meta }: { meta: MetaDto | null }) {
 	return useFilled('post.embeds').map(([extId, Component]) => <Component key={extId} meta={meta} />)
+}
+
+/** What running extensions put beside the home feed (hot topics). */
+export function HomeSidebarSlots() {
+	return useFilled('home.sidebar').map(([extId, Component]) => <Component key={extId} />)
 }

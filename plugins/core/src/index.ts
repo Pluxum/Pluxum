@@ -266,6 +266,8 @@ const CACHED_PAGES = 3
 const REPLY_PREVIEW = 3
 /** At most this many replies of the floor a link points into are shown along with it. */
 const REPLY_EXPAND_MAX = 100
+/** `getThreadSummaries` answers at most this many threads per call. */
+export const THREAD_SUMMARIES_MAX = 100
 
 export type CreateCategoryInput = Readonly<{
 	name: string
@@ -1898,6 +1900,65 @@ export class ForumCorePlugin extends BasePlugin {
 			pageSize,
 			total: read.total,
 		}
+	}
+
+	/**
+	 * For extension plugins that keep lists of threads of their own (a topic, a collection): those
+	 * threads as the overview lists them (category, note openings, latest reply, `ext`), in the
+	 * order given. Threads the principal may not see, deleted ones and unknown IDs are left out, and
+	 * repeated IDs count once; only the first `THREAD_SUMMARIES_MAX` IDs are read. Never cached: the
+	 * list is the caller's.
+	 */
+	async getThreadSummaries(
+		principal: Principal,
+		threadIds: readonly string[],
+	): Promise<RecentThreadDto[]> {
+		const ids = [...new Set(threadIds.filter(isEntityId))].slice(0, THREAD_SUMMARIES_MAX)
+		if (ids.length === 0) return []
+		const visibleCategories = await this.visibleCategories(principal)
+		if (visibleCategories.length === 0) return []
+		const categoriesById = new Map<string, CategorySummaryDto>(
+			visibleCategories.map(({ id, slug, name }) => [id, { id, slug, name }]),
+		)
+		const read = await this.database.read(async (db) => {
+			const rows = await db
+				.select({ thread: threads, author, kind: categories.kind })
+				.from(threads)
+				.innerJoin(users, eq(users.id, threads.authorId))
+				.innerJoin(categories, eq(categories.id, threads.categoryId))
+				.where(
+					and(
+						inArray(threads.id, ids),
+						inArray(threads.categoryId, [...categoriesById.keys()]),
+						isNull(threads.deletedAt),
+					),
+				)
+			const position = new Map(ids.map((id, index) => [id, index]))
+			const list = rows
+				.map((row) => toThreadDto(row.thread, row.author, row.kind))
+				.toSorted((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0))
+			return {
+				threads: list,
+				openings: await this.noteOpenings(db, list),
+				latestReplies: await this.latestRepliesOf(
+					db,
+					list.filter((thread) => thread.kind === 'note' && thread.replyCount > 0),
+				),
+			}
+		})
+		const extendedThreads = await this.withLatestReplies(
+			principal,
+			await this.withOpenings(
+				principal,
+				await this.extended('thread', principal, read.threads),
+				read.openings,
+			),
+			read.latestReplies,
+		)
+		return extendedThreads.flatMap((thread) => {
+			const category = categoriesById.get(thread.categoryId)
+			return category ? [{ ...thread, category }] : []
+		})
 	}
 
 	/**

@@ -13,6 +13,9 @@ export const ENTITY_NAMES = [
 	'notification',
 	'file',
 	'conversation',
+	'tag',
+	'collection',
+	'poll',
 ] as const
 export type EntityName = (typeof ENTITY_NAMES)[number]
 
@@ -149,6 +152,9 @@ const ENTITY_TEXT: Readonly<Record<EntityName, string>> = {
 	notification: '通知',
 	file: '文件',
 	conversation: '会话',
+	tag: '话题',
+	collection: '收藏夹',
+	poll: '投票',
 }
 
 const FIELD_TEXT: Readonly<Record<FieldName, string>> = {

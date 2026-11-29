@@ -217,6 +217,7 @@ export const meta = t.Object({
 				t.Literal('composer.editor'),
 				t.Literal('shell.actions'),
 				t.Literal('post.embeds'),
+				t.Literal('home.sidebar'),
 				t.Literal('thread.social'),
 			]),
 			extId: t.String(),

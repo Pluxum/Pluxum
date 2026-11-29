@@ -28,6 +28,7 @@ import { data } from 'react-router'
 
 import type { feedQuery } from './home'
 import type { ConversationDetail, ConversationList } from './messages'
+import type { TagOrder, TagPageDto } from './tags'
 import { apiErrorText } from './api-errors'
 import { localizeBody } from './notices'
 import { i18nFromRequest } from './i18n.server'
@@ -614,6 +615,13 @@ export const forumApi = {
 		})
 		if (result.ok) metaCache.clear()
 		return result
+	},
+	/** One page of a topic (Pluxum Tags); 404 while the plugin is stopped or the topic is unknown. */
+	tagThreads: (request: Request, name: string, order: TagOrder, page: number) => {
+		const query = new URLSearchParams({ name })
+		if (order !== 'active') query.set('order', order)
+		if (page > 1) query.set('page', String(page))
+		return call<TagPageDto>(request, `/ext/forum-tags/threads?${query}`)
 	},
 	/** A write action of an extension plugin; the answer's shape is the extension's own. */
 	/** The signed-in member's conversations (Pluxum Messages). */

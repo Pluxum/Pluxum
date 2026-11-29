@@ -7,6 +7,7 @@ import {
 	LIMITS,
 	parseThreadRef,
 	parseUserRef,
+	tagsIn,
 	validateHandle,
 	validateSearchQuery,
 	validateThreadTitle,
@@ -127,5 +128,23 @@ describe('content rules', () => {
 			kind: 'id',
 			id: '3f2b8c1e-9d4a-4c1b-8e2f-0a1b2c3d4e5f',
 		})
+	})
+})
+
+describe('topics', () => {
+	it('reads #topics# from bare text and editor links, not headings, code or URLs', () => {
+		expect(
+			tagsIn(
+				[
+					'#话题#开头不是标题',
+					'今天#天气#不错，[#天气#](/tags/%E5%A4%A9%E6%B0%94) 和 [#Rust#](/tags/Rust)',
+					'# 标题 #',
+					'`#代码#` 和 https://example.com/a#b#',
+					'#3# 楼，#有 空格#，##两个##',
+				].join('\n'),
+			),
+		).toEqual(['话题', '天气', 'Rust'])
+		expect(tagsIn('#ＲＵＳＴ# #rust#')).toEqual(['ＲＵＳＴ'])
+		expect(tagsIn('#a# #b# #c# #d# #e# #f#')).toHaveLength(5)
 	})
 })

@@ -362,6 +362,8 @@ export const UI_SLOTS = [
 	'shell.actions',
 	/** Once per page: turns links in rendered posts into cards (a quoted thread). */
 	'post.embeds',
+	/** Beside the home feed on wide screens, under the community panel (hot topics). */
+	'home.sidebar',
 	/** No component: a running extension here serves the thread page's social card image. */
 	'thread.social',
 ] as const

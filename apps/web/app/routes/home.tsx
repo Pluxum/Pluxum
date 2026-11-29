@@ -47,6 +47,7 @@ import { withViewTransition } from '../lib/view-transition'
 import type { loader as rootLoader } from '../root'
 import { siteOf } from '../lib/site'
 import { STREAM_LABEL } from '../lib/stream'
+import { HomeSidebarSlots } from '../slots/slots'
 
 export const handle = defineStage({ layer: 'page', nav: true, wide: true })
 
@@ -375,6 +376,9 @@ function CommunityPanel({
 					</MemberList>
 				)}
 			</Panel>
+			<div className="mt-4 flex flex-col gap-4 empty:hidden">
+				<HomeSidebarSlots />
+			</div>
 		</aside>
 	)
 }

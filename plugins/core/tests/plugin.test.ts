@@ -885,6 +885,38 @@ describe('entity extensions and UI slots', () => {
 		expect(page.posts.items[0]?.ext).toEqual({ 'test.badge': { seenBy: alice.userId } })
 	})
 
+	it('summarises threads in the order asked, leaving out what the reader cannot see', async () => {
+		await using host = await createHost()
+		const core = await host.start(ForumCorePlugin.nodeAddress())
+		const { admin, alice, category } = await seed(core)
+		const staff = (
+			await core.createCategory(admin, { name: 'Staff', access: { view: 'moderator' } })
+		).unwrap()
+		const one = (
+			await core.createThread(alice, { categoryId: category.id, title: 'One', body: 'x' })
+		).unwrap()
+		const two = (
+			await core.createThread(alice, { categoryId: category.id, title: 'Two', body: 'x' })
+		).unwrap()
+		const hidden = (
+			await core.createThread(admin, { categoryId: staff.id, title: 'Hidden', body: 'x' })
+		).unwrap()
+		const gone = (
+			await core.createThread(alice, { categoryId: category.id, title: 'Gone', body: 'x' })
+		).unwrap()
+		;(await core.deleteThread(alice, gone.ref)).unwrap()
+		const ids = [two.id, hidden.id, gone.id, one.id, two.id, 'nope']
+
+		const forGuest = await core.getThreadSummaries(GUEST, ids)
+		expect(forGuest.map((thread) => thread.title)).toEqual(['Two', 'One'])
+		expect(forGuest[0]?.category).toEqual({ id: category.id, slug: category.slug, name: 'General' })
+		expect((await core.getThreadSummaries(admin, ids)).map((thread) => thread.title)).toEqual([
+			'Two',
+			'Hidden',
+			'One',
+		])
+	})
+
 	it('locates only posts the principal can see', async () => {
 		await using host = await createHost()
 		const core = await host.start(ForumCorePlugin.nodeAddress())

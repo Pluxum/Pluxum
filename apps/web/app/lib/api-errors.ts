@@ -50,6 +50,9 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 			notification: '通知',
 			file: '文件',
 			conversation: '会话',
+			tag: '话题',
+			collection: '收藏夹',
+			poll: '投票',
 			other: '内容',
 		})}不存在`
 	},
