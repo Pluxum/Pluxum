@@ -424,7 +424,7 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 					{queue.items.length === 0 ? (
 						<EmptyState
 							icon={ShieldCheck}
-							title={status === 'open' ? t`没有待处理的举报` : t`当前筛选下没有举报记录`}
+							title={status === 'open' ? t`暂无待处理举报` : t`暂无举报`}
 						/>
 					) : (
 						<div className="flex flex-col gap-3">

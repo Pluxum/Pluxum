@@ -242,7 +242,7 @@ export default function NotificationsRoute({ loaderData, actionData }: Route.Com
 			{notifications.items.length === 0 ? (
 				<EmptyState
 					icon={Bell}
-					title={unreadOnly ? t`没有未读通知` : t`暂时还没有收到通知`}
+					title={unreadOnly ? t`暂无未读` : t`暂无通知`}
 					action={
 						unreadOnly ? (
 							<ButtonLink to="/notifications" tone="secondary" size="sm">

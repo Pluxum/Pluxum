@@ -165,7 +165,7 @@ export function PushSettings({ profile }: { profile: UserProfileDto }) {
 			if (on) await turnOn(view.publicKey)
 			else await turnOff(view.publicKey, view.subscription)
 		} catch {
-			setError(t`操作失败，请稍后再试。`)
+			setError(t`操作失败，请重试`)
 		} finally {
 			setBusy(false)
 		}
@@ -180,9 +180,9 @@ export function PushSettings({ profile }: { profile: UserProfileDto }) {
 			const sent =
 				typeof result === 'object' && result !== null && 'sent' in result && result.sent === true
 			if (sent) setTested(true)
-			else setError(t`推送服务未接收，请稍后再试。`)
+			else setError(t`推送订阅失败，请重试`)
 		} catch {
-			setError(t`操作失败，请稍后再试。`)
+			setError(t`操作失败，请重试`)
 		} finally {
 			setBusy(false)
 		}
@@ -216,7 +216,7 @@ export function PushSettings({ profile }: { profile: UserProfileDto }) {
 								onChange={(event) => void toggle(event.currentTarget.checked)}
 							/>
 							<span>
-								<Trans>在这台设备上推送通知</Trans>
+								<Trans>在当前设备接收推送</Trans>
 							</span>
 						</label>
 						{view.subscribed && (

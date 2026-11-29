@@ -32,10 +32,10 @@ import { ReactionsFooter } from './forum-reactions/reactions'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
 import { HotTags } from './forum-tags/hot-tags'
-import { ProfileCollections, SaveAction } from './forum-collections/collections'
+import { SaveAction } from './forum-collections/collections'
 import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
 import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
-import { WeatherBadge, WeatherHeader } from './forum-weather/weather'
+import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -70,7 +70,7 @@ export type SlotProps = {
 	'user.header': { user: UserDto; compact: boolean }
 	'thread.sidebar': { thread: ThreadDto }
 	/** Under a category's title: what extensions say about it or offer for it (follow, weather). */
-	'category.header': { category: CategoryDto }
+	'category.header': { category: CategoryDto; compact?: boolean }
 	/** Mounted while a thread is on screen; `atEnd` is true on its last page. Draws nothing, usually. */
 	'thread.view': { thread: ThreadDto; atEnd: boolean }
 	/** `opening` while writing a thread's opening post (a new topic or note), not a reply. */
@@ -79,7 +79,7 @@ export type SlotProps = {
 	'shell.actions': { meta: MetaDto | null }
 	/** Once per page: an extension that turns links in posts into cards (it needs no props). */
 	'post.embeds': { meta: MetaDto | null }
-	/** Beside the home feed on wide screens, under the community panel (hot topics). */
+	/** Beside the home feed on wide screens, under the community panel (weather summary, hot topics). */
 	'home.sidebar': object
 	/** Beside a category's name in a list of categories: small, an icon or two (weather). */
 	'category.badges': { categoryId: string }
@@ -113,7 +113,7 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.embeds': QuoteCards,
 	},
 	'forum-tags': { 'home.sidebar': HotTags },
-	'forum-collections': { 'post.actions': SaveAction, 'user.profile.tabs': ProfileCollections },
+	'forum-collections': { 'post.actions': SaveAction },
 	'forum-polls': {
 		'post.footer': PollFooter,
 		'composer.toolbar': PollToolbarButton,
@@ -121,7 +121,11 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'thread.badges': PollBadge,
 	},
 	'forum-revive': { 'thread.badges': RevivedBadge, 'post.before': RevivalDivider },
-	'forum-weather': { 'category.header': WeatherHeader, 'category.badges': WeatherBadge },
+	'forum-weather': {
+		'category.header': WeatherHeader,
+		'category.badges': WeatherBadge,
+		'home.sidebar': WeatherSummary,
+	},
 	'forum-attachments': {
 		'post.footer': AttachmentsFooter,
 		'composer.toolbar': UploadButton,
@@ -195,17 +199,39 @@ export function useComposerEditorExtensions(): Readonly<{
 	)
 }
 
-/** The components running extensions put into a slot, in the order `/meta` lists them. */
+const SLOT_ORDER: Partial<Record<MountedSlot, readonly string[]>> = {
+	'post.footer': ['forum-attachments', 'forum-polls', 'forum-solved'],
+	'category.header': ['forum-weather', 'forum-follows'],
+	'home.sidebar': ['forum-weather', 'forum-tags'],
+}
+
+const SLOT_LAST: Partial<Record<MountedSlot, readonly string[]>> = {
+	'post.footer': ['forum-reactions'],
+}
+
+function slotRank(id: string, head?: readonly string[], tail?: readonly string[]): number {
+	const h = head?.indexOf(id) ?? -1
+	if (h >= 0) return h
+	const t = tail?.indexOf(id) ?? -1
+	if (t >= 0) return 10_000 + t
+	return 5_000
+}
+
+/** The components running extensions put into a slot, in deterministic presentation order. */
 function useFilled<S extends MountedSlot>(
 	slot: S,
 ): Array<readonly [string, ComponentType<SlotProps[S]>]> {
 	const filled = useRouteLoaderData<typeof rootLoader>('root')?.meta?.uiSlots ?? []
-	return filled.flatMap((entry) => {
+	const entries = filled.flatMap((entry) => {
 		if (entry.slot !== slot) return []
 		const Component = EXTENSIONS[entry.extId]?.[slot]
 		// An extension newer than this build has no component here yet; skip it.
 		return Component === undefined ? [] : [[entry.extId, Component] as const]
 	})
+	const head = SLOT_ORDER[slot]
+	const tail = SLOT_LAST[slot]
+	if (head === undefined && tail === undefined) return entries
+	return entries.toSorted(([a], [b]) => slotRank(a, head, tail) - slotRank(b, head, tail))
 }
 
 /** Renders what running extensions put under a post; nothing when there is none. */
@@ -283,9 +309,15 @@ export function UserHeaderSlots({ user, compact = false }: { user: UserDto; comp
 }
 
 /** What running extensions put under a category's title. */
-export function CategoryHeaderSlots({ category }: { category: CategoryDto }) {
+export function CategoryHeaderSlots({
+	category,
+	compact = false,
+}: {
+	category: CategoryDto
+	compact?: boolean
+}) {
 	return useFilled('category.header').map(([extId, Component]) => (
-		<Component key={extId} category={category} />
+		<Component key={extId} category={category} compact={compact} />
 	))
 }
 

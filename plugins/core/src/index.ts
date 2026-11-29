@@ -86,6 +86,7 @@ import {
 	ilike,
 	inArray,
 	isNull,
+	lt,
 	lte,
 	ne,
 	or,
@@ -223,8 +224,14 @@ export type CategoryActivity = Readonly<{
 	categoryId: string
 	/** Visible posts of the last 24 hours. */
 	last24h: number
-	/** Visible posts per day over the 14 days before that. */
-	dailyAverage: number
+	/** Distinct authors who posted in the last 24 hours. */
+	activeAuthors24h: number
+	/**
+	 * Trimmed daily average of visible posts over complete baseline days before the last 24 hours
+	 * (up to 14 days, capped by category age); `null` when the category has less than one full
+	 * baseline day.
+	 */
+	dailyAverage: number | null
 }>
 export type RecentScope = 'all' | 'following'
 export type RecentThreadsFilter = Readonly<{ sort?: RecentSort; scope?: RecentScope }>
@@ -276,6 +283,23 @@ const REPLY_PREVIEW = 3
 const REPLY_EXPAND_MAX = 100
 /** `categoryActivity` compares the last day with the average of this many days before it. */
 const ACTIVITY_BASELINE_DAYS = 14
+const DAY_MS = 86_400_000
+
+/**
+ * Trimmed daily average over complete baseline days:
+ * - 0 days: `null` (too new for a baseline)
+ * - 1–4 days: plain average
+ * - 5–9 days: drop the highest 1 day
+ * - 10–14 days: drop the highest 2 days
+ */
+export function trimmedDailyAverage(dailyCounts: readonly number[]): number | null {
+	const days = dailyCounts.length
+	if (days === 0) return null
+	const trim = Math.floor(days / 5)
+	const kept = dailyCounts.toSorted((a, b) => a - b).slice(0, days - trim)
+	const total = kept.reduce((sum, n) => sum + n, 0)
+	return total / kept.length
+}
 /** `getThreadSummaries` answers at most this many threads per call. */
 export const THREAD_SUMMARIES_MAX = 100
 
@@ -1712,6 +1736,7 @@ export class ForumCorePlugin extends BasePlugin {
 					viewRole: access.view,
 					postRole: access.post,
 					replyRole: access.reply,
+					createdAt: new Date(),
 				})
 				.onConflictDoNothing({ target: categories.slug })
 				.returning(),
@@ -1913,31 +1938,92 @@ export class ForumCorePlugin extends BasePlugin {
 	}
 
 	/**
-	 * For extension plugins: how busy each category is, for every category (the stream included)
-	 * that has posts in the last 15 days: visible posts of the last 24 hours, and the daily average
-	 * of the 14 days before. Plain counts with no viewer: callers decide who sees them.
+	 * For extension plugins: how busy each category is, for every category (the stream included):
+	 * visible posts and distinct active authors of the last 24 hours, and the trimmed daily average
+	 * over complete baseline days before that (up to 14 days, capped by category age; `null` when
+	 * younger than one full baseline day). Plain counts with no viewer: callers decide who sees them.
 	 */
 	async categoryActivity(): Promise<CategoryActivity[]> {
 		const now = Date.now()
-		const dayAgo = new Date(now - 86_400_000)
-		const since = new Date(now - (ACTIVITY_BASELINE_DAYS + 1) * 86_400_000)
-		const rows = await this.database.read((db) =>
-			db
+		const dayAgoMs = now - DAY_MS
+		const dayAgo = new Date(dayAgoMs)
+		const since = new Date(dayAgoMs - ACTIVITY_BASELINE_DAYS * DAY_MS)
+		const sinceSec = since.getTime() / 1000
+		const [allCategories, recentRows, bucketRows] = await this.database.read((db) => {
+			const bucketed = db
 				.select({
 					categoryId: threads.categoryId,
-					last24h: sql<number>`count(*) filter (where ${posts.createdAt} >= ${dayAgo})::int`,
-					before: sql<number>`count(*) filter (where ${posts.createdAt} < ${dayAgo})::int`,
+					bucket:
+						sql<number>`floor((extract(epoch from ${posts.createdAt}) - ${sinceSec}::double precision) / 86400)::int`.as(
+							'bucket',
+						),
 				})
 				.from(posts)
 				.innerJoin(threads, eq(threads.id, posts.threadId))
-				.where(and(isNull(posts.deletedAt), isNull(threads.deletedAt), gte(posts.createdAt, since)))
-				.groupBy(threads.categoryId),
-		)
-		return rows.map((row) => ({
-			categoryId: row.categoryId,
-			last24h: row.last24h,
-			dailyAverage: row.before / ACTIVITY_BASELINE_DAYS,
-		}))
+				.where(
+					and(
+						isNull(posts.deletedAt),
+						isNull(threads.deletedAt),
+						gte(posts.createdAt, since),
+						lt(posts.createdAt, dayAgo),
+					),
+				)
+				.as('bucketed')
+			return Promise.all([
+				db.select({ id: categories.id, createdAt: categories.createdAt }).from(categories),
+				db
+					.select({
+						categoryId: threads.categoryId,
+						last24h: sql<number>`count(*)::int`,
+						activeAuthors24h: sql<number>`count(distinct ${posts.authorId})::int`,
+					})
+					.from(posts)
+					.innerJoin(threads, eq(threads.id, posts.threadId))
+					.where(
+						and(isNull(posts.deletedAt), isNull(threads.deletedAt), gte(posts.createdAt, dayAgo)),
+					)
+					.groupBy(threads.categoryId),
+				db
+					.select({
+						categoryId: bucketed.categoryId,
+						bucket: bucketed.bucket,
+						count: sql<number>`count(*)::int`,
+					})
+					.from(bucketed)
+					.groupBy(bucketed.categoryId, bucketed.bucket),
+			])
+		})
+		const recentByCategory = new Map(recentRows.map((row) => [row.categoryId, row]))
+		const bucketsByCategory = new Map<string, number[]>()
+		for (const row of bucketRows) {
+			let buckets = bucketsByCategory.get(row.categoryId)
+			if (!buckets) {
+				buckets = Array.from<number>({ length: ACTIVITY_BASELINE_DAYS }).fill(0)
+				bucketsByCategory.set(row.categoryId, buckets)
+			}
+			const index = Math.min(ACTIVITY_BASELINE_DAYS - 1, Math.max(0, row.bucket))
+			buckets[index] = (buckets[index] ?? 0) + row.count
+		}
+		return allCategories.map((category) => {
+			const recent = recentByCategory.get(category.id)
+			const baselineDays = Math.min(
+				ACTIVITY_BASELINE_DAYS,
+				Math.max(0, Math.floor((dayAgoMs - category.createdAt.getTime()) / DAY_MS)),
+			)
+			const dailyCounts =
+				baselineDays === 0
+					? []
+					: (
+							bucketsByCategory.get(category.id) ??
+							Array.from<number>({ length: ACTIVITY_BASELINE_DAYS }).fill(0)
+						).slice(ACTIVITY_BASELINE_DAYS - baselineDays)
+			return {
+				categoryId: category.id,
+				last24h: recent?.last24h ?? 0,
+				activeAuthors24h: recent?.activeAuthors24h ?? 0,
+				dailyAverage: trimmedDailyAverage(dailyCounts),
+			}
+		})
 	}
 
 	/**

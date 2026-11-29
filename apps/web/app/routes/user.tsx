@@ -46,6 +46,7 @@ import {
 	listShouldRevalidate,
 } from '../lib/stage'
 import type { loader as rootLoader } from '../root'
+import { ProfileCollections } from '../slots/forum-collections/collections'
 import { ProfileSlots, UserHeaderSlots } from '../slots/slots'
 import { ROLE_LABELS } from '../lib/roles'
 import { pageTitle } from '../lib/site'
@@ -123,8 +124,18 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 	const { user, roles, createdAt, threadCount, noteCount, postCount, threads, can, ghost } =
 		loaderData
 	const [searchParams] = useSearchParams()
-	const tab = searchParams.get('tab') === 'notes' ? 'notes' : 'topics'
 	const forum = useRouteLoaderData<typeof rootLoader>('root')?.meta
+	const collectionsOn =
+		forum?.uiSlots.some(
+			(slot) => slot.slot === 'user.profile.tabs' && slot.extId === 'forum-collections',
+		) === true
+	const rawTab = searchParams.get('tab')
+	const tab: 'topics' | 'notes' | 'collections' =
+		rawTab === 'notes'
+			? 'notes'
+			: collectionsOn && rawTab === 'collections'
+				? 'collections'
+				: 'topics'
 	// The profile identity the edit form was opened for. A saved change differs from it, closing it.
 	const userName = user.displayName
 	const profileIdentity = `${user.handle}:${user.displayName}`
@@ -229,13 +240,17 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 							<div className="flex flex-col gap-6">
 								<ProfileSlots profile={loaderData} />
 								<section>
-									<ProfileListTabs user={user} tab={tab} />
-									<UserThreads
-										threads={threads}
-										categories={categories}
-										activeId={openRef}
-										detail={detail}
-									/>
+									<ProfileListTabs user={user} tab={tab} collectionsOn={collectionsOn} />
+									{tab === 'collections' ? (
+										<ProfileCollections profile={loaderData} />
+									) : (
+										<UserThreads
+											threads={threads}
+											categories={categories}
+											activeId={openRef}
+											detail={detail}
+										/>
+									)}
 								</section>
 							</div>
 						)}
@@ -246,8 +261,16 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 	)
 }
 
-/** Topics or notes: two links, so each list is a URL of its own. */
-function ProfileListTabs({ user, tab }: { user: UserDto; tab: 'topics' | 'notes' }) {
+/** Topics, notes or collections: links, so each list is a URL of its own. */
+function ProfileListTabs({
+	user,
+	tab,
+	collectionsOn,
+}: {
+	user: UserDto
+	tab: 'topics' | 'notes' | 'collections'
+	collectionsOn: boolean
+}) {
 	const { t } = useLingui()
 	const items = [
 		{ id: 'topics', label: t({ message: '主题', context: 'thread' }), to: `/u/${user.handle}` },
@@ -256,6 +279,15 @@ function ProfileListTabs({ user, tab }: { user: UserDto; tab: 'topics' | 'notes'
 			label: t({ message: '动态', context: 'tab: notes' }),
 			to: `/u/${user.handle}?tab=notes`,
 		},
+		...(collectionsOn
+			? [
+					{
+						id: 'collections' as const,
+						label: t`收藏夹`,
+						to: `/u/${user.handle}?tab=collections`,
+					},
+				]
+			: []),
 	] as const
 	return (
 		<nav aria-label={t`发布的内容`} className="mb-2 flex items-center gap-4">
@@ -294,7 +326,7 @@ function UserThreads({
 			{threads.items.length === 0 ? (
 				<EmptyState
 					icon={MessagesSquare}
-					title={threads.total === 0 ? t`还没有发布过内容` : t`这一页没有内容`}
+					title={threads.total === 0 ? t`暂无内容` : t`本页无内容`}
 				/>
 			) : (
 				<Panel as="ul" className="divide-line divide-y">

@@ -262,11 +262,11 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 							feed.tab === 'following' ? (
 								<EmptyState
 									icon={UserRoundPlus}
-									title={t`还没有关注的内容`}
-									hint={t`在用户主页或版块页点「关注」，就能在这里看到那里的新帖。`}
+									title={t`暂无关注内容`}
+									hint={t`关注用户或版块后，新帖会出现在这里。`}
 								/>
 							) : (
-								<EmptyState icon={MessagesSquare} title={t`还没有讨论`} />
+								<EmptyState icon={MessagesSquare} title={t`暂无讨论`} />
 							)
 						) : (
 							// The same rows as a category's list; the overview's mix of categories shows each row's.
@@ -308,7 +308,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 						className={mobileTab === 'categories' ? 'lg:hidden' : 'hidden'}
 					>
 						{categories.length === 0 && stream === null ? (
-							<EmptyState icon={LayoutList} title={t`还没有版块`} />
+							<EmptyState icon={LayoutList} title={t`暂无版块`} />
 						) : (
 							<Panel
 								as="ul"

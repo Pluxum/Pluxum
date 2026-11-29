@@ -67,7 +67,7 @@ export function MessageUserButton({ user, compact }: { user: UserDto; compact: b
 		} catch (failure) {
 			setError(
 				(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
-					t`操作失败，请稍后再试。`,
+					t`操作失败，请重试`,
 			)
 		} finally {
 			setBusy(false)
@@ -120,7 +120,7 @@ export function MessageSettings({ profile }: { profile: UserProfileDto }) {
 		} catch (failure) {
 			setError(
 				(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
-					t`操作失败，请稍后再试。`,
+					t`操作失败，请重试`,
 			)
 		} finally {
 			setBusy(false)

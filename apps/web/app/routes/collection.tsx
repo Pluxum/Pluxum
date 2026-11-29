@@ -17,10 +17,18 @@ import {
 	useStageLinks,
 } from '../components/stage/stage'
 import { Button } from '../components/ui/button'
-import { EmptyState, FormError, PageHeader, PaneBar, Panel, Tag } from '../components/ui/display'
+import {
+	Crumbs,
+	EmptyState,
+	FormError,
+	PageHeader,
+	PaneBar,
+	Panel,
+	Tag,
+} from '../components/ui/display'
 import { TextInputField } from '../components/ui/field'
 import { KeyboardScope } from '../components/ui/keyboard-scope'
-import { ConfirmDialog } from '../components/ui/overlay'
+import { ActionMenu, ConfirmDialog } from '../components/ui/overlay'
 import { Pager } from '../components/ui/pager'
 import {
 	COLLECTION_DESCRIPTION_MAX,
@@ -139,6 +147,19 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 						</PaneBar>
 					) : (
 						<>
+							<PaneBar>
+								<Crumbs
+									className="min-w-0 flex-1"
+									items={
+										owner !== null
+											? [
+													{ label: owner.displayName, to: `/u/${owner.handle}?tab=collections` },
+													{ label: collection.name },
+												]
+											: [{ label: collection.name }]
+									}
+								/>
+							</PaneBar>
 							<PageHeader
 								title={collection.name}
 								bar={false}
@@ -161,16 +182,25 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 								}
 								actions={
 									collection.mine ? (
-										<>
-											<Button tone="ghost" size="sm" onPress={() => setEditing(true)}>
-												<Pencil aria-hidden />
-												<Trans>编辑</Trans>
-											</Button>
-											<Button tone="ghost" size="sm" onPress={() => setDeleting(true)}>
-												<Trash2 aria-hidden />
-												<Trans>删除</Trans>
-											</Button>
-										</>
+										<ActionMenu
+											label={t`收藏夹操作`}
+											size="md"
+											items={[
+												{
+													id: 'edit',
+													label: t`编辑`,
+													icon: Pencil,
+													onAction: () => setEditing(true),
+												},
+												{
+													id: 'delete',
+													label: t`删除`,
+													icon: Trash2,
+													danger: true,
+													onAction: () => setDeleting(true),
+												},
+											]}
+										/>
 									) : canFollow ? (
 										<Form method="post">
 											<input type="hidden" name="intent" value="follow" />
@@ -195,10 +225,8 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 					{items.length === 0 ? (
 						<EmptyState
 							icon={Bookmark}
-							title={total > 0 ? t`这一页没有内容` : t`收藏夹里还没有你能看到的帖子`}
-							hint={
-								collection.mine && total === 0 ? t`在帖子的「⋯」菜单里选「收藏到…」。` : undefined
-							}
+							title={total > 0 ? t`本页无内容` : t`暂无帖子`}
+							hint={collection.mine && total === 0 ? t`可在帖子「⋯」菜单中收藏` : undefined}
 						/>
 					) : (
 						<Panel
@@ -240,7 +268,7 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 								isOpen={deleting}
 								onOpenChange={setDeleting}
 								title={t`删除收藏夹？`}
-								body={t`收藏夹里的帖子不会被删除，关注它的人也不会再收到提醒。`}
+								body={t`仅删除收藏夹，不影响其中的帖子。`}
 								confirmLabel={t`删除`}
 								fields={{ intent: 'delete' }}
 							/>
@@ -303,7 +331,7 @@ function EditDialog({
 											defaultChecked={collection.public}
 										/>
 										<span>
-											<Trans>公开（别人能看到和关注）</Trans>
+											<Trans>公开可见</Trans>
 										</span>
 									</label>
 								</Modal.Body>

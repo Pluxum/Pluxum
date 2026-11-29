@@ -15,8 +15,8 @@ import { UserMenu } from './user-menu'
 
 // Reasons forum-api appends to `/?login=` when a login could not be completed.
 const LOGIN_ERRORS: Readonly<Record<string, MessageDescriptor>> = {
-	rejected: msg`登录没有完成，请重试。`,
-	unavailable: msg`登录服务暂时不可用，请稍后再试。`,
+	rejected: msg`登录未完成，请重试`,
+	unavailable: msg`登录服务暂不可用`,
 }
 
 /** Width of the reading column for standard standalone pages. */

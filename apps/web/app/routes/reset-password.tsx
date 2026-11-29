@@ -99,7 +99,7 @@ export default function ResetPasswordRoute({ loaderData, actionData }: Route.Com
 					</Form>
 				) : actionData?.sent === true ? (
 					<Notice tone="success">
-						<Trans>如果这个邮箱注册过，重设链接已经发出。</Trans>
+						<Trans>若邮箱已注册，重设链接已发送。</Trans>
 					</Notice>
 				) : canRequest ? (
 					<Form method="post" className="flex flex-col gap-4">
@@ -120,7 +120,7 @@ export default function ResetPasswordRoute({ loaderData, actionData }: Route.Com
 					</Form>
 				) : (
 					<Notice tone="info">
-						<Trans>本站没有配置邮件，请联系管理员重设密码。</Trans>
+						<Trans>未配置邮件，请联系管理员重设。</Trans>
 					</Notice>
 				)}
 				<Link to="/login" className="text-ink-weak hover:text-ink-strong text-meta">

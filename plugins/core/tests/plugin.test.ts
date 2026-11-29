@@ -1,6 +1,7 @@
 import { GUEST, type ForumNotification, type Principal } from '@pluxum/domain'
 import {
 	ForumCorePlugin,
+	trimmedDailyAverage,
 	type ActivityQuery,
 	type ForumResult,
 	type PostAfterWriteEvent,
@@ -919,31 +920,98 @@ describe('entity extensions and UI slots', () => {
 		])
 	})
 
-	it('counts how busy each category was today against the days before', async () => {
+	it('computes trimmed daily average across baseline lengths', () => {
+		expect(trimmedDailyAverage([])).toBeNull()
+		expect(trimmedDailyAverage([5])).toBe(5)
+		expect(trimmedDailyAverage([2, 4, 6, 8])).toBe(5)
+		expect(trimmedDailyAverage([2, 2, 2, 2, 100])).toBe(2)
+		expect(trimmedDailyAverage([5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 80, 120])).toBe(5)
+	})
+
+	it('counts how busy each category was today against trimmed baseline days', async () => {
 		await using host = await createHost()
 		const core = await host.start(ForumCorePlugin.nodeAddress())
-		const { alice, category } = await seed(core)
-		const thread = (
-			await core.createThread(alice, { categoryId: category.id, title: 'Busy', body: 'x' })
-		).unwrap()
+		const { admin, alice, bob, category: brandNew } = await seed(core)
+		const DAY_MS = 86_400_000
 		const now = Date.now()
+		let establishedId: string
+		let youngId: string
+		let emptyId: string
 		vi.useFakeTimers({ toFake: ['Date'] })
 		try {
-			vi.setSystemTime(now - 5 * 86_400_000)
-			for (const body of ['a', 'b', 'c']) {
-				// oxlint-disable-next-line eslint/no-await-in-loop -- replies in order, at the faked time.
-				;(await core.createPost(alice, { threadId: thread.id, body })).unwrap()
-			}
-			vi.setSystemTime(now - 20 * 86_400_000)
-			;(await core.createPost(alice, { threadId: thread.id, body: 'too old' })).unwrap()
+			vi.setSystemTime(now - 20 * DAY_MS)
+			const established = (
+				await core.createCategory(admin, { name: 'Established', slug: 'established' })
+			).unwrap()
+			const emptyEstablished = (
+				await core.createCategory(admin, { name: 'Empty', slug: 'empty' })
+			).unwrap()
+			establishedId = established.id
+			emptyId = emptyEstablished.id
+
+			vi.setSystemTime(now - 4.2 * DAY_MS)
+			const young = (await core.createCategory(admin, { name: 'Young', slug: 'young' })).unwrap()
+			youngId = young.id
 		} finally {
 			vi.useRealTimers()
 		}
-		;(await core.createPost(alice, { threadId: thread.id, body: 'now' })).unwrap()
 
-		expect(await core.categoryActivity()).toEqual([
-			{ categoryId: category.id, last24h: 2, dailyAverage: 3 / 14 },
-		])
+		const establishedThread = (
+			await core.createThread(alice, { categoryId: establishedId, title: 'Busy', body: 'x' })
+		).unwrap()
+		const youngThread = (
+			await core.createThread(alice, { categoryId: youngId, title: 'New', body: 'x' })
+		).unwrap()
+
+		vi.useFakeTimers({ toFake: ['Date'] })
+		try {
+			const postAt = async (threadId: string, offsetDays: number, count: number) => {
+				vi.setSystemTime(now - offsetDays * DAY_MS)
+				for (let i = 0; i < count; i += 1) {
+					// oxlint-disable-next-line eslint/no-await-in-loop -- replies in order, at the faked time.
+					;(await core.createPost(alice, { threadId, body: `p-${offsetDays}-${i}` })).unwrap()
+				}
+			}
+			await postAt(establishedThread.id, 20, 1)
+			await postAt(establishedThread.id, 10.5, 2)
+			await postAt(establishedThread.id, 8.5, 2)
+			await postAt(establishedThread.id, 6.5, 6)
+			await postAt(establishedThread.id, 4.5, 2)
+			await postAt(establishedThread.id, 3.5, 8)
+			await postAt(youngThread.id, 3.5, 3)
+			await postAt(youngThread.id, 2.5, 3)
+		} finally {
+			vi.useRealTimers()
+		}
+
+		;(await core.createPost(alice, { threadId: establishedThread.id, body: 'now-a' })).unwrap()
+		;(await core.createPost(bob, { threadId: establishedThread.id, body: 'now-b' })).unwrap()
+
+		const byId = new Map((await core.categoryActivity()).map((entry) => [entry.categoryId, entry]))
+		expect(byId.get(establishedId)).toEqual({
+			categoryId: establishedId,
+			last24h: 3,
+			activeAuthors24h: 2,
+			dailyAverage: 0.5,
+		})
+		expect(byId.get(youngId)).toEqual({
+			categoryId: youngId,
+			last24h: 1,
+			activeAuthors24h: 1,
+			dailyAverage: 2,
+		})
+		expect(byId.get(brandNew.id)).toEqual({
+			categoryId: brandNew.id,
+			last24h: 0,
+			activeAuthors24h: 0,
+			dailyAverage: null,
+		})
+		expect(byId.get(emptyId)).toEqual({
+			categoryId: emptyId,
+			last24h: 0,
+			activeAuthors24h: 0,
+			dailyAverage: 0,
+		})
 	})
 
 	it('locates only posts the principal can see', async () => {

@@ -48,7 +48,7 @@ export function UploadButton({ insert }: { insert: InsertAttachment }) {
 			// Links go in the order the files were picked.
 			for (const result of results) {
 				const item = result.ok ? attachmentOf(result.value) : null
-				if (item === null) setError(result.ok ? t`上传失败，请稍后再试。` : result.error)
+				if (item === null) setError(result.ok ? t`上传失败，请重试` : result.error)
 				else insert({ kind: item.isImage ? 'image' : 'link', text: item.filename, href: item.url })
 			}
 		} catch {

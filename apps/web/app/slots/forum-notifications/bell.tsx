@@ -123,11 +123,11 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 				</p>
 			) : unavailable ? (
 				<p className="text-ink-weak px-3 py-8 text-center text-ui">
-					<Trans>通知暂时无法加载。</Trans>
+					<Trans>加载失败</Trans>
 				</p>
 			) : page !== null && page.items.length === 0 ? (
 				<p className="text-ink-weak px-3 py-8 text-center text-ui">
-					<Trans>暂时还没有收到通知。</Trans>
+					<Trans>暂无通知</Trans>
 				</p>
 			) : (
 				page !== null && (

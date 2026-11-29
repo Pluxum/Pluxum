@@ -11,7 +11,7 @@ import {
 	ShieldCheck,
 	type LucideIcon,
 } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useParams, useRouteLoaderData } from 'react-router'
 import { useLingui } from '@lingui/react/macro'
 
@@ -195,6 +195,7 @@ function RailLink({
 	label,
 	active,
 	badge,
+	trailing,
 	collapsed,
 }: {
 	to: string
@@ -202,6 +203,7 @@ function RailLink({
 	label: string
 	active: boolean
 	badge?: number
+	trailing?: ReactNode
 	collapsed: boolean
 }) {
 	return (
@@ -218,6 +220,9 @@ function RailLink({
 					<Icon aria-hidden size={16} className={active ? 'text-accent' : 'text-ink-weak'} />
 				</span>
 				<span className={`min-w-0 flex-1 truncate ${RAIL_LABEL}`}>{label}</span>
+				{trailing !== undefined && (
+					<span className={`flex shrink-0 ${RAIL_LABEL}`}>{trailing}</span>
+				)}
 				{badge !== undefined && badge > 0 && (
 					<span className="bg-accent text-page animate-pop-in min-w-5 shrink-0 rounded-[2px] px-1 text-center text-micro leading-5 font-bold tabular-nums transition-[top,left,right] rail-mini:absolute rail-mini:top-1 rail-mini:left-9">
 						{badge > 99 ? '99+' : badge}
@@ -276,6 +281,7 @@ function CategoryNavPanel({
 						icon={NotebookPen}
 						label={i18n._(STREAM_LABEL)}
 						active={activeSlug === stream.slug}
+						trailing={<CategoryBadgeSlots categoryId={stream.id} />}
 						collapsed={collapsed}
 					/>
 				)}
@@ -330,7 +336,7 @@ function CategoryNavPanel({
 			</div>
 			<ul className="flex-1 overflow-x-hidden overflow-y-auto py-2">
 				{categories.length === 0 ? (
-					<li className={`text-ink-weak px-5 py-5 text-meta ${RAIL_LABEL}`}>{t`还没有版块`}</li>
+					<li className={`text-ink-weak px-5 py-5 text-meta ${RAIL_LABEL}`}>{t`暂无版块`}</li>
 				) : (
 					categories.map((cat) => {
 						const isActive = cat.slug === activeSlug

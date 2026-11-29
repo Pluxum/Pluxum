@@ -76,39 +76,47 @@ export default function Tag({ loaderData }: Route.ComponentProps) {
 							<StageLink
 								to={base}
 								prefetch="intent"
-								className="text-ink-strong hover:text-accent min-w-0 truncate text-heading font-bold"
+								className="text-ink-strong hover:text-accent inline-flex min-w-0 items-center gap-1.5 text-heading font-bold"
 							>
-								{name}
+								<Hash aria-hidden size={15} className="text-accent shrink-0" />
+								<span className="truncate">{tag.name}</span>
 							</StageLink>
 							<span className="ml-auto flex shrink-0 items-center">
 								<FoldListButton />
 							</span>
 						</PaneBar>
 					) : (
-						<PageHeader title={name} description={t`${count} 个帖子`} />
-					)}
-					<nav aria-label={t`排序`} className="text-meta mb-3 flex items-center gap-1">
-						{TAG_ORDERS.map((option) => (
-							<StageLink
-								key={option.id}
-								to={option.id === 'new' ? `${base}?order=new` : base}
-								replace
-								aria-current={option.id === order ? 'page' : undefined}
-								className={`rounded-[2px] px-2 py-1 transition-colors ${
-									option.id === order
-										? 'bg-control text-ink-strong font-bold'
-										: 'text-ink-weak hover:text-ink-strong'
-								}`}
-							>
-								{i18n._(option.label)}
-							</StageLink>
-						))}
-					</nav>
-					{items.length === 0 ? (
-						<EmptyState
-							icon={Hash}
-							title={total > 0 ? t`这一页没有内容` : t`这个话题下还没有你能看到的帖子`}
+						<PageHeader
+							title={
+								<span className="inline-flex items-center gap-1.5">
+									<Hash aria-hidden size={18} className="text-accent shrink-0" />
+									<span>{tag.name}</span>
+								</span>
+							}
 						/>
+					)}
+					<div className="mb-3 flex items-center justify-between gap-2">
+						<nav aria-label={t`排序`} className="flex items-center gap-1 text-meta">
+							{TAG_ORDERS.map((option) => (
+								<StageLink
+									key={option.id}
+									to={option.id === 'new' ? `${base}?order=new` : base}
+									replace
+									aria-current={option.id === order ? 'page' : undefined}
+									className={`rounded-[2px] px-2 py-1 transition-colors ${
+										option.id === order
+											? 'bg-control text-ink-strong font-bold'
+											: 'text-ink-weak hover:text-ink-strong'
+									}`}
+								>
+									{i18n._(option.label)}
+								</StageLink>
+							))}
+						</nav>
+						<span className="text-ink-weak shrink-0 text-meta tabular-nums">{t`${count} 帖`}</span>
+					</div>
+					{items.length === 0 ? (
+						<EmptyState icon={Hash} title={total > 0 ? t`本页无内容` : t`该话题下暂无帖子`} />
 					) : (
 						<Panel
 							as="ul"

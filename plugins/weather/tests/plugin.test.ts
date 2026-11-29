@@ -87,11 +87,13 @@ function client(host: Host, userId?: string) {
 
 describe('ForumWeatherPlugin', () => {
 	it('turns activity into weather', () => {
-		expect(weatherOf({ last24h: 12, dailyAverage: 5 })).toBe('hot')
-		expect(weatherOf({ last24h: 12, dailyAverage: 8 })).toBe('sunny')
-		expect(weatherOf({ last24h: 9, dailyAverage: 0 })).toBe('sunny')
-		expect(weatherOf({ last24h: 2, dailyAverage: 0.5 })).toBe('cloudy')
-		expect(weatherOf({ last24h: 0, dailyAverage: 30 })).toBe('quiet')
+		expect(weatherOf({ last24h: 12, activeAuthors24h: 3, dailyAverage: 5 })).toBe('hot')
+		expect(weatherOf({ last24h: 12, activeAuthors24h: 2, dailyAverage: 5 })).toBe('sunny')
+		expect(weatherOf({ last24h: 12, activeAuthors24h: 1, dailyAverage: 5 })).toBe('cloudy')
+		expect(weatherOf({ last24h: 12, activeAuthors24h: 4, dailyAverage: 8 })).toBe('sunny')
+		expect(weatherOf({ last24h: 9, activeAuthors24h: 2, dailyAverage: null })).toBe('sunny')
+		expect(weatherOf({ last24h: 2, activeAuthors24h: 2, dailyAverage: 0.5 })).toBe('cloudy')
+		expect(weatherOf({ last24h: 0, activeAuthors24h: 0, dailyAverage: 30 })).toBe('quiet')
 	})
 
 	it('reports the weather of the categories the reader may see', async () => {
@@ -130,8 +132,18 @@ describe('ForumWeatherPlugin', () => {
 			categoryId: talk.id,
 			level: 'cloudy',
 			last24h: 2,
-			dailyAverage: 0,
+			dailyAverage: null,
 		})
 		expect(byId.has(staff.id)).toBe(false)
+
+		const meta = await client(host).get('/meta')
+		expect(meta.status).toBe(200)
+		expect(
+			meta.body.uiSlots.filter((entry: { extId?: unknown }) => entry.extId === WEATHER_EXT_ID),
+		).toEqual([
+			{ extId: WEATHER_EXT_ID, slot: 'category.header' },
+			{ extId: WEATHER_EXT_ID, slot: 'home.sidebar' },
+			{ extId: WEATHER_EXT_ID, slot: 'category.badges' },
+		])
 	})
 })

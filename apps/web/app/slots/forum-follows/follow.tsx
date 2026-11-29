@@ -208,9 +208,9 @@ async function callSettings(
 		) {
 			return { ok: true, notify: body.notify }
 		}
-		return { ok: false, error: tm(i18n)`操作失败，请稍后再试。` }
+		return { ok: false, error: tm(i18n)`操作失败，请重试` }
 	} catch {
-		return { ok: false, error: tm(i18n)`网络错误，请稍后再试。` }
+		return { ok: false, error: tm(i18n)`网络错误，请重试` }
 	}
 }
 
@@ -263,7 +263,7 @@ export function FollowSettings({ profile }: { profile: UserProfileDto }) {
 					/>
 					<BellRing aria-hidden className="text-ink-weak size-4" />
 					<span>
-						<Trans>有人关注我时通知我</Trans>
+						<Trans>被关注时通知</Trans>
 					</span>
 				</label>
 			</Panel>

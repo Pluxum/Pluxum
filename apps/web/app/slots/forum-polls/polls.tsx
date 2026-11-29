@@ -38,9 +38,6 @@ type Poll = Readonly<{
 	mine: readonly number[]
 }>
 
-const INPUT_CLASS =
-	'border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent h-control w-full rounded-[2px] border px-2.5 text-ui outline-none'
-
 const record = (value: unknown): value is Record<string, unknown> =>
 	typeof value === 'object' && value !== null
 
@@ -161,15 +158,15 @@ function PollEditor({
 								<Modal.Body className="flex flex-col gap-3">
 									<FormError message={error} />
 									<input
-										aria-label={t`投票问题（可不填）`}
-										placeholder={t`投票问题（可不填）`}
+										aria-label={t`问题（可选）`}
+										placeholder={t`问题（可选）`}
 										maxLength={POLL_QUESTION_MAX}
 										value={draft.question}
 										onChange={(event) => {
 											const question = event.currentTarget.value
 											setDraft((current) => ({ ...current, question }))
 										}}
-										className={INPUT_CLASS}
+										className="input w-full"
 									/>
 									<ol className="flex flex-col gap-2">
 										{draft.options.map((option, index) => {
@@ -183,7 +180,7 @@ function PollEditor({
 														maxLength={POLL_OPTION_MAX}
 														value={option}
 														onChange={(event) => setOption(index, event.currentTarget.value)}
-														className={`${INPUT_CLASS} min-w-0 flex-1`}
+														className="input min-w-0 flex-1"
 													/>
 													{draft.options.length > POLL_OPTIONS_MIN && (
 														<IconButton
@@ -205,7 +202,7 @@ function PollEditor({
 									</ol>
 									{duplicate && (
 										<p role="alert" className="text-danger text-meta">
-											<Trans>投票选项不能重复</Trans>
+											<Trans>选项不能重复</Trans>
 										</p>
 									)}
 									{draft.options.length < POLL_OPTIONS_MAX && (
@@ -232,7 +229,7 @@ function PollEditor({
 													setDraft((current) => ({ ...current, multiple }))
 												}}
 											/>
-											<Trans>可以多选</Trans>
+											<Trans>允许多选</Trans>
 										</label>
 										<label className="flex cursor-pointer items-center gap-2">
 											<input
@@ -246,32 +243,41 @@ function PollEditor({
 											/>
 											<Trans>公开投票人</Trans>
 										</label>
-										<label className="flex items-center gap-2">
-											<Trans>截止</Trans>
-											<NativeSelect
-												value={draft.days === null ? 'never' : String(draft.days)}
-												onChange={(event) => {
-													const value = event.currentTarget.value
-													setDraft((current) => ({
-														...current,
-														days: value === 'never' ? null : Number(value),
-													}))
-												}}
-											>
-												{POLL_DAYS.map((days) => (
-													<option key={days} value={days}>
-														{t`${days} 天后`}
-													</option>
-												))}
-												<option value="never">{t`不截止`}</option>
-											</NativeSelect>
-										</label>
+									</div>
+									<div className="border-line-soft flex items-center justify-between gap-3 border-t pt-3">
+										<span className="text-ink-weak text-meta">
+											<Trans>截止时间</Trans>
+										</span>
+										<NativeSelect
+											aria-label={t`截止时间`}
+											className="w-36"
+											value={draft.days === null ? 'never' : String(draft.days)}
+											onChange={(event) => {
+												const value = event.currentTarget.value
+												setDraft((current) => ({
+													...current,
+													days: value === 'never' ? null : Number(value),
+												}))
+											}}
+										>
+											{POLL_DAYS.map((days) => (
+												<option key={days} value={days}>
+													{t`${days} 天后`}
+												</option>
+											))}
+											<option value="never">{t`不截止`}</option>
+										</NativeSelect>
 									</div>
 								</Modal.Body>
 								<Modal.Footer className="flex justify-end gap-2">
 									{onRemove !== undefined && (
-										<Button tone="ghost" size="sm" className="mr-auto" onPress={onRemove}>
-											<Trans>不加投票</Trans>
+										<Button
+											tone="ghost"
+											size="sm"
+											className="text-danger mr-auto"
+											onPress={onRemove}
+										>
+											<Trans>移除投票</Trans>
 										</Button>
 									)}
 									<Button tone="ghost" size="sm" onPress={() => onOpenChange(false)}>
@@ -323,7 +329,7 @@ export function PollToolbarButton({ opening }: SlotProps['composer.toolbar']) {
 				isOpen={open}
 				onOpenChange={setOpen}
 				initial={draft}
-				saveLabel={t`好`}
+				saveLabel={t`确定`}
 				onSave={(next) => {
 					setDraft(next)
 					setOpen(false)
@@ -437,7 +443,7 @@ export function PollFooter({ post }: SlotProps['post.footer']) {
 
 	return (
 		<section aria-label={t`投票`} className="px-4 pb-3 lg:px-5">
-			<div className="border-line flex max-w-xl flex-col gap-2.5 rounded-[2px] border px-3 py-3">
+			<div className="border-line bg-page flex max-w-xl flex-col gap-2.5 rounded-[2px] border px-3.5 py-3">
 				<p className="text-ink-strong flex flex-wrap items-center gap-2 font-bold">
 					<BarChart3 aria-hidden size={16} className="text-accent" />
 					<span>{poll.question === '' ? t`投票` : poll.question}</span>
@@ -469,24 +475,24 @@ export function PollFooter({ post }: SlotProps['post.footer']) {
 						return (
 							// oxlint-disable-next-line react/no-array-index-key -- options are addressed by position.
 							<li key={position} className="flex flex-col gap-1">
-								<div className="relative overflow-hidden rounded-[2px] px-2 py-1.5">
+								<div
+									className={`bg-panel/60 relative overflow-hidden rounded-[2px] px-2.5 py-1.5 ${
+										mine ? 'border-l-accent border-l-2' : ''
+									}`}
+								>
 									<span
 										aria-hidden
-										className={`absolute inset-y-0 left-0 ${mine ? 'bg-accent/25' : 'bg-control'}`}
+										className={`absolute inset-y-0 left-0 ${mine ? 'bg-selected' : 'bg-line/45'}`}
 										style={{ width: `${share}%` }}
 									/>
 									<span className="relative flex items-center gap-2">
+										{mine && (
+											<Check aria-label={t`我的选择`} size={14} className="text-accent shrink-0" />
+										)}
 										<span
 											className={`min-w-0 flex-1 break-words ${mine ? 'text-ink-strong font-bold' : 'text-ink'}`}
 										>
 											{option.text}
-											{mine && (
-												<Check
-													aria-label={t`我的选择`}
-													size={14}
-													className="text-accent ml-1 inline"
-												/>
-											)}
 										</span>
 										{poll.publicVoters && option.votes > 0 ? (
 											<button

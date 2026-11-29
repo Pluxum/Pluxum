@@ -4,11 +4,12 @@ import { useQuery } from '@tanstack/react-query'
 import { MessageSquare, Send } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useFetcher, useNavigate, useRouteLoaderData } from 'react-router'
+import { useFetcher, useNavigate, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Composer } from '../../components/composer/composer'
 import { CARD_STALE_MS, loadCard, type Card } from '../../components/hover/hover-cards'
+import { StageLink } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
 import { FormError } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
@@ -118,7 +119,7 @@ export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions'])
 	return (
 		<Modal isOpen={open} onOpenChange={setOpen}>
 			<Modal.Backdrop isKeyboardDismissDisabled={false}>
-				<Modal.Container size="md">
+				<Modal.Container size="lg">
 					<Modal.Dialog>
 						<KeyboardScope>
 							<form onSubmit={submit} className="flex flex-col gap-3">
@@ -189,12 +190,12 @@ export function QuotedBySidebar({ thread }: SlotProps['thread.sidebar']) {
 			<p className="section-label">
 				<Trans>被引用</Trans>
 			</p>
-			<ul className="flex flex-col gap-1">
+			<ul className="-mx-2 flex flex-col gap-1">
 				{items.map((item) => {
 					const noteAuthor = item.author?.displayName ?? t`一位成员`
 					return (
 						<li key={item.postId}>
-							<Link
+							<StageLink
 								to={`/t/${item.threadRef}/${item.floor}`}
 								className="hover:bg-hover block rounded-[2px] px-2 py-1.5 text-meta leading-snug transition-colors"
 							>
@@ -207,7 +208,7 @@ export function QuotedBySidebar({ thread }: SlotProps['thread.sidebar']) {
 									{noteAuthor}
 									{item.excerpt !== '' && ` · ${item.excerpt}`}
 								</span>
-							</Link>
+							</StageLink>
 						</li>
 					)
 				})}
@@ -328,8 +329,8 @@ function CardBody({
 	const { t, i18n } = useLingui()
 	const noteAuthor = card.author
 	return (
-		<span className="border-line bg-panel hover:border-ink-weak text-ink my-1 flex max-w-xl flex-col gap-1 rounded-[2px] border px-3 py-2.5 no-underline transition-colors">
-			<span className="text-ink-strong leading-snug font-bold break-words">
+		<span className="border-line bg-page hover:border-ink-weak text-ink my-1 flex max-w-xl flex-col gap-1 rounded-[2px] border px-3 py-2.5 text-ui leading-normal no-underline transition-colors">
+			<span className="text-ink-strong text-title leading-snug font-bold break-words">
 				{card.title ?? t`${noteAuthor} 的动态`}
 				{floor !== null && floor > 1 && (
 					<span className="text-ink-weak ml-1.5 font-normal tabular-nums">#{floor}</span>
@@ -345,7 +346,9 @@ function CardBody({
 				</span>
 			</span>
 			{card.excerpt !== '' && (
-				<span className="text-ink line-clamp-3 leading-relaxed break-words">{card.excerpt}</span>
+				<span className="text-ink text-ui line-clamp-3 leading-relaxed break-words">
+					{card.excerpt}
+				</span>
 			)}
 		</span>
 	)

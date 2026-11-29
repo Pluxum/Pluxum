@@ -29,14 +29,14 @@ function waitText(i18n: I18n, seconds: number): string {
 
 const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> = {
 	'auth.required': (i18n) => t(i18n)`请先登录`,
-	'permission.denied': (i18n) => t(i18n)`没有权限执行此操作`,
+	'permission.denied': (i18n) => t(i18n)`没有权限`,
 	'request.invalid': (i18n) => t(i18n)`请求参数无效`,
 	'request.unparsable': (i18n) => t(i18n)`请求内容无法解析`,
 	'request.method': (i18n) => t(i18n)`请求方法不支持`,
 	'request.cross_site': (i18n) => t(i18n)`不允许跨站请求`,
 	'route.not_found': (i18n) => t(i18n)`接口不存在`,
 	'server.internal': (i18n) => t(i18n)`服务器内部错误`,
-	'login.unavailable': (i18n) => t(i18n)`登录服务暂时不可用，请稍后再试`,
+	'login.unavailable': (i18n) => t(i18n)`登录服务暂不可用`,
 	'login.not_configured': (i18n) => t(i18n)`登录尚未配置`,
 	'entity.not_found': (i18n, params) => {
 		const entity = text(params, 'entity')
@@ -82,7 +82,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 		return t(i18n)`用户名至少需要 ${min} 个字符`
 	},
 	'handle.format': (i18n) =>
-		t(i18n)`用户名需以小写字母开头，只能包含小写字母、数字、连字符和下划线，且不能以符号结尾`,
+		t(i18n)`用户名需小写字母开头，仅含小写字母、数字、-、_，不能以符号结尾`,
 	'handle.taken': (i18n) => t(i18n)`用户名已被使用`,
 	'slug.format': (i18n) => t(i18n)`标识只能包含小写字母、数字和连字符`,
 	'slug.derive_failed': (i18n) => t(i18n)`无法从名称生成标识，请手动填写`,
@@ -90,7 +90,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'role.unknown': (i18n) => t(i18n)`未知的角色`,
 	'account.invalid_subject': (i18n) => t(i18n)`无效的账号标识`,
 	'account.email_invalid': (i18n) => t(i18n)`邮箱地址无效`,
-	'account.email_taken': (i18n) => t(i18n)`这个邮箱已经注册过了`,
+	'account.email_taken': (i18n) => t(i18n)`该邮箱已注册`,
 	'account.password_short': (i18n, params) => {
 		const min = count(params, 'min')
 		return t(i18n)`密码至少需要 ${min} 个字符`
@@ -101,9 +101,8 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	},
 	'account.credentials': (i18n) => t(i18n)`邮箱或密码不对`,
 	'account.registration_closed': (i18n) => t(i18n)`本站暂不开放注册`,
-	'account.reset_invalid': (i18n) => t(i18n)`重设链接无效或已过期，请重新申请`,
-	'account.reset_unavailable': (i18n) =>
-		t(i18n)`本站没有配置邮件，不能通过邮箱重设密码，请联系管理员`,
+	'account.reset_invalid': (i18n) => t(i18n)`链接无效或已过期`,
+	'account.reset_unavailable': (i18n) => t(i18n)`未配置邮件，请联系管理员重设`,
 	'account.password_wrong': (i18n) => t(i18n)`当前密码不对`,
 	'search.disabled': (i18n) => t(i18n)`搜索服务未启用`,
 	'search.unavailable': (i18n) => t(i18n)`搜索服务暂时不可用`,
@@ -117,7 +116,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'thread.convert_needs_title': (i18n) => t(i18n)`转为主题帖需要一个标题`,
 	'thread.topic_not_to_stream': (i18n) => t(i18n)`主题帖不能移到动态里`,
 	'thread.locked': (i18n) => t(i18n)`主题已锁定，不能回复`,
-	'post.opening_undeletable': (i18n) => t(i18n)`主楼不能单独删除，请删除整个主题`,
+	'post.opening_undeletable': (i18n) => t(i18n)`主楼不可单独删除，请删除主题`,
 	'follow.self': (i18n) => t(i18n)`不能关注自己`,
 	'messages.self': (i18n) => t(i18n)`不能给自己发私信`,
 	'messages.closed': (i18n) => t(i18n)`对方不接收你的私信`,
@@ -134,37 +133,37 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	},
 	'collections.full': (i18n, params) => {
 		const max = count(params, 'max')
-		return t(i18n)`一个收藏夹最多收 ${max} 个帖子`
+		return t(i18n)`单个收藏夹最多 ${max} 帖`
 	},
 	'collections.follow_own': (i18n) => t(i18n)`不能关注自己的收藏夹`,
 	'polls.not_author': (i18n) => t(i18n)`只有楼主可以添加投票`,
 	'polls.too_late': (i18n, params) => {
 		const minutes = count(params, 'minutes')
-		return t(i18n)`发帖 ${minutes} 分钟后不能再添加投票`
+		return t(i18n)`发帖超过 ${minutes} 分钟，无法添加投票`
 	},
-	'polls.exists': (i18n) => t(i18n)`这个帖子已经有投票了`,
+	'polls.exists': (i18n) => t(i18n)`该帖已有投票`,
 	'polls.options': (i18n, params) => {
 		const min = count(params, 'min')
 		const max = count(params, 'max')
 		return t(i18n)`投票需要 ${min} 到 ${max} 个选项`
 	},
-	'polls.option_duplicate': (i18n) => t(i18n)`投票选项不能重复`,
+	'polls.option_duplicate': (i18n) => t(i18n)`选项不能重复`,
 	'polls.deadline': (i18n, params) => {
 		const days = count(params, 'days')
 		return t(i18n)`截止时间要在 ${days} 天以内`
 	},
-	'polls.closed': (i18n) => t(i18n)`投票已经截止`,
-	'polls.choices': (i18n) => t(i18n)`选择的选项不对`,
-	'polls.voters_hidden': (i18n) => t(i18n)`这个投票不公开投票人`,
-	'reactions.useful_off': (i18n) => t(i18n)`这个版块没有开启「有用」`,
-	'ban.cannot_post': (i18n) => t(i18n)`账号已被封禁，无法发帖或编辑内容`,
-	'ban.cannot_act': (i18n) => t(i18n)`账号已被封禁，无法执行此操作`,
+	'polls.closed': (i18n) => t(i18n)`投票已截止`,
+	'polls.choices': (i18n) => t(i18n)`选项无效`,
+	'polls.voters_hidden': (i18n) => t(i18n)`该投票不公开投票人`,
+	'reactions.useful_off': (i18n) => t(i18n)`该版块未开启「有用」`,
+	'ban.cannot_post': (i18n) => t(i18n)`账号已封禁，无法发帖或编辑`,
+	'ban.cannot_act': (i18n) => t(i18n)`账号已封禁，无法操作`,
 	'ban.self': (i18n) => t(i18n)`不能封禁自己`,
 	'ban.admin': (i18n) => t(i18n)`不能封禁管理员`,
 	'ban.duration': (i18n) => t(i18n)`封禁时长必须大于 0`,
-	'content.banned_words': (i18n) => t(i18n)`内容包含违禁词，请修改后再提交`,
+	'content.banned_words': (i18n) => t(i18n)`内容含违禁词`,
 	'report.no_target': (i18n) => t(i18n)`缺少举报目标`,
-	'report.duplicate': (i18n) => t(i18n)`你已举报过该内容，正在等待处理`,
+	'report.duplicate': (i18n) => t(i18n)`已举报，等待处理`,
 	'report.bad_status': (i18n) => t(i18n)`无效的举报状态筛选`,
 	'rate.limited': (i18n, params) => {
 		const bucket = text(params, 'bucket')
@@ -179,7 +178,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 			other: '操作',
 		})}`
 		const wait = waitText(i18n, count(params, 'seconds'))
-		return t(i18n)`${what}太频繁了，请 ${wait}后再试`
+		return t(i18n)`${what}过于频繁，请 ${wait}后再试`
 	},
 	'upload.avatar_unreadable': (i18n) => t(i18n)`图片数据无法解析`,
 	'upload.avatar_too_large': (i18n, params) => {

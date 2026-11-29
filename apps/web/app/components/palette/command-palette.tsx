@@ -355,7 +355,7 @@ function CommandPalette({ initial, onClose }: { initial: string; onClose: () => 
 						<div id="palette-list" role="listbox" className="min-h-0 flex-1 overflow-y-auto py-1.5">
 							{flat.length === 0 ? (
 								<p className="text-ink-weak px-4 py-8 text-center">
-									{loaded === null ? t`加载中…` : t`没有匹配的内容`}
+									{loaded === null ? t`加载中…` : t`无匹配结果`}
 								</p>
 							) : (
 								sections.map((section) => (

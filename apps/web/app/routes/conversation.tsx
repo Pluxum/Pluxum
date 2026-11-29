@@ -325,7 +325,7 @@ function ConversationHead({
 			: []
 	const fail = (failure: unknown) =>
 		(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
-		t`操作失败，请稍后再试。`
+		t`操作失败，请重试`
 
 	return (
 		<header className="border-line-soft flex h-12 shrink-0 items-center gap-2 border-b px-2">

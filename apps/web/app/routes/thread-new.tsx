@@ -31,7 +31,7 @@ export function meta({ loaderData, matches }: Route.MetaArgs): Route.MetaDescrip
 export async function loader({ request, params }: Route.LoaderArgs) {
 	const { category, can } = orThrow(await forumApi.categoryThreads(request, params.slug))
 	if (!can.createThread) {
-		throw data(tm(await i18nFromRequest(request))`你没有在这个版块发布主题的权限。`, {
+		throw data(tm(await i18nFromRequest(request))`无权在此版块发帖`, {
 			status: 403,
 		})
 	}
@@ -99,7 +99,7 @@ export default function ThreadNew({ loaderData, actionData }: Route.ComponentPro
 						label={t`标题`}
 						required
 						maxLength={limits?.threadTitleMax}
-						placeholder={t`一句话说清楚要讨论什么`}
+						placeholder={t`输入标题`}
 						autoFocus
 						draftKey="topic:title"
 					/>

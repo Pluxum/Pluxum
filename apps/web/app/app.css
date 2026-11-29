@@ -770,14 +770,18 @@
 	 */
 	.post-body:not(.composer-editor) span.spoiler {
 		border-radius: 2px;
-		background: var(--c-text-weak);
+		background: color-mix(in srgb, var(--c-text-weak) 22%, var(--c-control));
 		color: transparent;
+		padding-inline: 0.25em;
 		cursor: pointer;
 		box-decoration-break: clone;
 		-webkit-box-decoration-break: clone;
 		transition:
 			color 0.15s,
 			background-color 0.15s;
+	}
+	.post-body:not(.composer-editor) span.spoiler:not([data-revealed]):hover {
+		background: color-mix(in srgb, var(--c-text-weak) 30%, var(--c-control));
 	}
 	.post-body:not(.composer-editor) span.spoiler:not([data-revealed]) * {
 		color: transparent;
@@ -799,24 +803,57 @@
 	.composer-editor span.spoiler {
 		border-radius: 2px;
 		background: var(--c-control);
+		padding-inline: 0.25em;
 		text-decoration: underline dotted var(--c-text-weak);
 		text-underline-offset: 3px;
 	}
-	.post-body details.spoiler,
-	.composer-editor .spoiler-block {
+	.post-body details.spoiler {
 		border: 1px solid var(--c-line);
 		border-radius: 2px;
-		padding: 8px 12px;
+		background: var(--c-page);
+		padding: 0;
+	}
+	.post-body details.spoiler[open] {
+		padding-bottom: 10px;
 	}
 	.post-body details.spoiler > summary {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 8px 12px;
 		cursor: pointer;
+		list-style: none;
+		font-size: var(--fs-meta);
 		color: var(--c-text-weak);
 	}
-	.post-body details.spoiler > * + * {
+	.post-body details.spoiler > summary::-webkit-details-marker {
+		display: none;
+	}
+	.post-body details.spoiler > summary::before {
+		content: '▸';
+		font-size: 0.85em;
+		transition: transform 160ms var(--stage-ease);
+	}
+	.post-body details.spoiler[open] > summary::before {
+		transform: rotate(90deg);
+	}
+	.post-body details.spoiler > summary:hover {
+		color: var(--c-text-strong);
+		background: var(--c-hover);
+	}
+	.post-body details.spoiler > :not(summary) {
+		padding-inline: 12px;
+	}
+	.post-body details.spoiler > summary + * {
+		margin-top: 8px;
+	}
+	.post-body details.spoiler > :not(summary) + :not(summary) {
 		margin-top: 0.95em;
 	}
 	.composer-editor .spoiler-block {
-		border-style: dashed;
+		border: 1px dashed var(--c-line);
+		border-radius: 2px;
+		padding: 8px 12px;
 	}
 	.composer-editor .spoiler-block > * + * {
 		margin-top: 0.95em;

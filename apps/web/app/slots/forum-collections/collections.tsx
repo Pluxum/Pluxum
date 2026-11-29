@@ -9,7 +9,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
-import { FormError, Panel, SectionLabel } from '../../components/ui/display'
+import { EmptyState, FormError, Panel } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import {
@@ -33,11 +33,11 @@ async function postExt(i18n: I18n, action: string, input: unknown): Promise<unkn
 			body: JSON.stringify(input),
 		})
 	} catch {
-		throw new Error(tm(i18n)`网络错误，请稍后再试。`)
+		throw new Error(tm(i18n)`网络错误，请重试`)
 	}
 	const body: unknown = await response.json().catch(() => null)
 	if (!response.ok) {
-		throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请稍后再试。`)
+		throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
 	}
 	return body
 }
@@ -119,7 +119,7 @@ function SaveList({ threadId }: { threadId: string }) {
 				<p className="text-ink-weak text-meta">{mine.isError ? t`加载失败` : t`加载中…`}</p>
 			) : mine.data.length === 0 ? (
 				<p className="text-ink-weak text-meta">
-					<Trans>你还没有收藏夹，在下面建一个。</Trans>
+					<Trans>暂无收藏夹，可在下方新建</Trans>
 				</p>
 			) : (
 				<ul className="flex max-h-72 flex-col overflow-y-auto">
@@ -175,11 +175,10 @@ function SaveList({ threadId }: { threadId: string }) {
 						maxLength={COLLECTION_NAME_MAX}
 						value={name}
 						onChange={(event) => setName(event.currentTarget.value)}
-						className="border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent h-control min-w-0 flex-1 rounded-[2px] border px-2.5 text-ui outline-none"
+						className="input min-w-0 flex-1"
 					/>
 					<Button
 						type="submit"
-						size="sm"
 						tone="secondary"
 						isPending={create.isPending}
 						isDisabled={name.trim() === ''}
@@ -191,11 +190,11 @@ function SaveList({ threadId }: { threadId: string }) {
 				<label className="text-ink-weak flex cursor-pointer items-center gap-2 text-meta">
 					<input
 						type="checkbox"
-						className="accent-accent size-3.5"
+						className="accent-accent size-4"
 						checked={shared}
 						onChange={(event) => setShared(event.currentTarget.checked)}
 					/>
-					<Trans>公开（别人能看到和关注）</Trans>
+					<Trans>公开可见</Trans>
 				</label>
 			</form>
 		</Modal.Body>
@@ -203,8 +202,8 @@ function SaveList({ threadId }: { threadId: string }) {
 }
 
 /**
- * `user.profile.tabs`: a member's collections on their profile, the public ones (and the private
- * ones for the member themselves). Nothing when there are none.
+ * A member's collections on their profile tab, the public ones (and the private ones for the
+ * member themselves).
  */
 export function ProfileCollections({ profile }: SlotProps['user.profile.tabs']) {
 	const { t } = useLingui()
@@ -216,26 +215,26 @@ export function ProfileCollections({ profile }: SlotProps['user.profile.tabs']) 
 				await getForumJson(`/ext/${EXT_ID}/of-user?user=${encodeURIComponent(userId)}`, signal),
 			),
 	})
+	if (loaded.isPending) {
+		return <p className="text-ink-weak px-1 py-4 text-meta">{t`加载中…`}</p>
+	}
 	const items = loaded.data ?? []
-	if (items.length === 0) return null
+	if (items.length === 0) {
+		return <EmptyState icon={Bookmark} title={t`暂无收藏夹`} />
+	}
 	return (
-		<section aria-labelledby="profile-collections-heading">
-			<SectionLabel>
-				<span id="profile-collections-heading">
-					<Trans>收藏夹</Trans>
-				</span>
-			</SectionLabel>
-			<Panel as="ul" className="divide-line grid divide-y">
-				{items.map((collection) => {
-					const threads = collection.items
-					const followers = collection.followers
-					return (
-						<li key={collection.id}>
-							<StageLink
-								to={`/collections/${collection.id}`}
-								prefetch="intent"
-								className="hover:bg-hover flex items-center gap-3 px-4 py-3 transition-colors"
-							>
+		<Panel as="ul" className="divide-line grid divide-y">
+			{items.map((collection) => {
+				const threads = collection.items
+				const followers = collection.followers
+				return (
+					<li key={collection.id}>
+						<StageLink
+							to={`/collections/${collection.id}`}
+							prefetch="intent"
+							className="hover:bg-hover flex flex-col gap-1 px-4 py-3 transition-colors sm:flex-row sm:items-center sm:gap-3"
+						>
+							<span className="flex min-w-0 flex-1 items-center gap-3">
 								<Bookmark aria-hidden size={16} className="text-ink-weak shrink-0" />
 								<span className="min-w-0 flex-1">
 									<span className="text-ink-strong flex items-center gap-1.5 font-bold">
@@ -250,14 +249,14 @@ export function ProfileCollections({ profile }: SlotProps['user.profile.tabs']) 
 										</span>
 									)}
 								</span>
-								<span className="text-ink-weak shrink-0 text-meta tabular-nums">
-									{t`${threads} 帖`} · {t`${followers} 人关注`}
-								</span>
-							</StageLink>
-						</li>
-					)
-				})}
-			</Panel>
-		</section>
+							</span>
+							<span className="text-ink-weak shrink-0 pl-7 text-meta tabular-nums sm:pl-0">
+								{t`${threads} 帖`} · {t`${followers} 人关注`}
+							</span>
+						</StageLink>
+					</li>
+				)
+			})}
+		</Panel>
 	)
 }

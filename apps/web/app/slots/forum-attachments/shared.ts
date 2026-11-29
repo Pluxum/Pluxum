@@ -152,7 +152,7 @@ export async function callAction(i18n: I18n, action: string, input: unknown): Pr
 			body: JSON.stringify(input),
 		})
 	} catch {
-		return { ok: false, error: t(i18n)`网络错误，请稍后再试。` }
+		return { ok: false, error: t(i18n)`网络错误，请重试` }
 	}
 	const body: unknown = await response.json().catch(() => null)
 	if (response.ok) return { ok: true, value: body }
@@ -163,8 +163,8 @@ export async function callAction(i18n: I18n, action: string, input: unknown): Pr
 			error !== null
 				? error
 				: response.status === 413
-					? t(i18n)`文件太大了。`
-					: t(i18n)`操作失败，请稍后再试。`,
+					? t(i18n)`文件过大`
+					: t(i18n)`操作失败，请重试`,
 	}
 }
 

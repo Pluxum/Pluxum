@@ -162,7 +162,7 @@ export function PostCard({
 			</div>
 			{post.deleted ? (
 				<p className="text-ink-weak px-4 pt-3 pb-5 italic lg:px-5">
-					<Trans>这条回复已被删除。</Trans>
+					<Trans>该回复已删除</Trans>
 				</p>
 			) : editing ? (
 				<EditPost post={post} bodyMax={bodyMax} onDone={() => setEditing(false)} />

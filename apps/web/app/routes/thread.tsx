@@ -524,7 +524,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 				onLoad={loadNewReplies}
 			/>
 			{posts.items.length === 0 ? (
-				<EmptyState icon={MessageSquare} title={t`这一页没有内容`} />
+				<EmptyState icon={MessageSquare} title={t`本页无内容`} />
 			) : (
 				<ThreadContext.Provider value={threadContext}>
 					<ol className="border-line mt-5 flex flex-col gap-4 max-lg:-mx-4 max-lg:gap-0 max-lg:border-t">
@@ -654,7 +654,7 @@ function MoveThread({
 				required={isNote}
 				maxLength={titleMax}
 				defaultValue={isNote ? '' : thread.title}
-				hint={isNote ? t`转为主题帖后，正文和回复都会保留。` : undefined}
+				hint={isNote ? t`正文和回复会一并保留。` : undefined}
 				autoFocus
 			/>
 			<div className="flex justify-end gap-2">
@@ -734,7 +734,7 @@ function ReplyArea({
 		return (
 			<Panel className="mt-8 flex flex-wrap items-center justify-between gap-4 px-5 py-4 max-lg:hidden">
 				<span className="text-ink">
-					<Trans>登录后参与讨论。</Trans>
+					<Trans>登录后回复</Trans>
 				</span>
 				{loginHref !== undefined && (
 					<ButtonAnchor href={loginHref} tone="primary">

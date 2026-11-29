@@ -78,7 +78,7 @@ function popup(i18n: I18n) {
 					: 'text-ink border-l-transparent'
 			}`
 			const name = document.createElement('span')
-			name.className = 'min-w-0 truncate'
+			name.className = 'min-w-0 flex-1 truncate'
 			name.textContent = `#${choice.name}#`
 			const note = document.createElement('span')
 			note.className = 'text-ink-weak shrink-0 text-meta'

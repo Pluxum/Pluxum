@@ -68,7 +68,7 @@ export function AvatarEditor({ profile }: { profile: UserProfileDto }) {
 			if (failure === null) await revalidator.revalidate()
 			else setError(failure)
 		} catch {
-			setError(kind === 'upload' ? t`这张图片无法读取。` : t`操作失败，请稍后再试。`)
+			setError(kind === 'upload' ? t`无法读取该图片` : t`操作失败，请重试`)
 		} finally {
 			setBusy(null)
 		}
@@ -76,10 +76,10 @@ export function AvatarEditor({ profile }: { profile: UserProfileDto }) {
 
 	function upload(file: File) {
 		void run('upload', async () => {
-			if (!file.type.startsWith('image/')) return t`请选择图片文件。`
+			if (!file.type.startsWith('image/')) return t`请选择图片`
 			const image = await squareAvatar(file)
 			if (image.size > limits.avatarMaxBytes) {
-				return t`图片太大了，头像不能超过 ${maxSize}。`
+				return t`头像不能超过 ${maxSize}`
 			}
 			const result = await callAction(i18n, 'upload-avatar', {
 				userId,

@@ -195,7 +195,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 	const root = useRouteLoaderData<typeof loader>('root')
 	const { t } = useLingui()
 	let status: number | undefined
-	let details = t`发生了意外错误。`
+	let details = t`出现错误`
 	let stack: string | undefined
 	if (isRouteErrorResponse(error)) {
 		status = error.status
@@ -204,7 +204,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 			typeof error.data === 'string' && error.data !== ''
 				? error.data
 				: error.status === 404
-					? t`页面不存在。`
+					? t`页面不存在`
 					: details
 	} else if (import.meta.env.DEV && error instanceof Error) {
 		details = error.message

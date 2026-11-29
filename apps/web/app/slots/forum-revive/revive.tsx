@@ -15,19 +15,19 @@ function dormantDaysOf(entity: ThreadDto | PostDto): number | null {
 	return typeof days === 'number' && Number.isSafeInteger(days) && days > 0 ? days : null
 }
 
-/** `thread.badges`: 「沉睡 N 天后被顶起」 for a week after a reply woke the thread. */
+/** `thread.badges`: 「沉睡 N 天」 for a week after a reply woke the thread. */
 export function RevivedBadge({ thread, tagClassName }: SlotProps['thread.badges']) {
 	const { t } = useLingui()
 	const days = dormantDaysOf(thread)
 	if (days === null) return null
 	return (
 		<Tag icon={Hourglass} className={tagClassName}>
-			{t`沉睡 ${days} 天后被顶起`}
+			{t`沉睡 ${days} 天`}
 		</Tag>
 	)
 }
 
-/** `post.before`: a divider above the reply that woke the thread, 「以下是 N 天后的回复」. */
+/** `post.before`: a divider above the reply that woke the thread, 「N 天后的回复」. */
 export function RevivalDivider({ post }: SlotProps['post.before']) {
 	const { t } = useLingui()
 	const days = dormantDaysOf(post)
@@ -35,13 +35,13 @@ export function RevivalDivider({ post }: SlotProps['post.before']) {
 	return (
 		<li
 			role="separator"
-			aria-label={t`以下是 ${days} 天后的回复`}
-			className="text-ink-weak flex items-center gap-3 text-meta max-lg:px-4 max-lg:py-3"
+			aria-label={t`${days} 天后的回复`}
+			className="text-ink-weak max-lg:border-line-soft flex items-center gap-3 text-meta max-lg:border-b max-lg:px-4 max-lg:py-3"
 		>
 			<span aria-hidden className="border-line flex-1 border-t border-dashed" />
 			<span className="flex items-center gap-1.5">
 				<Hourglass aria-hidden size={12} />
-				{t`以下是 ${days} 天后的回复`}
+				{t`${days} 天后的回复`}
 			</span>
 			<span aria-hidden className="border-line flex-1 border-t border-dashed" />
 		</li>

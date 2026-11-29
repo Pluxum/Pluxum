@@ -17,17 +17,34 @@ export const REFRESH_MS = 10 * 60_000
 export const WEATHER_LEVELS = ['hot', 'sunny', 'cloudy', 'quiet'] as const
 export type WeatherLevel = (typeof WEATHER_LEVELS)[number]
 
+export const HOT_MIN_AUTHORS = 3
+export const SUNNY_MIN_AUTHORS = 2
+
 /**
- * The weather of a category from its activity: 🔥 `hot` with at least 10 posts in a day and twice
- * the usual, ☀️ `sunny` with at least 3 and no fewer than usual, ⛅ `cloudy` with any, 🌙 `quiet`
- * with none. "Usual" is the daily average of the two weeks before, at least 1.
+ * The weather of a category from its activity: 🔥 `hot` with at least 10 posts in a day, at least
+ * `HOT_MIN_AUTHORS` active authors and twice the usual; ☀️ `sunny` with at least 3, at least
+ * `SUNNY_MIN_AUTHORS` active authors and no fewer than usual; ⛅ `cloudy` with any; 🌙 `quiet`
+ * with none. "Usual" is the trimmed daily average of complete baseline days before (up to 14), at
+ * least 1.
  */
 export function weatherOf(
-	activity: Pick<CategoryActivity, 'last24h' | 'dailyAverage'>,
+	activity: Pick<CategoryActivity, 'last24h' | 'activeAuthors24h' | 'dailyAverage'>,
 ): WeatherLevel {
-	const usual = Math.max(activity.dailyAverage, 1)
-	if (activity.last24h >= 10 && activity.last24h >= usual * 2) return 'hot'
-	if (activity.last24h >= 3 && activity.last24h >= usual) return 'sunny'
+	const usual = Math.max(activity.dailyAverage ?? 0, 1)
+	if (
+		activity.last24h >= 10 &&
+		activity.activeAuthors24h >= HOT_MIN_AUTHORS &&
+		activity.last24h >= usual * 2
+	) {
+		return 'hot'
+	}
+	if (
+		activity.last24h >= 3 &&
+		activity.activeAuthors24h >= SUNNY_MIN_AUTHORS &&
+		activity.last24h >= usual
+	) {
+		return 'sunny'
+	}
 	if (activity.last24h > 0) return 'cloudy'
 	return 'quiet'
 }
@@ -41,8 +58,8 @@ export const CategoryWeather = Type.Object({
 		Type.Literal('quiet'),
 	]),
 	last24h: Type.Integer({ minimum: 0 }),
-	/** Posts per day over the two weeks before, rounded to one decimal. */
-	dailyAverage: Type.Number({ minimum: 0 }),
+	/** Trimmed posts per day over complete baseline days before (up to 14), rounded to one decimal, or null when too new. */
+	dailyAverage: Type.Union([Type.Number({ minimum: 0 }), Type.Null()]),
 })
 export type CategoryWeather = Static<typeof CategoryWeather>
 
@@ -59,8 +76,8 @@ type Forecast = Readonly<{ at: Date; byCategory: ReadonlyMap<string, CategoryWea
  * `categoryActivity`) and keeps a weather per category in memory: nothing is stored.
  *
  * Contributes:
- * - `uiSlots`: the weather under a category's title (`category.header`) and beside each category
- *   in the home page's list (`category.badges`);
+ * - `uiSlots`: the weather under a category's title (`category.header`), beside each category in
+ *   the rail and lists (`category.badges`), and the home sidebar weather summary (`home.sidebar`);
  * - `extActions` `GET /api/forum/ext/forum-weather/all`: the weather of every category the reader
  *   may see.
  */
@@ -80,7 +97,7 @@ export class ForumWeatherPlugin extends BasePlugin {
 		this.ctx.effects.defer(
 			this.core.registerUiSlots({
 				id: WEATHER_EXT_ID,
-				slots: ['category.header', 'category.badges'],
+				slots: ['category.header', 'category.badges', 'home.sidebar'],
 			}),
 		)
 		this.ctx.effects.defer(
@@ -100,7 +117,7 @@ export class ForumWeatherPlugin extends BasePlugin {
 								categoryId: category.id,
 								level: 'quiet' as const,
 								last24h: 0,
-								dailyAverage: 0,
+								dailyAverage: null,
 							},
 					)
 					return Result.ok({ items, updatedAt: forecast.at.toISOString() })
@@ -142,7 +159,8 @@ export class ForumWeatherPlugin extends BasePlugin {
 							categoryId: entry.categoryId,
 							level: weatherOf(entry),
 							last24h: entry.last24h,
-							dailyAverage: Math.round(entry.dailyAverage * 10) / 10,
+							dailyAverage:
+								entry.dailyAverage === null ? null : Math.round(entry.dailyAverage * 10) / 10,
 						},
 					]),
 				)

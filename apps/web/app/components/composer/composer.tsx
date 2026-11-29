@@ -349,7 +349,7 @@ export function Composer({
 			? undefined
 			: fits
 				? t`支持 Markdown`
-				: t`含表格或图片，切到富文本会改变它们。`
+				: t`含复杂语法，已保持源码模式`
 
 	const toggle = rich !== null && format === 'markdown' && (
 		<button
@@ -366,7 +366,7 @@ export function Composer({
 		<div ref={root} className={`flex flex-col gap-1${fill ? ' composer-fill' : ''}`}>
 			{showRich ? (
 				<>
-					<div className="flex min-h-7 items-center gap-2">
+					<div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
 						{!hideLabel && <span className="label">{label}</span>}
 						{tools}
 						{toggle}
@@ -401,7 +401,7 @@ export function Composer({
 					}}
 					fullWidth
 				>
-					<div className="flex min-h-7 items-center gap-2 empty:hidden">
+					<div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
 						<Label className={hideLabel ? 'sr-only' : undefined}>{label}</Label>
 						{tools}
 						{toggle}

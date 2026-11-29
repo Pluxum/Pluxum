@@ -36,7 +36,7 @@ import {
 	listShouldRevalidate,
 } from '../lib/stage'
 import type { loader as rootLoader } from '../root'
-import { CategoryHeaderSlots } from '../slots/slots'
+import { CategoryBadgeSlots, CategoryHeaderSlots } from '../slots/slots'
 import { pageTitle } from '../lib/site'
 import { i18nOfRoot } from '../lib/i18n'
 import { STREAM_LABEL } from '../lib/stream'
@@ -146,6 +146,7 @@ export default function Category({ loaderData }: Route.ComponentProps) {
 							>
 								{categoryName}
 							</StageLink>
+							<CategoryBadgeSlots categoryId={category.id} />
 							<span className="ml-auto flex shrink-0 items-center">
 								{canCreate || loginToPost !== undefined ? action(true) : null}
 								<FoldListButton />
@@ -158,7 +159,7 @@ export default function Category({ loaderData }: Route.ComponentProps) {
 							actions={<div className="max-lg:hidden">{action(false)}</div>}
 						/>
 					)}
-					<CategoryHeaderSlots category={category} />
+					<CategoryHeaderSlots category={category} compact={detailOpen} />
 					{canPostNote && <NoteComposer max={forum?.limits.noteBodyMax} onPosted={setFresh} />}
 					<NewActivityPrompt
 						label={activity === null ? null : t`${newCount} 条新内容`}
@@ -168,14 +169,8 @@ export default function Category({ loaderData }: Route.ComponentProps) {
 					{threads.items.length === 0 ? (
 						<EmptyState
 							icon={MessagesSquare}
-							title={
-								threads.total > 0
-									? t`这一页没有内容`
-									: isStream
-										? t`还没有动态`
-										: t`这个版块还没有主题`
-							}
-							hint={threads.total === 0 && canCreate ? t`来发布第一个主题吧。` : undefined}
+							title={threads.total > 0 ? t`本页无内容` : isStream ? t`暂无动态` : t`暂无主题`}
+							hint={threads.total === 0 && canCreate ? t`发布第一个主题` : undefined}
 							action={threads.total === 0 ? action(detailOpen) : undefined}
 						/>
 					) : (

@@ -58,10 +58,10 @@ async function call(i18n: I18n, path: string, input?: unknown): Promise<Outcome>
 		if (response.ok) return { ok: true, body }
 		return {
 			ok: false,
-			error: apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请稍后再试。`,
+			error: apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`,
 		}
 	} catch {
-		return { ok: false, error: tm(i18n)`网络错误，请稍后再试。` }
+		return { ok: false, error: tm(i18n)`网络错误，请重试` }
 	}
 }
 
@@ -251,7 +251,7 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 				{editing === 'delete' ? (
 					<form className="flex flex-col gap-3 px-4 py-3" onSubmit={(e) => void deleteAccount(e)}>
 						<p className="text-ink">
-							<Trans>注销后无法恢复，发过的内容会转到 Ghost 名下。</Trans>
+							<Trans>注销后不可恢复，已发内容将匿名保留。</Trans>
 						</p>
 						<FormError message={error} />
 						<TextInputField

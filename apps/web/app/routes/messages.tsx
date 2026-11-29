@@ -140,7 +140,7 @@ export default function Messages({ loaderData }: Route.ComponentProps) {
 				/>
 			</div>
 			{list.items.length === 0 && open === undefined ? (
-				<EmptyState icon={MessagesSquare} title={t`还没有私信`} />
+				<EmptyState icon={MessagesSquare} title={t`暂无私信`} />
 			) : (
 				// One panel: the list and the open conversation side by side (one at a time on phones).
 				// Keep a space before each `${}` here: Tailwind does not read a class glued to one.
@@ -260,7 +260,7 @@ function StartDialog({ viewerId, onClose }: { viewerId: string; onClose: () => v
 		} catch (failure) {
 			setError(
 				(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
-					t`操作失败，请稍后再试。`,
+					t`操作失败，请重试`,
 			)
 		} finally {
 			setBusy(false)

@@ -53,10 +53,10 @@ async function call(i18n: I18n, action: string, input?: unknown): Promise<Outcom
 		)
 		const body: unknown = await response.json().catch(() => null)
 		if (response.ok && isMailState(body)) return { ok: true, state: body }
-		const message = apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请稍后再试。`
+		const message = apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`
 		return { ok: false, error: message }
 	} catch {
-		return { ok: false, error: tm(i18n)`网络错误，请稍后再试。` }
+		return { ok: false, error: tm(i18n)`网络错误，请重试` }
 	}
 }
 
@@ -109,7 +109,7 @@ export function MailSettings({ profile }: { profile: UserProfileDto }) {
 					<p className="text-ink-weak flex items-start gap-2">
 						<MailX aria-hidden className="mt-0.5 size-4 shrink-0" />
 						<span>
-							<Trans>登录账号没有已验证的邮箱，收不到邮件提醒。</Trans>
+							<Trans>账号未验证邮箱，无法接收邮件。</Trans>
 						</span>
 					</p>
 				) : (
@@ -123,7 +123,7 @@ export function MailSettings({ profile }: { profile: UserProfileDto }) {
 								onChange={(event) => updatePreference({ enabled: event.currentTarget.checked })}
 							/>
 							<span>
-								<Trans>有人回复或提到我时发邮件给我</Trans>
+								<Trans>收到回复或提及时发送邮件</Trans>
 							</span>
 						</label>
 						<label className="text-ink flex flex-wrap items-center gap-2.5">

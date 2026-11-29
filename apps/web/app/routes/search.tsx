@@ -260,7 +260,7 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 					{results === null ? (
 						error === undefined && <EmptyState icon={Search} title={t`输入关键词开始搜索`} />
 					) : results.items.length === 0 ? (
-						<EmptyState icon={SearchX} title={t`没有找到匹配的内容`} />
+						<EmptyState icon={SearchX} title={t`无匹配结果`} />
 					) : (
 						<section>
 							<SectionLabel>
