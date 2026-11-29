@@ -8,11 +8,13 @@ import {
 	BetweenVerticalEnd,
 	Bold,
 	Code,
+	EyeOff,
 	Heading2,
 	Heading3,
 	Italic,
 	Link as LinkIcon,
 	List,
+	ListCollapse,
 	ListOrdered,
 	type LucideIcon,
 	Minus,
@@ -90,6 +92,13 @@ const TOOL_GROUPS: readonly (readonly Tool[])[] = [
 			run: (editor) => editor.chain().focus().toggleCode().run(),
 			active: (editor) => editor.isActive('code'),
 		},
+		{
+			id: 'spoiler',
+			label: msg`剧透`,
+			icon: EyeOff,
+			run: (editor) => editor.chain().focus().toggleSpoiler().run(),
+			active: (editor) => editor.isActive('spoiler'),
+		},
 	],
 	[
 		{
@@ -133,6 +142,13 @@ const TOOL_GROUPS: readonly (readonly Tool[])[] = [
 			icon: SquareCode,
 			run: (editor) => editor.chain().focus().toggleCodeBlock().run(),
 			active: (editor) => editor.isActive('codeBlock'),
+		},
+		{
+			id: 'spoiler-block',
+			label: msg`剧透块`,
+			icon: ListCollapse,
+			run: (editor) => editor.chain().focus().toggleSpoilerBlock().run(),
+			active: (editor) => editor.isActive('spoilerBlock'),
 		},
 		{
 			id: 'rule',

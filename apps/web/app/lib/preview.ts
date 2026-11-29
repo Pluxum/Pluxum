@@ -1,3 +1,4 @@
+import { hideSpoilersInHtml } from '@pluxum/domain'
 // What a hover card needs to know: which links it explains and how a post is shortened.
 
 export type PreviewTarget =
@@ -32,7 +33,7 @@ export function previewTarget(href: string, origin: string): PreviewTarget | nul
 
 /** The text of a rendered post, tags dropped and whitespace folded, cut at `max` characters. */
 export function excerptOf(html: string, max: number): string {
-	const text = html
+	const text = hideSpoilersInHtml(html)
 		.replaceAll(/<(?:br|\/p|\/li|\/h[1-6]|\/tr|\/blockquote)\b[^>]*>/gi, ' ')
 		.replaceAll(/<[^>]*>/g, '')
 		.replaceAll('&amp;', '&')

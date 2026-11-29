@@ -763,6 +763,72 @@
 		background: color-mix(in srgb, var(--c-accent) 18%, transparent);
 	}
 
+	/*
+	 * Spoilers. `||…||` hides its words behind a bar until clicked (SpoilerReveal sets
+	 * data-revealed); `:::剧透` blocks fold behind their summary. The editor shows both openly,
+	 * marked as spoilers, so the author sees what they hide.
+	 */
+	.post-body:not(.composer-editor) span.spoiler {
+		border-radius: 2px;
+		background: var(--c-text-weak);
+		color: transparent;
+		cursor: pointer;
+		box-decoration-break: clone;
+		-webkit-box-decoration-break: clone;
+		transition:
+			color 0.15s,
+			background-color 0.15s;
+	}
+	.post-body:not(.composer-editor) span.spoiler:not([data-revealed]) * {
+		color: transparent;
+		background: transparent;
+		text-decoration-color: transparent;
+	}
+	.post-body:not(.composer-editor) span.spoiler:not([data-revealed]) img {
+		visibility: hidden;
+	}
+	.post-body:not(.composer-editor) span.spoiler[data-revealed] {
+		background: var(--c-control);
+		color: inherit;
+		cursor: auto;
+	}
+	.post-body span.spoiler:focus-visible {
+		outline: 2px solid var(--c-accent);
+		outline-offset: 1px;
+	}
+	.composer-editor span.spoiler {
+		border-radius: 2px;
+		background: var(--c-control);
+		text-decoration: underline dotted var(--c-text-weak);
+		text-underline-offset: 3px;
+	}
+	.post-body details.spoiler,
+	.composer-editor .spoiler-block {
+		border: 1px solid var(--c-line);
+		border-radius: 2px;
+		padding: 8px 12px;
+	}
+	.post-body details.spoiler > summary {
+		cursor: pointer;
+		color: var(--c-text-weak);
+	}
+	.post-body details.spoiler > * + * {
+		margin-top: 0.95em;
+	}
+	.composer-editor .spoiler-block {
+		border-style: dashed;
+	}
+	.composer-editor .spoiler-block > * + * {
+		margin-top: 0.95em;
+	}
+	.composer-editor .spoiler-block::before {
+		content: '▸ ' attr(data-title);
+		display: block;
+		margin-bottom: 0.4em;
+		color: var(--c-text-weak);
+		font-size: 0.87em;
+	}
+
 	/* Images of forum files, inline with the text; a click opens them in the viewer. */
 	.post-body img {
 		display: inline-block;

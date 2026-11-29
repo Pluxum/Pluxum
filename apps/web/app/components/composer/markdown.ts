@@ -1,4 +1,12 @@
-import { type Editor, Extension, type Extensions, markInputRule } from '@tiptap/core'
+import {
+	type Editor,
+	Extension,
+	type Extensions,
+	type JSONContent,
+	Mark,
+	markInputRule,
+	Node,
+} from '@tiptap/core'
 import { Heading, type Level } from '@tiptap/extension-heading'
 import { Image } from '@tiptap/extension-image'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
@@ -34,6 +42,7 @@ const MARKDOWN_SIGNS = [
 	/^\s*\|?[^\n]*\|[^\n]*\n\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/m, // tables
 	/\*\*[^*\n]+\*\*|~~[^~\n]+~~|`[^`\n]+`/, // bold, strike, inline code
 	/!?\[[^\]\n]*\]\([^)\s]+\)/, // links and images
+	/\|\|[^|\s][^|\n]*\|\||^:::(?:剧透|spoiler)/m, // spoilers
 ]
 
 /**
@@ -99,6 +108,122 @@ const tableExtensions: Extensions = [
 	TableCell.extend({ content: 'paragraph+' }),
 ]
 
+/** `||藏起来的字||`, as forum-markdown reads it. */
+const SPOILER_INLINE = /^\|\|(?=[^|\s])([^\n]*?[^|\s])\|\|(?!\|)/
+/** `:::剧透 标题` (or `:::spoiler`), the content, a line of `:::`. */
+const SPOILER_BLOCK =
+	/^:::(?:剧透|spoiler)(?:[ \t]+([^\n]*?))?[ \t]*\n([\s\S]*?)\n:::[ \t]*(?:\n+|$)/
+
+declare module '@tiptap/core' {
+	interface Commands<ReturnType> {
+		spoiler: {
+			/** Hides the selected text behind `||…||`, or shows it again. */
+			toggleSpoiler: () => ReturnType
+		}
+		spoilerBlock: {
+			/** Puts the selected blocks inside a `:::剧透` block, or takes them out. */
+			toggleSpoilerBlock: () => ReturnType
+		}
+	}
+}
+
+/** Inline spoiler text: shown struck through with a tint in the editor, hidden in the post. */
+const Spoiler = Mark.create({
+	name: 'spoiler',
+	parseHTML() {
+		return [{ tag: 'span.spoiler' }]
+	},
+	renderHTML() {
+		return ['span', { class: 'spoiler' }, 0]
+	},
+	markdownTokenName: 'spoiler',
+	markdownTokenizer: {
+		name: 'spoiler',
+		level: 'inline',
+		start: (src) => src.indexOf('||'),
+		tokenize(src, tokens, lexer) {
+			// The tail of `|||` is not an opening.
+			if (tokens.at(-1)?.raw?.endsWith('|') === true) return undefined
+			const match = SPOILER_INLINE.exec(src)
+			if (!match) return undefined
+			return { type: 'spoiler', raw: match[0], tokens: lexer.inlineTokens(match[1] ?? '') }
+		},
+	},
+	parseMarkdown: (token, helpers) =>
+		helpers.applyMark('spoiler', helpers.parseInline(token.tokens ?? [])),
+	renderMarkdown: (node, helpers) => `||${helpers.renderChildren(node)}||`,
+	addCommands() {
+		return {
+			toggleSpoiler:
+				() =>
+				({ commands }) =>
+					commands.toggleMark(this.name),
+		}
+	},
+})
+
+/**
+ * A spoiler block: its blocks behind a summary line. The title is kept as written in the source
+ * (`:::剧透 标题`) and shown above the content; a block made here has none.
+ */
+const SpoilerBlock = Node.create({
+	name: 'spoilerBlock',
+	group: 'block',
+	content: 'block+',
+	defining: true,
+	addAttributes() {
+		return {
+			title: {
+				default: '',
+				parseHTML: (element) => element.getAttribute('data-title') ?? '',
+				renderHTML: (attributes) => ({ 'data-title': String(attributes.title ?? '') }),
+			},
+		}
+	},
+	parseHTML() {
+		return [{ tag: 'div[data-spoiler-block]' }]
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ['div', { ...HTMLAttributes, 'data-spoiler-block': '', class: 'spoiler-block' }, 0]
+	},
+	markdownTokenName: 'spoilerBlock',
+	markdownTokenizer: {
+		name: 'spoilerBlock',
+		level: 'block',
+		start: (src) => src.match(/^:::/m)?.index ?? -1,
+		tokenize(src, _tokens, lexer) {
+			const match = SPOILER_BLOCK.exec(src)
+			if (!match) return undefined
+			return {
+				type: 'spoilerBlock',
+				raw: match[0],
+				title: (match[1] ?? '').trim(),
+				tokens: lexer.blockTokens(match[2] ?? ''),
+			}
+		},
+	},
+	parseMarkdown: (token, helpers) => {
+		const parse = helpers.parseBlockChildren ?? helpers.parseChildren
+		const title = typeof token.title === 'string' ? token.title : ''
+		return helpers.createNode('spoilerBlock', { title }, parse(token.tokens ?? []))
+	},
+	renderMarkdown: (node: JSONContent, helpers) => {
+		const title = typeof node.attrs?.title === 'string' ? node.attrs.title.trim() : ''
+		const body = (node.content ?? [])
+			.map((child, index) => helpers.renderChild?.(child, index) ?? helpers.renderChildren([child]))
+			.join('\n\n')
+		return `:::剧透${title === '' ? '' : ` ${title}`}\n${body}\n:::`
+	},
+	addCommands() {
+		return {
+			toggleSpoilerBlock:
+				() =>
+				({ commands }) =>
+					commands.toggleWrap(this.name),
+		}
+	},
+})
+
 // Level 1 is the thread title; the renderer has no style below level 4.
 const HEADING_LEVELS: Level[] = [2, 3, 4]
 
@@ -117,7 +242,7 @@ const ForumHeading = Heading.extend({
 /**
  * The editor's extensions for the forum's Markdown dialect (see forum-markdown): paragraphs, line
  * breaks, headings 2–4, bold, italic, strikethrough, inline code, code blocks, quotes, lists,
- * links, rules, tables and images of forum files. Everything the renderer does not show as formatting stays switched off here,
+ * links, rules, tables, images of forum files and spoilers. Everything the renderer does not show as formatting stays switched off here,
  * so the editor cannot produce what a post would not display.
  *
  * Built per editor rather than shared: this is where formats contributed by other extensions
@@ -140,6 +265,8 @@ export function composerExtensions(): Extensions {
 		}),
 		ForumHeading.configure({ levels: HEADING_LEVELS }),
 		ForumImage,
+		Spoiler,
+		SpoilerBlock,
 		...tableExtensions,
 		InlineInputRules,
 		MarkdownPaste,

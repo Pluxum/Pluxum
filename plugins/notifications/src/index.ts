@@ -11,6 +11,7 @@ import {
 	type NotificationPageDto,
 	type Principal,
 	type UserDto,
+	hideSpoilersInSource,
 } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import {
@@ -131,7 +132,7 @@ function queryInt(value: string | undefined): number | undefined {
 }
 
 function summarizeReplyBody(raw: string, maxChars: number): string | undefined {
-	const cleaned = raw.replaceAll(/\s+/gu, ' ').trim()
+	const cleaned = hideSpoilersInSource(raw).replaceAll(/\s+/gu, ' ').trim()
 	if (!cleaned) return undefined
 	const chars = Array.from(cleaned)
 	if (chars.length <= maxChars) return cleaned

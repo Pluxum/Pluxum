@@ -1,3 +1,4 @@
+import { hideSpoilersInSource } from '@pluxum/domain'
 /** Characters of an answer kept to show under the question. */
 export const EXCERPT_CHARS = 120
 
@@ -6,7 +7,7 @@ export const EXCERPT_CHARS = 120
  * reduced to their text, whitespace collapsed, cut to `max` characters.
  */
 export function excerptOf(source: string, max = EXCERPT_CHARS): string {
-	const text = source
+	const text = hideSpoilersInSource(source)
 		.replaceAll(/```[\s\S]*?```/gu, ' ')
 		.replaceAll(/!\[[^\]]*\]\([^)]*\)/gu, ' ')
 		.replaceAll(/\[([^\]]*)\]\([^)]*\)/gu, '$1')

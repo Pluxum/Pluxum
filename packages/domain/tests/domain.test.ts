@@ -8,6 +8,8 @@ import {
 	parseThreadRef,
 	parseUserRef,
 	tagsIn,
+	hideSpoilersInHtml,
+	hideSpoilersInSource,
 	validateHandle,
 	validateSearchQuery,
 	validateThreadTitle,
@@ -146,5 +148,18 @@ describe('topics', () => {
 		).toEqual(['话题', '天气', 'Rust'])
 		expect(tagsIn('#ＲＵＳＴ# #rust#')).toEqual(['ＲＵＳＴ'])
 		expect(tagsIn('#a# #b# #c# #d# #e# #f#')).toHaveLength(5)
+	})
+})
+
+describe('spoilers in excerpts', () => {
+	it('puts a placeholder where a spoiler would show', () => {
+		expect(hideSpoilersInSource('他 ||死了|| 吗\n:::剧透 结局\n全灭\n:::\n完 a || b')).toBe(
+			'他 ［剧透］ 吗\n［剧透］\n完 a || b',
+		)
+		expect(
+			hideSpoilersInHtml(
+				'<p>他 <span class="spoiler">死了</span></p><details class="spoiler"><summary>结局</summary><p>全灭</p></details>',
+			),
+		).toBe('<p>他 ［剧透］</p><p>［剧透］</p>')
 	})
 })

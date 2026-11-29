@@ -1,3 +1,4 @@
+import { hideSpoilersInHtml } from '@pluxum/domain'
 // Atom feeds of the forum (the whole site, one category, one person): what the feed routes write.
 // Pure, so the shape is tested without a server.
 
@@ -51,7 +52,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
 
 /** The text of a fragment of HTML, on one line: for a note's title, which has none of its own. */
 export function textOf(html: string): string {
-	return html
+	return hideSpoilersInHtml(html)
 		.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
 		.replace(/<[^>]*>/g, ' ')
 		.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {

@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto'
-import { isEntityId, noticeDetail, type Principal, type ThreadKind } from '@pluxum/domain'
+import {
+	isEntityId,
+	noticeDetail,
+	type Principal,
+	type ThreadKind,
+	hideSpoilersInSource,
+} from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth } from '@pluxum/auth'
 import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
@@ -62,7 +68,7 @@ export function quoteNoticeId(sourcePostId: string, targetPostId: string): strin
 
 /** Plain text of a Markdown body, cut at `max` characters. */
 export function excerptOf(body: string, max = EXCERPT_CHARS): string {
-	const text = body
+	const text = hideSpoilersInSource(body)
 		.replaceAll(/```[\s\S]*?```|~~~[\s\S]*?~~~/gu, ' ')
 		.replaceAll(/!\[[^\]]*\]\([^)]*\)/gu, ' ')
 		.replaceAll(/\[([^\]]*)\]\([^)]*\)/gu, '$1')

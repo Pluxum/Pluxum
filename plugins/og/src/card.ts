@@ -1,3 +1,4 @@
+import { hideSpoilersInHtml } from '@pluxum/domain'
 import type { Node } from '@pluxel/plugin-takumi'
 
 /** What one thread's social card shows. */
@@ -31,7 +32,7 @@ const MARK_SRC = `data:image/svg+xml;base64,${Buffer.from(MARK_SVG).toString('ba
 
 /** Plain text from a post's sanitized HTML, whitespace collapsed. */
 export function plainText(html: string): string {
-	return html
+	return hideSpoilersInHtml(html)
 		.replaceAll(/<[^>]*>/g, ' ')
 		.replaceAll(/&(?:#(\d+)|#x([\da-f]+)|(amp|lt|gt|quot|apos|nbsp));/gi, (_, dec, hex, name) => {
 			if (dec) return String.fromCodePoint(Number(dec))

@@ -825,6 +825,18 @@ msgstr "Go to messages"
 msgid "前往通知"
 msgstr "Go to notifications"
 
+#: app/components/composer/rich-editor.tsx
+msgid "剧透"
+msgstr "Spoiler"
+
+#: app/components/forum/spoilers.tsx
+msgid "剧透，点击显示"
+msgstr "Spoiler, click to show"
+
+#: app/components/composer/rich-editor.tsx
+msgid "剧透块"
+msgstr "Spoiler block"
+
 #: app/routes/user.tsx
 msgid "加入于"
 msgstr "Joined"

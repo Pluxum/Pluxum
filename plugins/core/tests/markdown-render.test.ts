@@ -24,6 +24,22 @@ describe('renderMarkdown', () => {
 		expect(html('---')).toBe('<hr>')
 	})
 
+	it('hides spoilers, inline and in blocks, but not stray bars or colons', () => {
+		expect(html('结局是 ||他**没**死|| 吧')).toBe(
+			'<p>结局是 <span class="spoiler">他<strong>没</strong>死</span> 吧</p>',
+		)
+		expect(html(':::剧透 第三集 <b>\n大反转\n\n- 一\n:::\n\n之后')).toBe(
+			'<details class="spoiler"><summary>第三集 &lt;b&gt;</summary><p>大反转</p>\n<ul>\n<li>一</li>\n</ul>\n</details>\n<p>之后</p>',
+		)
+		expect(html(':::spoiler\nx\n:::')).toBe(
+			'<details class="spoiler"><summary>剧透</summary><p>x</p>\n</details>',
+		)
+		expect(html('a || b || c、||| x |||、`||代码||`')).toBe(
+			'<p>a || b || c、||| x |||、<code>||代码||</code></p>',
+		)
+		expect(html(':::剧透 没有结尾\nx')).toBe('<p>:::剧透 没有结尾<br>x</p>')
+	})
+
 	it('shows images of forum files and nothing else', () => {
 		expect(html(`看 ![截图 "a"](${FILE} "标题") 这里`)).toBe(
 			`<p>看 <img src="${FILE}" alt="截图 &quot;a&quot;" title="标题"> 这里</p>`,

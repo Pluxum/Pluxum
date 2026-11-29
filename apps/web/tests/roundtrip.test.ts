@@ -76,6 +76,12 @@ const PRESERVED: readonly (readonly [name: string, source: string, rewritten: st
 		'[#天气#](/tags/%E5%A4%A9%E6%B0%94) 和 #闲聊#',
 		'[#天气#](/tags/%E5%A4%A9%E6%B0%94) 和 #闲聊#',
 	],
+	['inline spoilers', '结局是 ||他**没**死|| 吧', '结局是 ||他**没**死|| 吧'],
+	[
+		'spoiler blocks, with and without a title',
+		':::剧透 第三集\n大反转\n\n- 一\n- 二\n:::\n\n:::spoiler\n没有标题\n:::',
+		':::剧透 第三集\n大反转\n\n- 一\n- 二\n:::\n\n:::剧透\n没有标题\n:::',
+	],
 	// Shown as typed text by the renderer, before and after.
 	['images from elsewhere', '![图](https://example.com/a.png)', '![图](https://example.com/a.png)'],
 ]

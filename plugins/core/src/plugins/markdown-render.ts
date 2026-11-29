@@ -22,7 +22,7 @@ function escapeHtml(text: string): string {
 
 /**
  * The forum's Markdown dialect: CommonMark plus GFM tables, strikethrough and autolinks, with a
- * single newline kept as a line break. Syntax outside the dialect is shown as the text that was
+ * single newline kept as a line break, and spoilers (`||行内||`, `:::剧透 标题` blocks). Syntax outside the dialect is shown as the text that was
  * typed. The one piece of raw HTML it reads is `<br>`, the GFM way to break a line inside a table
  * cell (and what the composer saves for one).
  */
@@ -30,7 +30,61 @@ const marked = new Marked({ gfm: true, breaks: true, async: false })
 
 const LINE_BREAK = /^<br\s*\/?>$/i
 
+/** `||藏起来的字||`: inline text hidden until the reader reveals it. */
+const SPOILER_INLINE = /^\|\|(?=[^|\s])([^\n]*?[^|\s])\|\|(?!\|)/
+/**
+ * A block hidden behind a summary line: `:::剧透 标题` (or `:::spoiler`), the content, then a line
+ * of `:::` alone. The title is optional.
+ */
+const SPOILER_BLOCK =
+	/^:::(?:剧透|spoiler)(?:[ \t]+([^\n]*?))?[ \t]*\n([\s\S]*?)\n:::[ \t]*(?:\n+|$)/
+/** What a spoiler block says when it has no title of its own. */
+export const SPOILER_DEFAULT_TITLE = '剧透'
+
 marked.use({
+	extensions: [
+		{
+			name: 'spoiler',
+			level: 'inline',
+			start: (src: string) => src.indexOf('||'),
+			tokenizer(src: string, tokens: Tokens.Generic[]) {
+				// The tail of `|||` is not an opening.
+				if (tokens.at(-1)?.raw.endsWith('|') === true) return undefined
+				const match = SPOILER_INLINE.exec(src)
+				if (!match) return undefined
+				return {
+					type: 'spoiler',
+					raw: match[0],
+					tokens: this.lexer.inlineTokens(match[1] ?? ''),
+				}
+			},
+			renderer(token) {
+				return `<span class="spoiler">${this.parser.parseInline(token.tokens ?? [])}</span>`
+			},
+		},
+		{
+			name: 'spoilerBlock',
+			level: 'block',
+			start: (src: string) => src.match(/^:::/m)?.index,
+			tokenizer(src: string) {
+				const match = SPOILER_BLOCK.exec(src)
+				if (!match) return undefined
+				return {
+					type: 'spoilerBlock',
+					raw: match[0],
+					title: (match[1] ?? '').trim(),
+					tokens: this.lexer.blockTokens(match[2] ?? ''),
+				}
+			},
+			renderer(token) {
+				const title =
+					typeof token.title === 'string' && token.title !== ''
+						? token.title
+						: SPOILER_DEFAULT_TITLE
+				return `<details class="spoiler"><summary>${escapeHtml(title)}</summary>${this.parser.parse(token.tokens ?? [])}</details>\n`
+			},
+		},
+	],
 	renderer: {
 		// Level 1 belongs to the thread title, and levels below 4 have no style of their own.
 		heading({ tokens, depth }: Tokens.Heading): string {

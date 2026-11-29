@@ -53,6 +53,9 @@ const ALLOWED: sanitizeHtml.IOptions = {
 		'tr',
 		'th',
 		'td',
+		// Spoiler blocks
+		'details',
+		'summary',
 		// Inline
 		'strong',
 		'em',
@@ -60,6 +63,8 @@ const ALLOWED: sanitizeHtml.IOptions = {
 		'code',
 		'a',
 		'img',
+		// Inline spoilers
+		'span',
 	],
 	allowedAttributes: {
 		a: ['href', 'rel'],
@@ -72,7 +77,12 @@ const ALLOWED: sanitizeHtml.IOptions = {
 	// An image of anything but a forum file is dropped (its alt text has nowhere to go).
 	exclusiveFilter: (frame) => frame.tag === 'img' && !FORUM_FILE.test(frame.attribs.src ?? ''),
 	// Code blocks carry their language as `language-xxx`.
-	allowedClasses: { code: [/^language-[\w+#.-]{1,32}$/] },
+	allowedClasses: {
+		code: [/^language-[\w+#.-]{1,32}$/],
+		// Spoilers (`||…||` and `:::剧透`) are the only classes posts carry otherwise.
+		span: ['spoiler'],
+		details: ['spoiler'],
+	},
 	// Relative URLs (paths within the forum) are allowed as well; protocol-relative ones are not.
 	allowedSchemes: ['http', 'https', 'mailto'],
 	allowProtocolRelative: false,

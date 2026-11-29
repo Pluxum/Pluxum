@@ -5,6 +5,7 @@ import {
 	type ForumNotification,
 	type ThreadKind,
 	type UserDto,
+	hideSpoilersInSource,
 } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { answeredAuthorOf, ForumCorePlugin, type PostAfterWriteEvent } from '@pluxum/core'
@@ -41,7 +42,7 @@ export function mentionNoticeId(postId: string, recipientId: string): string {
 }
 
 function excerptOf(body: string): string | undefined {
-	const cleaned = body.replaceAll(/\s+/gu, ' ').trim()
+	const cleaned = hideSpoilersInSource(body).replaceAll(/\s+/gu, ' ').trim()
 	if (!cleaned) return undefined
 	const chars = Array.from(cleaned)
 	return chars.length <= EXCERPT_CHARS ? cleaned : `${chars.slice(0, EXCERPT_CHARS).join('')}…`
