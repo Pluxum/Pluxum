@@ -31,6 +31,7 @@ import type { loader as rootLoader } from '../root'
 import { siteOf } from '../lib/site'
 import { STREAM_LABEL } from '../lib/stream'
 import { MESSAGES_EXT_ID, useUnreadMessages } from '../lib/messages'
+import { CategoryBadgeSlots } from '../slots/slots'
 
 /**
  * The stage frame around every list and detail route. It owns the category navigation: a column
@@ -361,6 +362,9 @@ function CategoryNavPanel({
 										</span>
 									</span>
 									<span className={`min-w-0 flex-1 truncate ${RAIL_LABEL}`}>{cat.name}</span>
+									<span className={`flex shrink-0 ${RAIL_LABEL}`}>
+										<CategoryBadgeSlots categoryId={cat.id} />
+									</span>
 									<span className={`text-ink-weak shrink-0 text-meta tabular-nums ${RAIL_LABEL}`}>
 										{cat.threadCount}
 									</span>

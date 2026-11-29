@@ -364,6 +364,8 @@ export const UI_SLOTS = [
 	'post.embeds',
 	/** Beside the home feed on wide screens, under the community panel (hot topics). */
 	'home.sidebar',
+	/** Beside a category's name in the home page's list of categories (weather). */
+	'category.badges',
 	/** No component: a running extension here serves the thread page's social card image. */
 	'thread.social',
 ] as const

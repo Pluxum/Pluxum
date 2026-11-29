@@ -1206,6 +1206,10 @@ msgstr "OK"
 msgid "如果这个邮箱注册过，重设链接已经发出。"
 msgstr "If this address has an account, a reset link is on its way."
 
+#: app/slots/forum-weather/weather.tsx
+msgid "安静"
+msgstr "Quiet"
+
 #: app/slots/forum-collections/collections.tsx
 msgid "完成"
 msgstr "Done"
@@ -1376,6 +1380,10 @@ msgstr "Post"
 #: app/routes/moderation.tsx
 msgid "帖子举报"
 msgstr "Post report"
+
+#: app/slots/forum-weather/weather.tsx
+msgid "平稳"
+msgstr "Steady"
 
 #: app/routes/messages.tsx
 msgid "开始"
@@ -1944,6 +1952,10 @@ msgstr "This cannot be undone. Everything you posted moves to Ghost."
 msgid "注销账号"
 msgstr "Delete account"
 
+#: app/slots/forum-weather/weather.tsx
+msgid "活跃"
+msgstr "Lively"
+
 #: app/slots/forum-push/push-settings.tsx
 msgid "浏览器已拒绝通知权限"
 msgstr "The browser blocked notifications"
@@ -1990,6 +2002,10 @@ msgstr "Hot"
 #: app/slots/forum-tags/hot-tags.tsx
 msgid "热门话题"
 msgstr "Trending topics"
+
+#: app/slots/forum-weather/weather.tsx
+msgid "热闹"
+msgstr "Buzzing"
 
 #: app/lib/roles.ts
 msgid "版主"
@@ -2453,6 +2469,10 @@ msgstr "Type a name or username"
 #: app/routes/home.tsx
 msgid "近 {days} 天活跃"
 msgstr "Active in the last {days, plural, one {# day} other {# days}}"
+
+#: app/slots/forum-weather/weather.tsx
+msgid "近 24 小时 {posts} 帖，平时每天 {usual} 帖"
+msgstr "{posts, plural, one {# post} other {# posts}} in 24 hours, usually {usual} a day"
 
 #: app/lib/stage.ts
 msgid "返回"

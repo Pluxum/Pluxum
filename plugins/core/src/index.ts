@@ -218,6 +218,14 @@ export type ForumResult<T> = Result<T, ForumError>
 /** How the cross-category thread list is ordered; see `listRecentThreads`. */
 export type RecentSort = 'active' | 'new' | 'hot'
 /** Which threads it lists: everything the viewer may see, or only what they follow. */
+/** How busy a category is (see `categoryActivity`). */
+export type CategoryActivity = Readonly<{
+	categoryId: string
+	/** Visible posts of the last 24 hours. */
+	last24h: number
+	/** Visible posts per day over the 14 days before that. */
+	dailyAverage: number
+}>
 export type RecentScope = 'all' | 'following'
 export type RecentThreadsFilter = Readonly<{ sort?: RecentSort; scope?: RecentScope }>
 
@@ -266,6 +274,8 @@ const CACHED_PAGES = 3
 const REPLY_PREVIEW = 3
 /** At most this many replies of the floor a link points into are shown along with it. */
 const REPLY_EXPAND_MAX = 100
+/** `categoryActivity` compares the last day with the average of this many days before it. */
+const ACTIVITY_BASELINE_DAYS = 14
 /** `getThreadSummaries` answers at most this many threads per call. */
 export const THREAD_SUMMARIES_MAX = 100
 
@@ -1900,6 +1910,34 @@ export class ForumCorePlugin extends BasePlugin {
 			pageSize,
 			total: read.total,
 		}
+	}
+
+	/**
+	 * For extension plugins: how busy each category is, for every category (the stream included)
+	 * that has posts in the last 15 days: visible posts of the last 24 hours, and the daily average
+	 * of the 14 days before. Plain counts with no viewer: callers decide who sees them.
+	 */
+	async categoryActivity(): Promise<CategoryActivity[]> {
+		const now = Date.now()
+		const dayAgo = new Date(now - 86_400_000)
+		const since = new Date(now - (ACTIVITY_BASELINE_DAYS + 1) * 86_400_000)
+		const rows = await this.database.read((db) =>
+			db
+				.select({
+					categoryId: threads.categoryId,
+					last24h: sql<number>`count(*) filter (where ${posts.createdAt} >= ${dayAgo})::int`,
+					before: sql<number>`count(*) filter (where ${posts.createdAt} < ${dayAgo})::int`,
+				})
+				.from(posts)
+				.innerJoin(threads, eq(threads.id, posts.threadId))
+				.where(and(isNull(posts.deletedAt), isNull(threads.deletedAt), gte(posts.createdAt, since)))
+				.groupBy(threads.categoryId),
+		)
+		return rows.map((row) => ({
+			categoryId: row.categoryId,
+			last24h: row.last24h,
+			dailyAverage: row.before / ACTIVITY_BASELINE_DAYS,
+		}))
 	}
 
 	/**

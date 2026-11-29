@@ -35,6 +35,7 @@ import { HotTags } from './forum-tags/hot-tags'
 import { ProfileCollections, SaveAction } from './forum-collections/collections'
 import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
 import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
+import { WeatherBadge, WeatherHeader } from './forum-weather/weather'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -80,6 +81,8 @@ export type SlotProps = {
 	'post.embeds': { meta: MetaDto | null }
 	/** Beside the home feed on wide screens, under the community panel (hot topics). */
 	'home.sidebar': object
+	/** Beside a category's name in a list of categories: small, an icon or two (weather). */
+	'category.badges': { categoryId: string }
 }
 
 export type MountedSlot = Extract<UiSlot, keyof SlotProps>
@@ -118,6 +121,7 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'thread.badges': PollBadge,
 	},
 	'forum-revive': { 'thread.badges': RevivedBadge, 'post.before': RevivalDivider },
+	'forum-weather': { 'category.header': WeatherHeader, 'category.badges': WeatherBadge },
 	'forum-attachments': {
 		'post.footer': AttachmentsFooter,
 		'composer.toolbar': UploadButton,
@@ -339,4 +343,11 @@ export function PostEmbedSlots({ meta }: { meta: MetaDto | null }) {
 /** What running extensions put beside the home feed (hot topics). */
 export function HomeSidebarSlots() {
 	return useFilled('home.sidebar').map(([extId, Component]) => <Component key={extId} />)
+}
+
+/** What running extensions put beside a category's name in a list (weather). */
+export function CategoryBadgeSlots({ categoryId }: { categoryId: string }) {
+	return useFilled('category.badges').map(([extId, Component]) => (
+		<Component key={extId} categoryId={categoryId} />
+	))
 }

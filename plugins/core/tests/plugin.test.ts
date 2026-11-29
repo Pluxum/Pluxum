@@ -9,7 +9,7 @@ import {
 import { BasePlugin, Plugin } from '@pluxel/core'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
@@ -916,6 +916,33 @@ describe('entity extensions and UI slots', () => {
 			'Two',
 			'Hidden',
 			'One',
+		])
+	})
+
+	it('counts how busy each category was today against the days before', async () => {
+		await using host = await createHost()
+		const core = await host.start(ForumCorePlugin.nodeAddress())
+		const { alice, category } = await seed(core)
+		const thread = (
+			await core.createThread(alice, { categoryId: category.id, title: 'Busy', body: 'x' })
+		).unwrap()
+		const now = Date.now()
+		vi.useFakeTimers({ toFake: ['Date'] })
+		try {
+			vi.setSystemTime(now - 5 * 86_400_000)
+			for (const body of ['a', 'b', 'c']) {
+				// oxlint-disable-next-line eslint/no-await-in-loop -- replies in order, at the faked time.
+				;(await core.createPost(alice, { threadId: thread.id, body })).unwrap()
+			}
+			vi.setSystemTime(now - 20 * 86_400_000)
+			;(await core.createPost(alice, { threadId: thread.id, body: 'too old' })).unwrap()
+		} finally {
+			vi.useRealTimers()
+		}
+		;(await core.createPost(alice, { threadId: thread.id, body: 'now' })).unwrap()
+
+		expect(await core.categoryActivity()).toEqual([
+			{ categoryId: category.id, last24h: 2, dailyAverage: 3 / 14 },
 		])
 	})
 

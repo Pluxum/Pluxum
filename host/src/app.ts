@@ -37,6 +37,7 @@ import { ForumTagsPlugin } from '@pluxum/tags'
 import { ForumCollectionsPlugin } from '@pluxum/collections'
 import { ForumPollsPlugin } from '@pluxum/polls'
 import { ForumRevivePlugin } from '@pluxum/revive'
+import { ForumWeatherPlugin } from '@pluxum/weather'
 
 import { listenAdminRelay } from './admin-relay'
 import { product } from './product'
@@ -108,6 +109,8 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumPollsPlugin, autoStart: true },
 			// 「沉睡 N 天后被顶起」 on threads a reply woke after a long sleep.
 			{ plugin: ForumRevivePlugin, autoStart: true },
+			// How busy each category is, as weather; in memory only.
+			{ plugin: ForumWeatherPlugin, autoStart: true },
 			// Drafts kept on the server, so writing continues on another device.
 			{ plugin: ForumDraftsPlugin, autoStart: true },
 			// Browser push notifications; its key pair lives in its Vault.

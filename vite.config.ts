@@ -35,6 +35,7 @@ export default defineConfig({
 					'@pluxum/collections#check-tests',
 					'@pluxum/polls#check-tests',
 					'@pluxum/revive#check-tests',
+					'@pluxum/weather#check-tests',
 					'@pluxum/notifications#check-tests',
 					'@pluxum/search#check-tests',
 					'@pluxum/moderation#check-tests',

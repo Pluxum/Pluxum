@@ -47,7 +47,7 @@ import { withViewTransition } from '../lib/view-transition'
 import type { loader as rootLoader } from '../root'
 import { siteOf } from '../lib/site'
 import { STREAM_LABEL } from '../lib/stream'
-import { HomeSidebarSlots } from '../slots/slots'
+import { CategoryBadgeSlots, HomeSidebarSlots } from '../slots/slots'
 import { attachPoll } from '../lib/polls.server'
 
 export const handle = defineStage({ layer: 'page', nav: true, wide: true })
@@ -550,7 +550,7 @@ function HomeTab({
 }
 
 /** The stream in the phone tab, above the categories: where every note is, on a page of its own. */
-function StreamItem({ stream }: { stream: { slug: string } }) {
+function StreamItem({ stream }: { stream: { id: string; slug: string } }) {
 	const { i18n } = useLingui()
 	return (
 		<li>
@@ -568,6 +568,7 @@ function StreamItem({ stream }: { stream: { slug: string } }) {
 				<span className="text-ink-strong min-w-0 flex-1 truncate font-bold">
 					{i18n._(STREAM_LABEL)}
 				</span>
+				<CategoryBadgeSlots categoryId={stream.id} />
 			</StageLink>
 		</li>
 	)
@@ -599,6 +600,7 @@ function CategoryItem({ category }: { category: CategoryDto }) {
 						<span className="text-ink-weak truncate text-meta">{category.description}</span>
 					)}
 				</span>
+				<CategoryBadgeSlots categoryId={category.id} />
 				<span className="text-ink-weak flex shrink-0 items-center gap-1 text-meta tabular-nums">
 					<MessagesSquare aria-hidden size={12} />
 					{category.threadCount}

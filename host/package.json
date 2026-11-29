@@ -47,6 +47,7 @@
 		"@pluxum/search": "workspace:*",
 		"@pluxum/solved": "workspace:*",
 		"@pluxum/tags": "workspace:*",
+		"@pluxum/weather": "workspace:*",
 		"@sinclair/typebox": "catalog:backend",
 		"capnweb": "catalog:prod",
 		"elysia": "catalog:backend",

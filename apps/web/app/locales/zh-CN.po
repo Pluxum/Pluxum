@@ -1206,6 +1206,10 @@ msgstr "好"
 msgid "如果这个邮箱注册过，重设链接已经发出。"
 msgstr "如果这个邮箱注册过，重设链接已经发出。"
 
+#: app/slots/forum-weather/weather.tsx
+msgid "安静"
+msgstr "安静"
+
 #: app/slots/forum-collections/collections.tsx
 msgid "完成"
 msgstr "完成"
@@ -1376,6 +1380,10 @@ msgstr "帖子"
 #: app/routes/moderation.tsx
 msgid "帖子举报"
 msgstr "帖子举报"
+
+#: app/slots/forum-weather/weather.tsx
+msgid "平稳"
+msgstr "平稳"
 
 #: app/routes/messages.tsx
 msgid "开始"
@@ -1944,6 +1952,10 @@ msgstr "注销后无法恢复，发过的内容会转到 Ghost 名下。"
 msgid "注销账号"
 msgstr "注销账号"
 
+#: app/slots/forum-weather/weather.tsx
+msgid "活跃"
+msgstr "活跃"
+
 #: app/slots/forum-push/push-settings.tsx
 msgid "浏览器已拒绝通知权限"
 msgstr "浏览器已拒绝通知权限"
@@ -1990,6 +2002,10 @@ msgstr "热门"
 #: app/slots/forum-tags/hot-tags.tsx
 msgid "热门话题"
 msgstr "热门话题"
+
+#: app/slots/forum-weather/weather.tsx
+msgid "热闹"
+msgstr "热闹"
 
 #: app/lib/roles.ts
 msgid "版主"
@@ -2453,6 +2469,10 @@ msgstr "输入昵称或用户名"
 #: app/routes/home.tsx
 msgid "近 {days} 天活跃"
 msgstr "近 {days} 天活跃"
+
+#: app/slots/forum-weather/weather.tsx
+msgid "近 24 小时 {posts} 帖，平时每天 {usual} 帖"
+msgstr "近 24 小时 {posts} 帖，平时每天 {usual} 帖"
 
 #: app/lib/stage.ts
 msgid "返回"
