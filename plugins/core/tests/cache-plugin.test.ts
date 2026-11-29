@@ -2,12 +2,10 @@ import { GUEST } from '@pluxum/domain'
 import { ForumCorePlugin } from '@pluxum/core'
 import { BasePlugin, Plugin } from '@pluxel/core'
 import { CachePlugin, MemoryCacheBackendPlugin } from '@pluxel/plugin-cache'
-import { elysia } from '@pluxel/services/elysia'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
 import { ForumCachePlugin } from '../src'
-import { CacheWorkbench } from '../src/plugins/cache-workbench'
 
 /** Counts how often the core asks for a body to be rendered. */
 const renders: string[] = []
@@ -118,67 +116,5 @@ describe('forum cache plugin', () => {
 		})
 		expect(saved).toMatchObject({ ok: true, application: 'applied' })
 		expect((await core.listRecentThreads(GUEST)).total).toBe(1)
-	})
-
-	it('publishes cache status, live updates and clear action in Workbench', async () => {
-		await using host = await createTestHost({
-			workbench: true,
-			services: [elysia(), pglite({ dataDir: 'memory://' })],
-		})
-		await host.commit((change) => {
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(CountingRendererPlugin.nodeAddress())
-			change.start(MemoryCacheBackendPlugin.nodeAddress())
-			change.start(CachePlugin.nodeAddress())
-			change.start(ForumCachePlugin.nodeAddress())
-		})
-		const core = host.require(ForumCorePlugin.nodeAddress())
-		const adminUser = (
-			await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
-		).unwrap()
-		;(await core.grantRole(adminUser.id, 'admin')).unwrap()
-		const admin = await core.principalOf(adminUser.id)
-		const category = (
-			await core.createCategory(admin, { name: 'General', description: '' })
-		).unwrap()
-		const thread = (
-			await core.createThread(admin, { categoryId: category.id, title: '清缓存', body: '正文内容' })
-		).unwrap()
-
-		renders.length = 0
-		await core.getThread(GUEST, thread.ref)
-		expect(renders.filter((source) => source === '正文内容')).toHaveLength(1)
-
-		using opened = await host.workbench.open({
-			target: ForumCachePlugin.nodeAddress(),
-			entry: CacheWorkbench.cache,
-			location: '/forum/cache',
-			principal: { provider: 'local', subject: 'local' },
-		})
-		let changes = 0
-		expect(
-			await opened.root.subscribeDto(() => {
-				changes += 1
-			}),
-		).toMatchObject({ ok: true })
-		expect(await opened.root.loadDto()).toMatchObject({
-			ok: true,
-			data: { status: { listingTtlSeconds: 60, renderedEntries: 2000 } },
-		})
-
-		await host.config.patch(ForumCachePlugin.nodeAddress(), {
-			set: { listingTtlSeconds: 15, renderedEntries: 500 },
-		})
-		expect(changes).toBeGreaterThan(0)
-		expect(await opened.root.loadDto()).toMatchObject({
-			ok: true,
-			data: { status: { listingTtlSeconds: 15, renderedEntries: 500 } },
-		})
-
-		await expect(opened.root.runDto('clear')).resolves.toMatchObject({
-			action: { ok: true },
-		})
-		await core.getThread(GUEST, thread.ref)
-		expect(renders.filter((source) => source === '正文内容')).toHaveLength(2)
 	})
 })

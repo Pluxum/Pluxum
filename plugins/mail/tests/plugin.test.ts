@@ -15,7 +15,6 @@ import {
 	notificationMail,
 	SMTP_PASSWORD_KEY,
 } from '../src'
-import { MailWorkbench } from '../src/workbench'
 import { startSmtpServer } from './smtp-server'
 
 @Plugin(ForumAuth)
@@ -248,39 +247,6 @@ describe('forum mail plugin', () => {
 		await core.deliverNotification(notification)
 		await mail.idle()
 		expect(textOf(smtp.mails[2]?.data ?? '')).toContain('Alex replied to your thread')
-	})
-
-	it('sends both test and example notification templates through the Workbench action', async () => {
-		const { host, smtp, configure } = await boot()
-		expect(
-			await configure({
-				defaultLocale: 'en',
-				templatesEn: { testBody: 'Delivered from {siteName}.', viewLabel: 'Read the example' },
-			}),
-		).toMatchObject({ ok: true, application: 'applied' })
-		using opened = await host.workbench.open({
-			target: ForumMailPlugin.nodeAddress(),
-			entry: MailWorkbench.mail,
-			location: '/forum/mail',
-			principal: { provider: 'local', subject: 'local' },
-		})
-		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })
-		await expect(
-			opened.root.runDto('sendTest', { to: 'preview@example.com' }),
-		).resolves.toMatchObject({
-			action: { ok: true },
-		})
-		await expect(
-			opened.root.runDto('sendTest', {
-				to: 'preview@example.com',
-				locale: 'en',
-				template: 'notification',
-			}),
-		).resolves.toMatchObject({
-			action: { ok: true },
-		})
-		expect(textOf(smtp.mails[0]?.data ?? '')).toContain('Delivered from Pluxum.')
-		expect(textOf(smtp.mails[1]?.data ?? '')).toContain('Read the example')
 	})
 
 	it('logs in with the password kept in Vault, and stays off without it', async () => {

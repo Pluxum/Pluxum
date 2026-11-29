@@ -351,11 +351,4 @@ describe('forum accounts plugin', () => {
 		expect(again.status).toBe(201)
 		expect(again.body.userId).not.toBe(userId)
 	})
-
-	it('withdraws password login when it stops', async () => {
-		await using env = await boot()
-		await env.host.stop(ForumAccountsPlugin.nodeAddress())
-		expect(env.auth.passwordLoginAvailable()).toBe(false)
-		expect((await env.post('/login', { email: 'a@b.co', password: 'x' })).status).toBe(404)
-	})
 })

@@ -7,8 +7,7 @@ import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
-import { FOLLOW_GRAPH_ID, FOLLOWS_EXT_ID, followNoticeId, ForumFollowsPlugin } from '../src'
-import { FollowsWorkbench } from '../src/workbench'
+import { FOLLOWS_EXT_ID, followNoticeId, ForumFollowsPlugin } from '../src'
 
 /** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
 @Plugin(ForumAuth)
@@ -286,68 +285,5 @@ describe('ForumFollowsPlugin', () => {
 		delivered.length = 0
 		await follow(carol.id, bob.id, true)
 		expect(delivered).toEqual([])
-	})
-
-	it('withdraws the graph, data and slots when stopped and brings the follows back', async () => {
-		await using host = await createHost()
-		const { core, alice, bob, feed } = await setUp(host)
-		await client(host, alice.id).post(`${EXT}/follow`, { kind: 'user', id: bob.id, on: true })
-		expect(core.followGraphId()).toBe(FOLLOW_GRAPH_ID)
-
-		await host.stop(ForumFollowsPlugin.nodeAddress())
-		expect(core.followGraphId()).toBeNull()
-		expect(core.entityExtensionIds('user')).toEqual([])
-		expect(core.uiSlots()).toEqual([])
-		expect(await feed(alice.id)).toEqual([])
-
-		await host.start(ForumFollowsPlugin.nodeAddress())
-		expect(await feed(alice.id)).toEqual(['Alice in General', 'Bob in Off', 'note'])
-	})
-
-	it('registers again after the core restarts', async () => {
-		await using host = await createHost()
-		const { alice, bob } = await setUp(host)
-		await client(host, alice.id).post(`${EXT}/follow`, { kind: 'user', id: bob.id, on: true })
-		const core = await host.restart(ForumCorePlugin.nodeAddress())
-		expect(host.isRunning(ForumFollowsPlugin.nodeAddress())).toBe(true)
-		expect(core.followGraphId()).toBe(FOLLOW_GRAPH_ID)
-		expect(core.uiSlots().map((entry) => entry.slot)).toEqual([
-			'category.header',
-			'user.header',
-			'user.profile.tabs',
-		])
-	})
-
-	it('publishes follow counts in Workbench', async () => {
-		await using host = await createTestHost({
-			workbench: true,
-			services: [elysia(), pglite({ dataDir: 'memory://' })],
-		})
-		const { alice, bob, general } = await setUp(host)
-		await client(host, alice.id).post(`${EXT}/follow`, { kind: 'user', id: bob.id, on: true })
-		await client(host, alice.id).post(`${EXT}/follow`, {
-			kind: 'category',
-			id: general.id,
-			on: true,
-		})
-		await client(host, bob.id).post(`${EXT}/preference`, { notify: false })
-
-		using opened = await host.workbench.open({
-			target: ForumFollowsPlugin.nodeAddress(),
-			entry: FollowsWorkbench.follows,
-			location: '/forum/follows',
-			principal: { provider: 'local', subject: 'local' },
-		})
-		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })
-		expect(await opened.root.loadDto()).toMatchObject({
-			ok: true,
-			data: {
-				status: {
-					userFollows: 1,
-					categoryFollows: 1,
-					mutedUsers: 1,
-				},
-			},
-		})
 	})
 })

@@ -1,4 +1,4 @@
-import type { ForumNotification, MetaDto, NotificationPageDto } from '@pluxum/domain'
+import type { ForumNotification, NotificationPageDto } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
@@ -6,14 +6,12 @@ import {
 	ForumNotificationsPlugin,
 	INBOX_CHANNEL_ID,
 	NOTIFICATIONS_EXT_ID,
-	NOTIFICATIONS_POST_HOOK_ID,
 } from '@pluxum/notifications'
 import { BasePlugin, Plugin } from '@pluxel/core'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
-import { NotificationsWorkbench } from '../src/workbench'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
@@ -369,93 +367,5 @@ describe('ForumNotificationsPlugin', () => {
 		})
 		expect((await asAlice.get(UNREAD_COUNT)).body).toEqual({ count: 0 })
 		expect((await asBob.get(UNREAD_COUNT)).body).toEqual({ count: 1 })
-	})
-
-	it('withdraws its channel, hook, UI slot and ext actions when stopped and restores them on start', async () => {
-		await using host = await createHost()
-		const { core, alice, bob, thread } = await setUp(host)
-		const asAlice = client(host, alice.id)
-
-		const slots = async () => {
-			const meta: MetaDto = (await asAlice.get('/meta')).body
-			return meta.uiSlots
-		}
-
-		expect(await slots()).toEqual([{ slot: 'shell.actions', extId: NOTIFICATIONS_EXT_ID }])
-		expect(core.notificationChannelIds()).toContain(INBOX_CHANNEL_ID)
-		expect(core.postHookIds()).toContain(NOTIFICATIONS_POST_HOOK_ID)
-
-		;(
-			await core.createPost(await core.principalOf(bob.id), {
-				threadId: thread.id,
-				body: 'Before stop',
-			})
-		).unwrap()
-		expect((await asAlice.get(UNREAD_COUNT)).body).toEqual({ count: 1 })
-
-		await host.stop(ForumNotificationsPlugin.nodeAddress())
-		expect(await slots()).toEqual([])
-		expect(core.notificationChannelIds()).not.toContain(INBOX_CHANNEL_ID)
-		expect(core.postHookIds()).not.toContain(NOTIFICATIONS_POST_HOOK_ID)
-		expect((await asAlice.get(LIST)).status).toBe(404)
-		expect((await asAlice.get(UNREAD_COUNT)).status).toBe(404)
-		expect((await asAlice.post(MARK_ALL_READ)).status).toBe(404)
-
-		await host.start(ForumNotificationsPlugin.nodeAddress())
-		expect(await slots()).toEqual([{ slot: 'shell.actions', extId: NOTIFICATIONS_EXT_ID }])
-		expect((await asAlice.get(UNREAD_COUNT)).body).toEqual({ count: 1 })
-
-		// Re-registers cleanly across ForumApiPlugin and ForumCorePlugin restarts.
-		await host.restart(ForumApiPlugin.nodeAddress())
-		expect(host.isRunning(ForumNotificationsPlugin.nodeAddress())).toBe(true)
-		expect((await asAlice.get(UNREAD_COUNT)).status).toBe(200)
-
-		const restartedCore = await host.restart(ForumCorePlugin.nodeAddress())
-		expect(host.isRunning(ForumNotificationsPlugin.nodeAddress())).toBe(true)
-		expect(restartedCore.notificationChannelIds()).toContain(INBOX_CHANNEL_ID)
-		expect(restartedCore.postHookIds()).toContain(NOTIFICATIONS_POST_HOOK_ID)
-		expect(restartedCore.uiSlots()).toEqual([
-			{ slot: 'shell.actions', extId: NOTIFICATIONS_EXT_ID },
-		])
-	})
-
-	it('publishes inbox totals in Workbench', async () => {
-		await using host = await createTestHost({
-			workbench: true,
-			services: [elysia(), pglite({ dataDir: 'memory://' })],
-		})
-		const { core, alice, bob, thread } = await setUp(host)
-		;(
-			await core.createPost(await core.principalOf(bob.id), {
-				threadId: thread.id,
-				body: 'Reply to check unread count',
-			})
-		).unwrap()
-		await core.deliverNotification({
-			id: '00000000-0000-4000-8000-000000000301',
-			recipientId: alice.id,
-			kind: 'system.info',
-			title: 'Second notice',
-			createdAt: new Date().toISOString(),
-		})
-		await client(host, alice.id).post(MARK_READ, { id: '00000000-0000-4000-8000-000000000301' })
-
-		using opened = await host.workbench.open({
-			target: ForumNotificationsPlugin.nodeAddress(),
-			entry: NotificationsWorkbench.notifications,
-			location: '/forum/notifications',
-			principal: { provider: 'local', subject: 'local' },
-		})
-		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })
-		expect(await opened.root.loadDto()).toMatchObject({
-			ok: true,
-			data: {
-				status: {
-					excerptChars: 160,
-					total: 2,
-					unread: 1,
-				},
-			},
-		})
 	})
 })

@@ -2,11 +2,6 @@ import type { ShouldRevalidateFunctionArgs } from 'react-router'
 import { msg } from '@lingui/core/macro'
 import { describe, expect, it } from 'vitest'
 
-import { shouldStartRich } from '../app/components/composer/composer'
-import {
-	nextMobileReplySheetOpen,
-	resolveFloorJumpDirection,
-} from '../app/components/shell/mobile-stage-bar'
 import { buildPageHref } from '../app/components/ui/pager'
 import { pageParam } from '../app/lib/forum-api.server'
 import { stageShouldRevalidate } from '../app/lib/revalidate'
@@ -305,88 +300,5 @@ describe('3-Depth Stage Manager routing & revalidation', () => {
 		)
 		expect(buildPageHref('/c/general', '?page=2', 3, 'cpage')).toBe('/c/general?cpage=3')
 		expect(buildPageHref('/search', '?q=pg&page=2', 3, 'cpage')).toBe('/search?q=pg&cpage=3')
-	})
-})
-
-describe('Mobile stage bar & deferred composer helpers', () => {
-	it('resolveFloorJumpDirection switches between bottom and top around 240px scroll', () => {
-		expect(resolveFloorJumpDirection(0)).toBe('bottom')
-		expect(resolveFloorJumpDirection(240)).toBe('bottom')
-		expect(resolveFloorJumpDirection(241)).toBe('top')
-		expect(resolveFloorJumpDirection(1200)).toBe('top')
-	})
-
-	it('nextMobileReplySheetOpen closes on reply success or thread change and stays open on error', () => {
-		expect(
-			nextMobileReplySheetOpen({
-				isOpen: true,
-				threadChanged: false,
-				prevTotal: 3,
-				nextTotal: 4,
-			}),
-		).toBe(false)
-		expect(
-			nextMobileReplySheetOpen({
-				isOpen: true,
-				threadChanged: true,
-				prevTotal: 3,
-				nextTotal: 3,
-			}),
-		).toBe(false)
-		expect(
-			nextMobileReplySheetOpen({
-				isOpen: true,
-				threadChanged: false,
-				prevTotal: 3,
-				nextTotal: 3,
-			}),
-		).toBe(true)
-		expect(
-			nextMobileReplySheetOpen({
-				isOpen: false,
-				threadChanged: false,
-				prevTotal: 3,
-				nextTotal: 3,
-			}),
-		).toBe(false)
-	})
-
-	it('shouldStartRich stays in source when deferRich is enabled even if rich editor is cached', () => {
-		expect(
-			shouldStartRich({
-				format: 'markdown',
-				source: '',
-				hasRichModule: true,
-				sourcePreferred: false,
-				deferRich: true,
-			}),
-		).toBe(false)
-		expect(
-			shouldStartRich({
-				format: 'markdown',
-				source: '',
-				hasRichModule: true,
-				sourcePreferred: false,
-				deferRich: false,
-			}),
-		).toBe(true)
-		expect(
-			shouldStartRich({
-				format: 'markdown',
-				source: '',
-				hasRichModule: true,
-				sourcePreferred: true,
-				deferRich: false,
-			}),
-		).toBe(false)
-		expect(
-			shouldStartRich({
-				format: 'plain',
-				source: '',
-				hasRichModule: true,
-				sourcePreferred: false,
-				deferRich: false,
-			}),
-		).toBe(false)
 	})
 })

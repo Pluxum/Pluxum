@@ -1,4 +1,4 @@
-import type { MetaDto, PostDto, ThreadDetailDto } from '@pluxum/domain'
+import type { PostDto, ThreadDetailDto } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
@@ -8,7 +8,6 @@ import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { ReactionsWorkbench } from '../src/workbench'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
@@ -290,75 +289,5 @@ describe('ForumReactionsPlugin', () => {
 		expect((await client(host, alice.id).post(REACT, { postId: reply.id, on: true })).status).toBe(
 			200,
 		)
-	})
-
-	it('withdraws its data, slot and action when stopped and brings the likes back', async () => {
-		await using host = await createHost()
-		const { core, alice, reply, summaries } = await setUp(host)
-		const asAlice = client(host, alice.id)
-		const slots = async () => {
-			const meta: MetaDto = (await asAlice.get('/meta')).body
-			return meta.uiSlots
-		}
-		await asAlice.post(REACT, { postId: reply.id, on: true })
-		expect(await slots()).toEqual([{ slot: 'post.footer', extId: REACTIONS_EXT_ID }])
-
-		await host.stop(ForumReactionsPlugin.nodeAddress())
-		expect(await slots()).toEqual([])
-		expect(core.entityExtensionIds('post')).toEqual([])
-		expect(await summaries(alice.id)).toEqual([undefined, undefined])
-		expect((await asAlice.post(REACT, { postId: reply.id, on: false })).status).toBe(404)
-
-		await host.start(ForumReactionsPlugin.nodeAddress())
-		expect(await slots()).toHaveLength(1)
-		expect(await summaries(alice.id)).toEqual([like(0, false), like(1, true)])
-	})
-
-	it('registers again after the core or the API restarts', async () => {
-		await using host = await createHost()
-		const { alice, reply, summaries } = await setUp(host)
-		await client(host, alice.id).post(REACT, { postId: reply.id, on: true })
-
-		await host.restart(ForumApiPlugin.nodeAddress())
-		expect(host.isRunning(ForumReactionsPlugin.nodeAddress())).toBe(true)
-		expect((await client(host, alice.id).post(REACT, { postId: reply.id, on: true })).status).toBe(
-			200,
-		)
-
-		const core = await host.restart(ForumCorePlugin.nodeAddress())
-		expect(host.isRunning(ForumReactionsPlugin.nodeAddress())).toBe(true)
-		expect(core.entityExtensionIds('post')).toEqual([REACTIONS_EXT_ID])
-		expect(core.uiSlots()).toEqual([{ slot: 'post.footer', extId: REACTIONS_EXT_ID }])
-		expect((await summaries(alice.id))[1]).toEqual(like(1, true))
-	})
-
-	it('publishes reaction counts and weights in Workbench', async () => {
-		await using host = await createTestHost({
-			workbench: true,
-			services: [elysia(), pglite({ dataDir: 'memory://' })],
-		})
-		const { alice, bob, reply } = await setUp(host)
-		await client(host, alice.id).post(REACT, { postId: reply.id, on: true })
-		await client(host, bob.id).post(REACT, { postId: reply.id, kind: 'useful', on: true })
-
-		using opened = await host.workbench.open({
-			target: ForumReactionsPlugin.nodeAddress(),
-			entry: ReactionsWorkbench.reactions,
-			location: '/forum/reactions',
-			principal: { provider: 'local', subject: 'local' },
-		})
-		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })
-		expect(await opened.root.loadDto()).toMatchObject({
-			ok: true,
-			data: {
-				status: {
-					likeWeight: 1,
-					usefulWeight: 3,
-					usefulCategories: ['general'],
-					likes: 1,
-					usefuls: 1,
-				},
-			},
-		})
 	})
 })

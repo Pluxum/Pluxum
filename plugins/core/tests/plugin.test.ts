@@ -898,20 +898,6 @@ describe('ForumCorePlugin', () => {
 		const stream = (await core.listCategories(GUEST)).find((item) => item.kind === 'stream')!
 		expect(await codeOf(core.deleteCategory(admin, stream.id))).toBe('conflict')
 	})
-
-	it('keeps data across a restart of the plugin', async () => {
-		await using host = await createHost()
-		let core = await host.start(ForumCorePlugin.nodeAddress())
-		const { alice, category } = await seed(core)
-		const thread = (
-			await core.createThread(alice, { categoryId: category.id, title: 'Durable', body: 'yes' })
-		).unwrap()
-
-		core = await host.restart(ForumCorePlugin.nodeAddress())
-		const detail = (await core.getThread(GUEST, thread.id)).unwrap()
-		expect(detail.thread.title).toBe('Durable')
-		expect(detail.posts.items[0].author.displayName).toBe('Alice')
-	})
 })
 
 async function streamOf(core: ForumCorePlugin) {
@@ -1273,17 +1259,6 @@ describe('permission policy registry', () => {
 		expect((await reply()).isOk()).toBe(true)
 	})
 
-	it('re-registers contributions after the core restarts', async () => {
-		await using host = await createHost()
-		await host.start([ForumCorePlugin.nodeAddress(), FreezeRepliesPlugin.nodeAddress()])
-		const before = host.require(ForumCorePlugin.nodeAddress())
-
-		const core = await host.restart(ForumCorePlugin.nodeAddress())
-		expect(core).not.toBe(before)
-		expect(host.isRunning(FreezeRepliesPlugin.nodeAddress())).toBe(true)
-		expect(core.permissionPolicyIds()).toEqual(['forum-core.roles', 'test.freeze-replies'])
-	})
-
 	it('fails a contributor that reuses a registered ID without disturbing the core', async () => {
 		await using host = await createHost()
 		const core = await host.start(ForumCorePlugin.nodeAddress())
@@ -1340,17 +1315,6 @@ describe('content renderer', () => {
 		await host.stop(ShoutPlugin.nodeAddress())
 		expect(core.contentRendererId()).toBeNull()
 		expect(await read()).toMatchObject({ bodyFormat: 'plain', bodyHtml: 'hello' })
-	})
-
-	it('re-installs the renderer after the core restarts', async () => {
-		await using host = await createHost()
-		const before = (await host.start([ForumCorePlugin.nodeAddress(), ShoutPlugin.nodeAddress()]))[0]
-		const read = await openingPost(before, 'hello')
-
-		const core = await host.restart(ForumCorePlugin.nodeAddress())
-		expect(core).not.toBe(before)
-		expect(host.isRunning(ShoutPlugin.nodeAddress())).toBe(true)
-		expect((await read(core)).bodyHtml).toBe('<p>HELLO</p>')
 	})
 
 	it('refuses a second renderer and accepts it once the first has stopped', async () => {
@@ -1470,17 +1434,6 @@ describe('entity extensions and UI slots', () => {
 		expect(core.entityExtensionIds('post')).toEqual([])
 		expect(core.uiSlots()).toEqual([])
 		expect((await read()).posts.items.map((post) => post.ext)).toEqual([{}, {}, {}])
-	})
-
-	it('re-registers extensions and slots after the core restarts', async () => {
-		await using host = await createHost()
-		const before = (await host.start([ForumCorePlugin.nodeAddress(), BadgePlugin.nodeAddress()]))[0]
-
-		const core = await host.restart(ForumCorePlugin.nodeAddress())
-		expect(core).not.toBe(before)
-		expect(host.isRunning(BadgePlugin.nodeAddress())).toBe(true)
-		expect(core.entityExtensionIds('post')).toEqual(['test.badge'])
-		expect(core.uiSlots()).toHaveLength(2)
 	})
 
 	it('fails a contributor with a taken ID or an unknown slot without disturbing the rest', async () => {

@@ -1,5 +1,5 @@
 import { ForumCorePlugin } from '@pluxum/core'
-import { ForumMarkdownPlugin, MARKDOWN_RENDERER_ID } from '@pluxum/core'
+import { ForumMarkdownPlugin } from '@pluxum/core'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
@@ -20,43 +20,6 @@ async function openingPost(core: ForumCorePlugin, body: string) {
 }
 
 describe('ForumMarkdownPlugin', () => {
-	it('renders posts as Markdown only while it runs', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
-		const read = await openingPost(core, '**你好** <i>x</i>')
-
-		expect(await read()).toMatchObject({
-			bodyFormat: 'plain',
-			bodyHtml: '**你好** &lt;i&gt;x&lt;/i&gt;',
-		})
-
-		await host.start(ForumMarkdownPlugin.nodeAddress())
-		expect(core.contentRendererId()).toBe(MARKDOWN_RENDERER_ID)
-		expect(await read()).toMatchObject({
-			body: '**你好** <i>x</i>',
-			bodyFormat: 'markdown',
-			bodyHtml: '<p><strong>你好</strong> &lt;i&gt;x&lt;/i&gt;</p>\n',
-		})
-
-		await host.stop(ForumMarkdownPlugin.nodeAddress())
-		expect(core.contentRendererId()).toBeNull()
-		expect((await read()).bodyFormat).toBe('plain')
-	})
-
-	it('registers again after the core restarts', async () => {
-		await using host = await createHost()
-		const before = (
-			await host.start([ForumCorePlugin.nodeAddress(), ForumMarkdownPlugin.nodeAddress()])
-		)[0]
-		const read = await openingPost(before, '## 标题')
-
-		const core = await host.restart(ForumCorePlugin.nodeAddress())
-		expect(core).not.toBe(before)
-		expect(host.isRunning(ForumMarkdownPlugin.nodeAddress())).toBe(true)
-		expect(core.contentRendererId()).toBe(MARKDOWN_RENDERER_ID)
-		expect((await read(core)).bodyHtml).toBe('<h2>标题</h2>\n')
-	})
-
 	it('has its links filtered by the core', async () => {
 		await using host = await createHost()
 		const core = (

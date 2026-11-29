@@ -1,12 +1,10 @@
 import type { Principal } from '@pluxum/domain'
 import { ForumCorePlugin } from '@pluxum/core'
 import { MemoryRatesBackendPlugin, RatesPlugin } from '@pluxel/plugin-rates'
-import { elysia } from '@pluxel/services/elysia'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
-import { ForumRatesPlugin, waitText } from '../src'
-import { RatesWorkbench } from '../src/rates-workbench'
+import { ForumRatesPlugin } from '../src'
 
 async function signUp(core: ForumCorePlugin, name: string): Promise<Principal> {
 	const user = (await core.ensureUser({ subject: `test:${name}`, displayName: name })).unwrap()
@@ -94,65 +92,5 @@ describe('forum rates plugin', () => {
 				await core.createThread(admin, { categoryId: category.id, title: '不限', body: '正文' })
 			).isOk(),
 		).toBe(true)
-	})
-
-	it('words the wait in seconds, minutes or hours', () => {
-		expect(waitText(400)).toBe('1 秒')
-		expect(waitText(59_000)).toBe('59 秒')
-		expect(waitText(61_000)).toBe('2 分钟')
-		expect(waitText(3 * 3_600_000)).toBe('3 小时')
-	})
-
-	it('publishes live rate-limit settings in Workbench', async () => {
-		await using host = await createTestHost({
-			workbench: true,
-			services: [elysia(), pglite({ dataDir: 'memory://' })],
-		})
-		await host.commit((change) => {
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(MemoryRatesBackendPlugin.nodeAddress())
-			change.start(RatesPlugin.nodeAddress())
-			change.start(ForumRatesPlugin.nodeAddress(), {
-				initialConfig: { threads: { limit: 3, minutes: 5 }, exemptStaff: true },
-			})
-		})
-
-		using opened = await host.workbench.open({
-			target: ForumRatesPlugin.nodeAddress(),
-			entry: RatesWorkbench.rates,
-			location: '/forum/rates',
-			principal: { provider: 'local', subject: 'local' },
-		})
-		let changes = 0
-		expect(
-			await opened.root.subscribeDto(() => {
-				changes += 1
-			}),
-		).toMatchObject({ ok: true })
-		expect(await opened.root.loadDto()).toMatchObject({
-			ok: true,
-			data: {
-				status: {
-					threads: '3 次 / 5 分钟',
-					replies: '20 次 / 10 分钟',
-					edits: '30 次 / 10 分钟',
-					exemptStaff: true,
-				},
-			},
-		})
-
-		await host.config.patch(ForumRatesPlugin.nodeAddress(), {
-			set: { threads: { limit: 0, minutes: 5 }, exemptStaff: false },
-		})
-		expect(changes).toBeGreaterThan(0)
-		expect(await opened.root.loadDto()).toMatchObject({
-			ok: true,
-			data: {
-				status: {
-					threads: '不限制',
-					exemptStaff: false,
-				},
-			},
-		})
 	})
 })

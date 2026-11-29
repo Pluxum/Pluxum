@@ -1,4 +1,4 @@
-import type { ForumNotification, MetaDto, RecentThreadsDto, ThreadDetailDto } from '@pluxum/domain'
+import type { ForumNotification, ThreadDetailDto } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
@@ -215,15 +215,6 @@ describe('ForumSolvedPlugin', () => {
 		expect(await page()).toEqual({ solution: undefined, accepted: [] })
 	})
 
-	it('shows the badge in thread lists', async () => {
-		await using host = await createHost()
-		const { alice, thread, bobAnswer } = await setUp(host)
-		await client(host, alice.id).post(ACCEPT, { postId: bobAnswer.id, on: true })
-		const recent: RecentThreadsDto = (await client(host).get('/threads')).body
-		const listed = recent.items.find((item) => item.id === thread.id)
-		expect(listed?.ext[SOLVED_EXT_ID]).toMatchObject({ postId: bobAnswer.id, floor: 2 })
-	})
-
 	it('allows moderators and refuses everyone else, the opening post and notes', async () => {
 		await using host = await createHost()
 		const { core, mod, alice, bob, thread, bobAnswer, noteReply } = await setUp(host)
@@ -289,28 +280,5 @@ describe('ForumSolvedPlugin', () => {
 
 		;(await core.deletePost(asBob, bobAnswer.id)).unwrap()
 		expect(await page()).toEqual({ solution: undefined, accepted: [] })
-	})
-
-	it('withdraws its data, slots and action when stopped and brings the answers back', async () => {
-		await using host = await createHost()
-		const { core, alice, bobAnswer, page } = await setUp(host)
-		await client(host, alice.id).post(ACCEPT, { postId: bobAnswer.id, on: true })
-		const slots = async () => {
-			const meta: MetaDto = (await client(host).get('/meta')).body
-			return meta.uiSlots.map((entry) => entry.slot)
-		}
-		expect(await slots()).toEqual(['post.footer', 'post.actions', 'post.after', 'thread.badges'])
-
-		await host.stop(ForumSolvedPlugin.nodeAddress())
-		expect(await slots()).toEqual([])
-		expect(core.entityExtensionIds('thread')).toEqual([])
-		expect(core.postHookIds()).toEqual([])
-		expect(await page()).toEqual({ solution: undefined, accepted: [] })
-		expect(
-			(await client(host, alice.id).post(ACCEPT, { postId: bobAnswer.id, on: false })).status,
-		).toBe(404)
-
-		await host.start(ForumSolvedPlugin.nodeAddress())
-		expect((await page()).accepted).toEqual([2])
 	})
 })

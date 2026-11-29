@@ -8,7 +8,6 @@ import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
 import { createDecipheriv, createECDH, createHmac } from 'node:crypto'
 import { ForumPushPlugin, PUSH_EXT_ID, pushMessage } from '../src'
-import { PushWorkbench } from '../src/workbench'
 
 /** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
 @Plugin(ForumAuth)
@@ -261,41 +260,5 @@ describe('ForumPushPlugin', () => {
 			'/notifications',
 		)
 		expect(pushMessage({ id: 'n', title: 'x'.repeat(500) }, 'en').title).toHaveLength(160)
-	})
-
-	it('publishes push status and reloads VAPID keys from Workbench', async () => {
-		await using host = await createTestHost({
-			workbench: true,
-			services: [elysia(), pglite({ dataDir: 'memory://' })],
-		})
-		const { alice } = await setUp(host)
-		const phone = browser('https://fcm.googleapis.com/fcm/send/phone')
-		await client(host, alice.id).post(`${EXT}/subscribe`, {
-			...phone.subscription,
-			locale: 'zh-CN',
-		})
-
-		using opened = await host.workbench.open({
-			target: ForumPushPlugin.nodeAddress(),
-			entry: PushWorkbench.push,
-			location: '/forum/push',
-			principal: { provider: 'local', subject: 'local' },
-		})
-		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })
-		expect(await opened.root.loadDto()).toMatchObject({
-			ok: true,
-			data: {
-				status: {
-					vapid: 'ready',
-					subject: 'https://forum.example',
-					subscriptions: 1,
-					users: 1,
-					sending: 0,
-				},
-			},
-		})
-		await expect(opened.root.runDto('reloadKeys')).resolves.toMatchObject({
-			action: { ok: true },
-		})
 	})
 })

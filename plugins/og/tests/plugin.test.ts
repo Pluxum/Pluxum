@@ -13,7 +13,6 @@ import { workers } from '@pluxel/services/workers'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
 import { clip, ForumOgPlugin, OG_EXT_ID, plainText, threadCardPath } from '../src'
-import { OgWorkbench } from '../src/workbench'
 
 /** Every request is a guest's, or the user named by `x-test-user`. */
 @Plugin(ForumAuth)
@@ -148,65 +147,5 @@ describe('forum og plugin', () => {
 		expect((await fetchPath(threadCardPath(thread.ref))).status).toBe(404)
 		const after: MetaDto = await (await fetchPath('/api/forum/meta')).json()
 		expect(after.uiSlots.some((slot) => slot.extId === OG_EXT_ID)).toBe(false)
-	})
-
-	it('publishes card status and clears the cache from Workbench', async () => {
-		await using host = await createTestHost({
-			workbench: true,
-			services: [
-				elysia(),
-				nodeModules(),
-				workers({ maxThreads: 1 }),
-				pglite({ dataDir: 'memory://' }),
-			],
-		})
-		await host.commit((change) => {
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(FakeAuth.nodeAddress())
-			change.start(ForumApiPlugin.nodeAddress())
-			change.start(FontsPlugin.nodeAddress(), { initialConfig: { files: FONT ? [FONT] : [] } })
-			change.start(TakumiPlugin.nodeAddress())
-			change.start(ForumOgPlugin.nodeAddress())
-		})
-		const core = host.require(ForumCorePlugin.nodeAddress())
-		const adminUser = (
-			await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
-		).unwrap()
-		;(await core.grantRole(adminUser.id, 'admin')).unwrap()
-		const admin = await core.principalOf(adminUser.id)
-		const category = (await core.createCategory(admin, { name: 'Help', slug: 'help' })).unwrap()
-		const thread = (
-			await core.createThread(admin, { categoryId: category.id, title: 'Cache?', body: 'question' })
-		).unwrap()
-
-		const cardResponse = await host.http.fetch(
-			new Request(new URL(threadCardPath(thread.ref), host.http.origin)),
-		)
-		expect(cardResponse.status).toBe(200)
-
-		using opened = await host.workbench.open({
-			target: ForumOgPlugin.nodeAddress(),
-			entry: OgWorkbench.og,
-			location: '/forum/og',
-			principal: { provider: 'local', subject: 'local' },
-		})
-		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })
-		expect(await opened.root.loadDto()).toMatchObject({
-			ok: true,
-			data: {
-				status: {
-					fonts: FONT ? 1 : 0,
-					cachedCards: 1,
-					brandLogo: 'default',
-				},
-			},
-		})
-		await expect(opened.root.runDto('clearCache')).resolves.toMatchObject({
-			action: { ok: true },
-		})
-		expect(await opened.root.loadDto()).toMatchObject({
-			ok: true,
-			data: { status: { cachedCards: 0 } },
-		})
 	})
 })

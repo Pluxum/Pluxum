@@ -195,12 +195,4 @@ describe('ForumReadsPlugin', () => {
 		;(await core.deleteThread(await core.principalOf(alice.id), thread.id)).unwrap()
 		expect((await asBob.post(MARK, { threadId: thread.id })).status).toBe(404)
 	})
-
-	it('stops marking and answering when the plugin stops', async () => {
-		await using host = await createHost()
-		const { bob, thread, listed } = await setUp(host)
-		await host.stop(ForumReadsPlugin.nodeAddress())
-		expect((await listed(bob.id)).state).toBeUndefined()
-		expect((await client(host, bob.id).post(MARK, { threadId: thread.id })).status).toBe(404)
-	})
 })

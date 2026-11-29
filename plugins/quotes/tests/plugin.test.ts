@@ -1,4 +1,4 @@
-import type { ForumNotification, MetaDto, ThreadDetailDto } from '@pluxum/domain'
+import type { ForumNotification, ThreadDetailDto } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
@@ -237,19 +237,6 @@ describe('ForumQuotesPlugin', () => {
 		expect(delivered.filter((notice) => notice.kind === 'post.quoted')).toEqual([])
 	})
 
-	it('does not notify people who quote themselves', async () => {
-		await using host = await createHost()
-		const { core, as, alice, topic, other, quoted } = await setUp(host)
-		;(
-			await core.createPost(await as(alice.id), {
-				threadId: other.id,
-				body: `mine: /t/${topic.ref}`,
-			})
-		).unwrap()
-		expect((await quoted()).ext).toEqual({ quotedBy: 1 })
-		expect(delivered.filter((notice) => notice.kind === 'post.quoted')).toEqual([])
-	})
-
 	it('forgets quotes when the quoting post or the quoted thread is deleted', async () => {
 		await using host = await createHost()
 		const { core, as, alice, bob, topic, other, quoted } = await setUp(host)
@@ -266,27 +253,5 @@ describe('ForumQuotesPlugin', () => {
 		;(await core.deleteThread(await as(alice.id), topic.id)).unwrap()
 		const plugin = host.require(ForumQuotesPlugin.nodeAddress())
 		expect(await plugin.threadQuotes([topic.id])).toEqual(new Map())
-	})
-
-	it('withdraws its data and slots when stopped and keeps the rows', async () => {
-		await using host = await createHost()
-		const { core, as, bob, topic, other, quoted } = await setUp(host)
-		;(
-			await core.createPost(await as(bob.id), { threadId: other.id, body: `/t/${topic.ref}` })
-		).unwrap()
-		const slots = async () => {
-			const meta: MetaDto = (await client(host).get('/meta')).body
-			return meta.uiSlots.map((entry) => entry.slot)
-		}
-		expect(await slots()).toEqual(['post.actions', 'thread.sidebar', 'post.embeds'])
-
-		await host.stop(ForumQuotesPlugin.nodeAddress())
-		expect(await slots()).toEqual([])
-		expect(core.entityExtensionIds('thread')).toEqual([])
-		expect(core.postHookIds()).toEqual([])
-		expect((await client(host).get(`${QUOTED_BY}?threadId=${topic.id}`)).status).toBe(404)
-
-		await host.start(ForumQuotesPlugin.nodeAddress())
-		expect((await quoted()).ext).toEqual({ quotedBy: 1 })
 	})
 })

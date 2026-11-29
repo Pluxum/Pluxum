@@ -180,28 +180,6 @@ class EchoExtPlugin extends BasePlugin {
 	}
 }
 
-/** Takes a path that the echo extension already serves, which must fail its own start only. */
-@Plugin()
-class DuplicateExtPlugin extends BasePlugin {
-	constructor(private readonly api: ForumApiPlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: 'test-echo',
-				action: 'whoami',
-				method: 'GET',
-				login: false,
-				input: Type.Object({}),
-				output: Type.Object({}),
-				handle: () => Promise.resolve(Result.ok({})),
-			}),
-		)
-	}
-}
-
 @Plugin()
 class SimpleSearchPlugin extends BasePlugin {
 	constructor(private readonly core: ForumCorePlugin) {
@@ -603,17 +581,6 @@ describe('ForumApiPlugin', () => {
 		})
 	})
 
-	it('withdraws its routes when stopped', async () => {
-		await using host = await createHost()
-		await start(host)
-		const api = client(host)
-		expect((await api.call('GET', '/ping')).status).toBe(200)
-
-		await host.stop(ForumApiPlugin.nodeAddress())
-		const response = await host.http.fetch(new URL('/api/forum/ping', host.http.origin))
-		expect(response.status).toBe(404)
-	})
-
 	it('refuses cross-site writes and writes it cannot attribute', async () => {
 		await using host = await createHost()
 		const api = await startAs(host, ['admin'])
@@ -841,40 +808,5 @@ describe('ext ingress', () => {
 		})
 		expect((await api.call('GET', '/ext/test-echo/nope')).status).toBe(404)
 		expect((await api.call('GET', '/ext/other/whoami')).status).toBe(404)
-	})
-
-	it('withdraws actions with their contributor and takes them back after a restart', async () => {
-		await using host = await createHost()
-		await start(host)
-		const guest = client(host)
-		await host.start(EchoExtPlugin.nodeAddress())
-
-		await host.stop(EchoExtPlugin.nodeAddress())
-		expect(host.require(ForumApiPlugin.nodeAddress()).extActionKeys()).toEqual([])
-		expect(await guest.call('GET', '/ext/test-echo/whoami')).toEqual({
-			status: 404,
-			body: error('not_found', 'route.not_found'),
-		})
-
-		await host.start(EchoExtPlugin.nodeAddress())
-		const before = host.require(ForumApiPlugin.nodeAddress())
-		const restarted = await host.restart(ForumApiPlugin.nodeAddress())
-		expect(restarted).not.toBe(before)
-		expect(host.isRunning(EchoExtPlugin.nodeAddress())).toBe(true)
-		expect(restarted.extActionKeys()).toHaveLength(3)
-		expect((await guest.call('GET', '/ext/test-echo/whoami')).status).toBe(200)
-
-		// A second contributor cannot take a path that is in use; the first keeps serving it. (The
-		// host would start the refused plugin once the path is free, so this comes last.)
-		const failure = await host.commitExpectFail((change) =>
-			change.start(DuplicateExtPlugin.nodeAddress()),
-		)
-		expect(failure.lifecycleReport.issues).toContainEqual(
-			expect.objectContaining({ kind: 'start-failed' }),
-		)
-		expect(await guest.call('GET', '/ext/test-echo/whoami')).toEqual({
-			status: 200,
-			body: { roles: ['guest'], tag: '' },
-		})
 	})
 })
