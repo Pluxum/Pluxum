@@ -118,9 +118,8 @@ function directKeyOf(a: string, b: string): string {
 	return a < b ? `${a}:${b}` : `${b}:${a}`
 }
 
-function isStaff(principal: Principal): boolean {
-	return principal.roles.includes('moderator') || principal.roles.includes('admin')
-}
+/** Lets its holders start a conversation with anyone, whatever the target's setting says. */
+const CONTACT_ANYONE = 'messages.contact-anyone'
 
 const userRef = (user: UserDto): UserRef => ({
 	id: user.id,
@@ -180,6 +179,20 @@ export class ForumMessagesPlugin extends BasePlugin {
 	protected override async init(): Promise<void> {
 		this.database = await this.ctx.service(Pg).use(MessagesDatabase)
 		this.ctx.effects.defer(() => this.hub.close())
+		this.ctx.effects.defer(
+			this.core.registerPermissions({
+				id: MESSAGES_EXT_ID,
+				label: '私信',
+				nodes: [
+					{
+						node: CONTACT_ANYONE,
+						label: '私信任何人',
+						description: '不受对方「谁能私信我」设置的限制',
+						default: 'moderator',
+					},
+				],
+			}),
+		)
 		this.ctx.effects.defer(
 			this.core.registerUserRemoval({
 				id: `${MESSAGES_EXT_ID}.removal`,
@@ -762,7 +775,7 @@ export class ForumMessagesPlugin extends BasePlugin {
 		if (targetId === principal.userId) return Result.err(failure('invalid', 'messages.self'))
 		if (targetId === (await this.core.findGhostId()))
 			return Result.err(failure('forbidden', 'permission.denied'))
-		if (isStaff(principal)) return Result.ok(undefined)
+		if (this.core.can(principal, CONTACT_ANYONE)) return Result.ok(undefined)
 		const allow = await this.allowOf(targetId)
 		if (allow === 'nobody') return Result.err(failure('forbidden', 'messages.closed'))
 		if (allow === 'following') {

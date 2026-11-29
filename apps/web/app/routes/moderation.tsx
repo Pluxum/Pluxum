@@ -165,8 +165,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		}
 	}
 
-	const isStaff =
-		forumMeta.viewer.roles.includes('moderator') || forumMeta.viewer.roles.includes('admin')
+	const isStaff = forumMeta.viewer.permissions.includes('moderation.reports')
 	if (!isStaff) {
 		return {
 			available: true as const,

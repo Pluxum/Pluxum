@@ -88,6 +88,25 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'slug.derive_failed': (i18n) => t(i18n)`无法从名称生成标识，请手动填写`,
 	'position.not_integer': (i18n) => t(i18n)`排序必须是整数`,
 	'role.unknown': (i18n) => t(i18n)`未知的角色`,
+	'role.id_invalid': (i18n) =>
+		t(i18n)`角色标识需以小写字母开头，只能包含小写字母、数字和连字符（2–32 个字符）`,
+	'role.id_taken': (i18n) => t(i18n)`角色标识已被使用`,
+	'role.name_invalid': (i18n) => t(i18n)`角色名称不能为空，且不能超过 32 个字符`,
+	'role.weight_invalid': (i18n, params) => {
+		const min = count(params, 'min')
+		const max = count(params, 'max')
+		return t(i18n)`权重必须是 ${min} 到 ${max} 之间的整数`
+	},
+	'role.weight_taken': (i18n) => t(i18n)`已有角色使用这个权重`,
+	'role.parent_invalid': (i18n) => t(i18n)`继承的角色不存在，或会形成循环继承`,
+	'role.color_invalid': (i18n) => t(i18n)`颜色必须是 #rrggbb 格式`,
+	'role.built_in': (i18n) => t(i18n)`内置角色不能这样修改`,
+	'role.implied': (i18n) => t(i18n)`游客和成员是自动拥有的角色，不能手动分配`,
+	'role.outranked': (i18n) => t(i18n)`只能管理权重低于你的角色和账号`,
+	'role.grant_unheld': (i18n) => t(i18n)`只能授予你自己拥有的权限`,
+	'role.last_admin': (i18n) => t(i18n)`不能移除最后一位管理员`,
+	'role.expiry_invalid': (i18n) => t(i18n)`到期时间必须晚于现在`,
+	'permission.node_invalid': (i18n) => t(i18n)`权限节点格式无效`,
 	'account.invalid_subject': (i18n) => t(i18n)`无效的账号标识`,
 	'account.email_invalid': (i18n) => t(i18n)`邮箱地址无效`,
 	'account.email_taken': (i18n) => t(i18n)`该邮箱已注册`,
@@ -110,7 +129,6 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'category.stream_undeletable': (i18n) => t(i18n)`动态版块不能删除`,
 	'category.not_empty': (i18n) => t(i18n)`版块内已有主题，不能删除`,
 	'category.kind_changed': (i18n) => t(i18n)`版块类型已变化，请重试`,
-	'category.access_invalid': (i18n) => t(i18n)`版块权限设置无效`,
 	'thread.note_no_title': (i18n) => t(i18n)`动态不需要标题`,
 	'thread.note_untitled': (i18n) => t(i18n)`动态没有标题`,
 	'thread.convert_needs_title': (i18n) => t(i18n)`转为主题帖需要一个标题`,
@@ -160,6 +178,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'ban.cannot_act': (i18n) => t(i18n)`账号已封禁，无法操作`,
 	'ban.self': (i18n) => t(i18n)`不能封禁自己`,
 	'ban.admin': (i18n) => t(i18n)`不能封禁管理员`,
+	'ban.outranked': (i18n) => t(i18n)`只能封禁角色权重低于你的账号`,
 	'ban.duration': (i18n) => t(i18n)`封禁时长必须大于 0`,
 	'content.banned_words': (i18n) => t(i18n)`内容含违禁词`,
 	'report.no_target': (i18n) => t(i18n)`缺少举报目标`,

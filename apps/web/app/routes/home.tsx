@@ -1,4 +1,4 @@
-import { meetsAccess, type CategoryDto, type CommunityDto, type UserDto } from '@pluxum/domain'
+import type { CategoryDto, CommunityDto, UserDto, ViewerCategoryDto } from '@pluxum/domain'
 import { Dropdown } from '@heroui/react'
 import { LayoutList, MessagesSquare, NotebookPen, Plus, UserRoundPlus } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -122,9 +122,8 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 		actionData !== undefined && 'error' in actionData ? actionData.error : undefined
 	const showForm = canManage && (creating || requestedNew || categoryError !== undefined)
 	const canPostNote = root?.meta?.viewer.can.postNote === true
-	// Where 「发布主题」 may go: the boards whose threshold the viewer's roles meet.
-	const roles = root?.meta?.viewer.roles ?? []
-	const postable = categories.filter((category) => meetsAccess(roles, category.access, 'post'))
+	// Where 「发布主题」 may go: the boards the viewer may start threads in.
+	const postable = categories.filter((category) => category.can.createThread)
 	const stream = root?.meta?.stream ?? null
 	const followingAvailable = root?.meta?.viewer.following.available === true
 	const navigate = useStageNavigate()
@@ -470,7 +469,7 @@ function NewThreadMenu({
 	categories,
 	tone = 'primary',
 }: {
-	categories: readonly CategoryDto[]
+	categories: readonly ViewerCategoryDto[]
 	tone?: 'primary' | 'secondary'
 }) {
 	const { t } = useLingui()

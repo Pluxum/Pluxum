@@ -1,4 +1,4 @@
-import type { MetaDto, Role, UserDto } from '@pluxum/domain'
+import type { MetaDto, UserDto } from '@pluxum/domain'
 import { Dropdown, Popover } from '@heroui/react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Ellipsis, LogIn, Palette } from 'lucide-react'
@@ -9,7 +9,7 @@ import { ButtonAnchor, IconButton } from '../ui/button'
 import { BottomSheet } from '../ui/bottom-sheet'
 import { UserAvatar } from '../forum/user-avatar'
 import { NARROW_QUERY, useMediaQuery } from '../../lib/media'
-import { ROLE_LABELS } from '../../lib/roles'
+import { roleLabel } from '../../lib/roles'
 import { LocaleSwitcher } from './locale-switcher'
 import { ThemeSwatches } from './theme-picker'
 import { loginHref } from '../../lib/login'
@@ -31,7 +31,7 @@ export function UserMenu({
 	variant?: Variant
 	collapsed?: boolean
 }) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const user = meta?.viewer.user
 	if (!user) {
 		const signInHref = loginHref(meta?.auth, here)
@@ -79,8 +79,9 @@ export function UserMenu({
 		)
 	}
 	// Roles are listed weakest first; the strongest one is shown.
-	const role = meta.viewer.roles.at(-1)
-	const isStaff = meta.viewer.roles.includes('moderator') || meta.viewer.roles.includes('admin')
+	const roleId = meta.viewer.roles.at(-1)
+	const role = roleId === undefined ? undefined : roleLabel(i18n, roleId, meta.roleList)
+	const isStaff = meta.viewer.permissions.includes('moderation.reports')
 	const moderationActive = meta.uiSlots.some((slot) => slot.extId === 'forum-moderation')
 	return (
 		<AccountMenu
@@ -104,12 +105,13 @@ function AccountMenu({
 	collapsed,
 }: {
 	user: UserDto
-	role: Role | undefined
+	/** The strongest role's name, in the visitor's language. */
+	role: string | undefined
 	showModeration: boolean
 	variant: Variant
 	collapsed: boolean
 }) {
-	const { t, i18n } = useLingui()
+	const { t } = useLingui()
 	const name = user.displayName
 	const navigate = useNavigate()
 	const narrow = useMediaQuery(NARROW_QUERY)
@@ -136,9 +138,7 @@ function AccountMenu({
 			<UserAvatar user={user} />
 			<div className="min-w-0">
 				<p className="text-ink-strong truncate font-bold">{name}</p>
-				{role !== undefined && (
-					<p className="text-ink-weak text-meta">{i18n._(ROLE_LABELS[role])}</p>
-				)}
+				{role !== undefined && <p className="text-ink-weak text-meta">{role}</p>}
 			</div>
 		</div>
 	)
@@ -181,9 +181,7 @@ function AccountMenu({
 						<UserAvatar user={user} />
 						<span className="min-w-0 flex-1 leading-tight transition-opacity duration-200 rail-mini:opacity-0">
 							<span className="text-ink-strong block truncate font-bold">{name}</span>
-							{role !== undefined && (
-								<span className="text-ink-weak block text-meta">{i18n._(ROLE_LABELS[role])}</span>
-							)}
+							{role !== undefined && <span className="text-ink-weak block text-meta">{role}</span>}
 						</span>
 						<Ellipsis
 							aria-hidden

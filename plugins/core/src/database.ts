@@ -5,10 +5,12 @@ import {
 	boolean,
 	index,
 	integer,
+	jsonb,
 	pgTable,
 	primaryKey,
 	text,
 	timestamp,
+	unique,
 	uniqueIndex,
 	uuid,
 } from 'drizzle-orm/pg-core'
@@ -33,15 +35,74 @@ export const users = pgTable('users', {
 	createdAt: createdAt(),
 })
 
+/**
+ * Every role, the built-in ones included (their weight and parents are fixed in code; the rows
+ * hold their name and badge). Weights are unique, so resolution order never ties.
+ */
+export const roles = pgTable('roles', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	description: text('description').notNull().default(''),
+	weight: integer('weight').notNull().unique(),
+	/** Roles this one inherits from. */
+	parents: jsonb('parents').$type<string[]>().notNull().default([]),
+	/** Badge colour (`#rrggbb`); null for the default. */
+	color: text('color'),
+	/** Whether holders show it as a badge. */
+	badge: boolean('badge').notNull().default(false),
+	createdAt: createdAt(),
+})
+
+/** What a role allows or denies, everywhere (`category_id` null) or in one category. */
+export const roleGrants = pgTable(
+	'role_grants',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		roleId: text('role_id')
+			.notNull()
+			.references(() => roles.id, { onDelete: 'cascade' }),
+		/** A permission node or a wildcard pattern (`thread.*`, `*`). */
+		node: text('node').notNull(),
+		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'cascade' }),
+		value: boolean('value').notNull(),
+	},
+	(table) => [
+		unique('role_grants_key').on(table.roleId, table.node, table.categoryId).nullsNotDistinct(),
+	],
+)
+
+/** Roles assigned to accounts (`guest` and `member` are implied and never stored). */
 export const userRoles = pgTable(
 	'user_roles',
 	{
 		userId: uuid('user_id')
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
-		role: text('role').notNull(),
+		role: text('role')
+			.notNull()
+			.references(() => roles.id, { onDelete: 'cascade' }),
+		/** When the assignment lapses; null for a lasting one. */
+		expiresAt: timestamp('expires_at', { withTimezone: true }),
 	},
 	(table) => [primaryKey({ columns: [table.userId, table.role] })],
+)
+
+/** An account's own grants, checked before any of its roles'. They may lapse. */
+export const userGrants = pgTable(
+	'user_grants',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		node: text('node').notNull(),
+		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'cascade' }),
+		value: boolean('value').notNull(),
+		expiresAt: timestamp('expires_at', { withTimezone: true }),
+	},
+	(table) => [
+		unique('user_grants_key').on(table.userId, table.node, table.categoryId).nullsNotDistinct(),
+	],
 )
 
 export const categories = pgTable('categories', {
@@ -54,18 +115,6 @@ export const categories = pgTable('categories', {
 	kind: text('kind', { enum: ['board', 'stream'] })
 		.notNull()
 		.default('board'),
-	/** The weakest role that may see the category and its threads (`guest`: everyone). */
-	viewRole: text('view_role', { enum: ['guest', 'member', 'moderator', 'admin'] })
-		.notNull()
-		.default('guest'),
-	/** The weakest role that may start threads in it. */
-	postRole: text('post_role', { enum: ['member', 'moderator', 'admin'] })
-		.notNull()
-		.default('member'),
-	/** The weakest role that may reply in it. */
-	replyRole: text('reply_role', { enum: ['member', 'moderator', 'admin'] })
-		.notNull()
-		.default('member'),
 	// Counters cover visible (not deleted) threads and posts and change with them in one transaction.
 	threadCount: integer('thread_count').notNull().default(0),
 	postCount: integer('post_count').notNull().default(0),
@@ -151,5 +200,15 @@ export const postRevisions = pgTable(
 )
 
 export const ForumDatabase = defineDatabase({
-	schema: { users, userRoles, categories, threads, posts, postRevisions },
+	schema: {
+		users,
+		roles,
+		roleGrants,
+		userRoles,
+		userGrants,
+		categories,
+		threads,
+		posts,
+		postRevisions,
+	},
 })

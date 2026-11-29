@@ -45,8 +45,7 @@ export function UserBanTab({ profile }: { profile: UserProfileDto }) {
 	const { t } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
 	const banStatus = banStatusOf(profile.ext[EXT_ID])
-	const viewerRoles = viewer?.roles ?? []
-	const isStaff = viewerRoles.includes('moderator') || viewerRoles.includes('admin')
+	const isStaff = viewer?.permissions.includes('moderation.ban') ?? false
 	const isSelf = viewer?.user?.id === profile.user.id
 	const isTargetAdmin = profile.roles.includes('admin')
 	const canManage = isStaff && !isSelf && !isTargetAdmin

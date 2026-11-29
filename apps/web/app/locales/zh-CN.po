@@ -87,6 +87,10 @@ msgstr "{categoryName} 主题列表"
 msgid "{count} 个帖子"
 msgstr "{count} 个帖子"
 
+#: app/components/forum/role-manager.tsx
+msgid "{count} 天"
+msgstr "{count} 天"
+
 #: app/routes/tag.tsx
 msgid "{count} 帖"
 msgstr "{count} 帖"
@@ -411,6 +415,10 @@ msgid "不能封禁自己"
 msgstr "不能封禁自己"
 
 #: app/lib/api-errors.ts
+msgid "不能移除最后一位管理员"
+msgstr "不能移除最后一位管理员"
+
+#: app/lib/api-errors.ts
 msgid "不能给自己发私信"
 msgstr "不能给自己发私信"
 
@@ -689,6 +697,10 @@ msgstr "内容"
 msgid "内容含违禁词"
 msgstr "内容含违禁词"
 
+#: app/lib/api-errors.ts
+msgid "内置角色不能这样修改"
+msgstr "内置角色不能这样修改"
+
 #: app/components/forum/rows.tsx
 msgid "最后回复"
 msgstr "最后回复"
@@ -819,6 +831,14 @@ msgstr "删除这条回复？"
 #: app/slots/forum-polls/polls.tsx
 msgid "删除选项 {number}"
 msgstr "删除选项 {number}"
+
+#: app/components/forum/role-manager.tsx
+msgid "到期"
+msgstr "到期"
+
+#: app/lib/api-errors.ts
+msgid "到期时间必须晚于现在"
+msgstr "到期时间必须晚于现在"
 
 #: app/components/palette/command-palette.tsx
 msgid "前往"
@@ -1047,6 +1067,18 @@ msgstr "只有楼主可以添加投票"
 #: app/lib/api-errors.ts
 msgid "只有楼主或版主可以采纳答案"
 msgstr "只有楼主或版主可以采纳答案"
+
+#: app/lib/api-errors.ts
+msgid "只能封禁角色权重低于你的账号"
+msgstr "只能封禁角色权重低于你的账号"
+
+#: app/lib/api-errors.ts
+msgid "只能授予你自己拥有的权限"
+msgstr "只能授予你自己拥有的权限"
+
+#: app/lib/api-errors.ts
+msgid "只能管理权重低于你的角色和账号"
+msgstr "只能管理权重低于你的角色和账号"
 
 #: app/routes/collection.tsx
 msgid "可在帖子「⋯」菜单中收藏"
@@ -1343,6 +1375,10 @@ msgstr "已封禁"
 msgid "已截止"
 msgstr "已截止"
 
+#: app/lib/api-errors.ts
+msgid "已有角色使用这个权重"
+msgstr "已有角色使用这个权重"
+
 #: app/routes/login.tsx
 msgid "已有账号？登录"
 msgstr "已有账号？登录"
@@ -1498,6 +1534,10 @@ msgstr "指向第 {floor} 楼"
 msgid "按版块筛选"
 msgstr "按版块筛选"
 
+#: app/components/forum/role-manager.tsx
+msgid "授予"
+msgstr "授予"
+
 #: app/routes/home.tsx
 #: app/routes/tag.tsx
 msgid "排序"
@@ -1586,6 +1626,10 @@ msgstr "撤回"
 msgid "撤销"
 msgstr "撤销"
 
+#: app/components/forum/role-manager.tsx
+msgid "撤销角色"
+msgstr "撤销角色"
+
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-accounts/account-settings.tsx
@@ -1598,6 +1642,10 @@ msgstr "撤销"
 #: app/slots/forum-push/push-settings.tsx
 msgid "操作失败，请重试"
 msgstr "操作失败，请重试"
+
+#: app/components/forum/role-manager.tsx
+msgid "操作没有成功，请稍后再试"
+msgstr "操作没有成功，请稍后再试"
 
 #: app/components/composer/composer.tsx
 msgid "支持 Markdown"
@@ -1823,6 +1871,10 @@ msgstr "有用"
 msgid "服务器内部错误"
 msgstr "服务器内部错误"
 
+#: app/components/forum/role-manager.tsx
+msgid "期限"
+msgstr "期限"
+
 #: app/components/shell/user-menu.tsx
 msgid "未登录"
 msgstr "未登录"
@@ -1863,6 +1915,14 @@ msgstr "本站暂不开放注册"
 #: app/routes/user.tsx
 msgid "本页无内容"
 msgstr "本页无内容"
+
+#: app/lib/api-errors.ts
+msgid "权重必须是 {min} 到 {max} 之间的整数"
+msgstr "权重必须是 {min} 到 {max} 之间的整数"
+
+#: app/lib/api-errors.ts
+msgid "权限节点格式无效"
+msgstr "权限节点格式无效"
 
 #: app/components/forum/note-card.tsx
 msgid "条回复"
@@ -1950,6 +2010,10 @@ msgstr "正文和回复会一并保留。"
 msgid "此浏览器不支持推送"
 msgstr "此浏览器不支持推送"
 
+#: app/components/forum/role-manager.tsx
+msgid "永久"
+msgstr "永久"
+
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "永久封禁"
 msgstr "永久封禁"
@@ -1973,6 +2037,10 @@ msgstr "没有权限访问审核队列"
 #: app/routes/login.tsx
 msgid "没有账号？注册"
 msgstr "没有账号？注册"
+
+#: app/components/forum/role-manager.tsx
+msgid "没有额外的角色。"
+msgstr "没有额外的角色。"
 
 #: app/routes/login.tsx
 msgid "注册"
@@ -2024,6 +2092,10 @@ msgstr "添加选项"
 msgid "游客"
 msgstr "游客"
 
+#: app/lib/api-errors.ts
+msgid "游客和成员是自动拥有的角色，不能手动分配"
+msgstr "游客和成员是自动拥有的角色，不能手动分配"
+
 #: app/lib/hotkeys.ts
 #: app/slots/forum-reactions/reactions.tsx
 msgid "点赞"
@@ -2069,10 +2141,6 @@ msgstr "版块导航"
 #: app/components/shell/mobile-stage-bar.tsx
 msgid "版块快捷栏"
 msgstr "版块快捷栏"
-
-#: app/lib/api-errors.ts
-msgid "版块权限设置无效"
-msgstr "版块权限设置无效"
 
 #: app/lib/api-errors.ts
 msgid "版块标识已被使用"
@@ -2289,6 +2357,10 @@ msgstr "粉丝"
 msgid "粗体"
 msgstr "粗体"
 
+#: app/lib/api-errors.ts
+msgid "继承的角色不存在，或会形成循环继承"
+msgstr "继承的角色不存在，或会形成循环继承"
+
 #: app/routes/home.tsx
 msgid "综合讨论"
 msgstr "综合讨论"
@@ -2367,6 +2439,26 @@ msgstr "被关注时通知"
 #: app/slots/forum-quotes/quotes.tsx
 msgid "被引用"
 msgstr "被引用"
+
+#: app/components/forum/role-manager.tsx
+msgid "要授予的角色"
+msgstr "要授予的角色"
+
+#: app/components/forum/role-manager.tsx
+msgid "角色"
+msgstr "角色"
+
+#: app/lib/api-errors.ts
+msgid "角色名称不能为空，且不能超过 32 个字符"
+msgstr "角色名称不能为空，且不能超过 32 个字符"
+
+#: app/lib/api-errors.ts
+msgid "角色标识已被使用"
+msgstr "角色标识已被使用"
+
+#: app/lib/api-errors.ts
+msgid "角色标识需以小写字母开头，只能包含小写字母、数字和连字符（2–32 个字符）"
+msgstr "角色标识需以小写字母开头，只能包含小写字母、数字和连字符（2–32 个字符）"
 
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "解封备注（可选）"
@@ -2611,6 +2703,10 @@ msgstr "选择一个会话"
 msgid "选择版块"
 msgstr "选择版块"
 
+#: app/components/forum/role-manager.tsx
+msgid "选择角色"
+msgstr "选择角色"
+
 #: app/slots/forum-polls/polls.tsx
 msgid "选项 {number}"
 msgstr "选项 {number}"
@@ -2738,6 +2834,10 @@ msgstr "页脚链接"
 #: app/root.tsx
 msgid "页面不存在"
 msgstr "页面不存在"
+
+#: app/lib/api-errors.ts
+msgid "颜色必须是 #rrggbb 格式"
+msgstr "颜色必须是 #rrggbb 格式"
 
 #: app/routes/home.tsx
 msgid "首页内容切换"

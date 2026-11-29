@@ -22,6 +22,7 @@ import type {
 	ThreadKind,
 	UserDto,
 	UserProfileDto,
+	ViewerCategoryDto,
 } from '@pluxum/domain'
 import { t } from '@lingui/core/macro'
 import { data } from 'react-router'
@@ -254,23 +255,25 @@ const CATEGORIES_CACHE_MAX = 500
 
 const categoriesCache = new Map<
 	string,
-	Readonly<{ expires: number; categories: { items: CategoryDto[] } }>
+	Readonly<{ expires: number; categories: { items: ViewerCategoryDto[] } }>
 >()
-const categoriesInFlight = new Map<string, Promise<ApiResult<{ items: CategoryDto[] }>>>()
+const categoriesInFlight = new Map<string, Promise<ApiResult<{ items: ViewerCategoryDto[] }>>>()
 
 /** `/categories`, answered from a short-lived per-session cache across nested stage loaders. */
-async function cachedCategories(request: Request): Promise<ApiResult<{ items: CategoryDto[] }>> {
+async function cachedCategories(
+	request: Request,
+): Promise<ApiResult<{ items: ViewerCategoryDto[] }>> {
 	const key = metaCacheKey(request)
 	const now = Date.now()
 	const hit = categoriesCache.get(key)
 	if (hit !== undefined && hit.expires > now) return { ok: true, value: hit.categories }
 	const existing = categoriesInFlight.get(key)
 	if (existing !== undefined) return existing
-	const pending = (async (): Promise<ApiResult<{ items: CategoryDto[] }>> => {
+	const pending = (async (): Promise<ApiResult<{ items: ViewerCategoryDto[] }>> => {
 		try {
-			const fetched = await call<{ items: CategoryDto[] }>(request, '/categories')
+			const fetched = await call<{ items: ViewerCategoryDto[] }>(request, '/categories')
 			// The stream holds notes and is reached through the home page, not as a category.
-			const result: ApiResult<{ items: CategoryDto[] }> = fetched.ok
+			const result: ApiResult<{ items: ViewerCategoryDto[] }> = fetched.ok
 				? {
 						ok: true,
 						value: { items: fetched.value.items.filter((item) => item.kind !== 'stream') },

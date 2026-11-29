@@ -1,4 +1,4 @@
-import { failure, type Principal } from '@pluxum/domain'
+import { failure } from '@pluxum/domain'
 import { ForumCorePlugin, type PostAdmitEvent, type PostAdmitRejection } from '@pluxum/core'
 import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Rates, type RateLimiter } from '@pluxel/plugin-rates'
@@ -46,7 +46,10 @@ export const ForumRatesConfig = v.object({
 	exemptStaff: v.optional(
 		v.pipe(
 			v.boolean(),
-			f.formMeta({ title: '版主和管理员不受限', description: '关闭后，所有账号使用同样的限制' }),
+			f.formMeta({
+				title: '豁免「不受写入限频」权限的持有者',
+				description: '默认版主和管理员持有；关闭后，所有账号使用同样的限制',
+			}),
 		),
 		true,
 	),
@@ -71,9 +74,8 @@ export function waitText(ms: number): string {
 	return `${Math.ceil(minutes / 60)} 小时`
 }
 
-function isStaff(principal: Principal): boolean {
-	return principal.roles.includes('moderator') || principal.roles.includes('admin')
-}
+/** Lets its holders write without the rate limits (while `exemptStaff` is on). */
+const RATE_EXEMPT = 'rates.exempt'
 
 function formatLimit({ limit, minutes }: Readonly<{ limit: number; minutes: number }>): string {
 	return limit === 0 ? '不限制' : `${limit} 次 / ${minutes} 分钟`
@@ -109,6 +111,20 @@ export class ForumRatesPlugin extends BasePlugin {
 		this.configs.onUpdate(this.config, ({ desired }) => {
 			this.limiters = this.open(v.parse(ForumRatesConfig, desired))
 		})
+		this.ctx.effects.defer(
+			this.core.registerPermissions({
+				id: 'forum-rates',
+				label: '写入限频',
+				nodes: [
+					{
+						node: RATE_EXEMPT,
+						label: '不受写入限频',
+						description: '仅在限频设置里开启「豁免」时生效',
+						default: 'moderator',
+					},
+				],
+			}),
+		)
 		this.ctx.effects.defer(
 			this.core.registerPostHook({
 				id: RATES_POST_HOOK_ID,
@@ -165,7 +181,7 @@ export class ForumRatesPlugin extends BasePlugin {
 	private async admit(event: PostAdmitEvent): Promise<PostAdmitRejection | undefined> {
 		const { principal } = event
 		if (principal.userId === null) return undefined
-		if (this.config.exemptStaff && isStaff(principal)) return undefined
+		if (this.config.exemptStaff && this.core.can(principal, RATE_EXEMPT)) return undefined
 		const bucket = BUCKET_OF[event.kind]
 		const limiter = this.limiters.get(bucket)
 		if (!limiter) return undefined

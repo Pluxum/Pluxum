@@ -15,34 +15,38 @@ export const user = t.Object({
 	ext: t.Optional(ext),
 })
 
-const role = t.Union([
-	t.Literal('guest'),
-	t.Literal('member'),
-	t.Literal('moderator'),
-	t.Literal('admin'),
-])
+/** A role's ID: built-in (`guest`, `member`, `moderator`, `admin`) or custom. */
+const role = t.String()
+
+export const roleDto = t.Object({
+	id: t.String(),
+	name: t.String(),
+	weight: t.Number(),
+	color: t.Union([t.String(), t.Null()]),
+	badge: t.Boolean(),
+})
 
 const bodyFormat = t.Union([t.Literal('markdown'), t.Literal('plain')])
 const categoryKind = t.Union([t.Literal('board'), t.Literal('stream')])
-const postingRole = t.Union([t.Literal('member'), t.Literal('moderator'), t.Literal('admin')])
-const categoryAccess = t.Object({ view: role, post: postingRole, reply: postingRole })
-const categoryAccessInput = t.Object({
-	view: t.Optional(role),
-	post: t.Optional(postingRole),
-	reply: t.Optional(postingRole),
-})
 const threadKind = t.Union([t.Literal('topic'), t.Literal('note')])
 
-export const category = t.Object({
+const categoryFields = {
 	id: t.String(),
 	slug: t.String(),
 	name: t.String(),
 	description: t.String(),
 	position: t.Number(),
 	kind: categoryKind,
-	access: categoryAccess,
 	threadCount: t.Number(),
 	postCount: t.Number(),
+}
+
+export const category = t.Object(categoryFields)
+
+/** A category in the list: what the viewer may do there besides seeing it. */
+const viewerCategory = t.Object({
+	...categoryFields,
+	can: t.Object({ createThread: t.Boolean(), reply: t.Boolean() }),
 })
 
 export const categorySummary = t.Object({
@@ -135,7 +139,7 @@ export const searchHit = t.Object({
 
 export const searchPage = t.Object({ items: t.Array(searchHit), ...paged })
 
-export const categoryList = t.Object({ items: t.Array(category) })
+export const categoryList = t.Object({ items: t.Array(viewerCategory) })
 
 export const recentThreads = t.Object({
 	items: t.Array(recentThread),
@@ -178,7 +182,12 @@ export const meta = t.Object({
 	viewer: t.Object({
 		user: t.Union([user, t.Null()]),
 		roles: t.Array(role),
-		can: t.Object({ manageCategories: t.Boolean(), postNote: t.Boolean() }),
+		permissions: t.Array(t.String()),
+		can: t.Object({
+			manageCategories: t.Boolean(),
+			manageRoles: t.Boolean(),
+			postNote: t.Boolean(),
+		}),
 		following: t.Object({ available: t.Boolean(), any: t.Boolean() }),
 	}),
 	auth: t.Object({
@@ -198,6 +207,7 @@ export const meta = t.Object({
 	}),
 	content: t.Object({ format: bodyFormat }),
 	stream: t.Union([categorySummary, t.Null()]),
+	roleList: t.Array(roleDto),
 	ghostUserId: t.Union([t.String(), t.Null()]),
 	uiSlots: t.Array(
 		t.Object({
@@ -355,7 +365,6 @@ export const createCategoryBody = t.Object({
 	slug: t.Optional(text(LIMITS.slugMax)),
 	description: t.Optional(text(LIMITS.categoryDescriptionMax)),
 	position: t.Optional(t.Integer()),
-	access: t.Optional(categoryAccessInput),
 })
 
 export const updateCategoryBody = t.Object({
@@ -363,7 +372,6 @@ export const updateCategoryBody = t.Object({
 	slug: t.Optional(text(LIMITS.slugMax)),
 	description: t.Optional(text(LIMITS.categoryDescriptionMax)),
 	position: t.Optional(t.Integer()),
-	access: t.Optional(categoryAccessInput),
 })
 
 export const createThreadBody = t.Object({
@@ -384,6 +392,16 @@ export const postBody = t.Object({ body: text(LIMITS.postBodyMax) })
 export const createPostBody = t.Object({
 	body: text(LIMITS.postBodyMax),
 	parentId: t.Optional(t.String({ maxLength: 64 })),
+})
+
+export const userRoles = t.Object({
+	roles: t.Array(t.Object({ roleId: t.String(), expiresAt: t.Union([t.String(), t.Null()]) })),
+	assignable: t.Array(roleDto),
+})
+
+export const assignRoleBody = t.Object({
+	/** ISO time the role lapses; absent or null for a lasting one. */
+	expiresAt: t.Optional(t.Union([t.String({ maxLength: 40 }), t.Null()])),
 })
 
 export const updateUserBody = t.Object({

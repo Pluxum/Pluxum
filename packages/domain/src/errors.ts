@@ -77,6 +77,20 @@ export type ErrorSpecs = {
 	'slug.derive_failed': undefined
 	'position.not_integer': undefined
 	'role.unknown': undefined
+	'role.id_invalid': undefined
+	'role.id_taken': undefined
+	'role.name_invalid': undefined
+	'role.weight_invalid': { min: number; max: number }
+	'role.weight_taken': undefined
+	'role.parent_invalid': undefined
+	'role.color_invalid': undefined
+	'role.built_in': undefined
+	'role.implied': undefined
+	'role.outranked': undefined
+	'role.grant_unheld': undefined
+	'role.last_admin': undefined
+	'role.expiry_invalid': undefined
+	'permission.node_invalid': undefined
 	'account.invalid_subject': undefined
 	// Local accounts (email and password)
 	'account.email_invalid': undefined
@@ -96,7 +110,6 @@ export type ErrorSpecs = {
 	'category.stream_undeletable': undefined
 	'category.not_empty': undefined
 	'category.kind_changed': undefined
-	'category.access_invalid': undefined
 	'thread.note_no_title': undefined
 	'thread.note_untitled': undefined
 	'thread.convert_needs_title': undefined
@@ -130,6 +143,7 @@ export type ErrorSpecs = {
 	'ban.cannot_act': undefined
 	'ban.self': undefined
 	'ban.admin': undefined
+	'ban.outranked': undefined
 	'ban.duration': undefined
 	'content.banned_words': undefined
 	'report.no_target': undefined
@@ -238,6 +252,21 @@ export const ERROR_TEXT: Texts = {
 	'slug.derive_failed': () => '无法从名称生成标识，请手动填写',
 	'position.not_integer': () => '排序必须是整数',
 	'role.unknown': () => '未知的角色',
+	'role.id_invalid': () =>
+		'角色标识需以小写字母开头，只能包含小写字母、数字和连字符（2–32 个字符）',
+	'role.id_taken': () => '角色标识已被使用',
+	'role.name_invalid': () => '角色名称不能为空，且不能超过 32 个字符',
+	'role.weight_invalid': ({ min, max }) => `权重必须是 ${min} 到 ${max} 之间的整数`,
+	'role.weight_taken': () => '已有角色使用这个权重',
+	'role.parent_invalid': () => '继承的角色不存在，或会形成循环继承',
+	'role.color_invalid': () => '颜色必须是 #rrggbb 格式',
+	'role.built_in': () => '内置角色不能这样修改',
+	'role.implied': () => '游客和成员是自动拥有的角色，不能手动分配',
+	'role.outranked': () => '只能管理权重低于你的角色和账号',
+	'role.grant_unheld': () => '只能授予你自己拥有的权限',
+	'role.last_admin': () => '不能移除最后一位管理员',
+	'role.expiry_invalid': () => '到期时间必须晚于现在',
+	'permission.node_invalid': () => '权限节点格式无效',
 	'account.invalid_subject': () => '无效的账号标识',
 	'account.email_invalid': () => '邮箱地址无效',
 	'account.email_taken': () => '这个邮箱已经注册过了',
@@ -254,7 +283,6 @@ export const ERROR_TEXT: Texts = {
 	'category.stream_undeletable': () => '动态版块不能删除',
 	'category.not_empty': () => '版块内已有主题，不能删除',
 	'category.kind_changed': () => '版块类型已变化，请重试',
-	'category.access_invalid': () => '版块权限设置无效',
 	'thread.note_no_title': () => '动态不需要标题',
 	'thread.note_untitled': () => '动态没有标题',
 	'thread.convert_needs_title': () => '转为主题帖需要一个标题',
@@ -285,6 +313,7 @@ export const ERROR_TEXT: Texts = {
 	'ban.cannot_act': () => '账号已被封禁，无法执行此操作',
 	'ban.self': () => '不能封禁自己',
 	'ban.admin': () => '不能封禁管理员',
+	'ban.outranked': () => '只能封禁角色权重低于你的账号',
 	'ban.duration': () => '封禁时长必须大于 0',
 	'content.banned_words': () => '内容包含违禁词，请修改后再提交',
 	'report.no_target': () => '缺少举报目标',

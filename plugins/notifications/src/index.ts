@@ -193,7 +193,7 @@ export class ForumNotificationsPlugin extends BasePlugin {
 						label: '通知',
 						keywords: ['消息', 'inbox'],
 						href: '/notifications',
-						minRole: 'member',
+						signedIn: true,
 					},
 				],
 			}),

@@ -4,13 +4,11 @@ import {
 	Badge,
 	Button,
 	Card,
-	Checkbox,
 	FileButton,
 	Group,
 	Image,
 	Loader,
 	Modal,
-	NativeSelect,
 	Pagination,
 	Stack,
 	Table,
@@ -30,19 +28,8 @@ import {
 	IconUpload,
 } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
-import {
-	isPostingRole,
-	isRole,
-	normalizeAccess,
-	OPEN_ACCESS,
-	POSTING_ROLES,
-	ROLES,
-	roleRank,
-	type BrandAssetKind,
-	type CategoryAccess,
-	type Role,
-} from '@pluxum/domain'
-import type { AdminBrandAsset, AdminCategory, AdminResult, AdminRole } from '../workbench.ts'
+import type { BrandAssetKind } from '@pluxum/domain'
+import type { AdminBrandAsset, AdminCategory } from '../workbench.ts'
 import {
 	adminScope,
 	brandQuery,
@@ -51,67 +38,15 @@ import {
 	deleteCategory,
 	moveCategory,
 	removeBrand,
-	setRole,
 	updateCategory,
 	uploadBrand,
 	usersQuery,
 } from './admin.scope.ts'
 
-type Host = ReturnType<typeof adminScope.useWorkbench>['host']
+import { failure, report, type Host } from './admin-shared.ts'
+import { RoleBadges, RolesPanel, UserPermissionsButton } from './roles.tsx'
 
-/** Reports a change's outcome; true when it went through. */
-function report(host: Host, result: AdminResult, success: string): boolean {
-	if (result.ok) {
-		host.notify({ message: success, tone: 'success' })
-		return true
-	}
-	host.notify({ message: result.message, tone: 'error' })
-	return false
-}
-
-function failure(host: Host, error: unknown) {
-	host.notify({ message: error instanceof Error ? error.message : String(error), tone: 'error' })
-}
-
-type Draft = { name: string; slug: string; description: string; access: CategoryAccess }
-
-const ACCESS_LABELS: Readonly<Record<Role, string>> = {
-	guest: '所有人',
-	member: '成员',
-	moderator: '版主及以上',
-	admin: '仅管理员',
-}
-
-/** One threshold: its roles, with those weaker than seeing the category greyed out. */
-function AccessSelect({
-	label,
-	roles,
-	value,
-	floor,
-	onChange,
-}: {
-	label: string
-	roles: readonly Role[]
-	value: Role
-	floor?: Role
-	onChange: (role: Role) => void
-}) {
-	return (
-		<NativeSelect
-			label={label}
-			value={value}
-			onChange={(event) => {
-				const role = event.currentTarget.value
-				if (isRole(role)) onChange(role)
-			}}
-			data={roles.map((role) => ({
-				value: role,
-				label: ACCESS_LABELS[role],
-				disabled: floor !== undefined && roleRank(role) < roleRank(floor),
-			}))}
-		/>
-	)
-}
+type Draft = { name: string; slug: string; description: string }
 
 function CategoryForm({
 	initial,
@@ -151,35 +86,9 @@ function CategoryForm({
 					value={draft.description}
 					onChange={(event) => setDraft({ ...draft, description: event.currentTarget.value })}
 				/>
-				<Group grow align="flex-start">
-					<AccessSelect
-						label="谁能看"
-						roles={ROLES}
-						value={draft.access.view}
-						// Posting is raised to the role that may see the category, as the core does on save.
-						onChange={(view) =>
-							setDraft({ ...draft, access: normalizeAccess({ ...draft.access, view }) })
-						}
-					/>
-					<AccessSelect
-						label="谁能发主题"
-						roles={POSTING_ROLES}
-						value={draft.access.post}
-						floor={draft.access.view}
-						onChange={(post) => {
-							if (isPostingRole(post)) setDraft({ ...draft, access: { ...draft.access, post } })
-						}}
-					/>
-					<AccessSelect
-						label="谁能回复"
-						roles={POSTING_ROLES}
-						value={draft.access.reply}
-						floor={draft.access.view}
-						onChange={(reply) => {
-							if (isPostingRole(reply)) setDraft({ ...draft, access: { ...draft.access, reply } })
-						}}
-					/>
-				</Group>
+				<Text size="xs" c="dimmed">
+					谁能看、发主题和回复，在「角色」页给各角色按版块设置。
+				</Text>
 				<Group justify="flex-end">
 					<Button variant="default" onClick={onCancel} disabled={busy}>
 						取消
@@ -190,25 +99,6 @@ function CategoryForm({
 				</Group>
 			</Stack>
 		</form>
-	)
-}
-
-/** A category's thresholds in the table: nothing for an open one, else what differs. */
-function AccessSummary({ access }: { access: CategoryAccess }) {
-	const parts = [
-		access.view !== OPEN_ACCESS.view && `看：${ACCESS_LABELS[access.view]}`,
-		access.post !== OPEN_ACCESS.post && `发：${ACCESS_LABELS[access.post]}`,
-		access.reply !== OPEN_ACCESS.reply && `回：${ACCESS_LABELS[access.reply]}`,
-	].filter((part) => part !== false)
-	if (parts.length === 0) return null
-	return (
-		<Group gap={4} wrap="nowrap">
-			{parts.map((part) => (
-				<Badge key={part} variant="light" size="sm">
-					{part}
-				</Badge>
-			))}
-		</Group>
 	)
 }
 
@@ -309,7 +199,11 @@ function CategoriesPanel({ host }: { host: Host }) {
 								</Text>
 							</Table.Td>
 							<Table.Td>
-								<AccessSummary access={category.access} />
+								{category.overrides > 0 && (
+									<Badge variant="light" size="sm">
+										{category.overrides} 项版块设置
+									</Badge>
+								)}
 							</Table.Td>
 							<Table.Td ta="right">{category.threadCount}</Table.Td>
 							<Table.Td ta="right">{category.postCount}</Table.Td>
@@ -368,12 +262,11 @@ function CategoriesPanel({ host }: { host: Host }) {
 					<CategoryForm
 						initial={
 							editing === 'new'
-								? { name: '', slug: '', description: '', access: OPEN_ACCESS }
+								? { name: '', slug: '', description: '' }
 								: {
 										name: editing.name,
 										slug: editing.slug,
 										description: editing.description,
-										access: editing.access,
 									}
 						}
 						busy={create.isPending || update.isPending}
@@ -386,26 +279,11 @@ function CategoriesPanel({ host }: { host: Host }) {
 	)
 }
 
-const ROLE_LABELS: Readonly<Record<AdminRole, string>> = { moderator: '版主', admin: '管理员' }
-
 function UsersPanel({ host }: { host: Host }) {
 	const [search, setSearch] = useState('')
 	const [query, setQuery] = useState('')
 	const [page, setPage] = useState(1)
 	const users = usersQuery.useQuery({ query, page })
-	const changeRole = setRole.useMutation()
-
-	const toggle = async (userId: string, role: AdminRole, granted: boolean) => {
-		try {
-			report(
-				host,
-				await changeRole.mutateAsync({ userId, role, granted }),
-				granted ? `已授予${ROLE_LABELS[role]}` : `已撤销${ROLE_LABELS[role]}`,
-			)
-		} catch (error) {
-			failure(host, error)
-		}
-	}
 
 	return (
 		<Stack gap="md">
@@ -430,7 +308,7 @@ function UsersPanel({ host }: { host: Host }) {
 				</Group>
 			</form>
 			<Text size="sm" c="dimmed">
-				配置里“管理员”名单中的账号每次登录都会重新获得管理员角色，在这里撤销只到下次登录为止。
+				配置里“管理员”名单中的账号每次登录都会重新获得管理员角色，在这里撤销只到下次登录为止。论坛至少保留一位管理员。
 			</Text>
 			{users.status === 'pending' ? (
 				<Loader size="sm" />
@@ -446,6 +324,7 @@ function UsersPanel({ host }: { host: Host }) {
 								<Table.Th>用户名</Table.Th>
 								<Table.Th>注册时间</Table.Th>
 								<Table.Th>角色</Table.Th>
+								<Table.Th />
 							</Table.Tr>
 						</Table.Thead>
 						<Table.Tbody>
@@ -460,19 +339,10 @@ function UsersPanel({ host }: { host: Host }) {
 									</Table.Td>
 									<Table.Td>{new Date(user.createdAt).toLocaleString('zh-CN')}</Table.Td>
 									<Table.Td>
-										<Group gap="md" wrap="nowrap">
-											{(['moderator', 'admin'] as const).map((role) => (
-												<Checkbox
-													key={role}
-													label={ROLE_LABELS[role]}
-													checked={user.roles.includes(role)}
-													disabled={changeRole.isPending}
-													onChange={(event) =>
-														void toggle(user.id, role, event.currentTarget.checked)
-													}
-												/>
-											))}
-										</Group>
+										<RoleBadges roleIds={user.roles} />
+									</Table.Td>
+									<Table.Td ta="right">
+										<UserPermissionsButton host={host} user={user} />
 									</Table.Td>
 								</Table.Tr>
 							))}
@@ -637,6 +507,7 @@ function ForumAdmin() {
 					<Tabs.List>
 						<Tabs.Tab value="categories">版块</Tabs.Tab>
 						<Tabs.Tab value="users">用户</Tabs.Tab>
+						<Tabs.Tab value="roles">角色</Tabs.Tab>
 						<Tabs.Tab value="brand">品牌</Tabs.Tab>
 					</Tabs.List>
 					<Tabs.Panel value="categories" pt="md">
@@ -644,6 +515,9 @@ function ForumAdmin() {
 					</Tabs.Panel>
 					<Tabs.Panel value="users" pt="md">
 						<UsersPanel host={host} />
+					</Tabs.Panel>
+					<Tabs.Panel value="roles" pt="md">
+						<RolesPanel host={host} />
 					</Tabs.Panel>
 					<Tabs.Panel value="brand" pt="md">
 						<BrandPanel host={host} />

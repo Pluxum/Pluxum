@@ -418,6 +418,28 @@ export class ForumApiPlugin extends BasePlugin {
 					async ({ request, params, body }) =>
 						valueOf(await this.core.updateProfile(await this.actor(request), params.id, body)),
 				)
+				// Assigned roles, for someone who may manage them (`roles.manage`, below themselves).
+				.get('/users/:id/roles', { response: schema.userRoles }, async ({ request, params }) =>
+					valueOf(await this.core.userRoles(await this.viewer(request), params.id)),
+				)
+				.put(
+					'/users/:id/roles/:role',
+					{ body: schema.assignRoleBody },
+					async ({ request, params, body }) =>
+						noContent(
+							await this.core.assignRole(
+								await this.actor(request),
+								params.id,
+								params.role,
+								body.expiresAt ?? null,
+							),
+						),
+				)
+				.delete('/users/:id/roles/:role', async ({ request, params }) =>
+					noContent(
+						await this.core.unassignRole(await this.actor(request), params.id, params.role),
+					),
+				)
 	}
 
 	private categoryRoutes() {
@@ -664,8 +686,10 @@ export class ForumApiPlugin extends BasePlugin {
 			viewer: {
 				user,
 				roles: [...principal.roles],
+				permissions: this.core.permissionsOf(principal),
 				can: {
 					manageCategories: this.core.can(principal, 'category.manage'),
+					manageRoles: this.core.can(principal, 'roles.manage'),
 					postNote: stream?.canPost ?? false,
 				},
 				following,
@@ -687,6 +711,7 @@ export class ForumApiPlugin extends BasePlugin {
 			},
 			content: { format: this.core.contentFormat() },
 			stream: stream?.category ?? null,
+			roleList: this.core.roleList(),
 			ghostUserId,
 			uiSlots: this.core.uiSlots(),
 			site: this.core.site(),

@@ -255,9 +255,11 @@ describe('ForumApiPlugin', () => {
 		expect(meta.viewer).toEqual({
 			user: null,
 			roles: ['guest'],
-			can: { manageCategories: false, postNote: false },
+			permissions: ['category.view'],
+			can: { manageCategories: false, manageRoles: false, postNote: false },
 			following: { available: false, any: false },
 		})
+		expect(meta.roleList.map((role) => role.id)).toEqual(['admin', 'moderator', 'member', 'guest'])
 		expect(meta.auth).toEqual({
 			loginAvailable: true,
 			provider: true,
@@ -279,6 +281,10 @@ describe('ForumApiPlugin', () => {
 		expect(
 			await api.call('POST', '/threads', { categoryId: MISSING_ID, title: 't', body: 'b' }),
 		).toMatchObject({ status: 401 })
+		expect(await api.call('GET', `/users/${MISSING_ID}/roles`)).toMatchObject({ status: 401 })
+		expect(await api.call('PUT', `/users/${MISSING_ID}/roles/moderator`, {})).toMatchObject({
+			status: 401,
+		})
 	})
 
 	it('runs the forum end to end as a logged-in admin', async () => {
@@ -289,7 +295,28 @@ describe('ForumApiPlugin', () => {
 		expect(meta.viewer).toMatchObject({
 			user: { displayName: 'Dev' },
 			roles: ['member', 'admin'],
-			can: { manageCategories: true },
+			can: { manageCategories: true, manageRoles: true },
+		})
+		expect(meta.viewer.permissions).toContain('roles.manage')
+
+		// Roles, given and taken through the API by someone who may manage them.
+		const selfId = meta.viewer.user?.id ?? ''
+		expect(await api.ok('GET', `/users/${selfId}/roles`)).toMatchObject({
+			roles: [{ roleId: 'admin', expiresAt: null }],
+		})
+		expect(await api.call('PUT', `/users/${selfId}/roles/moderator`, {})).toMatchObject({
+			status: 204,
+		})
+		expect(await api.call('PUT', `/users/${selfId}/roles/member`, {})).toMatchObject({
+			status: 422,
+			body: error('invalid', 'role.implied'),
+		})
+		expect(await api.call('DELETE', `/users/${selfId}/roles/admin`)).toMatchObject({
+			status: 422,
+			body: error('invalid', 'role.last_admin'),
+		})
+		expect(await api.call('DELETE', `/users/${selfId}/roles/moderator`)).toMatchObject({
+			status: 204,
 		})
 
 		const created = await api.call('POST', '/categories', { name: 'General', position: 1 })

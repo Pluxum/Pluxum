@@ -8,21 +8,23 @@ import {
 	type ErrorDetail,
 	type ErrorKey,
 	bodyLength,
-	defaultRolePolicy,
+	CORE_PERMISSION_NODES,
+	corePermissionPolicy,
 	deriveHandleBase,
 	evaluatePolicies,
 	formatThreadRef,
 	GUEST,
-	isAssignableRole,
 	isEntityId,
-	isPostingRole,
-	isRole,
-	normalizeAccess,
-	OPEN_ACCESS,
+	isForumAction,
+	outranks as outranksIn,
+	type PermissionResolution,
+	type RoleDto,
+	type RoleId,
+	type UserRolesDto,
+	type ViewerCategoryDto,
 	normalizePage,
 	parseThreadRef,
 	parseUserRef,
-	ROLES,
 	slugify,
 	slugifyAsciiTitle,
 	validateCategoryDescription,
@@ -33,9 +35,7 @@ import {
 	validateSearchQuery,
 	validateSlug,
 	validateThreadTitle,
-	type AssignableRole,
 	type BodyFormat,
-	type CategoryAccess,
 	type CategoryDto,
 	type CategoryKind,
 	type CategorySummaryDto,
@@ -44,7 +44,6 @@ import {
 	type CommunityDto,
 	type PaletteCommandDto,
 	type CategoryThreadsDto,
-	type ForumAction,
 	type ForumError,
 	type ForumErrorCode,
 	type ForumNotification,
@@ -56,7 +55,6 @@ import {
 	type Principal,
 	type RecentThreadDto,
 	type RecentThreadsDto,
-	type Role,
 	type SearchHitDto,
 	type SearchPageDto,
 	type SearchRequest,
@@ -94,15 +92,7 @@ import {
 	type SQL,
 } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import {
-	categories,
-	ForumDatabase,
-	postRevisions,
-	posts,
-	threads,
-	userRoles,
-	users,
-} from './database'
+import { categories, ForumDatabase, postRevisions, posts, threads, users } from './database'
 import {
 	ContentRendererRegistry,
 	type ContentRendererContribution,
@@ -136,6 +126,17 @@ import {
 	type ReplySource,
 } from './listings'
 import { ForumAdminTarget } from './admin-target'
+import {
+	PermissionNodeRegistry,
+	RoleStore,
+	type GrantChange,
+	type PermissionContribution,
+	type PermissionGroup,
+	type RoleDetail,
+	type RoleInput,
+	type RolePatch,
+	type UserPermissionsDto,
+} from './roles'
 import { BrandAssetStore, type BrandAsset, type BrandAssetMeta } from './brand'
 import { ForumCoreConfig } from './config'
 import { FooterLinkRegistry, type FooterLinkContribution } from './footer'
@@ -178,7 +179,7 @@ export type UserListDto = Readonly<{
 			displayName: string
 			number: number
 			createdAt: string
-			roles: AssignableRole[]
+			roles: RoleId[]
 		}>
 	>
 	total: number
@@ -309,16 +310,12 @@ export type CreateCategoryInput = Readonly<{
 	slug?: string
 	description?: string
 	position?: number
-	/** Open (`OPEN_ACCESS`) where left out. */
-	access?: Partial<CategoryAccess>
 }>
 export type UpdateCategoryInput = Readonly<{
 	name?: string
 	slug?: string
 	description?: string
 	position?: number
-	/** Only the thresholds given change. */
-	access?: Partial<CategoryAccess>
 }>
 /** A note goes to a `stream` category with an empty `title`. */
 export type CreateThreadInput = Readonly<{ categoryId: string; title: string; body: string }>
@@ -445,27 +442,6 @@ type CategoryRow = typeof categories.$inferSelect
 type ThreadRow = typeof threads.$inferSelect
 type PostRow = typeof posts.$inferSelect
 
-type AccessRow = Pick<CategoryRow, 'id' | 'viewRole' | 'postRole' | 'replyRole'>
-
-function accessOf(row: AccessRow): CategoryAccess {
-	return { view: row.viewRole, post: row.postRole, reply: row.replyRole }
-}
-
-/**
- * The thresholds of `base` with `input`'s applied, checked and made consistent; null when a
- * given value is no role a category may ask for.
- */
-function accessWith(base: CategoryAccess, input: Partial<CategoryAccess> | undefined) {
-	if (input === undefined) return base
-	const { view = base.view, post = base.post, reply = base.reply } = input
-	if (!isRole(view) || !isPostingRole(post) || !isPostingRole(reply)) return null
-	return normalizeAccess({ view, post, reply })
-}
-
-function accessColumns(access: CategoryAccess): Omit<AccessRow, 'id'> {
-	return { viewRole: access.view, postRole: access.post, replyRole: access.reply }
-}
-
 function toCategoryDto(row: CategoryRow): CategoryDto {
 	return {
 		id: row.id,
@@ -474,7 +450,6 @@ function toCategoryDto(row: CategoryRow): CategoryDto {
 		description: row.description,
 		position: row.position,
 		kind: row.kind,
-		access: accessOf(row),
 		threadCount: row.threadCount,
 		postCount: row.postCount,
 	}
@@ -528,11 +503,12 @@ export class ForumCorePlugin extends BasePlugin {
 	private readonly followGraph = new FollowGraphRegistry()
 	/** Bumped whenever the content renderer changes, so cached HTML of the old one is not served. */
 	private renderGeneration = 0
-	/**
-	 * Each category's thresholds as last read; `can` hands them to the policies. Refreshed by
-	 * every full read of the categories (most listings make one) and by each category write.
-	 */
-	private readonly accessByCategory = new Map<string, CategoryAccess>()
+	/** Permission nodes plugins declare; a change recompiles the role model. */
+	private readonly permissionNodes = new PermissionNodeRegistry(() => this.roleStore?.recompile())
+	/** Roles and their grants, compiled; `can` resolves against it. */
+	private roleStore?: RoleStore
+	/** Unregistered actions already warned about, so a typo logs once. */
+	private readonly unknownActions = new Set<string>()
 	/** Writes wake the long polls of the pages that show them; see `bus.ts`. */
 	private readonly bus = new ActivityBus(ACTIVITY_WAITERS_MAX)
 
@@ -545,23 +521,20 @@ export class ForumCorePlugin extends BasePlugin {
 			this.brand = undefined
 			this.ctx.logger.warn('brand uploads are unavailable: no durable file storage', { error })
 		}
-		this.permissionPolicies.register({ id: BUILT_IN_POLICY_ID, evaluate: defaultRolePolicy })
+		this.permissionPolicies.register({ id: BUILT_IN_POLICY_ID, evaluate: corePermissionPolicy })
+		this.permissionNodes.register({
+			id: 'forum-core',
+			label: '论坛核心',
+			nodes: CORE_PERMISSION_NODES,
+		})
+		const store = new RoleStore(this.database, this.permissionNodes, (principal, action) =>
+			this.can(principal, action),
+		)
+		// Before the first request: a check before the roles are read would know only defaults.
+		await store.load()
+		this.roleStore = store
 		// A stopping core answers its long polls rather than leaving them to time out.
 		this.ctx.effects.defer(() => this.bus.close())
-		// Before the first request: a check on a category not yet read would take it as open.
-		this.rememberAccess(
-			await this.database.read((db) =>
-				db
-					.select({
-						id: categories.id,
-						viewRole: categories.viewRole,
-						postRole: categories.postRole,
-						replyRole: categories.replyRole,
-					})
-					.from(categories),
-			),
-			true,
-		)
 		// Site and footer settings are read per request; a saved change applies as is.
 		this.configs.onUpdate(this.config, () => {})
 		// Workbench "论坛管理": categories and account roles, acting as a forum admin.
@@ -586,24 +559,149 @@ export class ForumCorePlugin extends BasePlugin {
 		return this.permissionPolicies.ids()
 	}
 
-	/** Asks the policies; a resource in a category carries that category's thresholds to them. */
-	can(principal: Principal, action: ForumAction, resource: ForumResource = {}): boolean {
-		const access =
-			resource.access ??
-			(resource.categoryId === undefined
-				? undefined
-				: this.accessByCategory.get(resource.categoryId))
+	/**
+	 * Declares permission nodes while the contributor runs, so roles can hold them and `can` can
+	 * ask about them. The returned disposer must be handed to the contributor's `ctx.effects`.
+	 * Throws on an invalid or duplicate ID or node.
+	 */
+	registerPermissions(contribution: PermissionContribution): () => void {
+		return this.permissionNodes.register(contribution)
+	}
+
+	/** The registered permission nodes, by contributing plugin. */
+	permissionGroups(): PermissionGroup[] {
+		return this.permissionNodes.list()
+	}
+
+	private get roles(): RoleStore {
+		if (!this.roleStore) throw new Error('Forum roles are not loaded yet')
+		return this.roleStore
+	}
+
+	/**
+	 * Asks the policies whether the principal may take `action` (a core action or a registered
+	 * node). A resource in a category has that category's overrides apply. An action nobody
+	 * registered is refused (and logged once).
+	 */
+	can(principal: Principal, action: string, resource: ForumResource = {}): boolean {
+		const store = this.roleStore
+		if (!store) return false
+		if (!isForumAction(action) && !this.permissionNodes.has(action)) {
+			if (!this.unknownActions.has(action)) {
+				this.unknownActions.add(action)
+				this.ctx.logger.warn('permission check on an unregistered node', { action })
+			}
+			return false
+		}
+		const categoryId = resource.categoryId ?? null
+		const cache = new Map<string, boolean>()
 		return evaluatePolicies(this.permissionPolicies.policies(), {
 			principal,
 			action,
-			resource: access === undefined ? resource : { ...resource, access },
+			resource,
+			has: (node) => {
+				let held = cache.get(node)
+				if (held === undefined) {
+					held = store.resolve(principal, node, categoryId).value
+					cache.set(node, held)
+				}
+				return held
+			},
 		})
 	}
 
-	/** Takes in categories' thresholds; `complete` when these are all of them. */
-	private rememberAccess(rows: readonly AccessRow[], complete = false): void {
-		if (complete) this.accessByCategory.clear()
-		for (const row of rows) this.accessByCategory.set(row.id, accessOf(row))
+	/**
+	 * Registered nodes the principal holds outside any category (policies included), for showing
+	 * or hiding UI; each action is still checked when taken.
+	 */
+	permissionsOf(principal: Principal): string[] {
+		const nodes = this.permissionNodes.nodes().map((def) => def.node)
+		return nodes.filter((node) => this.can(principal, node))
+	}
+
+	/** Which grant decides `node` for the principal, for the admin page's check. */
+	explainPermission(
+		principal: Principal,
+		node: string,
+		categoryId: string | null = null,
+	): PermissionResolution {
+		return this.roles.resolve(principal, node, categoryId)
+	}
+
+	/** Whether `actor` stands strictly above `target` by their strongest roles. */
+	outranks(actor: Principal, target: Principal): boolean {
+		return outranksIn(this.roles.model, actor, target)
+	}
+
+	/** Every role, strongest first, as everyone may see it. */
+	roleList(): RoleDto[] {
+		return this.roles.list()
+	}
+
+	/** Every role with inheritance and grants (requires `roles.manage`). */
+	roleDetails(principal: Principal): ForumResult<RoleDetail[]> {
+		if (!this.can(principal, 'roles.manage')) return denied(principal)
+		return Result.ok(this.roles.details())
+	}
+
+	createRole(principal: Principal, input: RoleInput): Promise<ForumResult<RoleDetail>> {
+		return this.roles.createRole(principal, input)
+	}
+
+	updateRole(
+		principal: Principal,
+		roleId: string,
+		patch: RolePatch,
+	): Promise<ForumResult<RoleDetail>> {
+		return this.roles.updateRole(principal, roleId, patch)
+	}
+
+	deleteRole(principal: Principal, roleId: string): Promise<ForumResult<void>> {
+		return this.roles.deleteRole(principal, roleId)
+	}
+
+	/** Sets (or with `value: null` removes) a grant of a role, globally or in one category. */
+	setRoleGrant(
+		principal: Principal,
+		roleId: string,
+		change: GrantChange,
+	): Promise<ForumResult<RoleDetail>> {
+		return this.roles.setRoleGrant(principal, roleId, change)
+	}
+
+	/** An account's assigned roles and own grants (requires `roles.manage`). */
+	userPermissions(principal: Principal, userId: string): Promise<ForumResult<UserPermissionsDto>> {
+		return this.roles.userPermissions(principal, userId)
+	}
+
+	/** An account's assigned roles and the ones the principal may give or take. */
+	async userRoles(principal: Principal, userId: string): Promise<ForumResult<UserRolesDto>> {
+		const held = await this.roles.userPermissions(principal, userId)
+		if (held.isErr()) return held
+		return Result.ok({ roles: held.value.roles, assignable: this.roles.assignableFor(principal) })
+	}
+
+	/** Gives an account a role, lasting or until `expiresAt`; the principal must outrank both. */
+	assignRole(
+		principal: Principal,
+		userId: string,
+		roleId: string,
+		expiresAt: string | null = null,
+	): Promise<ForumResult<void>> {
+		return this.roles.assignRole(principal, userId, roleId, expiresAt)
+	}
+
+	unassignRole(principal: Principal, userId: string, roleId: string): Promise<ForumResult<void>> {
+		return this.roles.unassignRole(principal, userId, roleId)
+	}
+
+	/** Sets (or removes) one of an account's own grants, optionally lapsing. */
+	setUserGrant(
+		principal: Principal,
+		userId: string,
+		change: GrantChange,
+	): Promise<ForumResult<void>> {
+		return this.roles.setUserGrant(principal, userId, change)
 	}
 
 	// ── Content ─────────────────────────────────────────────────────────────────────────────
@@ -784,7 +882,7 @@ export class ForumCorePlugin extends BasePlugin {
 	 * Puts commands in the command palette while the contributor runs: places to go, as plain
 	 * data, so the plugin needs no frontend code. The returned disposer must be handed to the
 	 * contributor's `ctx.effects`. Throws on an invalid or duplicate ID, an unsafe href (only
-	 * forum paths and http(s) URLs), an unknown role or an over-long text.
+	 * forum paths and http(s) URLs), an invalid permission node or an over-long text.
 	 */
 	registerPaletteCommands(contribution: PaletteCommandContribution): () => void {
 		return this.paletteCommands.register(contribution)
@@ -792,7 +890,7 @@ export class ForumCorePlugin extends BasePlugin {
 
 	/** The palette commands running plugins offer the principal. */
 	paletteCommandsFor(principal: Principal): PaletteCommandDto[] {
-		return this.paletteCommands.list(principal)
+		return this.paletteCommands.list(principal, (node) => this.can(principal, node))
 	}
 
 	/** The site's name, blurbs and default theme from config, and the uploaded brand images. */
@@ -1471,18 +1569,9 @@ export class ForumCorePlugin extends BasePlugin {
 				.where(match)
 			if (!account) return null
 
-			const roleRows = await db
-				.select({ role: userRoles.role })
-				.from(userRoles)
-				.where(eq(userRoles.userId, account.id))
-			const roleSet = new Set<Role>(['member'])
-			for (const { role } of roleRows) if (isAssignableRole(role)) roleSet.add(role)
-			const roles = ROLES.filter((role) => roleSet.has(role))
-
 			if (visibleCategoryIds.length === 0) {
 				return {
 					account,
-					roles,
 					threadCount: 0,
 					noteCount: 0,
 					postCount: 0,
@@ -1534,7 +1623,6 @@ export class ForumCorePlugin extends BasePlugin {
 
 			return {
 				account,
-				roles,
 				threadCount: threadTotal?.value ?? 0,
 				noteCount: noteTotal?.value ?? 0,
 				postCount: postTotal?.value ?? 0,
@@ -1543,6 +1631,10 @@ export class ForumCorePlugin extends BasePlugin {
 			}
 		})
 		if (!read) return notFound('user')
+		const roles = this.roles.ordered([
+			'member',
+			...((await this.roles.rolesOf([read.account.id])).get(read.account.id) ?? []),
+		])
 
 		const baseUser: UserDto = {
 			id: read.account.id,
@@ -1564,7 +1656,7 @@ export class ForumCorePlugin extends BasePlugin {
 			// Ghost is a name, not a member: what it holds stays in the threads, not on a page.
 			return Result.ok({
 				user,
-				roles: read.roles,
+				roles,
 				createdAt: read.account.createdAt.toISOString(),
 				threadCount: 0,
 				noteCount: 0,
@@ -1578,7 +1670,7 @@ export class ForumCorePlugin extends BasePlugin {
 
 		return Result.ok({
 			user,
-			roles: read.roles,
+			roles,
 			createdAt: read.account.createdAt.toISOString(),
 			threadCount: read.threadCount,
 			noteCount: read.noteCount,
@@ -1596,22 +1688,12 @@ export class ForumCorePlugin extends BasePlugin {
 	}
 
 	/**
-	 * Resolves who a user ID acts as. Every existing account is a `member`; elevated roles are
-	 * stored. A null or unknown ID is a guest.
+	 * Resolves who a user ID acts as: every existing account is a `member`, plus its unexpired
+	 * roles and own grants. A null or unknown ID is a guest.
 	 */
 	async principalOf(userId: string | null): Promise<Principal> {
 		if (!isEntityId(userId)) return GUEST
-		const rows = await this.database.read((db) =>
-			db
-				.select({ role: userRoles.role })
-				.from(users)
-				.leftJoin(userRoles, eq(userRoles.userId, users.id))
-				.where(eq(users.id, userId)),
-		)
-		if (rows.length === 0) return GUEST
-		const roles = new Set<Role>(['member'])
-		for (const { role } of rows) if (isAssignableRole(role)) roles.add(role)
-		return { userId, roles: [...roles] }
+		return (await this.roles.principalOf(userId)) ?? GUEST
 	}
 
 	/**
@@ -1622,6 +1704,7 @@ export class ForumCorePlugin extends BasePlugin {
 		input: Readonly<{ query?: string; page?: number; pageSize?: number }> = {},
 	): Promise<UserListDto> {
 		const { page, pageSize } = normalizePage(input)
+		const roles = this.roles
 		const query = input.query?.trim().slice(0, 64) ?? ''
 		const pattern = `%${query.replaceAll(/[\\%_]/g, (char) => `\\${char}`)}%`
 		const where = and(
@@ -1630,7 +1713,7 @@ export class ForumCorePlugin extends BasePlugin {
 				? undefined
 				: or(ilike(users.handle, pattern), ilike(users.displayName, pattern)),
 		)
-		return this.database.read(async (db) => {
+		const read = await this.database.read(async (db) => {
 			const [totalRow] = await db.select({ value: count() }).from(users).where(where)
 			const rows = await db
 				.select({ ...author, number: users.number, createdAt: users.createdAt })
@@ -1639,23 +1722,6 @@ export class ForumCorePlugin extends BasePlugin {
 				.orderBy(desc(users.number))
 				.limit(pageSize)
 				.offset((page - 1) * pageSize)
-			const roleRows =
-				rows.length === 0
-					? []
-					: await db
-							.select({ userId: userRoles.userId, role: userRoles.role })
-							.from(userRoles)
-							.where(
-								inArray(
-									userRoles.userId,
-									rows.map((row) => row.id),
-								),
-							)
-			const rolesOf = new Map<string, AssignableRole[]>()
-			for (const { userId, role } of roleRows) {
-				if (!isAssignableRole(role)) continue
-				rolesOf.set(userId, [...(rolesOf.get(userId) ?? []), role])
-			}
 			return {
 				items: rows.map((row) => ({
 					id: row.id,
@@ -1663,48 +1729,54 @@ export class ForumCorePlugin extends BasePlugin {
 					displayName: row.displayName,
 					number: row.number,
 					createdAt: row.createdAt.toISOString(),
-					roles: rolesOf.get(row.id) ?? [],
 				})),
 				total: totalRow?.value ?? 0,
 				page,
 				pageSize,
 			}
 		})
+		const rolesOf = await roles.rolesOf(read.items.map((item) => item.id))
+		return {
+			...read,
+			items: read.items.map((item) => ({ ...item, roles: rolesOf.get(item.id) ?? [] })),
+		}
 	}
 
-	/** Privileged: callers (identity setup, admin tooling) decide who may grant roles. */
-	async grantRole(userId: string, role: AssignableRole): Promise<ForumResult<void>> {
-		if (!isAssignableRole(role)) return invalid(errorDetail('role.unknown'))
+	/**
+	 * Privileged: callers (identity setup, admin tooling) decide who may grant roles. Lasting
+	 * unless `expiresAt`; granting again replaces the expiry.
+	 */
+	async grantRole(
+		userId: string,
+		role: RoleId,
+		expiresAt: Date | null = null,
+	): Promise<ForumResult<void>> {
 		if (!isEntityId(userId)) return notFound('user')
-		return this.database.transaction(async (tx) => {
-			const [user] = await tx
-				.select({ id: users.id })
-				.from(users)
-				.where(and(eq(users.id, userId), ne(users.subject, GHOST_SUBJECT)))
-			if (!user) return notFound('user')
-			await tx.insert(userRoles).values({ userId, role }).onConflictDoNothing()
-			return Result.ok()
-		})
+		if (userId === (await this.findGhostId())) return notFound('user')
+		return this.roles.assign(userId, role, expiresAt)
 	}
 
-	async revokeRole(userId: string, role: AssignableRole): Promise<ForumResult<void>> {
-		if (!isEntityId(userId)) return notFound('user')
-		await this.database.transaction((tx) =>
-			tx.delete(userRoles).where(and(eq(userRoles.userId, userId), eq(userRoles.role, role))),
-		)
-		return Result.ok()
+	/** Privileged; the forum keeps at least one admin. */
+	async revokeRole(userId: string, role: RoleId): Promise<ForumResult<void>> {
+		return this.roles.unassign(userId, role)
 	}
 
 	// ── Categories ──────────────────────────────────────────────────────────────────────────
 
-	async listCategories(principal: Principal): Promise<CategoryDto[]> {
+	/** Every category the principal may see, in display order, with what they may do there. */
+	async listCategories(principal: Principal): Promise<ViewerCategoryDto[]> {
 		const rows = await this.database.read((db) =>
 			db.select().from(categories).orderBy(asc(categories.position), asc(categories.name)),
 		)
-		this.rememberAccess(rows, true)
 		return rows
 			.filter((row) => this.can(principal, 'category.view', { categoryId: row.id }))
-			.map(toCategoryDto)
+			.map((row) => ({
+				...toCategoryDto(row),
+				can: {
+					createThread: this.can(principal, 'thread.create', { categoryId: row.id }),
+					reply: this.can(principal, 'post.create', { categoryId: row.id }),
+				},
+			}))
 	}
 
 	async createCategory(
@@ -1722,8 +1794,6 @@ export class ForumCorePlugin extends BasePlugin {
 		if (!description.ok) return invalid(description.error)
 		const position = input.position ?? 0
 		if (!Number.isSafeInteger(position)) return invalid(errorDetail('position.not_integer'))
-		const access = accessWith(OPEN_ACCESS, input.access)
-		if (access === null) return invalid(errorDetail('category.access_invalid'))
 
 		const [row] = await this.database.transaction((tx) =>
 			tx
@@ -1733,18 +1803,12 @@ export class ForumCorePlugin extends BasePlugin {
 					slug: slug.value,
 					description: description.value,
 					position,
-					viewRole: access.view,
-					postRole: access.post,
-					replyRole: access.reply,
 					createdAt: new Date(),
 				})
 				.onConflictDoNothing({ target: categories.slug })
 				.returning(),
 		)
-		if (row) {
-			this.rememberAccess([row])
-			await this.listingsChanged()
-		}
+		if (row) await this.listingsChanged()
 		return row ? Result.ok(toCategoryDto(row)) : fail('conflict', 'category.slug_taken')
 	}
 
@@ -1755,12 +1819,7 @@ export class ForumCorePlugin extends BasePlugin {
 	): Promise<ForumResult<CategoryDto>> {
 		if (!this.can(principal, 'category.manage', { categoryId })) return denied(principal)
 		if (!isEntityId(categoryId)) return notFound('category')
-		const patch: Partial<
-			Pick<
-				CategoryRow,
-				'name' | 'slug' | 'description' | 'position' | 'viewRole' | 'postRole' | 'replyRole'
-			>
-		> = {}
+		const patch: Partial<Pick<CategoryRow, 'name' | 'slug' | 'description' | 'position'>> = {}
 		if (input.name !== undefined) {
 			const name = validateCategoryName(input.name)
 			if (!name.ok) return invalid(name.error)
@@ -1784,13 +1843,6 @@ export class ForumCorePlugin extends BasePlugin {
 		const updated = await this.database.transaction(async (tx) => {
 			const [current] = await tx.select().from(categories).where(eq(categories.id, categoryId))
 			if (!current) return notFound('category')
-			if (input.access !== undefined) {
-				const access = accessWith(accessOf(current), input.access)
-				if (access === null) return invalid(errorDetail('category.access_invalid'))
-				patch.viewRole = access.view
-				patch.postRole = access.post
-				patch.replyRole = access.reply
-			}
 			if (Object.keys(patch).length === 0) return Result.ok(toCategoryDto(current))
 			if (patch.slug !== undefined && patch.slug !== current.slug) {
 				const [taken] = await tx
@@ -1806,10 +1858,7 @@ export class ForumCorePlugin extends BasePlugin {
 				.returning()
 			return row ? Result.ok(toCategoryDto(row)) : notFound('category')
 		})
-		if (updated.isOk()) {
-			this.rememberAccess([{ id: updated.value.id, ...accessColumns(updated.value.access) }])
-			await this.listingsChanged()
-		}
+		if (updated.isOk()) await this.listingsChanged()
 		return updated
 	}
 
@@ -1835,7 +1884,11 @@ export class ForumCorePlugin extends BasePlugin {
 				.returning({ id: categories.id })
 			return removed.length > 0 ? Result.ok() : notFound('category')
 		})
-		if (outcome.isOk()) await this.listingsChanged()
+		if (outcome.isOk()) {
+			// Its grants went with it.
+			await this.roles.load()
+			await this.listingsChanged()
+		}
 		return outcome
 	}
 
@@ -2303,14 +2356,10 @@ export class ForumCorePlugin extends BasePlugin {
 					id: categories.id,
 					slug: categories.slug,
 					name: categories.name,
-					viewRole: categories.viewRole,
-					postRole: categories.postRole,
-					replyRole: categories.replyRole,
 				})
 				.from(categories)
 				.orderBy(asc(categories.position), asc(categories.id)),
 		)
-		this.rememberAccess(all, true)
 		return all.filter((category) =>
 			this.can(principal, 'category.view', { categoryId: category.id }),
 		)

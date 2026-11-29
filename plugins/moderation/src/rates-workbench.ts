@@ -7,7 +7,7 @@ const RatesStatus = v.pipe(
 		threads: v.pipe(v.string(), f.formMeta({ title: '发主题限频' })),
 		replies: v.pipe(v.string(), f.formMeta({ title: '回帖限频' })),
 		edits: v.pipe(v.string(), f.formMeta({ title: '编辑限频' })),
-		exemptStaff: v.pipe(v.boolean(), f.formMeta({ title: '版主和管理员不受限' })),
+		exemptStaff: v.pipe(v.boolean(), f.formMeta({ title: '豁免「不受写入限频」权限的持有者' })),
 	}),
 	f.formMeta({ title: '写入限频状态' }),
 )

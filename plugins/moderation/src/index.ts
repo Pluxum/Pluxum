@@ -59,7 +59,13 @@ export const ForumModerationConfig = v.object({
 })
 export type ForumModerationConfig = v.InferOutput<typeof ForumModerationConfig>
 
-const BANNED_WRITE_ACTIONS: ReadonlySet<ForumAction> = new Set<ForumAction>([
+/** Reviewing reports, resolving them and reading the moderation log. */
+export const REPORTS_NODE = 'moderation.reports'
+/** Banning and unbanning accounts (only those whose strongest role is below one's own). */
+export const BAN_NODE = 'moderation.ban'
+
+/** What a banned account may not do: every core write, and moderating (theirs and others'). */
+const BANNED_CORE_WRITES = [
 	'thread.create',
 	'thread.edit',
 	'thread.delete',
@@ -69,7 +75,14 @@ const BANNED_WRITE_ACTIONS: ReadonlySet<ForumAction> = new Set<ForumAction>([
 	'post.delete',
 	'post.react',
 	'user.edit',
+	'roles.manage',
+] as const satisfies readonly ForumAction[]
+const BANNED_WRITE_ACTIONS: ReadonlySet<string> = new Set([
+	...BANNED_CORE_WRITES,
+	REPORTS_NODE,
+	BAN_NODE,
 ])
+const isBannedWrite = (action: string) => BANNED_WRITE_ACTIONS.has(action)
 
 type ActiveBan = Readonly<{
 	userId: string
@@ -290,7 +303,28 @@ export class ForumModerationPlugin extends BasePlugin {
 						label: '审核队列',
 						keywords: ['举报', '版主', 'moderation'],
 						href: '/moderation',
-						minRole: 'moderator',
+						permission: REPORTS_NODE,
+					},
+				],
+			}),
+		)
+
+		this.ctx.effects.defer(
+			this.core.registerPermissions({
+				id: MODERATION_EXT_ID,
+				label: '审核',
+				nodes: [
+					{
+						node: REPORTS_NODE,
+						label: '处理举报',
+						description: '查看审核队列、处理举报和查看审核记录',
+						default: 'moderator',
+					},
+					{
+						node: BAN_NODE,
+						label: '封禁账号',
+						description: '只能封禁角色权重低于自己的账号，管理员不能被封禁',
+						default: 'moderator',
 					},
 				],
 			}),
@@ -300,7 +334,7 @@ export class ForumModerationPlugin extends BasePlugin {
 			this.core.registerPermissionPolicy({
 				id: MODERATION_POLICY_ID,
 				evaluate: ({ principal, action }) => {
-					if (!BANNED_WRITE_ACTIONS.has(action)) return 'abstain'
+					if (!isBannedWrite(action)) return 'abstain'
 					return this.activeBanOf(principal.userId) !== null ? 'deny' : 'abstain'
 				},
 			}),
@@ -509,11 +543,11 @@ export class ForumModerationPlugin extends BasePlugin {
 		return Promise.resolve(out)
 	}
 
-	private ensureStaff(principal: Principal): ForumResult<string> {
+	private ensureStaff(principal: Principal, node: string): ForumResult<string> {
 		if (principal.userId === null) {
 			return Result.err(failure('unauthenticated', 'auth.required'))
 		}
-		if (!this.core.can(principal, 'thread.moderate')) {
+		if (!this.core.can(principal, node)) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
 		return Result.ok(principal.userId)
@@ -667,7 +701,7 @@ export class ForumModerationPlugin extends BasePlugin {
 		principal: Principal,
 		options: { status?: string; page?: number; pageSize?: number } = {},
 	): Promise<ForumResult<ModerationQueuePageDto>> {
-		const staff = this.ensureStaff(principal)
+		const staff = this.ensureStaff(principal, REPORTS_NODE)
 		if (staff.isErr()) return Result.err(staff.error)
 
 		const rawStatus = options.status ?? 'open'
@@ -721,7 +755,7 @@ export class ForumModerationPlugin extends BasePlugin {
 			note?: string
 		}>,
 	): Promise<ForumResult<ModerationReportDto>> {
-		const staff = this.ensureStaff(principal)
+		const staff = this.ensureStaff(principal, REPORTS_NODE)
 		if (staff.isErr()) return Result.err(staff.error)
 		const actorId = staff.value
 
@@ -814,7 +848,7 @@ export class ForumModerationPlugin extends BasePlugin {
 			durationHours?: number
 		}>,
 	): Promise<ForumResult<BanResult>> {
-		const staff = this.ensureStaff(principal)
+		const staff = this.ensureStaff(principal, BAN_NODE)
 		if (staff.isErr()) return Result.err(staff.error)
 		const actorId = staff.value
 
@@ -847,6 +881,9 @@ export class ForumModerationPlugin extends BasePlugin {
 		const targetPrincipal = await this.core.principalOf(input.userId)
 		if (targetPrincipal.roles.includes('admin')) {
 			return Result.err(failure('forbidden', 'ban.admin'))
+		}
+		if (!this.core.outranks(principal, targetPrincipal)) {
+			return Result.err(failure('forbidden', 'ban.outranked'))
 		}
 
 		const now = new Date()
@@ -915,7 +952,7 @@ export class ForumModerationPlugin extends BasePlugin {
 		principal: Principal,
 		input: Readonly<{ userId: string; reason?: string }>,
 	): Promise<ForumResult<UnbanResult>> {
-		const staff = this.ensureStaff(principal)
+		const staff = this.ensureStaff(principal, BAN_NODE)
 		if (staff.isErr()) return Result.err(staff.error)
 		const actorId = staff.value
 
@@ -962,7 +999,7 @@ export class ForumModerationPlugin extends BasePlugin {
 		principal: Principal,
 		options: { page?: number; pageSize?: number } = {},
 	): Promise<ForumResult<ModerationLogPageDto>> {
-		const staff = this.ensureStaff(principal)
+		const staff = this.ensureStaff(principal, REPORTS_NODE)
 		if (staff.isErr()) return Result.err(staff.error)
 
 		const { page, pageSize } = normalizePage(options)

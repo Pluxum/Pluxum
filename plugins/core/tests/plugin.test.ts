@@ -30,6 +30,39 @@ async function signUp(core: ForumCorePlugin, name: string): Promise<Principal> {
 	return core.principalOf(user.id)
 }
 
+type Threshold = 'guest' | 'member' | 'moderator' | 'admin'
+const THRESHOLDS: readonly Threshold[] = ['guest', 'member', 'moderator', 'admin']
+const THRESHOLD_NODES = {
+	view: 'category.view',
+	post: 'thread.create',
+	reply: 'post.create',
+} as const
+
+/**
+ * Restricts a category the way the old per-category thresholds did (and the migration converts
+ * them): the built-in roles below each threshold are denied the node there.
+ */
+async function restrict(
+	core: ForumCorePlugin,
+	admin: Principal,
+	categoryId: string,
+	access: Partial<Record<keyof typeof THRESHOLD_NODES, Threshold>>,
+) {
+	const kinds = (['view', 'post', 'reply'] as const).filter((what) => access[what] !== undefined)
+	const changes = kinds.flatMap((what) => {
+		const floor = THRESHOLDS.indexOf(access[what] ?? 'guest')
+		return THRESHOLDS.map((roleId, rank) => {
+			const deny = rank < floor && !(what !== 'view' && roleId === 'guest')
+			return core.setRoleGrant(admin, roleId, {
+				node: THRESHOLD_NODES[what],
+				categoryId,
+				value: deny ? false : null,
+			})
+		})
+	})
+	for (const result of await Promise.all(changes)) result.unwrap()
+}
+
 /** An admin, two members and one category to post in. */
 async function seed(core: ForumCorePlugin) {
 	const adminUser = (
@@ -289,9 +322,8 @@ describe('ForumCorePlugin', () => {
 		await using host = await createHost()
 		const core = await host.start(ForumCorePlugin.nodeAddress())
 		const { admin, alice, bob, category: general } = await seed(core)
-		const staff = (
-			await core.createCategory(admin, { name: 'Staff', access: { view: 'moderator' } })
-		).unwrap()
+		const staff = (await core.createCategory(admin, { name: 'Staff' })).unwrap()
+		await restrict(core, admin, staff.id, { view: 'moderator' })
 		const old = (
 			await core.createThread(alice, { categoryId: general.id, title: 'Old', body: 'a' })
 		).unwrap()
@@ -364,7 +396,7 @@ describe('ForumCorePlugin', () => {
 
 		expect(await codeOf(core.threadActivitySince(GUEST, thread.ref, 'soon'))).toBe('invalid')
 		expect(await codeOf(core.threadActivitySince(GUEST, '999999', since))).toBe('not_found')
-		;(await core.updateCategory(admin, category.id, { access: { view: 'moderator' } })).unwrap()
+		await restrict(core, admin, category.id, { view: 'moderator' })
 		expect(await codeOf(core.threadActivitySince(alice, thread.ref, since))).toBe('not_found')
 		expect((await core.threadActivitySince(admin, thread.ref, since)).unwrap().count).toBe(3)
 	})
@@ -892,9 +924,8 @@ describe('entity extensions and UI slots', () => {
 		await using host = await createHost()
 		const core = await host.start(ForumCorePlugin.nodeAddress())
 		const { admin, alice, category } = await seed(core)
-		const staff = (
-			await core.createCategory(admin, { name: 'Staff', access: { view: 'moderator' } })
-		).unwrap()
+		const staff = (await core.createCategory(admin, { name: 'Staff' })).unwrap()
+		await restrict(core, admin, staff.id, { view: 'moderator' })
 		const one = (
 			await core.createThread(alice, { categoryId: category.id, title: 'One', body: 'x' })
 		).unwrap()
@@ -1573,26 +1604,24 @@ describe('category access', () => {
 		let core = await host.start(ForumCorePlugin.nodeAddress())
 		await host.start(InboxChannelPlugin.nodeAddress())
 		const { admin, alice, bob, category } = await seed(core)
-		expect(category.access).toEqual({ view: 'guest', post: 'member', reply: 'member' })
 
-		// Posting never asks for less than seeing.
-		const staff = (
-			await core.createCategory(admin, {
-				name: 'Staff',
-				access: { view: 'moderator', post: 'member' },
-			})
-		).unwrap()
-		expect(staff.access).toEqual({ view: 'moderator', post: 'moderator', reply: 'moderator' })
+		// Posting never asks for less than seeing: hidden means closed.
+		const staff = (await core.createCategory(admin, { name: 'Staff' })).unwrap()
+		await restrict(core, admin, staff.id, { view: 'moderator' })
 		expect(
-			// Browser input, untyped at runtime.
-			await codeOf(core.createCategory(admin, { name: 'Bad', access: JSON.parse('{"view":"x"}') })),
-		).toBe('invalid')
+			await codeOf(core.createThread(alice, { categoryId: staff.id, title: 'Hi', body: 'x' })),
+		).toBe('not_found')
+		expect((await core.listCategories(alice)).map((item) => item.id)).not.toContain(staff.id)
+		const seen = (await core.listCategories(admin)).find((item) => item.id === staff.id)
+		expect(seen?.can).toEqual({ createThread: true, reply: true })
 
 		// Announcements: only admins start threads, members still reply.
-		const news = (
-			await core.updateCategory(admin, category.id, { access: { post: 'admin' } })
-		).unwrap()
-		expect(news.access).toEqual({ view: 'guest', post: 'admin', reply: 'member' })
+		const news = category
+		await restrict(core, admin, news.id, { post: 'admin' })
+		expect((await core.listCategories(alice)).find((item) => item.id === news.id)?.can).toEqual({
+			createThread: false,
+			reply: true,
+		})
 		expect(
 			await codeOf(core.createThread(alice, { categoryId: news.id, title: 'Mine', body: 'x' })),
 		).toBe('forbidden')
@@ -1604,14 +1633,14 @@ describe('category access', () => {
 		;(await core.createPost(alice, { threadId: notice.id, body: 'noted' })).unwrap()
 
 		// Replies closed to members.
-		;(await core.updateCategory(admin, news.id, { access: { reply: 'moderator' } })).unwrap()
+		await restrict(core, admin, news.id, { reply: 'moderator' })
 		expect(await codeOf(core.createPost(bob, { threadId: notice.id, body: 'me too' }))).toBe(
 			'forbidden',
 		)
 		expect((await core.getThread(bob, notice.id)).unwrap().can.reply).toBe(false)
 
 		// Members only: guests lose the category, its threads and their place in every list.
-		;(await core.updateCategory(admin, news.id, { access: { view: 'member' } })).unwrap()
+		await restrict(core, admin, news.id, { view: 'member' })
 		expect((await core.listCategories(GUEST)).map((item) => item.id)).not.toContain(news.id)
 		expect((await core.listRecentThreads(GUEST)).items.map((item) => item.id)).not.toContain(
 			notice.id,
@@ -1620,7 +1649,7 @@ describe('category access', () => {
 		expect((await core.getThread(alice, notice.id)).unwrap().thread.title).toBe('Notice')
 
 		// Admins only: a member who wrote there no longer sees it, nor hears about it.
-		;(await core.updateCategory(admin, news.id, { access: { view: 'admin' } })).unwrap()
+		await restrict(core, admin, news.id, { view: 'admin' })
 		expect(await codeOf(core.getThread(alice, notice.id))).toBe('not_found')
 		inboxDeliveries.length = 0
 		const reply = {
@@ -1636,7 +1665,7 @@ describe('category access', () => {
 			'test.inbox',
 		])
 
-		// The thresholds are read again on a cold start.
+		// The grants are read again on a cold start.
 		core = await host.restart(ForumCorePlugin.nodeAddress())
 		expect(await codeOf(core.getThread(alice, notice.id))).toBe('not_found')
 		expect((await core.getThread(admin, notice.id)).unwrap().thread.title).toBe('Notice')

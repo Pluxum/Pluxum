@@ -1,10 +1,9 @@
 import {
-	meetsAccess,
-	type CategoryDto,
 	type MetaDto,
 	type PaletteCommandDto,
 	type SearchHitDto,
 	type SearchPageDto,
+	type ViewerCategoryDto,
 } from '@pluxum/domain'
 import {
 	CornerDownLeft,
@@ -57,7 +56,7 @@ type Item = Readonly<{
 }>
 
 type Loaded = Readonly<{
-	categories: readonly CategoryDto[]
+	categories: readonly ViewerCategoryDto[]
 	commands: readonly PaletteCommandDto[]
 }>
 
@@ -122,7 +121,7 @@ function CommandPalette({ initial, onClose }: { initial: string; onClose: () => 
 		const controller = new AbortController()
 		const load = async () => {
 			const [categories, commands] = await Promise.all([
-				getJson<{ items: CategoryDto[] }>('/categories', controller.signal),
+				getJson<{ items: ViewerCategoryDto[] }>('/categories', controller.signal),
 				getJson<PaletteCommandDto[]>('/palette', controller.signal),
 			])
 			if (!controller.signal.aborted) {
@@ -210,11 +209,7 @@ function CommandPalette({ initial, onClose }: { initial: string; onClose: () => 
 			...(signedIn
 				? // The stream takes notes, written in the note box, not topics.
 					categories
-						.filter(
-							(category) =>
-								category.kind === 'board' &&
-								meetsAccess(meta?.viewer.roles ?? [], category.access, 'post'),
-						)
+						.filter((category) => category.kind === 'board' && category.can.createThread)
 						.map((category): Item => {
 							const name = category.name
 							return {

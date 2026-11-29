@@ -1,4 +1,4 @@
-import type { CategoryAccess, Role } from './permissions'
+import type { RoleId } from './permissions'
 import type { ErrorKey, ErrorParams } from './errors'
 import type { NoticeKey, NoticeParams } from './notices'
 
@@ -47,10 +47,33 @@ export type CategoryDto = Readonly<{
 	description: string
 	position: number
 	kind: CategoryKind
-	/** Who may see it, start threads and reply in it. */
-	access: CategoryAccess
 	threadCount: number
 	postCount: number
+}>
+
+/** A category as one viewer sees it in the category list: with what they may do there. */
+export type ViewerCategoryDto = CategoryDto &
+	Readonly<{ can: Readonly<{ createThread: boolean; reply: boolean }> }>
+
+/** A role an account holds directly; `expiresAt` null for a lasting one. */
+export type UserRoleDto = Readonly<{ roleId: string; expiresAt: string | null }>
+
+/** An account's assigned roles, for someone who may manage them, and which they may assign. */
+export type UserRolesDto = Readonly<{
+	roles: UserRoleDto[]
+	/** Roles the viewer may give or take, strongest first. */
+	assignable: RoleDto[]
+}>
+
+/** A role as everyone may see it: its name, and how its badge looks. */
+export type RoleDto = Readonly<{
+	id: string
+	name: string
+	weight: number
+	/** CSS colour of the badge (`#rrggbb`), or null for the default one. */
+	color: string | null
+	/** Whether holders show the role as a badge on their profile and posts. */
+	badge: boolean
 }>
 
 /**
@@ -318,8 +341,14 @@ export type FloorLocationDto = Readonly<{
 
 export type ViewerDto = Readonly<{
 	user: UserDto | null
-	roles: Role[]
-	can: Readonly<{ manageCategories: boolean; postNote: boolean }>
+	/** Held roles, implied ones included, weakest first. */
+	roles: RoleId[]
+	/**
+	 * The permission nodes the viewer holds outside any category, for showing or hiding UI. The
+	 * server still checks every action itself.
+	 */
+	permissions: string[]
+	can: Readonly<{ manageCategories: boolean; manageRoles: boolean; postNote: boolean }>
 	/**
 	 * The home page's 「关注」 feed: `available` while a follow plugin runs and the viewer is signed
 	 * in, `any` once they follow at least one person or category (it is then their default tab).
@@ -329,7 +358,8 @@ export type ViewerDto = Readonly<{
 
 export type UserProfileDto = Readonly<{
 	user: UserDto
-	roles: Role[]
+	/** Held roles, implied ones included, weakest first. */
+	roles: RoleId[]
 	createdAt: string
 	threadCount: number
 	postCount: number
@@ -474,6 +504,8 @@ export type MetaDto = Readonly<{
 	stream: CategorySummaryDto | null
 	/** The Ghost account (deleted accounts' posts), drawn with its own avatar; null until it exists. */
 	ghostUserId: string | null
+	/** Every role, strongest first: names and badges for the roles DTOs name by ID. */
+	roleList: RoleDto[]
 	/** Slots filled by the extensions that are running, in display order. */
 	uiSlots: UiSlotDto[]
 	site: SiteDto

@@ -1,4 +1,4 @@
-import type { CategoryDto } from '@pluxum/domain'
+import type { ViewerCategoryDto } from '@pluxum/domain'
 import {
 	Bell,
 	Hash,
@@ -241,7 +241,7 @@ function CategoryNavPanel({
 	root,
 	collapsed,
 }: {
-	categories: readonly CategoryDto[]
+	categories: readonly ViewerCategoryDto[]
 	activeSlug: string | undefined
 	canManageCategories: boolean
 	pathname: string
@@ -253,7 +253,7 @@ function CategoryNavPanel({
 	// Staff reach the moderation page from the frame too, not only from the account menu.
 	const moderationOn =
 		meta != null &&
-		(meta.viewer.roles.includes('moderator') || meta.viewer.roles.includes('admin')) &&
+		meta.viewer.permissions.includes('moderation.reports') &&
 		meta.uiSlots.some((slot) => slot.extId === 'forum-moderation')
 	const stream = meta?.stream ?? null
 	const notificationsOn =

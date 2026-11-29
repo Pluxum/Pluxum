@@ -48,7 +48,8 @@ import {
 import type { loader as rootLoader } from '../root'
 import { ProfileCollections } from '../slots/forum-collections/collections'
 import { ProfileSlots, UserHeaderSlots } from '../slots/slots'
-import { ROLE_LABELS } from '../lib/roles'
+import { badgeRoles, roleLabel } from '../lib/roles'
+import { RoleDot, RoleManager } from '../components/forum/role-manager'
 import { pageTitle } from '../lib/site'
 
 /** `?tab=notes` lists the member's notes instead of their topics; threads opened beside keep it. */
@@ -142,8 +143,10 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 	const [renamingFrom, setRenamingFrom] = useState<string | undefined>(undefined)
 	const renaming = renamingFrom === profileIdentity
 	const isSelf = forum?.viewer.user?.id === user.id
-	// Roles are listed weakest first; members are the default and need no tag.
-	const shownRoles = roles.filter((role) => role !== 'member' && role !== 'guest')
+	// Roles that show as badges, strongest first; members are the default and need no tag.
+	const roleList = forum?.roleList ?? []
+	const shownRoles = badgeRoles(roles, roleList)
+	const manageRoles = forum?.viewer.can.manageRoles === true && !ghost && !isSelf
 	const openRef = useOpenThreadRef()
 	const { detail } = useStageLinks()
 	const categories = useRouteLoaderData<typeof stageLoader>('routes/forum-stage')?.categories
@@ -201,8 +204,9 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 											</h1>
 											<span className="text-ink-weak font-mono text-meta">@{user.handle}</span>
 											{shownRoles.map((role) => (
-												<Tag key={role} tone="accent">
-													{i18n._(ROLE_LABELS[role])}
+												<Tag key={role.id} tone="accent">
+													<RoleDot role={role} />
+													{roleLabel(i18n, role.id, roleList)}
 												</Tag>
 											))}
 											{isSelf && (
@@ -239,6 +243,7 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 						{!ghost && (
 							<div className="flex flex-col gap-6">
 								<ProfileSlots profile={loaderData} />
+								{manageRoles && <RoleManager userId={user.id} roles={roleList} />}
 								<section>
 									<ProfileListTabs user={user} tab={tab} collectionsOn={collectionsOn} />
 									{tab === 'collections' ? (

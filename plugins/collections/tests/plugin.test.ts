@@ -127,13 +127,18 @@ async function setUp(host: Host) {
 	const alice = (await core.ensureUser({ subject: 'test:alice', displayName: 'Alice' })).unwrap()
 	const bob = (await core.ensureUser({ subject: 'test:bob', displayName: 'Bob' })).unwrap()
 	const talk = (await core.createCategory(admin, { name: 'Talk', slug: 'talk' })).unwrap()
-	const staff = (
-		await core.createCategory(admin, {
-			name: 'Staff',
-			slug: 'staff',
-			access: { view: 'moderator' },
-		})
-	).unwrap()
+	const staff = (await core.createCategory(admin, { name: 'Staff', slug: 'staff' })).unwrap()
+	// Moderators and up only: guests and members are denied seeing it there.
+	const hidden = await Promise.all(
+		['guest', 'member'].map((roleId) =>
+			core.setRoleGrant(admin, roleId, {
+				node: 'category.view',
+				categoryId: staff.id,
+				value: false,
+			}),
+		),
+	)
+	for (const result of hidden) result.unwrap()
 	const thread = async (title: string, categoryId = talk.id) =>
 		(await core.createThread(admin, { categoryId, title, body: 'x' })).unwrap()
 	return { core, admin, adminUser, alice, bob, talk, staff, thread }

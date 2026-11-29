@@ -1,4 +1,3 @@
-import { meetsAccess } from '@pluxum/domain'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useParams, useRouteLoaderData } from 'react-router'
 
@@ -55,9 +54,7 @@ export function GlobalShortcuts() {
 		{ enabled: stage.nav },
 	)
 
-	const boards = (categories ?? []).filter((category) =>
-		meetsAccess(viewer?.roles ?? [], category.access, 'post'),
-	)
+	const boards = (categories ?? []).filter((category) => category.can.createThread)
 	const board = boards.find((category) => category.slug === params.slug) ?? boards[0]
 	useHotkey(appHotkeys['thread.new'], () => void navigate(`/c/${board?.slug}/new`), {
 		enabled: signedIn && board !== undefined,

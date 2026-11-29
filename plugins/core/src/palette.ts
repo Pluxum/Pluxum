@@ -1,9 +1,11 @@
-import type { PaletteCommandDto, Principal } from '@pluxum/domain'
+import {
+	isPermissionNode,
+	isSignedIn,
+	type PaletteCommandDto,
+	type Principal,
+} from '@pluxum/domain'
 import { isFooterHref } from './footer'
 import { CONTRIBUTION_ID } from './policies'
-
-/** The lowest role that is shown a command. */
-export type PaletteMinRole = 'member' | 'moderator' | 'admin'
 
 /** One entry a plugin puts in the command palette: a place to go. */
 export type PaletteCommandInput = Readonly<{
@@ -16,8 +18,10 @@ export type PaletteCommandInput = Readonly<{
 	keywords?: readonly string[]
 	/** A forum path or an http(s) URL; the frontend navigates to it. */
 	href: string
-	/** Hidden from viewers below this role; default: everyone, guests included. */
-	minRole?: PaletteMinRole
+	/** Shown only to signed-in viewers; default: everyone, guests included. */
+	signedIn?: boolean
+	/** Shown only to viewers who hold this permission node outside any category. */
+	permission?: string
 }>
 
 /**
@@ -37,7 +41,6 @@ export const PALETTE_KEYWORDS_MAX = 8
 export const PALETTE_COMMANDS_MAX = 20
 
 const DEFAULT_GROUP = '前往'
-const ROLE_RANK: Readonly<Record<string, number>> = { guest: 0, member: 1, moderator: 2, admin: 3 }
 
 function checkText(id: string, what: string, value: unknown, max: number): string {
 	if (typeof value !== 'string' || value.trim() === '' || Array.from(value).length > max) {
@@ -51,7 +54,10 @@ function checkText(id: string, what: string, value: unknown, max: number): strin
  * palette never offers something whose plugin is gone.
  */
 export class PaletteCommandRegistry {
-	private readonly entries = new Map<string, readonly (PaletteCommandDto & { minRank: number })[]>()
+	private readonly entries = new Map<
+		string,
+		readonly (PaletteCommandDto & { signedIn: boolean; permission: string | null })[]
+	>()
 
 	register(contribution: PaletteCommandContribution): () => void {
 		const { id, commands } = contribution
@@ -83,10 +89,10 @@ export class PaletteCommandRegistry {
 			if (keywords.length > PALETTE_KEYWORDS_MAX) {
 				throw new TypeError(`Palette command "${id}.${commandId}" gives too many keywords`)
 			}
-			const minRole = command.minRole ?? 'guest'
-			if (minRole !== 'guest' && ROLE_RANK[minRole] === undefined) {
+			const permission = command.permission ?? null
+			if (permission !== null && !isPermissionNode(permission)) {
 				throw new TypeError(
-					`Palette command "${id}.${commandId}" names an unknown role: ${minRole}`,
+					`Palette command "${id}.${commandId}" names an invalid permission: ${String(permission)}`,
 				)
 			}
 			return {
@@ -101,7 +107,8 @@ export class PaletteCommandRegistry {
 				),
 				href: command.href,
 				external: !command.href.startsWith('/'),
-				minRank: ROLE_RANK[minRole] ?? 0,
+				signedIn: command.signedIn === true,
+				permission,
 			}
 		})
 		this.entries.set(id, stored)
@@ -111,12 +118,16 @@ export class PaletteCommandRegistry {
 	}
 
 	/** The commands the principal may see, in registration order. */
-	list(principal: Principal): PaletteCommandDto[] {
-		const rank = Math.max(0, ...principal.roles.map((role) => ROLE_RANK[role] ?? 0))
+	list(principal: Principal, can: (node: string) => boolean): PaletteCommandDto[] {
+		const signedIn = isSignedIn(principal)
 		return [...this.entries.values()].flatMap((commands) =>
 			commands
-				.filter((command) => command.minRank <= rank)
-				.map(({ minRank: _minRank, ...command }) => command),
+				.filter(
+					(command) =>
+						(!command.signedIn || signedIn) &&
+						(command.permission === null || can(command.permission)),
+				)
+				.map(({ signedIn: _signedIn, permission: _permission, ...command }) => command),
 		)
 	}
 }

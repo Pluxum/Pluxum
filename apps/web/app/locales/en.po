@@ -87,6 +87,10 @@ msgstr "{categoryName} threads"
 msgid "{count} 个帖子"
 msgstr "{count, plural, one {# post} other {# posts}}"
 
+#: app/components/forum/role-manager.tsx
+msgid "{count} 天"
+msgstr "{count, plural, one {# day} other {# days}}"
+
 #: app/routes/tag.tsx
 msgid "{count} 帖"
 msgstr "{count, plural, one {# post} other {# posts}}"
@@ -411,6 +415,10 @@ msgid "不能封禁自己"
 msgstr "You cannot ban yourself"
 
 #: app/lib/api-errors.ts
+msgid "不能移除最后一位管理员"
+msgstr "The last admin cannot be removed"
+
+#: app/lib/api-errors.ts
 msgid "不能给自己发私信"
 msgstr "You can’t message yourself"
 
@@ -689,6 +697,10 @@ msgstr "Content"
 msgid "内容含违禁词"
 msgstr "Content contains blocked words"
 
+#: app/lib/api-errors.ts
+msgid "内置角色不能这样修改"
+msgstr "Built-in roles cannot be changed this way"
+
 #: app/components/forum/rows.tsx
 msgid "最后回复"
 msgstr "Last reply"
@@ -819,6 +831,14 @@ msgstr "Delete this reply?"
 #: app/slots/forum-polls/polls.tsx
 msgid "删除选项 {number}"
 msgstr "Remove option {number}"
+
+#: app/components/forum/role-manager.tsx
+msgid "到期"
+msgstr "Expires"
+
+#: app/lib/api-errors.ts
+msgid "到期时间必须晚于现在"
+msgstr "The expiry must be in the future"
 
 #: app/components/palette/command-palette.tsx
 msgid "前往"
@@ -1047,6 +1067,18 @@ msgstr "Only the original poster can add a poll"
 #: app/lib/api-errors.ts
 msgid "只有楼主或版主可以采纳答案"
 msgstr "Only the thread author or a moderator can accept an answer"
+
+#: app/lib/api-errors.ts
+msgid "只能封禁角色权重低于你的账号"
+msgstr "You can only ban accounts whose role ranks below yours"
+
+#: app/lib/api-errors.ts
+msgid "只能授予你自己拥有的权限"
+msgstr "You can only grant permissions you hold yourself"
+
+#: app/lib/api-errors.ts
+msgid "只能管理权重低于你的角色和账号"
+msgstr "You can only manage roles and accounts that rank below you"
 
 #: app/routes/collection.tsx
 msgid "可在帖子「⋯」菜单中收藏"
@@ -1343,6 +1375,10 @@ msgstr "Banned"
 msgid "已截止"
 msgstr "Closed"
 
+#: app/lib/api-errors.ts
+msgid "已有角色使用这个权重"
+msgstr "Another role already has this weight"
+
 #: app/routes/login.tsx
 msgid "已有账号？登录"
 msgstr "Have an account? Sign in"
@@ -1498,6 +1534,10 @@ msgstr "Points to floor {floor}"
 msgid "按版块筛选"
 msgstr "Filter by category"
 
+#: app/components/forum/role-manager.tsx
+msgid "授予"
+msgstr "Grant"
+
 #: app/routes/home.tsx
 #: app/routes/tag.tsx
 msgid "排序"
@@ -1586,6 +1626,10 @@ msgstr "Withdraw"
 msgid "撤销"
 msgstr "Undo"
 
+#: app/components/forum/role-manager.tsx
+msgid "撤销角色"
+msgstr "Remove role"
+
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-accounts/account-settings.tsx
@@ -1598,6 +1642,10 @@ msgstr "Undo"
 #: app/slots/forum-push/push-settings.tsx
 msgid "操作失败，请重试"
 msgstr "Failed. Try again"
+
+#: app/components/forum/role-manager.tsx
+msgid "操作没有成功，请稍后再试"
+msgstr "That didn't work. Please try again later"
 
 #: app/components/composer/composer.tsx
 msgid "支持 Markdown"
@@ -1823,6 +1871,10 @@ msgstr "Helpful"
 msgid "服务器内部错误"
 msgstr "Internal server error"
 
+#: app/components/forum/role-manager.tsx
+msgid "期限"
+msgstr "Duration"
+
 #: app/components/shell/user-menu.tsx
 msgid "未登录"
 msgstr "Not signed in"
@@ -1863,6 +1915,14 @@ msgstr "Sign-ups are closed"
 #: app/routes/user.tsx
 msgid "本页无内容"
 msgstr "Nothing on this page"
+
+#: app/lib/api-errors.ts
+msgid "权重必须是 {min} 到 {max} 之间的整数"
+msgstr "The weight must be a whole number from {min} to {max}"
+
+#: app/lib/api-errors.ts
+msgid "权限节点格式无效"
+msgstr "Invalid permission node"
 
 #: app/components/forum/note-card.tsx
 msgid "条回复"
@@ -1950,6 +2010,10 @@ msgstr "The post and replies will be kept."
 msgid "此浏览器不支持推送"
 msgstr "This browser does not support push"
 
+#: app/components/forum/role-manager.tsx
+msgid "永久"
+msgstr "Permanent"
+
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "永久封禁"
 msgstr "Permanent ban"
@@ -1973,6 +2037,10 @@ msgstr "You do not have access to the moderation queue"
 #: app/routes/login.tsx
 msgid "没有账号？注册"
 msgstr "No account? Sign up"
+
+#: app/components/forum/role-manager.tsx
+msgid "没有额外的角色。"
+msgstr "No extra roles."
 
 #: app/routes/login.tsx
 msgid "注册"
@@ -2024,6 +2092,10 @@ msgstr "Add option"
 msgid "游客"
 msgstr "Guest"
 
+#: app/lib/api-errors.ts
+msgid "游客和成员是自动拥有的角色，不能手动分配"
+msgstr "Guest and member are implied roles and cannot be assigned"
+
 #: app/lib/hotkeys.ts
 #: app/slots/forum-reactions/reactions.tsx
 msgid "点赞"
@@ -2069,10 +2141,6 @@ msgstr "Category navigation"
 #: app/components/shell/mobile-stage-bar.tsx
 msgid "版块快捷栏"
 msgstr "Category bar"
-
-#: app/lib/api-errors.ts
-msgid "版块权限设置无效"
-msgstr "Invalid category permissions"
 
 #: app/lib/api-errors.ts
 msgid "版块标识已被使用"
@@ -2289,6 +2357,10 @@ msgstr "Followers"
 msgid "粗体"
 msgstr "Bold"
 
+#: app/lib/api-errors.ts
+msgid "继承的角色不存在，或会形成循环继承"
+msgstr "An inherited role does not exist, or would make inheritance circular"
+
 #: app/routes/home.tsx
 msgid "综合讨论"
 msgstr "General discussion"
@@ -2367,6 +2439,26 @@ msgstr "Notify when followed"
 #: app/slots/forum-quotes/quotes.tsx
 msgid "被引用"
 msgstr "Quoted by"
+
+#: app/components/forum/role-manager.tsx
+msgid "要授予的角色"
+msgstr "Role to grant"
+
+#: app/components/forum/role-manager.tsx
+msgid "角色"
+msgstr "Roles"
+
+#: app/lib/api-errors.ts
+msgid "角色名称不能为空，且不能超过 32 个字符"
+msgstr "The role name must be 1 to 32 characters"
+
+#: app/lib/api-errors.ts
+msgid "角色标识已被使用"
+msgstr "This role ID is taken"
+
+#: app/lib/api-errors.ts
+msgid "角色标识需以小写字母开头，只能包含小写字母、数字和连字符（2–32 个字符）"
+msgstr "A role ID starts with a lowercase letter and has 2–32 lowercase letters, digits and hyphens"
 
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "解封备注（可选）"
@@ -2611,6 +2703,10 @@ msgstr "Pick a conversation"
 msgid "选择版块"
 msgstr "Choose category"
 
+#: app/components/forum/role-manager.tsx
+msgid "选择角色"
+msgstr "Choose a role"
+
 #: app/slots/forum-polls/polls.tsx
 msgid "选项 {number}"
 msgstr "Option {number}"
@@ -2738,6 +2834,10 @@ msgstr "Footer links"
 #: app/root.tsx
 msgid "页面不存在"
 msgstr "Page not found"
+
+#: app/lib/api-errors.ts
+msgid "颜色必须是 #rrggbb 格式"
+msgstr "The colour must look like #rrggbb"
 
 #: app/routes/home.tsx
 msgid "首页内容切换"
