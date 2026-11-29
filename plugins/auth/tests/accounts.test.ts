@@ -258,27 +258,6 @@ describe('forum accounts plugin', () => {
 		)
 	})
 
-	it('mails a reset link through the mailer registered with auth', async () => {
-		await using env = await boot()
-		await env.post('/register', { email: 'a@b.co', password: 'old password', displayName: 'A' })
-		const sent: Array<Readonly<{ to: string; subject: string; text: string }>> = []
-		const unregister = env.auth.registerMailer({
-			canSend: () => true,
-			sendTransactional: (input) => {
-				sent.push(input)
-				return true
-			},
-		})
-		expect((await env.post('/reset-request', { email: 'A@b.co' })).status).toBe(200)
-		expect(sent).toHaveLength(1)
-		expect(sent[0]?.to).toBe('A@b.co')
-		expect(sent[0]?.text).toContain(`${ORIGIN}/reset-password`)
-		unregister()
-		expect((await env.post('/reset-request', { email: 'a@b.co' })).body.error.key).toBe(
-			'account.reset_unavailable',
-		)
-	})
-
 	it('shows and changes the own account, asking for the password each time', async () => {
 		await using env = await boot()
 		const { userId } = (

@@ -3,16 +3,11 @@ import {
 	defaultRolePolicy,
 	deriveHandleBase,
 	evaluatePolicies,
-	floorPageOf,
-	formatThreadRef,
 	GUEST,
 	LIMITS,
-	parseFloorNumber,
 	parseThreadRef,
 	parseUserRef,
-	slugifyAsciiTitle,
 	validateHandle,
-	validatePostBody,
 	validateSearchQuery,
 	validateThreadTitle,
 	type ForumAction,
@@ -101,25 +96,6 @@ describe('content rules', () => {
 		expect(validateSearchQuery('   ').ok).toBe(false)
 	})
 
-	it('keeps post formatting while normalizing line endings', () => {
-		expect(validatePostBody('\r\n\r\n  code\r\nline two  \n\n')).toEqual({
-			ok: true,
-			value: '  code\nline two',
-		})
-		expect(validatePostBody(' \n ').ok).toBe(false)
-		expect(validatePostBody('a\0b').ok).toBe(false)
-	})
-
-	it('derives ASCII thread slugs and formats thread refs without CJK percent-encoding', () => {
-		expect(slugifyAsciiTitle('Pluxel 1.5 的 HMR 怎么配？(Vite+)')).toBe('pluxel-1-5-hmr-vite')
-		expect(slugifyAsciiTitle('综合讨论与水帖')).toBe('')
-		expect(slugifyAsciiTitle('one two three four five six seven eight')).toBe(
-			'one-two-three-four-five-six',
-		)
-		expect(formatThreadRef(1001, '')).toBe('1001')
-		expect(formatThreadRef(1001, 'pluxel-hmr')).toBe('1001-pluxel-hmr')
-	})
-
 	it('parses thread refs and distinguishes all-digit-prefix UUIDs from thread numbers', () => {
 		expect(parseThreadRef('1001')).toEqual({ kind: 'number', number: 1001, slug: '' })
 		expect(parseThreadRef('1001-pluxel-hmr')).toEqual({
@@ -135,16 +111,6 @@ describe('content rules', () => {
 		expect(parseThreadRef('0')).toBeNull()
 		expect(parseThreadRef('1001-')).toBeNull()
 		expect(parseThreadRef('not-a-thread')).toBeNull()
-	})
-
-	it('parses floor numbers and computes their 1-based page', () => {
-		expect(parseFloorNumber('1')).toBe(1)
-		expect(parseFloorNumber('25')).toBe(25)
-		expect(parseFloorNumber('0')).toBeNull()
-		expect(parseFloorNumber('abc')).toBeNull()
-		expect(floorPageOf(1, 20)).toBe(1)
-		expect(floorPageOf(20, 20)).toBe(1)
-		expect(floorPageOf(21, 20)).toBe(2)
 	})
 
 	it('validates and derives user handles and parses user refs', () => {

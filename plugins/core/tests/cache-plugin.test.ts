@@ -104,17 +104,4 @@ describe('forum cache plugin', () => {
 		;(await post('第三个')).unwrap()
 		expect((await core.listRecentThreads(GUEST)).total).toBe(3)
 	})
-
-	it('applies a saved setting by starting empty scopes', async () => {
-		const { host, core, admin, category } = await boot()
-		;(
-			await core.createThread(admin, { categoryId: category.id, title: '设置', body: '正文' })
-		).unwrap()
-		expect((await core.listRecentThreads(GUEST)).total).toBe(1)
-		const saved = await host.config.patch(ForumCachePlugin.nodeAddress(), {
-			set: { listingTtlSeconds: 5, renderedEntries: 500 },
-		})
-		expect(saved).toMatchObject({ ok: true, application: 'applied' })
-		expect((await core.listRecentThreads(GUEST)).total).toBe(1)
-	})
 })

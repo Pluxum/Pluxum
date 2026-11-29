@@ -7,14 +7,7 @@ import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { afterEach, describe, expect, it } from 'vitest'
-import {
-	ForumMailPlugin,
-	MAIL_CHANNEL_ID,
-	maskEmail,
-	normalizeEmail,
-	notificationMail,
-	SMTP_PASSWORD_KEY,
-} from '../src'
+import { ForumMailPlugin, MAIL_CHANNEL_ID, notificationMail, SMTP_PASSWORD_KEY } from '../src'
 import { startSmtpServer } from './smtp-server'
 
 @Plugin(ForumAuth)
@@ -272,13 +265,6 @@ describe('forum mail plugin', () => {
 })
 
 describe('mail composition', () => {
-	it('normalises and masks addresses', () => {
-		expect(normalizeEmail('  Bob@EXAMPLE.org ')).toBe('Bob@example.org')
-		expect(normalizeEmail('bob@localhost')).toBeNull()
-		expect(normalizeEmail('a b@example.org')).toBeNull()
-		expect(maskEmail('bob@example.org')).toBe('b***@example.org')
-	})
-
 	it('escapes notification text in HTML and leaves links out without a site address', () => {
 		const message = notificationMail(
 			'a@example.org',

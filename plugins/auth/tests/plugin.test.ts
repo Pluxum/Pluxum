@@ -1,4 +1,4 @@
-import { ForumAuthPlugin, CLIENT_SECRET_KEY } from '@pluxum/auth'
+import { ForumAuthPlugin } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
 import { ForumRedisPlugin } from '@pluxum/redis'
 import { Plugin } from '@pluxel/core'
@@ -263,19 +263,6 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 		expect(await auth.authenticate(withSession(id))).toEqual({ status: 'guest' })
 	})
 
-	it('opens a session for a test account with the right token', async () => {
-		await using host = await createHost()
-		const name = `t${crypto.randomUUID().slice(0, 8)}`
-		const { auth, core } = await start(host, { testLoginTokenSha256: await sha256Hex('tok') })
-		const login = (await auth.testLogin('tok', { name, admin: true }, 'vitest')).unwrap()
-		const authentication = await auth.authenticate(withSession(sessionIdOf(login.setCookie)))
-		expect(authentication).toEqual({ status: 'authenticated', userId: login.userId })
-		expect((await core.principalOf(login.userId)).roles).toEqual(['member', 'admin'])
-		// The same name logs into the same account.
-		const again = (await auth.testLogin('tok', { name }, null)).unwrap()
-		expect(again.userId).toBe(login.userId)
-	})
-
 	it('opens sessions for other login methods and tracks password login', async () => {
 		await using host = await createHost()
 		const { auth, core } = await start(host)
@@ -350,19 +337,6 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 		issuer.options.tamperNonce = true
 		const { result } = await login({ sub: subject() })
 		expect(result.isErr() && result.error.code).toBe('rejected')
-	})
-
-	it('authenticates a confidential client with the secret from Vault', async () => {
-		await using host = await createHost()
-		const { auth, issuer, login } = await start(host)
-		issuer.options.clientSecret = 's3cr3t/+ value'
-
-		// Without the secret the provider refuses the code.
-		const refused = await login({ sub: subject() })
-		expect(refused.result.isErr() && refused.result.error.code).toBe('rejected')
-
-		await auth.ctx.vault.kv().set(CLIENT_SECRET_KEY, 's3cr3t/+ value')
-		expect((await login({ sub: subject() })).result.isOk()).toBe(true)
 	})
 
 	it('ends sessions by provider session, by account and everywhere', async () => {

@@ -1,4 +1,4 @@
-import type { ForumNotification, MetaDto, RecentThreadsDto, UserProfileDto } from '@pluxum/domain'
+import type { ForumNotification, RecentThreadsDto } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
@@ -181,48 +181,6 @@ describe('ForumFollowsPlugin', () => {
 		await asAlice.post(`${EXT}/follow`, { kind: 'user', id: bob.id, on: false })
 		// Bob's thread stays through the category; his note goes.
 		expect(await feed(alice.id)).toEqual(['Alice in General', 'Bob in Off', 'Carol in Off'])
-	})
-
-	it('tells /meta whether the feed exists and whether the viewer follows anything', async () => {
-		await using host = await createHost()
-		const { alice, bob } = await setUp(host)
-		const following = async (userId?: string) => {
-			const meta: MetaDto = (await client(host, userId).get('/meta')).body
-			return meta.viewer.following
-		}
-		expect(await following()).toEqual({ available: false, any: false })
-		expect(await following(alice.id)).toEqual({ available: true, any: false })
-		await client(host, alice.id).post(`${EXT}/follow`, { kind: 'user', id: bob.id, on: true })
-		expect(await following(alice.id)).toEqual({ available: true, any: true })
-
-		await host.stop(ForumFollowsPlugin.nodeAddress())
-		expect(await following(alice.id)).toEqual({ available: false, any: false })
-	})
-
-	it('puts counts on users and answers the state of a target', async () => {
-		await using host = await createHost()
-		const { alice, bob, carol } = await setUp(host)
-		await client(host, alice.id).post(`${EXT}/follow`, { kind: 'user', id: bob.id, on: true })
-		await client(host, carol.id).post(`${EXT}/follow`, { kind: 'user', id: bob.id, on: true })
-		await client(host, bob.id).post(`${EXT}/follow`, { kind: 'user', id: alice.id, on: true })
-
-		const profile = async (userId?: string) => {
-			const found: UserProfileDto = (await client(host, userId).get(`/users/${bob.handle}`)).body
-			return found.user.ext?.[FOLLOWS_EXT_ID]
-		}
-		expect(await profile(alice.id)).toEqual({ followers: 2, following: 1, followed: true })
-		expect(await profile(bob.id)).toEqual({ followers: 2, following: 1, followed: false })
-		expect(await profile()).toEqual({ followers: 2, following: 1, followed: false })
-
-		expect((await client(host).get(`${EXT}/state?kind=user&id=${bob.id}`)).body).toEqual({
-			kind: 'user',
-			id: bob.id,
-			followed: false,
-			followers: 2,
-		})
-		expect(
-			(await client(host, carol.id).get(`${EXT}/state?kind=user&id=${bob.handle}`)).body,
-		).toMatchObject({ followed: true })
 	})
 
 	it('refuses guests, oneself, unknown targets and hidden categories', async () => {

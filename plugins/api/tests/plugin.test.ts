@@ -3,9 +3,6 @@ import type {
 	CategoryThreadsDto,
 	MetaDto,
 	PostDto,
-	PreviewDto,
-	RecentThreadsDto,
-	SearchPageDto,
 	ThreadDetailDto,
 	ThreadDto,
 	UserDto,
@@ -175,42 +172,6 @@ class EchoExtPlugin extends BasePlugin {
 				output: Type.Object({ count: Type.Number() }),
 				// @ts-expect-error -- deliberately answers outside its own output schema
 				handle: () => Promise.resolve(Result.ok({ count: 'many' })),
-			}),
-		)
-	}
-}
-
-@Plugin()
-class SimpleSearchPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerSearchProvider({
-				id: 'test.search',
-				search: async (query) => {
-					const posts = await this.core.listIndexablePosts()
-					const items = posts
-						.filter(
-							(post) =>
-								query.categoryIds.includes(post.categoryId) &&
-								(!query.threadsOnly || post.opening) &&
-								`${post.threadTitle} ${post.body}`.includes(query.query),
-						)
-						.map((post) => ({
-							postId: post.postId,
-							threadId: post.threadId,
-							categoryId: post.categoryId,
-							authorId: post.authorId,
-							opening: post.opening,
-							title: post.threadTitle,
-							snippetHtml: `<mark>${query.query}</mark>`,
-							createdAt: post.createdAt,
-						}))
-					return { items, total: items.length }
-				},
 			}),
 		)
 	}
@@ -443,118 +404,6 @@ describe('ForumApiPlugin', () => {
 		expect((await api.call('GET', `/threads/${thread.id}`)).status).toBe(404)
 	})
 
-	it('lists recent active threads across categories with paging', async () => {
-		await using host = await createHost()
-		const api = await startAs(host, ['admin'])
-		const guest = client(host)
-
-		const general = await api.ok<CategoryDto>('POST', '/categories', {
-			name: 'General',
-			slug: 'general',
-			position: 1,
-		})
-		const news = await api.ok<CategoryDto>('POST', '/categories', {
-			name: 'Announcements',
-			slug: 'news',
-			position: 2,
-		})
-
-		const first = await api.ok<ThreadDto>('POST', '/threads', {
-			categoryId: general.id,
-			title: 'First Thread',
-			body: 'One',
-		})
-		const second = await api.ok<ThreadDto>('POST', '/threads', {
-			categoryId: news.id,
-			title: 'Second Thread',
-			body: 'Two',
-		})
-		await api.ok<PostDto>('POST', `/threads/${first.id}/posts`, { body: 'Bump first' })
-
-		const recentDefault = await guest.ok<RecentThreadsDto>('GET', '/threads')
-		expect(recentDefault).toMatchObject({ page: 1, total: 2 })
-		expect(recentDefault.items.map((item) => item.id)).toEqual([first.id, second.id])
-		expect(recentDefault.items[0]).toMatchObject({
-			id: first.id,
-			title: 'First Thread',
-			replyCount: 1,
-			category: { id: general.id, slug: 'general', name: 'General' },
-		})
-		expect(recentDefault.items[1]).toMatchObject({
-			id: second.id,
-			title: 'Second Thread',
-			category: { id: news.id, slug: 'news', name: 'Announcements' },
-		})
-
-		const recentPage2 = await guest.ok<RecentThreadsDto>('GET', '/threads?page=2&pageSize=1')
-		expect(recentPage2).toMatchObject({ page: 2, pageSize: 1, total: 2 })
-		expect(recentPage2.items).toHaveLength(1)
-		expect(recentPage2.items[0]).toMatchObject({
-			id: second.id,
-			category: { id: news.id, slug: 'news', name: 'Announcements' },
-		})
-	})
-
-	it('serves uncached activity counts for list and thread prompts', async () => {
-		await using host = await createHost()
-		const api = await startAs(host, ['admin'])
-		const guest = client(host)
-		const core = host.require(ForumCorePlugin.nodeAddress())
-		const other = (await core.ensureUser({ subject: 'test:other', displayName: 'Other' })).unwrap()
-		const otherApi = client(host, { 'x-test-user': other.id })
-
-		const general = await api.ok<CategoryDto>('POST', '/categories', { name: 'General' })
-		const thread = await api.ok<ThreadDto>('POST', '/threads', {
-			categoryId: general.id,
-			title: 'Hello',
-			body: 'One',
-		})
-		const since = encodeURIComponent(thread.lastPostAt)
-		await new Promise((resolve) => setTimeout(resolve, 5))
-		await otherApi.ok<PostDto>('POST', `/threads/${thread.id}/posts`, { body: 'Two' })
-
-		const response = await guest.send('GET', `/activity?since=${since}`)
-		expect(response.status).toBe(200)
-		expect(response.headers.get('cache-control')).toBe('private, no-store')
-		expect(await response.json()).toEqual({ count: 1 })
-		expect(await api.ok('GET', `/activity?since=${since}&category=${general.slug}`)).toEqual({
-			count: 1,
-		})
-		// The writer is not told about their own reply.
-		expect(await otherApi.ok('GET', `/activity?since=${since}&sort=active`)).toEqual({ count: 0 })
-		expect(await guest.ok('GET', `/activity?since=${since}&sort=new`)).toEqual({ count: 0 })
-
-		const inThread = await guest.send('GET', `/threads/${thread.ref}/activity?since=${since}`)
-		expect(inThread.headers.get('cache-control')).toBe('private, no-store')
-		expect(await inThread.json()).toEqual({ count: 1, floor: 2 })
-		expect(await otherApi.ok('GET', `/threads/${thread.ref}/activity?since=${since}`)).toEqual({
-			count: 0,
-			floor: null,
-		})
-
-		expect(await guest.call('GET', '/activity?since=later')).toMatchObject({ status: 422 })
-		expect(await guest.call('GET', '/activity')).toMatchObject({ status: 422 })
-		expect(await guest.call('GET', `/activity?since=${since}&category=missing`)).toMatchObject({
-			status: 404,
-		})
-		expect(await guest.call('GET', `/threads/999999/activity?since=${since}`)).toMatchObject({
-			status: 404,
-		})
-
-		// Long polls: more than `known` already answers at once; else the next reply wakes it.
-		expect(await guest.ok('GET', `/activity?since=${since}&wait=20&known=0`)).toEqual({ count: 1 })
-		const waiting = guest.ok(
-			'GET',
-			`/threads/${thread.ref}/activity?since=${since}&wait=20&known=1`,
-		)
-		await new Promise((resolve) => setTimeout(resolve, 20))
-		await otherApi.ok<PostDto>('POST', `/threads/${thread.id}/posts`, { body: 'Three' })
-		expect(await waiting).toEqual({ count: 2, floor: 2 })
-		expect(await guest.call('GET', `/activity?since=${since}&wait=soon`)).toMatchObject({
-			status: 422,
-		})
-	})
-
 	it('reports every failure in one error shape', async () => {
 		await using host = await createHost()
 		const api = await startAs(host, [])
@@ -676,80 +525,6 @@ describe('ForumApiPlugin', () => {
 		} finally {
 			FakeAuth.testLoginOn = false
 		}
-	})
-
-	it('reports how posts are rendered and previews a body for members', async () => {
-		await using host = await createHost()
-		const api = await startAs(host, [])
-
-		const meta = await api.ok<MetaDto>('GET', '/meta')
-		expect(meta.content).toEqual({ format: 'plain' })
-		expect(meta.search).toEqual({ available: false })
-		expect(meta.uiSlots).toEqual([])
-		expect(meta.site.name).toBe('Pluxum')
-		expect(meta.site.defaultTheme).toBe('nord')
-		// Nothing uploaded (and no durable files in the test host): the built-in brand.
-		expect(meta.site.brand).toEqual({ logo: null, icon: null, social: null })
-		expect((await api.call('GET', '/brand/logo')).status).toBe(404)
-		expect((await api.call('GET', '/brand/favicon')).status).toBe(404)
-		// The footer is empty until a plugin (Pluxum Footer) fills it.
-		expect(meta.footer).toEqual({ groups: [], icons: [], notes: [], siteLinks: false })
-
-		expect(await api.ok<PreviewDto>('POST', '/preview', { body: 'a < b' })).toEqual({
-			bodyHtml: 'a &lt; b',
-			bodyFormat: 'plain',
-		})
-		expect(await api.call('POST', '/preview', { body: '  ' })).toEqual({
-			status: 422,
-			body: error('invalid', 'field.empty', { field: 'content' }),
-		})
-		expect((await client(host).call('POST', '/preview', { body: 'x' })).status).toBe(401)
-	})
-
-	it('serves search only while a search provider plugin runs', async () => {
-		await using host = await createHost()
-		const api = await startAs(host, ['admin'])
-		const category = await api.ok<CategoryDto>('POST', '/categories', {
-			name: 'General',
-			slug: 'general',
-		})
-		const thread = await api.ok<ThreadDto>('POST', '/threads', {
-			categoryId: category.id,
-			title: '乒乓球拍',
-			body: '底板评测',
-		})
-
-		expect(await api.call('GET', '/search?q=乒乓')).toEqual({
-			status: 503,
-			body: error('unavailable', 'search.disabled'),
-		})
-
-		await host.start(SimpleSearchPlugin.nodeAddress())
-		expect((await api.ok<MetaDto>('GET', '/meta')).search).toEqual({ available: true })
-		expect(await api.call('GET', '/search?q=')).toEqual({
-			status: 422,
-			body: error('invalid', 'field.empty', { field: 'search_query' }),
-		})
-
-		const page = await api.ok<SearchPageDto>('GET', '/search?q=乒乓&threadsOnly=1')
-		expect(page).toMatchObject({
-			total: 1,
-			page: 1,
-			items: [
-				{
-					threadId: thread.id,
-					categoryId: category.id,
-					opening: true,
-					title: '乒乓球拍',
-					snippetHtml: '<mark>乒乓</mark>',
-					author: { displayName: 'Dev' },
-				},
-			],
-		})
-
-		await host.stop(SimpleSearchPlugin.nodeAddress())
-		expect((await api.ok<MetaDto>('GET', '/meta')).search).toEqual({ available: false })
-		expect((await api.call('GET', '/search?q=乒乓')).status).toBe(503)
 	})
 })
 

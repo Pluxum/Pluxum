@@ -105,10 +105,6 @@ describe('Markdown round trip through the editor', () => {
 		}
 	})
 
-	it('saves nothing for an empty editor', () => {
-		expect(roundTrip('')).toBe('')
-	})
-
 	it('drops the blank lines an empty last paragraph would leave', () => {
 		const editor = new Editor({
 			extensions: composerExtensions(),

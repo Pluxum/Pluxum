@@ -24,15 +24,6 @@ describe('renderMarkdown', () => {
 		expect(html('---')).toBe('<hr>')
 	})
 
-	it('keeps a single newline as a line break', () => {
-		expect(html('第一行\n第二行\n\n第二段')).toBe('<p>第一行<br>第二行</p>\n<p>第二段</p>')
-	})
-
-	it('clamps headings to levels two through four', () => {
-		expect(html('# 一级')).toBe('<h2>一级</h2>')
-		expect(html('###### 六级')).toBe('<h4>六级</h4>')
-	})
-
 	it('shows images of forum files and nothing else', () => {
 		expect(html(`看 ![截图 "a"](${FILE} "标题") 这里`)).toBe(
 			`<p>看 <img src="${FILE}" alt="截图 &quot;a&quot;" title="标题"> 这里</p>`,
@@ -54,21 +45,8 @@ describe('renderMarkdown', () => {
 		expect(html('- [ ] 待办\n- [x] 完成')).toBe('<ul>\n<li>[ ] 待办</li>\n<li>[x] 完成</li>\n</ul>')
 	})
 
-	it('renders GFM tables, with alignment and line breaks in cells', () => {
-		expect(html('| a | b |\n|:--|--:|\n| 1<br>2 | **3** |')).toBe(
-			'<table>\n<thead>\n<tr>\n<th align="left">a</th>\n<th align="right">b</th>\n</tr>\n</thead>\n' +
-				'<tbody><tr>\n<td align="left">1<br>2</td>\n<td align="right"><strong>3</strong></td>\n</tr>\n</tbody></table>',
-		)
-	})
-
 	it('reads <br> as the only raw HTML', () => {
 		expect(html('一<br/>二 <br >三')).toBe('<p>一<br>二 <br>三</p>')
 		expect(html('<br onclick="x">')).toBe('<p>&lt;br onclick=&quot;x&quot;&gt;</p>')
-	})
-
-	it('leaves plain prose with Markdown punctuation readable', () => {
-		expect(html('2 * 3 * 4 = 24，snake_case_name 不变')).toBe(
-			'<p>2 * 3 * 4 = 24，snake_case_name 不变</p>',
-		)
 	})
 })

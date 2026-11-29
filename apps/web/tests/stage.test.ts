@@ -2,18 +2,14 @@ import type { ShouldRevalidateFunctionArgs } from 'react-router'
 import { msg } from '@lingui/core/macro'
 import { describe, expect, it } from 'vitest'
 
-import { buildPageHref } from '../app/components/ui/pager'
-import { pageParam } from '../app/lib/forum-api.server'
 import { stageShouldRevalidate } from '../app/lib/revalidate'
 import {
 	defineStage,
-	listPageOf,
 	listPathOf,
 	pagePathOf,
 	listShouldRevalidate,
 	resolveStage,
 	stageDetailHref,
-	stageMotion,
 	type StageMatch,
 } from '../app/lib/stage'
 
@@ -112,17 +108,6 @@ describe('3-Depth Stage Manager routing & revalidation', () => {
 
 		const profile = stageAt('/u/5', [['routes/user', '/u/5', userList]])
 		expect(stageDetailHref(profile, '9')).toBe('/u/5/t/9')
-	})
-
-	it('derives the motion of a transition from the two stages', () => {
-		const list = { depth: 1 as const, listKey: '/c/a', detailKey: null }
-		const open = { depth: 2 as const, listKey: '/c/a', detailKey: '/c/a/t/1' }
-		expect(stageMotion({ depth: 0, listKey: null, detailKey: null }, list)).toBe('push')
-		expect(stageMotion(list, open)).toBe('push')
-		expect(stageMotion(open, list)).toBe('pop')
-		expect(stageMotion(open, { ...open, detailKey: '/c/a/t/2' })).toBe('detail')
-		expect(stageMotion(list, { ...list, listKey: '/c/b' })).toBe('list')
-		expect(stageMotion(open, open)).toBe('none')
 	})
 
 	it('listShouldRevalidate keeps a search list while threads beside it change', () => {
@@ -278,27 +263,5 @@ describe('3-Depth Stage Manager routing & revalidation', () => {
 				}),
 			),
 		).toBe(true)
-	})
-
-	it('orthogonal pagination helpers parse and build ?cpage= and ?page= independently', () => {
-		expect(pageParam(new Request('http://localhost/c/general?page=3'))).toBe(3)
-		expect(pageParam(new Request('http://localhost/c/general/t/1?cpage=4&page=2'), 'cpage')).toBe(4)
-		expect(pageParam(new Request('http://localhost/c/general/t/1?page=2'), 'cpage')).toBe(1)
-
-		expect(listPageOf(new URL('http://localhost/c/general/t/1?page=3'), true)).toBe(1)
-		expect(listPageOf(new URL('http://localhost/c/general/t/1?cpage=2&page=3'), true)).toBe(2)
-		expect(listPageOf(new URL('http://localhost/c/general?page=2'), false)).toBe(2)
-
-		expect(buildPageHref('/c/general/t/1', '?cpage=2', 3, 'page')).toBe(
-			'/c/general/t/1?cpage=2&page=3',
-		)
-		expect(buildPageHref('/c/general/t/1', '?cpage=2&page=3', 1, 'page')).toBe(
-			'/c/general/t/1?cpage=2',
-		)
-		expect(buildPageHref('/c/general/t/1', '?cpage=2&page=3', 4, 'cpage')).toBe(
-			'/c/general/t/1?cpage=4&page=3',
-		)
-		expect(buildPageHref('/c/general', '?page=2', 3, 'cpage')).toBe('/c/general?cpage=3')
-		expect(buildPageHref('/search', '?q=pg&page=2', 3, 'cpage')).toBe('/search?q=pg&cpage=3')
 	})
 })

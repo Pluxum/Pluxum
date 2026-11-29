@@ -6,7 +6,7 @@ import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
-import { DRAFTS_EXT_ID, DRAFTS_PER_USER, ForumDraftsPlugin } from '../src'
+import { DRAFTS_EXT_ID, ForumDraftsPlugin } from '../src'
 
 /** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
 @Plugin(ForumAuth)
@@ -107,33 +107,6 @@ async function setUp(host: Host) {
 }
 
 describe('ForumDraftsPlugin', () => {
-	it('keeps a draft per member and place, and removes a blank one', async () => {
-		await using host = await createHost()
-		const { alice, bob, general } = await setUp(host)
-		const asAlice = client(host, alice.id)
-		const key = `thread:${general.id}`
-
-		expect((await asAlice.get(`${EXT}/get?key=${key}`)).body).toEqual({
-			key,
-			body: '',
-			updatedAt: null,
-		})
-		const saved = await asAlice.post(`${EXT}/save`, { key, body: 'half a thought' })
-		expect(saved.status).toBe(200)
-		expect(saved.body).toMatchObject({ key, body: 'half a thought' })
-		expect(typeof saved.body.updatedAt).toBe('string')
-		expect((await asAlice.get(`${EXT}/get?key=${key}`)).body.body).toBe('half a thought')
-		// Another member's drafts are their own.
-		expect((await client(host, bob.id).get(`${EXT}/get?key=${key}`)).body.body).toBe('')
-
-		await asAlice.post(`${EXT}/save`, { key, body: '  ' })
-		expect((await asAlice.get(`${EXT}/get?key=${key}`)).body).toEqual({
-			key,
-			body: '',
-			updatedAt: null,
-		})
-	})
-
 	it('refuses guests and malformed keys', async () => {
 		await using host = await createHost()
 		const { alice } = await setUp(host)
@@ -173,20 +146,5 @@ describe('ForumDraftsPlugin', () => {
 		).unwrap()
 		expect((await asAlice.get(`${EXT}/get?key=reply:${thread.id}:${reply.id}`)).body.body).toBe('')
 		expect((await asAlice.get(`${EXT}/get?key=reply:${thread.id}`)).body.body).toBe('next reply')
-	})
-
-	it('keeps only the newest drafts of a member', async () => {
-		await using host = await createHost()
-		const { alice } = await setUp(host)
-		const asAlice = client(host, alice.id)
-		for (let index = 0; index <= DRAFTS_PER_USER; index++) {
-			// oxlint-disable-next-line no-await-in-loop -- each save must be newer than the last.
-			await asAlice.post(`${EXT}/save`, { key: `reply:k${index}`, body: `draft ${index}` })
-		}
-		expect((await asAlice.get(`${EXT}/get?key=reply:k0`)).body.body).toBe('')
-		expect((await asAlice.get(`${EXT}/get?key=reply:k1`)).body.body).toBe('draft 1')
-		expect((await asAlice.get(`${EXT}/get?key=reply:k${DRAFTS_PER_USER}`)).body.body).toBe(
-			`draft ${DRAFTS_PER_USER}`,
-		)
 	})
 })

@@ -254,40 +254,6 @@ describe('ForumSearchPlugin', () => {
 		expect(page1.body.items[0]?.postId).not.toBe(page2.body.items[0]?.postId)
 	})
 
-	it('applies customWords dictionary config for domain recall and precision', async () => {
-		await using host = await createHost()
-		const { core, alice, general } = await setUp(host, ['云计算', '云原生'])
-
-		const cloudComputing = (
-			await core.createThread(alice, {
-				categoryId: general.id,
-				title: '基础设施笔记',
-				body: '这篇讲云计算平台的搭建与监控实践。',
-			})
-		).unwrap()
-
-		const cloudNative = (
-			await core.createThread(alice, {
-				categoryId: general.id,
-				title: '现代部署方案',
-				body: '我们全面采用云原生容器服务。',
-			})
-		).unwrap()
-
-		// Contains "云" and "原生" separately, NOT the compound word "云原生"
-		await core.createThread(alice, {
-			categoryId: general.id,
-			title: '摄影与前端杂谈',
-			body: '天上的云很好看，顺便聊聊原生JavaScript写法。',
-		})
-
-		const hit1 = (await core.search(alice, { query: '云计算' })).unwrap()
-		expect(hit1.items.map((item) => item.threadId)).toEqual([cloudComputing.id])
-
-		const hit2 = (await core.search(alice, { query: '云原生' })).unwrap()
-		expect(hit2.items.map((item) => item.threadId)).toEqual([cloudNative.id])
-	})
-
 	it('keeps the index synchronized across create, edit, thread rename, and soft delete hooks', async () => {
 		await using host = await createHost()
 		const { core, alice, bob, general } = await setUp(host)

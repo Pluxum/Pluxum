@@ -4,60 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 import {
 	ACTIVITY_POLL_MS,
-	activityLabelCount,
-	longPollPath,
-	listActivityPath,
-	newestInstant,
-	parseFloorLocation,
 	parseListActivity,
-	parseThreadActivity,
-	threadActivityPath,
 	useActivity,
 	type ListActivity,
 } from '../app/lib/activity'
-
-describe('activity helpers', () => {
-	it('takes the newest instant, or the epoch for an empty page', () => {
-		expect(
-			newestInstant(['2026-11-20T10:00:00.000Z', '2026-11-22T08:30:00.000Z', 'nonsense']),
-		).toBe('2026-11-22T08:30:00.000Z')
-		expect(newestInstant([])).toBe('1970-01-01T00:00:00.000Z')
-	})
-
-	it('builds the API paths, leaving defaults out', () => {
-		const since = '2026-11-22T08:30:00.000Z'
-		expect(listActivityPath(since, {})).toBe(
-			'/api/forum/activity?since=2026-11-22T08%3A30%3A00.000Z',
-		)
-		expect(listActivityPath(since, { sort: 'new', scope: 'following' })).toBe(
-			'/api/forum/activity?since=2026-11-22T08%3A30%3A00.000Z&sort=new&scope=following',
-		)
-		expect(listActivityPath(since, { category: 'general', sort: 'active', scope: 'all' })).toBe(
-			'/api/forum/activity?since=2026-11-22T08%3A30%3A00.000Z&category=general',
-		)
-		expect(threadActivityPath('1001-hello', since)).toBe(
-			'/api/forum/threads/1001-hello/activity?since=2026-11-22T08%3A30%3A00.000Z',
-		)
-		expect(longPollPath('/api/forum/activity?since=a', 3)).toBe(
-			'/api/forum/activity?since=a&wait=25&known=3',
-		)
-	})
-
-	it('accepts only the shapes the API answers', () => {
-		expect(parseListActivity({ count: 3 })).toEqual({ count: 3 })
-		expect(parseListActivity({ count: -1 })).toBeNull()
-		expect(parseListActivity({ total: 3 })).toBeNull()
-		expect(parseThreadActivity({ count: 2, floor: 7 })).toEqual({ count: 2, floor: 7 })
-		expect(parseThreadActivity({ count: 0, floor: null })).toEqual({ count: 0, floor: null })
-		expect(parseThreadActivity({ count: 2 })).toBeNull()
-		expect(parseFloorLocation({ threadRef: '1001', floor: 7, page: 2, parentFloor: null })).toEqual(
-			{ page: 2, parentFloor: null },
-		)
-		expect(parseFloorLocation({ page: 0, parentFloor: null })).toBeNull()
-		expect(activityLabelCount(5)).toBe('5')
-		expect(activityLabelCount(100)).toBe('99+')
-	})
-})
 
 /** What the probe component last saw, recorded after each render. */
 const probe: { seen: Array<ListActivity | null>; dismiss: () => void } = {

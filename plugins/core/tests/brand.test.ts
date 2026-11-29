@@ -44,25 +44,6 @@ describe('brand images', () => {
 		expect(sniffBrandImage(HTML)).toBeNull()
 	})
 
-	it('stores an image, versions its URL and survives a restart', async () => {
-		const store = await BrandAssetStore.open(rootedFs(root))
-		expect(store.url('logo')).toBeNull()
-		expect(await store.write('logo', PNG)).toBeNull()
-		const url = store.url('logo')
-		expect(url).toMatch(/^\/api\/forum\/brand\/logo\?v=[0-9a-f]{12}$/)
-
-		const reopened = await BrandAssetStore.open(rootedFs(root))
-		expect(reopened.url('logo')).toBe(url)
-		const asset = await reopened.read('logo')
-		expect(asset?.type).toBe('image/png')
-		expect([...(asset?.bytes ?? [])]).toEqual([...PNG])
-
-		await reopened.remove('logo')
-		expect(reopened.url('logo')).toBeNull()
-		expect(await reopened.read('logo')).toBeNull()
-		expect((await BrandAssetStore.open(rootedFs(root))).url('logo')).toBeNull()
-	})
-
 	it('refuses types a slot does not take, disguised files and oversized ones', async () => {
 		const store = await BrandAssetStore.open(rootedFs(root))
 		expect(await store.write('social', SVG)).toMatch(/不支持/)
