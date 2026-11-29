@@ -33,6 +33,7 @@ export default defineConfig({
 					'@pluxum/quotes#check-tests',
 					'@pluxum/tags#check-tests',
 					'@pluxum/collections#check-tests',
+					'@pluxum/polls#check-tests',
 					'@pluxum/notifications#check-tests',
 					'@pluxum/search#check-tests',
 					'@pluxum/moderation#check-tests',

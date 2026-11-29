@@ -35,6 +35,7 @@ import { ForumSearchPlugin } from '@pluxum/search'
 import { ForumSolvedPlugin } from '@pluxum/solved'
 import { ForumTagsPlugin } from '@pluxum/tags'
 import { ForumCollectionsPlugin } from '@pluxum/collections'
+import { ForumPollsPlugin } from '@pluxum/polls'
 
 import { listenAdminRelay } from './admin-relay'
 import { product } from './product'
@@ -102,6 +103,8 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumTagsPlugin, autoStart: true },
 			// Collections of threads, public or private, that others can follow.
 			{ plugin: ForumCollectionsPlugin, autoStart: true },
+			// Polls on opening posts.
+			{ plugin: ForumPollsPlugin, autoStart: true },
 			// Drafts kept on the server, so writing continues on another device.
 			{ plugin: ForumDraftsPlugin, autoStart: true },
 			// Browser push notifications; its key pair lives in its Vault.

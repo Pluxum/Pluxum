@@ -34,6 +34,8 @@ export const FIELD_NAMES = [
 	'unban_note',
 	'collection_name',
 	'collection_description',
+	'poll_question',
+	'poll_option',
 ] as const
 export type FieldName = (typeof FIELD_NAMES)[number]
 
@@ -113,6 +115,15 @@ export type ErrorSpecs = {
 	'collections.limit': { max: number }
 	'collections.full': { max: number }
 	'collections.follow_own': undefined
+	'polls.not_author': undefined
+	'polls.too_late': { minutes: number }
+	'polls.exists': undefined
+	'polls.options': { min: number; max: number }
+	'polls.option_duplicate': undefined
+	'polls.deadline': { days: number }
+	'polls.closed': undefined
+	'polls.choices': undefined
+	'polls.voters_hidden': undefined
 	'reactions.useful_off': undefined
 	// Moderation
 	'ban.cannot_post': undefined
@@ -177,6 +188,8 @@ const FIELD_TEXT: Readonly<Record<FieldName, string>> = {
 	unban_note: '解封说明',
 	collection_name: '收藏夹名称',
 	collection_description: '收藏夹简介',
+	poll_question: '投票问题',
+	poll_option: '投票选项',
 }
 
 const BUCKET_TEXT: Readonly<Record<RateBucket, string>> = {
@@ -258,6 +271,15 @@ export const ERROR_TEXT: Texts = {
 	'collections.limit': ({ max }) => `最多创建 ${max} 个收藏夹`,
 	'collections.full': ({ max }) => `一个收藏夹最多收 ${max} 个帖子`,
 	'collections.follow_own': () => '不能关注自己的收藏夹',
+	'polls.not_author': () => '只有楼主可以添加投票',
+	'polls.too_late': ({ minutes }) => `发帖 ${minutes} 分钟后不能再添加投票`,
+	'polls.exists': () => '这个帖子已经有投票了',
+	'polls.options': ({ min, max }) => `投票需要 ${min} 到 ${max} 个选项`,
+	'polls.option_duplicate': () => '投票选项不能重复',
+	'polls.deadline': ({ days }) => `截止时间要在 ${days} 天以内`,
+	'polls.closed': () => '投票已经截止',
+	'polls.choices': () => '选择的选项不对',
+	'polls.voters_hidden': () => '这个投票不公开投票人',
 	'reactions.useful_off': () => '这个版块没有开启「有用」',
 	'ban.cannot_post': () => '账号已被封禁，无法发帖或编辑内容',
 	'ban.cannot_act': () => '账号已被封禁，无法执行此操作',

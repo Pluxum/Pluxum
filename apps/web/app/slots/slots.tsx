@@ -33,6 +33,7 @@ import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-so
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
 import { HotTags } from './forum-tags/hot-tags'
 import { ProfileCollections, SaveAction } from './forum-collections/collections'
+import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -70,7 +71,8 @@ export type SlotProps = {
 	'category.header': { category: CategoryDto }
 	/** Mounted while a thread is on screen; `atEnd` is true on its last page. Draws nothing, usually. */
 	'thread.view': { thread: ThreadDto; atEnd: boolean }
-	'composer.toolbar': { insert: InsertAttachment }
+	/** `opening` while writing a thread's opening post (a new topic or note), not a reply. */
+	'composer.toolbar': { insert: InsertAttachment; opening: boolean }
 	'user.profile.tabs': { profile: UserProfileDto }
 	'shell.actions': { meta: MetaDto | null }
 	/** Once per page: an extension that turns links in posts into cards (it needs no props). */
@@ -108,6 +110,12 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 	},
 	'forum-tags': { 'home.sidebar': HotTags },
 	'forum-collections': { 'post.actions': SaveAction, 'user.profile.tabs': ProfileCollections },
+	'forum-polls': {
+		'post.footer': PollFooter,
+		'composer.toolbar': PollToolbarButton,
+		'post.actions': AddPollAction,
+		'thread.badges': PollBadge,
+	},
 	'forum-attachments': {
 		'post.footer': AttachmentsFooter,
 		'composer.toolbar': UploadButton,
@@ -276,9 +284,15 @@ export function CategoryHeaderSlots({ category }: { category: CategoryDto }) {
 }
 
 /** Buttons running extensions add to the composer's toolbar. */
-export function ComposerToolbarSlots({ insert }: { insert: InsertAttachment }) {
+export function ComposerToolbarSlots({
+	insert,
+	opening,
+}: {
+	insert: InsertAttachment
+	opening: boolean
+}) {
 	return useFilled('composer.toolbar').map(([extId, Component]) => (
-		<Component key={extId} insert={insert} />
+		<Component key={extId} insert={insert} opening={opening} />
 	))
 }
 

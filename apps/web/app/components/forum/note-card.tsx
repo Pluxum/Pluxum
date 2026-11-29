@@ -265,6 +265,7 @@ export function NoteComposer({
 						placeholder={t`分享点什么…`}
 						autoFocus
 						draftKey="note"
+						opening
 					/>
 					<div className="flex items-center justify-end gap-2">
 						<Button tone="ghost" size="sm" onPress={() => setOpen(false)}>

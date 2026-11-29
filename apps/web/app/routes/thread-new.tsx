@@ -11,6 +11,7 @@ import { Button, ButtonLink } from '../components/ui/button'
 import { FormError, PageHeader, Panel } from '../components/ui/display'
 import { NativeSelect, TextInputField } from '../components/ui/field'
 import { forumApi, orThrow, textField } from '../lib/forum-api.server'
+import { attachPoll } from '../lib/polls.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
 import { defineStage } from '../lib/stage'
@@ -46,6 +47,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 	const { category } = orThrow(await forumApi.categoryThreads(request, slug))
 	const result = await forumApi.createThread(request, { categoryId: category.id, title, body })
 	if (!result.ok) return data({ error: result.error.message }, { status: result.status })
+	// A refused poll leaves the thread standing; its author can add it from the post's menu.
+	await attachPoll(request, form, result.value.id)
 	return redirect(`/c/${category.slug}/t/${result.value.ref}`)
 }
 
@@ -106,6 +109,7 @@ export default function ThreadNew({ loaderData, actionData }: Route.ComponentPro
 						maxLength={limits?.postBodyMax}
 						rows={12}
 						draftKey="topic"
+						opening
 					/>
 					<div className="flex justify-end gap-2">
 						<ButtonLink to={`/c/${category.slug}`} tone="ghost">

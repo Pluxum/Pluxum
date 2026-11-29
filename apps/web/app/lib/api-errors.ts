@@ -137,6 +137,25 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 		return t(i18n)`一个收藏夹最多收 ${max} 个帖子`
 	},
 	'collections.follow_own': (i18n) => t(i18n)`不能关注自己的收藏夹`,
+	'polls.not_author': (i18n) => t(i18n)`只有楼主可以添加投票`,
+	'polls.too_late': (i18n, params) => {
+		const minutes = count(params, 'minutes')
+		return t(i18n)`发帖 ${minutes} 分钟后不能再添加投票`
+	},
+	'polls.exists': (i18n) => t(i18n)`这个帖子已经有投票了`,
+	'polls.options': (i18n, params) => {
+		const min = count(params, 'min')
+		const max = count(params, 'max')
+		return t(i18n)`投票需要 ${min} 到 ${max} 个选项`
+	},
+	'polls.option_duplicate': (i18n) => t(i18n)`投票选项不能重复`,
+	'polls.deadline': (i18n, params) => {
+		const days = count(params, 'days')
+		return t(i18n)`截止时间要在 ${days} 天以内`
+	},
+	'polls.closed': (i18n) => t(i18n)`投票已经截止`,
+	'polls.choices': (i18n) => t(i18n)`选择的选项不对`,
+	'polls.voters_hidden': (i18n) => t(i18n)`这个投票不公开投票人`,
 	'reactions.useful_off': (i18n) => t(i18n)`这个版块没有开启「有用」`,
 	'ban.cannot_post': (i18n) => t(i18n)`账号已被封禁，无法发帖或编辑内容`,
 	'ban.cannot_act': (i18n) => t(i18n)`账号已被封禁，无法执行此操作`,
@@ -200,6 +219,8 @@ function fieldLabel(i18n: I18n, field: string): string {
 		unban_note: '解封说明',
 		collection_name: '收藏夹名称',
 		collection_description: '收藏夹简介',
+		poll_question: '投票问题',
+		poll_option: '投票选项',
 		other: '内容',
 	})}`
 }

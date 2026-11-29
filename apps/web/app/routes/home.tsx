@@ -48,6 +48,7 @@ import type { loader as rootLoader } from '../root'
 import { siteOf } from '../lib/site'
 import { STREAM_LABEL } from '../lib/stream'
 import { HomeSidebarSlots } from '../slots/slots'
+import { attachPoll } from '../lib/polls.server'
 
 export const handle = defineStage({ layer: 'page', nav: true, wide: true })
 
@@ -91,6 +92,8 @@ export async function action({ request }: Route.ActionArgs) {
 			body: textField(form, 'body'),
 		})
 		if (!result.ok) return data({ noteError: result.error.message }, { status: result.status })
+		// A refused poll leaves the note standing; its author can add it from the post's menu.
+		await attachPoll(request, form, result.value.id)
 		return { posted: result.value.id }
 	}
 	const slug = textField(form, 'slug').trim()

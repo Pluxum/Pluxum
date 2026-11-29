@@ -96,13 +96,17 @@ msgstr "{days, plural, other {#天前}}"
 msgid "{days, plural, other {#天后}}"
 msgstr "{days, plural, other {#天后}}"
 
+#: app/slots/forum-polls/polls.tsx
+msgid "{days} 天后"
+msgstr "{days} 天后"
+
 #: app/lib/api-errors.ts
 msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} other {内容}}不存在"
 msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} other {内容}}不存在"
 
 #: app/lib/api-errors.ts
-msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} other {内容}}"
-msgstr "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} other {内容}}"
+msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} other {内容}}"
+msgstr "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} other {内容}}"
 
 #: app/routes/collection.tsx
 #: app/slots/forum-collections/collections.tsx
@@ -257,6 +261,10 @@ msgstr "{unreadCount} 条未读"
 msgid "{userName} 的主页"
 msgstr "{userName} 的主页"
 
+#: app/slots/forum-polls/polls.tsx
+msgid "{voters} 人参与"
+msgstr "{voters} 人参与"
+
 #: app/lib/format.ts
 msgid "{weeks, plural, other {#周前}}"
 msgstr "{weeks, plural, other {#周前}}"
@@ -349,6 +357,14 @@ msgstr "下载原图"
 #: app/lib/api-errors.ts
 msgid "不允许跨站请求"
 msgstr "不允许跨站请求"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "不加投票"
+msgstr "不加投票"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "不截止"
+msgstr "不截止"
 
 #: app/slots/forum-messages/messages.tsx
 msgid "不接收"
@@ -610,6 +626,10 @@ msgstr "全部通知 · {total}"
 msgid "公开（别人能看到和关注）"
 msgstr "公开（别人能看到和关注）"
 
+#: app/slots/forum-polls/polls.tsx
+msgid "公开投票人"
+msgstr "公开投票人"
+
 #: app/routes/moderation.tsx
 msgid "共 {queueTotal} 条"
 msgstr "共 {queueTotal} 条"
@@ -785,6 +805,10 @@ msgstr "删除这个主题？"
 msgid "删除这条回复？"
 msgstr "删除这条回复？"
 
+#: app/slots/forum-polls/polls.tsx
+msgid "删除选项 {number}"
+msgstr "删除选项 {number}"
+
 #: app/components/palette/command-palette.tsx
 msgid "前往"
 msgstr "前往"
@@ -810,10 +834,12 @@ msgstr "加入于"
 #: app/components/palette/command-palette.tsx
 #: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-notifications/bell.tsx
+#: app/slots/forum-polls/polls.tsx
 msgid "加载中…"
 msgstr "加载中…"
 
 #: app/slots/forum-collections/collections.tsx
+#: app/slots/forum-polls/polls.tsx
 msgid "加载失败"
 msgstr "加载失败"
 
@@ -911,6 +937,10 @@ msgstr "发布的内容"
 msgid "发帖"
 msgstr "发帖"
 
+#: app/lib/api-errors.ts
+msgid "发帖 {minutes} 分钟后不能再添加投票"
+msgstr "发帖 {minutes} 分钟后不能再添加投票"
+
 #: app/root.tsx
 msgid "发生了意外错误。"
 msgstr "发生了意外错误。"
@@ -953,6 +983,7 @@ msgstr "发送重设链接"
 #: app/routes/user.tsx
 #: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-moderation/report-button.tsx
+#: app/slots/forum-polls/polls.tsx
 #: app/slots/forum-quotes/quotes.tsx
 msgid "取消"
 msgstr "取消"
@@ -982,8 +1013,16 @@ msgid "取消采纳"
 msgstr "取消采纳"
 
 #: app/lib/api-errors.ts
+msgid "只有楼主可以添加投票"
+msgstr "只有楼主可以添加投票"
+
+#: app/lib/api-errors.ts
 msgid "只有楼主或版主可以采纳答案"
 msgstr "只有楼主或版主可以采纳答案"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "可以多选"
+msgstr "可以多选"
 
 #: app/routes/collection.tsx
 #: app/routes/home.tsx
@@ -1127,6 +1166,10 @@ msgstr "复制短链"
 msgid "复制链接"
 msgstr "复制链接"
 
+#: app/slots/forum-polls/polls.tsx
+msgid "多选"
+msgstr "多选"
+
 #: app/slots/forum-attachments/avatar.tsx
 msgid "头像"
 msgstr "头像"
@@ -1138,6 +1181,10 @@ msgstr "头像仅支持 PNG、JPEG、WebP 或 GIF 图片"
 #: app/lib/api-errors.ts
 msgid "头像图片不能超过 {limit}"
 msgstr "头像图片不能超过 {limit}"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "好"
+msgstr "好"
 
 #: app/routes/reset-password.tsx
 msgid "如果这个邮箱注册过，重设链接已经发出。"
@@ -1272,6 +1319,10 @@ msgstr "已复制链接"
 msgid "已封禁"
 msgstr "已封禁"
 
+#: app/slots/forum-polls/polls.tsx
+msgid "已截止"
+msgstr "已截止"
+
 #: app/routes/login.tsx
 msgid "已有账号？登录"
 msgstr "已有账号？登录"
@@ -1366,6 +1417,22 @@ msgstr "我"
 msgid "我关注的人"
 msgstr "我关注的人"
 
+#: app/slots/forum-polls/polls.tsx
+msgid "我的选择"
+msgstr "我的选择"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "截止"
+msgstr "截止"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "截止于"
+msgstr "截止于"
+
+#: app/lib/api-errors.ts
+msgid "截止时间要在 {days} 天以内"
+msgstr "截止时间要在 {days} 天以内"
+
 #: app/slots/forum-messages/messages.tsx
 msgid "所有人"
 msgstr "所有人"
@@ -1377,6 +1444,36 @@ msgstr "所有回复会一并删除。"
 #: app/components/palette/command-palette.tsx
 msgid "执行"
 msgstr "执行"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "投票"
+msgstr "投票"
+
+#: app/slots/forum-polls/polls.tsx
+msgctxt "verb"
+msgid "投票"
+msgstr "投票"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "投票 · {count} 项"
+msgstr "投票 · {count} 项"
+
+#: app/lib/api-errors.ts
+msgid "投票已经截止"
+msgstr "投票已经截止"
+
+#: app/lib/api-errors.ts
+#: app/slots/forum-polls/polls.tsx
+msgid "投票选项不能重复"
+msgstr "投票选项不能重复"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "投票问题（可不填）"
+msgstr "投票问题（可不填）"
+
+#: app/lib/api-errors.ts
+msgid "投票需要 {min} 到 {max} 个选项"
+msgstr "投票需要 {min} 到 {max} 个选项"
 
 #: app/lib/hotkeys.ts
 msgid "折叠版块栏"
@@ -1470,6 +1567,10 @@ msgstr "搜索服务未启用"
 msgid "搜索结果"
 msgstr "搜索结果"
 
+#: app/slots/forum-polls/polls.tsx
+msgid "撤回"
+msgstr "撤回"
+
 #: app/components/composer/rich-editor.tsx
 msgid "撤销"
 msgstr "撤销"
@@ -1523,6 +1624,10 @@ msgstr "收起主题列表（[）"
 #: app/routes/forum-stage.tsx
 msgid "收起侧栏（\\）"
 msgstr "收起侧栏（\\）"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "改票"
+msgstr "改票"
 
 #: app/lib/api-errors.ts
 msgid "文件内容无法解析"
@@ -1828,6 +1933,7 @@ msgid "消息内容"
 msgstr "消息内容"
 
 #: app/routes/conversation.tsx
+#: app/slots/forum-polls/polls.tsx
 msgid "添加"
 msgstr "添加"
 
@@ -1839,6 +1945,14 @@ msgstr "添加到主屏幕后可开启"
 #: app/routes/conversation.tsx
 msgid "添加成员"
 msgstr "添加成员"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "添加投票"
+msgstr "添加投票"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "添加选项"
+msgstr "添加选项"
 
 #: app/lib/roles.ts
 msgid "游客"
@@ -1956,6 +2070,10 @@ msgstr "登录后发布"
 #: app/components/shell/mobile-stage-bar.tsx
 msgid "登录后回复"
 msgstr "登录后回复"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "登录后投票"
+msgstr "登录后投票"
 
 #: app/lib/api-errors.ts
 #: app/routes/login.tsx
@@ -2076,6 +2194,10 @@ msgstr "第 {number} 版"
 #: app/components/forum/post.tsx
 msgid "第 {replyNumber} 楼的操作"
 msgstr "第 {replyNumber} 楼的操作"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "等 {rest} 人"
+msgstr "等 {rest} 人"
 
 #: app/routes/collection.tsx
 #: app/routes/home.tsx
@@ -2377,6 +2499,14 @@ msgid "这一页没有内容"
 msgstr "这一页没有内容"
 
 #: app/lib/api-errors.ts
+msgid "这个帖子已经有投票了"
+msgstr "这个帖子已经有投票了"
+
+#: app/lib/api-errors.ts
+msgid "这个投票不公开投票人"
+msgstr "这个投票不公开投票人"
+
+#: app/lib/api-errors.ts
 msgid "这个版块没有开启「有用」"
 msgstr "这个版块没有开启「有用」"
 
@@ -2436,6 +2566,14 @@ msgstr "选择一个会话"
 #: app/routes/home.tsx
 msgid "选择版块"
 msgstr "选择版块"
+
+#: app/lib/api-errors.ts
+msgid "选择的选项不对"
+msgstr "选择的选项不对"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "选项 {number}"
+msgstr "选项 {number}"
 
 #: app/lib/hotkeys.ts
 msgid "通用"

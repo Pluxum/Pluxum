@@ -155,6 +155,7 @@ export function Composer({
 	insertRef,
 	fill = false,
 	draftKey,
+	opening = false,
 }: {
 	name?: string
 	label: string
@@ -176,6 +177,8 @@ export function Composer({
 	fill?: boolean
 	/** Keeps the text as a draft under this key (Pluxum Drafts), restored when the box opens again. */
 	draftKey?: string
+	/** The box writes a thread's opening post (a new topic or note), which extensions may add to. */
+	opening?: boolean
 }) {
 	const { t } = useLingui()
 	const format = useRouteLoaderData<typeof rootLoader>('root')?.meta?.content.format ?? 'plain'
@@ -338,7 +341,7 @@ export function Composer({
 		}
 	})
 
-	const tools = <ComposerToolbarSlots insert={insert} />
+	const tools = <ComposerToolbarSlots insert={insert} opening={opening} />
 
 	const showCount = maxLength !== undefined && value.length > maxLength * 0.8
 	const hint =

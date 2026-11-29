@@ -36,6 +36,7 @@
 		"@pluxum/moderation": "workspace:*",
 		"@pluxum/notifications": "workspace:*",
 		"@pluxum/og": "workspace:*",
+		"@pluxum/polls": "workspace:*",
 		"@pluxum/posts": "workspace:*",
 		"@pluxum/push": "workspace:*",
 		"@pluxum/quotes": "workspace:*",
