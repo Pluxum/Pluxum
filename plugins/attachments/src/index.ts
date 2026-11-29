@@ -2,15 +2,19 @@ import { createHash, randomUUID } from 'node:crypto'
 import { failure, isEntityId, type Principal } from '@pluxum/domain'
 import { ForumApiPlugin, type ExtFileObject } from '@pluxum/api'
 import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
+import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { S3 } from '@pluxel/plugin-storage'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import type { Workbench } from '@pluxel/workbench'
+import { and, asc, count, eq, inArray } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
 import { attachments, AttachmentsDatabase, postAttachments, userAvatars } from './database'
+import { AttachmentsWorkbench, type AttachmentsStatus } from './workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 export { ForumStorageConfig, ForumStoragePlugin, type ForumStorageBucketConfig } from './storage'
 
@@ -375,6 +379,29 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 				handle: ({ principal, input }) => this.uploadAttachment(principal, input),
 			}),
 		)
+		this.ctx.service(WorkbenchRef)?.publish(AttachmentsWorkbench, {
+			attachments: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+		})
+	}
+
+	private async workbenchStatus(): Promise<AttachmentsStatus> {
+		const [[attachmentRow], [avatarRow]] = await this.database.read((db) =>
+			Promise.all([
+				db
+					.select({ value: count() })
+					.from(attachments)
+					.where(eq(attachments.purpose, 'attachment')),
+				db.select({ value: count() }).from(userAvatars),
+			]),
+		)
+		return {
+			bucketId: this.config.bucketId,
+			attachmentMaxMiB: this.config.attachmentMaxMiB,
+			avatarMaxMiB: this.config.avatarMaxMiB,
+			documentTypes: this.config.documentTypes.map((type) => DOCUMENT_LABELS[type] ?? type),
+			attachments: attachmentRow?.value ?? 0,
+			avatars: avatarRow?.value ?? 0,
+		}
 	}
 
 	/** Current upload limits, in bytes. */

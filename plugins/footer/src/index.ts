@@ -8,9 +8,13 @@ import {
 	ForumCorePlugin,
 	isFooterHref,
 } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
+import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
+import type { Workbench } from '@pluxel/workbench'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
+import { FooterWorkbench, type FooterStatus } from './workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 /** The contributor's ID in Pluxum Core's footer registry. */
 export const FOOTER_CONTRIBUTOR_ID = 'forum-footer'
@@ -130,6 +134,13 @@ type DeepReadonly<T> = T extends readonly (infer U)[]
 @Plugin({ displayName: 'Pluxum Footer' })
 export class ForumFooterPlugin extends BasePlugin {
 	private readonly config = this.configs.use(ForumFooterConfig)
+	private current: DeepReadonly<ForumFooterConfig> = {
+		siteLinks: false,
+		groups: [],
+		icons: [],
+		notes: [],
+	}
+	private readonly changes = new EventTarget()
 	private withdraw: (() => void) | undefined
 
 	constructor(private readonly core: ForumCorePlugin) {
@@ -146,35 +157,64 @@ export class ForumFooterPlugin extends BasePlugin {
 			this.withdraw?.()
 			this.withdraw = undefined
 		})
+		this.ctx.service(WorkbenchRef)?.publish(FooterWorkbench, {
+			footer: () => this.workbenchContent(),
+		})
+	}
+
+	private workbenchContent() {
+		return {
+			load: () => ({ status: this.status() }),
+			subscribe: (changed: () => void): Disposable => {
+				this.changes.addEventListener('change', changed)
+				return { [Symbol.dispose]: () => this.changes.removeEventListener('change', changed) }
+			},
+		}
+	}
+
+	private status(): FooterStatus {
+		const { siteLinks, groups, icons, notes } = this.current
+		return {
+			siteLinks,
+			groups: groups.length,
+			links: groups.reduce((sum, group) => sum + group.links.length, 0),
+			icons: icons.length,
+			notes: notes.length,
+			groupTitles: groups.map((group) => group.title),
+		}
 	}
 
 	/** (Re-)registers what the config holds now. An empty config registers nothing. */
-	private publish({ siteLinks, groups, icons, notes }: DeepReadonly<ForumFooterConfig>): void {
+	private publish(next: DeepReadonly<ForumFooterConfig>): void {
+		this.current = next
+		const { siteLinks, groups, icons, notes } = next
 		this.withdraw?.()
 		this.withdraw = undefined
-		if (!siteLinks && groups.length + icons.length + notes.length === 0) return
-		// One registry entry per column: a contribution has a single `group` title.
-		const disposers = [
-			...groups.map((group, index) =>
-				this.core.registerFooterLinks({
-					id: `${FOOTER_CONTRIBUTOR_ID}-${index}`,
-					group: group.title,
-					links: group.links,
-				}),
-			),
-			...(siteLinks || icons.length + notes.length > 0
-				? [
-						this.core.registerFooterLinks({
-							id: `${FOOTER_CONTRIBUTOR_ID}-extras`,
-							icons,
-							notes,
-							siteLinks,
-						}),
-					]
-				: []),
-		]
-		this.withdraw = () => {
-			for (const dispose of disposers) dispose()
+		if (siteLinks || groups.length + icons.length + notes.length > 0) {
+			// One registry entry per column: a contribution has a single `group` title.
+			const disposers = [
+				...groups.map((group, index) =>
+					this.core.registerFooterLinks({
+						id: `${FOOTER_CONTRIBUTOR_ID}-${index}`,
+						group: group.title,
+						links: group.links,
+					}),
+				),
+				...(siteLinks || icons.length + notes.length > 0
+					? [
+							this.core.registerFooterLinks({
+								id: `${FOOTER_CONTRIBUTOR_ID}-extras`,
+								icons,
+								notes,
+								siteLinks,
+							}),
+						]
+					: []),
+			]
+			this.withdraw = () => {
+				for (const dispose of disposers) dispose()
+			}
 		}
+		this.changes.dispatchEvent(new Event('change'))
 	}
 }

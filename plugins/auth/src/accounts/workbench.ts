@@ -39,6 +39,13 @@ export const AccountsWorkbench = workbench.define(import.meta.url, {
 			status: workbench.data(AccountsStatus),
 			resetLink: workbench.action({ label: '生成重设链接', input: ResetLinkInput }),
 		},
-		placement: { kind: 'tab', label: '账号', icon: 'users', order: 10 },
+		placement: {
+			kind: 'route',
+			path: '/forum/accounts',
+			title: '邮箱账号',
+			icon: 'users',
+			navigation: { label: '邮箱账号', group: { id: 'forum', label: '论坛' } },
+			order: 40,
+		},
 	}),
 })

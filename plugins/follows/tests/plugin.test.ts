@@ -8,6 +8,7 @@ import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
 import { FOLLOW_GRAPH_ID, FOLLOWS_EXT_ID, followNoticeId, ForumFollowsPlugin } from '../src'
+import { FollowsWorkbench } from '../src/workbench'
 
 /** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
 @Plugin(ForumAuth)
@@ -315,5 +316,38 @@ describe('ForumFollowsPlugin', () => {
 			'user.header',
 			'user.profile.tabs',
 		])
+	})
+
+	it('publishes follow counts in Workbench', async () => {
+		await using host = await createTestHost({
+			workbench: true,
+			services: [elysia(), pglite({ dataDir: 'memory://' })],
+		})
+		const { alice, bob, general } = await setUp(host)
+		await client(host, alice.id).post(`${EXT}/follow`, { kind: 'user', id: bob.id, on: true })
+		await client(host, alice.id).post(`${EXT}/follow`, {
+			kind: 'category',
+			id: general.id,
+			on: true,
+		})
+		await client(host, bob.id).post(`${EXT}/preference`, { notify: false })
+
+		using opened = await host.workbench.open({
+			target: ForumFollowsPlugin.nodeAddress(),
+			entry: FollowsWorkbench.follows,
+			location: '/forum/follows',
+			principal: { provider: 'local', subject: 'local' },
+		})
+		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })
+		expect(await opened.root.loadDto()).toMatchObject({
+			ok: true,
+			data: {
+				status: {
+					userFollows: 1,
+					categoryFollows: 1,
+					mutedUsers: 1,
+				},
+			},
+		})
 	})
 })

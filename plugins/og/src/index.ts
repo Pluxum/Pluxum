@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto'
 import { failure, GUEST } from '@pluxum/domain'
 import { ForumApiPlugin, type ExtFileObject } from '@pluxum/api'
 import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
+import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { FontsPlugin } from '@pluxel/plugin-fonts'
 import { TakumiPlugin, type Font } from '@pluxel/plugin-takumi'
+import type { Workbench } from '@pluxel/workbench'
 import {
 	CARD_HEIGHT,
 	CARD_WIDTH,
@@ -15,6 +16,9 @@ import {
 	threadCardNode,
 	type ThreadCard,
 } from './card'
+import { OgWorkbench, type OgStatus } from './workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 export * from './card'
 
@@ -72,6 +76,41 @@ export class ForumOgPlugin extends BasePlugin {
 			}),
 		)
 		this.ctx.effects.defer(this.core.registerUiSlots({ id: OG_EXT_ID, slots: ['thread.social'] }))
+		this.ctx.service(WorkbenchRef)?.publish(OgWorkbench, {
+			og: () => this.workbenchContent(),
+		})
+	}
+
+	private workbenchContent() {
+		return {
+			load: () => ({ status: this.status() }),
+			actions: {
+				clearCache: () => {
+					const cleared = this.cards.size
+					this.cards.clear()
+					this.mark = undefined
+					this.fonts = undefined
+					this.warnedNoFonts = false
+					return {
+						ok: true as const,
+						message: cleared === 0 ? '缓存本来就是空的' : `已清空 ${cleared} 张缓存卡片`,
+					}
+				},
+			},
+		}
+	}
+
+	private status(): OgStatus {
+		const snapshot = this.fontsProvider.portableFonts
+		const fontFamilies = [
+			...new Set(snapshot.fonts.map((font) => font.family ?? font.resolvedFamilies[0] ?? font.id)),
+		]
+		return {
+			fonts: snapshot.fonts.length,
+			fontFamilies,
+			cachedCards: this.cards.size,
+			brandLogo: this.core.site().brand.logo !== null ? 'custom' : 'default',
+		}
 	}
 
 	/**

@@ -1,4 +1,4 @@
-import { Plugin, type Context } from '@pluxel/core'
+import { defineServiceRef, Plugin, type Context } from '@pluxel/core'
 import {
 	Redis,
 	RedisConnectionError,
@@ -8,9 +8,13 @@ import {
 	type RedisClient,
 	type RedisConnection,
 } from '@pluxel/plugin-redis'
+import type { Workbench } from '@pluxel/workbench'
 import { createClient, type RedisClientType } from 'redis'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
+import { RedisWorkbench, type RedisConnectionStatus, type RedisStatus } from './workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 const ConnectionId = v.pipe(v.string(), v.regex(/^[a-z][a-z0-9-]{0,63}$/))
 
@@ -171,6 +175,62 @@ export class ForumRedisPlugin extends Redis {
 			tag: 'ForumRedisCatalog',
 			phase: 'shutdown',
 		})
+		this.ctx.service(WorkbenchRef)?.publish(RedisWorkbench, {
+			redis: () => this.workbenchContent(),
+		})
+	}
+
+	private workbenchContent() {
+		return {
+			load: () => ({ status: this.workbenchStatus() }),
+			actions: {
+				ping: () => this.pingConnections(),
+			},
+		}
+	}
+
+	private workbenchStatus(): RedisStatus {
+		const connections: RedisConnectionStatus[] = this.ids.map((id) => {
+			const state = this.states.get(id)
+			if (!state) return { id, database: 0, state: 'closed' }
+			return {
+				id,
+				database: state.config.database,
+				state: state.client.isReady ? 'ready' : state.client.isOpen ? 'reconnecting' : 'closed',
+			}
+		})
+		return { count: connections.length, connections }
+	}
+
+	private async pingConnections(): Promise<
+		Readonly<{ ok: true; message: string }> | Readonly<{ ok: false; message: string }>
+	> {
+		if (this.ids.length === 0) {
+			return { ok: false, message: '当前没有活动的 Redis 连接' }
+		}
+		const results = await Promise.all(
+			this.ids.map(async (id) => {
+				const state = this.states.get(id)
+				if (!state) return { id, ok: false as const, detail: '连接未打开' }
+				const started = performance.now()
+				try {
+					const reply = await state.client.ping()
+					const elapsed = Math.max(0, Math.round(performance.now() - started))
+					return { id, ok: true as const, detail: `${reply} (${elapsed} ms)` }
+				} catch (error) {
+					return {
+						id,
+						ok: false as const,
+						detail: error instanceof Error ? error.message : String(error),
+					}
+				}
+			}),
+		)
+		const allOk = results.every((result) => result.ok)
+		const message = results
+			.map((result) => `${result.id}: ${result.ok ? result.detail : `失败（${result.detail}）`}`)
+			.join('；')
+		return allOk ? { ok: true, message } : { ok: false, message }
 	}
 
 	private async startConnection(config: RedisConnectionConfig, signal: AbortSignal): Promise<void> {

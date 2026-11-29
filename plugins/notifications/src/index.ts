@@ -19,14 +19,18 @@ import {
 	type ForumResult,
 	type PostAfterWriteEvent,
 } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
+import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
+import type { Workbench } from '@pluxel/workbench'
 import { and, count, desc, eq, isNull } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
 import { notifications, NotificationsDatabase } from './database'
+import { NotificationsWorkbench, type NotificationsStatus } from './workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 /** The extension's ID: UI slot contributor ID and `/api/forum/ext/:extId` segment. */
 export const NOTIFICATIONS_EXT_ID = 'forum-notifications'
@@ -260,6 +264,23 @@ export class ForumNotificationsPlugin extends BasePlugin {
 				handle: ({ principal }) => this.markAllRead(principal),
 			}),
 		)
+		this.ctx.service(WorkbenchRef)?.publish(NotificationsWorkbench, {
+			notifications: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+		})
+	}
+
+	private async workbenchStatus(): Promise<NotificationsStatus> {
+		const [[totalRow], [unreadRow]] = await this.database.read((db) =>
+			Promise.all([
+				db.select({ value: count() }).from(notifications),
+				db.select({ value: count() }).from(notifications).where(isNull(notifications.readAt)),
+			]),
+		)
+		return {
+			excerptChars: this.config.excerptChars,
+			total: totalRow?.value ?? 0,
+			unread: unreadRow?.value ?? 0,
+		}
 	}
 
 	/**

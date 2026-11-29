@@ -261,6 +261,7 @@ describe('forum mail plugin', () => {
 		using opened = await host.workbench.open({
 			target: ForumMailPlugin.nodeAddress(),
 			entry: MailWorkbench.mail,
+			location: '/forum/mail',
 			principal: { provider: 'local', subject: 'local' },
 		})
 		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })

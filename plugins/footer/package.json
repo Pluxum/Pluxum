@@ -42,6 +42,7 @@
 		"@pluxel/host": "catalog:pluxel",
 		"@pluxel/services": "catalog:pluxel",
 		"@pluxel/test": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
 		"typescript": "catalog:tooling",
 		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"
@@ -49,6 +50,7 @@
 	"peerDependencies": {
 		"@pluxel/core": "catalog:pluxel",
 		"@pluxel/host": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
 		"@pluxum/core": "workspace:^"
 	},
 	"peerDependenciesMeta": {

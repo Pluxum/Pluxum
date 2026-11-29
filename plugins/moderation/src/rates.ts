@@ -1,9 +1,13 @@
 import { failure, type Principal } from '@pluxum/domain'
 import { ForumCorePlugin, type PostAdmitEvent, type PostAdmitRejection } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
+import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Rates, type RateLimiter } from '@pluxel/plugin-rates'
+import type { Workbench } from '@pluxel/workbench'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
+import { RatesWorkbench, type RatesStatus } from './rates-workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 export const RATES_POST_HOOK_ID = 'forum-rates.writes'
 
@@ -71,6 +75,10 @@ function isStaff(principal: Principal): boolean {
 	return principal.roles.includes('moderator') || principal.roles.includes('admin')
 }
 
+function formatLimit({ limit, minutes }: Readonly<{ limit: number; minutes: number }>): string {
+	return limit === 0 ? '不限制' : `${limit} 次 / ${minutes} 分钟`
+}
+
 /**
  * Limits how often an account writes: threads, replies and edits each have their own sliding
  * window, set in Workbench. It plugs into Pluxum Core's `postHooks` admission stage, so a refused
@@ -80,6 +88,13 @@ function isStaff(principal: Principal): boolean {
 @Plugin({ displayName: 'Pluxum Rates' })
 export class ForumRatesPlugin extends BasePlugin {
 	private readonly config = this.configs.use(ForumRatesConfig)
+	private current: Readonly<ForumRatesConfig> = {
+		threads: { limit: 5, minutes: 10 },
+		replies: { limit: 20, minutes: 10 },
+		edits: { limit: 30, minutes: 10 },
+		exemptStaff: true,
+	}
+	private readonly changes = new EventTarget()
 	private limiters = new Map<Bucket, RateLimiter>()
 
 	constructor(
@@ -100,6 +115,28 @@ export class ForumRatesPlugin extends BasePlugin {
 				admit: (event) => this.admit(event),
 			}),
 		)
+		this.ctx.service(WorkbenchRef)?.publish(RatesWorkbench, {
+			rates: () => this.workbenchContent(),
+		})
+	}
+
+	private workbenchContent() {
+		return {
+			load: () => ({ status: this.workbenchStatus() }),
+			subscribe: (changed: () => void): Disposable => {
+				this.changes.addEventListener('change', changed)
+				return { [Symbol.dispose]: () => this.changes.removeEventListener('change', changed) }
+			},
+		}
+	}
+
+	private workbenchStatus(): RatesStatus {
+		return {
+			threads: formatLimit(this.current.threads),
+			replies: formatLimit(this.current.replies),
+			edits: formatLimit(this.current.edits),
+			exemptStaff: this.current.exemptStaff,
+		}
 	}
 
 	/**
@@ -107,6 +144,7 @@ export class ForumRatesPlugin extends BasePlugin {
 	 * starts a fresh count instead of conflicting with the one already open.
 	 */
 	private open(config: Readonly<ForumRatesConfig>): Map<Bucket, RateLimiter> {
+		this.current = config
 		const limiters = new Map<Bucket, RateLimiter>()
 		for (const bucket of ['threads', 'replies', 'edits'] as const) {
 			const { limit, minutes } = config[bucket]
@@ -120,6 +158,7 @@ export class ForumRatesPlugin extends BasePlugin {
 				}),
 			)
 		}
+		this.changes.dispatchEvent(new Event('change'))
 		return limiters
 	}
 

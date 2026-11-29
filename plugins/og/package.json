@@ -31,7 +31,9 @@
 		"typecheck": "vp run check-types"
 	},
 	"dependencies": {
-		"@pluxum/domain": "workspace:*"
+		"@pluxum/domain": "workspace:*",
+		"valibot": "catalog:validation",
+		"valibot-form": "catalog:validation"
 	},
 	"devDependencies": {
 		"@pluxel/cli": "catalog:pluxel",
@@ -41,6 +43,7 @@
 		"@pluxel/plugin-takumi": "catalog:pluxel",
 		"@pluxel/services": "catalog:pluxel",
 		"@pluxel/test": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
 		"@pluxum/api": "workspace:*",
 		"@pluxum/auth": "workspace:*",
 		"@pluxum/core": "workspace:*",
@@ -53,6 +56,7 @@
 		"@pluxel/host": "catalog:pluxel",
 		"@pluxel/plugin-fonts": "catalog:pluxel",
 		"@pluxel/plugin-takumi": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
 		"@pluxum/api": "workspace:^",
 		"@pluxum/core": "workspace:^"
 	},

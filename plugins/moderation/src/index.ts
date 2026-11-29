@@ -22,14 +22,18 @@ import {
 	type PostBeforeWriteEvent,
 	type PostHookRejection,
 } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
+import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import { and, count, desc, eq, isNull } from 'drizzle-orm'
+import type { Workbench } from '@pluxel/workbench'
+import { and, count, desc, eq, gt, isNull, or } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
 import { bans, ModerationDatabase, moderationLogs, reports } from './database'
+import { ModerationWorkbench, type ModerationStatus } from './workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 /** The extension's ID: key in `user.ext`, UI slot contributor ID and `/api/forum/ext/:extId` segment. */
 export const MODERATION_EXT_ID = 'forum-moderation'
@@ -404,6 +408,29 @@ export class ForumModerationPlugin extends BasePlugin {
 					}),
 			}),
 		)
+		this.ctx.service(WorkbenchRef)?.publish(ModerationWorkbench, {
+			moderation: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+		})
+	}
+
+	private async workbenchStatus(): Promise<ModerationStatus> {
+		const now = new Date()
+		const [[openRow], [banRow], [logRow]] = await this.database.read((db) =>
+			Promise.all([
+				db.select({ value: count() }).from(reports).where(eq(reports.status, 'open')),
+				db
+					.select({ value: count() })
+					.from(bans)
+					.where(and(isNull(bans.revokedAt), or(isNull(bans.expiresAt), gt(bans.expiresAt, now)))),
+				db.select({ value: count() }).from(moderationLogs),
+			]),
+		)
+		return {
+			openReports: openRow?.value ?? 0,
+			activeBans: banRow?.value ?? 0,
+			blockedWords: this.config.blockedWords.length,
+			logs: logRow?.value ?? 0,
+		}
 	}
 
 	private async preloadActiveBans(): Promise<void> {

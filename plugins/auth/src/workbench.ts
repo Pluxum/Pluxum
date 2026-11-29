@@ -60,6 +60,13 @@ export const AuthWorkbench = workbench.define(import.meta.url, {
 				confirm: '删除后论坛只用 PKCE 向 Zitadel 认证；如果应用是机密客户端，登录会失败。继续吗？',
 			}),
 		},
-		placement: { kind: 'tab', label: '登录', icon: 'shield-lock', order: 10 },
+		placement: {
+			kind: 'route',
+			path: '/forum/auth',
+			title: '外部登录',
+			icon: 'shield-lock',
+			navigation: { label: '外部登录', group: { id: 'forum', label: '论坛' } },
+			order: 50,
+		},
 	}),
 })

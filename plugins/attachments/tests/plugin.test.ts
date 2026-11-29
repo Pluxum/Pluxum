@@ -17,6 +17,8 @@ import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { StorageWorkbench } from '../src/storage-workbench'
+import { AttachmentsWorkbench } from '../src/workbench'
 
 // 1x1 transparent PNG
 const TINY_PNG = Buffer.from(
@@ -403,6 +405,75 @@ describe('ForumAttachmentsPlugin', () => {
 		expect(restored.posts.items[0].ext[ATTACHMENTS_EXT_ID]).toEqual({ items: [uploaded] })
 		expect(restored.posts.items[0].author.ext?.[ATTACHMENTS_EXT_ID]).toEqual({
 			avatarUrl: avatar.avatarUrl,
+		})
+	})
+
+	it('publishes attachment and storage statuses in Workbench', async () => {
+		await using host = await createTestHost({
+			workbench: true,
+			services: [elysia(), pglite({ dataDir: 'memory://' })],
+		})
+		const { alice } = await setUp(host)
+		const asAlice = client(host, alice.id)
+
+		expect(
+			(
+				await asAlice.post(`/ext/${ATTACHMENTS_EXT_ID}/upload-avatar`, {
+					dataBase64: TINY_PNG.toString('base64'),
+				})
+			).status,
+		).toBe(200)
+		expect(
+			(
+				await asAlice.post(`/ext/${ATTACHMENTS_EXT_ID}/upload`, {
+					filename: 'note.txt',
+					contentType: 'text/plain',
+					dataBase64: Buffer.from('hello').toString('base64'),
+				})
+			).status,
+		).toBe(200)
+
+		using openedAttachments = await host.workbench.open({
+			target: ForumAttachmentsPlugin.nodeAddress(),
+			entry: AttachmentsWorkbench.attachments,
+			location: '/forum/attachments',
+			principal: { provider: 'local', subject: 'local' },
+		})
+		expect(await openedAttachments.root.subscribeDto(() => {})).toMatchObject({ ok: true })
+		expect(await openedAttachments.root.loadDto()).toMatchObject({
+			ok: true,
+			data: {
+				status: {
+					bucketId: 'default',
+					attachments: 1,
+					avatars: 1,
+				},
+			},
+		})
+
+		using openedStorage = await host.workbench.open({
+			target: ForumStoragePlugin.nodeAddress(),
+			entry: StorageWorkbench.storage,
+			location: '/forum/storage',
+			principal: { provider: 'local', subject: 'local' },
+		})
+		expect(await openedStorage.root.subscribeDto(() => {})).toMatchObject({ ok: true })
+		expect(await openedStorage.root.loadDto()).toMatchObject({
+			ok: true,
+			data: {
+				status: {
+					count: 1,
+					buckets: [
+						{
+							id: 'default',
+							backend: 'local',
+							target: `${s3Root}/forum-test`,
+							status: 'ready',
+							error: null,
+						},
+					],
+				},
+			},
 		})
 	})
 

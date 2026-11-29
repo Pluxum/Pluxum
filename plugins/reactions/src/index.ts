@@ -2,14 +2,18 @@ import { failure } from '@pluxum/domain'
 import type { Principal } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
+import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
+import type { Workbench } from '@pluxel/workbench'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
 import { reactions, ReactionsDatabase } from './database'
+import { ReactionsWorkbench, type ReactionsStatus } from './workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 /** The extension's ID: the key of its data in a post's `ext` and its segment of the ext ingress. */
 export const REACTIONS_EXT_ID = 'forum-reactions'
@@ -187,6 +191,25 @@ export class ForumReactionsPlugin extends BasePlugin {
 					this.react(principal, input.postId, input.on, input.kind ?? 'like'),
 			}),
 		)
+		this.ctx.service(WorkbenchRef)?.publish(ReactionsWorkbench, {
+			reactions: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+		})
+	}
+
+	private async workbenchStatus(): Promise<ReactionsStatus> {
+		const [[likesRow], [usefulsRow]] = await this.database.read((db) =>
+			Promise.all([
+				db.select({ value: count() }).from(reactions).where(eq(reactions.kind, 'like')),
+				db.select({ value: count() }).from(reactions).where(eq(reactions.kind, 'useful')),
+			]),
+		)
+		return {
+			likeWeight: this.config.likeWeight,
+			usefulWeight: this.config.usefulWeight,
+			usefulCategories: [...this.config.usefulCategories],
+			likes: likesRow?.value ?? 0,
+			usefuls: usefulsRow?.value ?? 0,
+		}
 	}
 
 	/** Whether 「有用」 is on in a category, by its slug. */

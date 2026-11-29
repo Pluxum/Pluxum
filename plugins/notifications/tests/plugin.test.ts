@@ -13,6 +13,7 @@ import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
+import { NotificationsWorkbench } from '../src/workbench'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
@@ -416,5 +417,45 @@ describe('ForumNotificationsPlugin', () => {
 		expect(restartedCore.uiSlots()).toEqual([
 			{ slot: 'shell.actions', extId: NOTIFICATIONS_EXT_ID },
 		])
+	})
+
+	it('publishes inbox totals in Workbench', async () => {
+		await using host = await createTestHost({
+			workbench: true,
+			services: [elysia(), pglite({ dataDir: 'memory://' })],
+		})
+		const { core, alice, bob, thread } = await setUp(host)
+		;(
+			await core.createPost(await core.principalOf(bob.id), {
+				threadId: thread.id,
+				body: 'Reply to check unread count',
+			})
+		).unwrap()
+		await core.deliverNotification({
+			id: '00000000-0000-4000-8000-000000000301',
+			recipientId: alice.id,
+			kind: 'system.info',
+			title: 'Second notice',
+			createdAt: new Date().toISOString(),
+		})
+		await client(host, alice.id).post(MARK_READ, { id: '00000000-0000-4000-8000-000000000301' })
+
+		using opened = await host.workbench.open({
+			target: ForumNotificationsPlugin.nodeAddress(),
+			entry: NotificationsWorkbench.notifications,
+			location: '/forum/notifications',
+			principal: { provider: 'local', subject: 'local' },
+		})
+		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })
+		expect(await opened.root.loadDto()).toMatchObject({
+			ok: true,
+			data: {
+				status: {
+					excerptChars: 160,
+					total: 2,
+					unread: 1,
+				},
+			},
+		})
 	})
 })

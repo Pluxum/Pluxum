@@ -2,12 +2,14 @@ import { failure, type ForumNotification, type NoticeKey, type Principal } from 
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth } from '@pluxum/auth'
 import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
+import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import { and, desc, eq, notInArray } from 'drizzle-orm'
+import type { Workbench } from '@pluxel/workbench'
+import { and, count, countDistinct, desc, eq, notInArray } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import { PushDatabase, pushSubscriptions } from './database'
+import { PushWorkbench, type PushStatus } from './workbench'
 import {
 	generateVapidKeys,
 	isPushEndpoint,
@@ -16,6 +18,8 @@ import {
 	type PushTarget,
 	type VapidKeys,
 } from './webpush'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 export { encryptPayload, generateVapidKeys, isPushEndpoint, vapidAuthorization } from './webpush'
 
@@ -190,6 +194,44 @@ export class ForumPushPlugin extends BasePlugin {
 				handle: ({ principal, input }) => this.test(principal, input.endpoint),
 			}),
 		)
+		this.ctx.service(WorkbenchRef)?.publish(PushWorkbench, {
+			push: () => this.workbenchContent(),
+		})
+	}
+
+	private workbenchContent() {
+		return {
+			load: async () => ({ status: await this.workbenchStatus() }),
+			actions: {
+				reloadKeys: async () => {
+					if (this.keys !== null) {
+						return { ok: true as const, message: 'VAPID 密钥已就绪' }
+					}
+					const keys = await this.loadKeys()
+					return keys !== null
+						? { ok: true as const, message: 'VAPID 密钥已加载，浏览器推送已启用' }
+						: { ok: false as const, message: '仍无法读取 Vault，请先解锁 Vault' }
+				},
+			},
+		}
+	}
+
+	private async workbenchStatus(): Promise<PushStatus> {
+		const [row] = await this.database.read((db) =>
+			db
+				.select({
+					subscriptions: count(),
+					users: countDistinct(pushSubscriptions.userId),
+				})
+				.from(pushSubscriptions),
+		)
+		return {
+			vapid: this.keys !== null ? 'ready' : 'locked',
+			subject: this.subject(),
+			subscriptions: row?.subscriptions ?? 0,
+			users: row?.users ?? 0,
+			sending: this.sending.size,
+		}
 	}
 
 	/** The VAPID keys, made and saved on first use; null while Vault cannot be read. */

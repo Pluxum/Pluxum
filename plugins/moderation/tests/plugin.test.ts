@@ -19,6 +19,7 @@ import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
+import { ModerationWorkbench } from '../src/workbench'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
@@ -543,5 +544,41 @@ describe('ForumModerationPlugin', () => {
 			(await asAlice.post(`/ext/${MODERATION_EXT_ID}/unban`, { userId: bobUser.id })).status,
 		).toBe(403)
 		expect((await asAlice.get(`/ext/${MODERATION_EXT_ID}/logs`)).status).toBe(403)
+	})
+
+	it('publishes moderation counters in Workbench', async () => {
+		await using host = await createTestHost({
+			workbench: true,
+			services: [elysia(), pglite({ dataDir: 'memory://' })],
+		})
+		const { aliceUser, bobUser, modUser, reply } = await setUp(host, ['违禁词'])
+		await client(host, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
+			targetType: 'post',
+			targetId: reply.id,
+			reason: '广告',
+		})
+		await client(host, modUser.id).post(`/ext/${MODERATION_EXT_ID}/ban`, {
+			userId: bobUser.id,
+			reason: '违规',
+		})
+
+		using opened = await host.workbench.open({
+			target: ForumModerationPlugin.nodeAddress(),
+			entry: ModerationWorkbench.moderation,
+			location: '/forum/moderation',
+			principal: { provider: 'local', subject: 'local' },
+		})
+		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })
+		expect(await opened.root.loadDto()).toMatchObject({
+			ok: true,
+			data: {
+				status: {
+					openReports: 1,
+					activeBans: 1,
+					blockedWords: 1,
+					logs: 2,
+				},
+			},
+		})
 	})
 })

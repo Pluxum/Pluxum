@@ -9,12 +9,16 @@ import {
 } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumCorePlugin, type Followed, type ForumResult } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
+import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
+import type { Workbench } from '@pluxel/workbench'
 import { and, count, desc, eq, inArray, or } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import { follows, FollowsDatabase, followSettings } from './database'
+import { FollowsWorkbench, type FollowsStatus } from './workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 /** The extension's ID: the key of its data in a user's `ext` and its segment of the ext ingress. */
 export const FOLLOWS_EXT_ID = 'forum-follows'
@@ -178,6 +182,24 @@ export class ForumFollowsPlugin extends BasePlugin {
 				handle: ({ principal, input }) => this.setPreference(principal, input.notify),
 			}),
 		)
+		this.ctx.service(WorkbenchRef)?.publish(FollowsWorkbench, {
+			follows: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+		})
+	}
+
+	private async workbenchStatus(): Promise<FollowsStatus> {
+		const [[userRow], [categoryRow], [mutedRow]] = await this.database.read((db) =>
+			Promise.all([
+				db.select({ value: count() }).from(follows).where(eq(follows.targetKind, 'user')),
+				db.select({ value: count() }).from(follows).where(eq(follows.targetKind, 'category')),
+				db.select({ value: count() }).from(followSettings).where(eq(followSettings.notify, false)),
+			]),
+		)
+		return {
+			userFollows: userRow?.value ?? 0,
+			categoryFollows: categoryRow?.value ?? 0,
+			mutedUsers: mutedRow?.value ?? 0,
+		}
 	}
 
 	/** Whom `userId` follows, for the core's 「关注」 feed. */

@@ -49,6 +49,7 @@
 		"@pluxel/plugin-storage": "catalog:pluxel",
 		"@pluxel/services": "catalog:pluxel",
 		"@pluxel/test": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
 		"typescript": "catalog:tooling",
 		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"
@@ -58,6 +59,7 @@
 		"@pluxel/host": "catalog:pluxel",
 		"@pluxel/plugin-storage": "catalog:pluxel",
 		"@pluxel/services": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
 		"@pluxum/api": "workspace:^",
 		"@pluxum/core": "workspace:^"
 	},

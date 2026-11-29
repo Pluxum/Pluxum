@@ -45,6 +45,7 @@
 		"@pluxel/plugin-rates": "catalog:pluxel",
 		"@pluxel/services": "catalog:pluxel",
 		"@pluxel/test": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
 		"@pluxum/api": "workspace:*",
 		"@pluxum/auth": "workspace:*",
 		"@pluxum/core": "workspace:*",
@@ -57,6 +58,7 @@
 		"@pluxel/host": "catalog:pluxel",
 		"@pluxel/plugin-rates": "catalog:pluxel",
 		"@pluxel/services": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
 		"@pluxum/api": "workspace:^",
 		"@pluxum/auth": "workspace:^",
 		"@pluxum/core": "workspace:^"

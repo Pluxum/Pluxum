@@ -55,6 +55,13 @@ export const SearchWorkbench = workbench.define(import.meta.url, {
 			}),
 			segment: workbench.action({ label: '试分词', input: SegmentInput, form: 'embedded' }),
 		},
-		placement: { kind: 'tab', label: '索引', icon: 'search', order: 10 },
+		placement: {
+			kind: 'route',
+			path: '/forum/search',
+			title: '搜索',
+			icon: 'search',
+			navigation: { label: '搜索', group: { id: 'forum', label: '论坛' } },
+			order: 70,
+		},
 	}),
 })

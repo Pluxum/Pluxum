@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { Plugin, type Context } from '@pluxel/core'
+import { defineServiceRef, Plugin, type Context } from '@pluxel/core'
 import {
 	S3,
 	S3BucketNotFoundError,
@@ -12,9 +12,13 @@ import {
 	type S3Bucket,
 	type S3Client,
 } from '@pluxel/plugin-storage'
+import type { Workbench } from '@pluxel/workbench'
 import { S3mini, sanitizeETag } from 's3mini'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
+import { StorageWorkbench, type StorageBucketStatus, type StorageStatus } from './storage-workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 const MEBIBYTE = 1024 * 1024
 
@@ -261,6 +265,36 @@ export class ForumStoragePlugin extends S3 {
 			tag: 'ForumStorageCatalog',
 			phase: 'shutdown',
 		})
+		this.ctx.service(WorkbenchRef)?.publish(StorageWorkbench, {
+			storage: () => ({ load: () => ({ status: this.workbenchStatus() }) }),
+		})
+	}
+
+	private workbenchStatus(): StorageStatus {
+		const buckets: StorageBucketStatus[] = this.ids.map((id) => {
+			const state = this.states.get(id)
+			if (!state) {
+				return {
+					id,
+					backend: 'local',
+					target: '',
+					status: 'error',
+					error: 'bucket state unavailable',
+				}
+			}
+			const { backend } = state.config
+			return {
+				id,
+				backend: backend.type,
+				target:
+					backend.type === 'local'
+						? `${backend.rootDir}/${backend.bucketName ?? id}`
+						: backend.endpoint,
+				status: state.credentialError ? 'error' : 'ready',
+				error: state.credentialError?.message ?? null,
+			}
+		})
+		return { count: buckets.length, buckets }
 	}
 
 	private async startBucket(config: ForumStorageBucketConfig, signal: AbortSignal): Promise<void> {

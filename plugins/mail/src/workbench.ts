@@ -78,6 +78,13 @@ export const MailWorkbench = workbench.define(import.meta.url, {
 				confirm: '删除后需要登录的 SMTP 服务器将拒绝发信。继续吗？',
 			}),
 		},
-		placement: { kind: 'tab', label: '邮件', icon: 'message-chatbot', order: 10 },
+		placement: {
+			kind: 'route',
+			path: '/forum/mail',
+			title: '邮件',
+			icon: 'message-chatbot',
+			navigation: { label: '邮件', group: { id: 'forum', label: '论坛' } },
+			order: 100,
+		},
 	}),
 })

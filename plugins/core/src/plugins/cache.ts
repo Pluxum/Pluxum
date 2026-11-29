@@ -1,9 +1,13 @@
 import type { ForumCacheContribution } from '../cache'
 import { ForumCorePlugin } from '../index'
-import { BasePlugin, Plugin } from '@pluxel/core'
+import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Cache, type CacheNamespace, type LocalCache } from '@pluxel/plugin-cache'
+import type { Workbench } from '@pluxel/workbench'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
+import { CacheWorkbench, type CacheStatus } from './cache-workbench'
+
+const WorkbenchRef = defineServiceRef<Workbench>()
 
 export const CACHE_CONTRIBUTION_ID = 'forum-cache.cache'
 
@@ -47,6 +51,11 @@ export type ForumCacheConfig = v.InferOutput<typeof ForumCacheConfig>
 @Plugin({ displayName: 'Pluxum Cache' })
 export class ForumCachePlugin extends BasePlugin {
 	private readonly config = this.configs.use(ForumCacheConfig)
+	private current: Readonly<ForumCacheConfig> = {
+		listingTtlSeconds: 60,
+		renderedEntries: 2000,
+	}
+	private readonly changes = new EventTarget()
 	private rendered: LocalCache | undefined
 	private listings: CacheNamespace | undefined
 
@@ -80,13 +89,42 @@ export class ForumCachePlugin extends BasePlugin {
 			},
 		}
 		this.ctx.effects.defer(this.core.registerCache(contribution))
+		this.ctx.service(WorkbenchRef)?.publish(CacheWorkbench, {
+			cache: () => this.workbenchContent(),
+		})
+	}
+
+	private workbenchContent() {
+		return {
+			load: () => ({ status: this.status() }),
+			subscribe: (changed: () => void): Disposable => {
+				this.changes.addEventListener('change', changed)
+				return { [Symbol.dispose]: () => this.changes.removeEventListener('change', changed) }
+			},
+			actions: {
+				clear: async () => {
+					this.rendered?.clear()
+					await this.listings?.clear()
+					return { ok: true as const, message: '已清空列表与渲染缓存' }
+				},
+			},
+		}
+	}
+
+	private status(): CacheStatus {
+		return {
+			listingTtlSeconds: this.current.listingTtlSeconds,
+			renderedEntries: this.current.renderedEntries,
+		}
 	}
 
 	/**
 	 * Opens the scopes for `config`. A scope's policy is fixed once open, so the policy is part of
 	 * its name: a changed setting starts an empty scope, and the old one is dropped.
 	 */
-	private open({ listingTtlSeconds, renderedEntries }: Readonly<ForumCacheConfig>): CacheNamespace {
+	private open(next: Readonly<ForumCacheConfig>): CacheNamespace {
+		const { listingTtlSeconds, renderedEntries } = next
+		this.current = next
 		const previous = this.listings
 		this.rendered?.clear()
 		this.rendered = this.cache.scope(`rendered-${renderedEntries}`, {
@@ -102,6 +140,7 @@ export class ForumCachePlugin extends BasePlugin {
 				this.ctx.logger.warn('could not drop the previous listing cache', { error })
 			})
 		}
+		this.changes.dispatchEvent(new Event('change'))
 		return this.listings
 	}
 }

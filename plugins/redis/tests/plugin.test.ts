@@ -1,8 +1,10 @@
 import { BasePlugin, parsePluginNodeAddress, Plugin } from '@pluxel/core'
 import { defineRedisScript, Redis } from '@pluxel/plugin-redis'
+import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
 import { ForumRedisPlugin } from '@pluxum/redis'
+import { RedisWorkbench } from '../src/workbench'
 
 const connection = (url: string) => ({
 	id: 'session',
@@ -73,5 +75,37 @@ describe('ForumRedisPlugin', () => {
 		// Core's generation gate revokes the captured handle before the provider's own owner check.
 		expect(() => session.client).toThrow('Plugin owner stopped')
 		expect(host.isRunning(RedisConsumer.nodeAddress())).toBe(false)
+	})
+
+	it.skipIf(!liveUrl)('publishes connection status and ping action in Workbench', async () => {
+		await using host = await createTestHost({
+			workbench: true,
+			services: [elysia()],
+		})
+		await host.commit((change) => {
+			change.start(ForumRedisPlugin.nodeAddress(), {
+				initialConfig: { connections: [connection(liveUrl!)] },
+			})
+		})
+
+		using opened = await host.workbench.open({
+			target: ForumRedisPlugin.nodeAddress(),
+			entry: RedisWorkbench.redis,
+			location: '/forum/redis',
+			principal: { provider: 'local', subject: 'local' },
+		})
+		expect(await opened.root.subscribeDto(() => {})).toMatchObject({ ok: true })
+		expect(await opened.root.loadDto()).toMatchObject({
+			ok: true,
+			data: {
+				status: {
+					count: 1,
+					connections: [{ id: 'session', database: 0, state: 'ready' }],
+				},
+			},
+		})
+		await expect(opened.root.runDto('ping')).resolves.toMatchObject({
+			action: { ok: true },
+		})
 	})
 })
