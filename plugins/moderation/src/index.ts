@@ -79,6 +79,21 @@ const BANNED_CORE_WRITES = [
 ] as const satisfies readonly ForumAction[]
 const BANNED_WRITE_ACTIONS: ReadonlySet<string> = new Set([
 	...BANNED_CORE_WRITES,
+	'thread.edit.own',
+	'thread.edit.any',
+	'thread.delete.own',
+	'thread.delete.any',
+	'post.edit.own',
+	'post.edit.any',
+	'post.delete.own',
+	'post.delete.any',
+	'user.edit.own',
+	'user.edit.any',
+	'attachments.upload',
+	'polls.create',
+	'polls.vote',
+	'collections.create',
+	'messages.send',
 	REPORTS_NODE,
 	BAN_NODE,
 ])

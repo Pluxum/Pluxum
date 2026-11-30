@@ -106,17 +106,23 @@ async function setUp(host: Host) {
 	const alice = await core.principalOf(aliceUser.id)
 	const talk = (await core.createCategory(admin, { name: 'Talk', slug: 'talk' })).unwrap()
 	const staff = (await core.createCategory(admin, { name: 'Staff', slug: 'staff' })).unwrap()
-	// Moderators and up only: guests and members are denied seeing it there.
-	const hidden = await Promise.all(
-		['guest', 'member'].map((roleId) =>
-			core.setRoleGrant(admin, roleId, {
-				node: 'category.view',
-				categoryId: staff.id,
-				value: false,
-			}),
-		),
-	)
-	for (const result of hidden) result.unwrap()
+	// Moderators and up only: guests and members are denied, moderators are explicitly allowed.
+	;(
+		await core.setRoleGrantsBatch(admin, [
+			{
+				roleId: 'guest',
+				change: { node: 'category.view', categoryId: staff.id, value: false },
+			},
+			{
+				roleId: 'member',
+				change: { node: 'category.view', categoryId: staff.id, value: false },
+			},
+			{
+				roleId: 'moderator',
+				change: { node: 'category.view', categoryId: staff.id, value: true },
+			},
+		])
+	).unwrap()
 	return { core, admin, adminUser, alice, talk, staff }
 }
 

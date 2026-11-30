@@ -1,10 +1,10 @@
 import type { MetaDto, UserDto, UserProfileDto } from '@pluxum/domain'
 import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate, useRouteLoaderData } from 'react-router'
+import { useLocation, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { StageLink } from '../../components/stage/stage'
+import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
 import { FormError, Panel, SectionLabel } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
@@ -52,7 +52,7 @@ export function MessagesButton({ meta }: { meta: MetaDto | null }) {
 /** `user.header`: 「私信」 beside another member's name. */
 export function MessageUserButton({ user, compact }: { user: UserDto; compact: boolean }) {
 	const { t, i18n } = useLingui()
-	const navigate = useNavigate()
+	const navigate = useStageNavigate()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | undefined>()

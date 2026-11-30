@@ -7,9 +7,9 @@ const count = (title: string) => v.pipe(v.number(), v.integer(), f.formMeta({ ti
 const WeatherStatus = v.pipe(
 	v.object({
 		hot: count('🔥 热闹'),
-		sunny: count('☀️ 活跃'),
-		cloudy: count('⛅ 平稳'),
-		quiet: count('🌙 安静'),
+		sunny: count('⛅ 活跃'),
+		cloudy: count('☁️ 平稳'),
+		quiet: count('❄️ 安静'),
 		updatedAt: v.pipe(v.string(), f.formMeta({ title: '上次计算' })),
 	}),
 	f.formMeta({ title: '各版块天气' }),

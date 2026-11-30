@@ -10,6 +10,7 @@ import {
 	Loader,
 	Modal,
 	Pagination,
+	Select,
 	Stack,
 	Table,
 	Tabs,
@@ -24,6 +25,7 @@ import {
 	IconArrowUp,
 	IconPencil,
 	IconPlus,
+	IconShield,
 	IconTrash,
 	IconUpload,
 } from '@tabler/icons-react'
@@ -38,12 +40,13 @@ import {
 	deleteCategory,
 	moveCategory,
 	removeBrand,
+	rolesQuery,
 	updateCategory,
 	uploadBrand,
 	usersQuery,
 } from './admin.scope.ts'
-
 import { failure, report, type Host } from './admin-shared.ts'
+import { CategoryAccessBadges, CategoryPermissionsModal } from './category-permissions.tsx'
 import { RoleBadges, RolesPanel, UserPermissionsButton } from './roles.tsx'
 
 type Draft = { name: string; slug: string; description: string }
@@ -87,7 +90,7 @@ function CategoryForm({
 					onChange={(event) => setDraft({ ...draft, description: event.currentTarget.value })}
 				/>
 				<Text size="xs" c="dimmed">
-					谁能看、发主题和回复，在「角色」页给各角色按版块设置。
+					保存后可直接在版块列表点击「权限」设置谁能看、发帖、回复及分区版主。
 				</Text>
 				<Group justify="flex-end">
 					<Button variant="default" onClick={onCancel} disabled={busy}>
@@ -104,11 +107,13 @@ function CategoryForm({
 
 function CategoriesPanel({ host }: { host: Host }) {
 	const categories = categoriesQuery.useQuery()
+	const roles = rolesQuery.useQuery()
 	const create = createCategory.useMutation()
 	const update = updateCategory.useMutation()
 	const remove = deleteCategory.useMutation()
 	const move = moveCategory.useMutation()
 	const [editing, setEditing] = useState<AdminCategory | 'new' | null>(null)
+	const [permissionsOf, setPermissionsOf] = useState<string | null>(null)
 
 	const save = async (draft: Draft) => {
 		try {
@@ -162,11 +167,13 @@ function CategoriesPanel({ host }: { host: Host }) {
 	}
 
 	const list = categories.data
+	const permissionsCategory = list.find((c) => c.id === permissionsOf) ?? null
+
 	return (
 		<Stack gap="md">
 			<Group justify="space-between">
 				<Text size="sm" c="dimmed">
-					版块按这里的顺序显示在论坛首页。
+					版块按这里的顺序显示在论坛首页；点击权限摘要或盾牌图标可直接配置该版块的可见、发帖和分区版主。
 				</Text>
 				<Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
 					新建版块
@@ -193,22 +200,37 @@ function CategoriesPanel({ host }: { host: Host }) {
 									{category.slug}
 								</Text>
 							</Table.Td>
-							<Table.Td maw={360}>
+							<Table.Td maw={300}>
 								<Text size="sm" lineClamp={2}>
 									{category.description}
 								</Text>
 							</Table.Td>
 							<Table.Td>
-								{category.overrides > 0 && (
-									<Badge variant="light" size="sm">
-										{category.overrides} 项版块设置
-									</Badge>
-								)}
+								<Group gap={4} wrap="wrap">
+									<CategoryAccessBadges
+										categoryId={category.id}
+										view={roles.data}
+										onClick={() => setPermissionsOf(category.id)}
+									/>
+									{category.scopedMembers > 0 && (
+										<Badge variant="outline" size="sm">
+											{category.scopedMembers} 位分区成员
+										</Badge>
+									)}
+								</Group>
 							</Table.Td>
 							<Table.Td ta="right">{category.threadCount}</Table.Td>
 							<Table.Td ta="right">{category.postCount}</Table.Td>
 							<Table.Td>
 								<Group gap={4} justify="flex-end" wrap="nowrap">
+									<ActionIcon
+										variant="subtle"
+										aria-label="版块权限"
+										title="设置版块权限"
+										onClick={() => setPermissionsOf(category.id)}
+									>
+										<IconShield size={16} />
+									</ActionIcon>
 									<ActionIcon
 										variant="subtle"
 										aria-label="上移"
@@ -275,6 +297,13 @@ function CategoriesPanel({ host }: { host: Host }) {
 					/>
 				)}
 			</Modal>
+			{permissionsCategory && (
+				<CategoryPermissionsModal
+					host={host}
+					category={permissionsCategory}
+					onClose={() => setPermissionsOf(null)}
+				/>
+			)}
 		</Stack>
 	)
 }
@@ -282,8 +311,17 @@ function CategoriesPanel({ host }: { host: Host }) {
 function UsersPanel({ host }: { host: Host }) {
 	const [search, setSearch] = useState('')
 	const [query, setQuery] = useState('')
+	const [roleFilter, setRoleFilter] = useState<string | null>(null)
 	const [page, setPage] = useState(1)
-	const users = usersQuery.useQuery({ query, page })
+	const roles = rolesQuery.useQuery()
+	const users = usersQuery.useQuery({ query, page, roleId: roleFilter })
+
+	const filterOptions = [
+		{ value: '__all__', label: '全部角色' },
+		...(roles.data?.roles ?? [])
+			.filter((r) => r.id !== 'guest' && r.id !== 'member')
+			.map((r) => ({ value: r.id, label: r.name })),
+	]
 
 	return (
 		<Stack gap="md">
@@ -294,7 +332,7 @@ function UsersPanel({ host }: { host: Host }) {
 					setPage(1)
 				}}
 			>
-				<Group align="flex-end">
+				<Group align="flex-end" wrap="wrap">
 					<TextInput
 						label="查找用户"
 						placeholder="用户名或昵称"
@@ -302,13 +340,24 @@ function UsersPanel({ host }: { host: Host }) {
 						onChange={(event) => setSearch(event.currentTarget.value)}
 						style={{ flex: 1 }}
 					/>
+					<Select
+						label="按角色筛选"
+						allowDeselect={false}
+						data={filterOptions}
+						value={roleFilter ?? '__all__'}
+						onChange={(next) => {
+							setRoleFilter(next === null || next === '__all__' ? null : next)
+							setPage(1)
+						}}
+						w={180}
+					/>
 					<Button type="submit" variant="light">
 						查找
 					</Button>
 				</Group>
 			</form>
 			<Text size="sm" c="dimmed">
-				配置里“管理员”名单中的账号每次登录都会重新获得管理员角色，在这里撤销只到下次登录为止。论坛至少保留一位管理员。
+				配置里“管理员”名单中的账号每次登录都会重新获得管理员角色，在这里撤销只到下次登录为止。论坛至少保留一位永久管理员。
 			</Text>
 			{users.status === 'pending' ? (
 				<Loader size="sm" />
@@ -339,7 +388,7 @@ function UsersPanel({ host }: { host: Host }) {
 									</Table.Td>
 									<Table.Td>{new Date(user.createdAt).toLocaleString('zh-CN')}</Table.Td>
 									<Table.Td>
-										<RoleBadges roleIds={user.roles} />
+										<RoleBadges roleIds={user.roles} scopedRoles={user.scopedRoles} />
 									</Table.Td>
 									<Table.Td ta="right">
 										<UserPermissionsButton host={host} user={user} />
@@ -507,7 +556,7 @@ function ForumAdmin() {
 					<Tabs.List>
 						<Tabs.Tab value="categories">版块</Tabs.Tab>
 						<Tabs.Tab value="users">用户</Tabs.Tab>
-						<Tabs.Tab value="roles">角色</Tabs.Tab>
+						<Tabs.Tab value="roles">角色与权限</Tabs.Tab>
 						<Tabs.Tab value="brand">品牌</Tabs.Tab>
 					</Tabs.List>
 					<Tabs.Panel value="categories" pt="md">

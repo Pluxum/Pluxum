@@ -388,13 +388,35 @@ describe('ForumModerationPlugin', () => {
 			true,
 		)
 		expect(core.can(bob, 'thread.create', { categoryId: category.id })).toBe(false)
+		expect(core.can(bob, 'thread.edit.own', { categoryId: category.id })).toBe(false)
+		expect(core.can(bob, 'thread.delete.own', { categoryId: category.id })).toBe(false)
 		expect(core.can(bob, 'post.create', { categoryId: category.id, threadId: thread.id })).toBe(
 			false,
 		)
+		expect(core.can(bob, 'post.edit.own', { categoryId: category.id })).toBe(false)
+		expect(core.can(bob, 'post.delete.own', { categoryId: category.id })).toBe(false)
 		expect(core.can(bob, 'post.react', { categoryId: category.id, threadId: thread.id })).toBe(
 			false,
 		)
 		expect(core.can(bob, 'user.edit', { userId: bobUser.id })).toBe(false)
+		expect(core.can(bob, 'user.edit.own')).toBe(false)
+
+		const disposeWriteNodes = core.registerPermissions({
+			id: 'test-writes',
+			label: 'Test Writes',
+			nodes: [
+				{ node: 'attachments.upload', label: 'Upload', default: 'member' },
+				{ node: 'polls.create', label: 'Create Poll', default: 'member', contextual: true },
+				{ node: 'polls.vote', label: 'Vote', default: 'member', contextual: true },
+				{ node: 'collections.create', label: 'Create Collection', default: 'member' },
+				{ node: 'messages.send', label: 'Send Message', default: 'member' },
+			],
+		})
+		expect(core.can(bob, 'attachments.upload')).toBe(false)
+		expect(core.can(bob, 'polls.create', { categoryId: category.id })).toBe(false)
+		expect(core.can(bob, 'polls.vote', { categoryId: category.id })).toBe(false)
+		expect(core.can(bob, 'collections.create')).toBe(false)
+		expect(core.can(bob, 'messages.send')).toBe(false)
 
 		expect(
 			(await client(host, bobUser.id).post(`/threads/${thread.id}/posts`, { body: '被封禁后回复' }))
@@ -444,6 +466,11 @@ describe('ForumModerationPlugin', () => {
 			body: '解封后正常发言',
 		})
 		expect(restoredPost.status).toBe(201)
+		const bobUnbanned = await core.principalOf(bobUser.id)
+		expect(core.can(bobUnbanned, 'post.edit.own', { categoryId: category.id })).toBe(true)
+		expect(core.can(bobUnbanned, 'attachments.upload')).toBe(true)
+		expect(core.can(bobUnbanned, 'messages.send')).toBe(true)
+		disposeWriteNodes()
 
 		const unbannedProfile: UserProfileDto = (await client(host).get(`/users/${bobUser.id}`)).body
 		expect(unbannedProfile.ext[MODERATION_EXT_ID]).toBeUndefined()

@@ -395,13 +395,26 @@ export const createPostBody = t.Object({
 })
 
 export const userRoles = t.Object({
-	roles: t.Array(t.Object({ roleId: t.String(), expiresAt: t.Union([t.String(), t.Null()]) })),
+	roles: t.Array(
+		t.Object({
+			roleId: t.String(),
+			categoryId: t.Union([t.String(), t.Null()]),
+			expiresAt: t.Union([t.String(), t.Null()]),
+		}),
+	),
 	assignable: t.Array(roleDto),
+	canManage: t.Boolean(),
 })
 
 export const assignRoleBody = t.Object({
 	/** ISO time the role lapses; absent or null for a lasting one. */
 	expiresAt: t.Optional(t.Union([t.String({ maxLength: 40 }), t.Null()])),
+	/** Category ID for a scoped role; absent or null globally. */
+	categoryId: t.Optional(t.Union([t.String({ maxLength: 64 }), t.Null()])),
+})
+
+export const unassignRoleQuery = t.Object({
+	categoryId: t.Optional(t.String({ maxLength: 64 })),
 })
 
 export const updateUserBody = t.Object({

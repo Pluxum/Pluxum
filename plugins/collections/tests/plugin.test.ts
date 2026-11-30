@@ -128,17 +128,23 @@ async function setUp(host: Host) {
 	const bob = (await core.ensureUser({ subject: 'test:bob', displayName: 'Bob' })).unwrap()
 	const talk = (await core.createCategory(admin, { name: 'Talk', slug: 'talk' })).unwrap()
 	const staff = (await core.createCategory(admin, { name: 'Staff', slug: 'staff' })).unwrap()
-	// Moderators and up only: guests and members are denied seeing it there.
-	const hidden = await Promise.all(
-		['guest', 'member'].map((roleId) =>
-			core.setRoleGrant(admin, roleId, {
-				node: 'category.view',
-				categoryId: staff.id,
-				value: false,
-			}),
-		),
-	)
-	for (const result of hidden) result.unwrap()
+	// Moderators and up only: guests and members are denied, moderators are explicitly allowed.
+	;(
+		await core.setRoleGrantsBatch(admin, [
+			{
+				roleId: 'guest',
+				change: { node: 'category.view', categoryId: staff.id, value: false },
+			},
+			{
+				roleId: 'member',
+				change: { node: 'category.view', categoryId: staff.id, value: false },
+			},
+			{
+				roleId: 'moderator',
+				change: { node: 'category.view', categoryId: staff.id, value: true },
+			},
+		])
+	).unwrap()
 	const thread = async (title: string, categoryId = talk.id) =>
 		(await core.createThread(admin, { categoryId, title, body: 'x' })).unwrap()
 	return { core, admin, adminUser, alice, bob, talk, staff, thread }
@@ -222,5 +228,23 @@ describe('ForumCollectionsPlugin', () => {
 		expect((await asBob.post(`${EXT}/delete`, { id })).status).toBe(404)
 		expect((await asAlice.post(`${EXT}/delete`, { id })).body).toEqual({ id, deleted: true })
 		expect((await guest.get(`${EXT}/get?id=${id}`)).status).toBe(404)
+	})
+
+	it('denies collection creation when collections.create is revoked', async () => {
+		await using host = await createHost()
+		const { core, admin, alice, thread } = await setUp(host)
+		const one = await thread('One')
+		;(
+			await core.setRoleGrant(admin, 'member', {
+				node: 'collections.create',
+				categoryId: null,
+				value: false,
+			})
+		).unwrap()
+		const denied = await client(host, alice.id).post(`${EXT}/create`, {
+			name: 'Blocked',
+			threadId: one.id,
+		})
+		expect(denied.status).toBe(403)
 	})
 })

@@ -179,6 +179,21 @@ export class ForumCollectionsPlugin extends BasePlugin {
 			}),
 		)
 		this.ctx.effects.defer(
+			this.core.registerPermissions({
+				id: COLLECTIONS_EXT_ID,
+				label: '收藏夹',
+				nodes: [
+					{
+						node: 'collections.create',
+						label: '创建收藏夹',
+						description: '创建和管理自己的收藏夹',
+						default: 'member',
+						contextual: false,
+					},
+				],
+			}),
+		)
+		this.ctx.effects.defer(
 			this.core.registerUiSlots({
 				id: COLLECTIONS_EXT_ID,
 				slots: ['post.actions', 'user.profile.tabs'],
@@ -488,6 +503,9 @@ export class ForumCollectionsPlugin extends BasePlugin {
 		input: Static<typeof CreateInput>,
 	): Promise<ForumResult<CollectionSummary>> {
 		if (principal.userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		if (!this.core.can(principal, 'collections.create')) {
+			return Result.err(failure('forbidden', 'permission.denied'))
+		}
 		const ownerId = principal.userId
 		const name = checkedText(input.name, 'collection_name', NAME_MAX, false)
 		if (name.isErr()) return Result.err(name.error)

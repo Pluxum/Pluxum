@@ -432,13 +432,22 @@ export class ForumApiPlugin extends BasePlugin {
 								params.id,
 								params.role,
 								body.expiresAt ?? null,
+								body.categoryId ?? null,
 							),
 						),
 				)
-				.delete('/users/:id/roles/:role', async ({ request, params }) =>
-					noContent(
-						await this.core.unassignRole(await this.actor(request), params.id, params.role),
-					),
+				.delete(
+					'/users/:id/roles/:role',
+					{ query: schema.unassignRoleQuery },
+					async ({ request, params, query }) =>
+						noContent(
+							await this.core.unassignRole(
+								await this.actor(request),
+								params.id,
+								params.role,
+								query.categoryId ?? null,
+							),
+						),
 				)
 	}
 

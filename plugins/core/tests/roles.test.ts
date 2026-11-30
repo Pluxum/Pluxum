@@ -76,20 +76,35 @@ describe('roles and permission nodes', () => {
 		const core = await host.start(ForumCorePlugin.nodeAddress())
 		const { admin, alice, category } = await seed(core)
 
-		expect(
-			await codeOf(core.createRole(admin, { id: 'veteran', name: '老会员', weight: 500 })),
-		).toBe('role.weight_taken')
 		expect(await codeOf(core.createRole(admin, { id: 'Bad id', name: 'x', weight: 300 }))).toBe(
 			'role.id_invalid',
 		)
+		// Duplicate weights are allowed, and uppercase hex colors normalize to lowercase.
+		const peer = (
+			await core.createRole(admin, {
+				id: 'mod-peer',
+				name: '协管同级',
+				weight: 500,
+				color: '#AABBCC',
+			})
+		).unwrap()
+		expect(peer.weight).toBe(500)
+		expect(peer.color).toBe('#aabbcc')
+
+		// Auto-derived IDs work when omitted.
+		const autoRole = (await core.createRole(admin, { name: 'Auto Role', weight: 150 })).unwrap()
+		expect(autoRole.id).toBe('auto-role')
+
 		const veteran = (
 			await core.createRole(admin, { id: 'veteran', name: '老会员', weight: 200, badge: true })
 		).unwrap()
-		expect(veteran.parents).toEqual(['member'])
+		expect(veteran.parents).toEqual([])
 		expect(core.roleList().map((role) => role.id)).toEqual([
 			'admin',
+			'mod-peer',
 			'moderator',
 			'veteran',
+			'auto-role',
 			'member',
 			'guest',
 		])
@@ -133,7 +148,7 @@ describe('roles and permission nodes', () => {
 				.roleDetails(admin)
 				.unwrap()
 				.find((role) => role.id === 'mentor')?.parents,
-		).toEqual(['member'])
+		).toEqual([])
 		expect((await core.principalOf(idOf(alice))).roles).toEqual(['member'])
 	})
 
@@ -150,9 +165,10 @@ describe('roles and permission nodes', () => {
 		const soon = new Date(Date.now() + 60_000).toISOString()
 		;(await core.assignRole(admin, idOf(alice), 'moderator', soon)).unwrap()
 		expect((await core.principalOf(idOf(alice))).roles).toEqual(['member', 'moderator'])
-		expect((await core.userRoles(admin, idOf(alice))).unwrap().roles).toEqual([
-			{ roleId: 'moderator', expiresAt: soon },
-		])
+		expect((await core.userRoles(admin, idOf(alice))).unwrap()).toMatchObject({
+			roles: [{ roleId: 'moderator', categoryId: null, expiresAt: soon }],
+			canManage: true,
+		})
 
 		// A personal deny beats every role.
 		;(
@@ -239,6 +255,214 @@ describe('roles and permission nodes', () => {
 		;(await core.assignRole(admin, idOf(bob), 'admin')).unwrap()
 		;(await core.unassignRole(admin, idOf(admin), 'admin')).unwrap()
 		expect(core.outranks(await core.principalOf(idOf(bob)), manager)).toBe(true)
+
+		// Bob is now the sole permanent admin: turning Bob temporary is refused as last_admin.
+		const future = new Date(Date.now() + 60_000).toISOString()
+		expect(
+			await codeOf(core.assignRole(await core.principalOf(idOf(bob)), idOf(bob), 'admin', future)),
+		).toBe('role.last_admin')
+	})
+
+	it('enforces parent weight invariants, privilege escalation guards, restrictive roles, and guest boundaries', async () => {
+		await using host = await createHost()
+		const core = await host.start(ForumCorePlugin.nodeAddress())
+		const { admin, alice, bob, category } = await seed(core)
+
+		// Grant roles.manage to moderator, and make Alice a moderator.
+		;(
+			await core.setRoleGrant(admin, 'moderator', {
+				node: 'roles.manage',
+				categoryId: null,
+				value: true,
+			})
+		).unwrap()
+		;(await core.grantRole(idOf(alice), 'moderator')).unwrap()
+		const manager = await core.principalOf(idOf(alice))
+
+		// Non-admin manager cannot inherit admin or moderator (even if weight <= manager weight).
+		expect(
+			await codeOf(
+				core.createRole(manager, { id: 'escalate1', name: 'E1', weight: 400, parents: ['admin'] }),
+			),
+		).toBe('role.parent_invalid')
+		expect(
+			await codeOf(
+				core.createRole(manager, {
+					id: 'escalate2',
+					name: 'E2',
+					weight: 400,
+					parents: ['moderator'],
+				}),
+			),
+		).toBe('role.parent_invalid')
+
+		// Parent weight cannot exceed child weight, and parent weight cannot drop below child weight.
+		;(await core.createRole(admin, { id: 'parent-r', name: 'P', weight: 300 })).unwrap()
+		expect(
+			await codeOf(
+				core.createRole(admin, { id: 'child-r', name: 'C', weight: 200, parents: ['parent-r'] }),
+			),
+		).toBe('role.parent_invalid')
+		;(
+			await core.createRole(admin, { id: 'child-r', name: 'C', weight: 400, parents: ['parent-r'] })
+		).unwrap()
+		expect(await codeOf(core.updateRole(admin, 'parent-r', { weight: 450 }))).toBe(
+			'role.parent_invalid',
+		)
+		// Dropping a higher-weight parent? No, increasing parent-r weight above 400 failed; lowering child-r below 300 also fails:
+		expect(await codeOf(core.updateRole(admin, 'child-r', { weight: 250 }))).toBe(
+			'role.parent_invalid',
+		)
+
+		// mayGrant: non-admin manager can set deny and clear allow on unheld nodes, but cannot remove an admin's deny.
+		;(await core.createRole(manager, { id: 'restricted', name: '受限', weight: 50 })).unwrap()
+		;(
+			await core.setRoleGrant(manager, 'restricted', {
+				node: 'category.manage',
+				categoryId: null,
+				value: false,
+			})
+		).unwrap()
+		expect(
+			await codeOf(
+				core.setRoleGrant(manager, 'restricted', {
+					node: 'category.manage',
+					categoryId: null,
+					value: null,
+				}),
+			),
+		).toBe('role.grant_unheld')
+		;(
+			await core.setRoleGrant(manager, 'restricted', {
+				node: 'post.create',
+				categoryId: null,
+				value: false,
+			})
+		).unwrap()
+		;(await core.grantRole(idOf(bob), 'restricted')).unwrap()
+		const restrictedBob = await core.principalOf(idOf(bob))
+		expect(core.can(restrictedBob, 'post.create')).toBe(false)
+
+		// mayGrant checks the requested categoryId context.
+		;(
+			await core.setRoleGrant(admin, 'moderator', {
+				node: 'thread.moderate',
+				categoryId: category.id,
+				value: false,
+			})
+		).unwrap()
+		const updatedManager = await core.principalOf(idOf(alice))
+		expect(
+			await codeOf(
+				core.setRoleGrant(updatedManager, 'restricted', {
+					node: 'thread.moderate',
+					categoryId: category.id,
+					value: true,
+				}),
+			),
+		).toBe('role.grant_unheld')
+
+		// Clearing an allow (true -> null) on a node the manager doesn't currently hold is permitted.
+		;(
+			await core.setRoleGrant(admin, 'restricted', {
+				node: 'category.manage',
+				categoryId: null,
+				value: true,
+			})
+		).unwrap()
+		;(
+			await core.setRoleGrant(updatedManager, 'restricted', {
+				node: 'category.manage',
+				categoryId: null,
+				value: null,
+			})
+		).unwrap()
+
+		// GUEST is always blocked on category.manage, roles.manage, and thread.moderate.
+		await core.setRoleGrantsBatch(admin, [
+			{ roleId: 'guest', change: { node: 'category.manage', categoryId: null, value: true } },
+			{ roleId: 'guest', change: { node: 'roles.manage', categoryId: null, value: true } },
+			{ roleId: 'guest', change: { node: 'thread.moderate', categoryId: null, value: true } },
+		])
+		expect(core.can(GUEST, 'category.manage')).toBe(false)
+		expect(core.can(GUEST, 'roles.manage')).toBe(false)
+		expect(core.can(GUEST, 'thread.moderate', { categoryId: category.id })).toBe(false)
+	})
+
+	it('supports category-scoped roles, batch grant updates, queries, cascade deletion, and trace', async () => {
+		await using host = await createHost()
+		const core = await host.start(ForumCorePlugin.nodeAddress())
+		const { admin, alice, bob, category } = await seed(core)
+		const other = (await core.createCategory(admin, { name: 'Other' })).unwrap()
+
+		// Scoping admin to a category is disallowed.
+		expect(await codeOf(core.assignRole(admin, idOf(alice), 'admin', null, category.id))).toBe(
+			'role.built_in',
+		)
+
+		// Assign moderator only in `category`.
+		;(await core.assignRole(admin, idOf(alice), 'moderator', null, category.id)).unwrap()
+		const alicePrincipal = await core.principalOf(idOf(alice))
+		expect(core.can(alicePrincipal, 'thread.moderate', { categoryId: category.id })).toBe(true)
+		expect(core.can(alicePrincipal, 'thread.moderate', { categoryId: other.id })).toBe(false)
+		expect(core.can(alicePrincipal, 'thread.moderate')).toBe(false)
+
+		// Member/scoped query helpers & listUsers filter.
+		expect((await core.roleMemberCounts()).get('moderator')).toBe(1)
+		expect((await core.categoryScopedMemberCounts()).get(category.id)).toBe(1)
+		expect((await core.roleMembers(admin, 'moderator')).unwrap()).toMatchObject([
+			{ userId: idOf(alice), categoryId: category.id },
+		])
+		expect((await core.categoryMembers(admin, category.id)).unwrap()).toMatchObject([
+			{ userId: idOf(alice), roleId: 'moderator', categoryId: category.id },
+		])
+		const filteredUsers = await core.listUsers({ roleId: 'moderator' })
+		expect(filteredUsers.items.map((u) => u.id)).toEqual([idOf(alice)])
+		expect(filteredUsers.items[0]?.scopedRoles).toEqual([
+			{ roleId: 'moderator', categoryId: category.id },
+		])
+
+		// Batch grants: deny member in category, allow admin in category, revoke post.react on member.
+		;(
+			await core.setRoleGrantsBatch(admin, [
+				{
+					roleId: 'guest',
+					change: { node: 'category.view', categoryId: category.id, value: false },
+				},
+				{
+					roleId: 'member',
+					change: { node: 'category.view', categoryId: category.id, value: false },
+				},
+				{ roleId: 'member', change: { node: 'post.react', categoryId: null, value: false } },
+			])
+		).unwrap()
+		// Re-batch deleting guest override and setting moderator allow in category.
+		;(
+			await core.setRoleGrantsBatch(admin, [
+				{
+					roleId: 'guest',
+					change: { node: 'category.view', categoryId: category.id, value: null },
+				},
+				{
+					roleId: 'moderator',
+					change: { node: 'category.view', categoryId: category.id, value: true },
+				},
+			])
+		).unwrap()
+
+		const explained = core.explainPermission(alicePrincipal, 'category.view', category.id, true)
+		expect(explained.value).toBe(true)
+		expect(explained.trace?.some((step) => step.decided && step.tier === 'category-role')).toBe(
+			true,
+		)
+		expect(
+			core.can(await core.principalOf(idOf(bob)), 'category.view', { categoryId: category.id }),
+		).toBe(false)
+
+		// Deleting category cascades scoped user_roles.
+		;(await core.deleteCategory(admin, category.id)).unwrap()
+		expect((await core.categoryScopedMemberCounts()).get(category.id)).toBeUndefined()
+		expect((await core.userRoles(admin, idOf(alice))).unwrap().roles).toEqual([])
 	})
 
 	it('takes nodes from running plugins, by their defaults, and forgets them when they stop', async () => {

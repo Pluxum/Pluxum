@@ -234,8 +234,8 @@ msgstr "{seconds, plural, one {# second} other {# seconds}}"
 msgid "{sendKeys} 回复"
 msgstr "{sendKeys} to reply"
 
+#: app/components/shell/rail/rail.tsx
 #: app/components/shell/shell.tsx
-#: app/routes/forum-stage.tsx
 msgid "{siteName} 首页"
 msgstr "{siteName} home"
 
@@ -969,6 +969,7 @@ msgstr "Post"
 msgid "发布主题"
 msgstr "New thread"
 
+#: app/components/shell/rail/rail.tsx
 #: app/lib/hotkeys.ts
 msgid "发布新主题"
 msgstr "New thread"
@@ -1242,8 +1243,8 @@ msgstr "Quiet"
 msgid "完成"
 msgstr "Done"
 
+#: app/components/shell/rail/rail.tsx
 #: app/components/shell/user-menu.tsx
-#: app/routes/forum-stage.tsx
 #: app/routes/moderation.tsx
 msgid "审核"
 msgstr "Moderation"
@@ -1326,7 +1327,7 @@ msgstr "Expand"
 msgid "展开主题列表（[）"
 msgstr "Expand thread list ([)"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 msgid "展开侧栏（\\）"
 msgstr "Expand sidebar (\\)"
 
@@ -1450,6 +1451,7 @@ msgid "忘记密码"
 msgstr "Forgot password"
 
 #: app/components/palette/command-palette.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/components/shell/shortcut-sheet.tsx
 #: app/lib/hotkeys.ts
 msgid "快捷键"
@@ -1680,7 +1682,7 @@ msgstr "Collapse"
 msgid "收起主题列表（[）"
 msgstr "Collapse thread list ([)"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 msgid "收起侧栏（\\）"
 msgstr "Collapse sidebar (\\)"
 
@@ -1722,7 +1724,7 @@ msgstr "New password"
 msgid "新建"
 msgstr "Create"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/home.tsx
 msgid "新建版块"
 msgstr "New category"
@@ -1821,7 +1823,7 @@ msgstr "No collections yet. Create one below"
 msgid "暂无未读"
 msgstr "No unread notifications"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/home.tsx
 msgid "暂无版块"
 msgstr "No categories yet"
@@ -1989,7 +1991,7 @@ msgid "楼层时间线"
 msgstr "Floor timeline"
 
 #: app/components/palette/command-palette.tsx
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/home.tsx
 msgid "概览"
 msgstr "Overview"
@@ -2105,6 +2107,7 @@ msgstr "Like"
 msgid "热门"
 msgstr "Hot"
 
+#: app/components/shell/rail/rail-hot-tags.tsx
 #: app/slots/forum-tags/hot-tags.tsx
 msgid "热门话题"
 msgstr "Trending topics"
@@ -2118,8 +2121,8 @@ msgid "版主"
 msgstr "Moderator"
 
 #: app/components/palette/command-palette.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/components/shell/site-footer.tsx
-#: app/routes/forum-stage.tsx
 #: app/routes/home.tsx
 #: app/routes/thread-new.tsx
 #: app/routes/thread.tsx
@@ -2134,7 +2137,7 @@ msgstr "The category still has threads and cannot be deleted"
 msgid "版块天气"
 msgstr "Category weather"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 msgid "版块导航"
 msgstr "Category navigation"
 
@@ -2255,7 +2258,7 @@ msgstr "OK"
 msgid "社区"
 msgstr "Community"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-messages/messages.tsx
 msgid "私信"
@@ -2724,7 +2727,7 @@ msgstr "Invalid options"
 msgid "通用"
 msgstr "General"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/notifications.tsx
 #: app/slots/forum-notifications/bell.tsx
 msgid "通知"

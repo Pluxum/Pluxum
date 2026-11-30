@@ -37,7 +37,7 @@ export function UserMenu({
 		const signInHref = loginHref(meta?.auth, here)
 		if (variant === 'rail') {
 			return (
-				<div className="flex items-center gap-2 overflow-hidden px-3 py-3 rail-mini:flex-col">
+				<div className="flex items-center gap-2 overflow-hidden px-3 py-2.5 rail-mini:flex-col">
 					{meta?.auth.loginAvailable ? (
 						<ButtonAnchor
 							data-testid="viewer"
@@ -78,8 +78,12 @@ export function UserMenu({
 			</>
 		)
 	}
-	// Roles are listed weakest first; the strongest one is shown.
-	const roleId = meta.viewer.roles.at(-1)
+	// Roles are listed weakest first; prefer the strongest visible (badge or built-in) role.
+	const visibleRoleIds = meta.viewer.roles.filter((id) => {
+		if (id === 'guest' || id === 'member' || id === 'moderator' || id === 'admin') return true
+		return meta.roleList.find((item) => item.id === id)?.badge === true
+	})
+	const roleId = visibleRoleIds.at(-1) ?? meta.viewer.roles.at(-1)
 	const role = roleId === undefined ? undefined : roleLabel(i18n, roleId, meta.roleList)
 	const isStaff = meta.viewer.permissions.includes('moderation.reports')
 	const moderationActive = meta.uiSlots.some((slot) => slot.extId === 'forum-moderation')
@@ -167,64 +171,68 @@ function AccountMenu({
 		)
 	}
 
+	const dropdown = (
+		<Dropdown>
+			{variant === 'rail' ? (
+				// The rail's foot: who is signed in, the whole row opening the menu.
+				<Dropdown.Trigger
+					data-testid="viewer"
+					aria-label={t`账号：${name}`}
+					className="hover:bg-hover active:bg-pressed flex h-11 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-[2px] px-1.5 text-left whitespace-nowrap outline-none data-[focus-visible=true]:outline-2 data-[focus-visible=true]:-outline-offset-2 data-[focus-visible=true]:outline-[var(--c-accent)]"
+				>
+					<UserAvatar user={user} />
+					<span className="min-w-0 flex-1 leading-tight transition-opacity duration-200 rail-mini:opacity-0">
+						<span className="text-ink-strong block truncate font-bold">{name}</span>
+						{role !== undefined && <span className="text-ink-weak block text-meta">{role}</span>}
+					</span>
+					<Ellipsis
+						aria-hidden
+						size={16}
+						className="text-ink-weak shrink-0 transition-opacity duration-200 rail-mini:opacity-0"
+					/>
+				</Dropdown.Trigger>
+			) : (
+				// Only the avatar: name and role are inside the menu.
+				<Dropdown.Trigger
+					data-testid="viewer"
+					aria-label={t`账号：${name}`}
+					className={triggerClass}
+				>
+					<UserAvatar user={user} size="lg" />
+				</Dropdown.Trigger>
+			)}
+			<Dropdown.Popover
+				placement={variant === 'bar' ? 'bottom end' : collapsed ? 'right bottom' : 'top start'}
+				className="min-w-52"
+			>
+				<div className="border-line border-b px-3 py-2.5">{header}</div>
+				<Dropdown.Menu aria-label={t`账号`} onAction={(key) => act(String(key))}>
+					{items.map((item) => (
+						<Dropdown.Item key={item.id} id={item.id} textValue={item.label}>
+							{item.label}
+						</Dropdown.Item>
+					))}
+				</Dropdown.Menu>
+				<div className="border-line flex items-center justify-between gap-3 border-t px-3 py-2.5">
+					<span className="text-ink-weak text-meta">
+						<Trans context="colour theme">主题</Trans>
+					</span>
+					<ThemeSwatches />
+				</div>
+				<div className="border-line flex items-center justify-between gap-3 border-t px-3 py-2.5">
+					<span className="text-ink-weak text-meta">
+						<Trans>语言</Trans>
+					</span>
+					<LocaleSwitcher />
+				</div>
+			</Dropdown.Popover>
+		</Dropdown>
+	)
+
 	return (
 		<>
 			{forms}
-			<Dropdown>
-				{variant === 'rail' ? (
-					// The rail's foot: who is signed in, the whole row opening the menu.
-					<Dropdown.Trigger
-						data-testid="viewer"
-						aria-label={t`账号：${name}`}
-						className="hover:bg-hover active:bg-pressed flex h-14 w-full cursor-pointer items-center gap-2.5 overflow-hidden pr-2 pl-[18px] text-left whitespace-nowrap outline-none data-[focus-visible=true]:outline-2 data-[focus-visible=true]:-outline-offset-2 data-[focus-visible=true]:outline-[var(--c-accent)]"
-					>
-						<UserAvatar user={user} />
-						<span className="min-w-0 flex-1 leading-tight transition-opacity duration-200 rail-mini:opacity-0">
-							<span className="text-ink-strong block truncate font-bold">{name}</span>
-							{role !== undefined && <span className="text-ink-weak block text-meta">{role}</span>}
-						</span>
-						<Ellipsis
-							aria-hidden
-							size={16}
-							className="text-ink-weak shrink-0 transition-opacity duration-200 rail-mini:opacity-0"
-						/>
-					</Dropdown.Trigger>
-				) : (
-					// Only the avatar: name and role are inside the menu.
-					<Dropdown.Trigger
-						data-testid="viewer"
-						aria-label={t`账号：${name}`}
-						className={triggerClass}
-					>
-						<UserAvatar user={user} size="lg" />
-					</Dropdown.Trigger>
-				)}
-				<Dropdown.Popover
-					placement={variant === 'bar' ? 'bottom end' : collapsed ? 'right bottom' : 'top start'}
-					className="min-w-52"
-				>
-					<div className="border-line border-b px-3 py-2.5">{header}</div>
-					<Dropdown.Menu aria-label={t`账号`} onAction={(key) => act(String(key))}>
-						{items.map((item) => (
-							<Dropdown.Item key={item.id} id={item.id} textValue={item.label}>
-								{item.label}
-							</Dropdown.Item>
-						))}
-					</Dropdown.Menu>
-					<div className="border-line flex items-center justify-between gap-3 border-t px-3 py-2.5">
-						<span className="text-ink-weak text-meta">
-							<Trans context="colour theme">主题</Trans>
-						</span>
-						<ThemeSwatches />
-					</div>
-					<div className="border-line flex items-center justify-between gap-3 border-t px-3 py-2.5">
-						<span className="text-ink-weak text-meta">
-							<Trans>语言</Trans>
-						</span>
-						<LocaleSwitcher />
-					</div>
-				</Dropdown.Popover>
-			</Dropdown>
+			{variant === 'rail' ? <div className="px-3 py-2">{dropdown}</div> : dropdown}
 		</>
 	)
 }

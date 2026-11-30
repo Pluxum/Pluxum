@@ -29,24 +29,33 @@ export function isImpliedRole(role: RoleId): boolean {
 	return role === 'guest' || role === 'member'
 }
 
-/** Fixed weights of the built-in roles. Custom roles take a free weight in between. */
+/** Fixed weights of the built-in roles. Custom roles take any weight in 0–999 (weights need not be unique). */
 export const BUILT_IN_WEIGHTS: Readonly<Record<BuiltInRole, number>> = Object.freeze({
 	guest: 0,
 	member: 100,
 	moderator: 500,
 	admin: 1000,
 })
+/** `guest` and `member` are implied base tiers, so only `admin` explicitly inherits `moderator`. */
 export const BUILT_IN_PARENTS: Readonly<Record<BuiltInRole, readonly BuiltInRole[]>> =
-	Object.freeze({ guest: [], member: ['guest'], moderator: ['member'], admin: ['moderator'] })
-/** The weights a custom role may take (the built-in ones excluded). */
-export const ROLE_WEIGHT_MIN = 1
+	Object.freeze({ guest: [], member: [], moderator: [], admin: ['moderator'] })
+/** The weights a custom role may take (`admin` stays strictly above at 1000). */
+export const ROLE_WEIGHT_MIN = 0
 export const ROLE_WEIGHT_MAX = 999
+
+/** A role assigned inside a single category (e.g. a section moderator). */
+export type ScopedRole = Readonly<{
+	roleId: RoleId
+	categoryId: string
+}>
 
 /** Who is acting. `userId` is null for guests (and for operator tools acting as a role). */
 export type Principal = Readonly<{
 	userId: string | null
-	/** The roles held directly, implied ones included: `guest` alone, or `member` and up. */
+	/** Global roles held directly, implied ones included: `guest` alone, or `member` and up. */
 	roles: readonly RoleId[]
+	/** Roles held only inside a specific category. */
+	scopedRoles?: readonly ScopedRole[]
 	/** The account's own grants, checked before any role's. */
 	grants?: readonly PermissionGrant[]
 }>
@@ -108,7 +117,14 @@ export type PermissionNodeDef = Readonly<{
 	default: PermissionDefault
 	/** Whether a category may override it (checks inside a category look there first). */
 	contextual: boolean
+	/** Whether unauthenticated guests may hold this node when granted (implied true when `default === 'guest'`). */
+	guestAllowed?: boolean
 }>
+
+/** Whether a node may ever take effect for an unauthenticated guest. */
+export function isNodeGuestEligible(def: PermissionNodeDef | undefined): boolean {
+	return def?.guestAllowed === true || def?.default === 'guest'
+}
 
 /** A role with its inheritance and grants. */
 export type RoleDef = Readonly<{
@@ -140,8 +156,9 @@ const builtInDef = (id: BuiltInRole): RoleDef => ({
 
 /**
  * Indexes roles and nodes for resolution. Built-in roles are always present with their fixed
- * weights and parents, whatever `roles` says of them (only their grants are taken). Parents that
- * do not exist and inheritance cycles are ignored rather than trusted.
+ * weights and parents, whatever `roles` says of them (only their grants are taken). Implied roles
+ * (`guest`/`member`) are stripped from explicit parents so they act purely as base tiers; parents
+ * that do not exist and inheritance cycles are ignored rather than trusted.
  */
 export function compileModel(
 	roles: Iterable<RoleDef>,
@@ -152,7 +169,12 @@ export function compileModel(
 	for (const role of roles) {
 		byId.set(
 			role.id,
-			isBuiltInRole(role.id) ? { ...builtInDef(role.id), grants: role.grants } : role,
+			isBuiltInRole(role.id)
+				? { ...builtInDef(role.id), grants: role.grants }
+				: {
+						...role,
+						parents: role.parents.filter((parent) => !isImpliedRole(parent)),
+					},
 		)
 	}
 	const index = new Map<RoleId, GrantIndex>()
@@ -209,23 +231,81 @@ const defaultRank = (role: BuiltInRole) => BUILT_IN_ROLES.indexOf(role)
 /** Where a decision came from, for the admin page's permission check. */
 export type PermissionSource =
 	| Readonly<{ kind: 'user'; pattern: string; categoryId: string | null }>
-	| Readonly<{ kind: 'role'; roleId: RoleId; pattern: string; categoryId: string | null }>
+	| Readonly<{
+			kind: 'role'
+			roleId: RoleId
+			pattern: string
+			categoryId: string | null
+			scoped?: boolean
+	  }>
 	| Readonly<{ kind: 'default'; roleId: BuiltInRole }>
 
-export type PermissionResolution = Readonly<{ value: boolean; source: PermissionSource | null }>
+export type PermissionTraceStep = Readonly<{
+	tier: 'user' | 'category-role' | 'category-base' | 'global-role' | 'global-base' | 'default'
+	roleId?: RoleId
+	scoped?: boolean
+	pattern?: string
+	categoryId: string | null
+	value: boolean
+	decided: boolean
+}>
+
+export type PermissionResolution = Readonly<{
+	value: boolean
+	source: PermissionSource | null
+	trace?: readonly PermissionTraceStep[]
+}>
 
 export type ResolveOptions = Readonly<{
 	/** The category the check happens in; ignored for nodes that are not contextual. */
 	categoryId?: string | null
 	/** For grant expiry; defaults to now. */
 	now?: number
+	/** When true, collects every matching rule across all tiers into `trace`. */
+	trace?: boolean
 }>
 
+type RoleFrontierEntry = Readonly<{
+	role: RoleDef
+	scoped: boolean
+	contexts: readonly (string | null)[]
+}>
+
+type RoleMatch = Readonly<{
+	roleId: RoleId
+	scoped: boolean
+	pattern: string
+	categoryId: string | null
+	value: boolean
+}>
+
+function matchRoleIndex(
+	index: GrantIndex | undefined,
+	contexts: readonly (string | null)[],
+	patterns: readonly string[],
+): { pattern: string; categoryId: string | null; value: boolean } | null {
+	if (!index || index.size === 0) return null
+	for (const context of contexts) {
+		for (const pattern of patterns) {
+			const value = index.get(keyOf(pattern, context))
+			if (value !== undefined) return { pattern, categoryId: context, value }
+		}
+	}
+	return null
+}
+
 /**
- * Whether the principal holds `node`. Layers are asked in order and the first that has an
- * opinion decides: the account's own grants, then each role from the strongest down. Within a
- * layer a grant inside the category beats a global one, and an exact node beats a wildcard.
- * A built-in role that has no stored opinion falls back to the node's declared default.
+ * Whether the principal holds `node`, using 4-tier scope-before-role resolution:
+ * 1. Account direct grants (category context first, then global; exact node before wildcard).
+ * 2. Category overrides (when checking inside a category):
+ *    2a. Assigned global/scoped roles (descending weight; child overrides same-weight parent;
+ *        among siblings of equal weight, deny wins over allow).
+ *    2b. Implied base tier (`member` if signed in, else `guest`) in that category.
+ * 3. Global role grants:
+ *    3a. Assigned global roles (descending weight, global grants only).
+ *    3b. Implied base tier (`member` / `guest`) global grants.
+ * 4. Built-in node defaults (checked only if no explicit grant above decided, using the highest
+ *    reachable built-in rank).
  * Nothing at all means no.
  */
 export function resolvePermission(
@@ -238,10 +318,24 @@ export function resolvePermission(
 	const categoryId = def?.contextual === false ? null : (options.categoryId ?? null)
 	const contexts = categoryId === null ? [null] : [categoryId, null]
 	const patterns = patternsOf(node)
+	const collectTrace = options.trace === true
+	const steps: PermissionTraceStep[] = []
+	let winner: { value: boolean; source: PermissionSource } | null = null
 
+	const recordUserMatch = (pattern: string, context: string | null, value: boolean): boolean => {
+		const isWinner = winner === null
+		if (isWinner) winner = { value, source: { kind: 'user', pattern, categoryId: context } }
+		if (collectTrace) {
+			steps.push({ tier: 'user', pattern, categoryId: context, value, decided: isWinner })
+		}
+		return !collectTrace
+	}
+
+	// Tier 1: Account direct grants.
 	const own = principal.grants ?? []
 	if (own.length > 0) {
 		const now = options.now ?? Date.now()
+		let stopped = false
 		for (const context of contexts) {
 			for (const pattern of patterns) {
 				const grant = own.find(
@@ -251,31 +345,208 @@ export function resolvePermission(
 						(candidate.expiresAt == null || Date.parse(candidate.expiresAt) > now),
 				)
 				if (grant) {
-					return { value: grant.value, source: { kind: 'user', pattern, categoryId: context } }
+					if (recordUserMatch(pattern, context, grant.value)) {
+						return winner!
+					}
+					stopped = true
+					break
 				}
+			}
+			if (stopped) break
+		}
+	}
+
+	const signedIn = isSignedIn(principal)
+	const baseRole: BuiltInRole = signedIn ? 'member' : 'guest'
+	const globalAssigned = principal.roles.filter((id) => !isImpliedRole(id) && model.roles.has(id))
+	const ctxScoped =
+		categoryId === null
+			? []
+			: (principal.scopedRoles ?? [])
+					.filter(
+						(entry) =>
+							entry.categoryId === categoryId &&
+							!isImpliedRole(entry.roleId) &&
+							model.roles.has(entry.roleId),
+					)
+					.map((entry) => entry.roleId)
+
+	const resolveRoleLayer = (
+		entries: readonly RoleFrontierEntry[],
+		tier: 'category-role' | 'global-role',
+	): PermissionResolution | null => {
+		if (entries.length === 0) return null
+		let frontier = [...entries]
+		const visited = new Set<string>()
+		while (frontier.length > 0) {
+			let maxWeight = -Infinity
+			for (const entry of frontier) {
+				if (entry.role.weight > maxWeight) maxWeight = entry.role.weight
+			}
+			const batch: RoleFrontierEntry[] = []
+			const nextFrontier: RoleFrontierEntry[] = []
+			for (const entry of frontier) {
+				if (entry.role.weight === maxWeight) batch.push(entry)
+				else nextFrontier.push(entry)
+			}
+			batch.sort((a, b) => {
+				if (a.role.id !== b.role.id) return a.role.id < b.role.id ? -1 : 1
+				return a.scoped === b.scoped ? 0 : a.scoped ? -1 : 1
+			})
+
+			const matches: RoleMatch[] = []
+			for (let i = 0; i < batch.length; i++) {
+				const entry = batch[i]
+				const visitKey = `${entry.role.id}:${entry.scoped ? '1' : '0'}`
+				if (visited.has(visitKey)) continue
+				visited.add(visitKey)
+				const hit = matchRoleIndex(model.index.get(entry.role.id), entry.contexts, patterns)
+				if (hit !== null) {
+					matches.push({
+						roleId: entry.role.id,
+						scoped: entry.scoped,
+						pattern: hit.pattern,
+						categoryId: hit.categoryId,
+						value: hit.value,
+					})
+					// Child matched: do not traverse its parents.
+					continue
+				}
+				for (const parentId of entry.role.parents) {
+					if (isImpliedRole(parentId)) continue
+					const parent = model.roles.get(parentId)
+					if (!parent || parent.weight > entry.role.weight) continue
+					const parentKey = `${parent.id}:${entry.scoped ? '1' : '0'}`
+					if (visited.has(parentKey)) continue
+					const parentEntry: RoleFrontierEntry = {
+						role: parent,
+						scoped: entry.scoped,
+						contexts: entry.contexts,
+					}
+					if (parent.weight === entry.role.weight) batch.push(parentEntry)
+					else nextFrontier.push(parentEntry)
+				}
+			}
+
+			if (matches.length > 0) {
+				const deny = matches.find((match) => !match.value)
+				const chosen = deny ?? matches[0]
+				const source: PermissionSource = {
+					kind: 'role',
+					roleId: chosen.roleId,
+					pattern: chosen.pattern,
+					categoryId: chosen.categoryId,
+					...(chosen.scoped ? { scoped: true } : {}),
+				}
+				const layerWins = winner === null
+				if (layerWins) winner = { value: chosen.value, source }
+				if (!collectTrace) return winner!
+				for (const match of matches) {
+					steps.push({
+						tier,
+						roleId: match.roleId,
+						...(match.scoped ? { scoped: true } : {}),
+						pattern: match.pattern,
+						categoryId: match.categoryId,
+						value: match.value,
+						decided: layerWins && match === chosen,
+					})
+				}
+			}
+
+			frontier = nextFrontier
+		}
+		return null
+	}
+
+	const checkBaseRole = (
+		tier: 'category-base' | 'global-base',
+		context: string | null,
+	): PermissionResolution | null => {
+		const hit = matchRoleIndex(model.index.get(baseRole), [context], patterns)
+		if (hit === null) return null
+		const isWinner = winner === null
+		if (isWinner) {
+			winner = {
+				value: hit.value,
+				source: { kind: 'role', roleId: baseRole, pattern: hit.pattern, categoryId: context },
+			}
+		}
+		if (!collectTrace) return winner!
+		steps.push({
+			tier,
+			roleId: baseRole,
+			pattern: hit.pattern,
+			categoryId: context,
+			value: hit.value,
+			decided: isWinner,
+		})
+		return null
+	}
+
+	// Tier 2: Category-specific overrides (when checking in a category).
+	if (categoryId !== null) {
+		const ctxScopedSet = new Set(ctxScoped)
+		const tier2Entries: RoleFrontierEntry[] = [
+			...ctxScoped.map((id) => ({
+				role: model.roles.get(id)!,
+				scoped: true,
+				contexts: [categoryId, null] as const,
+			})),
+			...globalAssigned
+				.filter((id) => !ctxScopedSet.has(id))
+				.map((id) => ({
+					role: model.roles.get(id)!,
+					scoped: false,
+					contexts: [categoryId] as const,
+				})),
+		]
+		const tier2a = resolveRoleLayer(tier2Entries, 'category-role')
+		if (tier2a) return tier2a
+		const tier2b = checkBaseRole('category-base', categoryId)
+		if (tier2b) return tier2b
+	}
+
+	// Tier 3: Global role grants.
+	const tier3Entries: RoleFrontierEntry[] = globalAssigned.map((id) => ({
+		role: model.roles.get(id)!,
+		scoped: false,
+		contexts: [null] as const,
+	}))
+	const tier3a = resolveRoleLayer(tier3Entries, 'global-role')
+	if (tier3a) return tier3a
+	const tier3b = checkBaseRole('global-base', null)
+	if (tier3b) return tier3b
+
+	// Tier 4: Built-in node default (highest reachable built-in role rank).
+	if (def?.default != null) {
+		let highest: BuiltInRole = baseRole
+		for (const id of [...globalAssigned, ...ctxScoped]) {
+			for (const inherited of model.closure.get(id) ?? []) {
+				if (isBuiltInRole(inherited.id)) {
+					if (signedIn && inherited.id === 'guest') continue
+					if (defaultRank(inherited.id) > defaultRank(highest)) highest = inherited.id
+				}
+			}
+		}
+		if (defaultRank(highest) >= defaultRank(def.default)) {
+			const isWinner = winner === null
+			if (isWinner) winner = { value: true, source: { kind: 'default', roleId: highest } }
+			if (collectTrace) {
+				steps.push({
+					tier: 'default',
+					roleId: highest,
+					categoryId: null,
+					value: true,
+					decided: isWinner,
+				})
 			}
 		}
 	}
 
-	for (const role of expandRoles(model, principal.roles)) {
-		const index = model.index.get(role.id)
-		for (const context of contexts) {
-			for (const pattern of patterns) {
-				const value = index?.get(keyOf(pattern, context))
-				if (value !== undefined) {
-					return { value, source: { kind: 'role', roleId: role.id, pattern, categoryId: context } }
-				}
-			}
-		}
-		if (
-			def?.default != null &&
-			isBuiltInRole(role.id) &&
-			defaultRank(role.id) >= defaultRank(def.default)
-		) {
-			return { value: true, source: { kind: 'default', roleId: role.id } }
-		}
-	}
-	return { value: false, source: null }
+	return winner !== null
+		? { ...winner, ...(collectTrace ? { trace: steps } : {}) }
+		: { value: false, source: null, ...(collectTrace ? { trace: steps } : {}) }
 }
 
 // ── Policies ─────────────────────────────────────────────────────────────────────────────────
@@ -326,6 +597,8 @@ export type PermissionRequest = Readonly<{
 	resource: ForumResource
 	/** Whether the principal holds a node, in the resource's category. */
 	has: (node: string) => boolean
+	/** Whether unauthenticated guests may hold a non-core action when granted. */
+	guestAllowed?: boolean
 }>
 
 export type PolicyDecision = 'allow' | 'deny' | 'abstain'
@@ -428,8 +701,11 @@ export const CORE_PERMISSION_NODES: readonly PermissionNodeDef[] = Object.freeze
 	},
 ] satisfies PermissionNodeDef[])
 
-/** Actions that need an account: a guest never writes, whatever a grant says. */
+/** Actions that need an account: a guest never writes or moderates, whatever a grant says. */
 const ACCOUNT_ACTIONS: ReadonlySet<string> = new Set([
+	'category.manage',
+	'roles.manage',
+	'thread.moderate',
 	'thread.create',
 	'thread.edit',
 	'thread.delete',
@@ -447,7 +723,13 @@ const decide = (allowed: boolean): PolicyDecision => (allowed ? 'allow' : 'absta
  * Anything happening in a category needs `category.view` there. Other actions are nodes a plugin
  * registered and are allowed when held; the core only asks about registered ones.
  */
-export const corePermissionPolicy: PermissionPolicy = ({ principal, action, resource, has }) => {
+export const corePermissionPolicy: PermissionPolicy = ({
+	principal,
+	action,
+	resource,
+	has,
+	guestAllowed,
+}) => {
 	if (ACCOUNT_ACTIONS.has(action) && !isSignedIn(principal)) return 'abstain'
 	if (action === 'category.manage' || action === 'roles.manage') return decide(has(action))
 	if (action === 'user.edit') {
@@ -479,6 +761,8 @@ export const corePermissionPolicy: PermissionPolicy = ({ principal, action, reso
 			return resource.locked ? 'deny' : 'allow'
 		}
 		default:
-			return isForumAction(action) ? 'abstain' : decide(has(action))
+			if (isForumAction(action)) return 'abstain'
+			if (!isSignedIn(principal) && guestAllowed !== true) return 'abstain'
+			return decide(has(action))
 	}
 }

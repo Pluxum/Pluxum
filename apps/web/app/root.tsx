@@ -36,6 +36,7 @@ import { Shell } from './components/shell/shell'
 import { useTheme } from './components/shell/theme-picker'
 import { DockProvider } from './components/dock/composer-dock'
 import { HoverCards } from './components/hover/hover-cards'
+import { PostLinks } from './components/forum/post-links'
 import { SpoilerReveal } from './components/forum/spoilers'
 import { PostEmbedSlots } from './slots/slots'
 import { WindowSmoothScroll } from './components/stage/smooth-scroll'
@@ -178,6 +179,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
 							<WindowSmoothScroll />
 							<HoverCards />
 							<SpoilerReveal />
+							<PostLinks />
 							<PostEmbedSlots meta={loaderData.meta} />
 							<Shell meta={loaderData.meta}>
 								<Outlet />

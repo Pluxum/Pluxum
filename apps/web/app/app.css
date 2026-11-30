@@ -349,9 +349,9 @@
 	) {
 		transition-property:
 			color, background-color, border-color, outline-color, text-decoration-color, fill, stroke,
-			opacity, box-shadow, transform, translate, scale;
-		transition-duration: 160ms;
-		transition-timing-function: var(--stage-ease);
+			opacity;
+		transition-duration: var(--duration-fast);
+		transition-timing-function: var(--ease-snappy);
 	}
 }
 
@@ -380,7 +380,7 @@
 	.button--icon-only.button--sm {
 		width: var(--h-control-sm);
 	}
-	/* A press sinks the button a little; it springs back as it is released. */
+	/* A press sinks the button at once; it springs back smoothly as it is released. */
 	.button {
 		transition-property:
 			color, background-color, border-color, outline-color, box-shadow, opacity, transform;
@@ -389,7 +389,8 @@
 	}
 	.button:active:not(:disabled, [data-disabled='true']),
 	.button[data-pressed='true'] {
-		transform: scale(0.96);
+		transform: scale(0.97);
+		transition-duration: 60ms;
 	}
 	.button svg:not([data-slot='spinner'] svg, [data-slot='link-icon'] svg) {
 		width: var(--icon);
@@ -1107,13 +1108,16 @@
  * (back out), detail (another detail in place) or list (another list in place).
  */
 :root {
-	--stage-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-	--stage-ease-in: cubic-bezier(0.55, 0, 0.75, 0.2);
-	--stage-duration: 360ms;
-	--stage-duration-out: 160ms;
+	--stage-ease: cubic-bezier(0.16, 1, 0.3, 1);
+	--stage-ease-in: cubic-bezier(0.55, 0, 0.8, 0.25);
+	--ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+	--duration-fast: 110ms;
+	--duration-base: 180ms;
+	--stage-duration: 260ms;
+	--stage-duration-out: 120ms;
 	/* How far an entering detail travels. Phones push a whole screen. */
-	--stage-shift: 40px;
-	--stage-shift-back: -32px;
+	--stage-shift: 28px;
+	--stage-shift-back: -24px;
 }
 @media (max-width: 1023px) {
 	:root {
@@ -1159,13 +1163,13 @@
 @keyframes stage-rise-in {
 	from {
 		opacity: 0;
-		transform: translate3d(0, 10px, 0);
+		transform: translate3d(0, 6px, 0);
 	}
 }
 @keyframes stage-sink-out {
 	to {
 		opacity: 0;
-		transform: translate3d(0, -6px, 0);
+		transform: translate3d(0, -4px, 0);
 	}
 }
 
@@ -1198,19 +1202,19 @@
  * aside.
  */
 :root[data-stage-motion='push']::view-transition-old(stage-list):only-child {
-	animation: stage-fade-out 180ms linear both;
+	animation: stage-fade-out 130ms linear both;
 }
 :root[data-stage-motion='push']::view-transition-new(stage-list-side):only-child {
-	animation: stage-enter-from-left var(--stage-duration) var(--stage-ease) 60ms both;
+	animation: stage-enter-from-left var(--stage-duration) var(--stage-ease) 20ms both;
 }
 :root[data-stage-motion='push']::view-transition-new(stage-detail):only-child {
-	animation: stage-enter-from-right var(--stage-duration) var(--stage-ease) 40ms both;
+	animation: stage-enter-from-right var(--stage-duration) var(--stage-ease) both;
 }
 :root[data-stage-motion='push']::view-transition-new(stage-nav):only-child {
 	animation: stage-enter-from-left var(--stage-duration) var(--stage-ease) both;
 }
 :root[data-stage-motion='push']::view-transition-new(stage-list):only-child {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 40ms both;
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) both;
 }
 @media (max-width: 1023px) {
 	:root[data-stage-motion='push']::view-transition-old(stage-list):only-child {
@@ -1220,16 +1224,16 @@
 
 /* Back out: the reverse. */
 :root[data-stage-motion='pop']::view-transition-old(stage-detail):only-child {
-	animation: stage-exit-to-right 240ms var(--stage-ease-in) both;
+	animation: stage-exit-to-right 180ms var(--stage-ease-in) both;
 }
 :root[data-stage-motion='pop']::view-transition-old(stage-list-side):only-child {
-	animation: stage-exit-to-left 200ms var(--stage-ease-in) both;
+	animation: stage-exit-to-left 160ms var(--stage-ease-in) both;
 }
 :root[data-stage-motion='pop']::view-transition-new(stage-list):only-child {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 80ms both;
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
 }
 :root[data-stage-motion='pop']::view-transition-old(stage-nav):only-child {
-	animation: stage-exit-to-left 220ms var(--stage-ease-in) both;
+	animation: stage-exit-to-left 180ms var(--stage-ease-in) both;
 }
 @media (max-width: 1023px) {
 	:root[data-stage-motion='pop']::view-transition-new(stage-list):only-child {
@@ -1246,7 +1250,30 @@
 :root[data-stage-motion='detail']::view-transition-new(stage-detail),
 :root[data-stage-motion='list']::view-transition-new(stage-list),
 :root[data-stage-motion='list']::view-transition-new(stage-list-side) {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 60ms both;
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
+}
+
+/*
+ * Another tab of the same list (a profile's topics / notes / collections): the pane stays still,
+ * only what is under the tabs (`stage-tab-content`) sinks away and rises in, and the tab's
+ * underline slides across.
+ */
+:root[data-stage-motion='tab']::view-transition-old(stage-list),
+:root[data-stage-motion='tab']::view-transition-old(stage-list-side) {
+	display: none;
+}
+:root[data-stage-motion='tab']::view-transition-new(stage-list),
+:root[data-stage-motion='tab']::view-transition-new(stage-list-side) {
+	animation: none;
+}
+::view-transition-group(stage-tab-content) {
+	overflow: clip;
+}
+::view-transition-old(stage-tab-content) {
+	animation: stage-sink-out var(--stage-duration-out) var(--stage-ease-in) both;
+}
+::view-transition-new(stage-tab-content) {
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
 }
 
 /* Another standalone page in the same pane, and a page coming or going beside a list. */
@@ -1254,13 +1281,13 @@
 	animation: stage-sink-out var(--stage-duration-out) var(--stage-ease-in) both;
 }
 :root[data-stage-motion='page']::view-transition-new(stage-page) {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 60ms both;
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
 }
 ::view-transition-old(stage-page):only-child {
-	animation: stage-fade-out 160ms linear both;
+	animation: stage-fade-out 130ms linear both;
 }
 ::view-transition-new(stage-page):only-child {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 40ms both;
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) both;
 }
 
 /*
@@ -1270,7 +1297,7 @@
  */
 ::view-transition-group(*.indicator) {
 	z-index: 3;
-	animation-duration: 320ms;
+	animation-duration: 220ms;
 }
 ::view-transition-old(*.indicator) {
 	display: none;
@@ -1296,7 +1323,7 @@
 	animation: none;
 }
 :root[data-stage-motion='theme']::view-transition-new(root) {
-	animation: theme-reveal 520ms var(--stage-ease) both;
+	animation: theme-reveal 420ms var(--stage-ease) both;
 }
 @keyframes theme-reveal {
 	from {
@@ -1341,10 +1368,30 @@
 		transform: translate3d(0, 24px, 0);
 	}
 }
+@keyframes dock-out {
+	to {
+		opacity: 0;
+		transform: translate3d(0, 20px, 0);
+	}
+}
 @keyframes popover-in {
 	from {
 		opacity: 0;
-		transform: translate3d(0, -4px, 0);
+		transform: translate3d(var(--pop-x, 0px), var(--pop-y, -4px), 0) scale(0.98);
+	}
+}
+@keyframes nav-progress-trickle {
+	0% {
+		transform: scaleX(0);
+	}
+	25% {
+		transform: scaleX(0.38);
+	}
+	65% {
+		transform: scaleX(0.72);
+	}
+	100% {
+		transform: scaleX(0.86);
 	}
 }
 @keyframes like-pop {
@@ -1380,8 +1427,14 @@
 @utility animate-dock-in {
 	animation: dock-in var(--stage-duration) var(--stage-ease) both;
 }
+@utility animate-dock-out {
+	animation: dock-out 180ms var(--stage-ease-in) forwards;
+}
 @utility animate-like-pop {
 	animation: like-pop 420ms var(--stage-ease) both;
+}
+.nav-progress-bar--loading {
+	animation: nav-progress-trickle 6s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
 }
 .palette-overlay[data-entering] {
 	animation: sheet-fade-in 180ms linear both;
@@ -1395,11 +1448,46 @@
 .palette-overlay[data-exiting] .palette-modal {
 	animation: palette-out 140ms var(--stage-ease-in) both;
 }
+.popover-motion[data-placement='top'] {
+	--pop-y: 4px;
+	--pop-x: 0px;
+}
+.popover-motion[data-placement='bottom'] {
+	--pop-y: -4px;
+	--pop-x: 0px;
+}
+.popover-motion[data-placement='left'] {
+	--pop-x: 4px;
+	--pop-y: 0px;
+}
+.popover-motion[data-placement='right'] {
+	--pop-x: -4px;
+	--pop-y: 0px;
+}
 .popover-motion[data-entering] {
-	animation: popover-in 180ms var(--stage-ease) both;
+	animation: popover-in 150ms var(--stage-ease) both;
 }
 .popover-motion[data-exiting] {
-	animation: stage-fade-out 120ms linear both;
+	animation: stage-fade-out 100ms linear;
+	pointer-events: none;
+}
+
+/* Subtle thin scrollbar and instant side tooltip motion for the desktop rail. */
+.rail-scroll {
+	scrollbar-width: thin;
+	scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+@keyframes rail-tooltip-in {
+	from {
+		opacity: 0;
+		transform: translate3d(-4px, 0, 0);
+	}
+}
+.rail-tooltip[data-entering] {
+	animation: rail-tooltip-in 140ms var(--stage-ease) both;
+}
+.rail-tooltip[data-exiting] {
+	animation: stage-fade-out 90ms linear both;
 }
 
 @media (prefers-reduced-motion: reduce) {

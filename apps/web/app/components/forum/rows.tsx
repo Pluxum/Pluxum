@@ -155,7 +155,7 @@ export function ThreadRow({
 	].filter((item) => item !== false)
 	return (
 		<li
-			className={`hover:bg-hover relative flex items-start gap-4 border-l-2 px-5 py-4 transition-colors ${
+			className={`hover:bg-hover active:bg-pressed relative flex items-start gap-4 border-l-2 px-5 py-4 transition-colors ${
 				isActive ? 'border-l-accent bg-selected' : 'border-l-transparent'
 			}`}
 		>

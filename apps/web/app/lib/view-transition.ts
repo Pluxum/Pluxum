@@ -6,9 +6,15 @@ import { flushSync } from 'react-dom'
  * the transition's update callback, so the browser can snapshot before and after.
  */
 
+type ViewTransition = { finished: Promise<void>; skipTransition?: () => void }
 type Doc = Document & {
-	startViewTransition?: (update: () => void) => { finished: Promise<void> }
+	startViewTransition?: (update: () => void) => ViewTransition
 }
+
+let activeTransition: ViewTransition | null = null
+let activeMotionToken = 0
+let hasSavedMotion = false
+let savedMotion: string | undefined
 
 function reducedMotion(): boolean {
 	return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -25,17 +31,27 @@ export function withViewTransition(update: () => void, motion = 'state'): void {
 		update()
 		return
 	}
+	if (activeTransition !== null) activeTransition.skipTransition?.()
+	const token = ++activeMotionToken
 	const root = document.documentElement
-	const previous = root.dataset.stageMotion
+	if (!hasSavedMotion) {
+		savedMotion = root.dataset.stageMotion
+		hasSavedMotion = true
+	}
 	root.dataset.stageMotion = motion
 	const transition = doc.startViewTransition(() => {
 		flushSync(update)
 	})
+	activeTransition = transition
 	void transition.finished.finally(() => {
+		if (token !== activeMotionToken) return
+		activeTransition = null
 		if (root.dataset.stageMotion === motion) {
-			if (previous === undefined) delete root.dataset.stageMotion
-			else root.dataset.stageMotion = previous
+			if (savedMotion === undefined) delete root.dataset.stageMotion
+			else root.dataset.stageMotion = savedMotion
 		}
+		hasSavedMotion = false
+		savedMotion = undefined
 	})
 }
 

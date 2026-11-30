@@ -313,4 +313,23 @@ describe('ForumMessagesPlugin', () => {
 			alice.id,
 		])
 	})
+
+	it('denies starting and sending direct messages when messages.send is revoked', async () => {
+		await using host = await createHost()
+		const { core, admin, alice, bob } = await setUp(host)
+		const adminPrincipal = await core.principalOf(admin.id)
+		const asAlice = client(host, alice.id)
+		const id: string = (await asAlice.post(`${EXT}/start`, { userId: bob.id })).body.id
+		;(
+			await core.setRoleGrant(adminPrincipal, 'member', {
+				node: 'messages.send',
+				categoryId: null,
+				value: false,
+			})
+		).unwrap()
+		expect(
+			(await asAlice.post(`${EXT}/send`, { conversationId: id, body: 'blocked' })).status,
+		).toBe(403)
+		expect((await asAlice.post(`${EXT}/start`, { userId: bob.id })).status).toBe(403)
+	})
 })

@@ -302,7 +302,8 @@ describe('ForumApiPlugin', () => {
 		// Roles, given and taken through the API by someone who may manage them.
 		const selfId = meta.viewer.user?.id ?? ''
 		expect(await api.ok('GET', `/users/${selfId}/roles`)).toMatchObject({
-			roles: [{ roleId: 'admin', expiresAt: null }],
+			roles: [{ roleId: 'admin', categoryId: null, expiresAt: null }],
+			canManage: true,
 		})
 		expect(await api.call('PUT', `/users/${selfId}/roles/moderator`, {})).toMatchObject({
 			status: 204,
@@ -323,6 +324,25 @@ describe('ForumApiPlugin', () => {
 		expect(created.status).toBe(201)
 		const category: CategoryDto = created.body
 		expect(category).toMatchObject({ slug: 'general', threadCount: 0 })
+
+		// Category-scoped role assignment via API (PUT with categoryId, DELETE with ?categoryId=).
+		expect(
+			await api.call('PUT', `/users/${selfId}/roles/moderator`, { categoryId: category.id }),
+		).toMatchObject({ status: 204 })
+		expect(await api.ok('GET', `/users/${selfId}/roles`)).toMatchObject({
+			roles: expect.arrayContaining([
+				{ roleId: 'admin', categoryId: null, expiresAt: null },
+				{ roleId: 'moderator', categoryId: category.id, expiresAt: null },
+			]),
+			canManage: true,
+		})
+		expect(
+			await api.call('DELETE', `/users/${selfId}/roles/moderator?categoryId=${category.id}`),
+		).toMatchObject({ status: 204 })
+		expect(await api.ok('GET', `/users/${selfId}/roles`)).toMatchObject({
+			roles: [{ roleId: 'admin', categoryId: null, expiresAt: null }],
+			canManage: true,
+		})
 
 		const thread = await api.ok<ThreadDto>('POST', '/threads', {
 			categoryId: category.id,

@@ -1,7 +1,7 @@
 import { Modal } from '@heroui/react'
 import { ArrowLeft, Send } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useOutletContext } from 'react-router'
+import { useOutletContext } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/conversation'
@@ -9,6 +9,7 @@ import type { MessagesOutlet } from './messages'
 import { MessageBody } from '../components/messages/message-body'
 import { PeoplePicker } from '../components/messages/people-picker'
 import { UserAvatar } from '../components/forum/user-avatar'
+import { StageLink, useStageNavigate } from '../components/stage/stage'
 import { Button } from '../components/ui/button'
 import { FormError } from '../components/ui/display'
 import { ActionMenu, type MenuItem } from '../components/ui/overlay'
@@ -193,9 +194,9 @@ function MessageItem({
 				{!mine && (
 					<span className="w-7 shrink-0">
 						{!continues && (
-							<Link to={`/u/${message.author.handle}`} tabIndex={-1} aria-hidden>
+							<StageLink to={`/u/${message.author.handle}`} tabIndex={-1} aria-hidden>
 								<UserAvatar user={message.author} size="sm" />
-							</Link>
+							</StageLink>
 						)}
 					</span>
 				)}
@@ -305,7 +306,7 @@ function ConversationHead({
 	onLeft: () => void
 }) {
 	const { t, i18n } = useLingui()
-	const navigate = useNavigate()
+	const navigate = useStageNavigate()
 	const [dialog, setDialog] = useState<'rename' | 'add' | 'leave' | null>(null)
 	const name = conversationName(conversation, viewerId)
 	const other = conversation.kind === 'direct' ? otherMember(conversation, viewerId) : undefined
@@ -329,21 +330,21 @@ function ConversationHead({
 
 	return (
 		<header className="border-line-soft flex h-12 shrink-0 items-center gap-2 border-b px-2">
-			<Link
+			<StageLink
 				to="/messages"
 				aria-label={t`返回私信列表`}
 				className="text-ink-weak hover:text-ink-strong hover:bg-hover inline-flex size-control items-center justify-center rounded-[2px] lg:hidden"
 			>
 				<ArrowLeft aria-hidden size={16} />
-			</Link>
+			</StageLink>
 			<div className="min-w-0 flex-1 pl-1">
 				{other !== undefined ? (
-					<Link
+					<StageLink
 						to={`/u/${other.handle}`}
 						className="text-ink-strong block truncate font-bold hover:underline"
 					>
 						{name}
-					</Link>
+					</StageLink>
 				) : (
 					<p className="text-ink-strong truncate font-bold">
 						{name} <span className="text-ink-weak font-normal tabular-nums">({count})</span>

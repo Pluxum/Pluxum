@@ -43,6 +43,13 @@
 			"when": 1795976192952,
 			"tag": "0005_permissions",
 			"breakpoints": true
+		},
+		{
+			"idx": 6,
+			"version": "7",
+			"when": 1795994382865,
+			"tag": "0006_permissions_v2",
+			"breakpoints": true
 		}
 	]
 }

@@ -3,10 +3,11 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useState } from 'react'
-import { useRevalidator } from 'react-router'
+import { useRevalidator, useRouteLoaderData } from 'react-router'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { getForumJson } from '../../lib/query'
 import { roleLabel } from '../../lib/roles'
+import type { loader as stageLoader } from '../../routes/forum-stage'
 import { Button, IconButton } from '../ui/button'
 import { FormError, Panel, SectionLabel, Timestamp } from '../ui/display'
 import { NativeSelect } from '../ui/field'
@@ -36,6 +37,7 @@ export function RoleManager({ userId, roles }: { userId: string; roles: readonly
 	const { t, i18n } = useLingui()
 	const queryClient = useQueryClient()
 	const revalidator = useRevalidator()
+	const categories = useRouteLoaderData<typeof stageLoader>('routes/forum-stage')?.categories ?? []
 	const key = ['user-roles', userId] as const
 	const held = useQuery({
 		queryKey: key,
@@ -46,14 +48,26 @@ export function RoleManager({ userId, roles }: { userId: string; roles: readonly
 	const [error, setError] = useState<string | undefined>(undefined)
 
 	const change = useMutation({
-		mutationFn: async (input: Readonly<{ roleId: string; grant: boolean; days: number }>) => {
-			const path = `/api/forum/users/${userId}/roles/${encodeURIComponent(input.roleId)}`
+		mutationFn: async (
+			input: Readonly<{
+				roleId: string
+				categoryId: string | null
+				grant: boolean
+				days: number
+			}>,
+		) => {
+			const query =
+				!input.grant && input.categoryId !== null
+					? `?categoryId=${encodeURIComponent(input.categoryId)}`
+					: ''
+			const path = `/api/forum/users/${userId}/roles/${encodeURIComponent(input.roleId)}${query}`
 			const response = await fetch(path, {
 				method: input.grant ? 'PUT' : 'DELETE',
 				headers: { 'content-type': 'application/json', accept: 'application/json' },
 				...(input.grant
 					? {
 							body: JSON.stringify({
+								categoryId: input.categoryId,
 								expiresAt:
 									input.days === 0
 										? null
@@ -77,11 +91,11 @@ export function RoleManager({ userId, roles }: { userId: string; roles: readonly
 	})
 
 	if (held.status !== 'success') return null
+	if (!held.data.canManage && held.data.roles.length === 0) return null
 	const byId = new Map(roles.map((role) => [role.id, role]))
-	const givable = held.data.assignable.filter(
-		(role) => !held.data.roles.some((entry) => entry.roleId === role.id),
-	)
-	const assignable = new Set(held.data.assignable.map((role) => role.id))
+	const categoryNames = new Map(categories.map((category) => [category.id, category.name]))
+	const givable = held.data.canManage ? held.data.assignable : []
+	const assignable = new Set(givable.map((role) => role.id))
 	const durationLabel = (count: number) => (count === 0 ? t`永久` : t`${count} 天`)
 
 	return (
@@ -98,32 +112,51 @@ export function RoleManager({ userId, roles }: { userId: string; roles: readonly
 					</p>
 				) : (
 					<ul className="flex flex-col gap-2">
-						{held.data.roles.map((entry) => (
-							<li key={entry.roleId} className="flex items-center gap-2 text-ui">
-								<RoleDot role={byId.get(entry.roleId)} />
-								<span className="text-ink-strong">{roleLabel(i18n, entry.roleId, roles)}</span>
-								<span className="text-ink-weak text-meta">
-									{entry.expiresAt === null ? (
-										<Trans>永久</Trans>
-									) : (
-										<>
-											<Trans>到期</Trans> <Timestamp iso={entry.expiresAt} />
-										</>
+						{held.data.roles.map((entry) => {
+							const catName =
+								entry.categoryId === null
+									? null
+									: (categoryNames.get(entry.categoryId) ?? entry.categoryId)
+							return (
+								<li
+									key={`${entry.roleId}|${entry.categoryId ?? ''}`}
+									className="flex items-center gap-2 text-ui"
+								>
+									<RoleDot role={byId.get(entry.roleId)} />
+									<span className="text-ink-strong">
+										{roleLabel(i18n, entry.roleId, roles)}
+										{catName !== null ? ` · ${catName}` : ''}
+									</span>
+									<span className="text-ink-weak text-meta">
+										{entry.expiresAt === null ? (
+											<Trans>永久</Trans>
+										) : (
+											<>
+												<Trans>到期</Trans> <Timestamp iso={entry.expiresAt} />
+											</>
+										)}
+									</span>
+									{held.data.canManage && assignable.has(entry.roleId) && (
+										<IconButton
+											className="ml-auto"
+											size="sm"
+											label={t`撤销角色`}
+											isDisabled={change.isPending}
+											onPress={() =>
+												change.mutate({
+													roleId: entry.roleId,
+													categoryId: entry.categoryId,
+													grant: false,
+													days: 0,
+												})
+											}
+										>
+											<X aria-hidden />
+										</IconButton>
 									)}
-								</span>
-								{assignable.has(entry.roleId) && (
-									<IconButton
-										className="ml-auto"
-										size="sm"
-										label={t`撤销角色`}
-										isDisabled={change.isPending}
-										onPress={() => change.mutate({ roleId: entry.roleId, grant: false, days: 0 })}
-									>
-										<X aria-hidden />
-									</IconButton>
-								)}
-							</li>
-						))}
+								</li>
+							)
+						})}
 					</ul>
 				)}
 				{givable.length > 0 && (
@@ -157,7 +190,7 @@ export function RoleManager({ userId, roles }: { userId: string; roles: readonly
 							size="sm"
 							tone="primary"
 							isDisabled={roleId === '' || change.isPending}
-							onPress={() => change.mutate({ roleId, grant: true, days })}
+							onPress={() => change.mutate({ roleId, categoryId: null, grant: true, days })}
 						>
 							<Trans>授予</Trans>
 						</Button>

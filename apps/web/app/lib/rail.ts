@@ -38,6 +38,6 @@ export function railMode(preference: RailPreference, depth: number): RailMode {
 /** The rail's width for a mode. Every change of it animates (see the rail's `transition`). */
 export function railWidthClass(mode: RailMode): string {
 	if (mode === 'mini') return 'lg:w-16'
-	if (mode === 'auto') return 'lg:w-16 xl:w-[260px] 2xl:w-[288px]'
-	return 'lg:w-[220px] xl:w-[260px] 2xl:w-[288px]'
+	if (mode === 'auto') return 'lg:w-16 xl:w-[276px] 2xl:w-[300px]'
+	return 'lg:w-[244px] xl:w-[276px] 2xl:w-[300px]'
 }

@@ -152,16 +152,20 @@ export default function LoginRoute({ loaderData, actionData }: Route.ComponentPr
 				<div className="text-ink-weak flex flex-wrap items-center justify-between gap-2 text-meta">
 					{options.registration &&
 						(register ? (
-							<Link to={`/login?${back}`} className="hover:text-ink-strong">
+							<Link viewTransition to={`/login?${back}`} className="hover:text-ink-strong">
 								<Trans>已有账号？登录</Trans>
 							</Link>
 						) : (
-							<Link to={`/login?mode=register&${back}`} className="hover:text-ink-strong">
+							<Link
+								viewTransition
+								to={`/login?mode=register&${back}`}
+								className="hover:text-ink-strong"
+							>
 								<Trans>没有账号？注册</Trans>
 							</Link>
 						))}
 					{!register && options.reset && (
-						<Link to="/reset-password" className="hover:text-ink-strong">
+						<Link viewTransition to="/reset-password" className="hover:text-ink-strong">
 							<Trans>忘记密码</Trans>
 						</Link>
 					)}

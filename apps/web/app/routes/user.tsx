@@ -246,16 +246,19 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 								{manageRoles && <RoleManager userId={user.id} roles={roleList} />}
 								<section>
 									<ProfileListTabs user={user} tab={tab} collectionsOn={collectionsOn} />
-									{tab === 'collections' ? (
-										<ProfileCollections profile={loaderData} />
-									) : (
-										<UserThreads
-											threads={threads}
-											categories={categories}
-											activeId={openRef}
-											detail={detail}
-										/>
-									)}
+									{/* Its own view-transition name: switching tabs moves only this (`tab` motion). */}
+									<div className="[view-transition-name:stage-tab-content]">
+										{tab === 'collections' ? (
+											<ProfileCollections profile={loaderData} />
+										) : (
+											<UserThreads
+												threads={threads}
+												categories={categories}
+												activeId={openRef}
+												detail={detail}
+											/>
+										)}
+									</div>
 								</section>
 							</div>
 						)}
@@ -295,7 +298,7 @@ function ProfileListTabs({
 			: []),
 	] as const
 	return (
-		<nav aria-label={t`发布的内容`} className="mb-2 flex items-center gap-4">
+		<nav aria-label={t`发布的内容`} data-list-tabs className="mb-2 flex items-center gap-4">
 			{items.map((item) => (
 				<StageLink
 					key={item.id}

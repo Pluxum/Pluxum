@@ -345,6 +345,24 @@ describe('ForumAttachmentsPlugin', () => {
 		})
 	})
 
+	it('denies attachment uploads when attachments.upload is revoked', async () => {
+		await using host = await createHost()
+		const { core, admin, alice } = await setUp(host)
+		;(
+			await core.setRoleGrant(admin, 'member', {
+				node: 'attachments.upload',
+				categoryId: null,
+				value: false,
+			})
+		).unwrap()
+		const denied = await client(host, alice.id).post(`/ext/${ATTACHMENTS_EXT_ID}/upload`, {
+			filename: 'blocked.png',
+			contentType: 'image/png',
+			dataBase64: TINY_PNG.toString('base64'),
+		})
+		expect(denied.status).toBe(403)
+	})
+
 	const liveEndpoint = process.env.FORUM_TEST_S3_ENDPOINT
 	const liveAccessKey = process.env.FORUM_TEST_S3_ACCESS_KEY
 	const liveSecretKey = process.env.FORUM_TEST_S3_SECRET_KEY

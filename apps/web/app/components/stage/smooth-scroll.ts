@@ -88,3 +88,31 @@ export function jumpPaneTo(element: HTMLElement, top: number) {
 	}
 	lenis.scrollTo(top, { immediate: true, force: true })
 }
+
+/**
+ * Scrolls `element` into view inside its smooth-scrolling pane (accounting for any sticky pane
+ * header), or falls back to native `scrollIntoView` when Lenis is inactive.
+ */
+export function scrollElementIntoView(element: HTMLElement) {
+	let cursor: HTMLElement | null = element.parentElement
+	while (cursor !== null) {
+		const lenis = instances.get(cursor)
+		if (lenis !== undefined) {
+			const paneRect = cursor.getBoundingClientRect()
+			const elRect = element.getBoundingClientRect()
+			const headHeight = cursor.querySelector<HTMLElement>('.lg\\:pane-bar')?.offsetHeight ?? 0
+			const visibleTop = paneRect.top + headHeight + 8
+			const visibleBottom = paneRect.bottom - 8
+			if (elRect.top < visibleTop) {
+				lenis.scrollTo(Math.max(0, cursor.scrollTop + (elRect.top - visibleTop)), {
+					duration: 0.25,
+				})
+			} else if (elRect.bottom > visibleBottom) {
+				lenis.scrollTo(cursor.scrollTop + (elRect.bottom - visibleBottom), { duration: 0.25 })
+			}
+			return
+		}
+		cursor = cursor.parentElement
+	}
+	element.scrollIntoView({ block: 'nearest' })
+}

@@ -3,7 +3,9 @@ import { BRAND_UPLOAD_CHUNK_BYTES, type BrandAssetKind } from '@pluxum/domain'
 import { ForumCoreWorkbench } from '../workbench.ts'
 import type {
 	AdminCategoryInput,
+	AdminGrantBatchItem,
 	AdminGrantChange,
+	AdminPermissionCheckTarget,
 	AdminResult,
 	AdminRoleInput,
 	AdminUserQuery,
@@ -40,7 +42,7 @@ export const moveCategory = adminScope.mutation(({ api }) => ({
 }))
 
 export const usersQuery = adminScope.queryFamily(({ api }, input: AdminUserQuery) => ({
-	queryKey: ['forum', 'users', input.query, input.page] as const,
+	queryKey: ['forum', 'users', input.query, input.page, input.roleId] as const,
 	queryFn: () => api.usersDto(input),
 }))
 
@@ -62,13 +64,36 @@ export const updateRole = adminScope.mutation(({ api }) => ({
 
 export const deleteRole = adminScope.mutation(({ api }) => ({
 	mutationFn: (id: string) => api.deleteRoleDto(id),
-	workbench: { invalidates: [rolesQuery, usersQuery.all()] },
+	workbench: {
+		invalidates: [
+			rolesQuery,
+			categoriesQuery,
+			usersQuery.all(),
+			roleMembersQuery.all(),
+			categoryMembersQuery.all(),
+		],
+	},
 }))
 
 export const setRoleGrant = adminScope.mutation(({ api }) => ({
 	mutationFn: ({ roleId, change }: { roleId: string; change: AdminGrantChange }) =>
 		api.setRoleGrantDto(roleId, change),
 	workbench: { invalidates: [rolesQuery, categoriesQuery] },
+}))
+
+export const setRoleGrantsBatch = adminScope.mutation(({ api }) => ({
+	mutationFn: (items: readonly AdminGrantBatchItem[]) => api.setRoleGrantsBatchDto(items),
+	workbench: { invalidates: [rolesQuery, categoriesQuery] },
+}))
+
+export const roleMembersQuery = adminScope.queryFamily(({ api }, roleId: string) => ({
+	queryKey: ['forum', 'role-members', roleId] as const,
+	queryFn: () => api.roleMembersDto(roleId),
+}))
+
+export const categoryMembersQuery = adminScope.queryFamily(({ api }, categoryId: string) => ({
+	queryKey: ['forum', 'category-members', categoryId] as const,
+	queryFn: () => api.categoryMembersDto(categoryId),
 }))
 
 export const userPermissionsQuery = adminScope.queryFamily(({ api }, userId: string) => ({
@@ -78,7 +103,16 @@ export const userPermissionsQuery = adminScope.queryFamily(({ api }, userId: str
 
 export const setUserRole = adminScope.mutation(({ api }) => ({
 	mutationFn: (input: AdminUserRoleChange) => api.setUserRoleDto(input),
-	workbench: { invalidates: [usersQuery.all(), userPermissionsQuery.all()] },
+	workbench: {
+		invalidates: [
+			rolesQuery,
+			categoriesQuery,
+			usersQuery.all(),
+			userPermissionsQuery.all(),
+			roleMembersQuery.all(),
+			categoryMembersQuery.all(),
+		],
+	},
 }))
 
 export const setUserGrant = adminScope.mutation(({ api }) => ({
@@ -89,14 +123,14 @@ export const setUserGrant = adminScope.mutation(({ api }) => ({
 
 export const checkPermission = adminScope.mutation(({ api }) => ({
 	mutationFn: ({
-		userId,
+		target,
 		node,
 		categoryId,
 	}: {
-		userId: string | null
+		target: AdminPermissionCheckTarget
 		node: string
 		categoryId: string | null
-	}) => api.checkPermissionDto(userId, node, categoryId),
+	}) => api.checkPermissionDto(target, node, categoryId),
 }))
 
 export const brandQuery = adminScope.query(({ api }) => ({

@@ -8,6 +8,7 @@ import {
 	listPathOf,
 	pagePathOf,
 	listShouldRevalidate,
+	onlyTabChanged,
 	resolveStage,
 	stageDetailHref,
 	type StageMatch,
@@ -263,5 +264,15 @@ describe('3-Depth Stage Manager routing & revalidation', () => {
 				}),
 			),
 		).toBe(true)
+	})
+})
+
+describe('onlyTabChanged', () => {
+	it("tells a switch between a list's own tabs from another list or page", () => {
+		expect(onlyTabChanged('/u/ann', '/u/ann?tab=notes')).toBe(true)
+		expect(onlyTabChanged('/u/ann?tab=notes&page=2', '/u/ann?page=2&tab=collections')).toBe(true)
+		expect(onlyTabChanged('/u/ann?tab=notes', '/u/ann?tab=notes&page=2')).toBe(false)
+		expect(onlyTabChanged('/u/ann?page=2', '/u/ann?tab=notes')).toBe(false)
+		expect(onlyTabChanged('/u/ann', '/u/bob?tab=notes')).toBe(false)
 	})
 })

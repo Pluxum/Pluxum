@@ -3,6 +3,9 @@ import { useSyncExternalStore } from 'react'
 /** Below the `lg` breakpoint: phones and tablets, where the frame has no category column. */
 export const NARROW_QUERY = '(max-width: 1023px)'
 
+/** Where `data-rail="auto"` shows only icons (`lg` up to `xl`). Matches `@custom-variant rail-mini`. */
+export const RAIL_AUTO_MINI_QUERY = '(min-width: 64rem) and (width < 80rem)'
+
 /**
  * Whether a media query matches, kept current as the window changes. The server and the first
  * client render answer `false`, so markup that depends on it should be something opened later

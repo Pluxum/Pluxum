@@ -111,7 +111,7 @@ async function setUp(host: Host) {
 			body: 'where',
 		})
 	).unwrap()
-	return { core, alice, bob, thread }
+	return { core, admin, alice, bob, talk, thread }
 }
 
 describe('ForumPollsPlugin', () => {
@@ -204,5 +204,45 @@ describe('ForumPollsPlugin', () => {
 			items: [{ id: bob.id, handle: expect.any(String), displayName: 'Bob' }],
 			total: 1,
 		})
+	})
+
+	it('enforces per-category polls.create and polls.vote permission nodes', async () => {
+		await using host = await createHost()
+		const { core, admin, alice, bob, talk, thread } = await setUp(host)
+		const asAlice = client(host, alice.id)
+		const asBob = client(host, bob.id)
+
+		;(
+			await core.setRoleGrant(admin, 'member', {
+				node: 'polls.create',
+				categoryId: talk.id,
+				value: false,
+			})
+		).unwrap()
+		expect(
+			(await asAlice.post(`${EXT}/create`, { threadId: thread.id, options: ['a', 'b'] })).status,
+		).toBe(403)
+
+		;(
+			await core.setRoleGrant(admin, 'member', {
+				node: 'polls.create',
+				categoryId: talk.id,
+				value: null,
+			})
+		).unwrap()
+		expect(
+			(await asAlice.post(`${EXT}/create`, { threadId: thread.id, options: ['a', 'b'] })).status,
+		).toBe(200)
+
+		;(
+			await core.setRoleGrant(admin, 'member', {
+				node: 'polls.vote',
+				categoryId: talk.id,
+				value: false,
+			})
+		).unwrap()
+		expect((await asBob.post(`${EXT}/vote`, { threadId: thread.id, choices: [0] })).status).toBe(
+			403,
+		)
 	})
 })

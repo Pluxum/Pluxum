@@ -13,6 +13,8 @@ export type AdminCategory = Readonly<{
 	postCount: number
 	/** How many role grants apply only inside it. */
 	overrides: number
+	/** How many scoped role assignments exist inside it. */
+	scopedMembers: number
 }>
 
 export type AdminCategoryInput = Readonly<{
@@ -22,14 +24,18 @@ export type AdminCategoryInput = Readonly<{
 	description: string
 }>
 
+export type AdminUserScopedRole = Readonly<{ roleId: string; categoryId: string }>
+
 export type AdminUser = Readonly<{
 	id: string
 	number: number
 	handle: string
 	displayName: string
 	createdAt: string
-	/** Assigned roles (unexpired), weakest first. */
+	/** Global assigned roles (unexpired), weakest first. */
 	roles: readonly string[]
+	/** Category-scoped assigned roles (unexpired). */
+	scopedRoles: readonly AdminUserScopedRole[]
 }>
 
 export type AdminUserPage = Readonly<{
@@ -39,7 +45,11 @@ export type AdminUserPage = Readonly<{
 	pageSize: number
 }>
 
-export type AdminUserQuery = Readonly<{ query: string; page: number }>
+export type AdminUserQuery = Readonly<{
+	query: string
+	page: number
+	roleId: string | null
+}>
 
 /** A grant as the admin page shows and sets it; `value` null removes it. */
 export type AdminGrant = Readonly<{
@@ -56,6 +66,11 @@ export type AdminGrantChange = Readonly<{
 	expiresAt: string | null
 }>
 
+export type AdminGrantBatchItem = Readonly<{
+	roleId: string
+	change: AdminGrantChange
+}>
+
 export type AdminRoleDetail = Readonly<{
 	id: string
 	name: string
@@ -65,10 +80,12 @@ export type AdminRoleDetail = Readonly<{
 	color: string | null
 	badge: boolean
 	builtIn: boolean
+	memberCount: number
 	grants: readonly AdminGrant[]
 }>
 
 export type AdminRoleInput = Readonly<{
+	/** Empty string auto-derives an ID on creation. */
 	id: string
 	name: string
 	description: string
@@ -85,6 +102,7 @@ export type AdminPermissionNode = Readonly<{
 	/** The weakest built-in role holding it by default; null for none. */
 	default: string | null
 	contextual: boolean
+	guestAllowed: boolean
 }>
 
 export type AdminPermissionGroup = Readonly<{
@@ -101,7 +119,11 @@ export type AdminRolesView = Readonly<{
 	weightRange: Readonly<{ min: number; max: number }>
 }>
 
-export type AdminUserRole = Readonly<{ roleId: string; expiresAt: string | null }>
+export type AdminUserRole = Readonly<{
+	roleId: string
+	categoryId: string | null
+	expiresAt: string | null
+}>
 
 export type AdminUserPermissions = Readonly<{
 	roles: readonly AdminUserRole[]
@@ -111,15 +133,42 @@ export type AdminUserPermissions = Readonly<{
 export type AdminUserRoleChange = Readonly<{
 	userId: string
 	roleId: string
+	categoryId: string | null
 	granted: boolean
 	/** When granting: ISO time it lapses, or null for never. */
 	expiresAt: string | null
 }>
 
+export type AdminRoleMember = Readonly<{
+	userId: string
+	handle: string
+	displayName: string
+	number: number
+	categoryId: string | null
+	expiresAt: string | null
+}>
+
+export type AdminCategoryMember = AdminRoleMember & Readonly<{ roleId: string }>
+
+export type AdminPermissionCheckTarget =
+	| Readonly<{ kind: 'guest' }>
+	| Readonly<{ kind: 'user'; userId: string }>
+	| Readonly<{ kind: 'role'; roleId: string }>
+
+export type AdminPermissionTraceStep = Readonly<{
+	tier: string
+	label: string
+	value: boolean
+	decided: boolean
+}>
+
 export type AdminPermissionCheck = Readonly<{
 	allowed: boolean
+	grantValue: boolean
+	policyBlocked: boolean
 	/** Which grant decided, in words. */
 	reason: string
+	trace: readonly AdminPermissionTraceStep[]
 }>
 
 /** What a change answers: done, or why not (shown to the operator as is). */
@@ -150,12 +199,15 @@ export interface ForumAdminApi extends RpcTarget {
 	updateRoleDto(roleId: string, input: AdminRoleInput): Promise<AdminResult>
 	deleteRoleDto(roleId: string): Promise<AdminResult>
 	setRoleGrantDto(roleId: string, change: AdminGrantChange): Promise<AdminResult>
+	setRoleGrantsBatchDto(items: readonly AdminGrantBatchItem[]): Promise<AdminResult>
+	roleMembersDto(roleId: string): Promise<readonly AdminRoleMember[]>
+	categoryMembersDto(categoryId: string): Promise<readonly AdminCategoryMember[]>
 	userPermissionsDto(userId: string): Promise<AdminUserPermissions | null>
 	setUserRoleDto(input: AdminUserRoleChange): Promise<AdminResult>
 	setUserGrantDto(userId: string, change: AdminGrantChange): Promise<AdminResult>
-	/** Whether the account (or a guest, `userId` null) holds `node`, and why. */
+	/** Whether the target holds `node`, why, and the full evaluation trace. */
 	checkPermissionDto(
-		userId: string | null,
+		target: AdminPermissionCheckTarget,
 		node: string,
 		categoryId: string | null,
 	): Promise<AdminPermissionCheck>

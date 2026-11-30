@@ -39,8 +39,8 @@ const THRESHOLD_NODES = {
 } as const
 
 /**
- * Restricts a category the way the old per-category thresholds did (and the migration converts
- * them): the built-in roles below each threshold are denied the node there.
+ * Restricts a category using Tier-2 per-category grants: denies roles below `threshold`
+ * and explicitly grants the threshold role when it must override `member`.
  */
 async function restrict(
 	core: ForumCorePlugin,
@@ -49,18 +49,32 @@ async function restrict(
 	access: Partial<Record<keyof typeof THRESHOLD_NODES, Threshold>>,
 ) {
 	const kinds = (['view', 'post', 'reply'] as const).filter((what) => access[what] !== undefined)
-	const changes = kinds.flatMap((what) => {
-		const floor = THRESHOLDS.indexOf(access[what] ?? 'guest')
-		return THRESHOLDS.map((roleId, rank) => {
-			const deny = rank < floor && !(what !== 'view' && roleId === 'guest')
-			return core.setRoleGrant(admin, roleId, {
+	const items = kinds.flatMap((what) => {
+		const threshold = access[what] ?? 'guest'
+		const valueFor = (roleId: Threshold): boolean | null => {
+			if (threshold === 'guest') return null
+			if (threshold === 'member') return what === 'view' && roleId === 'guest' ? false : null
+			if (threshold === 'moderator') {
+				if (roleId === 'guest') return what === 'view' ? false : null
+				if (roleId === 'member') return false
+				if (roleId === 'moderator') return true
+				return null
+			}
+			if (roleId === 'guest') return what === 'view' ? false : null
+			if (roleId === 'member') return false
+			if (roleId === 'admin') return true
+			return null
+		}
+		return THRESHOLDS.map((roleId) => ({
+			roleId,
+			change: {
 				node: THRESHOLD_NODES[what],
 				categoryId,
-				value: deny ? false : null,
-			})
-		})
+				value: valueFor(roleId),
+			},
+		}))
 	})
-	for (const result of await Promise.all(changes)) result.unwrap()
+	;(await core.setRoleGrantsBatch(admin, items)).unwrap()
 }
 
 /** An admin, two members and one category to post in. */

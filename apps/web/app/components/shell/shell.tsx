@@ -10,6 +10,7 @@ import { Notice } from '../ui/display'
 import { ShellSlots } from '../../slots/slots'
 import { siteOf } from '../../lib/site'
 import { BrandMark } from './logo-mark'
+import { NavigationProgress } from './navigation-progress'
 import { SiteFooter } from './site-footer'
 import { UserMenu } from './user-menu'
 
@@ -42,6 +43,7 @@ export function Shell({ meta, children }: { meta: MetaDto | null; children: Reac
 			className={`flex min-h-screen flex-col${isSplitStage ? ' lg:h-dvh lg:overflow-hidden' : ''}`}
 		>
 			<StageMotionSync />
+			<NavigationProgress />
 			<a
 				href="#main"
 				className="bg-accent text-page sr-only z-50 px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

@@ -2,7 +2,7 @@ import type { ThreadDetailDto, UserDto, UserProfileDto } from '@pluxum/domain'
 import { MessageSquare } from 'lucide-react'
 import { useDebouncer } from '@tanstack/react-pacer'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Popover } from 'react-aria-components'
 import { useLingui } from '@lingui/react/macro'
 
@@ -76,9 +76,18 @@ export function HoverCards() {
 	const [open, setOpen] = useState<{ anchor: HTMLAnchorElement; target: PreviewTarget } | null>(
 		null,
 	)
+	const anchorRef = useRef<HTMLAnchorElement | null>(null)
+	const [displayed, setDisplayed] = useState<{ card: Card; floor: number | null } | null>(null)
+	const updateOpen = useCallback(
+		(next: { anchor: HTMLAnchorElement; target: PreviewTarget } | null) => {
+			if (next !== null) anchorRef.current = next.anchor
+			setOpen(next)
+		},
+		[],
+	)
 	// Opening waits for the pointer to rest on a link, closing gives it time to reach the card;
 	// either replaces the other while it waits.
-	const schedule = useDebouncer(setOpen, {
+	const schedule = useDebouncer(updateOpen, {
 		wait: (debouncer) =>
 			debouncer.store.state.lastArgs?.[0] == null ? CLOSE_DELAY_MS : OPEN_DELAY_MS,
 	})
@@ -129,17 +138,26 @@ export function HoverCards() {
 		retry: false,
 	})
 	const shown = preview.data ?? null
-	if (open === null || shown === null) return null
+	const openFloor = open?.target.kind === 'thread' ? open.target.floor : null
+	if (
+		open !== null &&
+		shown !== null &&
+		(displayed?.card !== shown || displayed.floor !== openFloor)
+	) {
+		setDisplayed({ card: shown, floor: openFloor })
+	}
+	if (displayed === null) return null
+	const shownCard = displayed.card
 	// Named locals: a member expression inside `t` would become an anonymous `{0}` placeholder.
-	const noteAuthor = shown.kind === 'thread' ? shown.author : ''
-	const floor = open.target.kind === 'thread' ? open.target.floor : null
-	const threads = shown.kind === 'user' ? shown.threads : 0
-	const posts = shown.kind === 'user' ? shown.posts : 0
+	const noteAuthor = shownCard.kind === 'thread' ? shownCard.author : ''
+	const floor = displayed.floor
+	const threads = shownCard.kind === 'user' ? shownCard.threads : 0
+	const posts = shownCard.kind === 'user' ? shownCard.posts : 0
 	return (
 		<Popover
-			isOpen
+			isOpen={open !== null && shown !== null}
 			isNonModal
-			triggerRef={{ current: open.anchor }}
+			triggerRef={anchorRef}
 			placement="bottom start"
 			offset={6}
 			shouldCloseOnInteractOutside={() => false}
@@ -152,36 +170,38 @@ export function HoverCards() {
 				onMouseEnter={cancel}
 				onMouseLeave={() => maybeExecute(null)}
 			>
-				{shown.kind === 'thread' ? (
+				{shownCard.kind === 'thread' ? (
 					<>
 						<p className="text-ink-strong leading-snug font-bold break-words">
-							{shown.title ?? t`${noteAuthor} 的动态`}
+							{shownCard.title ?? t`${noteAuthor} 的动态`}
 						</p>
 						<p className="text-ink-weak flex flex-wrap items-center gap-x-2 text-meta">
-							<span>{shown.category ?? i18n._(STREAM_LABEL)}</span>
+							<span>{shownCard.category ?? i18n._(STREAM_LABEL)}</span>
 							<span aria-hidden>·</span>
-							<span>{shown.author}</span>
+							<span>{shownCard.author}</span>
 							<span className="flex items-center gap-1 tabular-nums">
 								<MessageSquare aria-hidden size={12} />
-								{shown.replies}
+								{shownCard.replies}
 							</span>
 							{floor !== null && <span>{t`指向第 ${floor} 楼`}</span>}
 						</p>
-						{shown.excerpt !== '' && (
-							<p className="text-ink line-clamp-4 leading-relaxed break-words">{shown.excerpt}</p>
+						{shownCard.excerpt !== '' && (
+							<p className="text-ink line-clamp-4 leading-relaxed break-words">
+								{shownCard.excerpt}
+							</p>
 						)}
 					</>
 				) : (
 					<>
-						<p className="text-ink-strong font-bold">{shown.user.displayName}</p>
-						{shown.ghost ? (
-							<p className="text-ink-weak text-meta">@{shown.user.handle}</p>
+						<p className="text-ink-strong font-bold">{shownCard.user.displayName}</p>
+						{shownCard.ghost ? (
+							<p className="text-ink-weak text-meta">@{shownCard.user.handle}</p>
 						) : (
 							<>
 								<p className="text-ink-weak text-meta tabular-nums">
-									@{shown.user.handle} · {t`${threads} 主题`} · {t`${posts} 回复`}
+									@{shownCard.user.handle} · {t`${threads} 主题`} · {t`${posts} 回复`}
 								</p>
-								<UserHeaderSlots user={shown.user} compact />
+								<UserHeaderSlots user={shownCard.user} compact />
 							</>
 						)}
 					</>

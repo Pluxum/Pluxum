@@ -3,11 +3,13 @@ import {
 	BRAND_UPLOAD_CHUNK_BYTES,
 	GUEST,
 	isBrandAssetKind,
+	isNodeGuestEligible,
 	ROLE_WEIGHT_MAX,
 	ROLE_WEIGHT_MIN,
 	type BrandAssetKind,
 	type PermissionGrant,
 	type PermissionResolution,
+	type PermissionTraceStep,
 	type Principal,
 } from '@pluxum/domain'
 import { assertWorkbenchDto } from '@pluxel/workbench/server'
@@ -18,11 +20,16 @@ import type {
 	AdminBrandAsset,
 	AdminCategory,
 	AdminCategoryInput,
+	AdminCategoryMember,
 	AdminGrant,
+	AdminGrantBatchItem,
 	AdminGrantChange,
 	AdminPermissionCheck,
+	AdminPermissionCheckTarget,
+	AdminPermissionTraceStep,
 	AdminResult,
 	AdminRoleInput,
+	AdminRoleMember,
 	AdminRolesView,
 	AdminUserPage,
 	AdminUserPermissions,
@@ -53,6 +60,15 @@ function text(value: unknown, max: number): string | null {
 
 function failed(message: string): AdminResult {
 	return { ok: false, message }
+}
+
+const TIER_LABELS: Readonly<Record<PermissionTraceStep['tier'], string>> = {
+	user: '账号直接授权',
+	'category-role': '角色（本版块）',
+	'category-base': '基础身份（本版块）',
+	'global-role': '角色（全局）',
+	'global-base': '基础身份（全局）',
+	default: '内置默认值',
 }
 
 /** One open of the admin page. Inputs come from the browser, so every method checks them. */
@@ -128,7 +144,11 @@ export class ForumAdminTarget extends RpcTarget implements ForumAdminApi {
 				}
 			}
 		}
-		const list = (await this.core.listCategories(WORKBENCH_OPERATOR)).map((category) => ({
+		const [cats, scopedCounts] = await Promise.all([
+			this.core.listCategories(WORKBENCH_OPERATOR),
+			this.core.categoryScopedMemberCounts(),
+		])
+		const list = cats.map((category) => ({
 			id: category.id,
 			slug: category.slug,
 			name: category.name,
@@ -137,6 +157,7 @@ export class ForumAdminTarget extends RpcTarget implements ForumAdminApi {
 			threadCount: category.threadCount,
 			postCount: category.postCount,
 			overrides: overrides.get(category.id) ?? 0,
+			scopedMembers: scopedCounts.get(category.id) ?? 0,
 		}))
 		assertWorkbenchDto(list, 'Forum categories')
 		return list
@@ -201,9 +222,23 @@ export class ForumAdminTarget extends RpcTarget implements ForumAdminApi {
 	async usersDto(input: AdminUserQuery): Promise<AdminUserPage> {
 		const query = text(input?.query, 64) ?? ''
 		const page = Number.isSafeInteger(input?.page) && input.page >= 1 ? input.page : 1
-		const result = await this.core.listUsers({ query, page, pageSize: 20 })
+		const roleId =
+			input?.roleId === null || input?.roleId === undefined ? null : text(input.roleId, 64)
+		const result = await this.core.listUsers({
+			query,
+			page,
+			pageSize: 20,
+			...(roleId ? { roleId } : {}),
+		})
 		const dto: AdminUserPage = {
-			items: result.items.map((user) => ({ ...user, roles: [...user.roles] })),
+			items: result.items.map((user) => ({
+				...user,
+				roles: [...user.roles],
+				scopedRoles: user.scopedRoles.map((entry) => ({
+					roleId: entry.roleId,
+					categoryId: entry.categoryId,
+				})),
+			})),
 			total: result.total,
 			page: result.page,
 			pageSize: result.pageSize,
@@ -216,7 +251,10 @@ export class ForumAdminTarget extends RpcTarget implements ForumAdminApi {
 
 	async rolesDto(): Promise<AdminRolesView> {
 		const roles = this.core.roleDetails(WORKBENCH_OPERATOR).unwrapOr([])
-		const categories = await this.core.listCategories(WORKBENCH_OPERATOR)
+		const [categories, memberCounts] = await Promise.all([
+			this.core.listCategories(WORKBENCH_OPERATOR),
+			this.core.roleMemberCounts(),
+		])
 		const dto: AdminRolesView = {
 			roles: roles.map((role) => ({
 				id: role.id,
@@ -227,6 +265,7 @@ export class ForumAdminTarget extends RpcTarget implements ForumAdminApi {
 				color: role.color,
 				badge: role.badge,
 				builtIn: role.builtIn,
+				memberCount: memberCounts.get(role.id) ?? 0,
 				grants: role.grants.map(grantDto),
 			})),
 			groups: this.core.permissionGroups().map((group) => ({
@@ -238,6 +277,7 @@ export class ForumAdminTarget extends RpcTarget implements ForumAdminApi {
 					description: node.description ?? '',
 					default: node.default,
 					contextual: node.contextual,
+					guestAllowed: isNodeGuestEligible(node),
 				})),
 			})),
 			categories: categories.map(({ id, name }) => ({ id, name })),
@@ -283,6 +323,38 @@ export class ForumAdminTarget extends RpcTarget implements ForumAdminApi {
 		return result.isOk() ? { ok: true } : failed(result.error.message)
 	}
 
+	async setRoleGrantsBatchDto(items: readonly AdminGrantBatchItem[]): Promise<AdminResult> {
+		if (!Array.isArray(items) || items.length > 500) return failed('输入无效')
+		const parsed: Array<{ roleId: string; change: AdminGrantChange }> = []
+		for (const item of items) {
+			const roleId = text(item?.roleId, 64)
+			const change = grantChange(item?.change)
+			if (roleId === null || change === null) return failed('输入无效')
+			parsed.push({ roleId, change })
+		}
+		const result = await this.core.setRoleGrantsBatch(WORKBENCH_OPERATOR, parsed)
+		return result.isOk() ? { ok: true } : failed(result.error.message)
+	}
+
+	async roleMembersDto(roleId: string): Promise<readonly AdminRoleMember[]> {
+		const id = text(roleId, 64)
+		if (id === null) return []
+		const found = await this.core.roleMembers(WORKBENCH_OPERATOR, id)
+		if (found.isErr()) return []
+		const dto = found.value.map((member) => ({ ...member }))
+		assertWorkbenchDto(dto, 'Forum role members')
+		return dto
+	}
+
+	async categoryMembersDto(categoryId: string): Promise<readonly AdminCategoryMember[]> {
+		if (!isId(categoryId)) return []
+		const found = await this.core.categoryMembers(WORKBENCH_OPERATOR, categoryId)
+		if (found.isErr()) return []
+		const dto = found.value.map((member) => ({ ...member }))
+		assertWorkbenchDto(dto, 'Forum category members')
+		return dto
+	}
+
 	async userPermissionsDto(userId: string): Promise<AdminUserPermissions | null> {
 		if (!isId(userId)) return null
 		const found = await this.core.userPermissions(WORKBENCH_OPERATOR, userId)
@@ -299,10 +371,15 @@ export class ForumAdminTarget extends RpcTarget implements ForumAdminApi {
 		const userId = text(input?.userId, 64)
 		const roleId = text(input?.roleId, 64)
 		if (userId === null || !isId(userId) || roleId === null) return failed('输入无效')
+		const categoryId =
+			input.categoryId === null || input.categoryId === undefined
+				? null
+				: text(input.categoryId, 64)
+		if (categoryId !== null && !isId(categoryId)) return failed('输入无效')
 		const expiresAt = input.expiresAt === null ? null : text(input.expiresAt, 64)
 		const result = input.granted
-			? await this.core.assignRole(WORKBENCH_OPERATOR, userId, roleId, expiresAt)
-			: await this.core.unassignRole(WORKBENCH_OPERATOR, userId, roleId)
+			? await this.core.assignRole(WORKBENCH_OPERATOR, userId, roleId, expiresAt, categoryId)
+			: await this.core.unassignRole(WORKBENCH_OPERATOR, userId, roleId, categoryId)
 		return result.isOk() ? { ok: true } : failed(result.error.message)
 	}
 
@@ -314,41 +391,111 @@ export class ForumAdminTarget extends RpcTarget implements ForumAdminApi {
 	}
 
 	async checkPermissionDto(
-		userId: string | null,
+		target: AdminPermissionCheckTarget,
 		node: string,
 		categoryId: string | null,
 	): Promise<AdminPermissionCheck> {
-		if (typeof node !== 'string' || (userId !== null && !isId(userId))) {
-			return { allowed: false, reason: '输入无效' }
+		const invalidResult: AdminPermissionCheck = {
+			allowed: false,
+			grantValue: false,
+			policyBlocked: false,
+			reason: '输入无效',
+			trace: [],
 		}
-		const context = categoryId !== null && isId(categoryId) ? categoryId : null
-		const principal: Principal = userId === null ? GUEST : await this.core.principalOf(userId)
-		const decided = this.core.explainPermission(principal, node, context)
-		// The policy chain may still refuse what the grants allow (a ban, a lock).
-		const allowed = this.core.can(principal, node, context === null ? {} : { categoryId: context })
-		return { allowed, reason: this.reasonOf(decided, allowed) }
-	}
+		if (
+			typeof node !== 'string' ||
+			node.trim() === '' ||
+			target === null ||
+			typeof target !== 'object'
+		) {
+			return invalidResult
+		}
+		if (categoryId !== null && !isId(categoryId)) return invalidResult
+		const context = categoryId
+		let principal: Principal
+		if (target.kind === 'guest') {
+			principal = GUEST
+		} else if (target.kind === 'user') {
+			if (!isId(target.userId)) return invalidResult
+			principal = await this.core.principalOf(target.userId)
+		} else if (target.kind === 'role') {
+			const roleId = text(target.roleId, 64)
+			if (roleId === null) return invalidResult
+			principal =
+				roleId === 'guest'
+					? GUEST
+					: roleId === 'member'
+						? { userId: '__preview__', roles: ['member'] }
+						: { userId: '__preview__', roles: ['member', roleId] }
+		} else {
+			return invalidResult
+		}
 
-	private reasonOf(decided: PermissionResolution, allowed: boolean): string {
-		const roles = new Map(
+		const decided = this.core.explainPermission(principal, node, context, true)
+		const allowed = this.core.can(principal, node, context === null ? {} : { categoryId: context })
+		const policyBlocked = decided.value && !allowed
+		const roleNames = new Map(
 			this.core
 				.roleDetails(WORKBENCH_OPERATOR)
 				.unwrapOr([])
 				.map((role) => [role.id, role.name]),
 		)
+		const categoryNames = new Map(
+			(await this.core.listCategories(WORKBENCH_OPERATOR)).map((cat) => [cat.id, cat.name]),
+		)
+		const trace: AdminPermissionTraceStep[] = (decided.trace ?? []).map((step) => ({
+			tier: step.tier === 'category-role' && step.scoped ? '分区角色' : TIER_LABELS[step.tier],
+			label: this.stepLabel(step, roleNames, categoryNames),
+			value: step.value,
+			decided: step.decided,
+		}))
+		const out: AdminPermissionCheck = {
+			allowed,
+			grantValue: decided.value,
+			policyBlocked,
+			reason: this.reasonOf(decided, allowed, roleNames, categoryNames),
+			trace,
+		}
+		assertWorkbenchDto(out, 'Forum permission check')
+		return out
+	}
+
+	private stepLabel(
+		step: PermissionTraceStep,
+		roleNames: ReadonlyMap<string, string>,
+		categoryNames: ReadonlyMap<string, string>,
+	): string {
+		const scope =
+			step.categoryId === null
+				? '全局'
+				: `版块「${categoryNames.get(step.categoryId) ?? step.categoryId}」`
+		if (step.tier === 'user') return `${scope}直接授权 ${step.pattern ?? ''}`
+		const roleName = step.roleId ? (roleNames.get(step.roleId) ?? step.roleId) : ''
+		if (step.tier === 'default') return `角色「${roleName}」的默认权限`
+		const scopedMark = step.scoped ? '（分区绑定）' : ''
+		return `角色「${roleName}」${scopedMark}的${scope}授权 ${step.pattern ?? ''}`
+	}
+
+	private reasonOf(
+		decided: PermissionResolution,
+		allowed: boolean,
+		roles: ReadonlyMap<string, string>,
+		categories: ReadonlyMap<string, string>,
+	): string {
 		const source = decided.source
+		const scopeLabel = (id: string | null) =>
+			id === null ? '全局' : `版块「${categories.get(id) ?? id}」`
 		const grant =
 			source === null
 				? '没有任何角色或账号授予它'
 				: source.kind === 'default'
 					? `角色「${roles.get(source.roleId) ?? source.roleId}」的默认权限`
 					: source.kind === 'user'
-						? `账号自身的${scopeOf(source.categoryId)}授权 ${source.pattern}`
-						: `角色「${roles.get(source.roleId) ?? source.roleId}」的${scopeOf(source.categoryId)}授权 ${source.pattern}`
-		const verdict = decided.value ? '允许' : '拒绝'
-		return allowed === decided.value
-			? `${verdict}：${grant}`
-			: `${verdict}：${grant}；但策略${allowed ? '放行' : '拒绝'}了它（例如封禁或版块不可见）`
+						? `账号自身的${scopeLabel(source.categoryId)}授权 ${source.pattern}`
+						: `角色「${roles.get(source.roleId) ?? source.roleId}」${source.scoped ? '（分区绑定）' : ''}的${scopeLabel(source.categoryId)}授权 ${source.pattern}`
+		const verdict = allowed ? '允许' : '拒绝'
+		if (allowed === decided.value) return `${verdict}：${grant}`
+		return `${verdict}：节点本身${decided.value ? '允许' : '拒绝'}（${grant}），但策略${allowed ? '放行' : '拒绝'}了它（例如账号封禁、版块不可见或游客不可执行）`
 	}
 
 	private categoryInput(input: AdminCategoryInput): AdminCategoryInput | null {
@@ -359,8 +506,6 @@ export class ForumAdminTarget extends RpcTarget implements ForumAdminApi {
 		return { name, slug: slug.trim(), description }
 	}
 }
-
-const scopeOf = (categoryId: string | null) => (categoryId === null ? '全局' : '本版块')
 
 function grantDto(grant: PermissionGrant): AdminGrant {
 	return {

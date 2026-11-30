@@ -4,12 +4,12 @@ import { useQuery } from '@tanstack/react-query'
 import { MessageSquare, Send } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useFetcher, useNavigate, useRouteLoaderData } from 'react-router'
+import { useFetcher, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Composer } from '../../components/composer/composer'
 import { CARD_STALE_MS, loadCard, type Card } from '../../components/hover/hover-cards'
-import { StageLink } from '../../components/stage/stage'
+import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
 import { FormError } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
@@ -73,7 +73,7 @@ export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions'])
 	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
 	const context = useThreadContext()
 	const fetcher = useFetcher<NoteResult>()
-	const navigate = useNavigate()
+	const navigate = useStageNavigate()
 	const [open, setOpen] = useState(false)
 	const available = context !== null && !post.deleted && meta?.viewer.can.postNote === true
 	const openDialog = useCallback(() => setOpen(true), [])

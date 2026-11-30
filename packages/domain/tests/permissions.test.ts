@@ -6,6 +6,7 @@ import {
 	evaluatePolicies,
 	expandRoles,
 	GUEST,
+	isNodeGuestEligible,
 	isPermissionPattern,
 	outranks,
 	patternsOf,
@@ -26,6 +27,7 @@ const admin: Principal = { userId: 'u-admin', roles: ['member', 'admin'] }
 const pluginNodes: PermissionNodeDef[] = [
 	{ node: 'messages.contact-anyone', label: '', default: 'moderator', contextual: false },
 	{ node: 'polls.close.any', label: '', default: null, contextual: true },
+	{ node: 'public.feature', label: '', default: null, contextual: true, guestAllowed: true },
 ]
 const nodes = [...CORE_PERMISSION_NODES, ...pluginNodes]
 
@@ -51,6 +53,7 @@ const can = (
 		principal,
 		action,
 		resource,
+		guestAllowed: isNodeGuestEligible(model.nodes.get(action)),
 		has: (node) =>
 			resolvePermission(model, principal, node, { categoryId: resource.categoryId }).value,
 	})
@@ -100,10 +103,25 @@ describe('core policy with the default grants', () => {
 		expect(can(plain, moderator, 'messages.contact-anyone')).toBe(true)
 		expect(can(plain, admin, 'polls.close.any')).toBe(false)
 	})
+
+	it('never lets a guest write, moderate, manage or use non-guest plugin nodes', () => {
+		const model = compileModel(
+			[role('guest', 0, [], [grant('*', true), grant('thread.create', true)])],
+			nodes,
+		)
+		expect(resolvePermission(model, GUEST, 'thread.create').value).toBe(true)
+		expect(can(model, GUEST, 'thread.create')).toBe(false)
+		expect(can(model, GUEST, 'category.manage')).toBe(false)
+		expect(can(model, GUEST, 'roles.manage')).toBe(false)
+		expect(can(model, GUEST, 'thread.moderate')).toBe(false)
+		expect(can(model, GUEST, 'thread.edit.own')).toBe(false)
+		expect(can(model, GUEST, 'messages.contact-anyone')).toBe(false)
+		expect(can(model, GUEST, 'public.feature')).toBe(true)
+	})
 })
 
 describe('resolution', () => {
-	it('expands inheritance strongest first, ignoring unknown parents and cycles', () => {
+	it('expands inheritance strongest first, ignoring unknown parents, implied parents and cycles', () => {
 		const model = compileModel(
 			[
 				role('veteran', 200, ['member', 'nobody']),
@@ -112,66 +130,131 @@ describe('resolution', () => {
 			],
 			nodes,
 		)
-		expect(expandRoles(model, ['veteran']).map((r) => r.id)).toEqual(['veteran', 'member', 'guest'])
-		expect(expandRoles(model, ['loop-a']).map((r) => r.id)).toEqual(['loop-b', 'loop-a'])
-		expect(expandRoles(model, ['admin']).map((r) => r.id)).toEqual([
-			'admin',
-			'moderator',
+		expect(expandRoles(model, ['veteran']).map((r) => r.id)).toEqual(['veteran'])
+		expect(expandRoles(model, ['member', 'veteran']).map((r) => r.id)).toEqual([
+			'veteran',
 			'member',
-			'guest',
 		])
+		expect(expandRoles(model, ['loop-a']).map((r) => r.id)).toEqual(['loop-b', 'loop-a'])
+		expect(expandRoles(model, ['admin']).map((r) => r.id)).toEqual(['admin', 'moderator'])
 	})
 
-	it('lets a stronger layer win over a weaker one, and the account over every role', () => {
+	it('applies 4-tier scope-before-role resolution without built-in default short-circuiting', () => {
 		const model = compileModel(
-			[role('member', 0, [], [grant('thread.create', false)]), role('veteran', 200, ['member'])],
+			[
+				role('guest', 0, [], [grant('category.view', false, 'members-only')]),
+				role(
+					'member',
+					100,
+					[],
+					[grant('category.view', false, 'vip-room'), grant('thread.create', false, 'announce')],
+				),
+				role('admin', 1000, ['moderator'], [grant('thread.create', true, 'announce')]),
+				role(
+					'vip',
+					200,
+					[],
+					[
+						grant('category.view', true, 'vip-room'),
+						// Global allow on VIP must NOT pierce a category deny on `member`.
+						grant('thread.create', true, null),
+					],
+				),
+			],
 			nodes,
 		)
-		expect(resolvePermission(model, member, 'thread.create').value).toBe(false)
-		// The moderator layer has no stored opinion but its default holds it.
-		expect(resolvePermission(model, moderator, 'thread.create')).toEqual({
-			value: true,
-			source: { kind: 'default', roleId: 'moderator' },
-		})
-		const veteran: Principal = { userId: 'u-v', roles: ['member', 'veteran'] }
-		expect(resolvePermission(model, veteran, 'thread.create').value).toBe(false)
+		// `guest` deny does not block `member`.
+		expect(can(model, GUEST, 'category.view', { categoryId: 'members-only' })).toBe(false)
+		expect(can(model, member, 'category.view', { categoryId: 'members-only' })).toBe(true)
+
+		// `member` category deny blocks both `member` and `moderator` unless allowed, while `vip`
+		// sees `vip-room` EVEN when also holding `moderator` (because moderator has no deny there).
+		expect(can(model, member, 'category.view', { categoryId: 'vip-room' })).toBe(false)
+		expect(can(model, moderator, 'category.view', { categoryId: 'vip-room' })).toBe(false)
+		const modVip: Principal = { userId: 'u-mv', roles: ['member', 'vip', 'moderator'] }
+		expect(can(model, modVip, 'category.view', { categoryId: 'vip-room' })).toBe(true)
+
+		// Global allow on `vip` does NOT override category deny on `member` in `announce`.
+		const vip: Principal = { userId: 'u-v', roles: ['member', 'vip'] }
+		expect(can(model, vip, 'thread.create', { categoryId: 'announce' })).toBe(false)
+		expect(can(model, admin, 'thread.create', { categoryId: 'announce' })).toBe(true)
+	})
+
+	it('supports restrictive roles below member weight without outranking member', () => {
+		const model = compileModel([role('restricted', 50, [], [grant('post.create', false)])], nodes)
+		const restricted: Principal = { userId: 'u-r', roles: ['member', 'restricted'] }
+		expect(can(model, restricted, 'post.create')).toBe(false)
+		expect(outranks(model, restricted, member)).toBe(false)
+		expect(outranks(model, member, restricted)).toBe(false)
+	})
+
+	it('supports category-scoped roles without granting global access or global outrank', () => {
+		const model = compileModel([role('helper', 300, [], [grant('polls.close.any', true)])], nodes)
+		const alice: Principal = {
+			userId: 'u-a',
+			roles: ['member'],
+			scopedRoles: [
+				{ roleId: 'moderator', categoryId: 'tech' },
+				{ roleId: 'helper', categoryId: 'art' },
+			],
+		}
+		expect(can(model, alice, 'thread.moderate', { categoryId: 'tech' })).toBe(true)
+		expect(can(model, alice, 'thread.moderate', { categoryId: 'art' })).toBe(false)
+		expect(can(model, alice, 'thread.moderate')).toBe(false)
+		expect(can(model, alice, 'polls.close.any', { categoryId: 'art' })).toBe(true)
+		expect(can(model, alice, 'polls.close.any', { categoryId: 'tech' })).toBe(false)
+		expect(outranks(model, alice, member)).toBe(false)
+	})
+
+	it('lets child override same-weight parent, and lets sibling deny win at equal weight', () => {
+		const model = compileModel(
+			[
+				role('base-mod', 300, [], [grant('thread.moderate', true)]),
+				role('junior-mod', 300, ['base-mod'], [grant('thread.moderate', false)]),
+				role('allow-sib', 300, [], [grant('post.react', true)]),
+				role('deny-sib', 300, [], [grant('post.react', false)]),
+			],
+			nodes,
+		)
+		const junior: Principal = { userId: 'u-j', roles: ['member', 'junior-mod'] }
+		expect(resolvePermission(model, junior, 'thread.moderate').value).toBe(false)
+
+		const conflicted: Principal = { userId: 'u-c', roles: ['member', 'allow-sib', 'deny-sib'] }
+		expect(resolvePermission(model, conflicted, 'post.react').value).toBe(false)
+	})
+
+	it('lets account direct grants override every role and skips expired grants', () => {
+		const now = Date.parse('2026-06-01T00:00:00Z')
+		const model = compileModel([role('member', 100, [], [grant('thread.create', false)])], nodes)
 		const pardoned: Principal = { ...member, grants: [grant('thread.create', true)] }
-		expect(resolvePermission(model, pardoned, 'thread.create').source).toEqual({
-			kind: 'user',
-			pattern: 'thread.create',
-			categoryId: null,
+		expect(resolvePermission(model, pardoned, 'thread.create')).toEqual({
+			value: true,
+			source: { kind: 'user', pattern: 'thread.create', categoryId: null },
 		})
+
+		const timed: Principal = {
+			...member,
+			grants: [
+				{ ...grant('thread.moderate', true), expiresAt: '2026-05-31T00:00:00Z' },
+				{ ...grant('post.react', false), expiresAt: '2026-06-02T00:00:00Z' },
+			],
+		}
+		expect(resolvePermission(plain, timed, 'thread.moderate', { now }).value).toBe(false)
+		expect(resolvePermission(plain, timed, 'post.react', { now }).value).toBe(false)
 	})
 
-	it('prefers a category grant to a global one within a layer, for contextual nodes only', () => {
+	it('ignores category grants on non-contextual nodes and matches exact before wildcard', () => {
 		const model = compileModel(
 			[
-				role('guest', 0, [], [grant('category.view', false, 'staff-room')]),
-				role('member', 0, [], [grant('category.view', false, 'staff-room')]),
-				role('admin', 0, [], [grant('user.edit.any', false, 'staff-room')]),
+				role('admin', 1000, ['moderator'], [grant('user.edit.any', false, 'staff-room')]),
+				role('helper', 300, [], [grant('thread.*', true), grant('thread.moderate', false)]),
+				role('jailer', 400, [], [grant('*', false, 'jail'), grant('category.view', true)]),
 			],
 			nodes,
 		)
-		const inRoom = { categoryId: 'staff-room' }
-		expect(resolvePermission(model, GUEST, 'category.view', inRoom).value).toBe(false)
-		expect(resolvePermission(model, member, 'category.view', inRoom).value).toBe(false)
-		expect(resolvePermission(model, member, 'category.view').value).toBe(true)
-		expect(resolvePermission(model, moderator, 'category.view', inRoom).value).toBe(true)
-		expect(can(model, member, 'thread.view', inRoom)).toBe(false)
-		// Hidden means nothing else happens there either.
-		expect(can(model, member, 'post.create', inRoom)).toBe(false)
-		// `user.edit.any` is not contextual: the category grant is never read.
-		expect(resolvePermission(model, admin, 'user.edit.any', inRoom).value).toBe(true)
-	})
-
-	it('matches wildcards after the exact node, and context before specificity', () => {
-		const model = compileModel(
-			[
-				role('helper', 300, ['member'], [grant('thread.*', true), grant('thread.moderate', false)]),
-				role('jailer', 400, ['member'], [grant('*', false, 'jail'), grant('category.view', true)]),
-			],
-			nodes,
-		)
+		expect(
+			resolvePermission(model, admin, 'user.edit.any', { categoryId: 'staff-room' }).value,
+		).toBe(true)
 		const helper: Principal = { userId: 'u-h', roles: ['member', 'helper'] }
 		expect(resolvePermission(model, helper, 'thread.edit.any').value).toBe(true)
 		expect(resolvePermission(model, helper, 'thread.moderate').value).toBe(false)
@@ -183,30 +266,70 @@ describe('resolution', () => {
 		expect(resolvePermission(model, jailer, 'category.view').value).toBe(true)
 	})
 
-	it('skips expired account grants', () => {
-		const now = Date.parse('2026-06-01T00:00:00Z')
-		const principal: Principal = {
-			...member,
-			grants: [
-				{ ...grant('thread.moderate', true), expiresAt: '2026-05-31T00:00:00Z' },
-				{ ...grant('post.react', false), expiresAt: '2026-06-02T00:00:00Z' },
+	it('collects full evaluation trace when trace is true', () => {
+		const model = compileModel(
+			[
+				role('member', 100, [], [grant('thread.create', false, 'announce')]),
+				role('vip', 200, [], [grant('thread.create', true)]),
 			],
+			nodes,
+		)
+		const user: Principal = {
+			userId: 'u-t',
+			roles: ['member', 'vip'],
+			grants: [grant('thread.create', true, 'announce')],
 		}
-		expect(resolvePermission(plain, principal, 'thread.moderate', { now }).value).toBe(false)
-		expect(resolvePermission(plain, principal, 'post.react', { now }).value).toBe(false)
+		const res = resolvePermission(model, user, 'thread.create', {
+			categoryId: 'announce',
+			trace: true,
+		})
+		expect(res.value).toBe(true)
+		expect(res.trace).toEqual([
+			{
+				tier: 'user',
+				pattern: 'thread.create',
+				categoryId: 'announce',
+				value: true,
+				decided: true,
+			},
+			{
+				tier: 'category-base',
+				roleId: 'member',
+				pattern: 'thread.create',
+				categoryId: 'announce',
+				value: false,
+				decided: false,
+			},
+			{
+				tier: 'global-role',
+				roleId: 'vip',
+				pattern: 'thread.create',
+				categoryId: null,
+				value: true,
+				decided: false,
+			},
+			{
+				tier: 'default',
+				roleId: 'member',
+				categoryId: null,
+				value: true,
+				decided: false,
+			},
+		])
 	})
 
-	it('never lets a guest write, whatever a grant says', () => {
-		const model = compileModel([role('guest', 0, [], [grant('thread.create', true)])], nodes)
-		expect(resolvePermission(model, GUEST, 'thread.create').value).toBe(true)
-		expect(can(model, GUEST, 'thread.create')).toBe(false)
-	})
-
-	it('ranks principals by their strongest role', () => {
-		const model = compileModel([role('veteran', 200, ['member'])], nodes)
+	it('ranks principals strictly by global roles, ignoring scoped roles', () => {
+		const model = compileModel([role('veteran', 200, [])], nodes)
 		expect(outranks(model, moderator, member)).toBe(true)
 		expect(outranks(model, moderator, moderator)).toBe(false)
 		expect(outranks(model, { userId: 'v', roles: ['member', 'veteran'] }, member)).toBe(true)
+		expect(
+			outranks(
+				model,
+				{ userId: 's', roles: ['member'], scopedRoles: [{ roleId: 'moderator', categoryId: 'c' }] },
+				member,
+			),
+		).toBe(false)
 	})
 
 	it('validates patterns', () => {

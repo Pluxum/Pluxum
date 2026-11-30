@@ -1,20 +1,14 @@
 import { Modal } from '@heroui/react'
 import { LogIn, MessageCircleOff, MessagesSquare, PenSquare, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import {
-	Outlet,
-	useMatch,
-	useNavigate,
-	useRouteLoaderData,
-	type ShouldRevalidateFunction,
-} from 'react-router'
+import { Outlet, useMatch, useRouteLoaderData, type ShouldRevalidateFunction } from 'react-router'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/messages'
 import { PeoplePicker } from '../components/messages/people-picker'
 import { UserAvatar } from '../components/forum/user-avatar'
-import { StageLink } from '../components/stage/stage'
+import { StageLink, useStageNavigate } from '../components/stage/stage'
 import { Button, ButtonAnchor } from '../components/ui/button'
 import { EmptyState, FormError, PageHeader, Panel, Timestamp } from '../components/ui/display'
 import { apiErrorTextOfBody } from '../lib/api-errors'
@@ -236,7 +230,7 @@ const GROUP_MAX = 20
 /** Picks people: one starts a direct conversation, more start a group with an optional name. */
 function StartDialog({ viewerId, onClose }: { viewerId: string; onClose: () => void }) {
 	const { t, i18n } = useLingui()
-	const navigate = useNavigate()
+	const navigate = useStageNavigate()
 	const [picked, setPicked] = useState<MessageUser[]>([])
 	const [title, setTitle] = useState('')
 	const [busy, setBusy] = useState(false)

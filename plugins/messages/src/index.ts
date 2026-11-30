@@ -120,6 +120,8 @@ function directKeyOf(a: string, b: string): string {
 
 /** Lets its holders start a conversation with anyone, whatever the target's setting says. */
 const CONTACT_ANYONE = 'messages.contact-anyone'
+/** Lets its holders start conversations and send private messages. */
+const SEND_NODE = 'messages.send'
 
 const userRef = (user: UserDto): UserRef => ({
 	id: user.id,
@@ -184,6 +186,13 @@ export class ForumMessagesPlugin extends BasePlugin {
 				id: MESSAGES_EXT_ID,
 				label: '私信',
 				nodes: [
+					{
+						node: SEND_NODE,
+						label: '发送私信',
+						description: '发起会话和发送私信消息',
+						default: 'member',
+						contextual: false,
+					},
 					{
 						node: CONTACT_ANYONE,
 						label: '私信任何人',
@@ -753,8 +762,8 @@ export class ForumMessagesPlugin extends BasePlugin {
 	/** The signed-in member, when they may write at all (a ban stops messages too). */
 	private writer(principal: Principal): ForumResult<string> {
 		if (principal.userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		if (!this.core.can(principal, 'post.create'))
-			return Result.err(failure('forbidden', 'ban.cannot_post'))
+		if (!this.core.can(principal, SEND_NODE))
+			return Result.err(failure('forbidden', 'permission.denied'))
 		return Result.ok(principal.userId)
 	}
 

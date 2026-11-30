@@ -110,7 +110,7 @@ export function NoteCard({
 								</StageLink>
 							</>
 						)}
-						<span aria-hidden>·</span>
+						{(showAuthor || category !== undefined) && <span aria-hidden>·</span>}
 						{/* The note's own link: what keyboard and screen-reader users open it by. */}
 						<StageLink
 							to={href}

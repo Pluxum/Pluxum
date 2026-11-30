@@ -308,10 +308,13 @@ function PollEditor({
  */
 export function PollToolbarButton({ opening }: SlotProps['composer.toolbar']) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer.user ?? null
+	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
+	const viewer = meta?.viewer.user ?? null
+	const canCreate =
+		meta === undefined || meta === null || meta.viewer.permissions.includes('polls.create')
 	const [draft, setDraft] = useState<PollDraft | null>(null)
 	const [open, setOpen] = useState(false)
-	if (!opening || viewer === null) return null
+	if (!opening || viewer === null || !canCreate) return null
 	const count = draft?.options.length ?? 0
 	return (
 		<>
@@ -353,7 +356,10 @@ export function PollToolbarButton({ opening }: SlotProps['composer.toolbar']) {
  */
 export function AddPollAction({ post, setMenuItems }: SlotProps['post.actions']) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer.user ?? null
+	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
+	const viewer = meta?.viewer.user ?? null
+	const canCreate =
+		meta === undefined || meta === null || meta.viewer.permissions.includes('polls.create')
 	const context = useThreadContext()
 	const fetcher = useFetcher<ExtActionResult>()
 	const [open, setOpen] = useState(false)
@@ -361,6 +367,7 @@ export function AddPollAction({ post, setMenuItems }: SlotProps['post.actions'])
 	const available =
 		context !== null &&
 		viewer !== null &&
+		canCreate &&
 		post.number === 1 &&
 		!post.deleted &&
 		post.author.id === viewer.id &&

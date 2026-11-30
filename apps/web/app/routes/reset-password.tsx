@@ -123,7 +123,7 @@ export default function ResetPasswordRoute({ loaderData, actionData }: Route.Com
 						<Trans>未配置邮件，请联系管理员重设。</Trans>
 					</Notice>
 				)}
-				<Link to="/login" className="text-ink-weak hover:text-ink-strong text-meta">
+				<Link viewTransition to="/login" className="text-ink-weak hover:text-ink-strong text-meta">
 					<Trans>返回登录</Trans>
 				</Link>
 			</div>

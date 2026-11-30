@@ -304,6 +304,21 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 		})
 
 		this.ctx.effects.defer(
+			this.core.registerPermissions({
+				id: ATTACHMENTS_EXT_ID,
+				label: '附件',
+				nodes: [
+					{
+						node: 'attachments.upload',
+						label: '上传帖子附件',
+						description: '在帖子中上传图片和文件',
+						default: 'member',
+						contextual: false,
+					},
+				],
+			}),
+		)
+		this.ctx.effects.defer(
 			this.core.registerEntityExtension({
 				id: ATTACHMENTS_EXT_ID,
 				entity: 'user',
@@ -606,6 +621,9 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 	): Promise<ForumResult<AttachmentItem>> {
 		const uploaderId = principal.userId
 		if (uploaderId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		if (!this.core.can(principal, 'attachments.upload')) {
+			return Result.err(failure('forbidden', 'permission.denied'))
+		}
 
 		const bytes = decodeBase64Payload(input.dataBase64)
 		if (!bytes) return Result.err(failure('invalid', 'upload.file_unreadable'))

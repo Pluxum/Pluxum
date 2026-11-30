@@ -25,6 +25,7 @@ import { jumpPaneTo, useSmoothScroll } from './smooth-scroll'
 import { IconButton } from '../ui/button'
 
 import {
+	onlyTabChanged,
 	type ResolvedStage,
 	resolveStage,
 	stageDetailHref,
@@ -167,9 +168,27 @@ export function StageSplit({
 	const listRef = useRef<HTMLElement>(null)
 	const scrolledList = useRef(stage.listKey)
 	useLayoutEffect(() => {
-		if (scrolledList.current === stage.listKey) return
+		const from = scrolledList.current
+		if (from === stage.listKey) return
 		scrolledList.current = stage.listKey
-		if (listRef.current !== null) jumpPaneTo(listRef.current, 0)
+		const pane = listRef.current
+		if (pane === null) return
+		// Another tab of the same list keeps the place; it only comes up far enough for the tabs to
+		// show, when the reader had scrolled past them.
+		const tabs = pane.querySelector<HTMLElement>('[data-list-tabs]')
+		if (onlyTabChanged(from, stage.listKey) && tabs !== null) {
+			// The pane's sticky head covers its top.
+			const head = pane.querySelector<HTMLElement>('.lg\\:pane-bar')?.offsetHeight ?? 0
+			const top =
+				tabs.getBoundingClientRect().top -
+				pane.getBoundingClientRect().top +
+				pane.scrollTop -
+				head -
+				16
+			if (pane.scrollTop > top) jumpPaneTo(pane, Math.max(0, top))
+			return
+		}
+		jumpPaneTo(pane, 0)
 	}, [stage.listKey])
 
 	// A new detail, or another page of it, starts at the top unless the URL points at a post.

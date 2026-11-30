@@ -16,10 +16,13 @@ import {
 	GUEST,
 	isEntityId,
 	isForumAction,
+	isImpliedRole,
+	isNodeGuestEligible,
 	outranks as outranksIn,
 	type PermissionResolution,
 	type RoleDto,
 	type RoleId,
+	type ScopedRole,
 	type UserRolesDto,
 	type ViewerCategoryDto,
 	normalizePage,
@@ -92,7 +95,15 @@ import {
 	type SQL,
 } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import { categories, ForumDatabase, postRevisions, posts, threads, users } from './database'
+import {
+	categories,
+	ForumDatabase,
+	postRevisions,
+	posts,
+	threads,
+	userRoles,
+	users,
+} from './database'
 import {
 	ContentRendererRegistry,
 	type ContentRendererContribution,
@@ -129,11 +140,14 @@ import { ForumAdminTarget } from './admin-target'
 import {
 	PermissionNodeRegistry,
 	RoleStore,
+	type CategoryMemberDto,
+	type GrantBatchItem,
 	type GrantChange,
 	type PermissionContribution,
 	type PermissionGroup,
 	type RoleDetail,
 	type RoleInput,
+	type RoleMemberDto,
 	type RolePatch,
 	type UserPermissionsDto,
 } from './roles'
@@ -180,6 +194,7 @@ export type UserListDto = Readonly<{
 			number: number
 			createdAt: string
 			roles: RoleId[]
+			scopedRoles: ScopedRole[]
 		}>
 	>
 	total: number
@@ -595,10 +610,12 @@ export class ForumCorePlugin extends BasePlugin {
 		}
 		const categoryId = resource.categoryId ?? null
 		const cache = new Map<string, boolean>()
+		const guestAllowed = isNodeGuestEligible(store.model.nodes.get(action))
 		return evaluatePolicies(this.permissionPolicies.policies(), {
 			principal,
 			action,
 			resource,
+			guestAllowed,
 			has: (node) => {
 				let held = cache.get(node)
 				if (held === undefined) {
@@ -624,8 +641,9 @@ export class ForumCorePlugin extends BasePlugin {
 		principal: Principal,
 		node: string,
 		categoryId: string | null = null,
+		trace = false,
 	): PermissionResolution {
-		return this.roles.resolve(principal, node, categoryId)
+		return this.roles.resolve(principal, node, categoryId, trace)
 	}
 
 	/** Whether `actor` stands strictly above `target` by their strongest roles. */
@@ -636,6 +654,29 @@ export class ForumCorePlugin extends BasePlugin {
 	/** Every role, strongest first, as everyone may see it. */
 	roleList(): RoleDto[] {
 		return this.roles.list()
+	}
+
+	/** Distinct unexpired member counts per role. */
+	roleMemberCounts(): Promise<Map<RoleId, number>> {
+		return this.roles.memberCounts()
+	}
+
+	/** Unexpired scoped role assignment counts per category. */
+	categoryScopedMemberCounts(): Promise<Map<string, number>> {
+		return this.roles.categoryScopedMemberCounts()
+	}
+
+	/** Unexpired holders of one role (requires `roles.manage`). */
+	roleMembers(principal: Principal, roleId: string): Promise<ForumResult<RoleMemberDto[]>> {
+		return this.roles.roleMembers(principal, roleId)
+	}
+
+	/** Unexpired category-scoped role holders in one category (requires `roles.manage`). */
+	categoryMembers(
+		principal: Principal,
+		categoryId: string,
+	): Promise<ForumResult<CategoryMemberDto[]>> {
+		return this.roles.categoryMembers(principal, categoryId)
 	}
 
 	/** Every role with inheritance and grants (requires `roles.manage`). */
@@ -669,6 +710,14 @@ export class ForumCorePlugin extends BasePlugin {
 		return this.roles.setRoleGrant(principal, roleId, change)
 	}
 
+	/** Applies many role grant changes in a single transaction. */
+	setRoleGrantsBatch(
+		principal: Principal,
+		items: readonly GrantBatchItem[],
+	): Promise<ForumResult<void>> {
+		return this.roles.setRoleGrantsBatch(principal, items)
+	}
+
 	/** An account's assigned roles and own grants (requires `roles.manage`). */
 	userPermissions(principal: Principal, userId: string): Promise<ForumResult<UserPermissionsDto>> {
 		return this.roles.userPermissions(principal, userId)
@@ -678,21 +727,33 @@ export class ForumCorePlugin extends BasePlugin {
 	async userRoles(principal: Principal, userId: string): Promise<ForumResult<UserRolesDto>> {
 		const held = await this.roles.userPermissions(principal, userId)
 		if (held.isErr()) return held
-		return Result.ok({ roles: held.value.roles, assignable: this.roles.assignableFor(principal) })
+		const target = await this.principalOf(userId)
+		const canManage = this.roles.canManageTarget(principal, target)
+		return Result.ok({
+			roles: held.value.roles,
+			assignable: canManage ? this.roles.assignableFor(principal) : [],
+			canManage,
+		})
 	}
 
-	/** Gives an account a role, lasting or until `expiresAt`; the principal must outrank both. */
+	/** Gives an account a role, lasting or until `expiresAt` (optionally scoped to `categoryId`); the principal must outrank both. */
 	assignRole(
 		principal: Principal,
 		userId: string,
 		roleId: string,
 		expiresAt: string | null = null,
+		categoryId: string | null = null,
 	): Promise<ForumResult<void>> {
-		return this.roles.assignRole(principal, userId, roleId, expiresAt)
+		return this.roles.assignRole(principal, userId, roleId, expiresAt, categoryId)
 	}
 
-	unassignRole(principal: Principal, userId: string, roleId: string): Promise<ForumResult<void>> {
-		return this.roles.unassignRole(principal, userId, roleId)
+	unassignRole(
+		principal: Principal,
+		userId: string,
+		roleId: string,
+		categoryId: string | null = null,
+	): Promise<ForumResult<void>> {
+		return this.roles.unassignRole(principal, userId, roleId, categoryId)
 	}
 
 	/** Sets (or removes) one of an account's own grants, optionally lapsing. */
@@ -1701,19 +1762,35 @@ export class ForumCorePlugin extends BasePlugin {
 	 * `query` matches a handle or display name (case-insensitive substring).
 	 */
 	async listUsers(
-		input: Readonly<{ query?: string; page?: number; pageSize?: number }> = {},
+		input: Readonly<{ query?: string; page?: number; pageSize?: number; roleId?: string }> = {},
 	): Promise<UserListDto> {
 		const { page, pageSize } = normalizePage(input)
 		const roles = this.roles
 		const query = input.query?.trim().slice(0, 64) ?? ''
+		const roleId = input.roleId?.trim() ?? ''
 		const pattern = `%${query.replaceAll(/[\\%_]/g, (char) => `\\${char}`)}%`
-		const where = and(
-			ne(users.subject, GHOST_SUBJECT),
-			query === ''
-				? undefined
-				: or(ilike(users.handle, pattern), ilike(users.displayName, pattern)),
-		)
+		const now = new Date()
 		const read = await this.database.read(async (db) => {
+			const where = and(
+				ne(users.subject, GHOST_SUBJECT),
+				query === ''
+					? undefined
+					: or(ilike(users.handle, pattern), ilike(users.displayName, pattern)),
+				roleId !== '' && !isImpliedRole(roleId)
+					? hasRows(
+							db
+								.select({ id: userRoles.id })
+								.from(userRoles)
+								.where(
+									and(
+										eq(userRoles.userId, users.id),
+										eq(userRoles.role, roleId),
+										or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
+									),
+								),
+						)
+					: undefined,
+			)
 			const [totalRow] = await db.select({ value: count() }).from(users).where(where)
 			const rows = await db
 				.select({ ...author, number: users.number, createdAt: users.createdAt })
@@ -1735,30 +1812,40 @@ export class ForumCorePlugin extends BasePlugin {
 				pageSize,
 			}
 		})
-		const rolesOf = await roles.rolesOf(read.items.map((item) => item.id))
+		const ids = read.items.map((item) => item.id)
+		const [rolesOf, scopedOf] = await Promise.all([roles.rolesOf(ids), roles.scopedRolesOf(ids)])
 		return {
 			...read,
-			items: read.items.map((item) => ({ ...item, roles: rolesOf.get(item.id) ?? [] })),
+			items: read.items.map((item) => ({
+				...item,
+				roles: rolesOf.get(item.id) ?? [],
+				scopedRoles: scopedOf.get(item.id) ?? [],
+			})),
 		}
 	}
 
 	/**
 	 * Privileged: callers (identity setup, admin tooling) decide who may grant roles. Lasting
-	 * unless `expiresAt`; granting again replaces the expiry.
+	 * unless `expiresAt` (optionally scoped to `categoryId`); granting again replaces the expiry.
 	 */
 	async grantRole(
 		userId: string,
 		role: RoleId,
 		expiresAt: Date | null = null,
+		categoryId: string | null = null,
 	): Promise<ForumResult<void>> {
 		if (!isEntityId(userId)) return notFound('user')
 		if (userId === (await this.findGhostId())) return notFound('user')
-		return this.roles.assign(userId, role, expiresAt)
+		return this.roles.assign(userId, role, expiresAt, categoryId)
 	}
 
 	/** Privileged; the forum keeps at least one admin. */
-	async revokeRole(userId: string, role: RoleId): Promise<ForumResult<void>> {
-		return this.roles.unassign(userId, role)
+	async revokeRole(
+		userId: string,
+		role: RoleId,
+		categoryId: string | null = null,
+	): Promise<ForumResult<void>> {
+		return this.roles.unassign(userId, role, categoryId)
 	}
 
 	// ── Categories ──────────────────────────────────────────────────────────────────────────

@@ -20,10 +20,13 @@ export type WeatherLevel = (typeof WEATHER_LEVELS)[number]
 export const HOT_MIN_AUTHORS = 3
 export const SUNNY_MIN_AUTHORS = 2
 
+/** Weather is for boards only: the notes stream's short posts don't compare with topics. */
+const isBoard = (category: { kind: string }): boolean => category.kind === 'board'
+
 /**
  * The weather of a category from its activity: 🔥 `hot` with at least 10 posts in a day, at least
- * `HOT_MIN_AUTHORS` active authors and twice the usual; ☀️ `sunny` with at least 3, at least
- * `SUNNY_MIN_AUTHORS` active authors and no fewer than usual; ⛅ `cloudy` with any; 🌙 `quiet`
+ * `HOT_MIN_AUTHORS` active authors and twice the usual; ⛅ `sunny` with at least 3, at least
+ * `SUNNY_MIN_AUTHORS` active authors and no fewer than usual; ☁️ `cloudy` with any; ❄️ `quiet`
  * with none. "Usual" is the trimmed daily average of complete baseline days before (up to 14), at
  * least 1.
  */
@@ -111,7 +114,7 @@ export class ForumWeatherPlugin extends BasePlugin {
 				handle: async ({ principal }) => {
 					const forecast = await this.current()
 					const visible = await this.core.listCategories(principal)
-					const items = visible.map(
+					const items = visible.filter(isBoard).map(
 						(category) =>
 							forecast.byCategory.get(category.id) ?? {
 								categoryId: category.id,
@@ -135,7 +138,7 @@ export class ForumWeatherPlugin extends BasePlugin {
 		const forecast = await this.current()
 		const counts = { hot: 0, sunny: 0, cloudy: 0, quiet: 0 }
 		const categories = await this.core.listCategories({ userId: null, roles: ['admin'] })
-		for (const category of categories) {
+		for (const category of categories.filter(isBoard)) {
 			counts[forecast.byCategory.get(category.id)?.level ?? 'quiet'] += 1
 		}
 		return { ...counts, updatedAt: forecast.at.toISOString() }

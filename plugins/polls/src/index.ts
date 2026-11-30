@@ -115,6 +115,28 @@ export class ForumPollsPlugin extends BasePlugin {
 			}),
 		)
 		this.ctx.effects.defer(
+			this.core.registerPermissions({
+				id: POLLS_EXT_ID,
+				label: '投票',
+				nodes: [
+					{
+						node: 'polls.create',
+						label: '发起投票',
+						description: '在自己发布的主题或动态上附加投票',
+						default: 'member',
+						contextual: true,
+					},
+					{
+						node: 'polls.vote',
+						label: '参与投票',
+						description: '在投票帖中选择或修改选项',
+						default: 'member',
+						contextual: true,
+					},
+				],
+			}),
+		)
+		this.ctx.effects.defer(
 			this.core.registerEntityExtension({
 				id: POLLS_EXT_ID,
 				entity: 'post',
@@ -301,6 +323,9 @@ export class ForumPollsPlugin extends BasePlugin {
 		}
 		if (thread.author.id !== principal.userId)
 			return Result.err(failure('forbidden', 'polls.not_author'))
+		if (!this.core.can(principal, 'polls.create', { categoryId: thread.categoryId })) {
+			return Result.err(failure('forbidden', 'permission.denied'))
+		}
 		if (Date.now() - Date.parse(thread.createdAt) > CREATE_WINDOW_MINUTES * 60_000) {
 			return Result.err(failure('invalid', 'polls.too_late', { minutes: CREATE_WINDOW_MINUTES }))
 		}
@@ -373,6 +398,9 @@ export class ForumPollsPlugin extends BasePlugin {
 		// The thread must still be there for this reader.
 		const thread = await this.core.locateThread(principal, row.threadId)
 		if (thread.isErr()) return notFound()
+		if (!this.core.can(principal, 'polls.vote', { categoryId: thread.value.resource.categoryId })) {
+			return Result.err(failure('forbidden', 'permission.denied'))
+		}
 		if (row.closesAt !== null && row.closesAt.getTime() <= Date.now()) {
 			return Result.err(failure('invalid', 'polls.closed'))
 		}

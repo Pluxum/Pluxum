@@ -55,14 +55,20 @@ export type CategoryDto = Readonly<{
 export type ViewerCategoryDto = CategoryDto &
 	Readonly<{ can: Readonly<{ createThread: boolean; reply: boolean }> }>
 
-/** A role an account holds directly; `expiresAt` null for a lasting one. */
-export type UserRoleDto = Readonly<{ roleId: string; expiresAt: string | null }>
+/** A role an account holds directly; `categoryId` null globally, `expiresAt` null for a lasting one. */
+export type UserRoleDto = Readonly<{
+	roleId: string
+	categoryId: string | null
+	expiresAt: string | null
+}>
 
 /** An account's assigned roles, for someone who may manage them, and which they may assign. */
 export type UserRolesDto = Readonly<{
 	roles: UserRoleDto[]
 	/** Roles the viewer may give or take, strongest first. */
 	assignable: RoleDto[]
+	/** Whether the viewer outranks this account (or is admin) and may manage its roles. */
+	canManage: boolean
 }>
 
 /** A role as everyone may see it: its name, and how its badge looks. */

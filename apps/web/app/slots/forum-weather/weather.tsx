@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CloudSun, Flame, Moon, Sun, type LucideIcon } from 'lucide-react'
+import { Cloud, CloudSun, Flame, Snowflake, type LucideIcon } from 'lucide-react'
 import { useRouteLoaderData } from 'react-router'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
@@ -8,8 +8,6 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { StageLink } from '../../components/stage/stage'
 import { Panel } from '../../components/ui/display'
 import { getForumJson } from '../../lib/query'
-import { STREAM_LABEL } from '../../lib/stream'
-import type { loader as rootLoader } from '../../root'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import type { SlotProps } from '../slots'
 
@@ -47,7 +45,7 @@ const LEVELS: Readonly<Record<Level, LevelStyle>> = {
 		label: msg`热闹`,
 	},
 	sunny: {
-		icon: Sun,
+		icon: CloudSun,
 		iconTone: 'text-accent',
 		chip: 'bg-accent-soft text-accent',
 		pill: 'border-[color-mix(in_srgb,var(--c-accent)_35%,var(--c-line))] bg-accent-soft',
@@ -55,7 +53,7 @@ const LEVELS: Readonly<Record<Level, LevelStyle>> = {
 		label: msg`活跃`,
 	},
 	cloudy: {
-		icon: CloudSun,
+		icon: Cloud,
 		iconTone: 'text-ink',
 		chip: 'bg-control text-ink',
 		pill: 'border-line bg-panel',
@@ -63,7 +61,7 @@ const LEVELS: Readonly<Record<Level, LevelStyle>> = {
 		label: msg`平稳`,
 	},
 	quiet: {
-		icon: Moon,
+		icon: Snowflake,
 		iconTone: 'text-ink-weak/65',
 		chip: 'text-ink-weak/65',
 		pill: 'border-line-soft bg-panel',
@@ -171,28 +169,12 @@ export function WeatherSummary() {
 	const weatherMap = useAllWeather()
 	const categories =
 		useRouteLoaderData<typeof forumStageLoader>('routes/forum-stage')?.categories ?? []
-	const stream = useRouteLoaderData<typeof rootLoader>('root')?.meta?.stream ?? null
 	if (weatherMap === undefined) return null
 
 	const entries: Array<{ id: string; slug: string; name: string; weather: Weather }> = []
-	const seen = new Set<string>()
-	if (stream !== null) {
-		const streamWeather = weatherMap.get(stream.id)
-		if (streamWeather !== undefined) {
-			seen.add(stream.id)
-			entries.push({
-				id: stream.id,
-				slug: stream.slug,
-				name: i18n._(STREAM_LABEL),
-				weather: streamWeather,
-			})
-		}
-	}
 	for (const category of categories) {
-		if (seen.has(category.id)) continue
 		const weather = weatherMap.get(category.id)
 		if (weather === undefined) continue
-		seen.add(category.id)
 		entries.push({ id: category.id, slug: category.slug, name: category.name, weather })
 	}
 	if (entries.length === 0) return null

@@ -234,8 +234,8 @@ msgstr "{seconds} 秒"
 msgid "{sendKeys} 回复"
 msgstr "{sendKeys} 回复"
 
+#: app/components/shell/rail/rail.tsx
 #: app/components/shell/shell.tsx
-#: app/routes/forum-stage.tsx
 msgid "{siteName} 首页"
 msgstr "{siteName} 首页"
 
@@ -969,6 +969,7 @@ msgstr "发布"
 msgid "发布主题"
 msgstr "发布主题"
 
+#: app/components/shell/rail/rail.tsx
 #: app/lib/hotkeys.ts
 msgid "发布新主题"
 msgstr "发布新主题"
@@ -1242,8 +1243,8 @@ msgstr "安静"
 msgid "完成"
 msgstr "完成"
 
+#: app/components/shell/rail/rail.tsx
 #: app/components/shell/user-menu.tsx
-#: app/routes/forum-stage.tsx
 #: app/routes/moderation.tsx
 msgid "审核"
 msgstr "审核"
@@ -1326,7 +1327,7 @@ msgstr "展开"
 msgid "展开主题列表（[）"
 msgstr "展开主题列表（[）"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 msgid "展开侧栏（\\）"
 msgstr "展开侧栏（\\）"
 
@@ -1450,6 +1451,7 @@ msgid "忘记密码"
 msgstr "忘记密码"
 
 #: app/components/palette/command-palette.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/components/shell/shortcut-sheet.tsx
 #: app/lib/hotkeys.ts
 msgid "快捷键"
@@ -1680,7 +1682,7 @@ msgstr "收起"
 msgid "收起主题列表（[）"
 msgstr "收起主题列表（[）"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 msgid "收起侧栏（\\）"
 msgstr "收起侧栏（\\）"
 
@@ -1722,7 +1724,7 @@ msgstr "新密码"
 msgid "新建"
 msgstr "新建"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/home.tsx
 msgid "新建版块"
 msgstr "新建版块"
@@ -1821,7 +1823,7 @@ msgstr "暂无收藏夹，可在下方新建"
 msgid "暂无未读"
 msgstr "暂无未读"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/home.tsx
 msgid "暂无版块"
 msgstr "暂无版块"
@@ -1989,7 +1991,7 @@ msgid "楼层时间线"
 msgstr "楼层时间线"
 
 #: app/components/palette/command-palette.tsx
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/home.tsx
 msgid "概览"
 msgstr "概览"
@@ -2105,6 +2107,7 @@ msgstr "点赞"
 msgid "热门"
 msgstr "热门"
 
+#: app/components/shell/rail/rail-hot-tags.tsx
 #: app/slots/forum-tags/hot-tags.tsx
 msgid "热门话题"
 msgstr "热门话题"
@@ -2118,8 +2121,8 @@ msgid "版主"
 msgstr "版主"
 
 #: app/components/palette/command-palette.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/components/shell/site-footer.tsx
-#: app/routes/forum-stage.tsx
 #: app/routes/home.tsx
 #: app/routes/thread-new.tsx
 #: app/routes/thread.tsx
@@ -2134,7 +2137,7 @@ msgstr "版块内已有主题，不能删除"
 msgid "版块天气"
 msgstr "版块天气"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 msgid "版块导航"
 msgstr "版块导航"
 
@@ -2255,7 +2258,7 @@ msgstr "确定"
 msgid "社区"
 msgstr "社区"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-messages/messages.tsx
 msgid "私信"
@@ -2724,7 +2727,7 @@ msgstr "选项无效"
 msgid "通用"
 msgstr "通用"
 
-#: app/routes/forum-stage.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/notifications.tsx
 #: app/slots/forum-notifications/bell.tsx
 msgid "通知"

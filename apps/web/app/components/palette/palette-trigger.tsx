@@ -2,6 +2,7 @@ import { useFormatForDisplay } from '@tanstack/react-hotkeys'
 import { Search } from 'lucide-react'
 import { useLingui } from '@lingui/react/macro'
 
+import { RAIL_LABEL, RailTooltip } from '../shell/rail/rail-item'
 import { IconButton } from '../ui/button'
 import { usePalette } from './command-palette'
 
@@ -31,23 +32,27 @@ export function PaletteTrigger({
 		</kbd>
 	)
 	if (variant === 'rail') {
-		// Folding narrows the field to a square around its magnifier; the text and the key hint fade.
-		const fade = 'transition-opacity duration-200 rail-mini:opacity-0'
+		// Folding narrows the field to a 40px square around its magnifier; the text and key hint fade.
 		return (
-			<button
-				type="button"
-				onClick={() => open()}
-				aria-label={label}
-				aria-keyshortcuts="Control+K Meta+K /"
-				title={collapsed ? label : undefined}
-				className={`hover:border-ink-weak flex h-control w-full cursor-pointer items-center gap-2 overflow-hidden rounded-[2px] border pr-2.5 pl-[11px] text-ui whitespace-nowrap transition-[width,border-color,background-color,color] duration-300 ease-[var(--stage-ease)] active:scale-[0.97] rail-mini:w-10 ${
-					active ? 'border-accent bg-selected text-ink-strong' : 'border-line bg-page text-ink-weak'
-				}`}
-			>
-				<Search aria-hidden size={16} className="shrink-0" />
-				<span className={`min-w-0 flex-1 truncate text-left ${fade}`}>{label}</span>
-				<span className={`flex ${fade}`}>{kbd}</span>
-			</button>
+			<RailTooltip enabled={collapsed} label={label} hotkey="Mod+K">
+				<button
+					type="button"
+					onClick={() => open()}
+					aria-label={label}
+					aria-keyshortcuts="Control+K Meta+K /"
+					className={`hover:border-ink-weak flex h-control w-full cursor-pointer items-center gap-2 overflow-hidden rounded-[2px] border pr-2 pl-[9px] text-ui whitespace-nowrap transition-[border-color,background-color,color] duration-200 ease-[var(--stage-ease)] active:scale-[0.97] ${
+						active
+							? 'border-accent bg-selected text-ink-strong'
+							: 'border-line bg-page text-ink-weak'
+					}`}
+				>
+					<span className="flex size-5 shrink-0 items-center justify-center">
+						<Search aria-hidden size={16} />
+					</span>
+					<span className={`min-w-0 flex-1 truncate text-left ${RAIL_LABEL}`}>{label}</span>
+					<span className={`flex ${RAIL_LABEL}`}>{kbd}</span>
+				</button>
+			</RailTooltip>
 		)
 	}
 	return (

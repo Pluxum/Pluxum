@@ -7,7 +7,6 @@ import {
 	integer,
 	jsonb,
 	pgTable,
-	primaryKey,
 	text,
 	timestamp,
 	unique,
@@ -37,13 +36,13 @@ export const users = pgTable('users', {
 
 /**
  * Every role, the built-in ones included (their weight and parents are fixed in code; the rows
- * hold their name and badge). Weights are unique, so resolution order never ties.
+ * hold their name and badge). Multiple custom roles may share a weight tier.
  */
 export const roles = pgTable('roles', {
 	id: text('id').primaryKey(),
 	name: text('name').notNull(),
 	description: text('description').notNull().default(''),
-	weight: integer('weight').notNull().unique(),
+	weight: integer('weight').notNull(),
 	/** Roles this one inherits from. */
 	parents: jsonb('parents').$type<string[]>().notNull().default([]),
 	/** Badge colour (`#rrggbb`); null for the default. */
@@ -75,16 +74,22 @@ export const roleGrants = pgTable(
 export const userRoles = pgTable(
 	'user_roles',
 	{
+		id: uuid('id').defaultRandom().primaryKey(),
 		userId: uuid('user_id')
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
 		role: text('role')
 			.notNull()
 			.references(() => roles.id, { onDelete: 'cascade' }),
+		/** Only inside this category; null globally. */
+		categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'cascade' }),
 		/** When the assignment lapses; null for a lasting one. */
 		expiresAt: timestamp('expires_at', { withTimezone: true }),
 	},
-	(table) => [primaryKey({ columns: [table.userId, table.role] })],
+	(table) => [
+		unique('user_roles_key').on(table.userId, table.role, table.categoryId).nullsNotDistinct(),
+		index('user_roles_role_idx').on(table.role),
+	],
 )
 
 /** An account's own grants, checked before any of its roles'. They may lapse. */

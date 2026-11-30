@@ -6,6 +6,7 @@ import { appHotkeys } from '../../lib/hotkeys'
 import type { loader as rootLoader } from '../../root'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import { toggleRail, useRailPreference } from './rail-state'
+import { scrollElementIntoView } from '../stage/smooth-scroll'
 import { useStage, useStageNavigate } from '../stage/stage'
 
 /** The thread links of the list pane, in the order they are listed. */
@@ -38,7 +39,7 @@ export function GlobalShortcuts() {
 		const link = links[next]
 		const href = link?.getAttribute('href')
 		if (link === undefined || href == null) return
-		link.scrollIntoView({ block: 'nearest' })
+		scrollElementIntoView(link)
 		void navigate(href)
 	}
 	useHotkey(appHotkeys['list.next'], () => step(1))
