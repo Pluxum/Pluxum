@@ -124,18 +124,16 @@ function WeatherLine({ weather, label }: { weather: Weather; label: string }) {
 	const detail = useDetail(weather)
 	const { icon: Icon, iconTone, pill, labelTone } = LEVELS[weather.level]
 	return (
-		<div className="-mt-2 mb-3 flex">
-			<p
-				className={`inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-[2px] border px-2 py-1 text-meta ${pill}`}
-			>
-				<Icon aria-hidden size={14} strokeWidth={2} className={`shrink-0 ${iconTone}`} />
-				<span className={`font-bold ${labelTone}`}>{label}</span>
-				<span aria-hidden className="text-ink-weak/60">
-					·
-				</span>
-				<span className="text-ink-weak tabular-nums">{detail}</span>
-			</p>
-		</div>
+		<p
+			className={`inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-[2px] border px-2 py-1 text-meta ${pill}`}
+		>
+			<Icon aria-hidden size={14} strokeWidth={2} className={`shrink-0 ${iconTone}`} />
+			<span className={`font-bold ${labelTone}`}>{label}</span>
+			<span aria-hidden className="text-ink-weak/60">
+				·
+			</span>
+			<span className="text-ink-weak tabular-nums">{detail}</span>
+		</p>
 	)
 }
 

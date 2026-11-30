@@ -162,7 +162,7 @@ export function CategoryFollow({ category }: { category: CategoryDto }) {
 	if (!signedIn && shown.followers === 0) return null
 	const followers = shown.followers
 	return (
-		<div className="text-ink-weak mb-4 flex flex-wrap items-center gap-3 text-meta">
+		<div className="text-ink-weak flex flex-wrap items-center gap-3 text-meta">
 			{signedIn && (
 				<FollowButton
 					followed={shown.followed}

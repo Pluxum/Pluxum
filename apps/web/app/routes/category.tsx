@@ -159,7 +159,10 @@ export default function Category({ loaderData }: Route.ComponentProps) {
 							actions={<div className="max-lg:hidden">{action(false)}</div>}
 						/>
 					)}
-					<CategoryHeaderSlots category={category} compact={detailOpen} />
+					{/* One row: weather, follow, …; hidden when no extension fills it. */}
+					<div className="-mt-2 mb-4 flex flex-wrap items-center gap-3 empty:hidden">
+						<CategoryHeaderSlots category={category} compact={detailOpen} />
+					</div>
 					{canPostNote && <NoteComposer max={forum?.limits.noteBodyMax} onPosted={setFresh} />}
 					<NewActivityPrompt
 						label={activity === null ? null : t`${newCount} 条新内容`}
