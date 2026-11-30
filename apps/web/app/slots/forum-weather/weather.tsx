@@ -63,7 +63,7 @@ const LEVELS: Readonly<Record<Level, LevelStyle>> = {
 	quiet: {
 		icon: Snowflake,
 		iconTone: 'text-ink-weak/65',
-		chip: 'text-ink-weak/65',
+		chip: 'bg-control/50 text-ink-weak/80',
 		pill: 'border-line-soft bg-panel',
 		labelTone: 'text-ink-weak',
 		label: msg`安静`,
