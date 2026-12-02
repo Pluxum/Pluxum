@@ -47,6 +47,8 @@ export default defineConfig({
 					'@pluxum/anonymous#check-tests',
 					'@pluxum/graph#check-tests',
 					'@pluxum/bounty#check-tests',
+					'@pluxum/activitypub#check-tests',
+					'@pluxum/agents#check-tests',
 					'@pluxum/notifications#check-tests',
 					'@pluxum/search#check-tests',
 					'@pluxum/moderation#check-tests',

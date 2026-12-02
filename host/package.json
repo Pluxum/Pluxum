@@ -23,6 +23,8 @@
 		"@pluxel/plugin-takumi": "catalog:pluxel",
 		"@pluxel/services": "catalog:pluxel",
 		"@pluxel/workbench": "catalog:pluxel",
+		"@pluxum/activitypub": "workspace:*",
+		"@pluxum/agents": "workspace:*",
 		"@pluxum/anonymous": "workspace:*",
 		"@pluxum/api": "workspace:*",
 		"@pluxum/annotations": "workspace:*",

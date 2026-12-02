@@ -37,6 +37,8 @@ import { ForumSchedulePlugin } from '@pluxum/schedule'
 import { ForumAnonymousPlugin } from '@pluxum/anonymous'
 import { ForumGraphPlugin } from '@pluxum/graph'
 import { ForumBountyPlugin } from '@pluxum/bounty'
+import { ForumActivityPubPlugin } from '@pluxum/activitypub'
+import { ForumAgentsPlugin } from '@pluxum/agents'
 
 // Forum plugins that run in every dev session by default.
 const forumPlugins = [
@@ -82,6 +84,8 @@ const forumPlugins = [
 	ForumAnonymousPlugin,
 	ForumGraphPlugin,
 	ForumBountyPlugin,
+	ForumActivityPubPlugin,
+	ForumAgentsPlugin,
 	ForumDraftsPlugin,
 	ForumPushPlugin,
 	ForumMessagesPlugin,

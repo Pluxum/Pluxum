@@ -49,6 +49,8 @@ import { ForumSchedulePlugin } from '@pluxum/schedule'
 import { ForumAnonymousPlugin } from '@pluxum/anonymous'
 import { ForumGraphPlugin } from '@pluxum/graph'
 import { ForumBountyPlugin } from '@pluxum/bounty'
+import { ForumActivityPubPlugin } from '@pluxum/activitypub'
+import { ForumAgentsPlugin } from '@pluxum/agents'
 
 import { listenAdminRelay } from './admin-relay'
 import { product } from './product'
@@ -144,6 +146,10 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumGraphPlugin, autoStart: true },
 			// Community points wallet and thread bounties.
 			{ plugin: ForumBountyPlugin, autoStart: true },
+			// ActivityPub / Fediverse federation.
+			{ plugin: ForumActivityPubPlugin, autoStart: true },
+			// AI bots, PATs, webhooks, MCP server, and AI helpers.
+			{ plugin: ForumAgentsPlugin, autoStart: true },
 			// Drafts kept on the server, so writing continues on another device.
 			{ plugin: ForumDraftsPlugin, autoStart: true },
 			// Browser push notifications; its key pair lives in its Vault.
