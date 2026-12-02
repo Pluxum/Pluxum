@@ -81,8 +81,12 @@ export type SlotProps = {
 	'post.embeds': { meta: MetaDto | null }
 	/** Beside the home feed on wide screens, under the community panel (weather summary, hot topics). */
 	'home.sidebar': object
+	/** Above the home feed (e.g. "While you were away" recap). */
+	'home.banner': object
 	/** Beside a category's name in a list of categories: small, an icon or two (weather). */
 	'category.badges': { categoryId: string }
+	/** Inside a thread's header meta/status area (presence, live stream bar). */
+	'thread.header': { thread: ThreadDto }
 }
 
 export type MountedSlot = Extract<UiSlot, keyof SlotProps>
@@ -377,9 +381,21 @@ export function HomeSidebarSlots() {
 	return useFilled('home.sidebar').map(([extId, Component]) => <Component key={extId} />)
 }
 
+/** What running extensions put above the home feed ("While you were away"). */
+export function HomeBannerSlots() {
+	return useFilled('home.banner').map(([extId, Component]) => <Component key={extId} />)
+}
+
 /** What running extensions put beside a category's name in a list (weather). */
 export function CategoryBadgeSlots({ categoryId }: { categoryId: string }) {
 	return useFilled('category.badges').map(([extId, Component]) => (
 		<Component key={extId} categoryId={categoryId} />
+	))
+}
+
+/** What running extensions put in a thread's header bar (presence, live mode). */
+export function ThreadHeaderSlots({ thread }: { thread: ThreadDto }) {
+	return useFilled('thread.header').map(([extId, Component]) => (
+		<Component key={extId} thread={thread} />
 	))
 }

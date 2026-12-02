@@ -16,6 +16,14 @@ export const ENTITY_NAMES = [
 	'tag',
 	'collection',
 	'poll',
+	'annotation',
+	'fork',
+	'bounty',
+	'capsule',
+	'scheduled_post',
+	'token',
+	'webhook',
+	'bot',
 ] as const
 export type EntityName = (typeof ENTITY_NAMES)[number]
 
@@ -36,6 +44,10 @@ export const FIELD_NAMES = [
 	'collection_description',
 	'poll_question',
 	'poll_option',
+	'annotation_quote',
+	'annotation_body',
+	'webhook_url',
+	'token_name',
 ] as const
 export type FieldName = (typeof FIELD_NAMES)[number]
 
@@ -138,6 +150,23 @@ export type ErrorSpecs = {
 	'polls.choices': undefined
 	'polls.voters_hidden': undefined
 	'reactions.useful_off': undefined
+	// Section C extensions
+	'annotations.quote_mismatch': undefined
+	'wiki.opening_only': undefined
+	'trust.links_locked': { minLevel: number }
+	'bounty.insufficient_points': { required: number; balance: number }
+	'bounty.already_exists': undefined
+	'bounty.not_open': undefined
+	'bounty.invalid_amount': { min: number; max: number }
+	'schedule.in_past': undefined
+	'schedule.too_far': { days: number }
+	'capsule.already_exists': undefined
+	'capsule.locked_edit': undefined
+	'anonymous.disabled': undefined
+	'activitypub.disabled': undefined
+	'activitypub.blocked_domain': undefined
+	'activitypub.remote_error': undefined
+	'ai.unavailable': undefined
 	// Moderation
 	'ban.cannot_post': undefined
 	'ban.cannot_act': undefined
@@ -185,6 +214,14 @@ const ENTITY_TEXT: Readonly<Record<EntityName, string>> = {
 	tag: '话题',
 	collection: '收藏夹',
 	poll: '投票',
+	annotation: '批注',
+	fork: '分叉记录',
+	bounty: '悬赏',
+	capsule: '时间胶囊',
+	scheduled_post: '定时帖子',
+	token: '访问令牌',
+	webhook: 'Webhook',
+	bot: '机器人账号',
 }
 
 const FIELD_TEXT: Readonly<Record<FieldName, string>> = {
@@ -204,6 +241,10 @@ const FIELD_TEXT: Readonly<Record<FieldName, string>> = {
 	collection_description: '收藏夹简介',
 	poll_question: '投票问题',
 	poll_option: '投票选项',
+	annotation_quote: '引用原文',
+	annotation_body: '批注内容',
+	webhook_url: 'Webhook 地址',
+	token_name: '令牌名称',
 }
 
 const BUCKET_TEXT: Readonly<Record<RateBucket, string>> = {
@@ -309,6 +350,23 @@ export const ERROR_TEXT: Texts = {
 	'polls.choices': () => '选择的选项不对',
 	'polls.voters_hidden': () => '这个投票不公开投票人',
 	'reactions.useful_off': () => '这个版块没有开启「有用」',
+	'annotations.quote_mismatch': () => '选中的文本与原帖内容不匹配',
+	'wiki.opening_only': () => '只有主楼可以设为 Wiki 协作楼',
+	'trust.links_locked': ({ minLevel }) => `需要达到信任等级 TL${minLevel} 后才能发送外部链接`,
+	'bounty.insufficient_points': ({ required, balance }) =>
+		`积分不足（需要 ${required} 积分，当前可用 ${balance} 积分）`,
+	'bounty.already_exists': () => '这个主题已经发起过悬赏了',
+	'bounty.not_open': () => '该悬赏已结束或已取消',
+	'bounty.invalid_amount': ({ min, max }) => `悬赏积分需在 ${min} 到 ${max} 之间`,
+	'schedule.in_past': () => '计划时间必须晚于当前时间',
+	'schedule.too_far': ({ days }) => `计划时间不能超过 ${days} 天后`,
+	'capsule.already_exists': () => '这个帖子已经封存为时间胶囊了',
+	'capsule.locked_edit': () => '时间胶囊在解锁前不能编辑正文',
+	'anonymous.disabled': () => '当前不允许将已有主题切换为匿名树洞',
+	'activitypub.disabled': () => '联邦功能（ActivityPub）当前未启用',
+	'activitypub.blocked_domain': () => '该联邦域名已被屏蔽',
+	'activitypub.remote_error': () => '无法解析或访问远程联邦账号',
+	'ai.unavailable': () => 'AI 模型服务尚未配置或暂不可用',
 	'ban.cannot_post': () => '账号已被封禁，无法发帖或编辑内容',
 	'ban.cannot_act': () => '账号已被封禁，无法执行此操作',
 	'ban.self': () => '不能封禁自己',

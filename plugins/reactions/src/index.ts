@@ -1,4 +1,4 @@
-import { failure } from '@pluxum/domain'
+import { failure, isEntityId } from '@pluxum/domain'
 import type { Principal } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
@@ -6,7 +6,7 @@ import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
 import type { Workbench } from '@pluxel/workbench'
-import { and, count, eq, inArray, sql } from 'drizzle-orm'
+import { and, count, desc, eq, gte, inArray, sql } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
@@ -105,16 +105,90 @@ const none = (): ReactionSummary => ({
  * weight (config). Stopping it removes all of that; the reactions stay stored and return with it.
  */
 // PGlite compiles its WASM module on first use, which can exceed the default start timeout.
+export type ReactionChangeEvent = Readonly<{
+	postId: string
+	threadId: string
+	postAuthorId: string
+	actorId: string
+	kind: ReactionKind
+	on: boolean
+}>
+
 @Plugin({ displayName: 'Pluxum Reactions', startTimeoutMs: 30_000 })
 export class ForumReactionsPlugin extends BasePlugin {
 	private readonly config = this.configs.use(ForumReactionsConfig)
 	private database!: PluginDatabaseHandle<typeof ReactionsDatabase>
+	private readonly listeners = new Set<(event: ReactionChangeEvent) => void | Promise<void>>()
 
 	constructor(
 		private readonly core: ForumCorePlugin,
 		private readonly api: ForumApiPlugin,
 	) {
 		super()
+	}
+
+	/** Subscribes to post reaction toggles (used by trust and bounty plugins). */
+	registerReactionListener(
+		listener: (event: ReactionChangeEvent) => void | Promise<void>,
+	): () => void {
+		this.listeners.add(listener)
+		return () => {
+			this.listeners.delete(listener)
+		}
+	}
+
+	/** Reaction counts received on posts authored by `userId` (optionally since an ISO instant). */
+	async receivedCounts(
+		userId: string,
+		sinceIso?: string,
+	): Promise<Readonly<{ likes: number; useful: number }>> {
+		if (!isEntityId(userId)) return { likes: 0, useful: 0 }
+		const since = sinceIso ? new Date(sinceIso) : null
+		const validSince = since !== null && !Number.isNaN(since.getTime()) ? since : null
+		const postIds = await this.core.postIdsByAuthor(userId)
+		if (postIds.length === 0) return { likes: 0, useful: 0 }
+		const rows = await this.database.read((db) =>
+			db
+				.select({ kind: reactions.kind, value: count() })
+				.from(reactions)
+				.where(
+					and(
+						inArray(reactions.postId, postIds),
+						sql`${reactions.userId} <> ${userId}`,
+						validSince === null ? undefined : gte(reactions.createdAt, validSince),
+					),
+				)
+				.groupBy(reactions.kind),
+		)
+		let likes = 0
+		let useful = 0
+		for (const row of rows) {
+			if (row.kind === 'like') likes = row.value
+			else if (row.kind === 'useful') useful = row.value
+		}
+		return { likes, useful }
+	}
+
+	/** Top reacted posts in a thread (used by live stream recap). */
+	async topReactedPosts(
+		postIds: readonly string[],
+		limit = 5,
+	): Promise<Array<Readonly<{ postId: string; score: number }>>> {
+		const ids = postIds.filter(isEntityId)
+		if (ids.length === 0) return []
+		const rows = await this.database.read((db) =>
+			db
+				.select({
+					postId: reactions.postId,
+					score: sql<number>`sum(case when ${reactions.kind} = 'useful' then 3 else 1 end)::int`,
+				})
+				.from(reactions)
+				.where(inArray(reactions.postId, ids))
+				.groupBy(reactions.postId)
+				.orderBy(desc(sql`sum(case when ${reactions.kind} = 'useful' then 3 else 1 end)`))
+				.limit(Math.min(Math.max(1, limit), 20)),
+		)
+		return rows.map((row) => ({ postId: row.postId, score: row.score }))
 	}
 
 	protected override async init(): Promise<void> {
@@ -302,6 +376,25 @@ export class ForumReactionsPlugin extends BasePlugin {
 		const points = kind === 'useful' ? this.config.usefulWeight : this.config.likeWeight
 		if (changed && points > 0) {
 			await this.core.adjustEngagement(located.value.threadId, on ? points : -points)
+		}
+		if (changed) {
+			const event: ReactionChangeEvent = {
+				postId: located.value.postId,
+				threadId: located.value.threadId,
+				postAuthorId: located.value.authorId,
+				actorId: userId,
+				kind,
+				on,
+			}
+			await Promise.all(
+				[...this.listeners].map(async (listener) => {
+					try {
+						await listener(event)
+					} catch (error) {
+						this.ctx.logger.error('reaction listener failed', { error, postId: event.postId })
+					}
+				}),
+			)
 		}
 		const summary = (await this.summaries([located.value.postId], principal)).get(
 			located.value.postId,

@@ -2,7 +2,9 @@ import {
 	isUiSlot,
 	UI_SLOTS,
 	type ExtensionData,
+	type PostDto,
 	type Principal,
+	type ThreadDto,
 	type UiSlot,
 	type UiSlotDto,
 } from '@pluxum/domain'
@@ -154,6 +156,86 @@ export class UiSlotRegistry {
 			[...this.entries.values()]
 				.filter((entry) => entry.slots.includes(slot))
 				.map((entry) => ({ slot, extId: entry.id })),
+		)
+	}
+}
+
+/** Optional post-extension DTO transformer contributed by plugins (e.g. anonymous identity masking). */
+export type DtoTransformContribution = Readonly<{
+	id: string
+	transformThreads?: <T extends ThreadDto>(
+		threads: readonly T[],
+		viewer: Principal,
+	) => Promise<T[]> | T[]
+	transformPosts?: <T extends PostDto>(posts: readonly T[], viewer: Principal) => Promise<T[]> | T[]
+}>
+
+export class DtoTransformRegistry {
+	private readonly entries = new Map<string, DtoTransformContribution>()
+
+	register(contribution: DtoTransformContribution): () => void {
+		const { id, transformThreads, transformPosts } = contribution
+		if (typeof id !== 'string' || !CONTRIBUTION_ID.test(id)) {
+			throw new TypeError(`Invalid DTO transform ID: ${id}`)
+		}
+		if (transformThreads === undefined && transformPosts === undefined) {
+			throw new TypeError(`DTO transform "${id}" must provide transformThreads or transformPosts`)
+		}
+		if (this.entries.has(id)) {
+			throw new Error(`DTO transform "${id}" is already registered`)
+		}
+		this.entries.set(id, contribution)
+		return () => {
+			if (this.entries.get(id) === contribution) this.entries.delete(id)
+		}
+	}
+
+	async applyThreads<T extends ThreadDto>(
+		items: readonly T[],
+		viewer: Principal,
+		onFailure: (error: unknown, id: string) => void,
+	): Promise<T[]> {
+		return this.run(items, (entry, list) => entry.transformThreads?.(list, viewer), onFailure)
+	}
+
+	async applyPosts<T extends PostDto>(
+		items: readonly T[],
+		viewer: Principal,
+		onFailure: (error: unknown, id: string) => void,
+	): Promise<T[]> {
+		return this.run(items, (entry, list) => entry.transformPosts?.(list, viewer), onFailure)
+	}
+
+	private async run<T>(
+		items: readonly T[],
+		invokeFn: (
+			entry: DtoTransformContribution,
+			list: readonly T[],
+		) => Promise<T[]> | T[] | undefined,
+		onFailure: (error: unknown, id: string) => void,
+	): Promise<T[]> {
+		if (items.length === 0 || this.entries.size === 0) return [...items]
+		const entries = [...this.entries.values()]
+		const invoke = async (entry: DtoTransformContribution, input: T[]): Promise<T[]> => {
+			try {
+				const raw = invokeFn(entry, input)
+				if (raw === undefined) return input
+				const transformed = await withTimeout(Promise.resolve(raw), EXTENSION_TIMEOUT_MS)
+				if (transformed === TIMED_OUT) {
+					throw new Error(`No answer within ${EXTENSION_TIMEOUT_MS} ms`)
+				}
+				if (this.entries.get(entry.id) !== entry) return input
+				if (Array.isArray(transformed) && transformed.length === input.length) {
+					return transformed
+				}
+			} catch (error) {
+				onFailure(error, entry.id)
+			}
+			return input
+		}
+		return entries.reduce<Promise<T[]>>(
+			(chain, entry) => chain.then((current) => invoke(entry, current)),
+			Promise.resolve([...items]),
 		)
 	}
 }

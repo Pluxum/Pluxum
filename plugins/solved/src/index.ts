@@ -13,7 +13,7 @@ import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pl
 import { BasePlugin, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, count, eq, inArray } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import { solutions, SolvedDatabase } from './database'
 import { excerptOf } from './excerpt'
@@ -75,16 +75,55 @@ export function acceptNoticeId(postId: string): string {
  *
  * Stopping it removes all of that; the answers stay stored and return with it.
  */
+export type SolutionChangeEvent = Readonly<{
+	threadId: string
+	postId: string | null
+	answerAuthorId: string | null
+	actorId: string
+}>
+
 // PGlite compiles its WASM module on first use, which can exceed the default start timeout.
 @Plugin({ displayName: 'Pluxum Solved', startTimeoutMs: 30_000 })
 export class ForumSolvedPlugin extends BasePlugin {
 	private database!: PluginDatabaseHandle<typeof SolvedDatabase>
+	private readonly listeners = new Set<(event: SolutionChangeEvent) => void | Promise<void>>()
 
 	constructor(
 		private readonly core: ForumCorePlugin,
 		private readonly api: ForumApiPlugin,
 	) {
 		super()
+	}
+
+	/** Subscribes to accepted-answer changes (used by trust and bounty plugins). */
+	registerSolutionListener(
+		listener: (event: SolutionChangeEvent) => void | Promise<void>,
+	): () => void {
+		this.listeners.add(listener)
+		return () => {
+			this.listeners.delete(listener)
+		}
+	}
+
+	/** How many accepted answers `userId` has authored across the forum. */
+	async acceptedCountByUser(userId: string): Promise<number> {
+		if (!isEntityId(userId)) return 0
+		const [row] = await this.database.read((db) =>
+			db.select({ value: count() }).from(solutions).where(eq(solutions.answerAuthorId, userId)),
+		)
+		return row?.value ?? 0
+	}
+
+	private async notifyListeners(event: SolutionChangeEvent): Promise<void> {
+		await Promise.all(
+			[...this.listeners].map(async (listener) => {
+				try {
+					await listener(event)
+				} catch (error) {
+					this.ctx.logger.error('solution listener failed', { error, threadId: event.threadId })
+				}
+			}),
+		)
 	}
 
 	protected override async init(): Promise<void> {
@@ -219,8 +258,16 @@ export class ForumSolvedPlugin extends BasePlugin {
 				tx
 					.delete(solutions)
 					.where(and(eq(solutions.threadId, post.threadId), eq(solutions.postId, post.postId)))
-					.returning({ postId: solutions.postId }),
+					.returning({ postId: solutions.postId, answerAuthorId: solutions.answerAuthorId }),
 			)
+			if (current) {
+				await this.notifyListeners({
+					threadId: post.threadId,
+					postId: null,
+					answerAuthorId: current.answerAuthorId,
+					actorId: userId,
+				})
+			}
 			// Withdrawing a post that was not the answer leaves the real answer in place.
 			return Result.ok({
 				threadId: post.threadId,
@@ -246,6 +293,14 @@ export class ForumSolvedPlugin extends BasePlugin {
 				.onConflictDoUpdate({ target: solutions.threadId, set: values })
 			return before
 		})
+		if (previous?.postId !== post.postId) {
+			await this.notifyListeners({
+				threadId: post.threadId,
+				postId: post.postId,
+				answerAuthorId: post.authorId,
+				actorId: userId,
+			})
+		}
 		if (previous?.postId !== post.postId && post.authorId !== userId) {
 			await this.notifyAccepted(userId, post.authorId, post.postId, post.threadId, {
 				threadRef: post.threadRef,

@@ -13,7 +13,7 @@ import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
 import type { Workbench } from '@pluxel/workbench'
-import { and, count, countDistinct, desc, eq, inArray, notInArray, or } from 'drizzle-orm'
+import { and, count, countDistinct, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import { quotes, QuotesDatabase } from './database'
 import { quotedTargets } from './parse'
@@ -177,6 +177,33 @@ export class ForumQuotesPlugin extends BasePlugin {
 			]),
 		)
 		return { quotes: all?.value ?? 0, quotedThreads: threads?.value ?? 0 }
+	}
+
+	/** Aggregated thread-to-thread quote edges (used by the thread relation graph plugin). */
+	async listEdges(
+		options: Readonly<{ threadIds?: readonly string[]; limit?: number }> = {},
+	): Promise<Array<Readonly<{ sourceThreadId: string; targetThreadId: string; count: number }>>> {
+		const ids = options.threadIds?.filter(isEntityId)
+		if (ids !== undefined && ids.length === 0) return []
+		const limit = Math.min(Math.max(1, options.limit ?? 200), 500)
+		const rows = await this.database.read((db) =>
+			db
+				.select({
+					sourceThreadId: quotes.sourceThreadId,
+					targetThreadId: quotes.targetThreadId,
+					count: sql<number>`count(*)::int`,
+				})
+				.from(quotes)
+				.where(
+					ids === undefined
+						? undefined
+						: or(inArray(quotes.sourceThreadId, ids), inArray(quotes.targetThreadId, ids)),
+				)
+				.groupBy(quotes.sourceThreadId, quotes.targetThreadId)
+				.orderBy(desc(sql`count(*)`))
+				.limit(limit),
+		)
+		return rows
 	}
 
 	/** How many posts quote each of the given threads, for those quoted at all. */

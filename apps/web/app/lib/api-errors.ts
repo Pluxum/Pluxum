@@ -53,6 +53,14 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 			tag: '话题',
 			collection: '收藏夹',
 			poll: '投票',
+			annotation: '批注',
+			fork: '分叉记录',
+			bounty: '悬赏',
+			capsule: '时间胶囊',
+			scheduled_post: '定时帖子',
+			token: '访问令牌',
+			webhook: 'Webhook',
+			bot: '机器人账号',
 			other: '内容',
 		})}不存在`
 	},
@@ -174,6 +182,36 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'polls.choices': (i18n) => t(i18n)`选项无效`,
 	'polls.voters_hidden': (i18n) => t(i18n)`该投票不公开投票人`,
 	'reactions.useful_off': (i18n) => t(i18n)`该版块未开启「有用」`,
+	'annotations.quote_mismatch': (i18n) => t(i18n)`选中的文本与原帖内容不匹配`,
+	'wiki.opening_only': (i18n) => t(i18n)`只有主楼可以设为 Wiki 协作楼`,
+	'trust.links_locked': (i18n, params) => {
+		const minLevel = count(params, 'minLevel')
+		return t(i18n)`需要达到信任等级 TL${minLevel} 后才能发送外部链接`
+	},
+	'bounty.insufficient_points': (i18n, params) => {
+		const required = count(params, 'required')
+		const balance = count(params, 'balance')
+		return t(i18n)`积分不足（需要 ${required}，当前 ${balance}）`
+	},
+	'bounty.already_exists': (i18n) => t(i18n)`该主题已有悬赏`,
+	'bounty.not_open': (i18n) => t(i18n)`该悬赏已结束或已取消`,
+	'bounty.invalid_amount': (i18n, params) => {
+		const min = count(params, 'min')
+		const max = count(params, 'max')
+		return t(i18n)`悬赏积分需在 ${min} 到 ${max} 之间`
+	},
+	'schedule.in_past': (i18n) => t(i18n)`计划时间必须晚于现在`,
+	'schedule.too_far': (i18n, params) => {
+		const days = count(params, 'days')
+		return t(i18n)`计划时间不能超过 ${days} 天后`
+	},
+	'capsule.already_exists': (i18n) => t(i18n)`该帖已是时间胶囊`,
+	'capsule.locked_edit': (i18n) => t(i18n)`时间胶囊在解锁前不能编辑正文`,
+	'anonymous.disabled': (i18n) => t(i18n)`当前不允许开启匿名树洞`,
+	'activitypub.disabled': (i18n) => t(i18n)`联邦功能当前未启用`,
+	'activitypub.blocked_domain': (i18n) => t(i18n)`该联邦域名已被屏蔽`,
+	'activitypub.remote_error': (i18n) => t(i18n)`无法访问远程联邦账号`,
+	'ai.unavailable': (i18n) => t(i18n)`AI 服务尚未配置或暂不可用`,
 	'ban.cannot_post': (i18n) => t(i18n)`账号已封禁，无法发帖或编辑`,
 	'ban.cannot_act': (i18n) => t(i18n)`账号已封禁，无法操作`,
 	'ban.self': (i18n) => t(i18n)`不能封禁自己`,
@@ -239,6 +277,10 @@ function fieldLabel(i18n: I18n, field: string): string {
 		collection_description: '收藏夹简介',
 		poll_question: '投票问题',
 		poll_option: '投票选项',
+		annotation_quote: '引用原文',
+		annotation_body: '批注内容',
+		webhook_url: 'Webhook 地址',
+		token_name: '令牌名称',
 		other: '内容',
 	})}`
 }

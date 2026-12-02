@@ -76,14 +76,30 @@ const EN_TITLES: Record<NoticeKey, (actor: string, title: string) => string> = {
 	'notice.quoted': (actor) => `${actor} reposted your post`,
 	'notice.collection': (actor) => `${actor} added to a collection you follow`,
 	'notice.message': (actor) => `${actor} sent you a message`,
+	'notice.annotated': (actor, title) =>
+		title ? `${actor} annotated your post in “${title}”` : `${actor} annotated your note`,
+	'notice.forked': (actor, title) => `${actor} forked a new thread “${title}” from your post`,
+	'notice.capsule_unlocked': (_actor, title) =>
+		title ? `Time capsule “${title}” unlocked` : 'A time capsule you follow unlocked',
+	'notice.bounty_awarded': (actor, title) =>
+		`${actor} accepted your answer in “${title}” and awarded the bounty`,
+	'notice.trust_upgraded': () => 'Your trust level has been upgraded',
 }
 
 export function mailNoticeTitle(notification: ForumNotification, locale: MailLocale): string {
 	const { titleKey, titleParams } = notification
 	if (locale === 'en' && isNoticeKey(titleKey) && titleParams !== undefined) {
 		const { actor, title } = titleParams
-		if (typeof actor === 'string')
-			return EN_TITLES[titleKey](actor, typeof title === 'string' ? title : '')
+		if (
+			typeof actor === 'string' ||
+			titleKey === 'notice.capsule_unlocked' ||
+			titleKey === 'notice.trust_upgraded'
+		) {
+			return EN_TITLES[titleKey](
+				typeof actor === 'string' ? actor : '',
+				typeof title === 'string' ? title : '',
+			)
+		}
 	}
 	return notification.title
 }

@@ -38,6 +38,14 @@ export type {
 	ExtFileObject,
 } from './ext'
 
+/** Protocol-level raw HTTP handlers mounted on fixed scopes (ActivityPub, WebFinger, MCP). */
+export type RawEndpointScope = 'well-known' | 'ap' | 'mcp'
+export type RawHandlerContribution = Readonly<{
+	id: string
+	scope: RawEndpointScope
+	handle: (request: Request) => Promise<Response | null>
+}>
+
 /** Public prefix for every forum HTTP route; the frontend proxies this path on its own origin. */
 export const FORUM_API_PREFIX = '/api/forum'
 
@@ -170,6 +178,7 @@ function contentDisposition(inline: boolean, filename?: string): string {
 export class ForumApiPlugin extends BasePlugin {
 	private readonly extActions = new ExtActionRegistry()
 	private readonly extFiles = new ExtFileRegistry()
+	private readonly rawHandlers = new Map<string, RawHandlerContribution>()
 
 	constructor(
 		private readonly core: ForumCorePlugin,
@@ -208,6 +217,37 @@ export class ForumApiPlugin extends BasePlugin {
 	/** The registered ext file contributor IDs. */
 	extFileIds(): string[] {
 		return this.extFiles.ids()
+	}
+
+	/**
+	 * Registers a raw HTTP handler for a fixed protocol scope (`well-known`, `ap`, or `mcp`).
+	 * Returns a disposer for `ctx.effects`.
+	 */
+	registerRawHandler(contribution: RawHandlerContribution): () => void {
+		if (this.rawHandlers.has(contribution.id)) {
+			throw new Error(`Raw handler "${contribution.id}" is already registered`)
+		}
+		this.rawHandlers.set(contribution.id, contribution)
+		return () => {
+			if (this.rawHandlers.get(contribution.id) === contribution) {
+				this.rawHandlers.delete(contribution.id)
+			}
+		}
+	}
+
+	/** Resolves the caller's forum Principal from cookies or pluggable request authenticators. */
+	authenticateRequest(request: Request): Promise<Principal> {
+		return this.viewer(request)
+	}
+
+	private async runRaw(scope: RawEndpointScope, request: Request): Promise<Response> {
+		const candidates = [...this.rawHandlers.values()].filter((entry) => entry.scope === scope)
+		return candidates
+			.reduce<Promise<Response | null>>(
+				(chain, entry) => chain.then((found) => (found !== null ? found : entry.handle(request))),
+				Promise.resolve(null),
+			)
+			.then((res) => res ?? errorResponse(404, keyed('not_found', 'route.not_found')))
 	}
 
 	protected override init(): void {
@@ -287,8 +327,12 @@ export class ForumApiPlugin extends BasePlugin {
 					.use(this.categoryRoutes())
 					.use(this.threadRoutes())
 					.use(this.postRoutes())
-					.use(this.extRoutes()),
+					.use(this.extRoutes())
+					.all('/mcp', ({ request }) => this.runRaw('mcp', request)),
 			)
+			.all('/.well-known/*', ({ request }) => this.runRaw('well-known', request))
+			.get('/nodeinfo/*', ({ request }) => this.runRaw('well-known', request))
+			.all('/ap/*', ({ request }) => this.runRaw('ap', request))
 	}
 
 	// The fixed routes behind which every extension action and file lives.
@@ -386,7 +430,7 @@ export class ForumApiPlugin extends BasePlugin {
 		if (!Value.Check(found.input, input)) {
 			throw new ApiFailure(422, keyed('invalid', 'request.invalid'))
 		}
-		const result = await found.handle({ principal, input })
+		const result = await found.handle({ principal, input, signal: request.signal })
 		// Stopped or replaced while it ran: its answer is no longer this endpoint's.
 		if (!this.extActions.holds(found)) {
 			throw new ApiFailure(404, keyed('not_found', 'route.not_found'))

@@ -58,6 +58,7 @@ import type { loader as forumStageLoader } from './forum-stage'
 import {
 	PostAfterSlots,
 	PostBeforeSlots,
+	ThreadHeaderSlots,
 	ThreadSidebarSlots,
 	ThreadViewSlots,
 	useHasFilledSlot,
@@ -519,6 +520,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 				/>
 			)}
 			{threadError !== undefined && !renaming && !moving && <FormError message={threadError} />}
+			<ThreadHeaderSlots thread={thread} />
 			<NewActivityPrompt
 				label={activity === null ? null : t`${newReplies} 条新回复`}
 				onLoad={loadNewReplies}

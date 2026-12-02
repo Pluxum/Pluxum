@@ -19,6 +19,11 @@ export type NoticeSpecs = {
 	'notice.quoted': { actor: string }
 	'notice.collection': { actor: string; name: string }
 	'notice.message': { actor: string }
+	'notice.annotated': { actor: string; title: string }
+	'notice.forked': { actor: string; title: string }
+	'notice.capsule_unlocked': { title: string }
+	'notice.bounty_awarded': { actor: string; amount: number; title: string }
+	'notice.trust_upgraded': { level: number }
 }
 export type NoticeKey = keyof NoticeSpecs
 export type NoticeParams = ErrorParams
@@ -38,6 +43,14 @@ export const NOTICE_TEXT: Texts = {
 	'notice.quoted': ({ actor }) => `${actor} 转发了你的帖子`,
 	'notice.collection': ({ actor, name }) => `${actor} 的收藏夹「${name}」有新内容`,
 	'notice.message': ({ actor }) => `${actor} 给你发了私信`,
+	'notice.annotated': ({ actor, title }) =>
+		title ? `${actor} 批注了你在《${title}》中的帖子` : `${actor} 批注了你的动态`,
+	'notice.forked': ({ actor, title }) => `${actor} 从你的回复分叉出了新主题《${title}》`,
+	'notice.capsule_unlocked': ({ title }) =>
+		title ? `时间胶囊《${title}》已解锁` : '你关注的时间胶囊已解锁',
+	'notice.bounty_awarded': ({ actor, amount, title }) =>
+		`${actor} 采纳了你在《${title}》中的回答，获得 ${amount} 积分悬赏`,
+	'notice.trust_upgraded': ({ level }) => `你的信任等级已提升至 TL${level}`,
 }
 
 /** A notification title: its key, parameters and Chinese text. */

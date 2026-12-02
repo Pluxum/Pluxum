@@ -76,6 +76,13 @@ const EN_TITLES: {
 	'notice.quoted': (p) => `${p.actor} reposted your post`,
 	'notice.collection': (p) => `${p.actor} added to “${p.name}”`,
 	'notice.message': (p) => `${p.actor} sent you a message`,
+	'notice.annotated': (p) =>
+		p.title ? `${p.actor} annotated your post in “${p.title}”` : `${p.actor} annotated your note`,
+	'notice.forked': (p) => `${p.actor} forked “${p.title}” from your post`,
+	'notice.capsule_unlocked': (p) =>
+		p.title ? `Time capsule “${p.title}” unlocked` : 'A time capsule you follow unlocked',
+	'notice.bounty_awarded': (p) => `${p.actor} awarded you ${p.amount} pts bounty in “${p.title}”`,
+	'notice.trust_upgraded': (p) => `Trust level upgraded to TL${p.level}`,
 }
 
 function clip(text: string, max: number): string {

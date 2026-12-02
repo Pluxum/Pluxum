@@ -35,6 +35,7 @@ export type ExtActionContribution<
 	handle: (request: {
 		principal: Principal
 		input: Static<Input>
+		signal: AbortSignal
 	}) => Promise<ForumResult<Static<Output>>>
 }>
 

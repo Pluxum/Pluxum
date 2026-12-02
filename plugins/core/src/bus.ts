@@ -9,8 +9,13 @@
  * address would need the publishes relayed between them (Redis pub/sub), behind this same API.
  */
 
-/** Where a write is published: every list, its category's list, its thread. */
-export type BusChannel = 'list' | `category:${string}` | `thread:${string}`
+/** Where a write is published: every list, its category's list, its thread, presence, or live stream. */
+export type BusChannel =
+	| 'list'
+	| `category:${string}`
+	| `thread:${string}`
+	| `presence:${string}`
+	| `live:${string}`
 
 export type WaitOutcome = 'message' | 'timeout' | 'aborted' | 'full'
 

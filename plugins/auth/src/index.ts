@@ -87,9 +87,47 @@ export type TransactionalMailer = Readonly<{
 	sendTransactional: (input: Readonly<{ to: string; subject: string; text: string }>) => boolean
 }>
 
+/** Pluggable request authenticator (e.g. Personal Access Tokens); returns null to pass to the next. */
+export type RequestAuthenticator = Readonly<{
+	id: string
+	authenticate: (request: Request) => Promise<Authentication | null>
+}>
+
 export abstract class ForumAuth extends BasePlugin {
 	private readonly passwordLogins = new Set<symbol>()
 	private readonly mailers: TransactionalMailer[] = []
+	private readonly requestAuthenticators = new Map<string, RequestAuthenticator>()
+
+	/**
+	 * Registers a secondary request authenticator (such as bearer PATs) checked when no cookie
+	 * session is present. The returned disposer must be handed to `ctx.effects`.
+	 */
+	registerRequestAuthenticator(authenticator: RequestAuthenticator): () => void {
+		if (this.requestAuthenticators.has(authenticator.id)) {
+			throw new Error(`Request authenticator "${authenticator.id}" is already registered`)
+		}
+		this.requestAuthenticators.set(authenticator.id, authenticator)
+		return () => {
+			if (this.requestAuthenticators.get(authenticator.id) === authenticator) {
+				this.requestAuthenticators.delete(authenticator.id)
+			}
+		}
+	}
+
+	/** Evaluates registered external request authenticators in registration order. */
+	protected async authenticateExternal(request: Request): Promise<Authentication | null> {
+		const results = await Promise.all(
+			[...this.requestAuthenticators.values()].map(async (entry) => {
+				try {
+					return await entry.authenticate(request)
+				} catch {
+					// A failing authenticator never locks out other auth paths.
+					return null
+				}
+			}),
+		)
+		return results.find((auth) => auth !== null) ?? null
+	}
 
 	/**
 	 * Lends the sign-in plugins a way to send account mail. Pluxum Mail registers itself here, so
@@ -352,7 +390,9 @@ export class ForumAuthPlugin extends ForumAuth {
 
 	override async authenticate(request: Request): Promise<Authentication> {
 		const id = this.sessionIdOf(request)
-		if (id === null) return { status: 'guest' }
+		if (id === null) {
+			return (await this.authenticateExternal(request)) ?? { status: 'guest' }
+		}
 		try {
 			const userId = await this.sessions.touch(id)
 			return userId === null ? { status: 'guest' } : { status: 'authenticated', userId }

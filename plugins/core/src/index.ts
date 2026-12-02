@@ -110,8 +110,10 @@ import {
 	type RenderedBody,
 } from './content'
 import {
+	DtoTransformRegistry,
 	EntityExtensionRegistry,
 	UiSlotRegistry,
+	type DtoTransformContribution,
 	type EntityExtensionContribution,
 	type ExtendableEntity,
 	type UiSlotContribution,
@@ -123,7 +125,7 @@ import {
 	type PostBeforeWriteEvent,
 	type PostHookContribution,
 } from './hooks'
-import { ActivityBus, channelsOf, type BusChannel } from './bus'
+import { ActivityBus, channelsOf, type BusChannel, type WaitOutcome } from './bus'
 import { digest, ForumCacheRegistry, type ForumCacheContribution } from './cache'
 import { FollowGraphRegistry, type FollowGraphContribution } from './follow-graph'
 import {
@@ -204,10 +206,12 @@ export type UserListDto = Readonly<{
 export type { FooterLinkContribution } from './footer'
 export type { PaletteCommandContribution, PaletteCommandInput } from './palette'
 export type {
+	DtoTransformContribution,
 	EntityExtensionContribution,
 	ExtendableEntity,
 	UiSlotContribution,
 } from './extensions'
+export type { BusChannel, WaitOutcome } from './bus'
 export { answeredAuthorOf, threadPlace } from './hooks'
 export type {
 	PostAdmitEvent,
@@ -505,6 +509,7 @@ export class ForumCorePlugin extends BasePlugin {
 	private readonly permissionPolicies = new PolicyRegistry()
 	private readonly contentRenderers = new ContentRendererRegistry()
 	private readonly entityExtensions = new EntityExtensionRegistry()
+	private readonly dtoTransforms = new DtoTransformRegistry()
 	private readonly uiSlotContributions = new UiSlotRegistry()
 	private readonly footerLinks = new FooterLinkRegistry()
 	private readonly paletteCommands = new PaletteCommandRegistry()
@@ -913,6 +918,28 @@ export class ForumCorePlugin extends BasePlugin {
 	/** IDs of the extensions that attach data to the given entity. */
 	entityExtensionIds(entity: ExtendableEntity): string[] {
 		return this.entityExtensions.ids(entity)
+	}
+
+	/**
+	 * Registers a post-extension DTO transformer (e.g. masking author identities in anonymous
+	 * threads). The returned disposer must be handed to `ctx.effects`.
+	 */
+	registerDtoTransform(contribution: DtoTransformContribution): () => void {
+		return this.dtoTransforms.register(contribution)
+	}
+
+	/** Publishes a wakeup signal on `channels` for long-polling plugins (presence, live threads). */
+	publishBus(channels: readonly BusChannel[]): void {
+		this.bus.publish(channels)
+	}
+
+	/** Waits on `channels` until a message arrives, `timeoutMs` elapses, or `signal` aborts. */
+	waitBus(
+		channels: readonly BusChannel[],
+		timeoutMs: number,
+		signal?: AbortSignal,
+	): Promise<WaitOutcome> {
+		return this.bus.wait(channels, timeoutMs, signal)
 	}
 
 	/**
@@ -1539,6 +1566,318 @@ export class ForumCorePlugin extends BasePlugin {
 		return Result.ok(enriched.get(user.id) ?? user)
 	}
 
+	/** Look up a user by exact lowercase handle; null when missing. */
+	async findUserByHandle(handle: string): Promise<UserDto | null> {
+		if (!handle) return null
+		const [row] = await this.database.read((db) =>
+			db.select(author).from(users).where(eq(users.handle, handle.toLowerCase())),
+		)
+		return row ?? null
+	}
+
+	/** Activity counts for a user (used by trust-level and profile summaries). */
+	async userActivityStats(
+		userId: string,
+	): Promise<Readonly<{ postCount: number; threadCount: number; createdAt: string }> | null> {
+		if (!isEntityId(userId)) return null
+		return this.database.read(async (db) => {
+			const [account] = await db
+				.select({ id: users.id, createdAt: users.createdAt })
+				.from(users)
+				.where(eq(users.id, userId))
+			if (!account) return null
+			const [threadRow] = await db
+				.select({ value: count() })
+				.from(threads)
+				.where(and(eq(threads.authorId, userId), isNull(threads.deletedAt)))
+			const [postRow] = await db
+				.select({ value: count() })
+				.from(posts)
+				.innerJoin(threads, eq(threads.id, posts.threadId))
+				.where(and(eq(posts.authorId, userId), isNull(posts.deletedAt), isNull(threads.deletedAt)))
+			return {
+				postCount: postRow?.value ?? 0,
+				threadCount: threadRow?.value ?? 0,
+				createdAt: account.createdAt.toISOString(),
+			}
+		})
+	}
+
+	/** Every non-Ghost user who has a verified email address on record (for weekly digests). */
+	async listEmailableUsers(): Promise<
+		Array<Readonly<{ id: string; handle: string; displayName: string; email: string }>>
+	> {
+		const rows = await this.database.read((db) =>
+			db
+				.select({
+					id: users.id,
+					handle: users.handle,
+					displayName: users.displayName,
+					email: users.email,
+				})
+				.from(users)
+				.where(
+					and(
+						ne(users.subject, GHOST_SUBJECT),
+						sql`${users.email} is not null and ${users.email} <> ''`,
+					),
+				),
+		)
+		return rows.flatMap((row) =>
+			row.email === null || row.email === ''
+				? []
+				: [{ id: row.id, handle: row.handle, displayName: row.displayName, email: row.email }],
+		)
+	}
+
+	/**
+	 * Visible posts in a thread with floor strictly greater than `afterFloor`, oldest first.
+	 * Used by live-stream polling to append arriving replies.
+	 */
+	async listPostsSince(
+		principal: Principal,
+		threadRef: string,
+		afterFloor: number,
+		limit = 50,
+	): Promise<ForumResult<PostDto[]>> {
+		if (!parseThreadRef(threadRef)) return notFound('thread')
+		const capped = Math.min(Math.max(1, Math.trunc(limit)), 100)
+		const read = await this.database.read(async (db) => {
+			const found = await this.findThread(db, threadRef)
+			if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
+				return null
+			}
+			const rows = await db
+				.select({ post: posts, author, replyTo })
+				.from(posts)
+				.innerJoin(users, eq(users.id, posts.authorId))
+				.leftJoin(replyToUsers, eq(replyToUsers.id, posts.replyToId))
+				.where(
+					and(
+						eq(posts.threadId, found.thread.id),
+						gt(posts.number, afterFloor),
+						isNull(posts.deletedAt),
+					),
+				)
+				.orderBy(asc(posts.number))
+				.limit(capped)
+			return rows.map((row) =>
+				this.toPostDto(principal, row.post, row.author, found.thread, userOrNull(row.replyTo)),
+			)
+		})
+		if (read === null) return notFound('thread')
+		return Result.ok(await this.extended('post', principal, read))
+	}
+
+	/**
+	 * Activity recap for a signed-in user since `sinceIso`: threads they participated in that
+	 * received new replies from others, plus top hot threads in categories they can view.
+	 */
+	async recentActivityForUser(
+		principal: Principal,
+		sinceIso: string,
+		limit = 5,
+	): Promise<
+		Readonly<{
+			repliedThreads: Array<
+				Readonly<{
+					threadId: string
+					threadRef: string
+					title: string
+					categorySlug: string
+					newReplies: number
+				}>
+			>
+			hotThreads: RecentThreadDto[]
+		}>
+	> {
+		const since = parseInstant(sinceIso)
+		if (since === null || principal.userId === null) {
+			return { repliedThreads: [], hotThreads: [] }
+		}
+		const userId = principal.userId
+		const visible = await this.visibleCategories(principal)
+		if (visible.length === 0) return { repliedThreads: [], hotThreads: [] }
+		const visibleIds = visible.map((c) => c.id)
+		const slugs = new Map(visible.map((c) => [c.id, c.slug]))
+		const capped = Math.min(Math.max(1, limit), 20)
+		const repliedRows = await this.database.read((db) =>
+			db
+				.select({
+					threadId: threads.id,
+					number: threads.number,
+					slug: threads.slug,
+					title: threads.title,
+					categoryId: threads.categoryId,
+					newReplies: sql<number>`count(${posts.id})::int`,
+				})
+				.from(posts)
+				.innerJoin(threads, eq(threads.id, posts.threadId))
+				.where(
+					and(
+						inArray(threads.categoryId, visibleIds),
+						isNull(threads.deletedAt),
+						isNull(posts.deletedAt),
+						gt(posts.createdAt, since),
+						ne(posts.authorId, userId),
+						hasRows(
+							db
+								.select({ id: posts.id })
+								.from(posts)
+								.where(
+									and(
+										eq(posts.threadId, threads.id),
+										eq(posts.authorId, userId),
+										isNull(posts.deletedAt),
+									),
+								),
+						),
+					),
+				)
+				.groupBy(threads.id, threads.number, threads.slug, threads.title, threads.categoryId)
+				.orderBy(desc(sql`count(${posts.id})`), desc(threads.id))
+				.limit(capped),
+		)
+		const hot = await this.listRecentThreads(
+			principal,
+			{ page: 1, pageSize: capped },
+			{ sort: 'hot' },
+		)
+		return {
+			repliedThreads: repliedRows.map((row) => ({
+				threadId: row.threadId,
+				threadRef: formatThreadRef(row.number, row.slug),
+				title: row.title,
+				categorySlug: slugs.get(row.categoryId) ?? '',
+				newReplies: row.newReplies,
+			})),
+			hotThreads: hot.items,
+		}
+	}
+
+	/** Public posts written by `userId` in guest-visible categories (for ActivityPub outbox). */
+	async listRecentPublicPostsByUser(
+		userId: string,
+		limit = 20,
+	): Promise<
+		Array<
+			Readonly<{
+				postId: string
+				threadId: string
+				threadRef: string
+				threadTitle: string
+				body: string
+				bodyHtml: string
+				createdAt: string
+			}>
+		>
+	> {
+		if (!isEntityId(userId)) return []
+		const publicCats = (await this.visibleCategories(GUEST)).map((c) => c.id)
+		if (publicCats.length === 0) return []
+		const capped = Math.min(Math.max(1, limit), 50)
+		const rows = await this.database.read((db) =>
+			db
+				.select({
+					postId: posts.id,
+					threadId: threads.id,
+					number: threads.number,
+					slug: threads.slug,
+					title: threads.title,
+					body: posts.body,
+					createdAt: posts.createdAt,
+				})
+				.from(posts)
+				.innerJoin(threads, eq(threads.id, posts.threadId))
+				.where(
+					and(
+						eq(posts.authorId, userId),
+						inArray(threads.categoryId, publicCats),
+						isNull(posts.deletedAt),
+						isNull(threads.deletedAt),
+					),
+				)
+				.orderBy(desc(posts.createdAt))
+				.limit(capped),
+		)
+		return rows.map((row) => ({
+			postId: row.postId,
+			threadId: row.threadId,
+			threadRef: formatThreadRef(row.number, row.slug),
+			threadTitle: row.title,
+			body: row.body,
+			bodyHtml: this.renderBody(row.body, row.postId).html,
+			createdAt: row.createdAt.toISOString(),
+		}))
+	}
+
+	/** Internal snapshot of a post for background lifecycle plugins (e.g. time capsules). */
+	async postSnapshot(postId: string): Promise<Readonly<{
+		postId: string
+		threadId: string
+		threadRef: string
+		threadTitle: string
+		categoryId: string
+		authorId: string
+		body: string
+		opening: boolean
+	}> | null> {
+		if (!isEntityId(postId)) return null
+		const [row] = await this.database.read((db) =>
+			db
+				.select({
+					postId: posts.id,
+					threadId: threads.id,
+					number: threads.number,
+					slug: threads.slug,
+					threadTitle: threads.title,
+					categoryId: threads.categoryId,
+					authorId: posts.authorId,
+					body: posts.body,
+					opening: posts.opening,
+				})
+				.from(posts)
+				.innerJoin(threads, eq(threads.id, posts.threadId))
+				.where(and(eq(posts.id, postId), isNull(posts.deletedAt), isNull(threads.deletedAt))),
+		)
+		if (!row) return null
+		return {
+			postId: row.postId,
+			threadId: row.threadId,
+			threadRef: formatThreadRef(row.number, row.slug),
+			threadTitle: row.threadTitle,
+			categoryId: row.categoryId,
+			authorId: row.authorId,
+			body: row.body,
+			opening: row.opening,
+		}
+	}
+
+	/** Internal thread opening post lookup by threadId. */
+	async openingPostIdOf(threadId: string): Promise<string | null> {
+		if (!isEntityId(threadId)) return null
+		const [row] = await this.database.read((db) =>
+			db
+				.select({ id: posts.id })
+				.from(posts)
+				.where(and(eq(posts.threadId, threadId), eq(posts.opening, true), isNull(posts.deletedAt))),
+		)
+		return row?.id ?? null
+	}
+
+	/** Post IDs authored by `userId` in non-deleted threads (for reaction / digest metrics). */
+	async postIdsByAuthor(userId: string): Promise<string[]> {
+		if (!isEntityId(userId)) return []
+		const rows = await this.database.read((db) =>
+			db
+				.select({ id: posts.id })
+				.from(posts)
+				.innerJoin(threads, eq(threads.id, posts.threadId))
+				.where(and(eq(posts.authorId, userId), isNull(posts.deletedAt), isNull(threads.deletedAt))),
+		)
+		return rows.map((row) => row.id)
+	}
+
 	/** Changes a user's profile (`user.edit` on that user: the user themselves or an admin). */
 	async updateProfile(
 		principal: Principal,
@@ -1707,8 +2046,8 @@ export class ForumCorePlugin extends BasePlugin {
 		)
 		const [usersById, extendedThreads] = await Promise.all([
 			this.extendedUsers(principal, [baseUser]),
-			this.extended('thread', principal, rawThreads).then((list) =>
-				this.withOpenings(principal, list, read.openings),
+			this.withOpenings(principal, rawThreads, read.openings).then((list) =>
+				this.extended('thread', principal, list),
 			),
 		])
 		const user = usersById.get(baseUser.id) ?? baseUser
@@ -2056,14 +2395,14 @@ export class ForumCorePlugin extends BasePlugin {
 					)
 				: await load()
 
-		const extendedThreads = await this.withLatestReplies(
+		const extendedThreads = await this.extended(
+			'thread',
 			principal,
-			await this.withOpenings(
+			await this.withLatestReplies(
 				principal,
-				await this.extended('thread', principal, read.threads),
-				read.openings,
+				await this.withOpenings(principal, read.threads, read.openings),
+				read.latestReplies,
 			),
-			read.latestReplies,
 		)
 		const items: RecentThreadDto[] = extendedThreads.flatMap((thread) => {
 			const category = categoriesById.get(thread.categoryId)
@@ -2210,14 +2549,14 @@ export class ForumCorePlugin extends BasePlugin {
 				),
 			}
 		})
-		const extendedThreads = await this.withLatestReplies(
+		const extendedThreads = await this.extended(
+			'thread',
 			principal,
-			await this.withOpenings(
+			await this.withLatestReplies(
 				principal,
-				await this.extended('thread', principal, read.threads),
-				read.openings,
+				await this.withOpenings(principal, read.threads, read.openings),
+				read.latestReplies,
 			),
-			read.latestReplies,
 		)
 		return extendedThreads.flatMap((thread) => {
 			const category = categoriesById.get(thread.categoryId)
@@ -2564,10 +2903,10 @@ export class ForumCorePlugin extends BasePlugin {
 		return Result.ok({
 			category,
 			threads: {
-				items: await this.withOpenings(
+				items: await this.extended(
+					'thread',
 					principal,
-					await this.extended('thread', principal, listing.threads),
-					listing.openings,
+					await this.withOpenings(principal, listing.threads, listing.openings),
 				),
 				page,
 				pageSize,
@@ -3652,7 +3991,7 @@ export class ForumCorePlugin extends BasePlugin {
 	 * enriched with `user` extensions). An extension that fails or is too slow is logged and left
 	 * out; the core's own data is never held back by it.
 	 */
-	private async extended<T extends Readonly<{ id: string; author: UserDto }>>(
+	private async extended<T extends ThreadDto | PostDto>(
 		entity: Exclude<ExtendableEntity, 'user'>,
 		principal: Principal,
 		items: readonly T[],
@@ -3674,15 +4013,33 @@ export class ForumCorePlugin extends BasePlugin {
 				items.map((item) => item.author),
 			),
 		])
-		return items.map((item) => ({
+		const base = items.map((item) => ({
 			...item,
 			author: authors.get(item.author.id) ?? item.author,
 			ext: data.get(item.id) ?? {},
 		}))
+		const onFailure = (error: unknown, transformId: string) =>
+			this.ctx.logger.error('dto transform failed; continuing without it', {
+				error,
+				transformId,
+				entity,
+			})
+		if (entity === 'thread') {
+			return this.dtoTransforms.applyThreads(
+				base.filter((item): item is Extract<T, ThreadDto> => !('threadId' in item)),
+				principal,
+				onFailure,
+			)
+		}
+		return this.dtoTransforms.applyPosts(
+			base.filter((item): item is Extract<T, PostDto> => 'threadId' in item),
+			principal,
+			onFailure,
+		)
 	}
 
 	/** The DTO a write returned, with extension data attached. */
-	private async extendedResult<T extends Readonly<{ id: string; author: UserDto }>>(
+	private async extendedResult<T extends ThreadDto | PostDto>(
 		entity: Exclude<ExtendableEntity, 'user'>,
 		principal: Principal,
 		result: ForumResult<T>,

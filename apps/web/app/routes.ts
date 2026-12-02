@@ -41,6 +41,11 @@ export default [
 	route('ext/:extId/:action', 'routes/ext-action.ts'),
 	// Resource route: forwards the forum API to the Pluxel host on this same origin.
 	route('api/forum/*', 'routes/api-forum.ts'),
+	// Federation / ActivityPub endpoints forwarded to the Pluxel host.
+	route('.well-known/webfinger', 'routes/ap-proxy.ts', { id: 'routes/ap-webfinger' }),
+	route('.well-known/nodeinfo', 'routes/ap-proxy.ts', { id: 'routes/ap-nodeinfo-wellknown' }),
+	route('nodeinfo/2.0', 'routes/ap-proxy.ts', { id: 'routes/ap-nodeinfo' }),
+	route('ap/*', 'routes/ap-proxy.ts', { id: 'routes/ap-actors' }),
 	// Any other URL: matching a route lets the root loader run, so the 404 page is in the visitor's
 	// language and keeps the shell's data like every other page.
 	route('*', 'routes/not-found.tsx'),

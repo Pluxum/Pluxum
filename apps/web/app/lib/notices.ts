@@ -62,6 +62,32 @@ const TEXT: Readonly<Record<NoticeKey, (i18n: I18n, params: Params) => string>> 
 		const actor = text(params, 'actor')
 		return t(i18n)`${actor} 给你发了私信`
 	},
+	'notice.annotated': (i18n, params) => {
+		const actor = text(params, 'actor')
+		const title = text(params, 'title')
+		return title
+			? t(i18n)`${actor} 批注了你在《${title}》中的帖子`
+			: t(i18n)`${actor} 批注了你的动态`
+	},
+	'notice.forked': (i18n, params) => {
+		const actor = text(params, 'actor')
+		const title = text(params, 'title')
+		return t(i18n)`${actor} 从你的回复分叉出了新主题《${title}》`
+	},
+	'notice.capsule_unlocked': (i18n, params) => {
+		const title = text(params, 'title')
+		return title ? t(i18n)`时间胶囊《${title}》已解锁` : t(i18n)`你关注的时间胶囊已解锁`
+	},
+	'notice.bounty_awarded': (i18n, params) => {
+		const actor = text(params, 'actor')
+		const amount = typeof params?.amount === 'number' ? params.amount : 0
+		const title = text(params, 'title')
+		return t(i18n)`${actor} 采纳了你在《${title}》中的回答，获得 ${amount} 积分悬赏`
+	},
+	'notice.trust_upgraded': (i18n, params) => {
+		const level = typeof params?.level === 'number' ? params.level : 0
+		return t(i18n)`你的信任等级已提升至 TL${level}`
+	},
 }
 
 /** A notification title in the visitor's language, or the API's Chinese one. */
