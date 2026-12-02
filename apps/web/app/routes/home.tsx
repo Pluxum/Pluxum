@@ -47,7 +47,7 @@ import { withViewTransition } from '../lib/view-transition'
 import type { loader as rootLoader } from '../root'
 import { siteOf } from '../lib/site'
 import { STREAM_LABEL } from '../lib/stream'
-import { CategoryBadgeSlots, HomeSidebarSlots } from '../slots/slots'
+import { CategoryBadgeSlots, HomeBannerSlots, HomeSidebarSlots } from '../slots/slots'
 import { attachPoll } from '../lib/polls.server'
 
 export const handle = defineStage({ layer: 'page', nav: true, wide: true })
@@ -243,6 +243,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 						aria-label={t`最新活跃讨论`}
 						className={mobileTab === 'recent' ? '' : 'max-lg:hidden'}
 					>
+						<HomeBannerSlots />
 						{!signedIn && <GuestWelcome root={root} />}
 						{canPostNote && (
 							<NoteComposer
@@ -311,7 +312,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 						) : (
 							<Panel
 								as="ul"
-								className="divide-line divide-y max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0"
+								className="divide-line grid grid-cols-[minmax(0,1fr)_max-content] gap-x-3 divide-y max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0"
 							>
 								{stream !== null && <StreamItem stream={stream} />}
 								{categories.map((category) => (
@@ -552,7 +553,7 @@ function HomeTab({
 function StreamItem({ stream }: { stream: { id: string; slug: string } }) {
 	const { i18n } = useLingui()
 	return (
-		<li>
+		<li className="col-span-full">
 			<StageLink
 				to={`/c/${stream.slug}`}
 				prefetch="intent"
@@ -579,28 +580,31 @@ function CategoryItem({ category }: { category: CategoryDto }) {
 	const threadCount = category.threadCount
 	const postCount = category.postCount
 	return (
-		<li>
+		// Share the count column across rows so longer counts don't shift the badges or icons.
+		<li className="col-span-full grid grid-cols-subgrid">
 			<StageLink
 				to={`/c/${category.slug}`}
 				prefetch="intent"
 				title={`${t`${threadCount} 主题`} · ${t`${postCount} 帖子`}`}
-				className="hover:bg-hover active:bg-pressed flex items-center gap-3 px-3 py-2.5 transition-colors"
+				className="hover:bg-hover active:bg-pressed col-span-full grid grid-cols-subgrid items-center px-3 py-2.5 transition-colors"
 			>
-				{/* The name's first character on the control tone: told apart at a glance, no extra hue. */}
-				<span
-					aria-hidden
-					className="bg-control text-ink-strong flex size-8 shrink-0 items-center justify-center rounded-[2px] font-bold select-none"
-				>
-					{Array.from(category.name)[0] ?? '#'}
+				<span className="flex min-w-0 items-center gap-3">
+					{/* The name's first character on the control tone: told apart at a glance, no extra hue. */}
+					<span
+						aria-hidden
+						className="bg-control text-ink-strong flex size-8 shrink-0 items-center justify-center rounded-[2px] font-bold select-none"
+					>
+						{Array.from(category.name)[0] ?? '#'}
+					</span>
+					<span className="flex min-w-0 flex-1 flex-col">
+						<span className="text-ink-strong truncate font-bold">{category.name}</span>
+						{category.description !== '' && (
+							<span className="text-ink-weak truncate text-meta">{category.description}</span>
+						)}
+					</span>
+					<CategoryBadgeSlots categoryId={category.id} />
 				</span>
-				<span className="flex min-w-0 flex-1 flex-col">
-					<span className="text-ink-strong truncate font-bold">{category.name}</span>
-					{category.description !== '' && (
-						<span className="text-ink-weak truncate text-meta">{category.description}</span>
-					)}
-				</span>
-				<CategoryBadgeSlots categoryId={category.id} />
-				<span className="text-ink-weak flex shrink-0 items-center gap-1 text-meta tabular-nums">
+				<span className="text-ink-weak flex items-center justify-between gap-1 text-meta tabular-nums">
 					<MessagesSquare aria-hidden size={12} />
 					{category.threadCount}
 					<span className="sr-only">
