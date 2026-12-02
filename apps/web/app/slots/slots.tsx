@@ -36,6 +36,10 @@ import { SaveAction } from './forum-collections/collections'
 import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
 import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
 import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
+import { PresenceHeader, PresenceReporter } from './forum-presence/presence'
+import { AnnotationFooter, AnnotationLayer } from './forum-annotations/annotations'
+import { ForkAction, ForkedFromBanner, ForkedToFooter } from './forum-forks/forks'
+import { WikiAction, WikiBadge, WikiFooter } from './forum-wiki/wiki'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -152,6 +156,18 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'user.profile.tabs': MessageSettings,
 	},
 	'forum-accounts': { 'user.profile.tabs': AccountSettings },
+	'forum-presence': { 'thread.header': PresenceHeader, 'thread.view': PresenceReporter },
+	'forum-annotations': { 'post.footer': AnnotationFooter, 'thread.view': AnnotationLayer },
+	'forum-forks': {
+		'post.actions': ForkAction,
+		'post.before': ForkedFromBanner,
+		'post.footer': ForkedToFooter,
+	},
+	'forum-wiki': {
+		'post.actions': WikiAction,
+		'thread.badges': WikiBadge,
+		'post.footer': WikiFooter,
+	},
 }
 
 /**

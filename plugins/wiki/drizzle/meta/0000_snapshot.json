@@ -1,0 +1,49 @@
+{
+	"id": "b1234567-3333-4000-8000-000000000003",
+	"prevId": "00000000-0000-0000-0000-000000000000",
+	"version": "7",
+	"dialect": "postgresql",
+	"tables": {
+		"public.wiki_posts": {
+			"name": "wiki_posts",
+			"schema": "",
+			"columns": {
+				"post_id": { "name": "post_id", "type": "uuid", "primaryKey": true, "notNull": true },
+				"thread_id": { "name": "thread_id", "type": "uuid", "primaryKey": false, "notNull": true },
+				"enabled_by": {
+					"name": "enabled_by",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"enabled_at": {
+					"name": "enabled_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {
+				"wiki_posts_thread_id_unique": {
+					"name": "wiki_posts_thread_id_unique",
+					"nullsNotDistinct": false,
+					"columns": ["thread_id"]
+				}
+			},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		}
+	},
+	"enums": {},
+	"schemas": {},
+	"sequences": {},
+	"roles": {},
+	"policies": {},
+	"views": {},
+	"_meta": { "columns": {}, "schemas": {}, "tables": {} }
+}
