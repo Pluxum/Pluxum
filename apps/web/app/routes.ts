@@ -28,6 +28,7 @@ export default [
 		route('messages', 'routes/messages.tsx', [route(':id', 'routes/conversation.tsx')]),
 		route('notifications', 'routes/notifications.tsx'),
 		route('moderation', 'routes/moderation.tsx'),
+		route('graph', 'routes/graph.tsx'),
 		route('login', 'routes/login.tsx'),
 		route('reset-password', 'routes/reset-password.tsx'),
 	]),
