@@ -1,0 +1,93 @@
+{
+	"name": "@pluxum/agents",
+	"version": "0.0.0",
+	"description": "AI bot accounts, Personal Access Tokens, outgoing webhooks, Streamable HTTP MCP server, and AI helpers for Pluxum.",
+	"license": "AGPL-3.0-only",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/itzdrli/Pluxum.git",
+		"directory": "plugins/agents"
+	},
+	"type": "module",
+	"files": [
+		"dist",
+		"!**/*.map"
+	],
+	"exports": {
+		".": {
+			"@pluxel/hmr": "./src/index.ts",
+			"default": "./dist/index.mjs"
+		},
+		"./package.json": "./package.json",
+		"./control": {
+			"types": "./dist/control/index.d.mts",
+			"import": "./dist/control/index.mjs",
+			"default": "./dist/control/index.mjs"
+		}
+	},
+	"scripts": {
+		"build": "vp run compile",
+		"test": "vp run check-tests",
+		"typecheck": "vp run check-types"
+	},
+	"dependencies": {
+		"@pluxum/domain": "workspace:*",
+		"drizzle-orm": "catalog:backend",
+		"typebox": "catalog:backend",
+		"valibot": "catalog:validation",
+		"valibot-form": "catalog:validation"
+	},
+	"devDependencies": {
+		"@electric-sql/pglite": "catalog:prod",
+		"@pluxel/cli": "catalog:pluxel",
+		"@pluxel/core": "catalog:pluxel",
+		"@pluxel/host": "catalog:pluxel",
+		"@pluxel/services": "catalog:pluxel",
+		"@pluxel/test": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
+		"@pluxum/api": "workspace:*",
+		"@pluxum/auth": "workspace:*",
+		"@pluxum/core": "workspace:*",
+		"@pluxum/solved": "workspace:*",
+		"typescript": "catalog:tooling",
+		"vite-plus": "catalog:tooling",
+		"vitest": "catalog:test"
+	},
+	"peerDependencies": {
+		"@pluxel/core": "catalog:pluxel",
+		"@pluxel/host": "catalog:pluxel",
+		"@pluxel/services": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
+		"@pluxum/api": "workspace:^",
+		"@pluxum/auth": "workspace:^",
+		"@pluxum/core": "workspace:^"
+	},
+	"peerDependenciesMeta": {
+		"@pluxel/host": {
+			"optional": true
+		}
+	},
+	"pluxel": {
+		"artifactRoot": "dist",
+		"nodeArtifacts": true,
+		"workbenchArtifacts": true,
+		"pluginPackages": {
+			"@pluxum/api": "required",
+			"@pluxum/auth": "required",
+			"@pluxum/core": "required"
+		},
+		"control": "./dist/control/manifest.json"
+	},
+	"publishConfig": {
+		"exports": {
+			".": "./dist/index.mjs",
+			"./package.json": "./package.json",
+			"./control": {
+				"types": "./dist/control/index.d.mts",
+				"import": "./dist/control/index.mjs",
+				"default": "./dist/control/index.mjs"
+			}
+		},
+		"access": "public"
+	}
+}

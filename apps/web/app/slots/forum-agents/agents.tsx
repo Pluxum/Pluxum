@@ -1,0 +1,871 @@
+import type { I18n } from '@lingui/core'
+import { t as tm } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { Modal } from '@heroui/react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+	Bot,
+	Check,
+	CircleCheck,
+	Copy,
+	KeyRound,
+	Languages,
+	Plus,
+	Search,
+	Sparkles,
+	Trash2,
+	Webhook,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useRouteLoaderData } from 'react-router'
+
+import { StageLink } from '../../components/stage/stage'
+import { Button } from '../../components/ui/button'
+import { FormError, Panel, SectionLabel, Tag, Timestamp } from '../../components/ui/display'
+import { NativeSelect } from '../../components/ui/field'
+import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { getForumJson } from '../../lib/query'
+import type { loader as rootLoader } from '../../root'
+import type { SlotProps } from '../slots'
+
+const EXT_ID = 'forum-agents'
+
+type BotEntry = Readonly<{
+	userId: string
+	ownerId: string
+	handle: string
+	displayName: string
+	description: string
+	modelLabel: string
+	createdAt: string
+}>
+
+type TokenEntry = Readonly<{
+	id: string
+	userId: string
+	name: string
+	tokenPrefix: string
+	scopes: string[]
+	lastUsedAt: string | null
+	revokedAt: string | null
+	createdAt: string
+}>
+
+type WebhookEntry = Readonly<{
+	id: string
+	url: string
+	events: string[]
+	enabled: boolean
+	createdAt: string
+}>
+
+type SimilarThread = Readonly<{
+	id: string
+	ref: string
+	title: string
+	categoryName: string
+	categorySlug: string
+	replyCount: number
+	solved: boolean
+	createdAt: string
+}>
+
+function record(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null
+}
+
+function parseBot(raw: unknown): BotEntry | null {
+	if (
+		!record(raw) ||
+		typeof raw.userId !== 'string' ||
+		typeof raw.ownerId !== 'string' ||
+		typeof raw.handle !== 'string' ||
+		typeof raw.displayName !== 'string' ||
+		typeof raw.description !== 'string' ||
+		typeof raw.modelLabel !== 'string' ||
+		typeof raw.createdAt !== 'string'
+	) {
+		return null
+	}
+	return {
+		userId: raw.userId,
+		ownerId: raw.ownerId,
+		handle: raw.handle,
+		displayName: raw.displayName,
+		description: raw.description,
+		modelLabel: raw.modelLabel,
+		createdAt: raw.createdAt,
+	}
+}
+
+function parseToken(raw: unknown): TokenEntry | null {
+	if (
+		!record(raw) ||
+		typeof raw.id !== 'string' ||
+		typeof raw.userId !== 'string' ||
+		typeof raw.name !== 'string' ||
+		typeof raw.tokenPrefix !== 'string' ||
+		!Array.isArray(raw.scopes) ||
+		typeof raw.createdAt !== 'string'
+	) {
+		return null
+	}
+	return {
+		id: raw.id,
+		userId: raw.userId,
+		name: raw.name,
+		tokenPrefix: raw.tokenPrefix,
+		scopes: raw.scopes.filter((s): s is string => typeof s === 'string'),
+		lastUsedAt: typeof raw.lastUsedAt === 'string' ? raw.lastUsedAt : null,
+		revokedAt: typeof raw.revokedAt === 'string' ? raw.revokedAt : null,
+		createdAt: raw.createdAt,
+	}
+}
+
+function parseWebhook(raw: unknown): WebhookEntry | null {
+	if (
+		!record(raw) ||
+		typeof raw.id !== 'string' ||
+		typeof raw.url !== 'string' ||
+		!Array.isArray(raw.events) ||
+		typeof raw.enabled !== 'boolean' ||
+		typeof raw.createdAt !== 'string'
+	) {
+		return null
+	}
+	return {
+		id: raw.id,
+		url: raw.url,
+		events: raw.events.filter((e): e is string => typeof e === 'string'),
+		enabled: raw.enabled,
+		createdAt: raw.createdAt,
+	}
+}
+
+function parseSimilarList(raw: unknown): SimilarThread[] {
+	if (!record(raw) || !Array.isArray(raw.items)) return []
+	return raw.items.flatMap((entry: unknown) =>
+		record(entry) &&
+		typeof entry.id === 'string' &&
+		typeof entry.ref === 'string' &&
+		typeof entry.title === 'string' &&
+		typeof entry.categoryName === 'string' &&
+		typeof entry.categorySlug === 'string' &&
+		typeof entry.replyCount === 'number' &&
+		typeof entry.solved === 'boolean' &&
+		typeof entry.createdAt === 'string'
+			? [
+					{
+						id: entry.id,
+						ref: entry.ref,
+						title: entry.title,
+						categoryName: entry.categoryName,
+						categorySlug: entry.categorySlug,
+						replyCount: entry.replyCount,
+						solved: entry.solved,
+						createdAt: entry.createdAt,
+					},
+				]
+			: [],
+	)
+}
+
+async function postAgentAction(i18n: I18n, action: string, input: unknown): Promise<unknown> {
+	const response = await fetch(`/api/forum/ext/${EXT_ID}/${action}`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', accept: 'application/json' },
+		body: JSON.stringify(input),
+	})
+	const body: unknown = await response.json().catch(() => null)
+	if (!response.ok) {
+		throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
+	}
+	return body
+}
+
+function SecretReveal({
+	label,
+	secret,
+	onDismiss,
+}: Readonly<{ label: string; secret: string; onDismiss: () => void }>) {
+	const [copied, setCopied] = useState(false)
+	return (
+		<div className="border-accent bg-panel flex flex-col gap-1.5 rounded-[2px] border p-2.5">
+			<div className="flex items-center justify-between gap-2 text-meta">
+				<span className="text-accent font-medium">{label}</span>
+				<Button size="sm" tone="ghost" onPress={onDismiss}>
+					<Trans>收起</Trans>
+				</Button>
+			</div>
+			<div className="flex items-center gap-2">
+				<code className="bg-page border-line text-ink-strong min-w-0 flex-1 overflow-x-auto rounded-[2px] border px-2 py-1 text-meta">
+					{secret}
+				</code>
+				<Button
+					size="sm"
+					tone="primary"
+					onPress={() => {
+						void navigator.clipboard?.writeText(secret)
+						setCopied(true)
+					}}
+				>
+					{copied ? <Check aria-hidden size={14} /> : <Copy aria-hidden size={14} />}
+					{copied ? <Trans>已复制</Trans> : <Trans>复制</Trans>}
+				</Button>
+			</div>
+		</div>
+	)
+}
+
+/** `user.header`: identifies Bot accounts with an accent badge and optional model label. */
+export function BotBadge({ user, compact }: SlotProps['user.header']) {
+	const ext = user.ext?.[EXT_ID]
+	if (!record(ext) || ext.bot !== true) return null
+	const model =
+		typeof ext.modelLabel === 'string' && ext.modelLabel.trim() !== ''
+			? ext.modelLabel.trim()
+			: null
+
+	return (
+		<Tag tone="accent" icon={Bot}>
+			{!compact && model !== null ? <Trans>Bot · {model}</Trans> : <Trans>Bot</Trans>}
+		</Tag>
+	)
+}
+
+/**
+ * `user.profile.tabs` (own profile only): create AI Bots, manage Personal Access Tokens,
+ * configure HMAC-SHA256 webhooks, and copy the MCP Streamable HTTP endpoint.
+ */
+export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
+	const { t, i18n } = useLingui()
+	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+	const isSelf = viewer?.id === profile.user.id
+	const queryClient = useQueryClient()
+
+	const [botName, setBotName] = useState('')
+	const [botModel, setBotModel] = useState('')
+	const [botDesc, setBotDesc] = useState('')
+	const [revealedSecret, setRevealedSecret] = useState<{ label: string; value: string } | null>(
+		null,
+	)
+
+	const [tokenName, setTokenName] = useState('')
+	const [tokenOwner, setTokenOwner] = useState('')
+
+	const [hookUrl, setHookUrl] = useState('')
+	const [hookEvent, setHookEvent] = useState('post.created')
+
+	const botsQuery = useQuery({
+		queryKey: [EXT_ID, 'bots'],
+		queryFn: async ({ signal }) => {
+			const raw = await getForumJson(`/ext/${EXT_ID}/list-bots`, signal)
+			return record(raw) && Array.isArray(raw.items)
+				? raw.items.map(parseBot).filter((b): b is BotEntry => b !== null)
+				: []
+		},
+		enabled: isSelf,
+	})
+
+	const tokensQuery = useQuery({
+		queryKey: [EXT_ID, 'tokens'],
+		queryFn: async ({ signal }) => {
+			const raw = await getForumJson(`/ext/${EXT_ID}/list-tokens`, signal)
+			return record(raw) && Array.isArray(raw.items)
+				? raw.items.map(parseToken).filter((item): item is TokenEntry => item !== null)
+				: []
+		},
+		enabled: isSelf,
+	})
+
+	const hooksQuery = useQuery({
+		queryKey: [EXT_ID, 'webhooks'],
+		queryFn: async ({ signal }) => {
+			const raw = await getForumJson(`/ext/${EXT_ID}/list-webhooks`, signal)
+			return record(raw) && Array.isArray(raw.items)
+				? raw.items.map(parseWebhook).filter((h): h is WebhookEntry => h !== null)
+				: []
+		},
+		enabled: isSelf,
+	})
+
+	const createBotMutation = useMutation({
+		mutationFn: (input: { displayName: string; modelLabel?: string; description?: string }) =>
+			postAgentAction(i18n, 'create-bot', input),
+		onSuccess: (data) => {
+			setBotName('')
+			setBotModel('')
+			setBotDesc('')
+			if (record(data) && typeof data.token === 'string') {
+				setRevealedSecret({ label: t`新 Bot 初始访问令牌（仅显示一次）`, value: data.token })
+			}
+			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'bots'] })
+			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] })
+		},
+	})
+
+	const createTokenMutation = useMutation({
+		mutationFn: (input: { name: string; botUserId?: string }) =>
+			postAgentAction(i18n, 'create-token', input),
+		onSuccess: (data) => {
+			setTokenName('')
+			if (record(data) && typeof data.token === 'string') {
+				setRevealedSecret({ label: t`个人访问令牌（仅显示一次）`, value: data.token })
+			}
+			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] })
+		},
+	})
+
+	const revokeTokenMutation = useMutation({
+		mutationFn: (id: string) => postAgentAction(i18n, 'revoke-token', { id }),
+		onSuccess: () => void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] }),
+	})
+
+	const createHookMutation = useMutation({
+		mutationFn: (input: { url: string; events: string[] }) =>
+			postAgentAction(i18n, 'create-webhook', input),
+		onSuccess: (data) => {
+			setHookUrl('')
+			if (record(data) && typeof data.secret === 'string') {
+				setRevealedSecret({ label: t`Webhook 签名密钥（仅显示一次）`, value: data.secret })
+			}
+			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'webhooks'] })
+		},
+	})
+
+	const deleteHookMutation = useMutation({
+		mutationFn: (id: string) => postAgentAction(i18n, 'delete-webhook', { id }),
+		onSuccess: () => void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'webhooks'] }),
+	})
+
+	if (!isSelf) return null
+
+	const bots = botsQuery.data ?? []
+	const tokens = tokensQuery.data ?? []
+	const hooks = hooksQuery.data ?? []
+	const anyError =
+		createBotMutation.error?.message ??
+		createTokenMutation.error?.message ??
+		revokeTokenMutation.error?.message ??
+		createHookMutation.error?.message ??
+		deleteHookMutation.error?.message
+
+	return (
+		<section className="mt-4">
+			<SectionLabel>
+				<Trans>Bot · 访问令牌 · Webhook · MCP</Trans>
+			</SectionLabel>
+			<Panel className="mt-2 flex flex-col gap-5 p-4">
+				<FormError message={anyError} />
+
+				{revealedSecret !== null && (
+					<SecretReveal
+						label={revealedSecret.label}
+						secret={revealedSecret.value}
+						onDismiss={() => setRevealedSecret(null)}
+					/>
+				)}
+
+				<div className="bg-control/50 flex flex-col gap-1 rounded-[2px] p-2.5 text-meta">
+					<span className="text-ink-strong font-medium">
+						<Trans>MCP Streamable HTTP 接口</Trans>
+					</span>
+					<code className="text-ink break-all">POST /api/forum/mcp</code>
+					<span className="text-ink-weak">
+						<Trans>使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。</Trans>
+					</span>
+				</div>
+
+				<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
+					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-medium">
+						<Bot aria-hidden size={15} />
+						<Trans>AI Bot 账号</Trans>
+					</div>
+					<form
+						onSubmit={(event) => {
+							event.preventDefault()
+							const name = botName.trim()
+							if (!name) return
+							createBotMutation.mutate({
+								displayName: name,
+								modelLabel: botModel.trim() || undefined,
+								description: botDesc.trim() || undefined,
+							})
+						}}
+						className="grid gap-2 sm:grid-cols-[1fr_140px_1fr_auto]"
+					>
+						<input
+							type="text"
+							value={botName}
+							onChange={(e) => setBotName(e.target.value)}
+							placeholder={t`Bot 名称`}
+							className="border-line bg-page text-ink-strong h-control rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+						/>
+						<input
+							type="text"
+							value={botModel}
+							onChange={(e) => setBotModel(e.target.value)}
+							placeholder={t`模型标签（可选）`}
+							className="border-line bg-page text-ink-strong h-control rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+						/>
+						<input
+							type="text"
+							value={botDesc}
+							onChange={(e) => setBotDesc(e.target.value)}
+							placeholder={t`用途说明（可选）`}
+							className="border-line bg-page text-ink-strong h-control rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+						/>
+						<Button
+							type="submit"
+							size="sm"
+							tone="primary"
+							isDisabled={createBotMutation.isPending || botName.trim() === ''}
+						>
+							<Plus aria-hidden size={14} />
+							<Trans>创建 Bot</Trans>
+						</Button>
+					</form>
+					{bots.length > 0 && (
+						<ul className="divide-y divide-line-soft text-meta">
+							{bots.map((bot) => (
+								<li
+									key={bot.userId}
+									className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+								>
+									<div className="flex items-center gap-2">
+										<span className="text-ink-strong font-medium">{bot.displayName}</span>
+										<code className="text-ink-weak">@{bot.handle}</code>
+										{bot.modelLabel && <Tag tone="accent">{bot.modelLabel}</Tag>}
+									</div>
+									{bot.description && <span className="text-ink-weak">{bot.description}</span>}
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
+
+				<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
+					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-medium">
+						<KeyRound aria-hidden size={15} />
+						<Trans>个人访问令牌 (PAT)</Trans>
+					</div>
+					<form
+						onSubmit={(event) => {
+							event.preventDefault()
+							const name = tokenName.trim()
+							if (!name) return
+							createTokenMutation.mutate({
+								name,
+								botUserId: tokenOwner || undefined,
+							})
+						}}
+						className="flex flex-wrap items-center gap-2"
+					>
+						<input
+							type="text"
+							value={tokenName}
+							onChange={(e) => setTokenName(e.target.value)}
+							placeholder={t`令牌名称（如 CLI / MCP）`}
+							className="border-line bg-page text-ink-strong h-control min-w-0 flex-1 rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+						/>
+						<NativeSelect
+							aria-label={t`令牌所属账号`}
+							value={tokenOwner}
+							onChange={(e) => setTokenOwner(e.target.value)}
+							className="w-40"
+						>
+							<option value="">{t`我的账号`}</option>
+							{bots.map((bot) => (
+								<option key={bot.userId} value={bot.userId}>
+									@{bot.handle}
+								</option>
+							))}
+						</NativeSelect>
+						<Button
+							type="submit"
+							size="sm"
+							tone="primary"
+							isDisabled={createTokenMutation.isPending || tokenName.trim() === ''}
+						>
+							<Plus aria-hidden size={14} />
+							<Trans>生成令牌</Trans>
+						</Button>
+					</form>
+					{tokens.length > 0 && (
+						<ul className="divide-y divide-line-soft text-meta">
+							{tokens.map((item) => (
+								<li
+									key={item.id}
+									className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+								>
+									<div className="flex items-center gap-2">
+										<span className="text-ink-strong font-medium">{item.name}</span>
+										<code className="text-ink-weak">{item.tokenPrefix}…</code>
+										{item.revokedAt !== null ? (
+											<Tag tone="danger">
+												<Trans>已吊销</Trans>
+											</Tag>
+										) : (
+											<Tag tone="success">
+												<Trans>有效</Trans>
+											</Tag>
+										)}
+									</div>
+									<div className="flex items-center gap-2">
+										<Timestamp iso={item.createdAt} className="text-ink-weak" />
+										{item.revokedAt === null && (
+											<Button
+												size="sm"
+												tone="ghost"
+												isDisabled={revokeTokenMutation.isPending}
+												onPress={() => revokeTokenMutation.mutate(item.id)}
+											>
+												<Trans>吊销</Trans>
+											</Button>
+										)}
+									</div>
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
+
+				<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
+					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-medium">
+						<Webhook aria-hidden size={15} />
+						<Trans>事件 Webhook</Trans>
+					</div>
+					<form
+						onSubmit={(event) => {
+							event.preventDefault()
+							const url = hookUrl.trim()
+							if (!url) return
+							createHookMutation.mutate({ url, events: [hookEvent] })
+						}}
+						className="flex flex-wrap items-center gap-2"
+					>
+						<input
+							type="url"
+							value={hookUrl}
+							onChange={(e) => setHookUrl(e.target.value)}
+							placeholder="https://hooks.example.com/pluxum"
+							className="border-line bg-page text-ink-strong h-control min-w-0 flex-1 rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+						/>
+						<NativeSelect
+							aria-label={t`触发事件`}
+							value={hookEvent}
+							onChange={(e) => setHookEvent(e.target.value)}
+							className="w-40"
+						>
+							<option value="post.created">post.created</option>
+							<option value="thread.created">thread.created</option>
+							<option value="*">{t`全部事件 (*)`}</option>
+						</NativeSelect>
+						<Button
+							type="submit"
+							size="sm"
+							tone="primary"
+							isDisabled={createHookMutation.isPending || hookUrl.trim() === ''}
+						>
+							<Plus aria-hidden size={14} />
+							<Trans>添加订阅</Trans>
+						</Button>
+					</form>
+					{hooks.length > 0 && (
+						<ul className="divide-y divide-line-soft text-meta">
+							{hooks.map((hook) => (
+								<li
+									key={hook.id}
+									className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+								>
+									<div className="flex min-w-0 items-center gap-2">
+										<code className="text-ink truncate">{hook.url}</code>
+										<Tag tone="neutral">{hook.events.join(', ')}</Tag>
+									</div>
+									<Button
+										size="sm"
+										tone="ghost"
+										isDisabled={deleteHookMutation.isPending}
+										onPress={() => deleteHookMutation.mutate(hook.id)}
+									>
+										<Trash2 aria-hidden size={13} />
+										<Trans>删除</Trans>
+									</Button>
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
+			</Panel>
+		</section>
+	)
+}
+
+/** `thread.sidebar`: on-demand thread summary (LLM or deterministic extractive fallback). */
+export function ThreadSummarySidebar({ thread }: SlotProps['thread.sidebar']) {
+	const { i18n } = useLingui()
+	const mutation = useMutation({
+		mutationFn: async () => {
+			const data = await postAgentAction(i18n, 'summarize', { threadId: thread.id })
+			if (!record(data) || typeof data.summary !== 'string') {
+				throw new Error(tm(i18n)`生成摘要失败`)
+			}
+			return {
+				summary: data.summary,
+				source: data.source === 'llm' ? 'llm' : 'extractive',
+				cached: data.cached === true,
+			}
+		},
+	})
+
+	return (
+		<section className="flex flex-col gap-2">
+			<div className="flex items-center justify-between gap-2">
+				<SectionLabel>
+					<Trans>AI 摘要</Trans>
+				</SectionLabel>
+				<Button
+					size="sm"
+					tone="ghost"
+					isDisabled={mutation.isPending}
+					onPress={() => mutation.mutate()}
+				>
+					<Sparkles aria-hidden size={13} />
+					{mutation.isPending ? <Trans>总结中…</Trans> : <Trans>总结讨论</Trans>}
+				</Button>
+			</div>
+			<FormError message={mutation.error?.message} />
+			{mutation.data && (
+				<Panel className="flex flex-col gap-2 p-3 text-meta">
+					<p className="text-ink whitespace-pre-wrap">{mutation.data.summary}</p>
+					<div className="text-ink-weak flex items-center justify-between text-[11px]">
+						<span>
+							{mutation.data.source === 'llm' ? (
+								<Trans>来源：LLM 总结</Trans>
+							) : (
+								<Trans>来源：要点自动摘录</Trans>
+							)}
+						</span>
+						{mutation.data.cached && <Trans>已缓存</Trans>}
+					</div>
+				</Panel>
+			)}
+		</section>
+	)
+}
+
+/** `post.actions`: translates an individual post into the chosen target language in a dialog. */
+export function TranslateAction({ post, setMenuItems }: SlotProps['post.actions']) {
+	const { t, i18n } = useLingui()
+	const [open, setOpen] = useState(false)
+	const [targetLang, setTargetLang] = useState('en')
+	const available = !post.deleted && post.body.trim() !== ''
+
+	const mutation = useMutation({
+		mutationFn: async (lang: string) => {
+			const data = await postAgentAction(i18n, 'translate', {
+				postId: post.id,
+				targetLang: lang,
+			})
+			if (!record(data) || typeof data.translatedText !== 'string') {
+				throw new Error(tm(i18n)`翻译失败`)
+			}
+			return data.translatedText
+		},
+	})
+
+	useEffect(() => {
+		if (!available) {
+			setMenuItems([])
+			return
+		}
+		setMenuItems([
+			{
+				id: 'agents-translate',
+				label: t`翻译`,
+				icon: Languages,
+				onAction: () => setOpen(true),
+			},
+		])
+	}, [available, setMenuItems, t])
+
+	if (!available) return null
+
+	return (
+		<Modal isOpen={open} onOpenChange={setOpen}>
+			<Modal.Backdrop isKeyboardDismissDisabled={false}>
+				<Modal.Container size="md">
+					<Modal.Dialog>
+						<KeyboardScope>
+							<Modal.Header>
+								<Modal.Heading className="text-ink-strong text-heading font-bold">
+									<Trans>翻译内容 (#{post.number})</Trans>
+								</Modal.Heading>
+							</Modal.Header>
+							<Modal.Body className="flex flex-col gap-3">
+								<div className="flex items-center gap-2">
+									<NativeSelect
+										aria-label={t`目标语言`}
+										value={targetLang}
+										onChange={(e) => setTargetLang(e.target.value)}
+										className="w-40"
+									>
+										<option value="zh-CN">{t`简体中文`}</option>
+										<option value="en">English</option>
+										<option value="ja">日本語</option>
+									</NativeSelect>
+									<Button
+										size="sm"
+										tone="primary"
+										isDisabled={mutation.isPending}
+										onPress={() => mutation.mutate(targetLang)}
+									>
+										<Languages aria-hidden size={14} />
+										{mutation.isPending ? <Trans>翻译中…</Trans> : <Trans>开始翻译</Trans>}
+									</Button>
+								</div>
+								<FormError message={mutation.error?.message} />
+								{mutation.data && (
+									<div className="border-line bg-control/50 text-ink rounded-[2px] border p-3 text-ui whitespace-pre-wrap">
+										{mutation.data}
+									</div>
+								)}
+							</Modal.Body>
+							<Modal.Footer>
+								<Button size="sm" tone="ghost" onPress={() => setOpen(false)}>
+									<Trans>关闭</Trans>
+								</Button>
+							</Modal.Footer>
+						</KeyboardScope>
+					</Modal.Dialog>
+				</Modal.Container>
+			</Modal.Backdrop>
+		</Modal>
+	)
+}
+
+/** `composer.toolbar`: checks for similar or already-solved threads while drafting a new topic. */
+export function SimilarThreadsHint({ opening }: SlotProps['composer.toolbar']) {
+	const { t } = useLingui()
+	const [open, setOpen] = useState(false)
+	const [query, setQuery] = useState('')
+	const [submittedQuery, setSubmittedQuery] = useState('')
+
+	const similarQuery = useQuery({
+		queryKey: [EXT_ID, 'similar', submittedQuery],
+		queryFn: async ({ signal }) =>
+			parseSimilarList(
+				await getForumJson(
+					`/ext/${EXT_ID}/similar?query=${encodeURIComponent(submittedQuery)}&limit=8`,
+					signal,
+				),
+			),
+		enabled: open && submittedQuery.trim() !== '',
+	})
+
+	if (!opening) return null
+
+	return (
+		<>
+			<Button
+				size="sm"
+				tone="ghost"
+				onPress={() => {
+					const titleEl = document.querySelector<HTMLInputElement>('input[name="title"]')
+					const next = titleEl?.value.trim() ?? ''
+					if (next) {
+						setQuery(next)
+						setSubmittedQuery(next)
+					}
+					setOpen(true)
+				}}
+			>
+				<Search aria-hidden size={14} />
+				<Trans>查重</Trans>
+			</Button>
+
+			<Modal isOpen={open} onOpenChange={setOpen}>
+				<Modal.Backdrop isKeyboardDismissDisabled={false}>
+					<Modal.Container size="md">
+						<Modal.Dialog>
+							<KeyboardScope>
+								<Modal.Header>
+									<Modal.Heading className="text-ink-strong text-heading font-bold">
+										<Trans>查找相似或已解决讨论</Trans>
+									</Modal.Heading>
+								</Modal.Header>
+								<Modal.Body className="flex flex-col gap-3">
+									<form
+										onSubmit={(event) => {
+											event.preventDefault()
+											setSubmittedQuery(query.trim())
+										}}
+										className="flex items-center gap-2"
+									>
+										<input
+											type="text"
+											value={query}
+											onChange={(e) => setQuery(e.target.value)}
+											placeholder={t`输入关键词排查重复主题`}
+											className="border-line bg-page text-ink-strong h-control min-w-0 flex-1 rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+										/>
+										<Button
+											type="submit"
+											size="sm"
+											tone="primary"
+											isDisabled={similarQuery.isFetching || query.trim() === ''}
+										>
+											<Trans>查找</Trans>
+										</Button>
+									</form>
+
+									{similarQuery.data && similarQuery.data.length === 0 && submittedQuery !== '' && (
+										<p className="text-ink-weak text-meta">
+											<Trans>未找到相似讨论，可以放心发帖。</Trans>
+										</p>
+									)}
+
+									{similarQuery.data && similarQuery.data.length > 0 && (
+										<ul className="divide-y divide-line-soft">
+											{similarQuery.data.map((item) => (
+												<li
+													key={item.id}
+													className="flex flex-wrap items-center justify-between gap-2 py-2 text-ui"
+												>
+													<StageLink
+														to={`/t/${item.ref}`}
+														onClick={() => setOpen(false)}
+														className="text-ink-strong hover:text-accent min-w-0 flex-1 truncate font-medium"
+													>
+														{item.title}
+													</StageLink>
+													<div className="flex shrink-0 items-center gap-2 text-meta">
+														{item.solved && (
+															<Tag tone="success" icon={CircleCheck}>
+																<Trans>已解决</Trans>
+															</Tag>
+														)}
+														<span className="text-ink-weak">{item.categoryName}</span>
+														<span className="text-ink-weak tabular-nums">
+															<Trans>{item.replyCount} 回复</Trans>
+														</span>
+													</div>
+												</li>
+											))}
+										</ul>
+									)}
+								</Modal.Body>
+								<Modal.Footer>
+									<Button size="sm" tone="ghost" onPress={() => setOpen(false)}>
+										<Trans>关闭</Trans>
+									</Button>
+								</Modal.Footer>
+							</KeyboardScope>
+						</Modal.Dialog>
+					</Modal.Container>
+				</Modal.Backdrop>
+			</Modal>
+		</>
+	)
+}
