@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Form, Link, useActionData, useNavigation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
+import { isAnonymousUser } from '../../lib/anonymous'
 import { withoutLeadingTitle } from '../../lib/post-html'
 import { PostFooterSlots, usePostMenuSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
@@ -106,18 +107,28 @@ export function PostCard({
 			}}
 		>
 			<div className="flex items-center gap-3 pt-4 pr-3 pl-4 lg:pl-5">
-				<Link to={`/u/${post.author.handle}`} viewTransition tabIndex={-1} aria-hidden>
-					<UserAvatar user={post.author} />
-				</Link>
+				{isAnonymousUser(post.author) ? (
+					<span aria-hidden>
+						<UserAvatar user={post.author} />
+					</span>
+				) : (
+					<Link to={`/u/${post.author.handle}`} viewTransition tabIndex={-1} aria-hidden>
+						<UserAvatar user={post.author} />
+					</Link>
+				)}
 				<div className="min-w-0 flex-1">
 					<div className="flex min-w-0 items-center gap-2">
-						<Link
-							to={`/u/${post.author.handle}`}
-							viewTransition
-							className="text-ink-strong truncate font-bold hover:underline"
-						>
-							{post.author.displayName}
-						</Link>
+						{isAnonymousUser(post.author) ? (
+							<span className="text-ink-strong truncate font-bold">{post.author.displayName}</span>
+						) : (
+							<Link
+								to={`/u/${post.author.handle}`}
+								viewTransition
+								className="text-ink-strong truncate font-bold hover:underline"
+							>
+								{post.author.displayName}
+							</Link>
+						)}
 						{byThreadAuthor && (
 							<Tag>
 								<Trans>楼主</Trans>
@@ -396,18 +407,28 @@ function FloorReply({
 		// No `data-floor`: the floor timeline lists top-level floors only.
 		<li id={`post-${reply.number}`} className="group scroll-mt-24 py-2">
 			<div className="flex items-start gap-2">
-				<Link to={`/u/${reply.author.handle}`} viewTransition tabIndex={-1} aria-hidden>
-					<UserAvatar user={reply.author} size="sm" />
-				</Link>
+				{isAnonymousUser(reply.author) ? (
+					<span aria-hidden>
+						<UserAvatar user={reply.author} size="sm" />
+					</span>
+				) : (
+					<Link to={`/u/${reply.author.handle}`} viewTransition tabIndex={-1} aria-hidden>
+						<UserAvatar user={reply.author} size="sm" />
+					</Link>
+				)}
 				<div className="min-w-0 flex-1">
 					<p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-meta">
-						<Link
-							to={`/u/${reply.author.handle}`}
-							viewTransition
-							className="text-ink-strong font-bold hover:underline"
-						>
-							{reply.author.displayName}
-						</Link>
+						{isAnonymousUser(reply.author) ? (
+							<span className="text-ink-strong font-bold">{reply.author.displayName}</span>
+						) : (
+							<Link
+								to={`/u/${reply.author.handle}`}
+								viewTransition
+								className="text-ink-strong font-bold hover:underline"
+							>
+								{reply.author.displayName}
+							</Link>
+						)}
 						{byThreadAuthor && (
 							<Tag>
 								<Trans>楼主</Trans>
@@ -418,13 +439,17 @@ function FloorReply({
 								<span className="text-ink-weak">
 									<Trans context="replying to a user">回复</Trans>
 								</span>
-								<Link
-									to={`/u/${reply.replyTo.handle}`}
-									viewTransition
-									className="text-ink-strong hover:underline"
-								>
-									{reply.replyTo.displayName}
-								</Link>
+								{isAnonymousUser(reply.replyTo) ? (
+									<span className="text-ink-strong">{reply.replyTo.displayName}</span>
+								) : (
+									<Link
+										to={`/u/${reply.replyTo.handle}`}
+										viewTransition
+										className="text-ink-strong hover:underline"
+									>
+										{reply.replyTo.displayName}
+									</Link>
+								)}
 							</>
 						)}
 					</p>

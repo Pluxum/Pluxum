@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useFetcher } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
+import { isAnonymousUser } from '../../lib/anonymous'
 import { PostFooterSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
 import { StageLink, useStageNavigate } from '../stage/stage'
@@ -83,21 +84,31 @@ export function NoteCard({
 			}}
 		>
 			<div className="flex items-start gap-3">
-				{showAuthor && (
-					<StageLink to={`/u/${thread.author.handle}`} tabIndex={-1} aria-hidden>
-						<UserAvatar user={thread.author} />
-					</StageLink>
-				)}
+				{showAuthor &&
+					(isAnonymousUser(thread.author) ? (
+						<span aria-hidden>
+							<UserAvatar user={thread.author} />
+						</span>
+					) : (
+						<StageLink to={`/u/${thread.author.handle}`} tabIndex={-1} aria-hidden>
+							<UserAvatar user={thread.author} />
+						</StageLink>
+					))}
 				<div className="min-w-0 flex-1">
 					<p className="text-ink-weak flex min-w-0 items-center gap-x-2 text-meta">
-						{showAuthor && (
-							<StageLink
-								to={`/u/${thread.author.handle}`}
-								className="text-ink-strong min-w-0 truncate font-bold hover:underline"
-							>
-								{thread.author.displayName}
-							</StageLink>
-						)}
+						{showAuthor &&
+							(isAnonymousUser(thread.author) ? (
+								<span className="text-ink-strong min-w-0 truncate font-bold">
+									{thread.author.displayName}
+								</span>
+							) : (
+								<StageLink
+									to={`/u/${thread.author.handle}`}
+									className="text-ink-strong min-w-0 truncate font-bold hover:underline"
+								>
+									{thread.author.displayName}
+								</StageLink>
+							))}
 						{category !== undefined && (
 							<>
 								{showAuthor && <span aria-hidden>·</span>}
@@ -186,12 +197,18 @@ function LatestReply({ reply, href }: { reply: PostDto; href: string }) {
 		<div data-reply-href={href} className="border-line mt-1 border-l-2 py-0.5 pl-3">
 			<p className="text-ink-weak flex min-w-0 items-center gap-x-2 text-meta">
 				<UserAvatar user={reply.author} size="sm" />
-				<StageLink
-					to={`/u/${reply.author.handle}`}
-					className="text-ink-strong min-w-0 truncate font-bold hover:underline"
-				>
-					{reply.author.displayName}
-				</StageLink>
+				{isAnonymousUser(reply.author) ? (
+					<span className="text-ink-strong min-w-0 truncate font-bold">
+						{reply.author.displayName}
+					</span>
+				) : (
+					<StageLink
+						to={`/u/${reply.author.handle}`}
+						className="text-ink-strong min-w-0 truncate font-bold hover:underline"
+					>
+						{reply.author.displayName}
+					</StageLink>
+				)}
 				<span aria-hidden>·</span>
 				<StageLink
 					to={href}

@@ -3,6 +3,7 @@ import { Fragment } from 'react'
 import { Hash, Lock, MessageSquare, Pin } from 'lucide-react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { StageLink } from '../stage/stage'
+import { isAnonymousUser } from '../../lib/anonymous'
 import { isUnread } from '../../slots/forum-reads/state'
 import { Tag, Timestamp } from '../ui/display'
 import { UserAvatar } from './user-avatar'
@@ -132,16 +133,21 @@ export function ThreadRow({
 	const shownTime = time === 'created' ? thread.createdAt : thread.lastPostAt
 	const noteAuthor = thread.author.displayName
 	const meta = [
-		showAuthor && (
-			// Above the row link's box, so the name opens the profile instead.
-			<StageLink
-				key="author"
-				to={`/u/${thread.author.handle}`}
-				className="text-ink relative z-10 min-w-0 truncate hover:underline"
-			>
-				{thread.author.displayName}
-			</StageLink>
-		),
+		showAuthor &&
+			(isAnonymousUser(thread.author) ? (
+				<span key="author" className="text-ink relative z-10 min-w-0 truncate">
+					{thread.author.displayName}
+				</span>
+			) : (
+				// Above the row link's box, so the name opens the profile instead.
+				<StageLink
+					key="author"
+					to={`/u/${thread.author.handle}`}
+					className="text-ink relative z-10 min-w-0 truncate hover:underline"
+				>
+					{thread.author.displayName}
+				</StageLink>
+			)),
 		category !== undefined && (
 			<StageLink
 				key="category"
