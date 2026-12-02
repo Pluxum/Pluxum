@@ -42,6 +42,10 @@ import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumAnnotationsPlugin } from '@pluxum/annotations'
 import { ForumForksPlugin } from '@pluxum/forks'
 import { ForumWikiPlugin } from '@pluxum/wiki'
+import { ForumTrustPlugin } from '@pluxum/trust'
+import { ForumDigestPlugin } from '@pluxum/digest'
+import { ForumLivePlugin } from '@pluxum/live'
+import { ForumSchedulePlugin } from '@pluxum/schedule'
 
 import { listenAdminRelay } from './admin-relay'
 import { product } from './product'
@@ -123,6 +127,14 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumForksPlugin, autoStart: true },
 			// Collaborative Wiki opening posts.
 			{ plugin: ForumWikiPlugin, autoStart: true },
+			// Progressive TL0-TL3 trust levels & capability gates.
+			{ plugin: ForumTrustPlugin, autoStart: true },
+			// While-you-were-away home recap and weekly email digest.
+			{ plugin: ForumDigestPlugin, autoStart: true },
+			// Live threads with streaming updates and end recap.
+			{ plugin: ForumLivePlugin, autoStart: true },
+			// Scheduled publishing and sealed time capsules.
+			{ plugin: ForumSchedulePlugin, autoStart: true },
 			// Drafts kept on the server, so writing continues on another device.
 			{ plugin: ForumDraftsPlugin, autoStart: true },
 			// Browser push notifications; its key pair lives in its Vault.

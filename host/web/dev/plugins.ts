@@ -30,6 +30,10 @@ import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumAnnotationsPlugin } from '@pluxum/annotations'
 import { ForumForksPlugin } from '@pluxum/forks'
 import { ForumWikiPlugin } from '@pluxum/wiki'
+import { ForumTrustPlugin } from '@pluxum/trust'
+import { ForumDigestPlugin } from '@pluxum/digest'
+import { ForumLivePlugin } from '@pluxum/live'
+import { ForumSchedulePlugin } from '@pluxum/schedule'
 
 // Forum plugins that run in every dev session by default.
 const forumPlugins = [
@@ -68,6 +72,10 @@ const forumPlugins = [
 	ForumAnnotationsPlugin,
 	ForumForksPlugin,
 	ForumWikiPlugin,
+	ForumTrustPlugin,
+	ForumDigestPlugin,
+	ForumLivePlugin,
+	ForumSchedulePlugin,
 	ForumDraftsPlugin,
 	ForumPushPlugin,
 	ForumMessagesPlugin,
