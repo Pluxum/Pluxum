@@ -8,6 +8,8 @@ import { Composer } from '../components/composer/composer'
 import { Button, ButtonLink } from '../components/ui/button'
 import { FormError, PageHeader, Panel } from '../components/ui/display'
 import { NativeSelect, TextInputField } from '../components/ui/field'
+import { attachAnonymous } from '../lib/anonymous.server'
+import { attachBounty } from '../lib/bounty.server'
 import { forumApi, orThrow, textField } from '../lib/forum-api.server'
 import { attachLive } from '../lib/live.server'
 import { attachPoll } from '../lib/polls.server'
@@ -81,6 +83,8 @@ export async function action({ request, params }: Route.ActionArgs) {
 	await Promise.all([
 		attachPoll(request, form, result.value.id),
 		attachLive(request, form, result.value.id),
+		attachAnonymous(request, form, result.value.id),
+		attachBounty(request, form, result.value.id),
 	])
 	return redirect(`/c/${category.slug}/t/${result.value.ref}`)
 }

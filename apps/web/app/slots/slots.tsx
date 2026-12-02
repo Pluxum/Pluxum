@@ -49,6 +49,20 @@ import {
 	ScheduleTab,
 	ScheduleToolbarButton,
 } from './forum-schedule/schedule'
+import {
+	AnonymousBadge,
+	AnonymousRevealFooter,
+	AnonymousToolbarToggle,
+} from './forum-anonymous/anonymous'
+import { GraphSidebar } from './forum-graph/graph'
+import {
+	AwardBountyAction,
+	BountyBadge,
+	BountyBanner,
+	BountyToolbarButton,
+	PointsBadge,
+	PointsTab,
+} from './forum-bounty/bounty'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -197,6 +211,22 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'thread.badges': CapsuleBadge,
 		'post.footer': CapsuleFooter,
 		'user.profile.tabs': ScheduleTab,
+	},
+	'forum-anonymous': {
+		'composer.toolbar': AnonymousToolbarToggle,
+		'thread.badges': AnonymousBadge,
+		'post.footer': AnonymousRevealFooter,
+	},
+	'forum-graph': {
+		'thread.sidebar': GraphSidebar,
+	},
+	'forum-bounty': {
+		'composer.toolbar': BountyToolbarButton,
+		'post.actions': AwardBountyAction,
+		'thread.badges': BountyBadge,
+		'post.after': BountyBanner,
+		'user.header': PointsBadge,
+		'user.profile.tabs': PointsTab,
 	},
 }
 
