@@ -9,6 +9,7 @@ import { Button, ButtonLink } from '../components/ui/button'
 import { FormError, PageHeader, Panel } from '../components/ui/display'
 import { NativeSelect, TextInputField } from '../components/ui/field'
 import { forumApi, orThrow, textField } from '../lib/forum-api.server'
+import { attachLive } from '../lib/live.server'
 import { attachPoll } from '../lib/polls.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
@@ -43,10 +44,44 @@ export async function action({ request, params }: Route.ActionArgs) {
 	// The form's pick, else the URL's; the API checks the visitor may post there.
 	const slug = textField(form, 'category').trim() || params.slug
 	const { category } = orThrow(await forumApi.categoryThreads(request, slug))
+	const scheduleAt = textField(form, 'scheduleAt').trim()
+	if (scheduleAt !== '') {
+		const scheduled = await forumApi.extAction(request, 'forum-schedule', 'create', {
+			kind: 'thread',
+			categoryId: category.id,
+			title,
+			body,
+			scheduledAt: scheduleAt,
+		})
+		if (!scheduled.ok) return data({ error: scheduled.error.message }, { status: scheduled.status })
+		return redirect(`/c/${category.slug}`)
+	}
+	const capsuleUnlockAt = textField(form, 'capsuleUnlockAt').trim()
+	if (capsuleUnlockAt !== '') {
+		const capsule = await forumApi.extAction(request, 'forum-schedule', 'create-capsule', {
+			categoryId: category.id,
+			title,
+			body,
+			unlockAt: capsuleUnlockAt,
+		})
+		if (!capsule.ok) return data({ error: capsule.error.message }, { status: capsule.status })
+		const val = capsule.value
+		const threadRef =
+			typeof val === 'object' &&
+			val !== null &&
+			'threadRef' in val &&
+			typeof val.threadRef === 'string'
+				? val.threadRef
+				: ''
+		return redirect(threadRef !== '' ? `/c/${category.slug}/t/${threadRef}` : `/c/${category.slug}`)
+	}
 	const result = await forumApi.createThread(request, { categoryId: category.id, title, body })
 	if (!result.ok) return data({ error: result.error.message }, { status: result.status })
 	// A refused poll leaves the thread standing; its author can add it from the post's menu.
-	await attachPoll(request, form, result.value.id)
+	await Promise.all([
+		attachPoll(request, form, result.value.id),
+		attachLive(request, form, result.value.id),
+	])
 	return redirect(`/c/${category.slug}/t/${result.value.ref}`)
 }
 

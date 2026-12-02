@@ -40,6 +40,15 @@ import { PresenceHeader, PresenceReporter } from './forum-presence/presence'
 import { AnnotationFooter, AnnotationLayer } from './forum-annotations/annotations'
 import { ForkAction, ForkedFromBanner, ForkedToFooter } from './forum-forks/forks'
 import { WikiAction, WikiBadge, WikiFooter } from './forum-wiki/wiki'
+import { TrustBadge, TrustHeartbeat, TrustTab } from './forum-trust/trust'
+import { AwayRecapBanner, DigestSettings } from './forum-digest/digest'
+import { LiveAction, LiveBadge, LiveHeader, LiveToolbarToggle } from './forum-live/live'
+import {
+	CapsuleBadge,
+	CapsuleFooter,
+	ScheduleTab,
+	ScheduleToolbarButton,
+} from './forum-schedule/schedule'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -167,6 +176,27 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.actions': WikiAction,
 		'thread.badges': WikiBadge,
 		'post.footer': WikiFooter,
+	},
+	'forum-trust': {
+		'user.header': TrustBadge,
+		'thread.view': TrustHeartbeat,
+		'user.profile.tabs': TrustTab,
+	},
+	'forum-digest': {
+		'home.banner': AwayRecapBanner,
+		'user.profile.tabs': DigestSettings,
+	},
+	'forum-live': {
+		'thread.badges': LiveBadge,
+		'thread.header': LiveHeader,
+		'post.actions': LiveAction,
+		'composer.toolbar': LiveToolbarToggle,
+	},
+	'forum-schedule': {
+		'composer.toolbar': ScheduleToolbarButton,
+		'thread.badges': CapsuleBadge,
+		'post.footer': CapsuleFooter,
+		'user.profile.tabs': ScheduleTab,
 	},
 }
 
