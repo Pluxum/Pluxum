@@ -1,0 +1,76 @@
+{
+	"id": "f1234567-3333-4000-8000-000000000001",
+	"prevId": "00000000-0000-0000-0000-000000000000",
+	"version": "7",
+	"dialect": "postgresql",
+	"tables": {
+		"public.trust_profiles": {
+			"name": "trust_profiles",
+			"schema": "",
+			"columns": {
+				"user_id": { "name": "user_id", "type": "uuid", "primaryKey": true, "notNull": true },
+				"level": {
+					"name": "level",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"default": 0
+				},
+				"pinned_level": {
+					"name": "pinned_level",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"threads_entered": {
+					"name": "threads_entered",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"default": 0
+				},
+				"read_seconds": {
+					"name": "read_seconds",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"default": 0
+				},
+				"visit_days": {
+					"name": "visit_days",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true,
+					"default": 0
+				},
+				"last_visit_day": {
+					"name": "last_visit_day",
+					"type": "text",
+					"primaryKey": false,
+					"notNull": false
+				},
+				"updated_at": {
+					"name": "updated_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		}
+	},
+	"enums": {},
+	"schemas": {},
+	"sequences": {},
+	"roles": {},
+	"policies": {},
+	"views": {},
+	"_meta": { "columns": {}, "schemas": {}, "tables": {} }
+}
