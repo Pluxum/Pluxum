@@ -45,21 +45,41 @@ export function EditedMark({ post }: { post: PostDto }) {
 			>
 				{t`已编辑`}
 			</button>
-			{open && (
-				// Keyed by the edit time: a new edit while open reloads the history.
-				<PostHistoryDialog key={post.editedAt} postId={post.id} onClose={() => setOpen(false)} />
-			)}
+			<PostHistoryDialog
+				isOpen={open}
+				postId={post.id}
+				editedAt={post.editedAt}
+				onClose={() => setOpen(false)}
+			/>
 		</>
 	)
 }
 
-function PostHistoryDialog({ postId, onClose }: { postId: string; onClose: () => void }) {
+function PostHistoryDialog({
+	isOpen,
+	postId,
+	editedAt,
+	onClose,
+}: {
+	isOpen: boolean
+	postId: string
+	editedAt: string
+	onClose: () => void
+}) {
 	const { t } = useLingui()
+	const sessionKey = isOpen ? `${postId}:${editedAt}` : null
+	const [trackedKey, setTrackedKey] = useState<string | null>(null)
 	const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' })
 	// The version shown; null is the newest.
 	const [chosen, setChosen] = useState<number | null>(null)
+	if (sessionKey !== null && trackedKey !== sessionKey) {
+		setTrackedKey(sessionKey)
+		setLoaded({ state: 'loading' })
+		setChosen(null)
+	}
 
 	useEffect(() => {
+		if (!isOpen) return undefined
 		const controller = new AbortController()
 		void (async () => {
 			try {
@@ -74,7 +94,7 @@ function PostHistoryDialog({ postId, onClose }: { postId: string; onClose: () =>
 			}
 		})()
 		return () => controller.abort()
-	}, [postId])
+	}, [isOpen, postId])
 
 	const versions = loaded.state === 'ready' ? loaded.history.versions : []
 	const newest = versions.at(-1)
@@ -88,7 +108,7 @@ function PostHistoryDialog({ postId, onClose }: { postId: string; onClose: () =>
 		number === newest?.number ? t`当前` : number === 1 ? t`原文` : t`第 ${number} 版`
 
 	return (
-		<Modal isOpen onOpenChange={(next) => !next && onClose()}>
+		<Modal isOpen={isOpen} onOpenChange={(next) => !next && onClose()}>
 			<Modal.Backdrop isKeyboardDismissDisabled={false}>
 				<Modal.Container size="lg">
 					<Modal.Dialog>

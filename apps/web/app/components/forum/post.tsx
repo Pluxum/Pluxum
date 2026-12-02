@@ -129,11 +129,12 @@ export function PostCard({
 								{post.author.displayName}
 							</Link>
 						)}
-						{byThreadAuthor && (
-							<Tag>
-								<Trans>楼主</Trans>
-							</Tag>
-						)}
+						{byThreadAuthor &&
+							!(isAnonymousUser(post.author) && post.author.handle === 'anon-0') && (
+								<Tag>
+									<Trans>楼主</Trans>
+								</Tag>
+							)}
 					</div>
 					<div className="text-ink-weak flex items-center gap-1.5 text-meta">
 						<Timestamp iso={post.createdAt} />
@@ -429,11 +430,12 @@ function FloorReply({
 								{reply.author.displayName}
 							</Link>
 						)}
-						{byThreadAuthor && (
-							<Tag>
-								<Trans>楼主</Trans>
-							</Tag>
-						)}
+						{byThreadAuthor &&
+							!(isAnonymousUser(reply.author) && reply.author.handle === 'anon-0') && (
+								<Tag>
+									<Trans>楼主</Trans>
+								</Tag>
+							)}
 						{reply.replyTo !== null && (
 							<>
 								<span className="text-ink-weak">

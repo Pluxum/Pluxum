@@ -159,12 +159,17 @@ export function NoteCard({
 							)}
 						</>
 					)}
+					{opening !== undefined && (
+						<div className="mt-2 flex flex-col gap-2 empty:hidden [&>*]:px-0! [&>*]:pb-0!">
+							<PostFooterSlots post={opening} exclude={['forum-reactions']} />
+						</div>
+					)}
 					<div className="-ml-2.5 flex flex-wrap items-center [&>*]:px-0! [&>*]:pb-0!">
-						{opening !== undefined && <PostFooterSlots post={opening} />}
+						{opening !== undefined && <PostFooterSlots post={opening} only={['forum-reactions']} />}
 						<StageLink
 							to={href}
 							prefetch="intent"
-							className="text-ink-weak hover:text-ink-strong ml-2.5 flex h-8 items-center gap-1 text-meta tabular-nums"
+							className="text-ink-weak hover:text-ink-strong h-control-sm ml-2.5 flex items-center gap-1 text-meta tabular-nums"
 						>
 							<MessageSquare aria-hidden size={14} />
 							{thread.replyCount > 0 ? thread.replyCount : t({ message: '回复', context: 'verb' })}
@@ -283,6 +288,7 @@ export function NoteComposer({
 						autoFocus
 						draftKey="note"
 						opening
+						openingKind="note"
 					/>
 					<div className="flex items-center justify-end gap-2">
 						<Button tone="ghost" size="sm" onPress={() => setOpen(false)}>

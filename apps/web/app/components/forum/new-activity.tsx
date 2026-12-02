@@ -42,7 +42,8 @@ export function NewActivityPrompt({
 		if (reveal !== 'top' || top === null) return
 		const margin = Number.parseFloat(getComputedStyle(top).scrollMarginTop) || 0
 		if (top.getBoundingClientRect().top < margin) {
-			top.scrollIntoView({ block: 'start', behavior: 'smooth' })
+			const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+			top.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
 		}
 	}
 

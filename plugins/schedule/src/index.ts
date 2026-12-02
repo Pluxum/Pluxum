@@ -542,7 +542,7 @@ export class ForumSchedulePlugin extends BasePlugin {
 		const created = await this.core.createThread(principal, {
 			categoryId: cat.id,
 			title: input.title,
-			body: `🔒 此内容已封存为时间胶囊，将于 ${unlockIso} 自动解封。`,
+			body: '此内容已封存为时间胶囊，到期后自动解封。',
 		})
 		if (created.isErr()) return Result.err(created.error)
 		const openingPostId = await this.core.openingPostIdOf(created.value.id)

@@ -124,7 +124,13 @@ function Timeline() {
 						<li key={floor.number}>
 							<button
 								type="button"
-								onClick={() => floor.element.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+								onClick={() => {
+									const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+									floor.element.scrollIntoView({
+										behavior: reduced ? 'auto' : 'smooth',
+										block: 'start',
+									})
+								}}
 								aria-current={lit ? 'location' : undefined}
 								className={`group/floor relative block w-full cursor-pointer py-2 pr-1 pl-5 text-left text-meta leading-snug ${
 									lit ? 'text-ink-strong' : 'text-ink-weak hover:text-ink-strong'

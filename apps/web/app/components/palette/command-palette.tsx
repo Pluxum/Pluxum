@@ -88,9 +88,12 @@ async function getJson<T>(path: string, signal: AbortSignal): Promise<T | null> 
  */
 export function PaletteProvider({ children }: { children: React.ReactNode }) {
 	const [isOpen, setIsOpen] = useState(false)
-	const [initial, setInitial] = useState('')
+	const [openSession, setOpenSession] = useState<{ token: number; initial: string }>({
+		token: 0,
+		initial: '',
+	})
 	const open = useCallback((text = '') => {
-		setInitial(text)
+		setOpenSession((prev) => ({ token: prev.token + 1, initial: text }))
 		setIsOpen(true)
 	}, [])
 	useHotkey(appHotkeys['palette.open'], () => open())
@@ -99,25 +102,48 @@ export function PaletteProvider({ children }: { children: React.ReactNode }) {
 	return (
 		<PaletteContext.Provider value={control}>
 			{children}
-			{isOpen && <CommandPalette initial={initial} onClose={() => setIsOpen(false)} />}
+			<CommandPalette
+				isOpen={isOpen}
+				openToken={openSession.token}
+				initial={openSession.initial}
+				onClose={() => setIsOpen(false)}
+			/>
 		</PaletteContext.Provider>
 	)
 }
 
-function CommandPalette({ initial, onClose }: { initial: string; onClose: () => void }) {
+function CommandPalette({
+	isOpen,
+	openToken,
+	initial,
+	onClose,
+}: {
+	isOpen: boolean
+	openToken: number
+	initial: string
+	onClose: () => void
+}) {
 	const { t } = useLingui()
 	const meta: MetaDto | null | undefined = useRouteLoaderData<typeof rootLoader>('root')?.meta
 	const navigate = useStageNavigate()
+	const [trackedToken, setTrackedToken] = useState(openToken)
 	const [query, setQuery] = useState(initial)
 	const [active, setActive] = useState(0)
 	const [loaded, setLoaded] = useState<Loaded | null>(null)
 	const [hits, setHits] = useState<readonly SearchHitDto[]>([])
+	if (isOpen && trackedToken !== openToken) {
+		setTrackedToken(openToken)
+		setQuery(initial)
+		setActive(0)
+		setHits([])
+	}
 	const parsed = parsePaletteQuery(query)
 	const effective = useAppHotkeys()
 	const shortcuts = new Set(availableHotkeys(meta))
 
 	// The categories and the plugins' commands, read when the palette opens.
 	useEffect(() => {
+		if (!isOpen) return undefined
 		const controller = new AbortController()
 		const load = async () => {
 			const [categories, commands] = await Promise.all([
@@ -130,14 +156,14 @@ function CommandPalette({ initial, onClose }: { initial: string; onClose: () => 
 		}
 		void load()
 		return () => controller.abort()
-	}, [])
+	}, [isOpen])
 
 	// Threads: full-text search once the viewer pauses typing, when a search plugin runs.
 	const searchAvailable = meta?.search.available === true
-	const searchText = parsed.mode === 'all' ? parsed.text : ''
+	const searchText = isOpen && parsed.mode === 'all' ? parsed.text : ''
 	const searching = searchAvailable && searchText.length >= 2
 	const [settledText] = useDebouncedValue(searchText, { wait: SEARCH_DEBOUNCE_MS })
-	const fetchHits = searchAvailable && settledText.length >= 2
+	const fetchHits = isOpen && searchAvailable && settledText.length >= 2
 	useEffect(() => {
 		if (!fetchHits) return undefined
 		const controller = new AbortController()
@@ -313,7 +339,7 @@ function CommandPalette({ initial, onClose }: { initial: string; onClose: () => 
 
 	return (
 		<ModalOverlay
-			isOpen
+			isOpen={isOpen}
 			onOpenChange={(open) => !open && onClose()}
 			isDismissable
 			className="palette-overlay bg-scrim fixed inset-0 z-50 flex items-start justify-center px-4 pt-[10vh]"
@@ -324,7 +350,7 @@ function CommandPalette({ initial, onClose }: { initial: string; onClose: () => 
 					className="border-line bg-panel shadow-overlay flex max-h-[70dvh] flex-col overflow-hidden rounded-[2px] border outline-none"
 				>
 					<KeyboardScope>
-						<ToggleClosed onClose={onClose} />
+						{isOpen && <ToggleClosed onClose={onClose} />}
 						<div className="border-line-soft flex items-center gap-2.5 border-b px-3.5">
 							<Search aria-hidden size={16} className="text-ink-weak shrink-0" />
 							<input

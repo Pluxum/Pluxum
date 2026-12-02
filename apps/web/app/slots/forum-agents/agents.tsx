@@ -26,6 +26,7 @@ import { NativeSelect } from '../../components/ui/field'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { getForumJson } from '../../lib/query'
+import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 
@@ -190,10 +191,15 @@ function SecretReveal({
 	onDismiss,
 }: Readonly<{ label: string; secret: string; onDismiss: () => void }>) {
 	const [copied, setCopied] = useState(false)
+	useEffect(() => {
+		if (!copied) return undefined
+		const id = window.setTimeout(() => setCopied(false), 2000)
+		return () => window.clearTimeout(id)
+	}, [copied])
 	return (
-		<div className="border-accent bg-panel flex flex-col gap-1.5 rounded-[2px] border p-2.5">
+		<div className="border-accent bg-panel animate-notice-in flex flex-col gap-1.5 rounded-[2px] border p-2.5">
 			<div className="flex items-center justify-between gap-2 text-meta">
-				<span className="text-accent font-medium">{label}</span>
+				<span className="text-ink-strong font-bold">{label}</span>
 				<Button size="sm" tone="ghost" onPress={onDismiss}>
 					<Trans>收起</Trans>
 				</Button>
@@ -204,13 +210,13 @@ function SecretReveal({
 				</code>
 				<Button
 					size="sm"
-					tone="primary"
+					tone="secondary"
 					onPress={() => {
 						void navigator.clipboard?.writeText(secret)
 						setCopied(true)
 					}}
 				>
-					{copied ? <Check aria-hidden size={14} /> : <Copy aria-hidden size={14} />}
+					{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
 					{copied ? <Trans>已复制</Trans> : <Trans>复制</Trans>}
 				</Button>
 			</div>
@@ -256,6 +262,15 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 
 	const [hookUrl, setHookUrl] = useState('')
 	const [hookEvent, setHookEvent] = useState('post.created')
+	const [mcpCopied, setMcpCopied] = useState(false)
+	const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null)
+	const [confirmDeleteHookId, setConfirmDeleteHookId] = useState<string | null>(null)
+
+	useEffect(() => {
+		if (!mcpCopied) return undefined
+		const id = window.setTimeout(() => setMcpCopied(false), 2000)
+		return () => window.clearTimeout(id)
+	}, [mcpCopied])
 
 	const botsQuery = useQuery({
 		queryKey: [EXT_ID, 'bots'],
@@ -320,6 +335,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 	const revokeTokenMutation = useMutation({
 		mutationFn: (id: string) => postAgentAction(i18n, 'revoke-token', { id }),
 		onSuccess: () => void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] }),
+		onSettled: () => setConfirmRevokeId(null),
 	})
 
 	const createHookMutation = useMutation({
@@ -337,6 +353,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 	const deleteHookMutation = useMutation({
 		mutationFn: (id: string) => postAgentAction(i18n, 'delete-webhook', { id }),
 		onSuccess: () => void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'webhooks'] }),
+		onSettled: () => setConfirmDeleteHookId(null),
 	})
 
 	if (!isSelf) return null
@@ -352,11 +369,13 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 		deleteHookMutation.error?.message
 
 	return (
-		<section className="mt-4">
+		<section aria-labelledby="agents-settings-heading">
 			<SectionLabel>
-				<Trans>Bot · 访问令牌 · Webhook · MCP</Trans>
+				<span id="agents-settings-heading">
+					<Trans>开发者与 AI 接入</Trans>
+				</span>
 			</SectionLabel>
-			<Panel className="mt-2 flex flex-col gap-5 p-4">
+			<Panel className="flex flex-col gap-5 px-4 py-3">
 				<FormError message={anyError} />
 
 				{revealedSecret !== null && (
@@ -367,10 +386,24 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 					/>
 				)}
 
-				<div className="bg-control/50 flex flex-col gap-1 rounded-[2px] p-2.5 text-meta">
-					<span className="text-ink-strong font-medium">
-						<Trans>MCP Streamable HTTP 接口</Trans>
-					</span>
+				<div className="bg-control/50 flex flex-col gap-1.5 rounded-[2px] p-2.5 text-meta">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="text-ink-strong font-bold">
+							<Trans>MCP Streamable HTTP 接口</Trans>
+						</span>
+						<Button
+							size="sm"
+							tone="ghost"
+							onPress={() => {
+								const fullUrl = `${window.location.origin}/api/forum/mcp`
+								void navigator.clipboard?.writeText(fullUrl)
+								setMcpCopied(true)
+							}}
+						>
+							{mcpCopied ? <Check aria-hidden /> : <Copy aria-hidden />}
+							{mcpCopied ? <Trans>已复制</Trans> : <Trans>复制地址</Trans>}
+						</Button>
+					</div>
 					<code className="text-ink break-all">POST /api/forum/mcp</code>
 					<span className="text-ink-weak">
 						<Trans>使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。</Trans>
@@ -378,7 +411,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 				</div>
 
 				<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
-					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-medium">
+					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-bold">
 						<Bot aria-hidden size={15} />
 						<Trans>AI Bot 账号</Trans>
 					</div>
@@ -393,36 +426,39 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 								description: botDesc.trim() || undefined,
 							})
 						}}
-						className="grid gap-2 sm:grid-cols-[1fr_140px_1fr_auto]"
+						className="grid gap-2 md:grid-cols-[1fr_140px_1fr_auto]"
 					>
 						<input
 							type="text"
+							aria-label={t`Bot 名称`}
 							value={botName}
 							onChange={(e) => setBotName(e.target.value)}
 							placeholder={t`Bot 名称`}
-							className="border-line bg-page text-ink-strong h-control rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+							className="input w-full"
 						/>
 						<input
 							type="text"
+							aria-label={t`模型标签（可选）`}
 							value={botModel}
 							onChange={(e) => setBotModel(e.target.value)}
 							placeholder={t`模型标签（可选）`}
-							className="border-line bg-page text-ink-strong h-control rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+							className="input w-full"
 						/>
 						<input
 							type="text"
+							aria-label={t`用途说明（可选）`}
 							value={botDesc}
 							onChange={(e) => setBotDesc(e.target.value)}
 							placeholder={t`用途说明（可选）`}
-							className="border-line bg-page text-ink-strong h-control rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+							className="input w-full"
 						/>
 						<Button
 							type="submit"
-							size="sm"
-							tone="primary"
+							size="md"
+							tone="secondary"
 							isDisabled={createBotMutation.isPending || botName.trim() === ''}
 						>
-							<Plus aria-hidden size={14} />
+							<Plus aria-hidden />
 							<Trans>创建 Bot</Trans>
 						</Button>
 					</form>
@@ -434,11 +470,13 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 									className="flex flex-wrap items-center justify-between gap-2 py-1.5"
 								>
 									<div className="flex items-center gap-2">
-										<span className="text-ink-strong font-medium">{bot.displayName}</span>
+										<span className="text-ink-strong font-bold">{bot.displayName}</span>
 										<code className="text-ink-weak">@{bot.handle}</code>
 										{bot.modelLabel && <Tag tone="accent">{bot.modelLabel}</Tag>}
 									</div>
-									{bot.description && <span className="text-ink-weak">{bot.description}</span>}
+									{bot.description && (
+										<span className="text-ink-weak min-w-0 break-words">{bot.description}</span>
+									)}
 								</li>
 							))}
 						</ul>
@@ -446,7 +484,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 				</div>
 
 				<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
-					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-medium">
+					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-bold">
 						<KeyRound aria-hidden size={15} />
 						<Trans>个人访问令牌 (PAT)</Trans>
 					</div>
@@ -464,10 +502,11 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 					>
 						<input
 							type="text"
+							aria-label={t`令牌名称（如 CLI / MCP）`}
 							value={tokenName}
 							onChange={(e) => setTokenName(e.target.value)}
 							placeholder={t`令牌名称（如 CLI / MCP）`}
-							className="border-line bg-page text-ink-strong h-control min-w-0 flex-1 rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+							className="input min-w-0 basis-48 flex-1"
 						/>
 						<NativeSelect
 							aria-label={t`令牌所属账号`}
@@ -484,11 +523,11 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 						</NativeSelect>
 						<Button
 							type="submit"
-							size="sm"
-							tone="primary"
+							size="md"
+							tone="secondary"
 							isDisabled={createTokenMutation.isPending || tokenName.trim() === ''}
 						>
-							<Plus aria-hidden size={14} />
+							<Plus aria-hidden />
 							<Trans>生成令牌</Trans>
 						</Button>
 					</form>
@@ -500,7 +539,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 									className="flex flex-wrap items-center justify-between gap-2 py-1.5"
 								>
 									<div className="flex items-center gap-2">
-										<span className="text-ink-strong font-medium">{item.name}</span>
+										<span className="text-ink-strong font-bold">{item.name}</span>
 										<code className="text-ink-weak">{item.tokenPrefix}…</code>
 										{item.revokedAt !== null ? (
 											<Tag tone="danger">
@@ -514,16 +553,36 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 									</div>
 									<div className="flex items-center gap-2">
 										<Timestamp iso={item.createdAt} className="text-ink-weak" />
-										{item.revokedAt === null && (
-											<Button
-												size="sm"
-												tone="ghost"
-												isDisabled={revokeTokenMutation.isPending}
-												onPress={() => revokeTokenMutation.mutate(item.id)}
-											>
-												<Trans>吊销</Trans>
-											</Button>
-										)}
+										{item.revokedAt === null &&
+											(confirmRevokeId === item.id ? (
+												<>
+													<Button
+														size="sm"
+														tone="ghost"
+														isDisabled={revokeTokenMutation.isPending}
+														onPress={() => setConfirmRevokeId(null)}
+													>
+														<Trans>取消</Trans>
+													</Button>
+													<Button
+														size="sm"
+														tone="danger"
+														isPending={revokeTokenMutation.isPending}
+														onPress={() => revokeTokenMutation.mutate(item.id)}
+													>
+														<Trans>确认吊销</Trans>
+													</Button>
+												</>
+											) : (
+												<Button
+													size="sm"
+													tone="ghost"
+													className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+													onPress={() => setConfirmRevokeId(item.id)}
+												>
+													<Trans>吊销</Trans>
+												</Button>
+											))}
 									</div>
 								</li>
 							))}
@@ -532,7 +591,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 				</div>
 
 				<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
-					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-medium">
+					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-bold">
 						<Webhook aria-hidden size={15} />
 						<Trans>事件 Webhook</Trans>
 					</div>
@@ -547,10 +606,11 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 					>
 						<input
 							type="url"
+							aria-label={t`Webhook 地址`}
 							value={hookUrl}
 							onChange={(e) => setHookUrl(e.target.value)}
 							placeholder="https://hooks.example.com/pluxum"
-							className="border-line bg-page text-ink-strong h-control min-w-0 flex-1 rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+							className="input min-w-0 basis-48 flex-1"
 						/>
 						<NativeSelect
 							aria-label={t`触发事件`}
@@ -564,11 +624,11 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 						</NativeSelect>
 						<Button
 							type="submit"
-							size="sm"
-							tone="primary"
+							size="md"
+							tone="secondary"
 							isDisabled={createHookMutation.isPending || hookUrl.trim() === ''}
 						>
-							<Plus aria-hidden size={14} />
+							<Plus aria-hidden />
 							<Trans>添加订阅</Trans>
 						</Button>
 					</form>
@@ -583,15 +643,38 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 										<code className="text-ink truncate">{hook.url}</code>
 										<Tag tone="neutral">{hook.events.join(', ')}</Tag>
 									</div>
-									<Button
-										size="sm"
-										tone="ghost"
-										isDisabled={deleteHookMutation.isPending}
-										onPress={() => deleteHookMutation.mutate(hook.id)}
-									>
-										<Trash2 aria-hidden size={13} />
-										<Trans>删除</Trans>
-									</Button>
+									<div className="flex items-center gap-1.5">
+										{confirmDeleteHookId === hook.id ? (
+											<>
+												<Button
+													size="sm"
+													tone="ghost"
+													isDisabled={deleteHookMutation.isPending}
+													onPress={() => setConfirmDeleteHookId(null)}
+												>
+													<Trans>取消</Trans>
+												</Button>
+												<Button
+													size="sm"
+													tone="danger"
+													isPending={deleteHookMutation.isPending}
+													onPress={() => deleteHookMutation.mutate(hook.id)}
+												>
+													<Trans>确认删除</Trans>
+												</Button>
+											</>
+										) : (
+											<Button
+												size="sm"
+												tone="ghost"
+												className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+												onPress={() => setConfirmDeleteHookId(hook.id)}
+											>
+												<Trash2 aria-hidden />
+												<Trans>删除</Trans>
+											</Button>
+										)}
+									</div>
 								</li>
 							))}
 						</ul>
@@ -604,7 +687,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 
 /** `thread.sidebar`: on-demand thread summary (LLM or deterministic extractive fallback). */
 export function ThreadSummarySidebar({ thread }: SlotProps['thread.sidebar']) {
-	const { i18n } = useLingui()
+	const { t, i18n } = useLingui()
 	const mutation = useMutation({
 		mutationFn: async () => {
 			const data = await postAgentAction(i18n, 'summarize', { threadId: thread.id })
@@ -619,27 +702,31 @@ export function ThreadSummarySidebar({ thread }: SlotProps['thread.sidebar']) {
 		},
 	})
 
+	if (thread.replyCount < 2 && !mutation.data && !mutation.isPending && !mutation.error) {
+		return null
+	}
+
 	return (
-		<section className="flex flex-col gap-2">
+		<section aria-label={t`AI 摘要`} className="flex flex-col gap-2">
 			<div className="flex items-center justify-between gap-2">
-				<SectionLabel>
+				<p className="section-label">
 					<Trans>AI 摘要</Trans>
-				</SectionLabel>
+				</p>
 				<Button
 					size="sm"
 					tone="ghost"
-					isDisabled={mutation.isPending}
+					isPending={mutation.isPending}
 					onPress={() => mutation.mutate()}
 				>
-					<Sparkles aria-hidden size={13} />
+					<Sparkles aria-hidden />
 					{mutation.isPending ? <Trans>总结中…</Trans> : <Trans>总结讨论</Trans>}
 				</Button>
 			</div>
 			<FormError message={mutation.error?.message} />
 			{mutation.data && (
-				<Panel className="flex flex-col gap-2 p-3 text-meta">
+				<div className="border-line-soft animate-notice-in flex flex-col gap-2 border-l-2 pl-2.5 text-meta">
 					<p className="text-ink whitespace-pre-wrap">{mutation.data.summary}</p>
-					<div className="text-ink-weak flex items-center justify-between text-[11px]">
+					<div className="text-ink-weak flex items-center justify-between text-meta">
 						<span>
 							{mutation.data.source === 'llm' ? (
 								<Trans>来源：LLM 总结</Trans>
@@ -649,18 +736,21 @@ export function ThreadSummarySidebar({ thread }: SlotProps['thread.sidebar']) {
 						</span>
 						{mutation.data.cached && <Trans>已缓存</Trans>}
 					</div>
-				</Panel>
+				</div>
 			)}
 		</section>
 	)
 }
 
-/** `post.actions`: translates an individual post into the chosen target language in a dialog. */
+/** `post.actions`: translates an individual post into the chosen target language, and offers mobile/narrow AI summary on post #1. */
 export function TranslateAction({ post, setMenuItems }: SlotProps['post.actions']) {
 	const { t, i18n } = useLingui()
+	const context = useThreadContext()
 	const [open, setOpen] = useState(false)
+	const [summaryOpen, setSummaryOpen] = useState(false)
 	const [targetLang, setTargetLang] = useState('en')
 	const available = !post.deleted && post.body.trim() !== ''
+	const canSummarize = post.number === 1 && context !== null && context.thread.replyCount >= 2
 
 	const mutation = useMutation({
 		mutationFn: async (lang: string) => {
@@ -675,78 +765,166 @@ export function TranslateAction({ post, setMenuItems }: SlotProps['post.actions'
 		},
 	})
 
+	const summaryMutation = useMutation({
+		mutationFn: async (threadId: string) => {
+			const data = await postAgentAction(i18n, 'summarize', { threadId })
+			if (!record(data) || typeof data.summary !== 'string') {
+				throw new Error(tm(i18n)`生成摘要失败`)
+			}
+			return {
+				summary: data.summary,
+				source: data.source === 'llm' ? 'llm' : 'extractive',
+				cached: data.cached === true,
+			}
+		},
+	})
+
+	const { reset: resetTranslate } = mutation
+	const { mutate: runSummary } = summaryMutation
+
 	useEffect(() => {
-		if (!available) {
-			setMenuItems([])
-			return
-		}
-		setMenuItems([
-			{
+		const items = []
+		if (available) {
+			items.push({
 				id: 'agents-translate',
 				label: t`翻译`,
-				icon: Languages,
-				onAction: () => setOpen(true),
-			},
-		])
-	}, [available, setMenuItems, t])
+				onAction: () => {
+					resetTranslate()
+					setOpen(true)
+				},
+			})
+		}
+		if (canSummarize && context !== null) {
+			const threadId = context.thread.id
+			items.push({
+				id: 'agents-summarize',
+				label: t`AI 摘要`,
+				onAction: () => {
+					setSummaryOpen(true)
+					runSummary(threadId)
+				},
+			})
+		}
+		setMenuItems(items)
+	}, [available, canSummarize, context, resetTranslate, runSummary, setMenuItems, t])
 
-	if (!available) return null
+	if (!available && !canSummarize) return null
 
 	return (
-		<Modal isOpen={open} onOpenChange={setOpen}>
-			<Modal.Backdrop isKeyboardDismissDisabled={false}>
-				<Modal.Container size="md">
-					<Modal.Dialog>
-						<KeyboardScope>
-							<Modal.Header>
-								<Modal.Heading className="text-ink-strong text-heading font-bold">
-									<Trans>翻译内容 (#{post.number})</Trans>
-								</Modal.Heading>
-							</Modal.Header>
-							<Modal.Body className="flex flex-col gap-3">
-								<div className="flex items-center gap-2">
-									<NativeSelect
-										aria-label={t`目标语言`}
-										value={targetLang}
-										onChange={(e) => setTargetLang(e.target.value)}
-										className="w-40"
-									>
-										<option value="zh-CN">{t`简体中文`}</option>
-										<option value="en">English</option>
-										<option value="ja">日本語</option>
-									</NativeSelect>
-									<Button
-										size="sm"
-										tone="primary"
-										isDisabled={mutation.isPending}
-										onPress={() => mutation.mutate(targetLang)}
-									>
-										<Languages aria-hidden size={14} />
-										{mutation.isPending ? <Trans>翻译中…</Trans> : <Trans>开始翻译</Trans>}
-									</Button>
-								</div>
-								<FormError message={mutation.error?.message} />
-								{mutation.data && (
-									<div className="border-line bg-control/50 text-ink rounded-[2px] border p-3 text-ui whitespace-pre-wrap">
-										{mutation.data}
-									</div>
-								)}
-							</Modal.Body>
-							<Modal.Footer>
-								<Button size="sm" tone="ghost" onPress={() => setOpen(false)}>
-									<Trans>关闭</Trans>
-								</Button>
-							</Modal.Footer>
-						</KeyboardScope>
-					</Modal.Dialog>
-				</Modal.Container>
-			</Modal.Backdrop>
-		</Modal>
+		<>
+			{available && (
+				<Modal isOpen={open} onOpenChange={setOpen}>
+					<Modal.Backdrop isKeyboardDismissDisabled={false}>
+						<Modal.Container size="md">
+							<Modal.Dialog>
+								<KeyboardScope>
+									<Modal.Header>
+										<Modal.Heading className="text-ink-strong text-heading font-bold">
+											<Trans>翻译内容 (#{post.number})</Trans>
+										</Modal.Heading>
+									</Modal.Header>
+									<Modal.Body className="flex flex-col gap-3">
+										<div className="flex flex-wrap items-center gap-2">
+											<NativeSelect
+												aria-label={t`目标语言`}
+												value={targetLang}
+												onChange={(e) => {
+													setTargetLang(e.target.value)
+													mutation.reset()
+												}}
+												className="w-40"
+											>
+												<option value="zh-CN">{t`简体中文`}</option>
+												<option value="en">English</option>
+												<option value="ja">日本語</option>
+											</NativeSelect>
+											<Button
+												size="md"
+												tone="primary"
+												isPending={mutation.isPending}
+												onPress={() => mutation.mutate(targetLang)}
+											>
+												<Languages aria-hidden />
+												{mutation.isPending ? <Trans>翻译中…</Trans> : <Trans>开始翻译</Trans>}
+											</Button>
+										</div>
+										<FormError message={mutation.error?.message} />
+										{mutation.data && (
+											<div className="border-line bg-control/50 text-ink animate-notice-in rounded-[2px] border p-3 text-ui whitespace-pre-wrap">
+												{mutation.data}
+											</div>
+										)}
+									</Modal.Body>
+									<Modal.Footer>
+										<Button tone="ghost" onPress={() => setOpen(false)}>
+											<Trans>关闭</Trans>
+										</Button>
+									</Modal.Footer>
+								</KeyboardScope>
+							</Modal.Dialog>
+						</Modal.Container>
+					</Modal.Backdrop>
+				</Modal>
+			)}
+			{canSummarize && context !== null && (
+				<Modal isOpen={summaryOpen} onOpenChange={setSummaryOpen}>
+					<Modal.Backdrop isKeyboardDismissDisabled={false}>
+						<Modal.Container size="md">
+							<Modal.Dialog>
+								<KeyboardScope>
+									<Modal.Header>
+										<Modal.Heading className="text-ink-strong text-heading font-bold">
+											<Trans>AI 摘要</Trans>
+										</Modal.Heading>
+									</Modal.Header>
+									<Modal.Body className="flex flex-col gap-3">
+										<FormError message={summaryMutation.error?.message} />
+										{summaryMutation.isPending && (
+											<p className="text-ink-weak text-meta">
+												<Trans>总结中…</Trans>
+											</p>
+										)}
+										{summaryMutation.data && (
+											<div className="border-line bg-control/50 text-ink animate-notice-in flex flex-col gap-2 rounded-[2px] border p-3 text-ui">
+												<p className="whitespace-pre-wrap">{summaryMutation.data.summary}</p>
+												<div className="text-ink-weak flex items-center justify-between text-meta">
+													<span>
+														{summaryMutation.data.source === 'llm' ? (
+															<Trans>来源：LLM 总结</Trans>
+														) : (
+															<Trans>来源：要点自动摘录</Trans>
+														)}
+													</span>
+													{summaryMutation.data.cached && <Trans>已缓存</Trans>}
+												</div>
+											</div>
+										)}
+									</Modal.Body>
+									<Modal.Footer className="flex justify-end gap-2">
+										<Button
+											tone="secondary"
+											isPending={summaryMutation.isPending}
+											onPress={() => summaryMutation.mutate(context.thread.id)}
+										>
+											<Sparkles aria-hidden />
+											<Trans>重新生成</Trans>
+										</Button>
+										<Button tone="ghost" onPress={() => setSummaryOpen(false)}>
+											<Trans>关闭</Trans>
+										</Button>
+									</Modal.Footer>
+								</KeyboardScope>
+							</Modal.Dialog>
+						</Modal.Container>
+					</Modal.Backdrop>
+				</Modal>
+			)}
+		</>
 	)
 }
 
 /** `composer.toolbar`: checks for similar or already-solved threads while drafting a new topic. */
-export function SimilarThreadsHint({ opening }: SlotProps['composer.toolbar']) {
+export function SimilarThreadsHint({ opening, openingKind }: SlotProps['composer.toolbar']) {
 	const { t } = useLingui()
 	const [open, setOpen] = useState(false)
 	const [query, setQuery] = useState('')
@@ -764,14 +942,14 @@ export function SimilarThreadsHint({ opening }: SlotProps['composer.toolbar']) {
 		enabled: open && submittedQuery.trim() !== '',
 	})
 
-	if (!opening) return null
+	if (!opening || openingKind === 'note') return null
 
 	return (
 		<>
-			<Button
-				size="sm"
-				tone="ghost"
-				onPress={() => {
+			<button
+				type="button"
+				className="button button--ghost button--sm text-ink-weak"
+				onClick={() => {
 					const titleEl = document.querySelector<HTMLInputElement>('input[name="title"]')
 					const next = titleEl?.value.trim() ?? ''
 					if (next) {
@@ -781,9 +959,9 @@ export function SimilarThreadsHint({ opening }: SlotProps['composer.toolbar']) {
 					setOpen(true)
 				}}
 			>
-				<Search aria-hidden size={14} />
+				<Search aria-hidden />
 				<Trans>查重</Trans>
-			</Button>
+			</button>
 
 			<Modal isOpen={open} onOpenChange={setOpen}>
 				<Modal.Backdrop isKeyboardDismissDisabled={false}>
@@ -805,26 +983,43 @@ export function SimilarThreadsHint({ opening }: SlotProps['composer.toolbar']) {
 									>
 										<input
 											type="text"
+											aria-label={t`相似讨论关键词`}
 											value={query}
 											onChange={(e) => setQuery(e.target.value)}
 											placeholder={t`输入关键词排查重复主题`}
-											className="border-line bg-page text-ink-strong h-control min-w-0 flex-1 rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+											className="input min-w-0 flex-1"
 										/>
 										<Button
 											type="submit"
-											size="sm"
+											size="md"
 											tone="primary"
-											isDisabled={similarQuery.isFetching || query.trim() === ''}
+											isPending={similarQuery.isFetching}
+											isDisabled={query.trim() === ''}
 										>
 											<Trans>查找</Trans>
 										</Button>
 									</form>
 
-									{similarQuery.data && similarQuery.data.length === 0 && submittedQuery !== '' && (
+									<FormError
+										message={
+											similarQuery.error instanceof Error ? similarQuery.error.message : undefined
+										}
+									/>
+
+									{similarQuery.isFetching && (
 										<p className="text-ink-weak text-meta">
-											<Trans>未找到相似讨论，可以放心发帖。</Trans>
+											<Trans>查找中…</Trans>
 										</p>
 									)}
+
+									{!similarQuery.isFetching &&
+										similarQuery.data &&
+										similarQuery.data.length === 0 &&
+										submittedQuery !== '' && (
+											<p className="text-ink-weak text-meta">
+												<Trans>未找到相似讨论，可以放心发帖。</Trans>
+											</p>
+										)}
 
 									{similarQuery.data && similarQuery.data.length > 0 && (
 										<ul className="divide-y divide-line-soft">
@@ -836,7 +1031,7 @@ export function SimilarThreadsHint({ opening }: SlotProps['composer.toolbar']) {
 													<StageLink
 														to={`/t/${item.ref}`}
 														onClick={() => setOpen(false)}
-														className="text-ink-strong hover:text-accent min-w-0 flex-1 truncate font-medium"
+														className="text-ink-strong hover:text-accent min-w-0 flex-1 truncate font-bold"
 													>
 														{item.title}
 													</StageLink>
@@ -857,7 +1052,7 @@ export function SimilarThreadsHint({ opening }: SlotProps['composer.toolbar']) {
 									)}
 								</Modal.Body>
 								<Modal.Footer>
-									<Button size="sm" tone="ghost" onPress={() => setOpen(false)}>
+									<Button tone="ghost" onPress={() => setOpen(false)}>
 										<Trans>关闭</Trans>
 									</Button>
 								</Modal.Footer>

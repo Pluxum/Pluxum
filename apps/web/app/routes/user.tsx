@@ -1,7 +1,7 @@
 import { parseThreadRef, type CategoryDto, type UserDto } from '@pluxum/domain'
 import { msg } from '@lingui/core/macro'
 import { CalendarDays, MessagesSquare } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
 	data,
 	Form,
@@ -43,11 +43,12 @@ import {
 	isDetailPath,
 	LIST_PAGE_PARAM,
 	listPageOf,
+	listPathOf,
 	listShouldRevalidate,
 } from '../lib/stage'
 import type { loader as rootLoader } from '../root'
 import { ProfileCollections } from '../slots/forum-collections/collections'
-import { ProfileSlots, UserHeaderSlots } from '../slots/slots'
+import { ProfileSlots, useHasProfileSection, UserHeaderSlots } from '../slots/slots'
 import { badgeRoles, roleLabel } from '../lib/roles'
 import { RoleDot, RoleManager } from '../components/forum/role-manager'
 import { pageTitle } from '../lib/site'
@@ -92,7 +93,35 @@ export async function loader({ request, params, url: location }: Route.LoaderArg
 	return profile
 }
 
-export const shouldRevalidate = listShouldRevalidate(PROFILE_CARRY)
+const baseShouldRevalidate = listShouldRevalidate(PROFILE_CARRY)
+
+function isNotesTab(url: URL): boolean {
+	return url.searchParams.get('tab') === 'notes'
+}
+
+export const shouldRevalidate = (
+	args: Parameters<ReturnType<typeof listShouldRevalidate>>[0],
+): boolean => {
+	const base = baseShouldRevalidate(args)
+	if (!base) return false
+	const { currentUrl, nextUrl, formMethod } = args
+	if (formMethod && formMethod !== 'GET') return base
+	const sameUrl =
+		currentUrl.pathname === nextUrl.pathname &&
+		currentUrl.search === nextUrl.search &&
+		currentUrl.hash === nextUrl.hash
+	if (sameUrl) return base
+	if (
+		listPathOf(currentUrl.pathname) === listPathOf(nextUrl.pathname) &&
+		listPageOf(currentUrl, isDetailPath(currentUrl.pathname)) ===
+			listPageOf(nextUrl, isDetailPath(nextUrl.pathname)) &&
+		!isNotesTab(currentUrl) &&
+		!isNotesTab(nextUrl)
+	) {
+		return false
+	}
+	return base
+}
 
 type ActionFailure = Readonly<{ error: string }>
 
@@ -130,19 +159,26 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 		forum?.uiSlots.some(
 			(slot) => slot.slot === 'user.profile.tabs' && slot.extId === 'forum-collections',
 		) === true
+	const isSelf = forum?.viewer.user?.id === user.id
+	const hasAbout = useHasProfileSection('about')
+	const hasSettingsSection = useHasProfileSection('settings')
+	const hasSettings = (isSelf || can.edit) && hasSettingsSection
 	const rawTab = searchParams.get('tab')
-	const tab: 'topics' | 'notes' | 'collections' =
+	const tab: 'topics' | 'notes' | 'collections' | 'about' | 'settings' =
 		rawTab === 'notes'
 			? 'notes'
 			: collectionsOn && rawTab === 'collections'
 				? 'collections'
-				: 'topics'
+				: hasAbout && rawTab === 'about'
+					? 'about'
+					: hasSettings && rawTab === 'settings'
+						? 'settings'
+						: 'topics'
 	// The profile identity the edit form was opened for. A saved change differs from it, closing it.
 	const userName = user.displayName
 	const profileIdentity = `${user.handle}:${user.displayName}`
 	const [renamingFrom, setRenamingFrom] = useState<string | undefined>(undefined)
 	const renaming = renamingFrom === profileIdentity
-	const isSelf = forum?.viewer.user?.id === user.id
 	// Roles that show as badges, strongest first; members are the default and need no tag.
 	const roleList = forum?.roleList ?? []
 	const shownRoles = badgeRoles(roles, roleList)
@@ -242,14 +278,28 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 
 						{!ghost && (
 							<div className="flex flex-col gap-6">
-								<ProfileSlots profile={loaderData} />
+								<ProfileSlots profile={loaderData} section="status" />
 								{manageRoles && <RoleManager userId={user.id} roles={roleList} />}
 								<section>
-									<ProfileListTabs user={user} tab={tab} collectionsOn={collectionsOn} />
+									<ProfileListTabs
+										user={user}
+										tab={tab}
+										collectionsOn={collectionsOn}
+										hasAbout={hasAbout}
+										hasSettings={hasSettings}
+									/>
 									{/* Its own view-transition name: switching tabs moves only this (`tab` motion). */}
 									<div className="[view-transition-name:stage-tab-content]">
 										{tab === 'collections' ? (
 											<ProfileCollections profile={loaderData} />
+										) : tab === 'about' ? (
+											<div className="flex flex-col gap-6 pt-2">
+												<ProfileSlots profile={loaderData} section="about" />
+											</div>
+										) : tab === 'settings' ? (
+											<div className="flex flex-col gap-6 pt-2">
+												<ProfileSlots profile={loaderData} section="settings" />
+											</div>
 										) : (
 											<UserThreads
 												threads={threads}
@@ -269,15 +319,19 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 	)
 }
 
-/** Topics, notes or collections: links, so each list is a URL of its own. */
+/** Topics, notes, collections, profile details or settings: links, so each view is a URL of its own. */
 function ProfileListTabs({
 	user,
 	tab,
 	collectionsOn,
+	hasAbout,
+	hasSettings,
 }: {
 	user: UserDto
-	tab: 'topics' | 'notes' | 'collections'
+	tab: 'topics' | 'notes' | 'collections' | 'about' | 'settings'
 	collectionsOn: boolean
+	hasAbout: boolean
+	hasSettings: boolean
 }) {
 	const { t } = useLingui()
 	const items = [
@@ -296,16 +350,46 @@ function ProfileListTabs({
 					},
 				]
 			: []),
+		...(hasAbout
+			? [
+					{
+						id: 'about' as const,
+						label: t`档案`,
+						to: `/u/${user.handle}?tab=about`,
+					},
+				]
+			: []),
+		...(hasSettings
+			? [
+					{
+						id: 'settings' as const,
+						label: t`设置`,
+						to: `/u/${user.handle}?tab=settings`,
+					},
+				]
+			: []),
 	] as const
+	const navRef = useRef<HTMLElement>(null)
+	useEffect(() => {
+		navRef.current
+			?.querySelector<HTMLElement>(`[data-tab-id="${tab}"]`)
+			?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+	}, [tab])
 	return (
-		<nav aria-label={t`发布的内容`} data-list-tabs className="mb-2 flex items-center gap-4">
+		<nav
+			ref={navRef}
+			aria-label={t`发布的内容`}
+			data-list-tabs
+			className="mb-2 flex items-center gap-4 overflow-x-auto [scrollbar-width:none]"
+		>
 			{items.map((item) => (
 				<StageLink
 					key={item.id}
 					to={item.to}
 					replace
+					data-tab-id={item.id}
 					aria-current={item.id === tab ? 'page' : undefined}
-					className={`h-control relative inline-flex items-center text-ui transition-colors ${
+					className={`h-control relative inline-flex shrink-0 items-center text-ui transition-colors ${
 						item.id === tab ? 'text-ink-strong font-bold' : 'text-ink-weak hover:text-ink-strong'
 					}`}
 				>

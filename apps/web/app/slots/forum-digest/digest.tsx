@@ -1,3 +1,4 @@
+import { t as tm } from '@lingui/core/macro'
 import { Flame, Mail, MessageSquare, Sparkles, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
@@ -5,8 +6,9 @@ import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
-import { Button, IconButton } from '../../components/ui/button'
-import { Panel, SectionLabel, Timestamp } from '../../components/ui/display'
+import { IconButton } from '../../components/ui/button'
+import { FormError, Panel, SectionLabel, Timestamp } from '../../components/ui/display'
+import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { getForumJson } from '../../lib/query'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
@@ -104,7 +106,7 @@ function parsePrefs(raw: unknown): PrefsData | null {
 
 /** `home.banner`: "你离开期间" away recap card for returning signed-in members. */
 export function AwayRecapBanner(_props: SlotProps['home.banner']) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
 	const queryClient = useQueryClient()
 
@@ -135,12 +137,16 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 
 	const dismissMutation = useMutation({
 		mutationFn: async () => {
-			await fetch(`/api/forum/ext/${EXT_ID}/dismiss`, {
+			const res = await fetch(`/api/forum/ext/${EXT_ID}/dismiss`, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json', accept: 'application/json' },
 				credentials: 'same-origin',
 				body: JSON.stringify({}),
 			})
+			if (!res.ok) {
+				const body: unknown = await res.json().catch(() => null)
+				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
+			}
 		},
 		onSuccess: () => {
 			if (viewer) {
@@ -156,12 +162,13 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 
 	const data = recapQuery.data
 	if (viewer === null || !data || !data.show) return null
+	const bothColumns = data.repliedThreads.length > 0 && data.hotThreads.length > 0
 
 	return (
-		<Panel className="border-accent/40 mb-4 flex flex-col gap-3 border p-4">
+		<Panel className="animate-notice-in border-l-accent mb-4 flex flex-col gap-3 border-l-2 p-4">
 			<div className="flex items-center justify-between gap-2">
-				<div className="flex items-center gap-2">
-					<Sparkles aria-hidden size={15} className="text-accent" />
+				<div className="flex flex-wrap items-center gap-2">
+					<Sparkles aria-hidden size={15} className="text-accent shrink-0" />
 					<span className="text-ink-strong font-bold">
 						<Trans>你离开期间的新动态</Trans>
 					</span>
@@ -177,14 +184,18 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 					isPending={dismissMutation.isPending}
 					onPress={() => dismissMutation.mutate()}
 				>
-					<X aria-hidden size={14} />
+					<X aria-hidden />
 				</IconButton>
 			</div>
 
-			<div className="grid gap-3 md:grid-cols-2">
+			<FormError
+				message={dismissMutation.error instanceof Error ? dismissMutation.error.message : undefined}
+			/>
+
+			<div className={bothColumns ? 'grid gap-3 md:grid-cols-2' : 'flex flex-col gap-3'}>
 				{data.repliedThreads.length > 0 && (
 					<div className="flex flex-col gap-1.5">
-						<p className="text-ink-weak flex items-center gap-1 text-meta font-medium">
+						<p className="text-ink-weak flex items-center gap-1 text-meta font-bold">
 							<MessageSquare aria-hidden size={12} />
 							<Trans>与你相关的新回复</Trans>
 						</p>
@@ -207,7 +218,7 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 				)}
 				{data.hotThreads.length > 0 && (
 					<div className="flex flex-col gap-1.5">
-						<p className="text-ink-weak flex items-center gap-1 text-meta font-medium">
+						<p className="text-ink-weak flex items-center gap-1 text-meta font-bold">
 							<Flame aria-hidden size={12} />
 							<Trans>错过的高热话题</Trans>
 						</p>
@@ -235,6 +246,7 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 
 /** `user.profile.tabs` (own profile): weekly email digest toggle. */
 export function DigestSettings({ profile }: SlotProps['user.profile.tabs']) {
+	const { i18n } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
 	const isSelf = viewer?.user?.id === profile.user.id
 	const queryClient = useQueryClient()
@@ -254,45 +266,46 @@ export function DigestSettings({ profile }: SlotProps['user.profile.tabs']) {
 				credentials: 'same-origin',
 				body: JSON.stringify({ weeklyEnabled }),
 			})
-			return parsePrefs(await res.json())
+			const body: unknown = await res.json().catch(() => null)
+			if (!res.ok) {
+				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
+			}
+			const parsed = parsePrefs(body)
+			if (!parsed) throw new Error(tm(i18n)`操作失败，请重试`)
+			return parsed
 		},
 		onSuccess: (next) => {
-			if (next) queryClient.setQueryData([EXT_ID, 'preferences'], next)
+			queryClient.setQueryData([EXT_ID, 'preferences'], next)
 		},
 	})
 
 	const prefs = prefsQuery.data
-	if (!isSelf || !prefs) return null
+	if (!isSelf || !prefs || !prefs.mailAvailable) return null
 
 	return (
-		<section className="mt-4">
+		<section aria-labelledby="digest-settings-heading">
 			<SectionLabel>
-				<Trans>每周摘要邮件</Trans>
+				<span id="digest-settings-heading">
+					<Trans>每周摘要邮件</Trans>
+				</span>
 			</SectionLabel>
-			<Panel className="mt-2 flex items-center justify-between gap-3 p-4">
-				<div className="flex items-center gap-2.5">
-					<Mail aria-hidden size={16} className="text-ink-weak shrink-0" />
-					<div className="text-ui">
-						<p className="text-ink-strong font-medium">
-							<Trans>每周社区热门讨论邮件摘要</Trans>
-						</p>
-						<p className="text-ink-weak text-meta">
-							{prefs.mailAvailable ? (
-								<Trans>每周自动汇总论坛高热话题发送到你的绑定邮箱</Trans>
-							) : (
-								<Trans>站点邮件服务暂未启用，开启后会在邮件可用时生效</Trans>
-							)}
-						</p>
-					</div>
-				</div>
-				<Button
-					size="sm"
-					tone={prefs.weeklyEnabled ? 'secondary' : 'primary'}
-					isPending={toggleMutation.isPending}
-					onPress={() => toggleMutation.mutate(!prefs.weeklyEnabled)}
-				>
-					{prefs.weeklyEnabled ? <Trans>已订阅（点击退订）</Trans> : <Trans>开启周报</Trans>}
-				</Button>
+			<Panel className="flex flex-col gap-3 px-4 py-3">
+				<FormError
+					message={toggleMutation.error instanceof Error ? toggleMutation.error.message : undefined}
+				/>
+				<label className="flex cursor-pointer items-center gap-2.5">
+					<input
+						type="checkbox"
+						className="accent-accent size-4"
+						checked={prefs.weeklyEnabled}
+						disabled={toggleMutation.isPending}
+						onChange={(event) => toggleMutation.mutate(event.currentTarget.checked)}
+					/>
+					<Mail aria-hidden className="text-ink-weak size-4 shrink-0" />
+					<span>
+						<Trans>每周自动汇总论坛高热话题发送到你的绑定邮箱</Trans>
+					</span>
+				</label>
 			</Panel>
 		</section>
 	)

@@ -1,10 +1,13 @@
 import type { PostDto, ThreadDto } from '@pluxum/domain'
+import { AlertDialog } from '@heroui/react'
 import { BookOpen } from 'lucide-react'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useFetcher, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Tag } from '../../components/ui/display'
+import { Button } from '../../components/ui/button'
+import { FormError, Tag } from '../../components/ui/display'
+import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { ExtActionResult } from '../../routes/ext-action'
@@ -58,6 +61,12 @@ export function WikiAction({ post, setMenuItems }: SlotProps['post.actions']) {
 		viewer !== null &&
 		(context.thread.author.id === viewer.id || context.can.moderate)
 
+	const busy = fetcher.state !== 'idle'
+	const errorData = fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data : null
+	const error = errorData?.error
+	const [dismissedError, setDismissedError] = useState<ExtActionResult | null>(null)
+	const errorOpen = error !== undefined && dismissedError !== errorData
+
 	const toggle = useCallback(() => {
 		void submit(JSON.stringify({ postId: post.id, enabled: !active }), {
 			method: 'post',
@@ -75,10 +84,40 @@ export function WikiAction({ post, setMenuItems }: SlotProps['post.actions']) {
 			{
 				id: 'wiki-toggle',
 				label: active ? t`取消 Wiki 协作` : t`设为 Wiki 协作楼`,
+				disabled: busy,
 				onAction: toggle,
 			},
 		])
-	}, [available, active, toggle, setMenuItems, t])
+	}, [available, active, busy, toggle, setMenuItems, t])
 
-	return null
+	return (
+		<AlertDialog
+			isOpen={errorOpen}
+			onOpenChange={(next) => {
+				if (!next) setDismissedError(errorData)
+			}}
+		>
+			<AlertDialog.Backdrop isKeyboardDismissDisabled={false}>
+				<AlertDialog.Container size="sm">
+					<AlertDialog.Dialog>
+						<KeyboardScope>
+							<AlertDialog.Header>
+								<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
+									<Trans>无法切换 Wiki 协作</Trans>
+								</AlertDialog.Heading>
+							</AlertDialog.Header>
+							<AlertDialog.Body>
+								<FormError message={error} />
+							</AlertDialog.Body>
+							<AlertDialog.Footer className="flex justify-end">
+								<Button tone="primary" onPress={() => setDismissedError(errorData)}>
+									<Trans>知道了</Trans>
+								</Button>
+							</AlertDialog.Footer>
+						</KeyboardScope>
+					</AlertDialog.Dialog>
+				</AlertDialog.Container>
+			</AlertDialog.Backdrop>
+		</AlertDialog>
+	)
 }

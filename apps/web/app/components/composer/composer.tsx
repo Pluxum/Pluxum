@@ -1,9 +1,9 @@
 import type { PreviewDto } from '@pluxum/domain'
-import { Label, TextArea, TextField } from '@heroui/react'
+import { TextArea, TextField } from '@heroui/react'
 import { Code, Type } from 'lucide-react'
 import type { Extensions } from '@tiptap/core'
 import { useHotkey } from '@tanstack/react-hotkeys'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import { useLingui } from '@lingui/react/macro'
 
@@ -156,6 +156,7 @@ export function Composer({
 	fill = false,
 	draftKey,
 	opening = false,
+	openingKind,
 }: {
 	name?: string
 	label: string
@@ -179,8 +180,11 @@ export function Composer({
 	draftKey?: string
 	/** The box writes a thread's opening post (a new topic or note), which extensions may add to. */
 	opening?: boolean
+	/** Distinguishes full topics from quick notes when `opening` is true. */
+	openingKind?: 'topic' | 'note'
 }) {
 	const { t } = useLingui()
+	const fieldId = useId()
 	const format = useRouteLoaderData<typeof rootLoader>('root')?.meta?.content.format ?? 'plain'
 	const [value, setValue] = useState(defaultValue)
 	// On the first page load (or when deferred) nothing is mounted as rich yet.
@@ -341,7 +345,13 @@ export function Composer({
 		}
 	})
 
-	const tools = <ComposerToolbarSlots insert={insert} opening={opening} />
+	const tools = (
+		<ComposerToolbarSlots
+			insert={insert}
+			opening={opening}
+			openingKind={opening ? (openingKind ?? 'topic') : undefined}
+		/>
+	)
 
 	const showCount = maxLength !== undefined && value.length > maxLength * 0.8
 	const hint =
@@ -364,13 +374,20 @@ export function Composer({
 
 	return (
 		<div ref={root} className={`flex flex-col gap-1${fill ? ' composer-fill' : ''}`}>
+			<div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
+				{!hideLabel &&
+					(showRich ? (
+						<span className="label">{label}</span>
+					) : (
+						<label htmlFor={fieldId} className="label">
+							{label}
+						</label>
+					))}
+				{tools}
+				{toggle}
+			</div>
 			{showRich ? (
 				<>
-					<div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
-						{!hideLabel && <span className="label">{label}</span>}
-						{tools}
-						{toggle}
-					</div>
 					<input type="hidden" name={name} value={value} />
 					<rich.RichEditor
 						// A different set of extensions needs a new editor; it starts from the text so far.
@@ -395,18 +412,15 @@ export function Composer({
 					isRequired={required}
 					maxLength={maxLength}
 					value={value}
+					aria-label={label}
 					onChange={(next) => {
 						latest.current = next
 						setValue(next)
 					}}
 					fullWidth
 				>
-					<div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
-						<Label className={hideLabel ? 'sr-only' : undefined}>{label}</Label>
-						{tools}
-						{toggle}
-					</div>
 					<TextArea
+						id={fieldId}
 						rows={rows}
 						placeholder={placeholder}
 						autoFocus={autoFocus}

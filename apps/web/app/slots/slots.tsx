@@ -109,7 +109,11 @@ export type SlotProps = {
 	/** Mounted while a thread is on screen; `atEnd` is true on its last page. Draws nothing, usually. */
 	'thread.view': { thread: ThreadDto; atEnd: boolean }
 	/** `opening` while writing a thread's opening post (a new topic or note), not a reply. */
-	'composer.toolbar': { insert: InsertAttachment; opening: boolean }
+	'composer.toolbar': {
+		insert: InsertAttachment
+		opening: boolean
+		openingKind?: 'topic' | 'note'
+	}
 	'user.profile.tabs': { profile: UserProfileDto }
 	'shell.actions': { meta: MetaDto | null }
 	/** Once per page: an extension that turns links in posts into cards (it needs no props). */
@@ -299,13 +303,47 @@ export function useComposerEditorExtensions(): Readonly<{
 }
 
 const SLOT_ORDER: Partial<Record<MountedSlot, readonly string[]>> = {
-	'post.footer': ['forum-attachments', 'forum-polls', 'forum-solved'],
+	'post.footer': [
+		'forum-attachments',
+		'forum-polls',
+		'forum-schedule',
+		'forum-wiki',
+		'forum-solved',
+		'forum-forks',
+		'forum-annotations',
+		'forum-anonymous',
+	],
 	'category.header': ['forum-weather', 'forum-follows'],
 	'home.sidebar': ['forum-weather', 'forum-tags'],
 }
 
 const SLOT_LAST: Partial<Record<MountedSlot, readonly string[]>> = {
 	'post.footer': ['forum-reactions'],
+}
+
+const USER_HEADER_BADGE_EXTS = new Set([
+	'forum-trust',
+	'forum-bounty',
+	'forum-agents',
+	'forum-activitypub',
+])
+
+export type ProfileSection = 'status' | 'about' | 'settings'
+
+const PROFILE_SECTIONS: Readonly<Record<ProfileSection, readonly string[]>> = {
+	status: ['forum-moderation'],
+	about: ['forum-trust', 'forum-bounty', 'forum-activitypub'],
+	settings: [
+		'forum-attachments',
+		'forum-follows',
+		'forum-mail',
+		'forum-digest',
+		'forum-push',
+		'forum-messages',
+		'forum-schedule',
+		'forum-accounts',
+		'forum-agents',
+	],
 }
 
 function slotRank(id: string, head?: readonly string[], tail?: readonly string[]): number {
@@ -334,8 +372,22 @@ function useFilled<S extends MountedSlot>(
 }
 
 /** Renders what running extensions put under a post; nothing when there is none. */
-export function PostFooterSlots({ post }: { post: PostDto }) {
-	return useFilled('post.footer').map(([extId, Component]) => <Component key={extId} post={post} />)
+export function PostFooterSlots({
+	post,
+	only,
+	exclude,
+}: {
+	post: PostDto
+	only?: readonly string[]
+	exclude?: readonly string[]
+}) {
+	return useFilled('post.footer')
+		.filter(([extId]) => {
+			if (only !== undefined && !only.includes(extId)) return false
+			if (exclude !== undefined && exclude.includes(extId)) return false
+			return true
+		})
+		.map(([extId, Component]) => <Component key={extId} post={post} />)
 }
 
 /**
@@ -402,9 +454,29 @@ export function ThreadBadgeSlots({
 
 /** What running extensions put beside a member's name. */
 export function UserHeaderSlots({ user, compact = false }: { user: UserDto; compact?: boolean }) {
-	return useFilled('user.header').map(([extId, Component]) => (
-		<Component key={extId} user={user} compact={compact} />
-	))
+	const entries = useFilled('user.header')
+	const badges = entries.filter(([extId]) => USER_HEADER_BADGE_EXTS.has(extId))
+	const others = entries.filter(([extId]) => !USER_HEADER_BADGE_EXTS.has(extId))
+	return (
+		<>
+			{badges.length > 0 && (
+				<div
+					className={
+						compact
+							? 'flex flex-wrap items-center gap-1.5 empty:hidden'
+							: 'mt-2 flex flex-wrap items-center gap-1.5 empty:hidden'
+					}
+				>
+					{badges.map(([extId, Component]) => (
+						<Component key={extId} user={user} compact={compact} />
+					))}
+				</div>
+			)}
+			{others.map(([extId, Component]) => (
+				<Component key={extId} user={user} compact={compact} />
+			))}
+		</>
+	)
 }
 
 /** What running extensions put under a category's title. */
@@ -424,20 +496,39 @@ export function CategoryHeaderSlots({
 export function ComposerToolbarSlots({
 	insert,
 	opening,
+	openingKind,
 }: {
 	insert: InsertAttachment
 	opening: boolean
+	openingKind?: 'topic' | 'note'
 }) {
 	return useFilled('composer.toolbar').map(([extId, Component]) => (
-		<Component key={extId} insert={insert} opening={opening} />
+		<Component key={extId} insert={insert} opening={opening} openingKind={openingKind} />
 	))
 }
 
-/** Sections running extensions add to a user's profile page. */
-export function ProfileSlots({ profile }: { profile: UserProfileDto }) {
-	return useFilled('user.profile.tabs').map(([extId, Component]) => (
-		<Component key={extId} profile={profile} />
-	))
+/** Whether any running extension provides sections in the given profile group. */
+export function useHasProfileSection(section: ProfileSection): boolean {
+	const ids = PROFILE_SECTIONS[section]
+	return useFilled('user.profile.tabs').some(([extId]) => ids.includes(extId))
+}
+
+/** Sections running extensions add to a user's profile page, optionally scoped to one section group. */
+export function ProfileSlots({
+	profile,
+	section,
+}: {
+	profile: UserProfileDto
+	section?: ProfileSection
+}) {
+	const ids = section === undefined ? undefined : PROFILE_SECTIONS[section]
+	const entries = useFilled('user.profile.tabs').filter(
+		([extId]) => ids === undefined || ids.includes(extId),
+	)
+	if (ids !== undefined) {
+		entries.sort(([a], [b]) => ids.indexOf(a) - ids.indexOf(b))
+	}
+	return entries.map(([extId, Component]) => <Component key={extId} profile={profile} />)
 }
 
 /** Whether at least one running extension has a mounted component for `slot`. */
@@ -448,7 +539,7 @@ export function useHasFilledSlot(slot: MountedSlot): boolean {
 /** Sections running extensions add to a thread's sidebar. */
 export function ThreadSidebarSlots({ thread }: { thread: ThreadDto }) {
 	return useFilled('thread.sidebar').map(([extId, Component]) => (
-		<Component key={extId} thread={thread} />
+		<Component key={`${extId}:${thread.id}`} thread={thread} />
 	))
 }
 
@@ -462,7 +553,7 @@ export function ShellSlots({ meta }: { meta: MetaDto | null }) {
 /** Things running extensions do while a thread is on screen (they usually draw nothing). */
 export function ThreadViewSlots({ thread, atEnd }: { thread: ThreadDto; atEnd: boolean }) {
 	return useFilled('thread.view').map(([extId, Component]) => (
-		<Component key={extId} thread={thread} atEnd={atEnd} />
+		<Component key={`${extId}:${thread.id}`} thread={thread} atEnd={atEnd} />
 	))
 }
 
@@ -491,6 +582,6 @@ export function CategoryBadgeSlots({ categoryId }: { categoryId: string }) {
 /** What running extensions put in a thread's header bar (presence, live mode). */
 export function ThreadHeaderSlots({ thread }: { thread: ThreadDto }) {
 	return useFilled('thread.header').map(([extId, Component]) => (
-		<Component key={extId} thread={thread} />
+		<Component key={`${extId}:${thread.id}`} thread={thread} />
 	))
 }

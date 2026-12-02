@@ -1,11 +1,15 @@
 import type { ThreadDto } from '@pluxum/domain'
+import { AlertDialog } from '@heroui/react'
+import { t as tm } from '@lingui/core/macro'
 import { Radio, Sparkles, StopCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useFetcher, useRevalidator, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button, type ButtonTone } from '../../components/ui/button'
+import { Button } from '../../components/ui/button'
 import { FormError, Tag } from '../../components/ui/display'
+import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { ExtActionResult } from '../../routes/ext-action'
@@ -86,7 +90,7 @@ export function LiveBadge({ thread, tagClassName }: SlotProps['thread.badges']) 
 
 /** `thread.header`: live status bar with real-time reply long-poll, danmaku toggle & end-recap button. */
 export function LiveHeader({ thread }: SlotProps['thread.header']) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const live = liveOf(thread)
 	const context = useThreadContext()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
@@ -94,6 +98,8 @@ export function LiveHeader({ thread }: SlotProps['thread.header']) {
 	const [autoStream, setAutoStream] = useState(true)
 	const [danmakuOn, setDanmakuOn] = useState(true)
 	const [incoming, setIncoming] = useState<StreamEntry[]>([])
+	const [refreshing, setRefreshing] = useState(false)
+	const [confirmingEnd, setConfirmingEnd] = useState(false)
 	const [ending, setEnding] = useState(false)
 	const [error, setError] = useState<string | undefined>(undefined)
 
@@ -128,7 +134,11 @@ export function LiveHeader({ thread }: SlotProps['thread.header']) {
 					const posts = parseStreamPosts(json)
 					if (posts.length > 0) {
 						floor = Math.max(floor, posts[posts.length - 1]?.number ?? floor)
-						setIncoming((prev) => [...prev.slice(-12), ...posts])
+						setIncoming((prev) => {
+							const seen = new Set(prev.map((item) => item.id))
+							const added = posts.filter((item) => !seen.has(item.id))
+							return added.length === 0 ? prev : [...prev, ...added].slice(-16)
+						})
 					}
 					if (record(json) && json.status !== 'live') {
 						void revalidator.revalidate()
@@ -163,6 +173,17 @@ export function LiveHeader({ thread }: SlotProps['thread.header']) {
 
 	if (live === null) return null
 
+	const refreshFloors = async () => {
+		if (refreshing) return
+		setRefreshing(true)
+		try {
+			await revalidator.revalidate()
+			setIncoming([])
+		} finally {
+			setRefreshing(false)
+		}
+	}
+
 	const finishLive = async () => {
 		if (ending) return
 		setEnding(true)
@@ -176,11 +197,10 @@ export function LiveHeader({ thread }: SlotProps['thread.header']) {
 			})
 			if (!res.ok) {
 				const json: unknown = await res.json().catch(() => null)
-				setError(
-					record(json) && typeof json.message === 'string' ? json.message : `HTTP ${res.status}`,
-				)
+				setError(apiErrorTextOfBody(i18n, json) ?? tm(i18n)`操作失败，请重试`)
 			} else {
 				setIncoming([])
+				setConfirmingEnd(false)
 				void revalidator.revalidate()
 			}
 		} catch {
@@ -191,78 +211,120 @@ export function LiveHeader({ thread }: SlotProps['thread.header']) {
 	}
 
 	return (
-		<div className="border-line bg-control/40 mt-3 flex flex-col gap-2 rounded-[2px] border p-3">
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-2 text-ui">
-					<Radio
-						aria-hidden
-						size={15}
-						className={isLive ? 'text-danger animate-pulse' : 'text-ink-weak'}
-					/>
-					<span className="text-ink-strong font-bold">
-						{isLive ? <Trans>正在现场讨论中</Trans> : <Trans>现场已结束并生成回顾纪要</Trans>}
-					</span>
-				</div>
-				{isLive && (
-					<div className="flex flex-wrap items-center gap-2">
-						<Button
-							size="sm"
-							tone={autoStream ? 'secondary' : 'ghost'}
-							onPress={() => setAutoStream((v) => !v)}
-						>
-							{autoStream ? <Trans>实时推送：开</Trans> : <Trans>实时推送：关</Trans>}
-						</Button>
-						<Button
-							size="sm"
-							tone={danmakuOn ? 'secondary' : 'ghost'}
-							onPress={() => setDanmakuOn((v) => !v)}
-						>
-							{danmakuOn ? <Trans>弹幕条：开</Trans> : <Trans>弹幕条：关</Trans>}
-						</Button>
-						{canEnd && (
-							<Button size="sm" tone="danger" isPending={ending} onPress={finishLive}>
-								<StopCircle aria-hidden size={14} />
-								<Trans>结束现场并生成纪要</Trans>
+		<>
+			<div className="border-line bg-panel max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0 flex flex-col gap-2 rounded-[2px] border px-4 py-3 lg:px-5">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div className="flex items-center gap-2 text-ui">
+						<Radio
+							aria-hidden
+							size={15}
+							className={
+								isLive ? 'text-danger animate-pulse motion-reduce:animate-none' : 'text-ink-weak'
+							}
+						/>
+						<span className="text-ink-strong font-bold">
+							{isLive ? <Trans>正在现场讨论中</Trans> : <Trans>现场已结束并生成回顾纪要</Trans>}
+						</span>
+					</div>
+					{isLive && (
+						<div className="flex flex-wrap items-center gap-2">
+							<Button
+								size="sm"
+								tone={autoStream ? 'secondary' : 'ghost'}
+								aria-pressed={autoStream}
+								onPress={() => setAutoStream((v) => !v)}
+							>
+								{autoStream ? <Trans>实时推送：开</Trans> : <Trans>实时推送：关</Trans>}
 							</Button>
-						)}
+							<Button
+								size="sm"
+								tone={danmakuOn ? 'secondary' : 'ghost'}
+								aria-pressed={danmakuOn}
+								onPress={() => setDanmakuOn((v) => !v)}
+							>
+								{danmakuOn ? <Trans>弹幕条：开</Trans> : <Trans>弹幕条：关</Trans>}
+							</Button>
+							{canEnd && (
+								<Button
+									size="sm"
+									tone="danger"
+									isPending={ending}
+									onPress={() => setConfirmingEnd(true)}
+								>
+									<StopCircle aria-hidden />
+									<Trans>结束现场并生成纪要</Trans>
+								</Button>
+							)}
+						</div>
+					)}
+				</div>
+
+				<FormError message={error} />
+
+				{isLive && danmakuOn && incoming.length > 0 && (
+					<div className="bg-page/80 border-line-soft flex flex-wrap gap-2 rounded-[2px] border px-2.5 py-1.5 text-meta">
+						{incoming.slice(-4).map((item) => (
+							<span
+								key={item.id}
+								className="bg-control text-ink animate-notice-in max-w-full rounded-[2px] px-2 py-0.5 break-words"
+							>
+								<strong className="text-ink-strong">{item.authorDisplayName}</strong>：
+								{item.bodyExcerpt}
+							</span>
+						))}
+					</div>
+				)}
+
+				{incoming.length > 0 && (
+					<div className="flex items-center justify-between gap-2 text-meta">
+						<span className="text-accent font-bold">
+							<Sparkles aria-hidden size={12} className="mr-1 inline" />
+							{t`收到 ${incoming.length} 条新现场发言`}
+						</span>
+						<Button
+							size="sm"
+							tone="secondary"
+							isPending={refreshing}
+							onPress={() => void refreshFloors()}
+						>
+							<Trans>刷新楼层</Trans>
+						</Button>
 					</div>
 				)}
 			</div>
 
-			<FormError message={error} />
-
-			{isLive && danmakuOn && incoming.length > 0 && (
-				<div className="bg-page/80 border-line-soft flex flex-wrap gap-2 rounded-[2px] border px-2.5 py-1.5 text-meta">
-					{incoming.slice(-4).map((item) => (
-						<span
-							key={item.id}
-							className="bg-accent-soft text-ink-strong rounded-[2px] px-2 py-0.5"
-						>
-							<strong>{item.authorDisplayName}</strong>: {item.bodyExcerpt}
-						</span>
-					))}
-				</div>
-			)}
-
-			{incoming.length > 0 && (
-				<div className="flex items-center justify-between gap-2 text-meta">
-					<span className="text-accent font-medium">
-						<Sparkles aria-hidden size={12} className="mr-1 inline" />
-						{t`收到 ${incoming.length} 条新现场发言`}
-					</span>
-					<Button
-						size="sm"
-						tone="primary"
-						onPress={() => {
-							setIncoming([])
-							void revalidator.revalidate()
-						}}
-					>
-						<Trans>刷新楼层</Trans>
-					</Button>
-				</div>
-			)}
-		</div>
+			<AlertDialog
+				isOpen={confirmingEnd && canEnd}
+				onOpenChange={(next) => {
+					if (!ending) setConfirmingEnd(next)
+				}}
+			>
+				<AlertDialog.Backdrop isDismissable={!ending} isKeyboardDismissDisabled={ending}>
+					<AlertDialog.Container size="sm">
+						<AlertDialog.Dialog>
+							<KeyboardScope>
+								<AlertDialog.Header>
+									<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
+										<Trans>结束现场并生成纪要？</Trans>
+									</AlertDialog.Heading>
+								</AlertDialog.Header>
+								<AlertDialog.Body className="text-ink">
+									<Trans>结束后将停止实时流并自动在主题下发表一份现场回顾纪要回复。</Trans>
+								</AlertDialog.Body>
+								<AlertDialog.Footer className="flex justify-end gap-2">
+									<Button tone="ghost" isDisabled={ending} onPress={() => setConfirmingEnd(false)}>
+										<Trans>取消</Trans>
+									</Button>
+									<Button tone="danger" isPending={ending} onPress={() => void finishLive()}>
+										<Trans>确认结束</Trans>
+									</Button>
+								</AlertDialog.Footer>
+							</KeyboardScope>
+						</AlertDialog.Dialog>
+					</AlertDialog.Container>
+				</AlertDialog.Backdrop>
+			</AlertDialog>
+		</>
 	)
 }
 
@@ -307,17 +369,21 @@ export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 }
 
 /** `composer.toolbar`: allows marking a new thread as a live thread at creation time. */
-export function LiveToolbarToggle({ opening }: SlotProps['composer.toolbar']) {
+export function LiveToolbarToggle({ opening, openingKind }: SlotProps['composer.toolbar']) {
 	const [enabled, setEnabled] = useState(false)
-	if (!opening) return null
-	const tone: ButtonTone = enabled ? 'primary' : 'ghost'
+	if (!opening || openingKind === 'note') return null
 	return (
 		<>
 			<input type="hidden" name="live" value={enabled ? '1' : ''} />
-			<Button size="sm" tone={tone} onPress={() => setEnabled((v) => !v)}>
-				<Radio aria-hidden size={14} />
+			<button
+				type="button"
+				aria-pressed={enabled}
+				onClick={() => setEnabled((v) => !v)}
+				className={`button button--ghost button--sm ${enabled ? 'composer-tool--active' : 'text-ink-weak'}`}
+			>
+				<Radio aria-hidden />
 				{enabled ? <Trans>已设现场帖</Trans> : <Trans>现场帖</Trans>}
-			</Button>
+			</button>
 		</>
 	)
 }

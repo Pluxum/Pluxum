@@ -96,22 +96,21 @@ export function ShortcutSheet() {
 		() => false,
 	)
 	useHotkey(appHotkeys['help.open'], () => setSheetOpen(true))
-	if (!open) return null
-	return <SheetDialog onClose={() => setSheetOpen(false)} />
+	return <SheetDialog isOpen={open} onClose={() => setSheetOpen(false)} />
 }
 
-function SheetDialog({ onClose }: { onClose: () => void }) {
+function SheetDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
 	const { i18n } = useLingui()
 	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
 	const effective = useAppHotkeys()
 	const ids = availableHotkeys(meta)
 	return (
-		<Modal isOpen onOpenChange={(next) => !next && onClose()}>
+		<Modal isOpen={isOpen} onOpenChange={(next) => !next && onClose()}>
 			<Modal.Backdrop isKeyboardDismissDisabled={false}>
 				<Modal.Container size="md">
 					<Modal.Dialog>
 						<KeyboardScope>
-							<CloseWithSameKey onClose={onClose} />
+							{isOpen && <CloseWithSameKey onClose={onClose} />}
 							<Modal.Header>
 								<Modal.Heading className="text-ink-strong text-heading font-bold">
 									<Trans>快捷键</Trans>

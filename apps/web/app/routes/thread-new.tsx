@@ -147,6 +147,7 @@ export default function ThreadNew({ loaderData, actionData }: Route.ComponentPro
 						rows={12}
 						draftKey="topic"
 						opening
+						openingKind="topic"
 					/>
 					<div className="flex justify-end gap-2">
 						<ButtonLink to={`/c/${category.slug}`} tone="ghost">

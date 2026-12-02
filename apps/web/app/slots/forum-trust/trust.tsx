@@ -1,3 +1,5 @@
+import type { I18n } from '@lingui/core'
+import { t as tm } from '@lingui/core/macro'
 import { ShieldCheck } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -7,6 +9,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '../../components/ui/button'
 import { FormError, Panel, SectionLabel, Tag } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
+import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { getForumJson } from '../../lib/query'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
@@ -99,14 +102,45 @@ function parseTrustStatus(raw: unknown): TrustStatusData | null {
 	}
 }
 
+function trustLevelLabel(i18n: I18n, level: number): string {
+	switch (level) {
+		case 0:
+			return tm(i18n)`TL0 新手`
+		case 1:
+			return tm(i18n)`TL1 基本成员`
+		case 2:
+			return tm(i18n)`TL2 活跃成员`
+		case 3:
+			return tm(i18n)`TL3 核心成员`
+		default:
+			return `TL${level}`
+	}
+}
+
+function formatReadDuration(i18n: I18n, totalSeconds: number): string {
+	const safe = Math.max(0, Math.round(totalSeconds))
+	if (safe < 60) {
+		const secs = safe
+		return tm(i18n)`${secs} 秒`
+	}
+	if (safe < 3600) {
+		const mins = Math.floor(safe / 60)
+		return tm(i18n)`${mins} 分钟`
+	}
+	const hours = Math.floor(safe / 3600)
+	const mins = Math.floor((safe % 3600) / 60)
+	return mins > 0 ? tm(i18n)`${hours} 小时 ${mins} 分钟` : tm(i18n)`${hours} 小时`
+}
+
 /** `user.header`: shows member's TL0–TL3 trust badge beside their name. */
 export function TrustBadge({ user, compact }: SlotProps['user.header']) {
+	const { i18n } = useLingui()
 	const ext = userTrustOf(user.ext ?? {})
 	if (ext === null) return null
 	const tone = ext.level >= 2 ? 'success' : ext.level === 1 ? 'accent' : 'neutral'
 	return (
 		<Tag tone={tone} icon={ShieldCheck}>
-			{compact ? `TL${ext.level}` : ext.label}
+			{compact ? `TL${ext.level}` : trustLevelLabel(i18n, ext.level)}
 		</Tag>
 	)
 }
@@ -135,7 +169,7 @@ export function TrustHeartbeat({ thread }: SlotProps['thread.view']) {
 
 /** `user.profile.tabs`: shows trust progression metrics and admin override control. */
 export function TrustTab({ profile }: SlotProps['user.profile.tabs']) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
 	const isAdmin =
 		viewer?.permissions.includes('trust.manage') === true ||
@@ -156,6 +190,21 @@ export function TrustTab({ profile }: SlotProps['user.profile.tabs']) {
 				),
 			),
 	})
+
+	if (statusQuery.isLoading) {
+		return (
+			<section aria-labelledby="trust-heading">
+				<SectionLabel>
+					<span id="trust-heading">
+						<Trans>信任等级</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="text-ink-weak px-4 py-3 text-meta">
+					<Trans>加载中…</Trans>
+				</Panel>
+			</section>
+		)
+	}
 
 	const status = statusQuery.data
 	if (!status) return null
@@ -181,9 +230,7 @@ export function TrustTab({ profile }: SlotProps['user.profile.tabs']) {
 			})
 			const json: unknown = await res.json().catch(() => null)
 			if (!res.ok) {
-				setError(
-					record(json) && typeof json.message === 'string' ? json.message : `HTTP ${res.status}`,
-				)
+				setError(apiErrorTextOfBody(i18n, json) ?? tm(i18n)`操作失败，请重试`)
 			} else {
 				const parsed = parseTrustStatus(json)
 				if (parsed) queryClient.setQueryData([EXT_ID, 'status', profile.user.id], parsed)
@@ -199,18 +246,20 @@ export function TrustTab({ profile }: SlotProps['user.profile.tabs']) {
 
 	const next = status.nextRequirements
 	return (
-		<section className="mt-4">
+		<section aria-labelledby="trust-heading">
 			<SectionLabel>
-				<Trans>信任等级</Trans>
+				<span id="trust-heading">
+					<Trans>信任等级</Trans>
+				</span>
 			</SectionLabel>
-			<Panel className="mt-2 flex flex-col gap-3 p-4">
+			<Panel className="flex flex-col gap-3 px-4 py-3">
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						<Tag
 							tone={status.level >= 2 ? 'success' : status.level === 1 ? 'accent' : 'neutral'}
 							icon={ShieldCheck}
 						>
-							{status.label}
+							{trustLevelLabel(i18n, status.level)}
 						</Tag>
 						{status.pinnedLevel !== null && (
 							<span className="text-ink-weak text-meta">
@@ -244,11 +293,11 @@ export function TrustTab({ profile }: SlotProps['user.profile.tabs']) {
 					</div>
 					<div className="bg-control/50 rounded-[2px] p-2">
 						<div className="text-ink-weak">
-							<Trans>阅读时长(秒)</Trans>
+							<Trans>阅读时长</Trans>
 						</div>
 						<div className="text-ink-strong font-bold tabular-nums">
-							{status.readSeconds}
-							{next ? ` / ${next.readSeconds}` : ''}
+							{formatReadDuration(i18n, status.readSeconds)}
+							{next ? ` / ${formatReadDuration(i18n, next.readSeconds)}` : ''}
 						</div>
 					</div>
 					<div className="bg-control/50 rounded-[2px] p-2">
@@ -260,7 +309,7 @@ export function TrustTab({ profile }: SlotProps['user.profile.tabs']) {
 							{next && next.posts > 0 ? ` / ${next.posts}` : ''}
 						</div>
 					</div>
-					<div className="bg-control/50 rounded-[2px] p-2">
+					<div className="bg-control/50 rounded-[2px] p-2 max-sm:col-span-2">
 						<div className="text-ink-weak">
 							<Trans>获得反馈</Trans>
 						</div>
@@ -272,25 +321,28 @@ export function TrustTab({ profile }: SlotProps['user.profile.tabs']) {
 				</div>
 
 				{isAdmin && (
-					<div className="border-line-soft flex flex-wrap items-center gap-2 border-t pt-3">
+					<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
 						<FormError message={error} />
-						<span className="text-ink-weak text-meta">
-							<Trans>管理员设定：</Trans>
-						</span>
-						<NativeSelect
-							value={selectedOverride}
-							onChange={(e) => setOverrideValue(e.target.value)}
-							className="w-40"
-						>
-							<option value="auto">{t`自动计算`}</option>
-							<option value="0">TL0</option>
-							<option value="1">TL1</option>
-							<option value="2">TL2</option>
-							<option value="3">TL3</option>
-						</NativeSelect>
-						<Button size="sm" tone="secondary" isPending={busy} onPress={applyOverride}>
-							<Trans>应用等级</Trans>
-						</Button>
+						<div className="flex flex-wrap items-center gap-2">
+							<span className="text-ink-weak text-meta">
+								<Trans>管理员设定：</Trans>
+							</span>
+							<NativeSelect
+								aria-label={t`信任等级设定`}
+								value={selectedOverride}
+								onChange={(e) => setOverrideValue(e.target.value)}
+								className="w-40"
+							>
+								<option value="auto">{t`自动计算`}</option>
+								<option value="0">TL0</option>
+								<option value="1">TL1</option>
+								<option value="2">TL2</option>
+								<option value="3">TL3</option>
+							</NativeSelect>
+							<Button size="md" tone="secondary" isPending={busy} onPress={applyOverride}>
+								<Trans>应用等级</Trans>
+							</Button>
+						</div>
 					</div>
 				)}
 			</Panel>

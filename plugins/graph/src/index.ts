@@ -76,6 +76,19 @@ export class ForumGraphPlugin extends BasePlugin {
 			}),
 		)
 		this.ctx.effects.defer(
+			this.core.registerPaletteCommands({
+				id: GRAPH_EXT_ID,
+				commands: [
+					{
+						id: 'graph',
+						label: '帖子关系图谱',
+						keywords: ['图谱', '关系', 'graph', 'network'],
+						href: '/graph',
+					},
+				],
+			}),
+		)
+		this.ctx.effects.defer(
 			this.api.registerExtAction({
 				extId: GRAPH_EXT_ID,
 				action: 'neighborhood',

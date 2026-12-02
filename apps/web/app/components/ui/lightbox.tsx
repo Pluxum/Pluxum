@@ -46,51 +46,60 @@ export function imagesForClick(
 /** Images a post shows that the viewer opens: in rendered bodies (not the editor) and attachment strips. */
 const VIEWABLE = '.post-body:not(.composer-editor) img, [data-lightbox] img'
 
+type ViewerState = Readonly<{
+	open: boolean
+	images: readonly LightboxImage[]
+	index: number
+}>
+
 export function LightboxProvider({ children }: { children: React.ReactNode }) {
-	const [state, setState] = useState<{ images: readonly LightboxImage[]; index: number } | null>(
-		null,
-	)
+	const [state, setState] = useState<ViewerState | null>(null)
 	const open = useCallback<Open>((images, index) => {
-		if (images.length > 0) setState({ images, index })
+		if (images.length > 0) setState({ open: true, images, index })
+	}, [])
+	const close = useCallback(() => {
+		setState((cur) => (cur === null || !cur.open ? cur : { ...cur, open: false }))
+	}, [])
+	const step = useCallback((by: number) => {
+		setState((cur) => {
+			if (cur === null || !cur.open || cur.images.length <= 1) return cur
+			const count = cur.images.length
+			return { ...cur, index: (cur.index + by + count) % count }
+		})
 	}, [])
 	const value = useMemo(() => open, [open])
 	return (
 		<LightboxContext.Provider value={value}>
 			{children}
-			<Viewer state={state} onChange={setState} />
+			<Viewer state={state} onClose={close} onStep={step} />
 		</LightboxContext.Provider>
 	)
 }
 
 function Viewer({
 	state,
-	onChange,
+	onClose,
+	onStep,
 }: {
-	state: { images: readonly LightboxImage[]; index: number } | null
-	onChange: (next: { images: readonly LightboxImage[]; index: number } | null) => void
+	state: ViewerState | null
+	onClose: () => void
+	onStep: (by: number) => void
 }) {
 	const { t } = useLingui()
+	const isOpen = state?.open === true
 	const count = state?.images.length ?? 0
 	const current = state?.images[state.index]
-	const step = useCallback(
-		(by: number) => {
-			if (state !== null && count > 1) {
-				onChange({ ...state, index: (state.index + by + count) % count })
-			}
-		},
-		[state, count, onChange],
-	)
 	// A horizontal swipe pages too (phones have no side buttons over the picture). The click that
 	// ends a swipe must not count as a click beside the picture, which closes the viewer.
 	const swipe = useRef<{ x: number; y: number } | null>(null)
 	const swiped = useRef(false)
 	return (
-		<Modal isOpen={state !== null} onOpenChange={(open) => !open && onChange(null)}>
+		<Modal isOpen={isOpen} onOpenChange={(open) => !open && onClose()}>
 			<Modal.Backdrop variant="blur" className="lightbox-backdrop">
 				<Modal.Container size="full" className="lightbox">
 					<Modal.Dialog aria-label={current?.alt || t`图片`} className="lightbox-dialog">
 						<KeyboardScope>
-							<PageKeys step={step} />
+							{isOpen && <PageKeys step={onStep} />}
 							<div className="flex items-center gap-2 px-3 py-2">
 								<p className="min-w-0 flex-1 truncate text-ui text-white/85">
 									{current?.alt}
@@ -114,7 +123,7 @@ function Viewer({
 									label={t`关闭`}
 									size="sm"
 									className="lightbox-control"
-									onPress={() => onChange(null)}
+									onPress={onClose}
 								>
 									<X aria-hidden />
 								</IconButton>
@@ -133,7 +142,7 @@ function Viewer({
 									const dy = event.clientY - start.y
 									if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
 										swiped.current = true
-										step(dx < 0 ? 1 : -1)
+										onStep(dx < 0 ? 1 : -1)
 									}
 								}}
 								// A click beside the picture closes, as on the backdrop.
@@ -142,7 +151,7 @@ function Viewer({
 										swiped.current = false
 										return
 									}
-									if (event.target === event.currentTarget) onChange(null)
+									if (event.target === event.currentTarget) onClose()
 								}}
 							>
 								{current !== undefined && (
@@ -159,14 +168,14 @@ function Viewer({
 										<IconButton
 											label={t`上一张`}
 											className="lightbox-control lightbox-nav left-2 max-sm:hidden"
-											onPress={() => step(-1)}
+											onPress={() => onStep(-1)}
 										>
 											<ChevronLeft aria-hidden />
 										</IconButton>
 										<IconButton
 											label={t`下一张`}
 											className="lightbox-control lightbox-nav right-2 max-sm:hidden"
-											onPress={() => step(1)}
+											onPress={() => onStep(1)}
 										>
 											<ChevronRight aria-hidden />
 										</IconButton>
@@ -179,7 +188,7 @@ function Viewer({
 									<IconButton
 										label={t`上一张`}
 										className="lightbox-control"
-										onPress={() => step(-1)}
+										onPress={() => onStep(-1)}
 									>
 										<ChevronLeft aria-hidden />
 									</IconButton>
@@ -189,7 +198,7 @@ function Viewer({
 									<IconButton
 										label={t`下一张`}
 										className="lightbox-control"
-										onPress={() => step(1)}
+										onPress={() => onStep(1)}
 									>
 										<ChevronRight aria-hidden />
 									</IconButton>

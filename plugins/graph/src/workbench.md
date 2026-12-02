@@ -1,4 +1,4 @@
-# 帖子关系图谱（Relation Graph）
+# 帖子关系图谱
 
 聚合 `@pluxum/quotes`（转发与链接引用）和 `@pluxum/forks`（分叉衍生主题）构成的有向关系网：
 

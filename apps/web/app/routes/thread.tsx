@@ -72,6 +72,16 @@ import { loginHref as signInHref } from '../lib/login'
 // `socialImage`: the root layout leaves og:image to this page's meta (a card of the thread).
 export const handle = { ...defineStage({ layer: 'detail' }), socialImage: true }
 
+function hasLiveStatus(value: unknown): boolean {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		!Array.isArray(value) &&
+		'status' in value &&
+		value.status === 'live'
+	)
+}
+
 /** A post's Markdown as plain words for a meta description: no images, link targets or marks. */
 function plainWords(markdown: string): string {
 	return markdown
@@ -284,6 +294,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 	const setMoving = (open: boolean) => setMovingFrom(open ? thread.categoryId : undefined)
 	const boards = useRouteLoaderData<typeof forumStageLoader>('routes/forum-stage')?.categories ?? []
 	const isNote = thread.kind === 'note'
+	const isLive = hasLiveStatus(thread.ext['forum-live'])
 	const threadContext = useMemo(() => ({ thread, can }), [thread, can])
 	const opening = posts.items.find((post) => post.number === 1)
 	const heading = headingOf(i18n, thread, opening)
@@ -341,11 +352,12 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		await revalidator.revalidate()
 		dismissActivity()
 		if (floor !== null) {
-			requestAnimationFrame(() =>
+			requestAnimationFrame(() => {
+				const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 				document
 					.getElementById(`post-${floor}`)
-					?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
-			)
+					?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
+			})
 		}
 	}
 
@@ -520,40 +532,45 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 				/>
 			)}
 			{threadError !== undefined && !renaming && !moving && <FormError message={threadError} />}
-			<ThreadHeaderSlots thread={thread} />
-			<NewActivityPrompt
-				label={activity === null ? null : t`${newReplies} 条新回复`}
-				onLoad={loadNewReplies}
-			/>
+			<div className="-mt-3 mb-3 flex flex-col gap-2 empty:hidden">
+				<ThreadHeaderSlots thread={thread} />
+			</div>
+			{!isLive && (
+				<NewActivityPrompt
+					label={activity === null ? null : t`${newReplies} 条新回复`}
+					onLoad={loadNewReplies}
+				/>
+			)}
 			{posts.items.length === 0 ? (
 				<EmptyState icon={MessageSquare} title={t`本页无内容`} />
 			) : (
-				<ThreadContext.Provider value={threadContext}>
-					<ol className="border-line mt-5 flex flex-col gap-4 max-lg:-mx-4 max-lg:gap-0 max-lg:border-t">
-						{posts.items.map((post) => (
-							<Fragment key={post.id}>
-								<PostBeforeSlots post={post} thread={thread} />
-								<PostCard
-									post={post}
-									number={post.number}
-									byThreadAuthor={post.author.id === thread.author.id}
-									// The opening post cannot be deleted on its own.
-									opening={post.number === 1}
-									threadTitle={thread.title}
-									// A note's opening post keeps the note limit.
-									bodyMax={
-										isNote && post.number === 1
-											? forum?.limits.noteBodyMax
-											: forum?.limits.postBodyMax
-									}
-									threadAuthorId={thread.author.id}
-									canReply={can.reply}
-								/>
-								<PostAfterSlots post={post} thread={thread} />
-							</Fragment>
-						))}
-					</ol>
-				</ThreadContext.Provider>
+				<ol
+					data-post-list
+					className="border-line mt-5 flex flex-col gap-4 max-lg:-mx-4 max-lg:gap-0 max-lg:border-t"
+				>
+					{posts.items.map((post) => (
+						<Fragment key={post.id}>
+							<PostBeforeSlots post={post} thread={thread} />
+							<PostCard
+								post={post}
+								number={post.number}
+								byThreadAuthor={post.author.id === thread.author.id}
+								// The opening post cannot be deleted on its own.
+								opening={post.number === 1}
+								threadTitle={thread.title}
+								// A note's opening post keeps the note limit.
+								bodyMax={
+									isNote && post.number === 1
+										? forum?.limits.noteBodyMax
+										: forum?.limits.postBodyMax
+								}
+								threadAuthorId={thread.author.id}
+								canReply={can.reply}
+							/>
+							<PostAfterSlots post={post} thread={thread} />
+						</Fragment>
+					))}
+				</ol>
 			)}
 			<Pager page={posts.page} pageSize={posts.pageSize} total={posts.total} />
 			<ReplyArea
@@ -589,28 +606,32 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 
 	if (hasSidebar) {
 		return (
-			// The side column is as wide as what it holds and folds away when its slots draw nothing. It
-			// needs the room of a wide window, or of focus reading, which hides the list.
-			<div className="mx-auto max-w-[1180px]">
-				{paneBar}
-				<div className="grid 2xl:grid-cols-[minmax(0,1fr)_auto] group-data-[focus=true]/detail:xl:grid-cols-[minmax(0,1fr)_auto]">
-					<div className="min-w-0">{mainContent}</div>
-					<aside
-						aria-label={t`主题侧栏`}
-						className="hidden w-[240px] min-w-0 flex-col gap-4 self-start empty:hidden! lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] 2xl:ml-6 2xl:flex group-data-[focus=true]/detail:xl:ml-6 group-data-[focus=true]/detail:xl:flex"
-					>
-						<ThreadSidebarSlots thread={thread} />
-					</aside>
+			<ThreadContext.Provider value={threadContext}>
+				{/* The side column is as wide as what it holds and folds away when its slots draw nothing. It
+				    needs the room of a wide window, or of focus reading, which hides the list. */}
+				<div className="mx-auto max-w-[1180px]">
+					{paneBar}
+					<div className="grid 2xl:grid-cols-[minmax(0,1fr)_auto] group-data-[focus=true]/detail:xl:grid-cols-[minmax(0,1fr)_auto]">
+						<div className="min-w-0">{mainContent}</div>
+						<aside
+							aria-label={t`主题侧栏`}
+							className="hidden w-[240px] min-w-0 flex-col gap-4 self-start empty:hidden! lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] 2xl:ml-6 2xl:flex group-data-[focus=true]/detail:xl:ml-6 group-data-[focus=true]/detail:xl:flex"
+						>
+							<ThreadSidebarSlots thread={thread} />
+						</aside>
+					</div>
 				</div>
-			</div>
+			</ThreadContext.Provider>
 		)
 	}
 
 	return (
-		<div className="mx-auto max-w-[880px] transition-[max-width] duration-300 ease-[var(--stage-ease)] group-data-[focus=true]/detail:max-w-[1040px]">
-			{paneBar}
-			{mainContent}
-		</div>
+		<ThreadContext.Provider value={threadContext}>
+			<div className="mx-auto max-w-[880px] transition-[max-width] duration-300 ease-[var(--stage-ease)] group-data-[focus=true]/detail:max-w-[1040px]">
+				{paneBar}
+				{mainContent}
+			</div>
+		</ThreadContext.Provider>
 	)
 }
 

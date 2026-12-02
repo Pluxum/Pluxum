@@ -9,7 +9,7 @@ const AnnotationsStatus = v.pipe(
 		total: count('批注总数'),
 		annotatedPosts: count('被批注楼层'),
 	}),
-	f.formMeta({ title: '划词评论' }),
+	f.formMeta({ title: '划词批注' }),
 )
 export type AnnotationsStatus = v.InferOutput<typeof AnnotationsStatus>
 
@@ -22,9 +22,9 @@ export const AnnotationsWorkbench = workbench.define(import.meta.url, {
 		placement: {
 			kind: 'route',
 			path: '/forum/annotations',
-			title: '划词评论',
-			icon: 'message-chatbot',
-			navigation: { label: '划词评论', group: { id: 'forum', label: '论坛' } },
+			title: '划词批注',
+			icon: 'typography',
+			navigation: { label: '划词批注', group: { id: 'forum', label: '论坛' } },
 			order: 133,
 		},
 	}),

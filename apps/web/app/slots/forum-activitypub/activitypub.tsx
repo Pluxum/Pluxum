@@ -1,14 +1,15 @@
-import { Globe, Trash2, UserPlus } from 'lucide-react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { useFetcher, useRouteLoaderData } from 'react-router'
+import { t as tm } from '@lingui/core/macro'
+import { Globe, UserMinus, UserPlus } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
 import { FormError, Panel, SectionLabel, Tag } from '../../components/ui/display'
+import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { getForumJson } from '../../lib/query'
 import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '../../routes/ext-action'
 import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-activitypub'
@@ -74,6 +75,7 @@ function parseStatus(raw: unknown): ActivityPubStatus | null {
 export function FediverseHandleBadge({ user, compact }: SlotProps['user.header']) {
 	const query = useQuery({
 		queryKey: [EXT_ID, 'status', user.handle],
+		enabled: !compact,
 		queryFn: async ({ signal }) =>
 			parseStatus(
 				await getForumJson(
@@ -88,8 +90,8 @@ export function FediverseHandleBadge({ user, compact }: SlotProps['user.header']
 	if (!status || !status.enabled || compact) return null
 
 	return (
-		<Tag tone="neutral" icon={Globe}>
-			{status.fediverseHandle}
+		<Tag tone="neutral" icon={Globe} className="max-w-full min-w-0">
+			<span className="truncate">{status.fediverseHandle}</span>
 		</Tag>
 	)
 }
@@ -99,13 +101,12 @@ export function FediverseHandleBadge({ user, compact }: SlotProps['user.header']
  * profile owner) remote follow/unfollow controls.
  */
 export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
 	const isSelf = viewer?.id === profile.user.id
 	const queryClient = useQueryClient()
 	const [acct, setAcct] = useState('')
-	const followFetcher = useFetcher<ExtActionResult>()
-	const unfollowFetcher = useFetcher<ExtActionResult>()
+	const [unfollowingUri, setUnfollowingUri] = useState<string | null>(null)
 
 	const statusQuery = useQuery({
 		queryKey: [EXT_ID, 'status', profile.user.handle],
@@ -118,151 +119,184 @@ export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
 			),
 	})
 
-	useEffect(() => {
-		if (followFetcher.state === 'idle' && followFetcher.data?.ok) {
+	const followMutation = useMutation({
+		mutationFn: async (handleAcct: string) => {
+			const res = await fetch(`/api/forum/ext/${EXT_ID}/follow`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				credentials: 'same-origin',
+				body: JSON.stringify({ acct: handleAcct }),
+			})
+			if (!res.ok) {
+				const body: unknown = await res.json().catch(() => null)
+				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
+			}
+		},
+		onSuccess: () => {
+			setAcct('')
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'status', profile.user.handle] })
-		}
-	}, [followFetcher.state, followFetcher.data, queryClient, profile.user.handle])
+		},
+	})
 
-	useEffect(() => {
-		if (unfollowFetcher.state === 'idle' && unfollowFetcher.data?.ok) {
+	const unfollowMutation = useMutation({
+		mutationFn: async (actorUri: string) => {
+			const res = await fetch(`/api/forum/ext/${EXT_ID}/unfollow`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				credentials: 'same-origin',
+				body: JSON.stringify({ actorUri }),
+			})
+			if (!res.ok) {
+				const body: unknown = await res.json().catch(() => null)
+				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
+			}
+		},
+		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'status', profile.user.handle] })
-		}
-	}, [unfollowFetcher.state, unfollowFetcher.data, queryClient, profile.user.handle])
+		},
+		onSettled: () => setUnfollowingUri(null),
+	})
+
+	if (statusQuery.isLoading) {
+		return (
+			<section aria-labelledby="fediverse-heading">
+				<SectionLabel>
+					<span id="fediverse-heading">
+						<Trans>联邦社交</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="text-ink-weak px-4 py-3 text-meta">
+					<Trans>加载中…</Trans>
+				</Panel>
+			</section>
+		)
+	}
 
 	const status = statusQuery.data
-	if (!status) return null
+	if (!status || !status.enabled) return null
 
 	const followError =
-		followFetcher.data && !followFetcher.data.ok ? followFetcher.data.error : undefined
+		followMutation.error instanceof Error ? followMutation.error.message : undefined
 	const unfollowError =
-		unfollowFetcher.data && !unfollowFetcher.data.ok ? unfollowFetcher.data.error : undefined
+		unfollowMutation.error instanceof Error ? unfollowMutation.error.message : undefined
 
 	return (
-		<section className="mt-4">
+		<section aria-labelledby="fediverse-heading">
 			<SectionLabel>
-				<Trans>联邦社交 (ActivityPub)</Trans>
+				<span id="fediverse-heading">
+					<Trans>联邦社交</Trans>
+				</span>
 			</SectionLabel>
-			<Panel className="mt-2 flex flex-col gap-3 p-4">
-				{!status.enabled ? (
-					<p className="text-ink-weak text-meta">
-						<Trans>站点管理员尚未开启 ActivityPub 联邦互通。</Trans>
-					</p>
-				) : (
-					<>
-						<div className="flex flex-wrap items-center justify-between gap-2">
-							<div className="flex flex-col gap-0.5">
-								<span className="text-ink-strong text-ui font-medium">
-									{status.fediverseHandle}
-								</span>
-								<code className="text-ink-weak text-meta break-all">{status.actorUri}</code>
-							</div>
-							<div className="text-ink-weak flex items-center gap-4 text-meta tabular-nums">
-								<span>
-									<Trans>联邦关注者 {status.followersCount}</Trans>
-								</span>
-								<span>
-									<Trans>跨站关注 {status.followingCount}</Trans>
-								</span>
-							</div>
+			<Panel className="flex flex-col gap-3 px-4 py-3">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div className="flex flex-col gap-0.5">
+						<span className="text-ink-strong text-ui font-bold">{status.fediverseHandle}</span>
+						<code className="text-ink-weak text-meta break-all">{status.actorUri}</code>
+					</div>
+					<div className="text-ink-weak flex items-center gap-4 text-meta tabular-nums">
+						<span>
+							<Trans>联邦关注者 {status.followersCount}</Trans>
+						</span>
+						<span>
+							<Trans>跨站关注 {status.followingCount}</Trans>
+						</span>
+					</div>
+				</div>
+
+				{isSelf && (
+					<form
+						onSubmit={(event) => {
+							event.preventDefault()
+							const trimmed = acct.trim()
+							if (!trimmed || followMutation.isPending) return
+							followMutation.mutate(trimmed)
+						}}
+						className="flex flex-wrap items-center gap-2"
+					>
+						<input
+							type="text"
+							aria-label={t`远程联邦账号`}
+							value={acct}
+							onChange={(event) => setAcct(event.target.value)}
+							placeholder={t`@user@mastodon.social`}
+							className="input min-w-0 basis-48 flex-1"
+						/>
+						<Button
+							type="submit"
+							size="md"
+							tone="secondary"
+							isPending={followMutation.isPending}
+							isDisabled={followMutation.isPending || acct.trim() === ''}
+						>
+							<UserPlus aria-hidden />
+							<Trans>跨站关注</Trans>
+						</Button>
+					</form>
+				)}
+
+				<FormError message={followError ?? unfollowError} />
+
+				{status.following.length > 0 && (
+					<div className="border-line-soft border-t pt-2.5">
+						<div className="label mb-1.5">
+							<Trans>已关注的远程账号</Trans>
 						</div>
+						<ul className="divide-y divide-line-soft text-meta">
+							{status.following.map((target) => {
+								const busy = unfollowMutation.isPending && unfollowingUri === target.actorUri
+								return (
+									<li
+										key={target.actorUri}
+										className="flex items-center justify-between gap-2 py-1.5"
+									>
+										<span className="text-ink min-w-0 truncate">{target.actorUri}</span>
+										<div className="flex shrink-0 items-center gap-2">
+											{target.status && (
+												<Tag tone={target.status === 'accepted' ? 'success' : 'neutral'}>
+													{target.status === 'accepted'
+														? t`已接受`
+														: target.status === 'pending'
+															? t`待确认`
+															: target.status}
+												</Tag>
+											)}
+											{isSelf && (
+												<Button
+													size="sm"
+													tone="ghost"
+													className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+													isPending={busy}
+													isDisabled={unfollowMutation.isPending && !busy}
+													onPress={() => {
+														setUnfollowingUri(target.actorUri)
+														unfollowMutation.mutate(target.actorUri)
+													}}
+												>
+													<UserMinus aria-hidden />
+													<Trans>取关</Trans>
+												</Button>
+											)}
+										</div>
+									</li>
+								)
+							})}
+						</ul>
+					</div>
+				)}
 
-						{isSelf && (
-							<form
-								onSubmit={(event) => {
-									event.preventDefault()
-									const trimmed = acct.trim()
-									if (!trimmed) return
-									setAcct('')
-									void followFetcher.submit(JSON.stringify({ acct: trimmed }), {
-										method: 'post',
-										action: `/ext/${EXT_ID}/follow`,
-										encType: 'application/json',
-									})
-								}}
-								className="flex flex-wrap items-center gap-2"
-							>
-								<input
-									type="text"
-									value={acct}
-									onChange={(event) => setAcct(event.target.value)}
-									placeholder={t`@user@mastodon.social`}
-									className="border-line bg-page text-ink-strong h-control min-w-0 flex-1 rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
-								/>
-								<Button
-									type="submit"
-									size="sm"
-									tone="primary"
-									isDisabled={followFetcher.state !== 'idle' || acct.trim() === ''}
-								>
-									<UserPlus aria-hidden size={14} />
-									<Trans>跨站关注</Trans>
-								</Button>
-							</form>
-						)}
-
-						<FormError message={followError ?? unfollowError} />
-
-						{status.following.length > 0 && (
-							<div className="border-line-soft border-t pt-2.5">
-								<div className="label mb-1.5">
-									<Trans>已关注的远程账号</Trans>
-								</div>
-								<ul className="divide-y divide-line-soft text-meta">
-									{status.following.map((target) => (
-										<li
-											key={target.actorUri}
-											className="flex items-center justify-between gap-2 py-1.5"
-										>
-											<span className="text-ink min-w-0 truncate">{target.actorUri}</span>
-											<div className="flex shrink-0 items-center gap-2">
-												{target.status && (
-													<Tag tone={target.status === 'accepted' ? 'success' : 'neutral'}>
-														{target.status}
-													</Tag>
-												)}
-												{isSelf && (
-													<Button
-														size="sm"
-														tone="ghost"
-														isDisabled={unfollowFetcher.state !== 'idle'}
-														onPress={() => {
-															void unfollowFetcher.submit(
-																JSON.stringify({ actorUri: target.actorUri }),
-																{
-																	method: 'post',
-																	action: `/ext/${EXT_ID}/unfollow`,
-																	encType: 'application/json',
-																},
-															)
-														}}
-													>
-														<Trash2 aria-hidden size={13} />
-														<Trans>取关</Trans>
-													</Button>
-												)}
-											</div>
-										</li>
-									))}
-								</ul>
-							</div>
-						)}
-
-						{status.followers.length > 0 && (
-							<div className="border-line-soft border-t pt-2.5">
-								<div className="label mb-1.5">
-									<Trans>联邦关注者</Trans>
-								</div>
-								<ul className="divide-y divide-line-soft text-meta">
-									{status.followers.map((follower) => (
-										<li key={follower.actorUri} className="text-ink truncate py-1">
-											{follower.actorUri}
-										</li>
-									))}
-								</ul>
-							</div>
-						)}
-					</>
+				{status.followers.length > 0 && (
+					<div className="border-line-soft border-t pt-2.5">
+						<div className="label mb-1.5">
+							<Trans>联邦关注者</Trans>
+						</div>
+						<ul className="divide-y divide-line-soft text-meta">
+							{status.followers.map((follower) => (
+								<li key={follower.actorUri} className="text-ink truncate py-1">
+									{follower.actorUri}
+								</li>
+							))}
+						</ul>
+					</div>
 				)}
 			</Panel>
 		</section>

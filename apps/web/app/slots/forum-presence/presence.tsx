@@ -49,7 +49,7 @@ function parsePresence(raw: unknown): PresenceView | null {
 
 /** `thread.header`: live viewer count and active typers bar for the current thread. */
 export function PresenceHeader({ thread }: SlotProps['thread.header']) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const viewerId = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user?.id ?? null
 	const [state, setState] = useState<PresenceView>({ viewers: 0, typers: [], version: 0 })
 
@@ -106,20 +106,30 @@ export function PresenceHeader({ thread }: SlotProps['thread.header']) {
 	const otherTypers = state.typers.filter((typer) => typer.userId !== viewerId)
 	if (state.viewers === 0 && otherTypers.length === 0) return null
 
-	const names = otherTypers.map((typer) => typer.displayName).join('、')
+	const typerNames = otherTypers.map((typer) => typer.displayName)
+	const names =
+		typerNames.length <= 1
+			? (typerNames[0] ?? '')
+			: new Intl.ListFormat(i18n.locale, { style: 'narrow', type: 'conjunction' }).format(
+					typerNames,
+				)
 	const viewerCount = state.viewers
 	return (
-		<div className="text-ink-weak mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
+		<div
+			role="status"
+			aria-live="polite"
+			className="text-ink-weak animate-notice-in flex min-w-0 items-center gap-x-3 text-meta"
+		>
 			{viewerCount > 0 && (
-				<span className="flex items-center gap-1 tabular-nums">
+				<span className="flex shrink-0 items-center gap-1 tabular-nums">
 					<Eye aria-hidden size={13} />
 					{t`${viewerCount} 人正在看`}
 				</span>
 			)}
 			{otherTypers.length > 0 && (
-				<span className="text-accent flex items-center gap-1">
-					<PenLine aria-hidden size={13} />
-					{t`${names} 正在回复…`}
+				<span className="text-accent flex min-w-0 items-center gap-1">
+					<PenLine aria-hidden size={13} className="shrink-0" />
+					<span className="truncate">{t`${names} 正在回复…`}</span>
 				</span>
 			)}
 		</div>

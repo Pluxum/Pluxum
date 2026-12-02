@@ -1,9 +1,8 @@
-import { GitFork, Network, Quote } from 'lucide-react'
+import { GitFork, Quote } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
-import { Panel, SectionLabel } from '../../components/ui/display'
 import { getForumJson } from '../../lib/query'
 import type { SlotProps } from '../slots'
 
@@ -97,55 +96,42 @@ export function GraphSidebar({ thread }: SlotProps['thread.sidebar']) {
 	const data = query.data
 	if (!data) return null
 	const neighbors = data.nodes.filter((n) => n.id !== thread.id)
+	if (neighbors.length === 0) return null
 	const forkIds = new Set(
 		data.edges.flatMap((e) => (e.kind === 'fork' ? [e.sourceId, e.targetId] : [])),
 	)
 
 	return (
-		<section className="flex flex-col gap-2">
-			<SectionLabel
-				actions={
-					<StageLink
-						to={`/graph?center=${encodeURIComponent(thread.id)}`}
-						className="text-accent text-meta hover:underline"
-					>
-						<Trans>查看图谱</Trans>
-					</StageLink>
-				}
-			>
-				<Trans>关联脉络</Trans>
-			</SectionLabel>
-			<Panel className="flex flex-col gap-2 p-3 text-meta">
-				{neighbors.length === 0 ? (
-					<div className="text-ink-weak flex items-center justify-between gap-2">
-						<span>
-							<Trans>暂无关联引用或分叉</Trans>
-						</span>
-						<StageLink to={`/graph`} className="text-ink-strong hover:underline">
-							<Network aria-hidden size={13} className="inline" />
+		<nav aria-label={t`关联脉络`} className="animate-notice-in flex flex-col gap-2">
+			<div className="flex items-center justify-between gap-2">
+				<p className="section-label">
+					<Trans>关联脉络</Trans>
+				</p>
+				<StageLink
+					to={`/graph?center=${encodeURIComponent(thread.id)}`}
+					className="text-accent text-meta hover:underline"
+				>
+					<Trans>查看图谱</Trans>
+				</StageLink>
+			</div>
+			<ul className="-mx-2 flex flex-col gap-1">
+				{neighbors.slice(0, 6).map((node) => (
+					<li key={node.id}>
+						<StageLink
+							to={`/c/${node.categorySlug}/t/${node.ref}`}
+							className="hover:bg-hover flex items-center gap-1.5 rounded-[2px] px-2 py-1.5 text-meta leading-snug transition-colors"
+							title={node.title}
+						>
+							{forkIds.has(node.id) ? (
+								<GitFork aria-hidden size={12} className="text-accent shrink-0" />
+							) : (
+								<Quote aria-hidden size={12} className="text-ink-weak shrink-0" />
+							)}
+							<span className="text-ink-strong min-w-0 truncate">{node.title || t`动态`}</span>
 						</StageLink>
-					</div>
-				) : (
-					<ul className="flex flex-col gap-1.5">
-						{neighbors.slice(0, 6).map((node) => (
-							<li key={node.id} className="flex items-center gap-1.5">
-								{forkIds.has(node.id) ? (
-									<GitFork aria-hidden size={12} className="text-accent shrink-0" />
-								) : (
-									<Quote aria-hidden size={12} className="text-ink-weak shrink-0" />
-								)}
-								<StageLink
-									to={`/c/${node.categorySlug}/t/${node.ref}`}
-									className="text-ink-strong min-w-0 truncate hover:underline"
-									title={node.title}
-								>
-									{node.title || t`动态`}
-								</StageLink>
-							</li>
-						))}
-					</ul>
-				)}
-			</Panel>
-		</section>
+					</li>
+				))}
+			</ul>
+		</nav>
 	)
 }

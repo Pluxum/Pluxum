@@ -21,6 +21,7 @@ msgstr "“{tooLargeName}” is over {maxSize}."
 
 #. placeholder {0}: hovered.replyCount
 #. placeholder {0}: item.replyCount
+#. placeholder {0}: node.replyCount
 #: app/routes/graph.tsx
 #: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-digest/digest.tsx
@@ -115,6 +116,10 @@ msgstr "{categoryName} threads"
 msgid "{count} 个帖子"
 msgstr "{count, plural, one {# post} other {# posts}}"
 
+#: app/slots/forum-schedule/schedule.tsx
+msgid "{count} 人已订阅"
+msgstr "{count, plural, one {# subscriber} other {# subscribers}}"
+
 #: app/components/forum/role-manager.tsx
 msgid "{count} 天"
 msgstr "{count, plural, one {# day} other {# days}}"
@@ -170,8 +175,13 @@ msgid "{hours, plural, other {#小时后}}"
 msgstr "{hours, plural, one {in # hour} other {in # hours}}"
 
 #: app/lib/api-errors.ts
+#: app/slots/forum-trust/trust.tsx
 msgid "{hours} 小时"
 msgstr "{hours, plural, one {# hour} other {# hours}}"
+
+#: app/slots/forum-trust/trust.tsx
+msgid "{hours} 小时 {mins} 分钟"
+msgstr "{hours}h {mins}m"
 
 #: app/lib/notices.ts
 msgid "{kind, select, unknown {未知用户} member {论坛成员} other {未知用户}}"
@@ -180,6 +190,10 @@ msgstr "{kind, select, unknown {Unknown user} member {Forum member} other {Unkno
 #: app/components/shell/theme-picker.tsx
 msgid "{label}（{mode}）"
 msgstr "{label} ({mode})"
+
+#: app/slots/forum-trust/trust.tsx
+msgid "{mins} 分钟"
+msgstr "{mins, plural, one {# min} other {# mins}}"
 
 #: app/lib/format.ts
 msgid "{minutes, plural, other {#分钟前}}"
@@ -266,6 +280,10 @@ msgstr "{seconds, plural, one {in # second} other {in # seconds}}"
 msgid "{seconds} 秒"
 msgstr "{seconds, plural, one {# second} other {# seconds}}"
 
+#: app/slots/forum-trust/trust.tsx
+msgid "{secs} 秒"
+msgstr "{secs, plural, one {# sec} other {# secs}}"
+
 #: app/components/dock/composer-dock.tsx
 msgid "{sendKeys} 回复"
 msgstr "{sendKeys} to reply"
@@ -333,8 +351,12 @@ msgid "{what}过于频繁，请 {wait}后再试"
 msgstr "{what} too fast. Try again in {wait}"
 
 #: app/slots/forum-schedule/schedule.tsx
-msgid "「定时发布」到时间后才会发出主题；「时间胶囊」立即建立主题但严格封存正文直至到期解封。"
-msgstr "Scheduled posts stay hidden until their publish time; Time Capsules publish immediately with sealed content until unlock."
+msgid "「定时发布」到时间后才会自动发出主题，此前仅自己可见。"
+msgstr "Scheduled topics stay hidden until publish time and are published automatically."
+
+#: app/slots/forum-schedule/schedule.tsx
+msgid "「时间胶囊」立即建立主题但严格封存正文，直到到期自动解封。"
+msgstr "Time Capsules publish immediately with sealed content until unlock time."
 
 #: app/slots/forum-activitypub/activitypub.tsx
 msgid "@user@mastodon.social"
@@ -385,10 +407,6 @@ msgid "Bot · {model}"
 msgstr "Bot · {model}"
 
 #: app/slots/forum-agents/agents.tsx
-msgid "Bot · 访问令牌 · Webhook · MCP"
-msgstr "Bots · Access Tokens · Webhooks · MCP"
-
-#: app/slots/forum-agents/agents.tsx
 msgid "Bot 名称"
 msgstr "Bot name"
 
@@ -405,8 +423,28 @@ msgid "PNG、JPEG、WebP 或 GIF"
 msgstr "PNG, JPEG, WebP or GIF"
 
 #: app/slots/forum-trust/trust.tsx
+msgid "TL0 新手"
+msgstr "TL0 New Member"
+
+#: app/slots/forum-trust/trust.tsx
+msgid "TL1 基本成员"
+msgstr "TL1 Basic"
+
+#: app/slots/forum-trust/trust.tsx
 msgid "TL1 解锁外链权限"
 msgstr "TL1 unlocks external links"
+
+#: app/slots/forum-trust/trust.tsx
+msgid "TL2 活跃成员"
+msgstr "TL2 Member"
+
+#: app/slots/forum-trust/trust.tsx
+msgid "TL3 核心成员"
+msgstr "TL3 Regular"
+
+#: app/slots/forum-agents/agents.tsx
+msgid "Webhook 地址"
+msgstr "Webhook URL"
 
 #: app/slots/forum-agents/agents.tsx
 msgid "Webhook 签名密钥（仅显示一次）"
@@ -589,6 +627,10 @@ msgstr "Thread report"
 msgid "主题侧栏"
 msgstr "Thread sidebar"
 
+#: app/slots/forum-bounty/bounty.tsx
+msgid "主题删除退回悬赏"
+msgstr "Bounty refunded (topic deleted)"
+
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/routes/thread.tsx
 msgid "主题已锁定"
@@ -671,7 +713,7 @@ msgstr "Threads only"
 #. placeholder {0}: post.number
 #: app/slots/forum-forks/forks.tsx
 msgid "从 #{0} 楼分叉出新主题"
-msgstr "Forked from #{0}"
+msgstr "Fork new topic from #{0}"
 
 #: app/components/composer/rich-editor.tsx
 msgid "代码块"
@@ -731,6 +773,10 @@ msgstr "Save profile"
 #: app/slots/forum-trust/trust.tsx
 msgid "信任等级"
 msgstr "Trust Level"
+
+#: app/slots/forum-trust/trust.tsx
+msgid "信任等级设定"
+msgstr "Trust level override"
 
 #: app/routes/home.tsx
 msgid "信息流"
@@ -827,6 +873,14 @@ msgstr "Follow category"
 msgid "关注用户或版块后，新帖会出现在这里。"
 msgstr "Follow people or categories to see their posts here."
 
+#: app/components/shell/rail/rail.tsx
+msgid "关系图谱"
+msgstr "Relation Graph"
+
+#: app/routes/graph.tsx
+msgid "关系筛选"
+msgstr "Filter connections"
+
 #: app/slots/forum-graph/graph.tsx
 msgid "关联脉络"
 msgstr "Thread Connections"
@@ -837,7 +891,6 @@ msgstr "Thread Connections"
 #: app/components/ui/lightbox.tsx
 #: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-annotations/annotations.tsx
-#: app/slots/forum-bounty/bounty.tsx
 msgid "关闭"
 msgstr "Close"
 
@@ -926,7 +979,7 @@ msgstr "Fork into new topic"
 
 #: app/slots/forum-forks/forks.tsx
 msgid "分叉主题："
-msgstr "Forked from:"
+msgstr "Forked topics:"
 
 #. placeholder {0}: source.title
 #. placeholder {1}: source.postNumber
@@ -1079,10 +1132,13 @@ msgstr "Joined"
 #: app/components/forum/post-history.tsx
 #: app/components/forum/post.tsx
 #: app/components/palette/command-palette.tsx
+#: app/slots/forum-activitypub/activitypub.tsx
 #: app/slots/forum-annotations/annotations.tsx
+#: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-notifications/bell.tsx
 #: app/slots/forum-polls/polls.tsx
+#: app/slots/forum-trust/trust.tsx
 msgid "加载中…"
 msgstr "Loading…"
 
@@ -1091,6 +1147,10 @@ msgstr "Loading…"
 #: app/slots/forum-polls/polls.tsx
 msgid "加载失败"
 msgstr "Couldn’t load"
+
+#: app/slots/forum-anonymous/anonymous.tsx
+msgid "加载失败，请重试"
+msgstr "Failed to load, please try again"
 
 #: app/components/forum/post-history.tsx
 #: app/components/forum/post.tsx
@@ -1183,6 +1243,10 @@ msgstr "Post"
 msgid "发布主题"
 msgstr "New thread"
 
+#: app/slots/forum-bounty/bounty.tsx
+msgid "发布主题奖励"
+msgstr "New topic reward"
+
 #: app/components/shell/rail/rail.tsx
 #: app/lib/hotkeys.ts
 msgid "发布新主题"
@@ -1191,6 +1255,10 @@ msgstr "New thread"
 #: app/components/palette/command-palette.tsx
 msgid "发布新主题 · {name}"
 msgstr "New thread · {name}"
+
+#: app/slots/forum-schedule/schedule.tsx
+msgid "发布模式"
+msgstr "Publish mode"
 
 #: app/routes/user.tsx
 msgid "发布的内容"
@@ -1220,6 +1288,14 @@ msgstr "Post"
 #: app/routes/thread.tsx
 msgid "发表回复"
 msgstr "Post reply"
+
+#: app/slots/forum-bounty/bounty.tsx
+msgid "发表回复奖励"
+msgstr "Reply reward"
+
+#: app/slots/forum-bounty/bounty.tsx
+msgid "发起悬赏托管"
+msgstr "Bounty escrowed"
 
 #: app/routes/messages.tsx
 msgid "发起聊天"
@@ -1257,8 +1333,11 @@ msgstr "Unfollow"
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 #: app/slots/forum-accounts/account-settings.tsx
+#: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-annotations/annotations.tsx
+#: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-forks/forks.tsx
+#: app/slots/forum-live/live.tsx
 #: app/slots/forum-moderation/report-button.tsx
 #: app/slots/forum-polls/polls.tsx
 #: app/slots/forum-quotes/quotes.tsx
@@ -1402,6 +1481,10 @@ msgstr "Reply"
 msgid "回复第 {number} 楼"
 msgstr "Reply to floor {number}"
 
+#: app/slots/forum-bounty/bounty.tsx
+msgid "回答获选发放悬赏"
+msgstr "Bounty awarded"
+
 #: app/components/ui/lightbox.tsx
 #: app/slots/forum-attachments/attachments.tsx
 #: app/slots/forum-attachments/shared.ts
@@ -1456,6 +1539,10 @@ msgstr "Note (optional)"
 msgid "复制"
 msgstr "Copy"
 
+#: app/slots/forum-agents/agents.tsx
+msgid "复制地址"
+msgstr "Copy URL"
+
 #: app/components/forum/post.tsx
 msgid "复制本楼链接"
 msgstr "Copy link to this floor"
@@ -1505,6 +1592,10 @@ msgid "定时 / 胶囊"
 msgstr "Schedule / Capsule"
 
 #: app/slots/forum-schedule/schedule.tsx
+msgid "定时发布"
+msgstr "Scheduled Publish"
+
+#: app/slots/forum-schedule/schedule.tsx
 msgid "定时发布 / 时间胶囊"
 msgstr "Scheduled Publish / Time Capsule"
 
@@ -1521,8 +1612,8 @@ msgid "实时推送：开"
 msgstr "Live push: On"
 
 #: app/routes/graph.tsx
-msgid "实线：分叉新主题 · 虚线：引用/转发 · 点击节点直接跳转到主题"
-msgstr "Solid line: Forked topic · Dashed line: Quote/Repost · Click a node to open its topic"
+msgid "实线：分叉新主题 · 虚线：引用/转发 · 拖拽平移画布，点击节点跳转"
+msgstr "Solid line: Forked topic · Dashed line: Quote/Repost · Drag to pan, click a node to open"
 
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/user-menu.tsx
@@ -1673,6 +1764,10 @@ msgstr "Banned"
 msgid "已截止"
 msgstr "Closed"
 
+#: app/slots/forum-activitypub/activitypub.tsx
+msgid "已接受"
+msgstr "Accepted"
+
 #: app/lib/api-errors.ts
 msgid "已有角色使用这个权重"
 msgstr "Another role already has this weight"
@@ -1701,10 +1796,6 @@ msgstr "edited"
 #: app/slots/forum-solved/solved.tsx
 msgid "已解决"
 msgstr "Solved"
-
-#: app/slots/forum-digest/digest.tsx
-msgid "已订阅（点击退订）"
-msgstr "Subscribed (click to unsubscribe)"
 
 #: app/slots/forum-anonymous/anonymous.tsx
 msgid "已设匿名树洞"
@@ -1756,6 +1847,10 @@ msgstr "Thread Relationship Graph"
 msgid "帖子关系图谱画布"
 msgstr "Thread relationship graph canvas"
 
+#: app/routes/graph.tsx
+msgid "帖子间产生引用转发或分叉讨论后，关联脉络会在此展示。"
+msgstr "Connections will appear here once topics quote, repost, or fork one another."
+
 #: app/slots/forum-weather/weather.tsx
 msgid "平稳"
 msgstr "Steady"
@@ -1764,9 +1859,9 @@ msgstr "Steady"
 msgid "应用等级"
 msgstr "Apply Level"
 
-#: app/slots/forum-digest/digest.tsx
-msgid "开启周报"
-msgstr "Enable Digest"
+#: app/slots/forum-agents/agents.tsx
+msgid "开发者与 AI 接入"
+msgstr "Developers & AI Integrations"
 
 #: app/slots/forum-live/live.tsx
 msgid "开启现场模式"
@@ -1821,6 +1916,10 @@ msgstr "Pending Scheduled Posts"
 msgid "待处理"
 msgstr "Open"
 
+#: app/slots/forum-activitypub/activitypub.tsx
+msgid "待确认"
+msgstr "Pending"
+
 #: app/routes/login.tsx
 msgid "忘记密码"
 msgstr "Forgot password"
@@ -1867,6 +1966,14 @@ msgstr "Bounty points"
 #: app/lib/api-errors.ts
 msgid "悬赏积分需在 {min} 到 {max} 之间"
 msgstr "Bounty points must be between {min} and {max}"
+
+#: app/slots/forum-bounty/bounty.tsx
+msgid "悬赏积分需在 10 到 500 之间"
+msgstr "Bounty points must be between 10 and 500"
+
+#: app/slots/forum-bounty/bounty.tsx
+msgid "悬赏过期退回"
+msgstr "Bounty refunded (expired)"
 
 #: app/slots/forum-bounty/bounty.tsx
 msgid "悬赏进行中 · {amount} 积分奖励给最佳回答"
@@ -1921,6 +2028,10 @@ msgstr "All replies will be deleted with it."
 #: app/components/palette/command-palette.tsx
 msgid "执行"
 msgstr "run"
+
+#: app/slots/forum-annotations/annotations.tsx
+msgid "批注内容"
+msgstr "Annotation content"
 
 #: app/slots/forum-polls/polls.tsx
 msgid "投票"
@@ -2058,14 +2169,22 @@ msgstr "Action failed"
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-accounts/account-settings.tsx
+#: app/slots/forum-activitypub/activitypub.tsx
 #: app/slots/forum-agents/agents.tsx
+#: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-attachments/avatar.tsx
 #: app/slots/forum-attachments/shared.ts
+#: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-collections/collections.tsx
+#: app/slots/forum-digest/digest.tsx
 #: app/slots/forum-follows/follow.tsx
+#: app/slots/forum-forks/forks.tsx
+#: app/slots/forum-live/live.tsx
 #: app/slots/forum-mail/mail-settings.tsx
 #: app/slots/forum-messages/messages.tsx
 #: app/slots/forum-push/push-settings.tsx
+#: app/slots/forum-schedule/schedule.tsx
+#: app/slots/forum-trust/trust.tsx
 msgid "操作失败，请重试"
 msgstr "Failed. Try again"
 
@@ -2085,6 +2204,10 @@ msgstr "{0, plural, one {# new live reply received} other {# new live replies re
 #: app/slots/forum-mail/mail-settings.tsx
 msgid "收到回复或提及时发送邮件"
 msgstr "Email on replies or mentions"
+
+#: app/slots/forum-bounty/bounty.tsx
+msgid "收到点赞或有用"
+msgstr "Received reaction"
 
 #: app/slots/forum-collections/collections.tsx
 msgid "收藏到…"
@@ -2124,6 +2247,10 @@ msgstr "Hide Identities"
 #: app/slots/forum-polls/polls.tsx
 msgid "改票"
 msgstr "Change vote"
+
+#: app/routes/graph.tsx
+msgid "放大"
+msgstr "Zoom in"
 
 #: app/lib/api-errors.ts
 msgid "文件内容无法解析"
@@ -2213,6 +2340,10 @@ msgstr "No permission to post here"
 msgid "无法从名称生成标识，请手动填写"
 msgstr "A slug could not be made from the name; please enter one"
 
+#: app/slots/forum-wiki/wiki.tsx
+msgid "无法切换 Wiki 协作"
+msgstr "Unable to toggle Wiki mode"
+
 #: app/lib/api-errors.ts
 msgid "无法访问远程联邦账号"
 msgstr "Unable to reach remote Fediverse account"
@@ -2249,10 +2380,6 @@ msgstr "No reports"
 #: app/routes/home.tsx
 msgid "暂无关注内容"
 msgstr "Nothing followed yet"
-
-#: app/slots/forum-graph/graph.tsx
-msgid "暂无关联引用或分叉"
-msgstr "No linked quotes or forks yet"
 
 #: app/routes/user.tsx
 msgid "暂无内容"
@@ -2344,6 +2471,10 @@ msgstr "Active"
 msgid "有效天数"
 msgstr "Duration (days)"
 
+#: app/slots/forum-bounty/bounty.tsx
+msgid "有效天数需在 1 到 30 天之间"
+msgstr "Duration must be between 1 and 30 days"
+
 #: app/components/forum/rows.tsx
 msgid "有未读内容"
 msgstr "Has unread content"
@@ -2433,6 +2564,7 @@ msgstr "Source: Extractive highlights"
 msgid "查找"
 msgstr "Search"
 
+#: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-mentions/editor.ts
 msgid "查找中…"
 msgstr "Searching…"
@@ -2493,6 +2625,10 @@ msgstr "Title"
 msgid "格式"
 msgstr "Formatting"
 
+#: app/routes/user.tsx
+msgid "档案"
+msgstr "About"
+
 #: app/components/forum/post.tsx
 msgid "楼主"
 msgstr "OP"
@@ -2546,10 +2682,6 @@ msgstr "This browser does not support push"
 #: app/slots/forum-digest/digest.tsx
 msgid "每周摘要邮件"
 msgstr "Weekly Digest Email"
-
-#: app/slots/forum-digest/digest.tsx
-msgid "每周社区热门讨论邮件摘要"
-msgstr "Weekly digest of popular community discussions"
 
 #: app/slots/forum-digest/digest.tsx
 msgid "每周自动汇总论坛高热话题发送到你的绑定邮箱"
@@ -2844,14 +2976,43 @@ msgstr "Target user: "
 msgid "目标语言"
 msgstr "Target language"
 
+#: app/slots/forum-agents/agents.tsx
+msgid "相似讨论关键词"
+msgstr "Keywords for similar discussions"
+
+#: app/slots/forum-wiki/wiki.tsx
+msgid "知道了"
+msgstr "OK"
+
 #: app/components/composer/rich-editor.tsx
 #: app/slots/forum-polls/polls.tsx
+#: app/slots/forum-schedule/schedule.tsx
 msgid "确定"
 msgstr "OK"
+
+#: app/slots/forum-agents/agents.tsx
+msgid "确认删除"
+msgstr "Confirm Delete"
+
+#: app/slots/forum-agents/agents.tsx
+msgid "确认吊销"
+msgstr "Confirm Revoke"
+
+#: app/slots/forum-live/live.tsx
+msgid "确认结束"
+msgstr "Confirm End"
 
 #: app/slots/forum-bounty/bounty.tsx
 msgid "确认附带悬赏"
 msgstr "Attach Bounty"
+
+#: app/slots/forum-bounty/bounty.tsx
+msgid "确认颁发"
+msgstr "Confirm Award"
+
+#: app/slots/forum-bounty/bounty.tsx
+msgid "确认颁发 {amount} 积分悬赏？"
+msgstr "Award {amount} pts bounty?"
 
 #: app/routes/home.tsx
 msgid "社区"
@@ -2889,6 +3050,14 @@ msgstr "Insufficient points (need {required}, balance {balance})"
 msgid "积分与悬赏流水"
 msgstr "Points & Bounty Ledger"
 
+#: app/slots/forum-bounty/bounty.tsx
+msgid "积分将立即发放给 #{floorNumber} 楼答主 {winnerName}，操作不可撤回。"
+msgstr "Points will be transferred immediately to #{floorNumber} author {winnerName}. This action cannot be undone."
+
+#: app/slots/forum-bounty/bounty.tsx
+msgid "积分流水加载失败，请重试"
+msgstr "Failed to load points ledger. Please try again."
+
 #: app/routes/thread.tsx
 msgid "移到版块"
 msgstr "Move to category"
@@ -2921,14 +3090,6 @@ msgstr "Remove link"
 #: app/components/shell/site-footer.tsx
 msgid "站内"
 msgstr "On this site"
-
-#: app/slots/forum-activitypub/activitypub.tsx
-msgid "站点管理员尚未开启 ActivityPub 联邦互通。"
-msgstr "Site administrators have not enabled ActivityPub federation."
-
-#: app/slots/forum-digest/digest.tsx
-msgid "站点邮件服务暂未启用，开启后会在邮件可用时生效"
-msgstr "Site email is not currently enabled; this preference takes effect once configured"
 
 #: app/slots/forum-mail/mail-settings.tsx
 msgid "站点默认语言"
@@ -2997,8 +3158,16 @@ msgid "累计获得"
 msgstr "Total Earned"
 
 #: app/slots/forum-live/live.tsx
+msgid "结束后将停止实时流并自动在主题下发表一份现场回顾纪要回复。"
+msgstr "Ending live mode stops the real-time stream and automatically posts a session recap reply."
+
+#: app/slots/forum-live/live.tsx
 msgid "结束现场并生成纪要"
 msgstr "End Live & Post Recap"
+
+#: app/slots/forum-live/live.tsx
+msgid "结束现场并生成纪要？"
+msgstr "End live session and post recap?"
 
 #: app/lib/api-errors.ts
 msgid "继承的角色不存在，或会形成循环继承"
@@ -3032,6 +3201,10 @@ msgstr "Edit history"
 #: app/routes/user.tsx
 msgid "编辑资料"
 msgstr "Edit profile"
+
+#: app/routes/graph.tsx
+msgid "缩小"
+msgstr "Zoom out"
 
 #: app/lib/api-errors.ts
 msgid "缺少举报目标"
@@ -3102,8 +3275,8 @@ msgid "联邦功能当前未启用"
 msgstr "ActivityPub federation is disabled"
 
 #: app/slots/forum-activitypub/activitypub.tsx
-msgid "联邦社交 (ActivityPub)"
-msgstr "Fediverse (ActivityPub)"
+msgid "联邦社交"
+msgstr "Fediverse"
 
 #: app/routes/graph.tsx
 msgid "聚合论坛内引用转发与分叉讨论连接"
@@ -3210,13 +3383,10 @@ msgstr "The forum service is temporarily unavailable"
 msgid "设为 Wiki 协作楼"
 msgstr "Enable Wiki mode"
 
-#: app/slots/forum-schedule/schedule.tsx
-msgid "设为定时"
-msgstr "Schedule publish"
-
-#: app/slots/forum-schedule/schedule.tsx
-msgid "设为胶囊"
-msgstr "Set as Time Capsule"
+#: app/components/shell/user-menu.tsx
+#: app/routes/user.tsx
+msgid "设置"
+msgstr "Settings"
 
 #: app/routes/reset-password.tsx
 msgid "设置新密码"
@@ -3326,6 +3496,10 @@ msgstr "Method not supported"
 #: app/slots/forum-attachments/avatar.tsx
 msgid "请选择图片"
 msgstr "Choose an image"
+
+#: app/slots/forum-schedule/schedule.tsx
+msgid "请选择未来的有效时间"
+msgstr "Please choose a valid future date and time"
 
 #: app/slots/forum-attachments/upload.tsx
 msgid "读取文件失败。"
@@ -3448,6 +3622,10 @@ msgstr "Back to results"
 #: app/routes/graph.tsx
 msgid "返回首页"
 msgstr "Back to home"
+
+#: app/slots/forum-activitypub/activitypub.tsx
+msgid "远程联邦账号"
+msgstr "Remote Fediverse handle"
 
 #: app/slots/forum-moderation/report-button.tsx
 msgid "违法或不当内容"
@@ -3580,6 +3758,14 @@ msgstr "Rename"
 msgid "重命名群聊"
 msgstr "Rename group"
 
+#: app/slots/forum-agents/agents.tsx
+msgid "重新生成"
+msgstr "Regenerate"
+
+#: app/routes/graph.tsx
+msgid "重置视图"
+msgstr "Reset view"
+
 #: app/routes/reset-password.tsx
 msgid "重设密码"
 msgstr "Reset password"
@@ -3622,8 +3808,8 @@ msgid "阅读主题"
 msgstr "Topics read"
 
 #: app/slots/forum-trust/trust.tsx
-msgid "阅读时长(秒)"
-msgstr "Read time (s)"
+msgid "阅读时长"
+msgstr "Read time"
 
 #: app/slots/forum-attachments/attachments.tsx
 #: app/slots/forum-attachments/upload.tsx

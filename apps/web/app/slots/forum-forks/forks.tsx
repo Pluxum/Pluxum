@@ -1,7 +1,8 @@
 import type { PostDto, ThreadDto } from '@pluxum/domain'
 import { Modal } from '@heroui/react'
+import { t as tm } from '@lingui/core/macro'
 import { GitFork } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
@@ -10,6 +11,7 @@ import { Button } from '../../components/ui/button'
 import { FormError } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
@@ -66,7 +68,7 @@ function forkedToOf(post: PostDto): ForkLink[] {
 
 /** `post.actions`: adds "分叉为新主题" in a post's menu and submits to `ext/forum-forks/create`. */
 export function ForkAction({ post, setMenuItems }: SlotProps['post.actions']) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
 	const boards = useRouteLoaderData<typeof forumStageLoader>('routes/forum-stage')?.categories ?? []
 	const context = useThreadContext()
@@ -130,9 +132,7 @@ export function ForkAction({ post, setMenuItems }: SlotProps['post.actions']) {
 			})
 			const json: unknown = await res.json().catch(() => null)
 			if (!res.ok) {
-				const msg =
-					record(json) && typeof json.message === 'string' ? json.message : `HTTP ${res.status}`
-				setError(msg)
+				setError(apiErrorTextOfBody(i18n, json) ?? tm(i18n)`操作失败，请重试`)
 				setSubmitting(false)
 				return
 			}
@@ -192,7 +192,7 @@ export function ForkAction({ post, setMenuItems }: SlotProps['post.actions']) {
 											onChange={(e) => setTitle(e.target.value)}
 											placeholder={t`为分支讨论起个标题`}
 											autoFocus
-											className="border-line bg-page text-ink-strong h-control rounded-[2px] border px-2.5 text-ui outline-none focus:border-accent"
+											className="input w-full"
 										/>
 									</label>
 									<label className="flex flex-col gap-1">
@@ -205,19 +205,20 @@ export function ForkAction({ post, setMenuItems }: SlotProps['post.actions']) {
 											value={body}
 											onChange={(e) => setBody(e.target.value)}
 											placeholder={t`说明为什么从该楼延伸讨论…`}
-											className="border-line bg-page text-ink-strong rounded-[2px] border p-2.5 text-ui outline-none focus:border-accent"
+											className="textarea w-full"
 										/>
 									</label>
-									<label className="text-ink flex items-center gap-2 text-ui">
+									<label className="text-ink flex cursor-pointer items-center gap-2 text-ui">
 										<input
 											type="checkbox"
+											className="accent-accent size-4"
 											checked={includeQuote}
 											onChange={(e) => setIncludeQuote(e.target.checked)}
 										/>
 										<Trans>自动引用原楼层摘要</Trans>
 									</label>
 								</Modal.Body>
-								<Modal.Footer>
+								<Modal.Footer className="flex justify-end gap-2">
 									<Button tone="ghost" onPress={() => setOpen(false)}>
 										<Trans>取消</Trans>
 									</Button>
@@ -240,19 +241,21 @@ export function ForkedFromBanner({ post, thread }: SlotProps['post.before']) {
 	const source = forkedFromOf(thread)
 	if (source === null) return null
 	return (
-		<li className="border-line bg-control/40 text-ink-weak flex items-center gap-2 rounded-[2px] border px-4 py-2 text-meta">
-			<GitFork aria-hidden size={14} className="shrink-0" />
-			<span>
-				<Trans>
-					分叉自{' '}
-					<StageLink
-						to={`/c/${source.categorySlug}/t/${source.threadRef}?floor=${source.postNumber}`}
-						className="text-ink-strong font-medium hover:underline"
-					>
-						{source.title} #{source.postNumber}
-					</StageLink>
-				</Trans>
-			</span>
+		<li className="max-lg:border-line-soft max-lg:border-b">
+			<div className="border-accent bg-panel text-ink-weak flex items-center gap-2 border-l-2 px-4 py-2.5 text-meta lg:rounded-[2px] lg:px-5">
+				<GitFork aria-hidden size={14} className="text-accent shrink-0" />
+				<span>
+					<Trans>
+						分叉自{' '}
+						<StageLink
+							to={`/c/${source.categorySlug}/t/${source.threadRef}?floor=${source.postNumber}`}
+							className="text-ink-strong font-bold hover:underline"
+						>
+							{source.title} #{source.postNumber}
+						</StageLink>
+					</Trans>
+				</span>
+			</div>
 		</li>
 	)
 }
@@ -268,14 +271,16 @@ export function ForkedToFooter({ post }: SlotProps['post.footer']) {
 					<GitFork aria-hidden size={12} />
 					<Trans>分叉主题：</Trans>
 				</span>
-				{links.map((link) => (
-					<StageLink
-						key={link.threadId}
-						to={`/c/${link.categorySlug}/t/${link.threadRef}`}
-						className="text-accent hover:underline"
-					>
-						{link.title}
-					</StageLink>
+				{links.map((link, index) => (
+					<Fragment key={link.threadId}>
+						{index > 0 && <span aria-hidden>·</span>}
+						<StageLink
+							to={`/c/${link.categorySlug}/t/${link.threadRef}`}
+							className="text-accent hover:underline"
+						>
+							{link.title}
+						</StageLink>
+					</Fragment>
 				))}
 			</div>
 		</div>

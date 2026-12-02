@@ -23,7 +23,7 @@ export const AnonymousWorkbench = workbench.define(import.meta.url, {
 			kind: 'route',
 			path: '/forum/anonymous',
 			title: '匿名树洞',
-			icon: 'users',
+			icon: 'shield-lock',
 			navigation: { label: '匿名树洞', group: { id: 'forum', label: '论坛' } },
 			order: 141,
 		},

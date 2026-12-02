@@ -125,12 +125,15 @@ function AccountMenu({
 	const logoutAll = useRef<HTMLFormElement>(null)
 	const items: ReadonlyArray<{ id: string; label: string }> = [
 		{ id: 'profile', label: t`个人资料` },
+		{ id: 'settings', label: t`设置` },
 		...(showModeration ? [{ id: 'moderation', label: t`审核` }] : []),
 		{ id: 'logout', label: t`退出` },
 		{ id: 'logout-all', label: t`退出所有设备` },
 	]
 	const act = (key: string) => {
 		if (key === 'profile') void navigate(`/u/${user.handle}`, { viewTransition: true })
+		if (key === 'settings')
+			void navigate(`/u/${user.handle}?tab=settings`, { viewTransition: true })
 		if (key === 'moderation') void navigate('/moderation', { viewTransition: true })
 		if (key === 'logout') logout.current?.requestSubmit()
 		if (key === 'logout-all') logoutAll.current?.requestSubmit()

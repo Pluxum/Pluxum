@@ -40,7 +40,7 @@ export const AgentsWorkbench = workbench.define(import.meta.url, {
 			kind: 'route',
 			path: '/forum/agents',
 			title: 'Agent / AI',
-			icon: 'message-chatbot',
+			icon: 'test-pipe',
 			navigation: { label: 'Agent / AI', group: { id: 'forum', label: '论坛' } },
 			order: 145,
 		},

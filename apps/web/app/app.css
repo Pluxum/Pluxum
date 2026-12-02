@@ -1029,6 +1029,12 @@
 		font-weight: 700;
 	}
 
+	/* Inline text-selection annotations rendered via CSS Custom Highlight API without mutating DOM. */
+	::highlight(forum-annotation) {
+		background-color: color-mix(in srgb, var(--c-accent) 22%, transparent);
+		color: inherit;
+	}
+
 	/* Off-screen post cards skip layout & paint until near the viewport. */
 	.post-card-cv {
 		content-visibility: auto;
@@ -1258,6 +1264,10 @@
  * only what is under the tabs (`stage-tab-content`) sinks away and rises in, and the tab's
  * underline slides across.
  */
+:root[data-stage-motion='tab']::view-transition-group(stage-list),
+:root[data-stage-motion='tab']::view-transition-group(stage-list-side) {
+	animation: none;
+}
 :root[data-stage-motion='tab']::view-transition-old(stage-list),
 :root[data-stage-motion='tab']::view-transition-old(stage-list-side) {
 	display: none;
@@ -1270,9 +1280,11 @@
 	overflow: clip;
 }
 ::view-transition-old(stage-tab-content) {
+	height: auto;
 	animation: stage-sink-out var(--stage-duration-out) var(--stage-ease-in) both;
 }
 ::view-transition-new(stage-tab-content) {
+	height: auto;
 	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
 }
 
@@ -1500,7 +1512,9 @@
 	*::before,
 	*::after {
 		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
 	}
 }
 

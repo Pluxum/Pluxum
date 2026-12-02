@@ -23,9 +23,9 @@ export const ScheduleWorkbench = workbench.define(import.meta.url, {
 		placement: {
 			kind: 'route',
 			path: '/forum/schedule',
-			title: '时间胶囊',
+			title: '定时与胶囊',
 			icon: 'history',
-			navigation: { label: '时间胶囊', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '定时与胶囊', group: { id: 'forum', label: '论坛' } },
 			order: 139,
 		},
 	}),
