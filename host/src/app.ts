@@ -46,6 +46,9 @@ import { ForumTrustPlugin } from '@pluxum/trust'
 import { ForumDigestPlugin } from '@pluxum/digest'
 import { ForumLivePlugin } from '@pluxum/live'
 import { ForumSchedulePlugin } from '@pluxum/schedule'
+import { ForumAnonymousPlugin } from '@pluxum/anonymous'
+import { ForumGraphPlugin } from '@pluxum/graph'
+import { ForumBountyPlugin } from '@pluxum/bounty'
 
 import { listenAdminRelay } from './admin-relay'
 import { product } from './product'
@@ -135,6 +138,12 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumLivePlugin, autoStart: true },
 			// Scheduled publishing and sealed time capsules.
 			{ plugin: ForumSchedulePlugin, autoStart: true },
+			// Treehole per-thread consistent anonymous aliases.
+			{ plugin: ForumAnonymousPlugin, autoStart: true },
+			// Thread quote + fork relationship graph.
+			{ plugin: ForumGraphPlugin, autoStart: true },
+			// Community points wallet and thread bounties.
+			{ plugin: ForumBountyPlugin, autoStart: true },
 			// Drafts kept on the server, so writing continues on another device.
 			{ plugin: ForumDraftsPlugin, autoStart: true },
 			// Browser push notifications; its key pair lives in its Vault.
