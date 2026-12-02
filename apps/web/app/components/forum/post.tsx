@@ -169,6 +169,7 @@ export function PostCard({
 			) : (
 				// The forum core has already filtered this HTML against its allowlist.
 				<div
+					data-post-id={post.id}
 					className={`post-body px-4 pt-3 pb-5 lg:px-5${post.bodyFormat === 'plain' ? ' post-body--plain' : ''}`}
 					dangerouslySetInnerHTML={{
 						__html: opening ? withoutLeadingTitle(post.bodyHtml, threadTitle) : post.bodyHtml,
@@ -436,6 +437,7 @@ function FloorReply({
 						/>
 					) : (
 						<div
+							data-post-id={reply.id}
 							className={`post-body mt-0.5${reply.bodyFormat === 'plain' ? ' post-body--plain' : ''}`}
 							// The forum core has already filtered this HTML against its allowlist.
 							dangerouslySetInnerHTML={{ __html: reply.bodyHtml }}
