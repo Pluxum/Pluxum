@@ -1,0 +1,116 @@
+{
+	"id": "f1234567-2222-4000-8000-000000000002",
+	"prevId": "00000000-0000-0000-0000-000000000000",
+	"version": "7",
+	"dialect": "postgresql",
+	"tables": {
+		"public.forks": {
+			"name": "forks",
+			"schema": "",
+			"columns": {
+				"id": {
+					"name": "id",
+					"type": "uuid",
+					"primaryKey": true,
+					"notNull": true,
+					"default": "gen_random_uuid()"
+				},
+				"source_thread_id": {
+					"name": "source_thread_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"source_post_id": {
+					"name": "source_post_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"source_post_number": {
+					"name": "source_post_number",
+					"type": "integer",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"source_category_id": {
+					"name": "source_category_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"target_thread_id": {
+					"name": "target_thread_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"target_category_id": {
+					"name": "target_category_id",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"created_by": {
+					"name": "created_by",
+					"type": "uuid",
+					"primaryKey": false,
+					"notNull": true
+				},
+				"created_at": {
+					"name": "created_at",
+					"type": "timestamp with time zone",
+					"primaryKey": false,
+					"notNull": true,
+					"default": "now()"
+				}
+			},
+			"indexes": {
+				"forks_source_post_idx": {
+					"name": "forks_source_post_idx",
+					"columns": [
+						{ "expression": "source_post_id", "isExpression": false, "asc": true, "nulls": "last" }
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				},
+				"forks_source_thread_idx": {
+					"name": "forks_source_thread_idx",
+					"columns": [
+						{
+							"expression": "source_thread_id",
+							"isExpression": false,
+							"asc": true,
+							"nulls": "last"
+						}
+					],
+					"isUnique": false,
+					"concurrently": false,
+					"method": "btree",
+					"with": {}
+				}
+			},
+			"foreignKeys": {},
+			"compositePrimaryKeys": {},
+			"uniqueConstraints": {
+				"forks_target_thread_id_unique": {
+					"name": "forks_target_thread_id_unique",
+					"nullsNotDistinct": false,
+					"columns": ["target_thread_id"]
+				}
+			},
+			"policies": {},
+			"checkConstraints": {},
+			"isRLSEnabled": false
+		}
+	},
+	"enums": {},
+	"schemas": {},
+	"sequences": {},
+	"roles": {},
+	"policies": {},
+	"views": {},
+	"_meta": { "columns": {}, "schemas": {}, "tables": {} }
+}
