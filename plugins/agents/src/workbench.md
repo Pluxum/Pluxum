@@ -7,14 +7,8 @@
 - **Streamable HTTP MCP Server**：在 `/api/forum/mcp` 暴露论坛工具集合。
 - **站内 AI 辅助**：写帖相似主题查重、长帖 AI 摘要（支持无 Key 抽取兜底）及楼层翻译。
 
-```slot:status
+::slot[status]
 
-```
+::slot[setApiKey]
 
-```slot:setApiKey
-
-```
-
-```slot:clearApiKey
-
-```
+::slot[clearApiKey]

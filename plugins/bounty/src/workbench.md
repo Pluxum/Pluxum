@@ -5,10 +5,6 @@
 - 当悬赏主题的任一回复被「采纳为答案」时（或由发起人手动选定回答），系统自动结赏给答主并发送通知。
 - 悬赏过期未结赏时自动全额退还给发起人。
 
-```slot:status
+::slot[status]
 
-```
-
-```slot:refundExpired
-
-```
+::slot[refundExpired]
