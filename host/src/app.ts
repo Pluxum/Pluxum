@@ -38,6 +38,10 @@ import { ForumCollectionsPlugin } from '@pluxum/collections'
 import { ForumPollsPlugin } from '@pluxum/polls'
 import { ForumRevivePlugin } from '@pluxum/revive'
 import { ForumWeatherPlugin } from '@pluxum/weather'
+import { ForumPresencePlugin } from '@pluxum/presence'
+import { ForumAnnotationsPlugin } from '@pluxum/annotations'
+import { ForumForksPlugin } from '@pluxum/forks'
+import { ForumWikiPlugin } from '@pluxum/wiki'
 
 import { listenAdminRelay } from './admin-relay'
 import { product } from './product'
@@ -111,6 +115,14 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumRevivePlugin, autoStart: true },
 			// How busy each category is, as weather; in memory only.
 			{ plugin: ForumWeatherPlugin, autoStart: true },
+			// Live viewers and typing indicators per thread; in memory only.
+			{ plugin: ForumPresencePlugin, autoStart: true },
+			// Inline text-selection annotations on posts.
+			{ plugin: ForumAnnotationsPlugin, autoStart: true },
+			// Fork a new topic from any post with bidirectional links.
+			{ plugin: ForumForksPlugin, autoStart: true },
+			// Collaborative Wiki opening posts.
+			{ plugin: ForumWikiPlugin, autoStart: true },
 			// Drafts kept on the server, so writing continues on another device.
 			{ plugin: ForumDraftsPlugin, autoStart: true },
 			// Browser push notifications; its key pair lives in its Vault.
