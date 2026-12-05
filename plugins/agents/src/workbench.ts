@@ -10,6 +10,7 @@ const AgentsStatus = v.pipe(
 		activeTokens: count('有效访问令牌'),
 		webhooks: count('Webhook 订阅数'),
 		hasLlmKey: v.pipe(v.boolean(), f.formMeta({ title: '已配置 LLM API Key' })),
+		lastLlmError: v.pipe(v.string(), f.formMeta({ title: '最近一次 LLM 失败' })),
 	}),
 	f.formMeta({ title: 'AI 与 Agent API' }),
 )

@@ -219,6 +219,22 @@ function buildExtractiveSummary(
 	return lines.join('\n') || '暂无可归纳的内容。'
 }
 
+/** The provider's own error message out of an OpenAI-style error body, else the raw text. */
+function providerMessage(body: string): string {
+	try {
+		const parsed: unknown = JSON.parse(body)
+		if (typeof parsed === 'object' && parsed !== null && 'error' in parsed) {
+			const error: unknown = parsed.error
+			if (typeof error === 'object' && error !== null && 'message' in error)
+				return String(error.message)
+			if (typeof error === 'string') return error
+		}
+	} catch {
+		// Not JSON: fall through to the text itself.
+	}
+	return body
+}
+
 function extractChatChoiceText(payload: unknown): string | null {
 	if (!record(payload) || !Array.isArray(payload.choices)) return null
 	const first = payload.choices[0]
@@ -256,6 +272,8 @@ const fetchOverrides = new WeakMap<ForumAgentsPlugin, FetchLike>()
 export class ForumAgentsPlugin extends BasePlugin {
 	private database!: PluginDatabaseHandle<typeof AgentsDatabase>
 	private readonly config = this.configs.use(ForumAgentsConfig)
+	/** Why the last LLM call failed, or null after one succeeded. */
+	private lastLlmError: string | null = null
 
 	constructor(
 		private readonly core: ForumCorePlugin,
@@ -531,6 +549,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 			activeTokens: tokens?.value ?? 0,
 			webhooks: hooks?.value ?? 0,
 			hasLlmKey: secret.exists && typeof secret.value === 'string' && secret.value.trim() !== '',
+			lastLlmError: this.lastLlmError ?? '无',
 		}
 	}
 
@@ -1196,12 +1215,26 @@ export class ForumAgentsPlugin extends BasePlugin {
 				}),
 				signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
 			})
-			if (!response.ok) return null
+			if (!response.ok) {
+				const detail = (await response.text().catch(() => '')).slice(0, 300)
+				this.llmFailure(`HTTP ${response.status} ${providerMessage(detail)}`)
+				return null
+			}
 			const data: unknown = await response.json()
-			return extractChatChoiceText(data)
-		} catch {
+			const text = extractChatChoiceText(data)
+			if (text === null) this.llmFailure('回复里没有内容')
+			else this.lastLlmError = null
+			return text
+		} catch (error) {
+			this.llmFailure(error instanceof Error ? error.message : String(error))
 			return null
 		}
+	}
+
+	/** Remembers why the last LLM call failed, for the Workbench page and the log (never the key). */
+	private llmFailure(reason: string): void {
+		this.lastLlmError = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} ${reason}`
+		this.ctx.logger.warn('LLM request failed', { reason })
 	}
 
 	async summarizeThread(
@@ -1229,7 +1262,9 @@ export class ForumAgentsPlugin extends BasePlugin {
 		const [cached] = await this.database.read((db) =>
 			db.select().from(aiCache).where(eq(aiCache.cacheKey, cacheKey)),
 		)
-		if (cached) {
+		const apiKey = await this.readLlmApiKey()
+		// With a key, a summary extracted before the key worked is not served; the LLM gets a go.
+		if (cached && (cached.kind === 'summary:llm' || apiKey === null)) {
 			return Result.ok({
 				threadId: thread.id,
 				summary: cached.resultText,
@@ -1240,7 +1275,6 @@ export class ForumAgentsPlugin extends BasePlugin {
 
 		let summary: string | null = null
 		let source: 'llm' | 'extractive' = 'extractive'
-		const apiKey = await this.readLlmApiKey()
 		if (apiKey !== null) {
 			const promptText = [
 				`Title: ${thread.title || '(Note)'}`,
@@ -1264,6 +1298,9 @@ export class ForumAgentsPlugin extends BasePlugin {
 			source = 'extractive'
 		}
 
+		// A fallback after a failed LLM call is not kept, so the next request tries the LLM again.
+		if (source === 'extractive' && apiKey !== null)
+			return Result.ok({ threadId: thread.id, summary, source, cached: false })
 		await this.database.transaction((tx) =>
 			tx
 				.insert(aiCache)
