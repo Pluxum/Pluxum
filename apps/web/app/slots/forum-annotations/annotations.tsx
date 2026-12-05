@@ -1,6 +1,6 @@
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
-import { ChevronDown, MessageSquareQuote, Trash2, X } from 'lucide-react'
+import { ChevronDown, MessageSquareQuote, Trash2 } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRevalidator, useRouteLoaderData } from 'react-router'
