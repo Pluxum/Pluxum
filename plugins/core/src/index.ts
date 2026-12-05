@@ -337,7 +337,14 @@ export type UpdateCategoryInput = Readonly<{
 	position?: number
 }>
 /** A note goes to a `stream` category with an empty `title`. */
-export type CreateThreadInput = Readonly<{ categoryId: string; title: string; body: string }>
+type AnonymityPolicy = Readonly<{ allowsOptIn: () => boolean; category: (slug: string) => boolean }>
+
+export type CreateThreadInput = Readonly<{
+	categoryId: string
+	title: string
+	body: string
+	anonymous?: boolean
+}>
 /**
  * `categoryId` moves the thread (the author, if they may start threads there, or a moderator).
  * Moving a note to a board turns it into a topic and needs a `title`.
@@ -510,6 +517,70 @@ export class ForumCorePlugin extends BasePlugin {
 	private readonly contentRenderers = new ContentRendererRegistry()
 	private readonly entityExtensions = new EntityExtensionRegistry()
 	private readonly dtoTransforms = new DtoTransformRegistry()
+	private anonymityPolicy?: AnonymityPolicy
+
+	registerAnonymityPolicy(policy: AnonymityPolicy): () => void {
+		this.anonymityPolicy = policy
+		return () => {
+			if (this.anonymityPolicy === policy) this.anonymityPolicy = undefined
+		}
+	}
+
+	async protectThreads(
+		ids: readonly string[],
+		categorySlugs: readonly string[] = [],
+	): Promise<void> {
+		if (!ids.length && !categorySlugs.length) return
+		await this.database.transaction((tx) =>
+			tx
+				.update(threads)
+				.set({ anonymous: true })
+				.where(
+					and(
+						eq(threads.anonymous, false),
+						or(
+							inArray(threads.id, [...ids]),
+							inArray(
+								threads.categoryId,
+								tx
+									.select({ id: categories.id })
+									.from(categories)
+									.where(inArray(categories.slug, [...categorySlugs])),
+							),
+						),
+					),
+				),
+		)
+	}
+
+	async anonymousThreadIds(ids: readonly string[]): Promise<Set<string>> {
+		if (!ids.length) return new Set()
+		const rows = await this.database.read((db) =>
+			db
+				.select({ id: threads.id })
+				.from(threads)
+				.where(and(inArray(threads.id, [...ids]), eq(threads.anonymous, true))),
+		)
+		return new Set(rows.map((row) => row.id))
+	}
+
+	/** Reconcile a committed scheduled publication after a worker restart, including soft deletes. */
+	async scheduledPublication(
+		id: string,
+		kind: string,
+	): Promise<{ threadId: string; postId: string } | null> {
+		const [row] = await this.database.read((db) =>
+			db
+				.select({ threadId: posts.threadId, postId: posts.id })
+				.from(posts)
+				.where(
+					kind === 'thread'
+						? and(eq(posts.threadId, id), eq(posts.opening, true))
+						: eq(posts.id, id),
+				),
+		)
+		return row ?? null
+	}
 	private readonly uiSlotContributions = new UiSlotRegistry()
 	private readonly footerLinks = new FooterLinkRegistry()
 	private readonly paletteCommands = new PaletteCommandRegistry()
@@ -1108,6 +1179,7 @@ export class ForumCorePlugin extends BasePlugin {
 	 * others.
 	 */
 	async deliverNotification(notification: ForumNotification): Promise<string[]> {
+		let delivery = notification
 		// Nobody reads Ghost's notifications.
 		if (notification.recipientId === (await this.findGhostId())) return []
 		// Nor one about a thread its reader may not see (a hidden category, or one closed later).
@@ -1118,8 +1190,18 @@ export class ForumCorePlugin extends BasePlugin {
 				this.database.read((db) => this.findThread(db, threadId)),
 			])
 			if (!found || !this.can(reader, 'thread.view', this.threadResource(found.thread))) return []
+			// Channels persist and forward the title separately from the actor DTO.
+			if (found.thread.anonymous && notification.actor) {
+				delivery = {
+					...notification,
+					actor: null,
+					title: '匿名主题有新动态',
+					titleKey: undefined,
+					titleParams: undefined,
+				}
+			}
 		}
-		return this.notificationChannels.deliver(notification, (error, channelId) =>
+		return this.notificationChannels.deliver(delivery, (error, channelId) =>
 			this.ctx.logger.error('notification channel failed', {
 				error,
 				channelId,
@@ -1197,7 +1279,12 @@ export class ForumCorePlugin extends BasePlugin {
 			(error, providerId) => this.ctx.logger.error('search provider failed', { error, providerId }),
 		)
 		if (!raw) return fail('unavailable', 'search.unavailable')
-		const hits = raw.items.filter((hit) => visibleIds.has(hit.categoryId))
+		const anonymous = await this.anonymousThreadIds(
+			raw.items.map((hit) => hit.threadId).filter(isEntityId),
+		)
+		const hits = raw.items.filter(
+			(hit) => visibleIds.has(hit.categoryId) && !anonymous.has(hit.threadId),
+		)
 		const authorIds = [...new Set(hits.map((hit) => hit.authorId).filter(isEntityId))]
 		const threadIds = [...new Set(hits.map((hit) => hit.threadId).filter(isEntityId))]
 		const postIds = [...new Set(hits.map((hit) => hit.postId).filter(isEntityId))]
@@ -1793,6 +1880,7 @@ export class ForumCorePlugin extends BasePlugin {
 					and(
 						eq(posts.authorId, userId),
 						inArray(threads.categoryId, publicCats),
+						eq(threads.anonymous, false),
 						isNull(posts.deletedAt),
 						isNull(threads.deletedAt),
 					),
@@ -1983,6 +2071,7 @@ export class ForumCorePlugin extends BasePlugin {
 			const threadsIn = (ids: readonly string[]) =>
 				and(
 					eq(threads.authorId, account.id),
+					eq(threads.anonymous, false),
 					isNull(threads.deletedAt),
 					ids.length === 0 ? sql`false` : inArray(threads.categoryId, [...ids]),
 				)
@@ -2001,6 +2090,7 @@ export class ForumCorePlugin extends BasePlugin {
 				.where(
 					and(
 						eq(posts.authorId, account.id),
+						eq(threads.anonymous, false),
 						isNull(posts.deletedAt),
 						isNull(threads.deletedAt),
 						inArray(threads.categoryId, visibleCategoryIds),
@@ -2582,7 +2672,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const categoryIds = followed.categoryIds.filter((id) => visibleSet.has(id))
 		return {
 			where: or(
-				inArray(threads.authorId, userIds),
+				and(eq(threads.anonymous, false), inArray(threads.authorId, userIds)),
 				categoryIds.length > 0 ? inArray(threads.categoryId, categoryIds) : undefined,
 			),
 		}
@@ -3223,6 +3313,7 @@ export class ForumCorePlugin extends BasePlugin {
 	async createThread(
 		principal: Principal,
 		input: CreateThreadInput,
+		publicationId?: string,
 	): Promise<ForumResult<ThreadDto>> {
 		const { categoryId } = input
 		if (principal.userId === null) return denied(principal)
@@ -3262,7 +3353,7 @@ export class ForumCorePlugin extends BasePlugin {
 				const [by] = await tx.select(author).from(users).where(eq(users.id, authorId))
 				if (!by) return denied(GUEST)
 				const [category] = await tx
-					.select({ id: categories.id, kind: categories.kind })
+					.select({ id: categories.id, kind: categories.kind, slug: categories.slug })
 					.from(categories)
 					.where(eq(categories.id, categoryId))
 				if (!category) return notFound('category')
@@ -3276,9 +3367,21 @@ export class ForumCorePlugin extends BasePlugin {
 					body: body.value,
 				})
 				if (rejected) return Result.err(rejected)
+				if (input.anonymous && !this.anonymityPolicy?.allowsOptIn())
+					return fail('forbidden', 'anonymous.disabled')
+				const anonymous =
+					input.anonymous === true || this.anonymityPolicy?.category(category.slug) === true
 				const [thread] = await tx
 					.insert(threads)
-					.values({ categoryId, authorId, title: titleValue, slug, postSeq: 1 })
+					.values({
+						id: publicationId,
+						categoryId,
+						authorId,
+						title: titleValue,
+						slug,
+						postSeq: 1,
+						anonymous,
+					})
 					.returning()
 				if (!thread) throw new Error('Thread insert returned no row')
 				const [opening] = await tx
@@ -3410,7 +3513,10 @@ export class ForumCorePlugin extends BasePlugin {
 				}
 				const [row] = await tx
 					.update(threads)
-					.set(patch)
+					.set({
+						...patch,
+						...(this.anonymityPolicy?.category(target.slug) ? { anonymous: true } : {}),
+					})
 					.where(eq(threads.id, found.thread.id))
 					.returning()
 				if (!row) return notFound('thread')
@@ -3505,7 +3611,11 @@ export class ForumCorePlugin extends BasePlugin {
 	// ── Posts ───────────────────────────────────────────────────────────────────────────────
 
 	/** Replies to a thread, or inside a floor of it with `parentId` (see `CreatePostInput`). */
-	async createPost(principal: Principal, input: CreatePostInput): Promise<ForumResult<PostDto>> {
+	async createPost(
+		principal: Principal,
+		input: CreatePostInput,
+		publicationId?: string,
+	): Promise<ForumResult<PostDto>> {
 		const body = validatePostBody(input.body)
 		if (!body.ok) return invalid(body.error)
 		if (!parseThreadRef(input.threadId)) return notFound('thread')
@@ -3575,6 +3685,7 @@ export class ForumCorePlugin extends BasePlugin {
 				const [post] = await tx
 					.insert(posts)
 					.values({
+						id: publicationId,
 						threadId: thread.id,
 						number: updatedThread.postSeq,
 						parentId: parent?.id ?? null,
@@ -4018,8 +4129,17 @@ export class ForumCorePlugin extends BasePlugin {
 			author: authors.get(item.author.id) ?? item.author,
 			ext: data.get(item.id) ?? {},
 		}))
+		if (
+			!this.anonymityPolicy &&
+			(
+				await this.anonymousThreadIds(
+					items.map((item) => ('threadId' in item ? item.threadId : item.id)),
+				)
+			).size
+		)
+			throw new Error('Anonymous author masking unavailable')
 		const onFailure = (error: unknown, transformId: string) =>
-			this.ctx.logger.error('dto transform failed; continuing without it', {
+			this.ctx.logger.error('dto transform failed', {
 				error,
 				transformId,
 				entity,

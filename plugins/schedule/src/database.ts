@@ -1,4 +1,4 @@
-import { index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { defineDatabase } from '@pluxel/services/pg'
 
 /** Threads/replies queued for future publication. */
@@ -7,12 +7,14 @@ export const scheduledPosts = pgTable(
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
 		authorId: uuid('author_id').notNull(),
+		anonymous: boolean('anonymous').notNull().default(false),
 		kind: text('kind').notNull(),
 		categoryId: uuid('category_id'),
 		threadId: uuid('thread_id'),
 		title: text('title'),
 		body: text('body').notNull(),
 		scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull(),
+		claimedAt: timestamp('claimed_at', { withTimezone: true }),
 		publishedAt: timestamp('published_at', { withTimezone: true }),
 		publishedThreadId: uuid('published_thread_id'),
 		publishedPostId: uuid('published_post_id'),

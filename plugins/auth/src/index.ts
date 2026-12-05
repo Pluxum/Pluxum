@@ -32,8 +32,8 @@ const FALLBACK_DISPLAY_NAME = '新用户'
 
 /** Who a request acts as. `unavailable`: it carries a session that cannot be checked right now. */
 export type Authentication =
-	| Readonly<{ status: 'guest' }>
-	| Readonly<{ status: 'authenticated'; userId: string }>
+	| Readonly<{ status: 'guest' | 'forbidden' }>
+	| Readonly<{ status: 'authenticated'; userId: string; scopes?: readonly string[] }>
 	| Readonly<{ status: 'unavailable' }>
 
 export type AuthFailure = Readonly<{
@@ -511,7 +511,7 @@ export class ForumAuthPlugin extends ForumAuth {
 	override async logoutEverywhere(request: Request): Promise<AuthResult<Logout>> {
 		const authentication = await this.authenticate(request)
 		if (authentication.status === 'unavailable') return fail('unavailable', TRY_LATER)
-		if (authentication.status === 'guest')
+		if (authentication.status !== 'authenticated')
 			return fail('unauthenticated', errorDetail('auth.required'))
 		try {
 			await this.sessions.revokeUser(authentication.userId)

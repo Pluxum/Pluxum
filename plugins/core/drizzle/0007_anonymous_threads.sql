@@ -1,0 +1,1 @@
+ALTER TABLE "threads" ADD COLUMN "anonymous" boolean DEFAULT false NOT NULL;

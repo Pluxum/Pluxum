@@ -7,7 +7,7 @@ import {
 	type ErrorDetail,
 	type Principal,
 } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
+import { ForumApiPlugin, fetchPublicHttp, publicHttpUrl } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
 import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
@@ -186,16 +186,11 @@ function mintPatToken(): Readonly<{ raw: string; prefix: string; hash: string }>
 function normalizeScopes(raw: readonly string[] | undefined): string[] {
 	const allowed = new Set<string>(ALL_TOKEN_SCOPES)
 	const picked = (raw ?? [...ALL_TOKEN_SCOPES]).filter((scope) => allowed.has(scope))
-	return picked.length > 0 ? [...new Set(picked)] : [...ALL_TOKEN_SCOPES]
+	return [...new Set(picked)]
 }
 
 function invalidHttpUrl(raw: string): boolean {
-	try {
-		const parsed = new URL(raw)
-		return parsed.protocol !== 'http:' && parsed.protocol !== 'https:'
-	} catch {
-		return true
-	}
+	return !publicHttpUrl(raw)
 }
 
 function cleanSnippet(text: string, maxChars: number): string {
@@ -411,6 +406,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 			this.api.registerExtAction({
 				extId: AGENTS_EXT_ID,
 				action: 'create-bot',
+				scopes: ALL_TOKEN_SCOPES,
 				method: 'POST',
 				login: true,
 				input: CreateBotInput,
@@ -433,6 +429,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 			this.api.registerExtAction({
 				extId: AGENTS_EXT_ID,
 				action: 'create-token',
+				scopes: ALL_TOKEN_SCOPES,
 				method: 'POST',
 				login: true,
 				input: CreateTokenInput,
@@ -555,16 +552,28 @@ export class ForumAgentsPlugin extends BasePlugin {
 		const tokenHash = sha256Hex(rawToken)
 		const [row] = await this.database.read((db) =>
 			db
-				.select({ id: accessTokens.id, userId: accessTokens.userId })
+				.select({ id: accessTokens.id, userId: accessTokens.userId, scopes: accessTokens.scopes })
 				.from(accessTokens)
 				.where(and(eq(accessTokens.tokenHash, tokenHash), isNull(accessTokens.revokedAt))),
 		)
 		if (!row) return null
+		const scope = new URL(request.url).pathname.endsWith('/mcp')
+			? 'mcp'
+			: ['GET', 'HEAD'].includes(request.method)
+				? 'read'
+				: 'write'
+		if (!row.scopes.includes(scope)) return { status: 'forbidden' }
+		// Credential issuance must not amplify a restricted bearer token's authority.
+		if (
+			!ALL_TOKEN_SCOPES.every((s) => row.scopes.includes(s)) &&
+			new URL(request.url).pathname.startsWith('/api/forum/accounts/')
+		)
+			return { status: 'forbidden' }
 
 		await this.database.transaction((tx) =>
 			tx.update(accessTokens).set({ lastUsedAt: new Date() }).where(eq(accessTokens.id, row.id)),
 		)
-		return { status: 'authenticated', userId: row.userId }
+		return { status: 'authenticated', userId: row.userId, scopes: row.scopes }
 	}
 
 	private async dispatchWebhooks(event: PostAfterWriteEvent): Promise<void> {
@@ -575,18 +584,43 @@ export class ForumAgentsPlugin extends BasePlugin {
 			if (invalidHttpUrl(hook.url)) return false
 			return hook.events.includes('*') || hook.events.includes(event.kind)
 		})
-		if (targets.length === 0) return
+		if (targets.length === 0 || (await this.core.anonymousThreadIds([event.threadId])).size) return
 
 		const payload = JSON.stringify({
 			event: event.kind,
 			timestamp: new Date().toISOString(),
-			data: event,
+			data: {
+				threadId: event.threadId,
+				categoryId: event.categoryId,
+				...('postId' in event ? { postId: event.postId } : {}),
+			},
 		})
 
 		await Promise.allSettled(
 			targets.map(async (hook) => {
+				const owner = await this.core.principalOf(hook.ownerId)
+				if (
+					!owner.userId ||
+					!this.core.can(owner, 'category.view', { categoryId: event.categoryId })
+				)
+					return
+				if (
+					event.kind !== 'thread.deleted' &&
+					(await this.core.locateThread(owner, event.threadId)).isErr()
+				)
+					return
+				if (
+					event.kind === 'thread.deleted' &&
+					!this.core.can(owner, 'thread.view', {
+						categoryId: event.categoryId,
+						threadId: event.threadId,
+						authorId: event.authorId,
+					})
+				)
+					return
 				const signature = createHmac('sha256', hook.secret).update(payload).digest('hex')
-				await this.doFetch(hook.url, {
+				const send = fetchOverrides.get(this) ?? fetchPublicHttp
+				await send(hook.url, {
 					method: 'POST',
 					headers: {
 						'content-type': 'application/json; charset=utf-8',
@@ -761,6 +795,8 @@ export class ForumAgentsPlugin extends BasePlugin {
 		}
 
 		const scopes = normalizeScopes(input.scopes)
+		if (!scopes.length || input.scopes?.some((scope) => !scopes.includes(scope)))
+			return Result.err(failure('invalid', 'request.invalid'))
 		const pat = mintPatToken()
 		const id = randomUUID()
 		const now = new Date()
@@ -929,6 +965,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 
 		const id = payload.id
 		const method = payload.method
+		if (method !== 'tools/call') await this.api.authenticateRequest(request, ['mcp'])
 
 		if (method === 'initialize') {
 			return mcpJsonRpc(id, {
@@ -1017,7 +1054,8 @@ export class ForumAgentsPlugin extends BasePlugin {
 			return mcpJsonRpcError(id, -32602, 'Invalid params: missing tool name')
 		}
 		const args = record(params.arguments) ? params.arguments : {}
-		const principal = await this.api.authenticateRequest(request)
+		const write = params.name === 'create_thread' || params.name === 'create_reply'
+		const principal = await this.api.authenticateRequest(request, ['mcp', write ? 'write' : 'read'])
 
 		const respondOk = (data: unknown) =>
 			mcpJsonRpc(id, {

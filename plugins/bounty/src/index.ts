@@ -15,7 +15,7 @@ import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
 import type { Workbench } from '@pluxel/workbench'
-import { and, asc, count, desc, eq, inArray, lte } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, gt, inArray, lte, sql } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
@@ -318,12 +318,12 @@ export class ForumBountyPlugin extends BasePlugin {
 	): Promise<void> {
 		if (!isEntityId(userId) || amount <= 0) return
 		await this.database.transaction(async (tx) => {
-			const acct = await this.ensureAccountTx(tx, userId)
+			await this.ensureAccountTx(tx, userId)
 			await tx
 				.update(pointAccounts)
 				.set({
-					balance: acct.balance + amount,
-					earnedTotal: acct.earnedTotal + amount,
+					balance: sql`${pointAccounts.balance} + ${amount}`,
+					earnedTotal: sql`${pointAccounts.earnedTotal} + ${amount}`,
 					updatedAt: new Date(),
 				})
 				.where(eq(pointAccounts.userId, userId))
@@ -413,6 +413,13 @@ export class ForumBountyPlugin extends BasePlugin {
 		const expiresAt = new Date(Date.now() + days * DAY_MS)
 
 		const res = await this.database.transaction(async (tx) => {
+			await this.ensureAccountTx(tx, userId)
+			// Serialize creation by this sponsor before checking the unique thread bounty.
+			await tx
+				.select({ userId: pointAccounts.userId })
+				.from(pointAccounts)
+				.where(eq(pointAccounts.userId, userId))
+				.for('update')
 			const [existing] = await tx
 				.select()
 				.from(bounties)
@@ -420,23 +427,22 @@ export class ForumBountyPlugin extends BasePlugin {
 			if (existing) {
 				return Result.err(failure('conflict', 'bounty.already_exists'))
 			}
-			const acct = await this.ensureAccountTx(tx, userId)
-			if (acct.balance < input.amount) {
+			const [debited] = await tx
+				.update(pointAccounts)
+				.set({
+					balance: sql`${pointAccounts.balance} - ${input.amount}`,
+					spentTotal: sql`${pointAccounts.spentTotal} + ${input.amount}`,
+					updatedAt: new Date(),
+				})
+				.where(and(eq(pointAccounts.userId, userId), gte(pointAccounts.balance, input.amount)))
+				.returning({ userId: pointAccounts.userId })
+			if (!debited)
 				return Result.err(
 					failure('invalid', 'bounty.insufficient_points', {
 						required: input.amount,
-						balance: acct.balance,
+						balance: (await this.ensureAccountTx(tx, userId)).balance,
 					}),
 				)
-			}
-			await tx
-				.update(pointAccounts)
-				.set({
-					balance: acct.balance - input.amount,
-					spentTotal: acct.spentTotal + input.amount,
-					updatedAt: new Date(),
-				})
-				.where(eq(pointAccounts.userId, userId))
 			await tx.insert(pointLedger).values({
 				userId,
 				delta: -input.amount,
@@ -516,16 +522,22 @@ export class ForumBountyPlugin extends BasePlugin {
 					winnerPostId: postId,
 					settledAt: now,
 				})
-				.where(and(eq(bounties.threadId, threadId), eq(bounties.status, 'open')))
+				.where(
+					and(
+						eq(bounties.threadId, threadId),
+						eq(bounties.status, 'open'),
+						gt(bounties.expiresAt, now),
+					),
+				)
 				.returning()
 			if (!settled) return null
 
-			const acct = await this.ensureAccountTx(tx, answerAuthorId)
+			await this.ensureAccountTx(tx, answerAuthorId)
 			await tx
 				.update(pointAccounts)
 				.set({
-					balance: acct.balance + settled.amount,
-					earnedTotal: acct.earnedTotal + settled.amount,
+					balance: sql`${pointAccounts.balance} + ${settled.amount}`,
+					earnedTotal: sql`${pointAccounts.earnedTotal} + ${settled.amount}`,
 					updatedAt: now,
 				})
 				.where(eq(pointAccounts.userId, answerAuthorId))
@@ -582,11 +594,11 @@ export class ForumBountyPlugin extends BasePlugin {
 				.where(and(eq(bounties.threadId, threadId), eq(bounties.status, 'open')))
 				.returning()
 			if (!refunded) return false
-			const acct = await this.ensureAccountTx(tx, refunded.sponsorId)
+			await this.ensureAccountTx(tx, refunded.sponsorId)
 			await tx
 				.update(pointAccounts)
 				.set({
-					balance: acct.balance + refunded.amount,
+					balance: sql`${pointAccounts.balance} + ${refunded.amount}`,
 					updatedAt: now,
 				})
 				.where(eq(pointAccounts.userId, refunded.sponsorId))

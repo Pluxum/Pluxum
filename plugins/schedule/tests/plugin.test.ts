@@ -182,8 +182,12 @@ describe('ForumSchedulePlugin', () => {
 		expect(sub.body.subscriberCount).toBe(1)
 
 		// At +2h: scheduled thread publishes, capsule stays sealed.
-		const tick1 = await schedule.tick(now + 2 * 3_600_000)
-		expect(tick1).toEqual({ published: 1, unlocked: 0 })
+		const ticks = await Promise.all([
+			schedule.tick(now + 2 * 3_600_000),
+			schedule.tick(now + 2 * 3_600_000),
+		])
+		expect(ticks.reduce((sum, tick) => sum + tick.published, 0)).toBe(1)
+		expect(ticks.every((tick) => tick.unlocked === 0)).toBe(true)
 
 		const mine = await client(host, alice.id).get('/ext/forum-schedule/mine')
 		const rawItems: unknown[] = Array.isArray(mine.body.items) ? mine.body.items : []

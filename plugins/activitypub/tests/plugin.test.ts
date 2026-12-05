@@ -213,7 +213,7 @@ describe('ForumActivityPubPlugin', () => {
 		// Signed Follow succeeds and triggers signed Accept(Follow) outbound delivery.
 		const inboxUrl = new URL('/ap/users/alice/inbox', host.http.origin)
 		const sigHeaders = signRequestHeaders(
-			inboxUrl,
+			new URL(inboxUrl.pathname, 'https://forum.example'),
 			'POST',
 			followBody,
 			`${remoteActor}#main-key`,
@@ -222,7 +222,11 @@ describe('ForumActivityPubPlugin', () => {
 		const signedInbox = await host.http.fetch(
 			new Request(inboxUrl, {
 				method: 'POST',
-				headers: { ...sigHeaders, 'content-type': 'application/activity+json' },
+				headers: {
+					...sigHeaders,
+					host: inboxUrl.host,
+					'content-type': 'application/activity+json',
+				},
 				body: followBody,
 			}),
 		)

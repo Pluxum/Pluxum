@@ -155,5 +155,19 @@ describe('ForumAnonymousPlugin', () => {
 		expect(revealed.body.aliases).toHaveLength(2)
 		expect(revealed.body.aliases[0].userId).toBe(alice.id)
 		expect(revealed.body.aliases[1].userId).toBe(bob.id)
+
+		const fresh = (
+			await core.createThread(aliceP, {
+				categoryId: talk.id,
+				title: 'Private author',
+				body: 'Anonymous at creation',
+				anonymous: true,
+			})
+		).unwrap()
+		expect(fresh.author.id).not.toBe(alice.id)
+		const profile = (await core.getUserProfile(bobP, alice.id)).unwrap()
+		expect(profile.threads.items).toHaveLength(0)
+		expect(profile.threadCount).toBe(0)
+		expect(await core.listRecentPublicPostsByUser(alice.id)).toEqual([])
 	})
 })

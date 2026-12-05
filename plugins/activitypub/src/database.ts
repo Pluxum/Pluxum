@@ -29,6 +29,7 @@ export const apFollowing = pgTable(
 		userId: uuid('user_id').notNull(),
 		actorUri: text('actor_uri').notNull(),
 		inboxUri: text('inbox_uri').notNull(),
+		followId: text('follow_id'),
 		status: text('status').notNull().default('pending'),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 	},

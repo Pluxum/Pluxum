@@ -8,7 +8,6 @@ import { Composer } from '../components/composer/composer'
 import { Button, ButtonLink } from '../components/ui/button'
 import { FormError, PageHeader, Panel } from '../components/ui/display'
 import { NativeSelect, TextInputField } from '../components/ui/field'
-import { attachAnonymous } from '../lib/anonymous.server'
 import { attachBounty } from '../lib/bounty.server'
 import { forumApi, orThrow, textField } from '../lib/forum-api.server'
 import { attachLive } from '../lib/live.server'
@@ -46,6 +45,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 	// The form's pick, else the URL's; the API checks the visitor may post there.
 	const slug = textField(form, 'category').trim() || params.slug
 	const { category } = orThrow(await forumApi.categoryThreads(request, slug))
+	const anonymous = textField(form, 'anonymous') === '1'
 	const scheduleAt = textField(form, 'scheduleAt').trim()
 	if (scheduleAt !== '') {
 		const scheduled = await forumApi.extAction(request, 'forum-schedule', 'create', {
@@ -54,6 +54,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 			title,
 			body,
 			scheduledAt: scheduleAt,
+			anonymous,
 		})
 		if (!scheduled.ok) return data({ error: scheduled.error.message }, { status: scheduled.status })
 		return redirect(`/c/${category.slug}`)
@@ -65,6 +66,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 			title,
 			body,
 			unlockAt: capsuleUnlockAt,
+			anonymous,
 		})
 		if (!capsule.ok) return data({ error: capsule.error.message }, { status: capsule.status })
 		const val = capsule.value
@@ -77,13 +79,17 @@ export async function action({ request, params }: Route.ActionArgs) {
 				: ''
 		return redirect(threadRef !== '' ? `/c/${category.slug}/t/${threadRef}` : `/c/${category.slug}`)
 	}
-	const result = await forumApi.createThread(request, { categoryId: category.id, title, body })
+	const result = await forumApi.createThread(request, {
+		categoryId: category.id,
+		title,
+		body,
+		anonymous,
+	})
 	if (!result.ok) return data({ error: result.error.message }, { status: result.status })
 	// A refused poll leaves the thread standing; its author can add it from the post's menu.
 	await Promise.all([
 		attachPoll(request, form, result.value.id),
 		attachLive(request, form, result.value.id),
-		attachAnonymous(request, form, result.value.id),
 		attachBounty(request, form, result.value.id),
 	])
 	return redirect(`/c/${category.slug}/t/${result.value.ref}`)

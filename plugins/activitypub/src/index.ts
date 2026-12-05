@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { errorDetail, failure, GUEST, isEntityId, type Principal } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
+import { ForumApiPlugin, fetchPublicHttp, publicHttpUrl } from '@pluxum/api'
 import { ForumAuth } from '@pluxum/auth'
 import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
 import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
 import type { Workbench } from '@pluxel/workbench'
-import { and, count, eq } from 'drizzle-orm'
+import { and, count, eq, isNull, or } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
@@ -109,12 +109,9 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		fetchOverrides.set(this, fn)
 	}
 
-	private doFetch(
-		input: Parameters<typeof fetch>[0],
-		init?: Parameters<typeof fetch>[1],
-	): Promise<Response> {
+	private doFetch(input: string, init?: Parameters<typeof fetch>[1]): Promise<Response> {
 		const impl = fetchOverrides.get(this)
-		return impl ? impl(input, init) : globalThis.fetch(input, init)
+		return impl ? impl(input, init) : fetchPublicHttp(input, init)
 	}
 
 	protected override async init(): Promise<void> {
@@ -438,7 +435,8 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			const publicCheck = await this.core.locatePost(GUEST, postId)
 			if (publicCheck.isErr()) return new Response('Not found', { status: 404 })
 			const snap = await this.core.postSnapshot(postId)
-			if (!snap) return new Response('Not found', { status: 404 })
+			if (!snap || (await this.core.anonymousThreadIds([snap.threadId])).size)
+				return new Response('Not found', { status: 404 })
 			const author = await this.core.getUser(snap.authorId)
 			if (author.isErr()) return new Response('Not found', { status: 404 })
 			const actorUri = this.actorIdFor(author.value.handle)
@@ -456,26 +454,22 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		return null
 	}
 
-	private async resolveRemotePublicKey(keyId: string): Promise<string | null> {
-		if (keyId.startsWith(this.origin())) {
-			const clean = keyId.split('#')[0] ?? ''
-			const m = /^\/ap\/users\/([^/]+)$/u.exec(new URL(clean).pathname)
-			if (m?.[1]) {
-				const user = await this.core.findUserByHandle(decodeURIComponent(m[1]))
-				if (user) return (await this.ensureKeys(user.id)).publicKeyPem
-			}
-		}
-		const actorUrl = keyId.split('#')[0] ?? keyId
+	private async resolveRemotePublicKey(actorUrl: string, keyId: string): Promise<string | null> {
 		try {
 			const res = await this.doFetch(actorUrl, {
 				headers: { accept: 'application/activity+json, application/ld+json, application/json' },
 			})
 			if (!res.ok) return null
 			const json: unknown = await res.json()
-			if (!record(json)) return null
+			if (!record(json) || json.id !== actorUrl) return null
 			const pk = json.publicKey
-			if (record(pk) && typeof pk.publicKeyPem === 'string') return pk.publicKeyPem
-			if (typeof json.publicKeyPem === 'string') return json.publicKeyPem
+			if (
+				record(pk) &&
+				pk.id === keyId &&
+				pk.owner === actorUrl &&
+				typeof pk.publicKeyPem === 'string'
+			)
+				return pk.publicKeyPem
 			return null
 		} catch {
 			return null
@@ -491,7 +485,13 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			})
 			if (!res.ok) return null
 			const json: unknown = await res.json()
-			if (!record(json) || typeof json.inbox !== 'string') return null
+			if (
+				!record(json) ||
+				json.id !== actorUri ||
+				typeof json.inbox !== 'string' ||
+				!publicHttpUrl(json.inbox)
+			)
+				return null
 			const endpoints = record(json.endpoints) ? json.endpoints : null
 			const sharedInboxUri =
 				endpoints && typeof endpoints.sharedInbox === 'string' ? endpoints.sharedInbox : null
@@ -503,12 +503,6 @@ export class ForumActivityPubPlugin extends BasePlugin {
 
 	private async receiveInbox(request: Request, targetHandle?: string): Promise<Response> {
 		const rawBody = await request.text()
-		const verified = await verifyRequestSignature(request, rawBody, (keyId) =>
-			this.resolveRemotePublicKey(keyId),
-		)
-		if (!verified.ok) {
-			return Response.json({ error: verified.reason }, { status: 401 })
-		}
 
 		let activity: unknown
 		try {
@@ -532,13 +526,25 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			return Response.json({ error: 'invalid actor URI' }, { status: 400 })
 		}
 
+		if (!publicHttpUrl(actorUri) || new URL(actorUri).origin === new URL(this.origin()).origin)
+			return new Response('Invalid remote actor', { status: 403 })
+		const verified = await verifyRequestSignature(
+			request,
+			rawBody,
+			(keyId) => this.resolveRemotePublicKey(actorUri, keyId),
+			new URL(this.origin()).host,
+		)
+		if (!verified.ok) return Response.json({ error: verified.reason }, { status: 401 })
 		const targetHandleFromObj = (obj: unknown): string | undefined => {
-			if (targetHandle) return targetHandle
 			const objUri =
 				typeof obj === 'string' ? obj : record(obj) && typeof obj.id === 'string' ? obj.id : ''
 			try {
 				const m = /^\/ap\/users\/([^/]+)$/u.exec(new URL(objUri).pathname)
-				return m?.[1] ? decodeURIComponent(m[1]) : undefined
+				if (!m?.[1]) return undefined
+				const handle = decodeURIComponent(m[1])
+				return objUri === this.actorIdFor(handle) && (!targetHandle || targetHandle === handle)
+					? handle
+					: undefined
 			} catch {
 				return undefined
 			}
@@ -581,6 +587,7 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		}
 
 		if (activity.type === 'Undo' && record(activity.object) && activity.object.type === 'Follow') {
+			if (activity.object.actor !== actorUri) return new Response('Actor mismatch', { status: 403 })
 			const handle = targetHandleFromObj(activity.object.object)
 			if (handle) {
 				const user = await this.core.findUserByHandle(handle)
@@ -596,18 +603,53 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		}
 
 		if (activity.type === 'Accept') {
+			const followId =
+				typeof activity.object === 'string'
+					? activity.object
+					: record(activity.object)
+						? activity.object.id
+						: null
+			if (typeof followId !== 'string') return new Response('Missing follow ID', { status: 400 })
+			// Older pending follows stored the actor pair but did not persist an activity ID.
+			const embedded =
+				record(activity.object) &&
+				activity.object.type === 'Follow' &&
+				activity.object.object === actorUri
+					? targetHandleFromObj(activity.object.actor)
+					: undefined
+			const legacyUser = embedded ? await this.core.findUserByHandle(embedded) : null
+			const recipient = targetHandle ? await this.core.findUserByHandle(targetHandle) : null
+			if (targetHandle && !recipient) return new Response('Not found', { status: 404 })
 			await this.database.transaction((tx) =>
 				tx
 					.update(apFollowing)
 					.set({ status: 'accepted' })
-					.where(eq(apFollowing.actorUri, actorUri)),
+					.where(
+						and(
+							or(
+								eq(apFollowing.followId, followId),
+								legacyUser
+									? and(isNull(apFollowing.followId), eq(apFollowing.userId, legacyUser.id))
+									: undefined,
+							),
+							eq(apFollowing.status, 'pending'),
+							eq(apFollowing.actorUri, actorUri),
+							recipient ? eq(apFollowing.userId, recipient.id) : undefined,
+						),
+					),
 			)
 			return new Response('Accepted', { status: 202 })
 		}
 
 		if (activity.type === 'Create' && record(activity.object) && activity.object.type === 'Note') {
-			const objId =
-				typeof activity.object.id === 'string' ? activity.object.id : `urn:uuid:${randomUUID()}`
+			const objId = activity.object.id
+			if (
+				typeof objId !== 'string' ||
+				!publicHttpUrl(objId) ||
+				new URL(objId).origin !== new URL(actorUri).origin ||
+				activity.object.attributedTo !== actorUri
+			)
+				return new Response('Invalid note ownership', { status: 403 })
 			const inReplyTo =
 				typeof activity.object.inReplyTo === 'string' ? activity.object.inReplyTo : null
 			let postId: string | null = null
@@ -646,7 +688,15 @@ export class ForumActivityPubPlugin extends BasePlugin {
 						: null
 			if (objId) {
 				await this.database.transaction((tx) =>
-					tx.delete(apObjects).where(eq(apObjects.objectUri, objId)),
+					tx
+						.delete(apObjects)
+						.where(
+							and(
+								eq(apObjects.objectUri, objId),
+								eq(apObjects.actorUri, actorUri),
+								eq(apObjects.direction, 'inbound'),
+							),
+						),
 				)
 			}
 			return new Response('Accepted', { status: 202 })
@@ -695,7 +745,7 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		if (!this.config.enabled) return
 		if (event.kind !== 'thread.created' && event.kind !== 'post.created') return
 		const publicOk = await this.core.locatePost(GUEST, event.postId)
-		if (publicOk.isErr()) return
+		if (publicOk.isErr() || (await this.core.anonymousThreadIds([event.threadId])).size) return
 		const author = await this.core.getUser(event.authorId)
 		if (author.isErr()) return
 
@@ -804,26 +854,26 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			const actor = await this.fetchRemoteActor(actorUri)
 			if (!actor) return Result.err(failure('unavailable', 'activitypub.remote_error'))
 
+			const me = await this.core.getUser(userId)
+			if (me.isErr()) return Result.err(me.error)
+			const localActor = this.actorIdFor(me.value.handle)
+			const followId = `${localActor}#follow-${randomUUID()}`
 			await this.database.transaction((tx) =>
 				tx
 					.insert(apFollowing)
-					.values({ userId, actorUri, inboxUri: actor.inboxUri, status: 'pending' })
+					.values({ userId, actorUri, followId, inboxUri: actor.inboxUri, status: 'pending' })
 					.onConflictDoUpdate({
 						target: [apFollowing.userId, apFollowing.actorUri],
-						set: { inboxUri: actor.inboxUri, status: 'pending' },
+						set: { followId, inboxUri: actor.inboxUri, status: 'pending' },
 					}),
 			)
-			const me = await this.core.getUser(userId)
-			if (me.isOk()) {
-				const localActor = this.actorIdFor(me.value.handle)
-				await this.deliverSigned(userId, `${localActor}#main-key`, actor.inboxUri, {
-					'@context': 'https://www.w3.org/ns/activitystreams',
-					id: `${localActor}#follow-${randomUUID()}`,
-					type: 'Follow',
-					actor: localActor,
-					object: actorUri,
-				})
-			}
+			await this.deliverSigned(userId, `${localActor}#main-key`, actor.inboxUri, {
+				'@context': 'https://www.w3.org/ns/activitystreams',
+				id: followId,
+				type: 'Follow',
+				actor: localActor,
+				object: actorUri,
+			})
 			return Result.ok({ actorUri, inboxUri: actor.inboxUri, status: 'pending' })
 		} catch {
 			return Result.err(failure('unavailable', 'activitypub.remote_error'))

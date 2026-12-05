@@ -76,7 +76,7 @@ Plugin config declared in `host/src/runtime-state.ts` applies until Workbench sa
 
 ### Tests
 
-Run a package's tests from its own folder with `npx vitest run` (`apps/web`, `packages/domain` and each plugin have their own). `vp run verify` runs everything, but it rebuilds `packages/domain/dist`, and that build can fail; if `dist` ends up empty, `vp pack --no-dts` in `packages/domain` restores it.
+Run a package's tests from its own folder with `vp test run`. `vp run verify` runs the workspace checks, package tests and production builds.
 
 ### Languages
 

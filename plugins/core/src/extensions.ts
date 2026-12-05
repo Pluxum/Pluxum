@@ -163,6 +163,8 @@ export class UiSlotRegistry {
 /** Optional post-extension DTO transformer contributed by plugins (e.g. anonymous identity masking). */
 export type DtoTransformContribution = Readonly<{
 	id: string
+	/** Reject the read when this transform cannot safely produce a response. */
+	required?: boolean
 	transformThreads?: <T extends ThreadDto>(
 		threads: readonly T[],
 		viewer: Principal,
@@ -224,14 +226,17 @@ export class DtoTransformRegistry {
 				if (transformed === TIMED_OUT) {
 					throw new Error(`No answer within ${EXTENSION_TIMEOUT_MS} ms`)
 				}
-				if (this.entries.get(entry.id) !== entry) return input
+				if (this.entries.get(entry.id) !== entry)
+					throw new Error('DTO transform stopped during request')
 				if (Array.isArray(transformed) && transformed.length === input.length) {
 					return transformed
 				}
+				throw new Error('DTO transform returned an invalid result')
 			} catch (error) {
 				onFailure(error, entry.id)
+				if (entry.required) throw error
+				return input
 			}
-			return input
 		}
 		return entries.reduce<Promise<T[]>>(
 			(chain, entry) => chain.then((current) => invoke(entry, current)),

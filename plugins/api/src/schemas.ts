@@ -377,6 +377,7 @@ export const updateCategoryBody = t.Object({
 })
 
 export const createThreadBody = t.Object({
+	anonymous: t.Optional(t.Boolean()),
 	categoryId: t.String({ maxLength: 64 }),
 	title: text(LIMITS.threadTitleMax),
 	body: text(LIMITS.postBodyMax),

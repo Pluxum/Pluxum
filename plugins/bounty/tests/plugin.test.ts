@@ -4,6 +4,7 @@ import { ForumCorePlugin } from '@pluxum/core'
 import { ForumReactionsPlugin } from '@pluxum/reactions'
 import { ForumSolvedPlugin } from '@pluxum/solved'
 import { Plugin } from '@pluxel/core'
+import { nodePostgres } from '@pluxel/services/pg/node-postgres'
 import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
@@ -59,7 +60,12 @@ class FakeAuth extends ForumAuth {
 
 const createHost = () =>
 	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
+		services: [
+			elysia(),
+			process.env.FORUM_TEST_BOUNTY_POSTGRES_URL
+				? postgres(nodePostgres({ connectionString: process.env.FORUM_TEST_BOUNTY_POSTGRES_URL }))
+				: postgres(pglite({ dataDir: 'memory://' })),
+		],
 	})
 
 type Host = Awaited<ReturnType<typeof createHost>>
@@ -176,5 +182,19 @@ describe('ForumBountyPlugin', () => {
 		expect(refunded).toBe(1)
 		const aliceAfterRefund = await client(host, alice.id).get('/ext/forum-bounty/wallet')
 		expect(aliceAfterRefund.body.balance).toBe(aliceBeforeRefund.body.balance + 30)
+
+		const targets = await Promise.all(
+			['First', 'Second'].map((title) =>
+				core.createThread(aliceP, { categoryId: talk.id, title, body: 'Concurrent escrow' }),
+			),
+		)
+		const balance = (await bounty.getWallet(aliceP)).unwrap().balance
+		const attempts = await Promise.all(
+			targets.map((thread) =>
+				bounty.createBounty(aliceP, { threadId: thread.unwrap().id, amount: balance }),
+			),
+		)
+		expect(attempts.filter((result) => result.isOk())).toHaveLength(1)
+		expect((await bounty.getWallet(aliceP)).unwrap().balance).toBe(0)
 	})
 })

@@ -19,6 +19,8 @@ export type ExtActionContribution<
 	/** The second path segment, e.g. `react`. */
 	action: string
 	method: ExtActionMethod
+	/** Additional scopes needed when the caller uses a bearer token. */
+	scopes?: readonly string[]
 	/** Whether a guest is turned away (401) before the handler runs. */
 	login: boolean
 	/**

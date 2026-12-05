@@ -195,6 +195,22 @@ describe('ForumAgentsPlugin', () => {
 		})
 		expect(rejectedRestRes.status).toBe(401)
 
+		const restricted = (
+			await agents.createToken(aliceP, { name: 'Reader', scopes: ['read'] })
+		).unwrap()
+		const deniedWrite = await apiFetch('/api/forum/threads', {
+			method: 'POST',
+			headers: { authorization: `Bearer ${restricted.token}`, 'content-type': 'application/json' },
+			body: JSON.stringify({ categoryId: talk.id, title: 'Scope test', body: 'Read only' }),
+		})
+		expect(deniedWrite.status).toBe(403)
+		const deniedMcp = await apiFetch('/api/forum/mcp', {
+			method: 'POST',
+			headers: { authorization: `Bearer ${restricted.token}`, 'content-type': 'application/json' },
+			body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+		})
+		expect(deniedMcp.status).toBe(403)
+
 		// 3. Outgoing webhook subscription & HMAC-SHA256 verification
 		const hookRes = await apiFetch('/api/forum/ext/forum-agents/create-webhook', {
 			method: 'POST',
@@ -275,6 +291,38 @@ describe('ForumAgentsPlugin', () => {
 		expect(postHookDelivery).toBeDefined()
 		const expectedSig = `sha256=${createHmac('sha256', hookSecret).update(postHookDelivery!.body).digest('hex')}`
 		expect(postHookDelivery!.headers['x-pluxum-signature']).toBe(expectedSig)
+		expect(JSON.parse(postHookDelivery!.body).data).toEqual({
+			threadId: restThread.id,
+			categoryId: talk.id,
+			postId: createdReply.id,
+		})
+		const hidden = (
+			await core.createCategory(adminP, { name: 'Restricted', slug: 'restricted' })
+		).unwrap()
+		;(
+			await core.setRoleGrant(adminP, 'member', {
+				node: 'category.view',
+				categoryId: hidden.id,
+				value: false,
+			})
+		).unwrap()
+		;(
+			await core.setRoleGrant(adminP, 'admin', {
+				node: 'category.view',
+				categoryId: hidden.id,
+				value: true,
+			})
+		).unwrap()
+		const hiddenThread = (
+			await core.createThread(adminP, {
+				categoryId: hidden.id,
+				title: 'Internal',
+				body: 'Members cannot see this',
+			})
+		).unwrap()
+		const deliveryCount = webhookRequests.length
+		;(await core.createPost(adminP, { threadId: hiddenThread.id, body: 'Internal reply' })).unwrap()
+		expect(webhookRequests).toHaveLength(deliveryCount)
 
 		// 5. Similar threads: solved thread boosted ahead of unsolved thread
 		const solvedThread = (

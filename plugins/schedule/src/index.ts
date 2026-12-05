@@ -19,7 +19,7 @@ import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
 import type { Workbench } from '@pluxel/workbench'
-import { and, asc, count, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { Type, type Static } from 'typebox'
 import * as v from 'valibot'
 import * as f from 'valibot-form'
@@ -57,6 +57,7 @@ export type CapsuleExt = Readonly<{
 }>
 
 const CreateScheduleInput = Type.Object({
+	anonymous: Type.Optional(Type.Boolean()),
 	kind: Type.Union([Type.Literal('thread'), Type.Literal('post')]),
 	categoryId: Type.Optional(Type.String({ maxLength: 64 })),
 	threadId: Type.Optional(Type.String({ maxLength: 64 })),
@@ -87,6 +88,7 @@ const CancelInput = Type.Object({ id: Type.String({ maxLength: 64 }) })
 const CancelOutput = Type.Object({ id: Type.String(), cancelled: Type.Boolean() })
 
 const CreateCapsuleInput = Type.Object({
+	anonymous: Type.Optional(Type.Boolean()),
 	categoryId: Type.String({ maxLength: 64 }),
 	title: Type.String({ minLength: 1, maxLength: 200 }),
 	body: Type.String({ minLength: 1, maxLength: 40_000 }),
@@ -473,6 +475,7 @@ export class ForumSchedulePlugin extends BasePlugin {
 				.values({
 					authorId: userId,
 					kind: input.kind,
+					anonymous: input.anonymous ?? false,
 					categoryId: input.categoryId ?? null,
 					threadId: input.threadId ?? null,
 					title: input.title?.trim() ?? null,
@@ -520,10 +523,14 @@ export class ForumSchedulePlugin extends BasePlugin {
 		if (row.status !== 'pending') {
 			return Result.ok({ id, cancelled: false })
 		}
-		await this.database.transaction((tx) =>
-			tx.update(scheduledPosts).set({ status: 'cancelled' }).where(eq(scheduledPosts.id, id)),
+		const [cancelled] = await this.database.transaction((tx) =>
+			tx
+				.update(scheduledPosts)
+				.set({ status: 'cancelled' })
+				.where(and(eq(scheduledPosts.id, id), eq(scheduledPosts.status, 'pending')))
+				.returning({ id: scheduledPosts.id }),
 		)
-		return Result.ok({ id, cancelled: true })
+		return Result.ok({ id, cancelled: Boolean(cancelled) })
 	}
 
 	async createCapsule(
@@ -542,6 +549,7 @@ export class ForumSchedulePlugin extends BasePlugin {
 		const created = await this.core.createThread(principal, {
 			categoryId: cat.id,
 			title: input.title,
+			anonymous: input.anonymous,
 			body: '此内容已封存为时间胶囊，到期后自动解封。',
 		})
 		if (created.isErr()) return Result.err(created.error)
@@ -615,12 +623,19 @@ export class ForumSchedulePlugin extends BasePlugin {
 	/** Processes due scheduled posts and expired sealed time capsules. */
 	async tick(nowMs = Date.now()): Promise<Readonly<{ published: number; unlocked: number }>> {
 		const now = new Date(nowMs)
+		const claimable = or(
+			eq(scheduledPosts.status, 'pending'),
+			and(
+				eq(scheduledPosts.status, 'publishing'),
+				lte(scheduledPosts.claimedAt, new Date(nowMs - 5 * 60_000)),
+			),
+		)
 		const [duePosts, dueCapsules] = await Promise.all([
 			this.database.read((db) =>
 				db
 					.select()
 					.from(scheduledPosts)
-					.where(and(eq(scheduledPosts.status, 'pending'), lte(scheduledPosts.scheduledAt, now)))
+					.where(and(claimable, lte(scheduledPosts.scheduledAt, now)))
 					.orderBy(asc(scheduledPosts.scheduledAt))
 					.limit(20),
 			),
@@ -654,69 +669,94 @@ export class ForumSchedulePlugin extends BasePlugin {
 	}
 
 	private async publishOne(row: typeof scheduledPosts.$inferSelect, now: Date): Promise<boolean> {
+		const [claimed] = await this.database.transaction((tx) =>
+			tx
+				.update(scheduledPosts)
+				.set({ status: 'publishing', claimedAt: now })
+				.where(
+					and(
+						eq(scheduledPosts.id, row.id),
+						row.status === 'pending'
+							? eq(scheduledPosts.status, 'pending')
+							: and(
+									eq(scheduledPosts.status, 'publishing'),
+									eq(scheduledPosts.claimedAt, row.claimedAt ?? new Date(0)),
+								),
+					),
+				)
+				.returning({ id: scheduledPosts.id }),
+		)
+		if (!claimed) return false
+		const ownedClaim = and(
+			eq(scheduledPosts.id, row.id),
+			eq(scheduledPosts.status, 'publishing'),
+			eq(scheduledPosts.claimedAt, now),
+		)
 		try {
-			const author = await this.core.principalOf(row.authorId)
-			if (row.kind === 'thread' && row.categoryId) {
-				const res = await this.core.createThread(author, {
-					categoryId: row.categoryId,
-					title: row.title ?? '',
-					body: row.body,
-				})
-				if (res.isErr()) {
-					await this.markFailed(row.id, res.error.message)
-					return false
-				}
-				const openingPostId = await this.core.openingPostIdOf(res.value.id)
+			const prior = await this.core.scheduledPublication(row.id, row.kind)
+			const result = prior ? Result.ok(prior) : await this.publishScheduled(row)
+			if (result.isErr()) {
 				await this.database.transaction((tx) =>
 					tx
 						.update(scheduledPosts)
-						.set({
-							status: 'published',
-							publishedAt: now,
-							publishedThreadId: res.value.id,
-							publishedPostId: openingPostId,
-						})
-						.where(eq(scheduledPosts.id, row.id)),
+						.set({ status: 'failed', error: result.error.message.slice(0, 500) })
+						.where(ownedClaim),
 				)
-				return true
+				return false
 			}
-			if (row.kind === 'post' && row.threadId) {
-				const res = await this.core.createPost(author, {
-					threadId: row.threadId,
-					body: row.body,
-				})
-				if (res.isErr()) {
-					await this.markFailed(row.id, res.error.message)
-					return false
-				}
-				await this.database.transaction((tx) =>
-					tx
-						.update(scheduledPosts)
-						.set({
-							status: 'published',
-							publishedAt: now,
-							publishedThreadId: res.value.threadId,
-							publishedPostId: res.value.id,
-						})
-						.where(eq(scheduledPosts.id, row.id)),
-				)
-				return true
-			}
-			await this.markFailed(row.id, 'missing target')
-			return false
+			const [completed] = await this.database.transaction((tx) =>
+				tx
+					.update(scheduledPosts)
+					.set({
+						status: 'published',
+						publishedAt: now,
+						publishedThreadId: result.value.threadId,
+						publishedPostId: result.value.postId,
+					})
+					.where(ownedClaim)
+					.returning({ id: scheduledPosts.id }),
+			)
+			return Boolean(completed)
 		} catch (error) {
-			await this.markFailed(row.id, error instanceof Error ? error.message : String(error))
+			this.ctx.logger.error('scheduled publication will be reconciled after its claim expires', {
+				error,
+				id: row.id,
+			})
 			return false
 		}
 	}
 
-	private async markFailed(id: string, message: string): Promise<void> {
-		await this.database.transaction((tx) =>
-			tx
-				.update(scheduledPosts)
-				.set({ status: 'failed', error: message.slice(0, 500) })
-				.where(eq(scheduledPosts.id, id)),
-		)
+	private async publishScheduled(
+		row: typeof scheduledPosts.$inferSelect,
+	): Promise<ForumResult<{ threadId: string; postId: string | null }>> {
+		const author = await this.core.principalOf(row.authorId)
+		if (row.kind === 'thread' && row.categoryId) {
+			const res = await this.core.createThread(
+				author,
+				{
+					categoryId: row.categoryId,
+					title: row.title ?? '',
+					body: row.body,
+					anonymous: row.anonymous,
+				},
+				row.id,
+			)
+			if (res.isErr()) return Result.err(res.error)
+			return Result.ok({
+				threadId: res.value.id,
+				postId: await this.core.openingPostIdOf(res.value.id),
+			})
+		}
+		if (row.kind === 'post' && row.threadId) {
+			const res = await this.core.createPost(
+				author,
+				{ threadId: row.threadId, body: row.body },
+				row.id,
+			)
+			if (res.isErr()) return Result.err(res.error)
+			return Result.ok({ threadId: res.value.threadId, postId: res.value.id })
+		}
+		return Result.err(failure('invalid', 'request.invalid'))
 	}
 
 	private async unlockOne(row: typeof timeCapsules.$inferSelect, now: Date): Promise<boolean> {

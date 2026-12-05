@@ -30,6 +30,7 @@ import {
 	type ExtFileContribution,
 } from './ext'
 import * as schema from './schemas'
+export { fetchPublicHttp, publicHttpUrl } from './public-http'
 
 export type {
 	ExtActionContribution,
@@ -236,8 +237,20 @@ export class ForumApiPlugin extends BasePlugin {
 	}
 
 	/** Resolves the caller's forum Principal from cookies or pluggable request authenticators. */
-	authenticateRequest(request: Request): Promise<Principal> {
-		return this.viewer(request)
+	async authenticateRequest(
+		request: Request,
+		requiredScopes: readonly string[] = ['read'],
+	): Promise<Principal> {
+		if (requiredScopes.includes('write')) this.requireSameOrigin(request)
+		const auth = await this.auth.authenticate(request)
+		if (
+			auth.status === 'forbidden' ||
+			(auth.status === 'authenticated' &&
+				auth.scopes &&
+				!requiredScopes.every((scope) => auth.scopes?.includes(scope)))
+		)
+			throw new ApiFailure(403, keyed('forbidden', 'permission.denied'))
+		return auth.status === 'authenticated' ? this.core.principalOf(auth.userId) : GUEST
 	}
 
 	private async runRaw(scope: RawEndpointScope, request: Request): Promise<Response> {
@@ -422,7 +435,11 @@ export class ForumApiPlugin extends BasePlugin {
 		if (found.method !== method) {
 			throw new ApiFailure(405, keyed('invalid', 'request.method'))
 		}
-		const principal = await (method === 'POST' ? this.actor(request) : this.viewer(request))
+		const principal = await (found.scopes
+			? this.authenticateRequest(request, [method === 'POST' ? 'write' : 'read', ...found.scopes])
+			: method === 'POST'
+				? this.actor(request)
+				: this.viewer(request))
 		if (found.login && principal.userId === null) {
 			throw new ApiFailure(401, keyed('unauthenticated', 'auth.required'))
 		}
@@ -777,10 +794,7 @@ export class ForumApiPlugin extends BasePlugin {
 	 * pages stay up while the session store is down.
 	 */
 	private async viewer(request: Request): Promise<Principal> {
-		const authentication = await this.auth.authenticate(request)
-		return authentication.status === 'authenticated'
-			? this.core.principalOf(authentication.userId)
-			: GUEST
+		return this.authenticateRequest(request)
 	}
 
 	/**
@@ -790,6 +804,13 @@ export class ForumApiPlugin extends BasePlugin {
 	private async actor(request: Request): Promise<Principal> {
 		this.requireSameOrigin(request)
 		const authentication = await this.auth.authenticate(request)
+		if (
+			authentication.status === 'forbidden' ||
+			(authentication.status === 'authenticated' &&
+				authentication.scopes &&
+				!authentication.scopes.includes('write'))
+		)
+			throw new ApiFailure(403, keyed('forbidden', 'permission.denied'))
 		if (authentication.status === 'unavailable') {
 			throw new ApiFailure(503, keyed('unavailable', 'login.unavailable'))
 		}

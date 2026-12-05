@@ -95,7 +95,6 @@ function parseCategorySlugs(csv: string): Set<string> {
 export class ForumAnonymousPlugin extends BasePlugin {
 	private database!: PluginDatabaseHandle<typeof AnonymousDatabase>
 	private readonly config = this.configs.use(ForumAnonymousConfig)
-	private readonly optInThreads = new Set<string>()
 	private configuredSlugs = new Set<string>()
 
 	constructor(
@@ -108,15 +107,19 @@ export class ForumAnonymousPlugin extends BasePlugin {
 	protected override async init(): Promise<void> {
 		this.database = await this.ctx.service(Pg).use(AnonymousDatabase)
 		this.configuredSlugs = parseCategorySlugs(this.config.categories)
-		this.configs.onUpdate(this.config, ({ desired }) => {
+		this.configs.onUpdate(this.config, async ({ desired }) => {
 			const parsed = v.parse(ForumAnonymousConfig, desired)
 			this.configuredSlugs = parseCategorySlugs(parsed.categories)
+			await this.core.protectThreads([], [...this.configuredSlugs])
 		})
 
 		const existing = await this.database.read((db) =>
 			db.select({ threadId: anonymousThreads.threadId }).from(anonymousThreads),
 		)
-		for (const row of existing) this.optInThreads.add(row.threadId)
+		await this.core.protectThreads(
+			existing.map((row) => row.threadId),
+			[...this.configuredSlugs],
+		)
 
 		this.ctx.effects.defer(
 			this.core.registerPermissions({
@@ -128,6 +131,7 @@ export class ForumAnonymousPlugin extends BasePlugin {
 		this.ctx.effects.defer(
 			this.core.registerDtoTransform({
 				id: ANONYMOUS_TRANSFORM_ID,
+				required: true,
 				transformThreads: (threads) => this.maskThreads(threads),
 				transformPosts: (posts) => this.maskPosts(posts),
 			}),
@@ -183,7 +187,12 @@ export class ForumAnonymousPlugin extends BasePlugin {
 				handle: ({ principal, input }) => this.revealThread(principal, input.threadId),
 			}),
 		)
-		this.ctx.effects.defer(() => this.optInThreads.clear())
+		this.ctx.effects.defer(
+			this.core.registerAnonymityPolicy({
+				allowsOptIn: () => this.config.allowOptIn,
+				category: (slug) => this.configuredSlugs.has(slug),
+			}),
+		)
 
 		this.ctx.service(WorkbenchRef)?.publish(AnonymousWorkbench, {
 			anonymous: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
@@ -204,20 +213,7 @@ export class ForumAnonymousPlugin extends BasePlugin {
 	}
 
 	private async resolveAnonymousThreadIds(threadIds: readonly string[]): Promise<Set<string>> {
-		const ids = threadIds.filter(isEntityId)
-		const out = new Set<string>()
-		const unresolved: string[] = []
-		for (const id of ids) {
-			if (this.optInThreads.has(id)) out.add(id)
-			else unresolved.push(id)
-		}
-		if (unresolved.length > 0 && this.configuredSlugs.size > 0) {
-			const slugs = await this.core.threadCategorySlugs(unresolved)
-			for (const [id, slug] of slugs) {
-				if (this.configuredSlugs.has(slug)) out.add(id)
-			}
-		}
-		return out
+		return this.core.anonymousThreadIds(threadIds.filter(isEntityId))
 	}
 
 	async threadExt(
@@ -252,7 +248,7 @@ export class ForumAnonymousPlugin extends BasePlugin {
 				.values({ threadId: located.value.threadId })
 				.onConflictDoNothing(),
 		)
-		this.optInThreads.add(located.value.threadId)
+		await this.core.protectThreads([located.value.threadId])
 		if (snap) {
 			await this.ensureAliases(
 				new Map([[located.value.threadId, new Set([snap.authorId])]]),
@@ -299,10 +295,20 @@ export class ForumAnonymousPlugin extends BasePlugin {
 		neededByThread: Map<string, Set<string>>,
 		opByThread: Map<string, string>,
 	): Promise<Map<string, Map<string, { aliasNumber: number; codename: string }>>> {
-		const threadIds = [...neededByThread.keys()].filter(isEntityId)
+		const threadIds = [...neededByThread.keys()].filter(isEntityId).toSorted()
 		if (threadIds.length === 0) return new Map()
 
 		return this.database.transaction(async (tx) => {
+			await tx
+				.insert(anonymousThreads)
+				.values(threadIds.map((threadId) => ({ threadId })))
+				.onConflictDoNothing()
+			await tx
+				.select({ id: anonymousThreads.threadId })
+				.from(anonymousThreads)
+				.where(inArray(anonymousThreads.threadId, threadIds))
+				.orderBy(asc(anonymousThreads.threadId))
+				.for('update')
 			const existing = await tx
 				.select()
 				.from(anonymousAliases)
@@ -358,8 +364,9 @@ export class ForumAnonymousPlugin extends BasePlugin {
 		aliasMap: Map<string, Map<string, { aliasNumber: number; codename: string }>>,
 		user: UserDto,
 	): UserDto {
+		if (user.ext?.[ANONYMOUS_EXT_ID]) return user
 		const entry = aliasMap.get(threadId)?.get(user.id)
-		if (!entry) return user
+		if (!entry) throw new Error('Anonymous alias unavailable')
 		return {
 			id: syntheticAnonId(threadId, entry.aliasNumber),
 			handle: `anon-${entry.aliasNumber}`,
@@ -378,13 +385,10 @@ export class ForumAnonymousPlugin extends BasePlugin {
 			opByThread.set(t.id, t.author.id)
 			const set = needed.get(t.id) ?? new Set<string>()
 			set.add(t.author.id)
-			if (t.opening) {
-				set.add(t.opening.author.id)
-				if (t.opening.replyTo) set.add(t.opening.replyTo.id)
-			}
-			if (t.latestReply) {
-				set.add(t.latestReply.author.id)
-				if (t.latestReply.replyTo) set.add(t.latestReply.replyTo.id)
+			for (const nested of [t.opening, t.latestReply]) {
+				if (!nested) continue
+				for (const user of [nested.author, nested.replyTo])
+					if (user && !user.ext?.[ANONYMOUS_EXT_ID]) set.add(user.id)
 			}
 			needed.set(t.id, set)
 		}
@@ -445,6 +449,5 @@ export class ForumAnonymousPlugin extends BasePlugin {
 			await tx.delete(anonymousThreads).where(eq(anonymousThreads.threadId, event.threadId))
 			await tx.delete(anonymousAliases).where(eq(anonymousAliases.threadId, event.threadId))
 		})
-		this.optInThreads.delete(event.threadId)
 	}
 }

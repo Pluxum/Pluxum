@@ -62,6 +62,7 @@ export async function verifyRequestSignature(
 	request: Request,
 	rawBody: string,
 	resolvePublicKey: (keyId: string) => Promise<string | null>,
+	publicHost: string,
 ): Promise<Readonly<{ ok: true; keyId: string }> | Readonly<{ ok: false; reason: string }>> {
 	const sigHeader = request.headers.get('signature')
 	if (!sigHeader) return { ok: false, reason: 'missing Signature header' }
@@ -77,26 +78,23 @@ export async function verifyRequestSignature(
 	}
 
 	const sentDate = request.headers.get('date')
-	if (sentDate) {
-		const parsedDate = Date.parse(sentDate)
-		if (!Number.isNaN(parsedDate) && Math.abs(Date.now() - parsedDate) > 12 * 3_600_000) {
-			return { ok: false, reason: 'Signature Date outside allowed clock skew' }
-		}
-	}
+	const parsedDate = sentDate ? Date.parse(sentDate) : Number.NaN
+	if (!Number.isFinite(parsedDate) || Math.abs(Date.now() - parsedDate) > 12 * 3_600_000)
+		return { ok: false, reason: 'Invalid or expired signature date' }
 
+	const headerNames = (params.get('headers') ?? '').toLowerCase().split(/\s+/u).filter(Boolean)
+	if (!['(request-target)', 'host', 'date', 'digest'].every((h) => headerNames.includes(h)))
+		return { ok: false, reason: 'Missing signed header' }
 	const publicKeyPem = await resolvePublicKey(keyId)
 	if (!publicKeyPem) return { ok: false, reason: 'unable to resolve public key' }
 
 	const url = new URL(request.url)
-	const headerNames = (params.get('headers') ?? 'date').split(/\s+/u).filter(Boolean)
 	const lines = headerNames.map((name) => {
 		const lower = name.toLowerCase()
 		if (lower === '(request-target)') {
 			return `(request-target): ${request.method.toLowerCase()} ${url.pathname}${url.search}`
 		}
-		if (lower === 'host' && !request.headers.has('host')) {
-			return `host: ${url.host}`
-		}
+		if (lower === 'host') return `host: ${publicHost}`
 		return `${lower}: ${request.headers.get(lower) ?? ''}`
 	})
 

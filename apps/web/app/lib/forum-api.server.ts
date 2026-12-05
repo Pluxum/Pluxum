@@ -549,7 +549,7 @@ export const forumApi = {
 		),
 	createThread: async (
 		request: Request,
-		body: Readonly<{ categoryId: string; title: string; body: string }>,
+		body: Readonly<{ categoryId: string; title: string; body: string; anonymous?: boolean }>,
 	) => {
 		const result = await call<ThreadDto>(request, '/threads', { method: 'POST', body })
 		if (result.ok) categoriesCache.clear()

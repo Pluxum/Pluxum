@@ -143,6 +143,7 @@ export const threads = pgTable(
 			.notNull()
 			.references(() => users.id),
 		title: text('title').notNull(),
+		anonymous: boolean('anonymous').notNull().default(false),
 		pinned: boolean('pinned').notNull().default(false),
 		locked: boolean('locked').notNull().default(false),
 		/** Visible posts after the opening post. */
