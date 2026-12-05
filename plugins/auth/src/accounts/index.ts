@@ -28,6 +28,7 @@ import {
 	verifyPassword,
 } from './password'
 import { AccountsWorkbench, type AccountsStatus, type ResetLinkInput } from './workbench'
+import { clientAddress } from './client-address'
 
 export { ForumAccountsConfig } from './config'
 
@@ -624,13 +625,4 @@ function isUniqueViolation(error: unknown): boolean {
 		if ('code' in current && current.code === '23505') return true
 	}
 	return false
-}
-
-/**
- * Who sent the request, for per-client limits: the first `X-Forwarded-For` hop (the HTTPS proxy
- * in front of the web app sets it), else a shared bucket.
- */
-function clientAddress(request: Request): string {
-	const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-	return forwarded && forwarded.length <= 64 ? forwarded : 'unknown'
 }

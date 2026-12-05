@@ -164,7 +164,9 @@ describe('ForumBountyPlugin', () => {
 		expect(bobAfterWin.body.balance).toBe(143)
 		const q1Detail = await client(host).get(`/threads/${q1.id}`)
 		expect(q1Detail.body.thread.ext[BOUNTY_EXT_ID].status).toBe('awarded')
-		expect(q1Detail.body.thread.ext[BOUNTY_EXT_ID].winnerUserId).toBe(bob.id)
+		expect(q1Detail.body.thread.ext[BOUNTY_EXT_ID].winnerPostId).toBeTypeOf('string')
+		expect(q1Detail.body.thread.ext[BOUNTY_EXT_ID]).not.toHaveProperty('winnerUserId')
+		expect(q1Detail.body.thread.ext[BOUNTY_EXT_ID]).not.toHaveProperty('sponsorId')
 		// Delivered accepted + bounty.awarded notices.
 		expect(delivered.length).toBeGreaterThanOrEqual(2)
 

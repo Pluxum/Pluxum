@@ -23,7 +23,6 @@ type BountyData = Readonly<{
 	amount: number
 	status: string
 	expiresAt: string
-	winnerUserId: string | null
 	winnerPostId: string | null
 }>
 
@@ -61,7 +60,6 @@ function bountyOf(thread: ThreadDto): BountyData | null {
 		amount: value.amount,
 		status: value.status,
 		expiresAt: value.expiresAt,
-		winnerUserId: typeof value.winnerUserId === 'string' ? value.winnerUserId : null,
 		winnerPostId: typeof value.winnerPostId === 'string' ? value.winnerPostId : null,
 	}
 }

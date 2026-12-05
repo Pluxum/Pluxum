@@ -1,5 +1,6 @@
 import {
 	placeholderUser,
+	noticeDetail,
 	errorDetail,
 	failure,
 	failureOf,
@@ -267,6 +268,9 @@ export type ActivityQuery = Readonly<{
 }>
 export type ActivityCount = Readonly<{ count: number }>
 export type ThreadActivity = Readonly<{ count: number; floor: number | null }>
+
+/** Who an anonymous thread's notices say acted. */
+const ANONYMOUS_ACTOR = '匿名成员'
 
 /** `activitySince` stops counting here; a client shows more as 「99+」. */
 const ACTIVITY_COUNT_MAX = 100
@@ -1192,12 +1196,18 @@ export class ForumCorePlugin extends BasePlugin {
 			if (!found || !this.can(reader, 'thread.view', this.threadResource(found.thread))) return []
 			// Channels persist and forward the title separately from the actor DTO.
 			if (found.thread.anonymous && notification.actor) {
+				// Keep the notice's wording (and its translation) with the actor's name swapped out.
+				const { titleKey, titleParams } = notification
+				const reworded =
+					titleKey !== undefined && titleParams !== undefined && 'actor' in titleParams
+						? noticeDetail(titleKey, { ...titleParams, actor: ANONYMOUS_ACTOR })
+						: null
 				delivery = {
 					...notification,
 					actor: null,
-					title: '匿名主题有新动态',
-					titleKey: undefined,
-					titleParams: undefined,
+					title: reworded?.title ?? '匿名主题有新动态',
+					titleKey: reworded?.key,
+					titleParams: reworded?.params,
 				}
 			}
 		}

@@ -43,6 +43,8 @@ const StateInput = Type.Object({
 	version: Type.Optional(Type.String({ maxLength: 12 })),
 })
 
+const ANONYMOUS_TYPER = '匿名成员'
+
 type ViewerEntry = { userId: string | null; expiresAt: number }
 type TyperEntry = { userId: string; handle: string; displayName: string; expiresAt: number }
 type ThreadPresence = {
@@ -182,19 +184,29 @@ export class ForumPresencePlugin extends BasePlugin {
 		return users.size + guests
 	}
 
-	private snapshot(threadId: string, now: number): PresenceState {
+	/** In an anonymous thread only the typer themselves sees who they are. */
+	private snapshot(
+		threadId: string,
+		now: number,
+		viewerId: string | null,
+		anonymous: boolean,
+	): PresenceState {
 		this.pruneThread(threadId, now)
 		const state = this.threads.get(threadId)
 		if (!state) return { viewers: 0, typers: [], version: 0 }
 		return {
 			viewers: this.countViewers(state),
-			typers: [...state.typers.values()].map(({ userId, handle, displayName }) => ({
-				userId,
-				handle,
-				displayName,
-			})),
+			typers: [...state.typers.values()].map(({ userId, handle, displayName }, index) =>
+				anonymous && userId !== viewerId
+					? { userId: `anonymous-${index}`, handle: '', displayName: ANONYMOUS_TYPER }
+					: { userId, handle, displayName },
+			),
 			version: state.version,
 		}
+	}
+
+	private async isAnonymous(threadId: string): Promise<boolean> {
+		return (await this.core.anonymousThreadIds([threadId])).size > 0
 	}
 
 	async ping(
@@ -206,6 +218,7 @@ export class ForumPresencePlugin extends BasePlugin {
 		const located = await this.core.locateThread(principal, threadRef)
 		if (located.isErr()) return Result.err(located.error)
 		const threadId = located.value.threadId
+		const anonymous = await this.isAnonymous(threadId)
 		const now = Date.now()
 		const cleanClient = clientId.trim().slice(0, 64)
 		const key =
@@ -222,7 +235,7 @@ export class ForumPresencePlugin extends BasePlugin {
 					this.core.publishBus([`presence:${threadId}`])
 				}
 			}
-			return Result.ok(this.snapshot(threadId, now))
+			return Result.ok(this.snapshot(threadId, now, principal.userId, anonymous))
 		}
 
 		const state = this.getOrCreate(threadId)
@@ -257,7 +270,7 @@ export class ForumPresencePlugin extends BasePlugin {
 			state.version += 1
 			this.core.publishBus([`presence:${threadId}`])
 		}
-		return Result.ok(this.snapshot(threadId, now))
+		return Result.ok(this.snapshot(threadId, now, principal.userId, anonymous))
 	}
 
 	async getState(
@@ -268,6 +281,7 @@ export class ForumPresencePlugin extends BasePlugin {
 		const located = await this.core.locateThread(principal, threadRef)
 		if (located.isErr()) return Result.err(located.error)
 		const threadId = located.value.threadId
+		const anonymous = await this.isAnonymous(threadId)
 		const waitSec =
 			options.wait !== undefined && /^\d+$/.test(options.wait) ? Number(options.wait) : 0
 		const knownVersion =
@@ -275,7 +289,7 @@ export class ForumPresencePlugin extends BasePlugin {
 				? Number(options.version)
 				: null
 
-		const current = this.snapshot(threadId, Date.now())
+		const current = this.snapshot(threadId, Date.now(), principal.userId, anonymous)
 		if (waitSec > 0 && knownVersion !== null && current.version === knownVersion) {
 			await this.core.waitBus(
 				[`presence:${threadId}`],
@@ -283,6 +297,6 @@ export class ForumPresencePlugin extends BasePlugin {
 				options.signal,
 			)
 		}
-		return Result.ok(this.snapshot(threadId, Date.now()))
+		return Result.ok(this.snapshot(threadId, Date.now(), principal.userId, anonymous))
 	}
 }

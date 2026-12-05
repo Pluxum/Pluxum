@@ -50,7 +50,6 @@ export type ThreadBountyExt = Readonly<{
 	amount: number
 	status: string
 	expiresAt: string
-	winnerUserId: string | null
 	winnerPostId: string | null
 }>
 
@@ -60,11 +59,9 @@ export type UserPointsExt = Readonly<{
 
 const BountyDto = Type.Object({
 	threadId: Type.String(),
-	sponsorId: Type.String(),
 	amount: Type.Integer(),
 	status: Type.String(),
 	expiresAt: Type.String(),
-	winnerUserId: Type.Union([Type.String(), Type.Null()]),
 	winnerPostId: Type.Union([Type.String(), Type.Null()]),
 })
 
@@ -632,14 +629,13 @@ export class ForumBountyPlugin extends BasePlugin {
 		)
 	}
 
+	/** Carries no user IDs: in an anonymous thread they would name the author and the winner. */
 	private toBountyDto(row: typeof bounties.$inferSelect): Static<typeof BountyDto> {
 		return {
 			threadId: row.threadId,
-			sponsorId: row.sponsorId,
 			amount: row.amount,
 			status: row.status,
 			expiresAt: row.expiresAt.toISOString(),
-			winnerUserId: row.winnerUserId,
 			winnerPostId: row.winnerPostId,
 		}
 	}

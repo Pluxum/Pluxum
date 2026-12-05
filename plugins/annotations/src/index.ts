@@ -33,6 +33,8 @@ const AuthorDto = Type.Object({
 	displayName: Type.String(),
 })
 
+const ANONYMOUS_AUTHOR = { id: '', handle: '', displayName: '匿名成员' }
+
 export const AnnotationDto = Type.Object({
 	id: Type.String(),
 	threadId: Type.String(),
@@ -223,7 +225,11 @@ export class ForumAnnotationsPlugin extends BasePlugin {
 				.where(and(eq(annotations.threadId, located.value.threadId), isNull(annotations.deletedAt)))
 				.orderBy(asc(annotations.createdAt)),
 		)
-		const authors = await this.loadAuthors(rows.map((row) => row.authorId))
+		// In an anonymous thread readers see whose notes they are only for their own.
+		const anonymous = (await this.core.anonymousThreadIds([located.value.threadId])).size > 0
+		const authors = await this.loadAuthors(
+			rows.map((row) => row.authorId).filter((id) => !anonymous || id === principal.userId),
+		)
 		const canModerate = this.core.can(principal, 'post.delete', located.value.resource)
 		return Result.ok({
 			items: rows.map((row) => ({
@@ -234,7 +240,10 @@ export class ForumAnnotationsPlugin extends BasePlugin {
 				prefix: row.prefix,
 				suffix: row.suffix,
 				body: row.body,
-				author: authors.get(row.authorId) ?? null,
+				author:
+					anonymous && row.authorId !== principal.userId
+						? ANONYMOUS_AUTHOR
+						: (authors.get(row.authorId) ?? null),
 				createdAt: row.createdAt.toISOString(),
 				canDelete: principal.userId !== null && (row.authorId === principal.userId || canModerate),
 			})),

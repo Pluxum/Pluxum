@@ -8,6 +8,7 @@ import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
 import { ForumAccountsPlugin } from '../src'
+import { clientAddress } from '../src/accounts/client-address'
 import { hashPassword, needsRehash, verifyPassword } from '../src/accounts/password'
 
 const ORIGIN = 'https://forum.test'
@@ -325,5 +326,22 @@ describe('forum accounts plugin', () => {
 		})
 		expect(again.status).toBe(201)
 		expect(again.body.userId).not.toBe(userId)
+	})
+})
+
+const of = (xff: string) =>
+	clientAddress(new Request('http://app/', { headers: { 'x-forwarded-for': xff } }))
+
+describe('clientAddress', () => {
+	it('ignores hops the client wrote in front of the CDN', () => {
+		// client-forged, real client (added by Cloudflare), Cloudflare edge (added by Traefik)
+		expect(of('1.2.3.4, 203.0.113.9, 162.158.1.1')).toBe('203.0.113.9')
+		expect(of('9.9.9.9, 203.0.113.9, 162.158.1.1')).toBe('203.0.113.9')
+	})
+
+	it('takes a direct peer as is', () => {
+		expect(of('203.0.113.9')).toBe('203.0.113.9')
+		expect(of('garbage')).toBe('unknown')
+		expect(of('')).toBe('unknown')
 	})
 })

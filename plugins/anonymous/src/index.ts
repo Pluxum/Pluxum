@@ -276,6 +276,12 @@ export class ForumAnonymousPlugin extends BasePlugin {
 				.orderBy(asc(anonymousAliases.aliasNumber)),
 		)
 		const users = await Promise.all(rows.map((r) => this.core.getUser(r.userId)))
+		// Every reveal leaves a trace of who looked.
+		this.ctx.logger.warn('anonymous identities revealed', {
+			actorId: principal.userId,
+			threadId: located.value.threadId,
+			aliases: rows.length,
+		})
 		return Result.ok({
 			threadId: located.value.threadId,
 			aliases: rows.map((r, i) => {

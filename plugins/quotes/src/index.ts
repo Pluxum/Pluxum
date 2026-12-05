@@ -237,6 +237,8 @@ export class ForumQuotesPlugin extends BasePlugin {
 		const firsts = [
 			...new Map(rows.toReversed().map((row) => [row.sourcePostId, row])).values(),
 		].toReversed()
+		// An anonymous thread's posts must not name who wrote them.
+		const anonymous = await this.core.anonymousThreadIds(firsts.map((row) => row.sourceThreadId))
 		const located = await Promise.all(
 			firsts.map(async (row) => {
 				const [source, target] = await Promise.all([
@@ -244,14 +246,16 @@ export class ForumQuotesPlugin extends BasePlugin {
 					this.core.locatePost(principal, row.targetPostId),
 				])
 				if (source.isErr()) return null
-				const author = await this.core.getUser(source.value.authorId)
+				const author = anonymous.has(row.sourceThreadId)
+					? null
+					: await this.core.getUser(source.value.authorId)
 				const item: QuotingPost = {
 					postId: source.value.postId,
 					threadRef: source.value.threadRef,
 					threadKind: source.value.threadKind,
 					threadTitle: source.value.threadTitle,
 					floor: source.value.postNumber,
-					author: author.isOk()
+					author: author?.isOk()
 						? {
 								id: author.value.id,
 								handle: author.value.handle,

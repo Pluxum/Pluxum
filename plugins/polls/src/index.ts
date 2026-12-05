@@ -215,6 +215,8 @@ export class ForumPollsPlugin extends BasePlugin {
 	private async dtosOf(rows: readonly PollRow[], viewer: Principal): Promise<Map<string, PollDto>> {
 		if (rows.length === 0) return new Map()
 		const threadIds = rows.map((row) => row.threadId)
+		// Voters of a poll in an anonymous thread stay hidden: the author may be among them.
+		const anonymous = await this.core.anonymousThreadIds(threadIds)
 		const { options, tallies, voters, mine } = await this.database.read(async (db) => ({
 			options: await db
 				.select()
@@ -250,7 +252,7 @@ export class ForumPollsPlugin extends BasePlugin {
 				const dto: PollDto = {
 					question: row.question,
 					multiple: row.multiple,
-					publicVoters: row.publicVoters,
+					publicVoters: row.publicVoters && !anonymous.has(row.threadId),
 					closesAt: row.closesAt?.toISOString() ?? null,
 					closed: row.closesAt !== null && row.closesAt.getTime() <= now,
 					options: options
@@ -438,7 +440,8 @@ export class ForumPollsPlugin extends BasePlugin {
 		if (row === null || (await this.core.locateThread(principal, row.threadId)).isErr()) {
 			return notFound()
 		}
-		if (!row.publicVoters) return Result.err(failure('forbidden', 'polls.voters_hidden'))
+		if (!row.publicVoters || (await this.core.anonymousThreadIds([row.threadId])).size > 0)
+			return Result.err(failure('forbidden', 'polls.voters_hidden'))
 		if (!Number.isSafeInteger(position) || position < 0) return notFound()
 		const where = and(eq(pollVotes.threadId, row.threadId), eq(pollVotes.position, position))
 		const { total, ids } = await this.database.read(async (db) => {

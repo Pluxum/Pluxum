@@ -191,9 +191,12 @@ export class ForumSolvedPlugin extends BasePlugin {
 		const rows = await this.database.read((db) =>
 			db.select().from(solutions).where(inArray(solutions.threadId, ids)),
 		)
+		// An anonymous thread's answer must not name who wrote it.
+		const anonymous = await this.core.anonymousThreadIds(rows.map((row) => row.threadId))
+		const named = rows.filter((row) => !anonymous.has(row.threadId))
 		const authors = new Map<string, UserDto | null>()
 		await Promise.all(
-			[...new Set(rows.map((row) => row.answerAuthorId))].map(async (id) => {
+			[...new Set(named.map((row) => row.answerAuthorId))].map(async (id) => {
 				const user = await this.core.getUser(id)
 				authors.set(
 					id,
@@ -208,7 +211,7 @@ export class ForumSolvedPlugin extends BasePlugin {
 				postId: row.postId,
 				floor: row.postNumber,
 				excerpt: row.excerpt,
-				author: authors.get(row.answerAuthorId) ?? null,
+				author: anonymous.has(row.threadId) ? null : (authors.get(row.answerAuthorId) ?? null),
 				acceptedAt: row.acceptedAt.toISOString(),
 			})
 		}
