@@ -3,6 +3,7 @@ import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
 import { Plugin } from '@pluxel/core'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
@@ -93,7 +94,7 @@ async function boot(options: { password?: string } = {}) {
 	servers.push(smtp)
 	const host = await createTestHost({
 		workbench: true,
-		services: [elysia(), pglite({ dataDir: 'memory://' })],
+		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
 	})
 	hosts.push(host)
 	await host.commit((change) => {

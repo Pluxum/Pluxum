@@ -3,6 +3,7 @@ import { ForumCorePlugin } from '@pluxum/core'
 import { ForumRedisPlugin } from '@pluxum/redis'
 import { Plugin } from '@pluxel/core'
 import { Redis, RedisNotRunningError, type RedisConnection } from '@pluxel/plugin-redis'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -15,7 +16,7 @@ const COOKIE = '__Host-forum_session'
 
 const createHost = () =>
 	createTestHost({
-		services: [pglite({ dataDir: 'memory://' })],
+		services: [postgres(pglite({ dataDir: 'memory://' }))],
 	})
 
 type Host = Awaited<ReturnType<typeof createHost>>

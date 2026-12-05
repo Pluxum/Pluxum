@@ -2,6 +2,7 @@ import { GUEST } from '@pluxum/domain'
 import { ForumCorePlugin } from '@pluxum/core'
 import { BasePlugin, Plugin } from '@pluxel/core'
 import { CachePlugin, MemoryCacheBackendPlugin } from '@pluxel/plugin-cache'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
@@ -32,7 +33,7 @@ class CountingRendererPlugin extends BasePlugin {
 
 async function boot() {
 	const host = await createTestHost({
-		services: [pglite({ dataDir: 'memory://' })],
+		services: [postgres(pglite({ dataDir: 'memory://' }))],
 	})
 	await host.commit((change) => {
 		change.start(ForumCorePlugin.nodeAddress())

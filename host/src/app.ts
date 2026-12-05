@@ -9,8 +9,9 @@ import { RatesPlugin } from '@pluxel/plugin-rates'
 import { RedisCacheBackendPlugin, RedisRatesBackendPlugin } from '@pluxel/plugin-redis'
 import { TakumiPlugin } from '@pluxel/plugin-takumi'
 import { listenElysia } from '@pluxel/services/elysia/node'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
-import { postgres } from '@pluxel/services/pg/postgres'
+import { nodePostgres } from '@pluxel/services/pg/node-postgres'
 import { VaultAdminPlugin } from '@pluxel/services/plugins'
 import { servicesPreset } from '@pluxel/services/preset'
 import { ForumApiPlugin } from '@pluxum/api'
@@ -172,8 +173,8 @@ export default defineHostApplication(async (startup) => {
 			// DATABASE_URL selects native PostgreSQL (the deployment images); without it the forum
 			// keeps an embedded PGlite database under the data root (local development).
 			env.DATABASE_URL
-				? postgres({ connectionString: env.DATABASE_URL })
-				: pglite({ dataDir: resolve(dataRoot, 'database') }),
+				? postgres(nodePostgres({ connectionString: env.DATABASE_URL }))
+				: postgres(pglite({ dataDir: resolve(dataRoot, 'database') })),
 		],
 		// Production only: the dev server owns its own listener.
 		async launch({ host }) {

@@ -8,6 +8,7 @@ import {
 	type SearchProviderQuery,
 } from '@pluxum/core'
 import { BasePlugin, Plugin } from '@pluxel/core'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it, vi } from 'vitest'
@@ -17,7 +18,7 @@ const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 /** Lets the clock move on, so what follows is strictly later than what came before. */
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
 
-const createHost = () => createTestHost({ services: [pglite({ dataDir: 'memory://' })] })
+const createHost = () => createTestHost({ services: [postgres(pglite({ dataDir: 'memory://' }))] })
 
 /** The failure code of an operation, or undefined when it succeeded. */
 async function codeOf(pending: Promise<ForumResult<unknown>>) {

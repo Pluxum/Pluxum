@@ -2,6 +2,7 @@ import { ForumAuth, type Authentication, type Logout } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
 import { Plugin } from '@pluxel/core'
 import { MemoryRatesBackendPlugin, RatesPlugin } from '@pluxel/plugin-rates'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
@@ -64,7 +65,7 @@ class FakeAuth extends ForumAuth {
 
 async function boot(initialConfig: Record<string, unknown> = {}) {
 	const host = await createTestHost({
-		services: [elysia(), pglite({ dataDir: 'memory://' })],
+		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
 	})
 	await host.commit((change) => {
 		change.start(ForumCorePlugin.nodeAddress())

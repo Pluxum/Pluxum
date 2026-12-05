@@ -6,6 +6,7 @@ import { ForumCorePlugin } from '@pluxum/core'
 import { Plugin } from '@pluxel/core'
 import { FontsPlugin } from '@pluxel/plugin-fonts'
 import { TakumiPlugin } from '@pluxel/plugin-takumi'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { nodeModules } from '@pluxel/services/node'
@@ -79,7 +80,7 @@ describe('forum og plugin', () => {
 				elysia(),
 				nodeModules(),
 				workers({ maxThreads: 1 }),
-				pglite({ dataDir: 'memory://' }),
+				postgres(pglite({ dataDir: 'memory://' })),
 			],
 		})
 		await host.commit((change) => {

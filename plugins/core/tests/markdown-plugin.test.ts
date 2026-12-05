@@ -1,10 +1,11 @@
 import { ForumCorePlugin } from '@pluxum/core'
 import { ForumMarkdownPlugin } from '@pluxum/core'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
 
-const createHost = () => createTestHost({ services: [pglite({ dataDir: 'memory://' })] })
+const createHost = () => createTestHost({ services: [postgres(pglite({ dataDir: 'memory://' }))] })
 
 /** A thread whose opening post has the given source; returns a reader of that post. */
 async function openingPost(core: ForumCorePlugin, body: string) {

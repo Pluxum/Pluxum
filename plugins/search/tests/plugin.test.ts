@@ -10,6 +10,7 @@ import {
 	stripMarkup,
 } from '@pluxum/search'
 import { Plugin } from '@pluxel/core'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
@@ -17,7 +18,7 @@ import { describe, expect, it } from 'vitest'
 
 const createHost = () =>
 	createTestHost({
-		services: [elysia(), pglite({ dataDir: 'memory://' })],
+		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
 	})
 
 type Host = Awaited<ReturnType<typeof createHost>>

@@ -1,5 +1,6 @@
 import { ForumCorePlugin } from '@pluxum/core'
 import { createTestHost } from '@pluxel/test'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { describe, expect, it } from 'vitest'
 import { ForumFooterPlugin } from '../src'
@@ -7,7 +8,7 @@ import { ForumFooterPlugin } from '../src'
 describe('forum footer plugin', () => {
 	it('puts its configured links and notes in the core footer, and withdraws them when stopped', async () => {
 		const host = await createTestHost({
-			services: [pglite({ dataDir: 'memory://' })],
+			services: [postgres(pglite({ dataDir: 'memory://' }))],
 		})
 		await host.commit((change) => {
 			change.start(ForumCorePlugin.nodeAddress())

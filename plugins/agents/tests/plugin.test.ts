@@ -5,6 +5,7 @@ import { ForumCorePlugin } from '@pluxum/core'
 import { ForumSolvedPlugin } from '@pluxum/solved'
 import { Plugin } from '@pluxel/core'
 import { elysia } from '@pluxel/services/elysia'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
@@ -58,7 +59,7 @@ class FakeAuth extends ForumAuth {
 
 const createHost = () =>
 	createTestHost({
-		services: [elysia(), pglite({ dataDir: 'memory://' })],
+		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
 	})
 
 describe('ForumAgentsPlugin', () => {

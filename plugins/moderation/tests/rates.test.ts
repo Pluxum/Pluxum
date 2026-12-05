@@ -1,6 +1,7 @@
 import type { Principal } from '@pluxum/domain'
 import { ForumCorePlugin } from '@pluxum/core'
 import { MemoryRatesBackendPlugin, RatesPlugin } from '@pluxel/plugin-rates'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
@@ -13,7 +14,7 @@ async function signUp(core: ForumCorePlugin, name: string): Promise<Principal> {
 
 async function boot(initialConfig: Record<string, unknown>) {
 	const host = await createTestHost({
-		services: [pglite({ dataDir: 'memory://' })],
+		services: [postgres(pglite({ dataDir: 'memory://' }))],
 	})
 	await host.commit((change) => {
 		change.start(ForumCorePlugin.nodeAddress())

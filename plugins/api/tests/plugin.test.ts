@@ -13,6 +13,7 @@ import { ForumAuth, type Authentication, type Logout } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
 import { BasePlugin, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
@@ -23,7 +24,7 @@ const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 const createHost = () =>
 	createTestHost({
-		services: [elysia(), pglite({ dataDir: 'memory://' })],
+		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
 	})
 
 type Host = Awaited<ReturnType<typeof createHost>>

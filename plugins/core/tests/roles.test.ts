@@ -1,11 +1,12 @@
 import { GUEST, type Principal } from '@pluxum/domain'
 import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
 import { BasePlugin, Plugin } from '@pluxel/core'
+import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
 
-const createHost = () => createTestHost({ services: [pglite({ dataDir: 'memory://' })] })
+const createHost = () => createTestHost({ services: [postgres(pglite({ dataDir: 'memory://' }))] })
 
 async function codeOf(pending: Promise<ForumResult<unknown>> | ForumResult<unknown>) {
 	const result = await pending
