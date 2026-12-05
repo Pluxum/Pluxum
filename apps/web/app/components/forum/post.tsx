@@ -28,6 +28,7 @@ export function PostCard({
 	bodyMax,
 	threadAuthorId,
 	canReply = false,
+	continued = false,
 }: {
 	post: PostDto
 	/** Position in the thread, 1 for the opening post. */
@@ -42,6 +43,8 @@ export function PostCard({
 	threadAuthorId?: string
 	/** Whether the viewer may answer inside this floor. */
 	canReply?: boolean
+	/** Follows a floor by the same author moments earlier: shares its head, no avatar or name. */
+	continued?: boolean
 }) {
 	const { t } = useLingui()
 	// Who the floor's reply box answers (the floor or one reply in it), opened at a reply count.
@@ -88,6 +91,27 @@ export function PostCard({
 			onAction: () => setConfirming(true),
 		})
 	}
+	const anonymous = isAnonymousUser(post.author)
+	const actions = (
+		<>
+			{nested && canReply && !post.deleted && (
+				<Button
+					tone="ghost"
+					size="sm"
+					className="text-ink-weak"
+					aria-label={t`回复第 ${number} 楼`}
+					onPress={() => answerTo(post)}
+				>
+					<MessageSquareReply aria-hidden />
+					<span className="max-sm:sr-only">
+						<Trans context="verb">回复</Trans>
+					</span>
+				</Button>
+			)}
+			<ActionMenu label={t`第 ${number} 楼的操作`} items={items} />
+			{ext.slots}
+		</>
+	)
 	return (
 		<li
 			id={`post-${post.number}`}
@@ -95,8 +119,10 @@ export function PostCard({
 			data-floor={number}
 			data-floor-author={post.author.displayName}
 			data-floor-time={post.createdAt}
-			// Phones: an edge-to-edge list divided by lines; wide screens: one panel per post.
-			className={`border-line-soft bg-panel group scroll-mt-20 border-b lg:rounded-[2px] lg:border-b-0${!opening && !editing ? ' post-card-cv' : ''}`}
+			// A list divided by lines; a run of floors by one author shares the first one's head.
+			className={`group relative flex scroll-mt-20 gap-3 px-4 lg:px-0 ${
+				continued ? 'pt-0.5 pb-3' : 'border-line-soft border-t pt-3 pb-3'
+			}${!opening && !editing ? ' post-card-cv' : ''}`}
 			// Images in the body and the attachment strip open in the viewer, all of this post's in turn.
 			onClick={(event) => {
 				const found = lightbox ? imagesForClick(event, event.currentTarget) : null
@@ -106,8 +132,16 @@ export function PostCard({
 				}
 			}}
 		>
-			<div className="flex items-center gap-3 pt-4 pr-3 pl-4 lg:pl-5">
-				{isAnonymousUser(post.author) ? (
+			<div className="flex w-10 shrink-0 justify-center">
+				{continued ? (
+					<a
+						href={`#post-${post.number}`}
+						className="text-ink-weak hover:text-ink-strong pt-1 text-meta tabular-nums group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
+						aria-label={t`第 ${number} 楼的链接`}
+					>
+						#{number}
+					</a>
+				) : anonymous ? (
 					<span aria-hidden>
 						<UserAvatar user={post.author} />
 					</span>
@@ -116,91 +150,93 @@ export function PostCard({
 						<UserAvatar user={post.author} />
 					</Link>
 				)}
-				<div className="min-w-0 flex-1">
-					<div className="flex min-w-0 items-center gap-2">
-						{isAnonymousUser(post.author) ? (
-							<span className="text-ink-strong truncate font-bold">{post.author.displayName}</span>
-						) : (
-							<Link
-								to={`/u/${post.author.handle}`}
-								viewTransition
-								className="text-ink-strong truncate font-bold hover:underline"
-							>
-								{post.author.displayName}
-							</Link>
+			</div>
+			<div className="min-w-0 flex-1">
+				{continued ? (
+					<div className="absolute top-0 right-4 flex items-center lg:right-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
+						{copied && (
+							<span role="status" className="text-ink-weak text-meta">
+								{t`已复制链接`}
+							</span>
 						)}
-						{byThreadAuthor &&
-							!(isAnonymousUser(post.author) && post.author.handle === 'anon-0') && (
+						{actions}
+					</div>
+				) : (
+					<div className="-mt-1 flex min-w-0 items-center gap-2">
+						<div className="text-ink-weak flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-meta">
+							{anonymous ? (
+								<span className="text-ink-strong truncate text-body font-bold">
+									{post.author.displayName}
+								</span>
+							) : (
+								<Link
+									to={`/u/${post.author.handle}`}
+									viewTransition
+									className="text-ink-strong truncate text-body font-bold hover:underline"
+								>
+									{post.author.displayName}
+								</Link>
+							)}
+							{byThreadAuthor && !(anonymous && post.author.handle === 'anon-0') && (
 								<Tag>
 									<Trans>楼主</Trans>
 								</Tag>
 							)}
+							<Timestamp iso={post.createdAt} />
+							{post.editedAt !== null && !post.deleted && (
+								<>
+									<span aria-hidden>·</span>
+									<EditedMark post={post} />
+								</>
+							)}
+							<span aria-hidden>·</span>
+							<a
+								href={`#post-${post.number}`}
+								className="hover:text-ink-strong tabular-nums"
+								aria-label={t`第 ${number} 楼的链接`}
+							>
+								#{number}
+							</a>
+							{copied && <span role="status">· {t`已复制链接`}</span>}
+						</div>
+						{actions}
 					</div>
-					<div className="text-ink-weak flex items-center gap-1.5 text-meta">
-						<Timestamp iso={post.createdAt} />
-						{post.editedAt !== null && !post.deleted && (
-							<>
-								<span aria-hidden>·</span>
-								<EditedMark post={post} />
-							</>
-						)}
-						<span aria-hidden>·</span>
-						<a
-							href={`#post-${post.number}`}
-							className="hover:text-ink-strong tabular-nums"
-							aria-label={t`第 ${number} 楼的链接`}
-						>
-							#{number}
-						</a>
-						{copied && <span role="status">· {t`已复制链接`}</span>}
-					</div>
-				</div>
-				{nested && canReply && !post.deleted && (
-					<Button
-						tone="ghost"
-						size="sm"
-						className="text-ink-weak"
-						aria-label={t`回复第 ${number} 楼`}
-						onPress={() => answerTo(post)}
-					>
-						<MessageSquareReply aria-hidden />
-						<span className="max-sm:sr-only">
-							<Trans context="verb">回复</Trans>
-						</span>
-					</Button>
 				)}
-				<ActionMenu label={t`第 ${number} 楼的操作`} items={items} />
-				{ext.slots}
+				{post.deleted ? (
+					<p className="text-ink-weak pt-1 italic">
+						<Trans>该回复已删除</Trans>
+					</p>
+				) : editing ? (
+					<EditPost post={post} bodyMax={bodyMax} onDone={() => setEditing(false)} />
+				) : (
+					// The forum core has already filtered this HTML against its allowlist.
+					<div
+						data-post-id={post.id}
+						className={`post-body${continued ? '' : ' pt-1'}${post.bodyFormat === 'plain' ? ' post-body--plain' : ''}`}
+						dangerouslySetInnerHTML={{
+							__html: opening ? withoutLeadingTitle(post.bodyHtml, threadTitle) : post.bodyHtml,
+						}}
+					/>
+				)}
+				{!post.deleted && !editing && (
+					// Footer extensions pad themselves for the old card; the column already lines them up.
+					<div className="mt-2 flex flex-col gap-2 empty:hidden [&>*]:px-0! [&>*]:pb-0!">
+						<PostFooterSlots post={post} />
+					</div>
+				)}
+				{nested && post.replies !== undefined && (
+					<FloorReplies
+						floor={post}
+						replies={post.replies}
+						threadAuthorId={threadAuthorId}
+						canReply={canReply}
+						bodyMax={bodyMax}
+						answer={answer}
+						onAnswer={answerTo}
+						onCancelAnswer={() => setAnswering(null)}
+					/>
+				)}
 			</div>
-			{post.deleted ? (
-				<p className="text-ink-weak px-4 pt-3 pb-5 italic lg:px-5">
-					<Trans>该回复已删除</Trans>
-				</p>
-			) : editing ? (
-				<EditPost post={post} bodyMax={bodyMax} onDone={() => setEditing(false)} />
-			) : (
-				// The forum core has already filtered this HTML against its allowlist.
-				<div
-					data-post-id={post.id}
-					className={`post-body px-4 pt-3 pb-5 lg:px-5${post.bodyFormat === 'plain' ? ' post-body--plain' : ''}`}
-					dangerouslySetInnerHTML={{
-						__html: opening ? withoutLeadingTitle(post.bodyHtml, threadTitle) : post.bodyHtml,
-					}}
-				/>
-			)}
-			{!post.deleted && !editing && <PostFooterSlots post={post} />}
-			{nested && post.replies !== undefined && (
-				<FloorReplies
-					floor={post}
-					replies={post.replies}
-					threadAuthorId={threadAuthorId}
-					canReply={canReply}
-					bodyMax={bodyMax}
-					answer={answer}
-					onAnswer={answerTo}
-					onCancelAnswer={() => setAnswering(null)}
-				/>
-			)}
 			<ConfirmDialog
 				isOpen={confirming}
 				onOpenChange={setConfirming}
@@ -297,7 +333,7 @@ function FloorReplies({
 
 	if (shown.length === 0 && answer === null) return null
 	return (
-		<div className="floor-replies bg-control/60 mx-4 mb-4 rounded-[2px] px-3 py-1 lg:mx-5">
+		<div className="floor-replies bg-control/60 mt-2 rounded-[2px] px-3 py-1">
 			{shown.length > 0 && (
 				<ul className="divide-line-soft divide-y">
 					{shown.map((reply) => (
@@ -569,10 +605,7 @@ function EditPost({
 	const result = useActionData<{ error?: string; postId?: string }>()
 	const error = result?.postId === post.id ? result.error : undefined
 	return (
-		<Form
-			method="post"
-			className={`flex flex-col gap-3 ${compact ? 'py-2' : 'px-4 pt-3 pb-5 lg:px-5'}`}
-		>
+		<Form method="post" className={`flex flex-col gap-3 ${compact ? 'py-2' : 'pt-2'}`}>
 			<FormError message={error} />
 			<input type="hidden" name="intent" value="edit-post" />
 			<input type="hidden" name="postId" value={post.id} />

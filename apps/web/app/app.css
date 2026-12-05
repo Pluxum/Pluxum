@@ -1035,10 +1035,10 @@
 		color: inherit;
 	}
 
-	/* Off-screen post cards skip layout & paint until near the viewport. */
+	/* Off-screen floors skip layout & paint until near the viewport. */
 	.post-card-cv {
 		content-visibility: auto;
-		contain-intrinsic-size: auto 180px;
+		contain-intrinsic-size: auto 96px;
 	}
 	.post-card-cv:target {
 		content-visibility: visible;

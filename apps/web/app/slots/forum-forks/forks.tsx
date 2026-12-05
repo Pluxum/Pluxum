@@ -241,8 +241,8 @@ export function ForkedFromBanner({ post, thread }: SlotProps['post.before']) {
 	const source = forkedFromOf(thread)
 	if (source === null) return null
 	return (
-		<li className="max-lg:border-line-soft max-lg:border-b">
-			<div className="border-accent bg-panel text-ink-weak flex items-center gap-2 border-l-2 px-4 py-2.5 text-meta lg:rounded-[2px] lg:px-5">
+		<li className="px-4 pt-4 lg:px-0">
+			<div className="border-accent bg-panel text-ink-weak flex items-center gap-2 border-l-2 px-4 py-2.5 text-meta rounded-[2px]">
 				<GitFork aria-hidden size={14} className="text-accent shrink-0" />
 				<span>
 					<Trans>

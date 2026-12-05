@@ -72,6 +72,18 @@ import { loginHref as signInHref } from '../lib/login'
 // `socialImage`: the root layout leaves og:image to this page's meta (a card of the thread).
 export const handle = { ...defineStage({ layer: 'detail' }), socialImage: true }
 
+/** Floors by one author this close together read as one run. */
+const RUN_GAP_MS = 10 * 60_000
+
+/** Whether a floor joins the previous one's run: same author, moments later, neither the opening. */
+function continuesFloor(previous: PostDto | undefined, post: PostDto): boolean {
+	if (previous === undefined || previous.number === 1 || previous.deleted || post.deleted)
+		return false
+	if (previous.author.id !== post.author.id) return false
+	const gap = Date.parse(post.createdAt) - Date.parse(previous.createdAt)
+	return gap >= 0 && gap < RUN_GAP_MS
+}
+
 function hasLiveStatus(value: unknown): boolean {
 	return (
 		typeof value === 'object' &&
@@ -544,11 +556,8 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 			{posts.items.length === 0 ? (
 				<EmptyState icon={MessageSquare} title={t`本页无内容`} />
 			) : (
-				<ol
-					data-post-list
-					className="border-line mt-5 flex flex-col gap-4 max-lg:-mx-4 max-lg:gap-0 max-lg:border-t"
-				>
-					{posts.items.map((post) => (
+				<ol data-post-list className="border-line-soft mt-5 flex flex-col border-b max-lg:-mx-4">
+					{posts.items.map((post, index) => (
 						<Fragment key={post.id}>
 							<PostBeforeSlots post={post} thread={thread} />
 							<PostCard
@@ -566,6 +575,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 								}
 								threadAuthorId={thread.author.id}
 								canReply={can.reply}
+								continued={continuesFloor(posts.items[index - 1], post)}
 							/>
 							<PostAfterSlots post={post} thread={thread} />
 						</Fragment>

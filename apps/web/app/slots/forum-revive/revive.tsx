@@ -36,7 +36,7 @@ export function RevivalDivider({ post }: SlotProps['post.before']) {
 		<li
 			role="separator"
 			aria-label={t`${days} 天后的回复`}
-			className="text-ink-weak max-lg:border-line-soft flex items-center gap-3 text-meta max-lg:border-b max-lg:px-4 max-lg:py-3"
+			className="text-ink-weak flex items-center gap-3 px-4 py-3 text-meta lg:px-0"
 		>
 			<span aria-hidden className="border-line flex-1 border-t border-dashed" />
 			<span className="flex items-center gap-1.5">
