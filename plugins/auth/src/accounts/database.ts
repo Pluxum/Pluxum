@@ -20,6 +20,8 @@ export const accounts = pgTable('accounts', {
 	passwordChangedAt: timestamp('password_changed_at', { withTimezone: true })
 		.defaultNow()
 		.notNull(),
+	/** When `email` was confirmed through a mailed link; null until then. */
+	emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
 })
 
 /** Outstanding password resets; only the SHA-256 of the token is kept. */
@@ -34,6 +36,19 @@ export const passwordResets = pgTable(
 	(table) => [index('password_resets_account_idx').on(table.accountId)],
 )
 
+/** Outstanding email confirmations; a link only confirms the address it was sent to. */
+export const emailVerifications = pgTable(
+	'email_verifications',
+	{
+		tokenHash: text('token_hash').primaryKey(),
+		accountId: uuid('account_id').notNull(),
+		emailKey: text('email_key').notNull(),
+		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [index('email_verifications_account_idx').on(table.accountId)],
+)
+
 export const AccountsDatabase = defineDatabase({
-	schema: { accounts, passwordResets },
+	schema: { accounts, passwordResets, emailVerifications },
 })

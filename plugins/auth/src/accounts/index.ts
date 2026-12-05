@@ -15,10 +15,10 @@ import { Rates, type RateLimiter } from '@pluxel/plugin-rates'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
 import { ElysiaApp } from '@pluxel/services/elysia'
 import type { Workbench } from '@pluxel/workbench'
-import { and, count, eq, gt, lt } from 'drizzle-orm'
+import { and, count, eq, gt, isNull, lt } from 'drizzle-orm'
 import * as v from 'valibot'
 import { ForumAccountsConfig } from './config'
-import { accounts, AccountsDatabase, passwordResets } from './database'
+import { accounts, AccountsDatabase, emailVerifications, passwordResets } from './database'
 import {
 	decoyHash,
 	hashPassword,
@@ -38,6 +38,26 @@ export const ACCOUNTS_PREFIX = '/api/forum/accounts'
 export const LOCAL_SUBJECT_PREFIX = 'local:'
 /** Web page that sets a new password from `?token=`. */
 export const RESET_PAGE_PATH = '/reset-password'
+/** Web page that confirms an address from `?token=`. */
+export const VERIFY_PAGE_PATH = '/verify-email'
+/** How long a confirmation link works. */
+const VERIFY_HOURS = 48
+
+/** What an account may not do before its address is confirmed: posting and interacting. */
+const UNVERIFIED_DENIED: ReadonlySet<string> = new Set([
+	'thread.create',
+	'thread.edit',
+	'thread.edit.own',
+	'post.create',
+	'post.edit',
+	'post.edit.own',
+	'post.react',
+	'attachments.upload',
+	'polls.create',
+	'polls.vote',
+	'collections.create',
+	'messages.send',
+])
 
 const PASSWORD_MAX = 256
 const EMAIL_MAX = 254
@@ -54,12 +74,25 @@ const ResetBody = v.object({ token: v.string(), password: v.string() })
 const PasswordBody = v.object({ current: v.string(), password: v.string() })
 const EmailBody = v.object({ password: v.string(), email: v.string() })
 const DeleteBody = v.object({ password: v.string() })
+const VerifyBody = v.object({ token: v.string() })
 
 /** Ext id of the account section on one's own profile page (web app: `slots/forum-accounts`). */
 export const ACCOUNTS_EXT_ID = 'forum-accounts'
 
 /** The signed-in member's own account, as the settings section shows it. */
-export type AccountDto = Readonly<{ email: string; createdAt: string; passwordChangedAt: string }>
+export type AccountDto = Readonly<{
+	email: string
+	/** False until the address is confirmed through a mailed link. */
+	emailVerified: boolean
+	createdAt: string
+	passwordChangedAt: string
+}>
+
+/**
+ * `ext['forum-accounts']` on the signed-in member's own user while they still have to confirm
+ * their address; nobody else ever sees it.
+ */
+export type AccountUserExt = Readonly<{ unverified: true }>
 
 const STATUS: Readonly<Record<ForumErrorCode | 'unavailable', number>> = {
 	invalid: 422,
@@ -105,7 +138,12 @@ export function normalizeEmail(input: string): string | null {
  * - `GET /api/forum/accounts/me`: the signed-in member's account (`{ account: null }` when they
  *   sign in another way);
  * - `POST /api/forum/accounts/password`, `/email` and `/delete`: change the password (ending every
- *   other session), change the address, or delete the account; each asks for the password.
+ *   other session), change the address, or delete the account; each asks for the password;
+ * - `POST /api/forum/accounts/verify` confirms an address from a mailed link, and
+ *   `/verify-resend` mails a fresh link to the signed-in member.
+ *
+ * With `emailVerification: required` and mail able to send, a new or changed address must be
+ * confirmed before its account may post or interact (a permission policy denies it meanwhile).
  *
  * Attempts are rate limited per address (logins, resets) and per client (sign-ups).
  */
@@ -116,6 +154,8 @@ export class ForumAccountsPlugin extends BasePlugin {
 	private readonly config = this.configs.use(ForumAccountsConfig)
 	private database!: PluginDatabaseHandle<typeof AccountsDatabase>
 	private limiters = new Map<'logins' | 'signups' | 'resets', RateLimiter>()
+	/** Forum users whose address is not confirmed yet, so the permission policy stays synchronous. */
+	private unverified = new Set<string>()
 
 	constructor(
 		private readonly core: ForumCorePlugin,
@@ -132,6 +172,30 @@ export class ForumAccountsPlugin extends BasePlugin {
 			this.limiters = this.openLimiters(v.parse(ForumAccountsConfig, desired).limits)
 		})
 		this.ctx.effects.defer(this.auth.registerPasswordLogin())
+		const pending = await this.database.read((db) =>
+			db.select({ userId: accounts.userId }).from(accounts).where(isNull(accounts.emailVerifiedAt)),
+		)
+		this.unverified = new Set(pending.map((row) => row.userId))
+		this.ctx.effects.defer(
+			this.core.registerPermissionPolicy({
+				id: `${ACCOUNTS_EXT_ID}.verification`,
+				evaluate: ({ principal, action }) =>
+					UNVERIFIED_DENIED.has(action) && this.mustVerify(principal.userId) ? 'deny' : 'abstain',
+			}),
+		)
+		this.ctx.effects.defer(
+			this.core.registerEntityExtension({
+				id: ACCOUNTS_EXT_ID,
+				entity: 'user',
+				load: (ids, viewer) => {
+					const out = new Map<string, AccountUserExt>()
+					const self = viewer.userId
+					if (self !== null && ids.includes(self) && this.mustVerify(self))
+						out.set(self, { unverified: true })
+					return Promise.resolve(out)
+				},
+			}),
+		)
 		this.ctx.effects.defer(
 			this.core.registerUiSlots({ id: ACCOUNTS_EXT_ID, slots: ['user.profile.tabs'] }),
 		)
@@ -139,8 +203,8 @@ export class ForumAccountsPlugin extends BasePlugin {
 		this.ctx.effects.defer(
 			this.core.registerUserRemoval({
 				id: `${ACCOUNTS_EXT_ID}.removal`,
-				remove: ({ userId }) =>
-					this.database.transaction(async (tx) => {
+				remove: async ({ userId }) => {
+					await this.database.transaction(async (tx) => {
 						const gone = await tx
 							.delete(accounts)
 							.where(eq(accounts.userId, userId))
@@ -148,8 +212,12 @@ export class ForumAccountsPlugin extends BasePlugin {
 						for (const { id } of gone) {
 							// oxlint-disable-next-line no-await-in-loop -- one account per user.
 							await tx.delete(passwordResets).where(eq(passwordResets.accountId, id))
+							// oxlint-disable-next-line no-await-in-loop -- one account per user.
+							await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, id))
 						}
-					}),
+					})
+					this.unverified.delete(userId)
+				},
 			}),
 		)
 		this.ctx
@@ -173,6 +241,10 @@ export class ForumAccountsPlugin extends BasePlugin {
 				.post('/email', ({ request, body }) => this.respond(() => this.changeEmail(request, body)))
 				.post('/delete', ({ request, body }) =>
 					this.respond(() => this.deleteAccount(request, body)),
+				)
+				.post('/verify', ({ request, body }) => this.respond(() => this.verify(request, body)))
+				.post('/verify-resend', ({ request }) =>
+					this.respond(() => this.resendVerification(request)),
 				),
 		)
 	}
@@ -208,6 +280,8 @@ export class ForumAccountsPlugin extends BasePlugin {
 
 		const passwordHash = await hashPassword(body.password)
 		const id = crypto.randomUUID()
+		// Without mail nobody could confirm, so such accounts start confirmed.
+		const verify = this.verificationOn()
 		const user = await this.core.ensureUser({
 			subject: `${LOCAL_SUBJECT_PREFIX}${id}`,
 			displayName: displayName.value,
@@ -217,7 +291,14 @@ export class ForumAccountsPlugin extends BasePlugin {
 			.transaction((tx) =>
 				tx
 					.insert(accounts)
-					.values({ id, userId: user.value.id, email, emailKey, passwordHash })
+					.values({
+						id,
+						userId: user.value.id,
+						email,
+						emailKey,
+						passwordHash,
+						emailVerifiedAt: verify ? null : new Date(),
+					})
 					.onConflictDoNothing()
 					.returning({ id: accounts.id }),
 			)
@@ -225,6 +306,10 @@ export class ForumAccountsPlugin extends BasePlugin {
 		// Lost a race for the address: the forum user just made stays unused (no login reaches it).
 		if (!inserted) throw refuse('conflict', errorDetail('account.email_taken'))
 		await this.core.setContactEmail(user.value.id, email)
+		if (verify) {
+			this.unverified.add(user.value.id)
+			await this.sendVerification({ id, email, emailKey })
+		}
 		this.ctx.logger.info('account registered', { userId: user.value.id })
 		return this.signedIn(request, user.value.id, 201)
 	}
@@ -306,15 +391,25 @@ export class ForumAccountsPlugin extends BasePlugin {
 				)
 				.returning({ accountId: passwordResets.accountId })
 			if (!taken) return null
+			// The link went to the account's address (a changed address drops old links), so
+			// following it confirms that address too.
 			const [account] = await tx
 				.update(accounts)
 				.set({ passwordHash, passwordChangedAt: new Date() })
 				.where(eq(accounts.id, taken.accountId))
-				.returning({ userId: accounts.userId })
+				.returning({ userId: accounts.userId, emailVerifiedAt: accounts.emailVerifiedAt })
+			if (account && account.emailVerifiedAt === null) {
+				await tx
+					.update(accounts)
+					.set({ emailVerifiedAt: new Date() })
+					.where(eq(accounts.id, taken.accountId))
+				await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, taken.accountId))
+			}
 			await tx.delete(passwordResets).where(eq(passwordResets.accountId, taken.accountId))
 			return account?.userId ?? null
 		})
 		if (userId === null) throw refuse('invalid', errorDetail('account.reset_invalid'))
+		this.unverified.delete(userId)
 		await this.auth.revokeUserSessions(userId)
 		this.ctx.logger.info('password reset', { userId })
 		return this.signedIn(request, userId, 200)
@@ -367,6 +462,8 @@ export class ForumAccountsPlugin extends BasePlugin {
 		const email = this.email(body.email)
 		const account = await this.confirmed(request, body.password)
 		const emailKey = email.toLowerCase()
+		const moved = emailKey !== account.emailKey
+		const verify = moved && this.verificationOn()
 		const [updated] = await this.database
 			.transaction(async (tx) => {
 				if (emailKey !== account.emailKey) {
@@ -376,9 +473,10 @@ export class ForumAccountsPlugin extends BasePlugin {
 						.where(eq(accounts.emailKey, emailKey))
 					if (taken) return []
 				}
+				const confirmation = moved ? { emailVerifiedAt: verify ? null : new Date() } : {}
 				return tx
 					.update(accounts)
-					.set({ email, emailKey })
+					.set({ email, emailKey, ...confirmation })
 					.where(eq(accounts.id, account.id))
 					.returning()
 			})
@@ -388,11 +486,19 @@ export class ForumAccountsPlugin extends BasePlugin {
 				throw error
 			})
 		if (!updated) throw refuse('conflict', errorDetail('account.email_taken'))
-		await this.database.transaction((tx) =>
-			tx.delete(passwordResets).where(eq(passwordResets.accountId, account.id)),
-		)
+		await this.database.transaction(async (tx) => {
+			await tx.delete(passwordResets).where(eq(passwordResets.accountId, account.id))
+			if (moved)
+				await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, account.id))
+		})
 		await this.core.setContactEmail(account.userId, email)
-		if (emailKey !== account.emailKey) {
+		if (moved) {
+			if (updated.emailVerifiedAt === null) {
+				this.unverified.add(account.userId)
+				await this.sendVerification(updated)
+			} else {
+				this.unverified.delete(account.userId)
+			}
 			this.notice(account.email, '邮箱已更换 / Your email address was changed', [
 				`你的账号邮箱已改为 ${email}，以后的邮件会发到新地址。`,
 				`The email address of your account is now ${email}; mail goes there from now on.`,
@@ -415,8 +521,10 @@ export class ForumAccountsPlugin extends BasePlugin {
 		const account = await this.confirmed(request, body.password)
 		await this.database.transaction(async (tx) => {
 			await tx.delete(passwordResets).where(eq(passwordResets.accountId, account.id))
+			await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, account.id))
 			await tx.delete(accounts).where(eq(accounts.id, account.id))
 		})
+		this.unverified.delete(account.userId)
 		const removed = await this.core.removeUser(account.userId)
 		if (removed.isErr())
 			this.ctx.logger.warn('deleted account had no forum user', { userId: account.userId })
@@ -431,6 +539,87 @@ export class ForumAccountsPlugin extends BasePlugin {
 			{ ok: true },
 			{ headers: { 'cache-control': 'no-store', 'set-cookie': setCookie } },
 		)
+	}
+
+	/** Confirms an address from a mailed link. Works signed out, from any device. */
+	async verify(request: Request, raw: unknown): Promise<Response> {
+		this.sameOrigin(request)
+		const body = this.parse(VerifyBody, raw)
+		if (!/^[\w-]{43}$/.test(body.token))
+			throw refuse('invalid', errorDetail('account.verify_invalid'))
+		const userId = await this.database.transaction(async (tx) => {
+			const [taken] = await tx
+				.delete(emailVerifications)
+				.where(
+					and(
+						eq(emailVerifications.tokenHash, sha256(body.token)),
+						gt(emailVerifications.expiresAt, new Date()),
+					),
+				)
+				.returning({
+					accountId: emailVerifications.accountId,
+					emailKey: emailVerifications.emailKey,
+				})
+			if (!taken) return null
+			// Only the address the link was sent to; a link to an older address does nothing.
+			const [account] = await tx
+				.update(accounts)
+				.set({ emailVerifiedAt: new Date() })
+				.where(and(eq(accounts.id, taken.accountId), eq(accounts.emailKey, taken.emailKey)))
+				.returning({ userId: accounts.userId })
+			if (!account) return null
+			await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, taken.accountId))
+			return account.userId
+		})
+		if (userId === null) throw refuse('invalid', errorDetail('account.verify_invalid'))
+		this.unverified.delete(userId)
+		this.ctx.logger.info('account email verified', { userId })
+		return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
+	}
+
+	/** Mails the signed-in member a fresh confirmation link. Limited like reset mails. */
+	async resendVerification(request: Request): Promise<Response> {
+		this.sameOrigin(request)
+		const userId = await this.viewerOf(request)
+		const [account] = await this.database.read((db) =>
+			db.select().from(accounts).where(eq(accounts.userId, userId)),
+		)
+		if (!account) throw refuse('not_found', errorDetail('entity.not_found', { entity: 'user' }))
+		if (account.emailVerifiedAt === null) {
+			if (!this.verificationOn())
+				throw refuse('unavailable', errorDetail('account.reset_unavailable'))
+			await this.limit('resets', `verify:${account.id}`)
+			await this.sendVerification(account)
+		}
+		return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
+	}
+
+	/** Marks an address confirmed by hand (Workbench). False when no account has it. */
+	async markVerified(email: string): Promise<boolean> {
+		const normalized = normalizeEmail(email)
+		if (normalized === null) return false
+		const [account] = await this.database.transaction(async (tx) => {
+			const rows = await tx
+				.update(accounts)
+				.set({ emailVerifiedAt: new Date() })
+				.where(
+					and(eq(accounts.emailKey, normalized.toLowerCase()), isNull(accounts.emailVerifiedAt)),
+				)
+				.returning({ id: accounts.id, userId: accounts.userId })
+			for (const row of rows) {
+				// oxlint-disable-next-line no-await-in-loop -- at most one account per address.
+				await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, row.id))
+			}
+			return rows
+		})
+		if (account) this.unverified.delete(account.userId)
+		const [exists] = await this.database.read((db) =>
+			db
+				.select({ id: accounts.id })
+				.from(accounts)
+				.where(eq(accounts.emailKey, normalized.toLowerCase())),
+		)
+		return exists !== undefined
 	}
 
 	/**
@@ -483,6 +672,56 @@ export class ForumAccountsPlugin extends BasePlugin {
 		if (!(await verifyPassword(password, account.passwordHash)))
 			throw refuse('invalid', errorDetail('account.password_wrong'))
 		return account
+	}
+
+	/** Whether new and changed addresses have to be confirmed right now. */
+	private verificationOn(): boolean {
+		return (
+			this.config.emailVerification === 'required' &&
+			this.auth.mailer()?.canSend() === true &&
+			this.auth.publicOrigin() !== null
+		)
+	}
+
+	/** Whether a forum user is held back until they confirm their address. */
+	private mustVerify(userId: string | null): boolean {
+		return userId !== null && this.unverified.has(userId) && this.verificationOn()
+	}
+
+	/** Mails a confirmation link for the account's current address; older links stop working. */
+	private async sendVerification(
+		account: Readonly<{ id: string; email: string; emailKey: string }>,
+	): Promise<void> {
+		const mail = this.auth.mailer()
+		const origin = this.auth.publicOrigin()
+		if (!mail?.canSend() || origin === null) return
+		const token = randomToken()
+		const expiresAt = new Date(Date.now() + VERIFY_HOURS * 3_600_000)
+		await this.database.transaction(async (tx) => {
+			await tx.delete(emailVerifications).where(lt(emailVerifications.expiresAt, new Date()))
+			await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, account.id))
+			await tx.insert(emailVerifications).values({
+				tokenHash: sha256(token),
+				accountId: account.id,
+				emailKey: account.emailKey,
+				expiresAt,
+			})
+		})
+		const site = this.core.site().name
+		const link = `${origin}${VERIFY_PAGE_PATH}?token=${token}`
+		const sent = mail.sendTransactional({
+			to: account.email,
+			subject: `${site} 验证邮箱 / Confirm your email address`,
+			text: [
+				`打开下面的链接验证你在 ${site} 的邮箱（${VERIFY_HOURS} 小时内有效），验证后就能发帖和回复：`,
+				`Open this link to confirm your email address on ${site} (valid for ${VERIFY_HOURS} hours); you can post once it is confirmed:`,
+				'',
+				link,
+				'',
+				'如果你没有注册过，忽略这封邮件即可。 / If you did not sign up, ignore this mail.',
+			].join('\n'),
+		})
+		if (!sent) this.ctx.logger.warn('verification mail was not queued')
 	}
 
 	/** Tells the owner about a change to their account, when Pluxum Mail can send. */
@@ -589,12 +828,22 @@ export class ForumAccountsPlugin extends BasePlugin {
 					status: {
 						registration: this.config.registration,
 						accounts: row?.total ?? 0,
+						unverified: this.unverified.size,
+						verification: this.verificationOn()
+							? 'on'
+							: this.config.emailVerification === 'required'
+								? 'no-mail'
+								: 'off',
 						mail: this.auth.mailer()?.canSend() === true ? 'available' : 'off',
 						publicOrigin: this.auth.publicOrigin(),
 					},
 				}
 			},
 			actions: {
+				markVerified: async ({ email }: ResetLinkInput) =>
+					(await this.markVerified(email))
+						? { ok: true, message: '已标记为验证' }
+						: { ok: false, message: '没有用这个邮箱注册的账号' },
 				resetLink: async ({ email }: ResetLinkInput) => {
 					if (this.auth.publicOrigin() === null)
 						return { ok: false, message: '先在 Pluxum Auth 的配置里填写论坛公开地址' }
@@ -614,6 +863,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 function accountDto(account: typeof accounts.$inferSelect): AccountDto {
 	return {
 		email: account.email,
+		emailVerified: account.emailVerifiedAt !== null,
 		createdAt: account.createdAt.toISOString(),
 		passwordChangedAt: account.passwordChangedAt.toISOString(),
 	}

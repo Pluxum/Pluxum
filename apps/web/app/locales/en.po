@@ -1305,6 +1305,10 @@ msgstr "New chat"
 msgid "发送"
 msgstr "Send"
 
+#: app/slots/forum-accounts/unverified-notice.tsx
+msgid "发送失败，请重试"
+msgstr "Couldn’t send. Try again."
+
 #: app/routes/conversation.tsx
 msgid "发送失败，请重试。"
 msgstr "Couldn’t send. Try again."
@@ -1732,6 +1736,7 @@ msgstr "Following"
 msgid "已关注的远程账号"
 msgstr "Following Remote Accounts"
 
+#: app/slots/forum-accounts/unverified-notice.tsx
 #: app/slots/forum-push/push-settings.tsx
 msgid "已发送"
 msgstr "Sent"
@@ -2524,6 +2529,10 @@ msgstr "Mail isn’t set up; contact an admin"
 msgid "未配置邮件，请联系管理员重设。"
 msgstr "Mail isn’t set up; contact an admin."
 
+#: app/slots/forum-accounts/account-settings.tsx
+msgid "未验证"
+msgstr "Unverified"
+
 #: app/slots/forum-bounty/bounty.tsx
 msgid "本帖 {amount} 积分悬赏已颁发给获胜回答"
 msgstr "This thread's {amount}-point bounty has been awarded to the winning reply"
@@ -3215,6 +3224,7 @@ msgid "网络请求失败"
 msgstr "Network request failed"
 
 #: app/slots/forum-accounts/account-settings.tsx
+#: app/slots/forum-accounts/unverified-notice.tsx
 #: app/slots/forum-attachments/shared.ts
 #: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-follows/follow.tsx
@@ -3620,6 +3630,7 @@ msgstr "Back to results"
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
 #: app/routes/graph.tsx
+#: app/routes/verify-email.tsx
 msgid "返回首页"
 msgstr "Back to home"
 
@@ -3733,6 +3744,10 @@ msgstr "Invalid email address"
 msgid "邮箱已更换"
 msgstr "Email changed"
 
+#: app/routes/verify-email.tsx
+msgid "邮箱已验证"
+msgstr "Email verified"
+
 #: app/lib/api-errors.ts
 msgid "邮箱或密码不对"
 msgstr "Wrong email or password"
@@ -3749,6 +3764,10 @@ msgstr "Points are automatically awarded when an answer is accepted, or refunded
 #: app/components/composer/rich-editor.tsx
 msgid "重做"
 msgstr "Redo"
+
+#: app/slots/forum-accounts/unverified-notice.tsx
+msgid "重发验证邮件"
+msgstr "Resend verification email"
 
 #: app/routes/conversation.tsx
 msgid "重命名"
@@ -3777,6 +3796,10 @@ msgstr "Link"
 #: app/components/composer/rich-editor.tsx
 msgid "链接地址"
 msgstr "Link URL"
+
+#: app/routes/verify-email.tsx
+msgid "链接无效"
+msgstr "Invalid link"
 
 #: app/lib/api-errors.ts
 msgid "链接无效或已过期"
@@ -3855,3 +3878,19 @@ msgstr "Dismiss"
 #: app/routes/moderation.tsx
 msgid "驳回举报"
 msgstr "Dismiss report"
+
+#: app/routes/verify-email.tsx
+msgid "验证"
+msgstr "Verify"
+
+#: app/routes/verify-email.tsx
+msgid "验证邮箱"
+msgstr "Verify email"
+
+#: app/slots/forum-accounts/unverified-notice.tsx
+msgid "验证邮箱后才能发帖和互动。"
+msgstr "Verify your email to post and interact."
+
+#: app/lib/api-errors.ts
+msgid "验证链接无效或已过期，请重新发送"
+msgstr "Verification link is invalid or expired. Send a new one."

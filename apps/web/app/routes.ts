@@ -31,6 +31,7 @@ export default [
 		route('graph', 'routes/graph.tsx'),
 		route('login', 'routes/login.tsx'),
 		route('reset-password', 'routes/reset-password.tsx'),
+		route('verify-email', 'routes/verify-email.tsx'),
 	]),
 	route('t/:id/:floor?', 'routes/thread-shortlink.ts'),
 	route('manifest.webmanifest', 'routes/manifest.ts'),

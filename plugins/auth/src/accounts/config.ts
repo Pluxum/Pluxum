@@ -30,6 +30,18 @@ export const ForumAccountsConfig = v.object({
 		),
 		'open',
 	),
+	emailVerification: v.optional(
+		v.pipe(
+			v.picklist(['required', 'off']),
+			f.picklistMeta({ labels: { required: '需要', off: '不需要' } }),
+			f.formMeta({
+				title: '邮箱验证',
+				description: '新注册或改邮箱后要点邮件里的链接才能发帖、回帖和互动。邮件发不出时不拦。',
+				section: ACCOUNTS,
+			}),
+		),
+		'required',
+	),
 	passwordMin: v.optional(
 		v.pipe(
 			v.number(),

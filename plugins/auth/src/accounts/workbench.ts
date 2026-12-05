@@ -10,6 +10,12 @@ const AccountsStatus = v.pipe(
 			f.picklistMeta({ labels: { open: '开放', closed: '关闭' } }),
 		),
 		accounts: v.pipe(v.number(), v.integer(), f.formMeta({ title: '账号数' })),
+		unverified: v.pipe(v.number(), v.integer(), f.formMeta({ title: '待验证邮箱' })),
+		verification: v.pipe(
+			v.picklist(['on', 'no-mail', 'off']),
+			f.formMeta({ title: '邮箱验证' }),
+			f.picklistMeta({ labels: { on: '生效中', 'no-mail': '邮件不可用，暂不拦', off: '关闭' } }),
+		),
 		mail: v.pipe(
 			v.picklist(['available', 'off']),
 			f.formMeta({ title: '重设密码邮件' }),
@@ -38,6 +44,7 @@ export const AccountsWorkbench = workbench.define(import.meta.url, {
 		slots: {
 			status: workbench.data(AccountsStatus),
 			resetLink: workbench.action({ label: '生成重设链接', input: ResetLinkInput }),
+			markVerified: workbench.action({ label: '标记邮箱已验证', input: ResetLinkInput }),
 		},
 		placement: {
 			kind: 'route',

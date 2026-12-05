@@ -131,6 +131,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'account.reset_invalid': (i18n) => t(i18n)`链接无效或已过期`,
 	'account.reset_unavailable': (i18n) => t(i18n)`未配置邮件，请联系管理员重设`,
 	'account.password_wrong': (i18n) => t(i18n)`当前密码不对`,
+	'account.verify_invalid': (i18n) => t(i18n)`验证链接无效或已过期，请重新发送`,
 	'search.disabled': (i18n) => t(i18n)`搜索服务未启用`,
 	'search.unavailable': (i18n) => t(i18n)`搜索服务暂时不可用`,
 	'category.slug_taken': (i18n) => t(i18n)`版块标识已被使用`,

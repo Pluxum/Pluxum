@@ -11,7 +11,12 @@ import { TextInputField } from '../../components/ui/field'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import type { loader as rootLoader } from '../../root'
 
-type Account = Readonly<{ email: string; createdAt: string; passwordChangedAt: string }>
+type Account = Readonly<{
+	email: string
+	emailVerified?: boolean
+	createdAt: string
+	passwordChangedAt: string
+}>
 type Me = Readonly<{ account: Account | null; passwordMin: number }>
 type Editing = 'email' | 'password' | 'delete' | null
 
@@ -132,6 +137,8 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 		if (isAccount(next)) setMe({ account: next, passwordMin: me?.passwordMin ?? 8 })
 		setEditing(null)
 		setDone(t`邮箱已更换`)
+		// A new address may need confirming: the page-wide notice comes from the root loader.
+		void revalidator.revalidate()
 	}
 
 	async function changePassword(event: FormEvent<HTMLFormElement>) {
@@ -207,7 +214,14 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 					</form>
 				) : (
 					<Row label={t`邮箱`}>
-						<span className="text-ink min-w-0 flex-1 truncate">{account.email}</span>
+						<span className="text-ink min-w-0 flex-1 truncate">
+							{account.email}
+							{account.emailVerified === false && (
+								<span className="text-warning text-meta ml-2">
+									<Trans>未验证</Trans>
+								</span>
+							)}
+						</span>
 						<Button tone="ghost" size="sm" onPress={() => open('email')}>
 							<Trans>更换</Trans>
 						</Button>

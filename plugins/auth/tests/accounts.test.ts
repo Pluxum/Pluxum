@@ -345,3 +345,66 @@ describe('clientAddress', () => {
 		expect(of('')).toBe('unknown')
 	})
 })
+
+describe('email verification', () => {
+	it('holds back posting until the mailed link is followed, again after a new address', async () => {
+		await using env = await boot()
+		const mails: Array<{ to: string; text: string }> = []
+		const stop = env.auth.registerMailer({
+			canSend: () => true,
+			sendTransactional: (mail) => {
+				mails.push(mail)
+				return true
+			},
+		})
+		const tokenOf = (index: number) =>
+			/verify-email\?token=([\w-]{43})/.exec(mails[index].text)?.[1] ?? ''
+		const canPost = async (userId: string) =>
+			env.core.can(await env.core.principalOf(userId), 'thread.create')
+
+		const created = await env.post('/register', {
+			email: 'grace@example.com',
+			password: 'cobol cobol',
+			displayName: 'Grace',
+		})
+		const userId: string = created.body.userId
+		expect(mails[0].to).toBe('grace@example.com')
+		expect(await canPost(userId)).toBe(false)
+		expect(
+			(await env.core.getUser(userId, await env.core.principalOf(userId))).unwrap().ext,
+		).toEqual({
+			'forum-accounts': { unverified: true },
+		})
+		expect((await env.as(userId).get('/me')).body.account.emailVerified).toBe(false)
+
+		expect((await env.post('/verify', { token: 'x'.repeat(43) })).body.error.key).toBe(
+			'account.verify_invalid',
+		)
+		expect((await env.post('/verify', { token: tokenOf(0) })).status).toBe(200)
+		expect(await canPost(userId)).toBe(true)
+		// A link works once.
+		expect((await env.post('/verify', { token: tokenOf(0) })).status).toBe(422)
+
+		// A new address has to be confirmed again; the link sent before the move is dead.
+		await env.as(userId).post('/verify-resend', {})
+		expect(mails).toHaveLength(1) // Already verified: nothing sent.
+		await env.as(userId).post('/email', { password: 'cobol cobol', email: 'g@example.org' })
+		expect(await canPost(userId)).toBe(false)
+		const toNew = mails.findIndex(
+			(mail) => mail.to === 'g@example.org' && mail.text.includes('verify-email'),
+		)
+		expect(toNew).toBeGreaterThan(0)
+		expect((await env.post('/verify', { token: tokenOf(toNew) })).status).toBe(200)
+		expect(await canPost(userId)).toBe(true)
+
+		// Without mail nothing is held back, and new accounts start confirmed.
+		stop()
+		const plain = await env.post('/register', {
+			email: 'x@example.com',
+			password: 'no mail here',
+			displayName: 'X',
+		})
+		expect(await canPost(plain.body.userId)).toBe(true)
+		expect((await env.as(plain.body.userId).get('/me')).body.account.emailVerified).toBe(true)
+	})
+})

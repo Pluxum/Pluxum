@@ -8,6 +8,7 @@ import { PaletteTrigger } from '../palette/palette-trigger'
 import { StageMotionSync, useStage } from '../stage/stage'
 import { Notice } from '../ui/display'
 import { ShellSlots } from '../../slots/slots'
+import { UnverifiedNotice } from '../../slots/forum-accounts/unverified-notice'
 import { siteOf } from '../../lib/site'
 import { BrandMark } from './logo-mark'
 import { NavigationProgress } from './navigation-progress'
@@ -80,6 +81,7 @@ export function Shell({ meta, children }: { meta: MetaDto | null; children: Reac
 						{loginError}
 					</Notice>
 				)}
+				<UnverifiedNotice meta={meta} className={isSplitStage ? 'mx-4 mt-3 lg:mx-6' : 'mb-4'} />
 				{children}
 			</main>
 			{!isSplitStage ? (
