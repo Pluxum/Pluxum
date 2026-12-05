@@ -1,5 +1,5 @@
 import { t as tm } from '@lingui/core/macro'
-import { Flame, Mail, MessageSquare, Sparkles, X } from 'lucide-react'
+import { Mail, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useRouteLoaderData } from 'react-router'
@@ -7,13 +7,15 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
 import { IconButton } from '../../components/ui/button'
-import { FormError, Panel, SectionLabel, Timestamp } from '../../components/ui/display'
+import { FormError, Panel, SectionLabel } from '../../components/ui/display'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { getForumJson } from '../../lib/query'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-digest'
+/** How many threads the recap lists. */
+const RECAP_ROWS = 5
 
 type RecapData = Readonly<{
 	show: boolean
@@ -162,22 +164,22 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 
 	const data = recapQuery.data
 	if (viewer === null || !data || !data.show) return null
-	const bothColumns = data.repliedThreads.length > 0 && data.hotThreads.length > 0
+	// One list: threads with new replies for the viewer first, then hot ones not already listed.
+	const seen = new Set(data.repliedThreads.map((item) => item.threadId))
+	const rows = [
+		...data.repliedThreads.map((item) => ({ ...item, mine: true, count: item.newReplies })),
+		...data.hotThreads
+			.filter((item) => !seen.has(item.threadId))
+			.map((item) => ({ ...item, mine: false, count: item.replyCount })),
+	].slice(0, RECAP_ROWS)
+	if (rows.length === 0) return null
 
 	return (
-		<Panel className="animate-notice-in border-l-accent mb-4 flex flex-col gap-3 border-l-2 p-4">
+		<Panel className="animate-notice-in mb-4 flex flex-col gap-1.5 py-2.5 pr-2 pl-4">
 			<div className="flex items-center justify-between gap-2">
-				<div className="flex flex-wrap items-center gap-2">
-					<Sparkles aria-hidden size={15} className="text-accent shrink-0" />
-					<span className="text-ink-strong font-bold">
-						<Trans>你离开期间的新动态</Trans>
-					</span>
-					{data.awaySince && (
-						<span className="text-ink-weak text-meta">
-							<Trans>自</Trans> <Timestamp iso={data.awaySince} />
-						</span>
-					)}
-				</div>
+				<span className="text-ink-weak text-meta font-bold">
+					<Trans>你离开期间</Trans>
+				</span>
 				<IconButton
 					label={t`收起`}
 					size="sm"
@@ -187,59 +189,26 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 					<X aria-hidden />
 				</IconButton>
 			</div>
-
 			<FormError
 				message={dismissMutation.error instanceof Error ? dismissMutation.error.message : undefined}
 			/>
-
-			<div className={bothColumns ? 'grid gap-3 md:grid-cols-2' : 'flex flex-col gap-3'}>
-				{data.repliedThreads.length > 0 && (
-					<div className="flex flex-col gap-1.5">
-						<p className="text-ink-weak flex items-center gap-1 text-meta font-bold">
-							<MessageSquare aria-hidden size={12} />
-							<Trans>与你相关的新回复</Trans>
-						</p>
-						<ul className="flex flex-col gap-1 text-ui">
-							{data.repliedThreads.map((item) => (
-								<li key={item.threadId} className="flex items-center justify-between gap-2">
-									<StageLink
-										to={`/c/${item.categorySlug}/t/${item.threadRef}`}
-										className="text-ink-strong truncate hover:underline"
-									>
-										{item.title || t`动态`}
-									</StageLink>
-									<span className="text-ink-weak shrink-0 text-meta tabular-nums">
-										+{item.newReplies}
-									</span>
-								</li>
-							))}
-						</ul>
-					</div>
-				)}
-				{data.hotThreads.length > 0 && (
-					<div className="flex flex-col gap-1.5">
-						<p className="text-ink-weak flex items-center gap-1 text-meta font-bold">
-							<Flame aria-hidden size={12} />
-							<Trans>错过的高热话题</Trans>
-						</p>
-						<ul className="flex flex-col gap-1 text-ui">
-							{data.hotThreads.map((item) => (
-								<li key={item.threadId} className="flex items-center justify-between gap-2">
-									<StageLink
-										to={`/c/${item.categorySlug}/t/${item.threadRef}`}
-										className="text-ink-strong truncate hover:underline"
-									>
-										{item.title || t`动态`}
-									</StageLink>
-									<span className="text-ink-weak shrink-0 text-meta tabular-nums">
-										{t`${item.replyCount} 回复`}
-									</span>
-								</li>
-							))}
-						</ul>
-					</div>
-				)}
-			</div>
+			<ul className="flex flex-col gap-1 pr-2 text-ui">
+				{rows.map((item) => (
+					<li key={item.threadId} className="flex items-center justify-between gap-3">
+						<StageLink
+							to={`/c/${item.categorySlug}/t/${item.threadRef}`}
+							className="text-ink-strong truncate hover:underline"
+						>
+							{item.title || t`动态`}
+						</StageLink>
+						<span
+							className={`shrink-0 text-meta tabular-nums ${item.mine ? 'text-accent' : 'text-ink-weak'}`}
+						>
+							{item.mine ? `+${item.count}` : t`${item.count} 回复`}
+						</span>
+					</li>
+				))}
+			</ul>
 		</Panel>
 	)
 }

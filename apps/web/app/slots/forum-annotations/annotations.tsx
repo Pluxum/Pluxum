@@ -665,58 +665,57 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 		setComposing(true)
 	}
 
-	const content = !composing ? (
-		<div className="flex items-center justify-between gap-2">
-			<Button tone="primary" size="sm" onPress={startComposing}>
-				<MessageSquareQuote aria-hidden />
-				<Trans>划词批注</Trans>
-			</Button>
-			<IconButton label={t`关闭`} size="sm" onPress={clearSelection}>
-				<X aria-hidden />
-			</IconButton>
-		</div>
-	) : (
-		<KeyboardScope>
-			<form onSubmit={submit} className="flex flex-col gap-2">
-				<div className="flex items-center justify-between gap-2">
-					<span className="text-ink-weak truncate text-meta">“{selection.quoteText}”</span>
-					<IconButton label={t`关闭`} size="sm" onPress={clearSelection}>
-						<X aria-hidden />
-					</IconButton>
-				</div>
-				<FormError message={error} />
-				<textarea
-					aria-label={t`批注内容`}
-					value={body}
-					onChange={(e) => setBody(e.target.value)}
-					maxLength={BODY_MAX}
-					rows={2}
-					required
-					autoFocus
-					placeholder={t`写下针对这段文字的批注…`}
-					className="textarea w-full"
-				/>
-				<div className="flex justify-end gap-1.5">
-					<Button tone="ghost" size="sm" onPress={clearSelection}>
-						<Trans>取消</Trans>
-					</Button>
-					<Button type="submit" tone="primary" size="sm" isPending={submitting}>
-						<Trans>发表</Trans>
-					</Button>
-				</div>
-			</form>
-		</KeyboardScope>
-	)
+	if (!composing) {
+		// Just the button: clearing the selection or Esc closes it.
+		return (
+			<div
+				data-annotation-popover
+				role="region"
+				aria-label={t`划词批注`}
+				style={{ left: selection.x, top: selection.y }}
+				className="animate-notice-in shadow-overlay fixed z-50 rounded-[2px]"
+			>
+				<Button tone="primary" size="sm" onPress={startComposing}>
+					<MessageSquareQuote aria-hidden />
+					<Trans>批注</Trans>
+				</Button>
+			</div>
+		)
+	}
 
 	return (
 		<div
 			data-annotation-popover
-			role={composing ? 'dialog' : 'region'}
+			role="dialog"
 			aria-label={t`划词批注`}
 			style={{ left: selection.x, top: selection.y }}
 			className="border-line bg-panel shadow-overlay animate-notice-in fixed z-50 w-[min(19rem,calc(100vw-1.5rem))] rounded-[2px] border p-2.5"
 		>
-			{content}
+			<KeyboardScope>
+				<form onSubmit={submit} className="flex flex-col gap-2">
+					<span className="text-ink-weak truncate text-meta">“{selection.quoteText}”</span>
+					<FormError message={error} />
+					<textarea
+						aria-label={t`批注内容`}
+						value={body}
+						onChange={(e) => setBody(e.target.value)}
+						maxLength={BODY_MAX}
+						rows={2}
+						required
+						autoFocus
+						placeholder={t`写下针对这段文字的批注…`}
+						className="textarea w-full"
+					/>
+					<div className="flex justify-end gap-1.5">
+						<Button tone="ghost" size="sm" onPress={clearSelection}>
+							<Trans>取消</Trans>
+						</Button>
+						<Button type="submit" tone="primary" size="sm" isPending={submitting}>
+							<Trans>发表</Trans>
+						</Button>
+					</div>
+				</form>
+			</KeyboardScope>
 		</div>
 	)
 }

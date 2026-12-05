@@ -20,8 +20,8 @@ msgid "“{tooLargeName}”超过 {maxSize}。"
 msgstr "“{tooLargeName}” is over {maxSize}."
 
 #. placeholder {0}: hovered.replyCount
+#. placeholder {0}: item.count
 #. placeholder {0}: item.replyCount
-#. placeholder {0}: node.replyCount
 #: app/routes/graph.tsx
 #: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-digest/digest.tsx
@@ -561,8 +561,8 @@ msgid "与上一版的差异"
 msgstr "Changes from the previous version"
 
 #: app/slots/forum-digest/digest.tsx
-msgid "与你相关的新回复"
-msgstr "New replies mentioning or answering you"
+#~ msgid "与你相关的新回复"
+#~ msgstr "New replies mentioning or answering you"
 
 #: app/lib/hotkeys.ts
 msgid "专注阅读"
@@ -748,8 +748,12 @@ msgid "你的信任等级已提升至 TL{level}"
 msgstr "Your trust level has been upgraded to TL{level}"
 
 #: app/slots/forum-digest/digest.tsx
-msgid "你离开期间的新动态"
-msgstr "What you missed while away"
+msgid "你离开期间"
+msgstr "While you were away"
+
+#: app/slots/forum-digest/digest.tsx
+#~ msgid "你离开期间的新动态"
+#~ msgstr "What you missed while away"
 
 #: app/slots/forum-agents/agents.tsx
 msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
@@ -890,7 +894,6 @@ msgstr "Thread Connections"
 #: app/components/ui/bottom-sheet.tsx
 #: app/components/ui/lightbox.tsx
 #: app/slots/forum-agents/agents.tsx
-#: app/slots/forum-annotations/annotations.tsx
 msgid "关闭"
 msgstr "Close"
 
@@ -2033,6 +2036,10 @@ msgstr "All replies will be deleted with it."
 #: app/components/palette/command-palette.tsx
 msgid "执行"
 msgstr "run"
+
+#: app/slots/forum-annotations/annotations.tsx
+msgid "批注"
+msgstr "Annotate"
 
 #: app/slots/forum-annotations/annotations.tsx
 msgid "批注内容"
@@ -3297,8 +3304,8 @@ msgid "胶囊已解封"
 msgstr "Capsule Unlocked"
 
 #: app/slots/forum-digest/digest.tsx
-msgid "自"
-msgstr "Since"
+#~ msgid "自"
+#~ msgstr "Since"
 
 #: app/slots/forum-forks/forks.tsx
 msgid "自动引用原楼层摘要"
@@ -3815,8 +3822,8 @@ msgid "锁定"
 msgstr "Lock"
 
 #: app/slots/forum-digest/digest.tsx
-msgid "错过的高热话题"
-msgstr "Popular discussions you missed"
+#~ msgid "错过的高热话题"
+#~ msgstr "Popular discussions you missed"
 
 #: app/slots/forum-polls/polls.tsx
 msgid "问题（可选）"
