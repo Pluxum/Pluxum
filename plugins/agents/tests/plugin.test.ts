@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
-import { ForumSolvedPlugin } from '@pluxum/solved'
+import { ForumPostsPlugin } from '@pluxum/posts'
 import { Plugin } from '@pluxel/core'
 import { elysia } from '@pluxel/services/elysia'
 import { postgres } from '@pluxel/services/pg'
@@ -73,7 +73,7 @@ describe('ForumAgentsPlugin', () => {
 			change.start(ForumCorePlugin.nodeAddress())
 			change.start(FakeAuth.nodeAddress())
 			change.start(ForumApiPlugin.nodeAddress())
-			change.start(ForumSolvedPlugin.nodeAddress())
+			change.start(ForumPostsPlugin.nodeAddress())
 			change.start(ForumAgentsPlugin.nodeAddress())
 		})
 
@@ -338,8 +338,12 @@ describe('ForumAgentsPlugin', () => {
 				body: 'Use transactional DDL and verify indexes.',
 			})
 		).unwrap()
-		const solvedPlugin = host.require(ForumSolvedPlugin.nodeAddress())
-		;(await solvedPlugin.accept(aliceP, answerPost.id, true)).unwrap()
+		const accepted = await apiFetch('/api/forum/ext/forum-solved/accept', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', 'x-test-user': alice.id },
+			body: JSON.stringify({ postId: answerPost.id, on: true }),
+		})
+		expect(accepted.status).toBe(200)
 
 		const similarRes = await apiFetch(
 			`/api/forum/ext/forum-agents/similar?query=${encodeURIComponent('migration')}`,

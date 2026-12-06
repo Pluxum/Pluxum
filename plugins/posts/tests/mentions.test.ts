@@ -8,15 +8,18 @@ import { pglite } from '@pluxel/services/pg/pglite'
 import { elysia } from '@pluxel/services/elysia'
 import { createTestHost } from '@pluxel/test'
 import { describe, expect, it } from 'vitest'
-import { ForumMentionsPlugin, mentionedRefs, mentionNoticeId, MENTION_LIMIT } from '../src'
+import { ForumPostsPlugin, mentionedRefs, mentionNoticeId, MENTION_LIMIT } from '../src'
 
 @Plugin(ForumAuth)
 class FakeAuth extends ForumAuth {
 	override loginAvailable(): boolean {
 		return true
 	}
-	override authenticate(): Promise<Authentication> {
-		return Promise.resolve({ status: 'guest' })
+	override authenticate(request: Request): Promise<Authentication> {
+		const user = request.headers.get('x-test-user')
+		return Promise.resolve(
+			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
+		)
 	}
 	override allowsOrigin(): boolean {
 		return true
@@ -83,7 +86,7 @@ async function boot() {
 		change.start(FakeAuth.nodeAddress())
 		change.start(ForumApiPlugin.nodeAddress())
 		change.start(CollectingChannelPlugin.nodeAddress())
-		change.start(ForumMentionsPlugin.nodeAddress())
+		change.start(ForumPostsPlugin.nodeAddress())
 	})
 	const core = host.require(ForumCorePlugin.nodeAddress())
 	const signUp = async (name: string): Promise<Principal & { handle: string }> => {
@@ -140,12 +143,16 @@ describe('forum mentions plugin', () => {
 		expect(delivered[0]?.path).toBe(`/t/${thread.ref}/2`)
 
 		// Suggestions match handle or name.
-		const mentions = host.require(ForumMentionsPlugin.nodeAddress())
-		expect((await mentions.suggest('car')).items.map((item) => item.handle)).toEqual([carol.handle])
+		const suggested = await host.http.fetch(
+			new Request(new URL('/api/forum/ext/forum-mentions/suggest?q=car', host.http.origin), {
+				headers: { 'x-test-user': alice.userId ?? '' },
+			}),
+		)
+		expect(await suggested.json()).toMatchObject({ items: [{ handle: carol.handle }] })
 
 		// Stopped: no more notices.
 		delivered.length = 0
-		await host.stop(ForumMentionsPlugin.nodeAddress())
+		await host.stop(ForumPostsPlugin.nodeAddress())
 		;(
 			await core.createPost(alice, { threadId: thread.id, body: `[@Carol](/u/${carol.handle})` })
 		).unwrap()

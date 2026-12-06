@@ -1,7 +1,7 @@
 {
 	"name": "@pluxum/posts",
 	"version": "0.0.0",
-	"description": "Post features of Pluxum: @mentions and the floor timeline.",
+	"description": "Interactions for Pluxum: reactions, accepted answers, unread markers, drafts, revived threads, @mentions and the floor timeline.",
 	"license": "AGPL-3.0-only",
 	"repository": {
 		"type": "git",
@@ -32,18 +32,22 @@
 	},
 	"dependencies": {
 		"@pluxum/domain": "workspace:*",
-		"typebox": "catalog:backend"
+		"drizzle-orm": "catalog:backend",
+		"typebox": "catalog:backend",
+		"valibot": "catalog:validation",
+		"valibot-form": "catalog:validation"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
-		"@pluxum/api": "workspace:*",
-		"@pluxum/auth": "workspace:*",
-		"@pluxum/core": "workspace:*",
 		"@pluxel/cli": "catalog:pluxel",
 		"@pluxel/core": "catalog:pluxel",
 		"@pluxel/host": "catalog:pluxel",
 		"@pluxel/services": "catalog:pluxel",
 		"@pluxel/test": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
+		"@pluxum/api": "workspace:*",
+		"@pluxum/auth": "workspace:*",
+		"@pluxum/core": "workspace:*",
 		"@types/node": "catalog:tooling",
 		"typescript": "catalog:tooling",
 		"vite-plus": "catalog:tooling",
@@ -53,6 +57,7 @@
 		"@pluxel/core": "catalog:pluxel",
 		"@pluxel/host": "catalog:pluxel",
 		"@pluxel/services": "catalog:pluxel",
+		"@pluxel/workbench": "catalog:pluxel",
 		"@pluxum/api": "workspace:^",
 		"@pluxum/core": "workspace:^"
 	},

@@ -18,7 +18,7 @@ import {
 	type PostAfterWriteEvent,
 	type PostBeforeWriteEvent,
 } from '@pluxum/core'
-import { ForumReactionsPlugin } from '@pluxum/reactions'
+import { ForumPostsPlugin } from '@pluxum/posts'
 import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
@@ -169,7 +169,7 @@ export class ForumTrustPlugin extends BasePlugin {
 	constructor(
 		private readonly core: ForumCorePlugin,
 		private readonly api: ForumApiPlugin,
-		private readonly reactions: ForumReactionsPlugin,
+		private readonly reactions: ForumPostsPlugin,
 	) {
 		super()
 	}

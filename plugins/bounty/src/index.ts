@@ -9,8 +9,7 @@ import {
 } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { ForumReactionsPlugin } from '@pluxum/reactions'
-import { ForumSolvedPlugin } from '@pluxum/solved'
+import { ForumPostsPlugin } from '@pluxum/posts'
 import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
@@ -111,7 +110,7 @@ function noticeFields(
 /**
  * Community points wallet and thread bounties (积分悬赏).
  * Earns points on posts and reactions, locks escrowed points on bounty creation,
- * auto-pays out on accepted solutions (`ForumSolvedPlugin`), and refunds on expiry.
+ * auto-pays out on accepted solutions (`ForumPostsPlugin`), and refunds on expiry.
  */
 @Plugin({ displayName: 'Pluxum Bounty', startTimeoutMs: 30_000 })
 export class ForumBountyPlugin extends BasePlugin {
@@ -121,8 +120,7 @@ export class ForumBountyPlugin extends BasePlugin {
 	constructor(
 		private readonly core: ForumCorePlugin,
 		private readonly api: ForumApiPlugin,
-		private readonly reactions: ForumReactionsPlugin,
-		private readonly solved: ForumSolvedPlugin,
+		private readonly posts: ForumPostsPlugin,
 	) {
 		super()
 	}
@@ -164,7 +162,7 @@ export class ForumBountyPlugin extends BasePlugin {
 			}),
 		)
 		this.ctx.effects.defer(
-			this.reactions.registerReactionListener(async (event) => {
+			this.posts.registerReactionListener(async (event) => {
 				if (!event.on || event.postAuthorId === event.actorId) return
 				if (this.config.reactionReward <= 0) return
 				await this.creditPoints(
@@ -176,7 +174,7 @@ export class ForumBountyPlugin extends BasePlugin {
 			}),
 		)
 		this.ctx.effects.defer(
-			this.solved.registerSolutionListener(async (event) => {
+			this.posts.registerSolutionListener(async (event) => {
 				if (event.postId === null || event.answerAuthorId === null) return
 				await this.settleForSolution(event.threadId, event.postId, event.answerAuthorId)
 			}),

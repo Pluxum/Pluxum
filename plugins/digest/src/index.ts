@@ -2,7 +2,7 @@ import { failure, GUEST, isEntityId, type Principal } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth } from '@pluxum/auth'
 import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
-import { ForumReactionsPlugin } from '@pluxum/reactions'
+import { ForumPostsPlugin } from '@pluxum/posts'
 import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
 import { Result } from '@pluxel/core/better-result'
 import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
@@ -94,7 +94,7 @@ export class ForumDigestPlugin extends BasePlugin {
 		private readonly core: ForumCorePlugin,
 		private readonly api: ForumApiPlugin,
 		private readonly auth: ForumAuth,
-		private readonly reactions: ForumReactionsPlugin,
+		private readonly reactions: ForumPostsPlugin,
 	) {
 		super()
 	}

@@ -1,7 +1,7 @@
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
-import { ForumReactionsPlugin } from '@pluxum/reactions'
+import { ForumPostsPlugin } from '@pluxum/posts'
 import { Plugin } from '@pluxel/core'
 import { postgres } from '@pluxel/services/pg'
 import { pglite } from '@pluxel/services/pg/pglite'
@@ -92,7 +92,7 @@ describe('ForumDigestPlugin', () => {
 			change.start(ForumCorePlugin.nodeAddress())
 			change.start(FakeAuth.nodeAddress())
 			change.start(ForumApiPlugin.nodeAddress())
-			change.start(ForumReactionsPlugin.nodeAddress())
+			change.start(ForumPostsPlugin.nodeAddress())
 			change.start(ForumDigestPlugin.nodeAddress())
 		})
 		const core = host.require(ForumCorePlugin.nodeAddress())

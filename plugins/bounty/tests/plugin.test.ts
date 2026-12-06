@@ -1,8 +1,7 @@
 import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAuth, type Authentication } from '@pluxum/auth'
 import { ForumCorePlugin } from '@pluxum/core'
-import { ForumReactionsPlugin } from '@pluxum/reactions'
-import { ForumSolvedPlugin } from '@pluxum/solved'
+import { ForumPostsPlugin } from '@pluxum/posts'
 import { Plugin } from '@pluxel/core'
 import { nodePostgres } from '@pluxel/services/pg/node-postgres'
 import { postgres } from '@pluxel/services/pg'
@@ -99,8 +98,7 @@ describe('ForumBountyPlugin', () => {
 			change.start(ForumCorePlugin.nodeAddress())
 			change.start(FakeAuth.nodeAddress())
 			change.start(ForumApiPlugin.nodeAddress())
-			change.start(ForumReactionsPlugin.nodeAddress())
-			change.start(ForumSolvedPlugin.nodeAddress())
+			change.start(ForumPostsPlugin.nodeAddress())
 			change.start(ForumBountyPlugin.nodeAddress())
 		})
 		const core = host.require(ForumCorePlugin.nodeAddress())

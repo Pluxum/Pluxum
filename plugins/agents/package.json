@@ -48,7 +48,7 @@
 		"@pluxum/api": "workspace:*",
 		"@pluxum/auth": "workspace:*",
 		"@pluxum/core": "workspace:*",
-		"@pluxum/solved": "workspace:*",
+		"@pluxum/posts": "workspace:*",
 		"typescript": "catalog:tooling",
 		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"

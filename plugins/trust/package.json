@@ -48,7 +48,7 @@
 		"@pluxum/api": "workspace:*",
 		"@pluxum/auth": "workspace:*",
 		"@pluxum/core": "workspace:*",
-		"@pluxum/reactions": "workspace:*",
+		"@pluxum/posts": "workspace:*",
 		"typescript": "catalog:tooling",
 		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"
@@ -60,7 +60,7 @@
 		"@pluxel/workbench": "catalog:pluxel",
 		"@pluxum/api": "workspace:^",
 		"@pluxum/core": "workspace:^",
-		"@pluxum/reactions": "workspace:^"
+		"@pluxum/posts": "workspace:^"
 	},
 	"peerDependenciesMeta": {
 		"@pluxel/host": {
@@ -74,7 +74,7 @@
 		"pluginPackages": {
 			"@pluxum/api": "required",
 			"@pluxum/core": "required",
-			"@pluxum/reactions": "required"
+			"@pluxum/posts": "required"
 		},
 		"control": "./dist/control/manifest.json"
 	},

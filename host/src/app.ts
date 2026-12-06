@@ -18,7 +18,6 @@ import { ForumApiPlugin } from '@pluxum/api'
 import { ForumAttachmentsPlugin, ForumStoragePlugin } from '@pluxum/attachments'
 import { ForumAccountsPlugin, ForumAuthPlugin } from '@pluxum/auth'
 import { ForumCachePlugin, ForumCorePlugin, ForumMarkdownPlugin } from '@pluxum/core'
-import { ForumDraftsPlugin } from '@pluxum/drafts'
 import { ForumFollowsPlugin } from '@pluxum/follows'
 import { ForumFooterPlugin } from '@pluxum/footer'
 import { ForumMailPlugin } from '@pluxum/mail'
@@ -26,18 +25,14 @@ import { ForumMessagesPlugin } from '@pluxum/messages'
 import { ForumModerationPlugin, ForumRatesPlugin } from '@pluxum/moderation'
 import { ForumNotificationsPlugin } from '@pluxum/notifications'
 import { ForumOgPlugin } from '@pluxum/og'
-import { ForumMentionsPlugin, ForumOutlinePlugin } from '@pluxum/posts'
+import { ForumPostsPlugin } from '@pluxum/posts'
 import { ForumPushPlugin } from '@pluxum/push'
 import { ForumQuotesPlugin } from '@pluxum/quotes'
-import { ForumReactionsPlugin } from '@pluxum/reactions'
-import { ForumReadsPlugin } from '@pluxum/reads'
 import { ForumRedisPlugin } from '@pluxum/redis'
 import { ForumSearchPlugin } from '@pluxum/search'
-import { ForumSolvedPlugin } from '@pluxum/solved'
 import { ForumTagsPlugin } from '@pluxum/tags'
 import { ForumCollectionsPlugin } from '@pluxum/collections'
 import { ForumPollsPlugin } from '@pluxum/polls'
-import { ForumRevivePlugin } from '@pluxum/revive'
 import { ForumWeatherPlugin } from '@pluxum/weather'
 import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumAnnotationsPlugin } from '@pluxum/annotations'
@@ -99,9 +94,7 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumAccountsPlugin, autoStart: true },
 			{ plugin: ForumApiPlugin, autoStart: true },
 			{ plugin: ForumMarkdownPlugin, autoStart: true },
-			{ plugin: ForumReactionsPlugin, autoStart: true },
-			{ plugin: ForumReadsPlugin, autoStart: true },
-			{ plugin: ForumOutlinePlugin, autoStart: true },
+			{ plugin: ForumPostsPlugin, autoStart: true },
 			{ plugin: ForumAttachmentsPlugin, autoStart: true },
 			{ plugin: ForumNotificationsPlugin, autoStart: true },
 			{ plugin: ForumSearchPlugin, autoStart: true },
@@ -110,9 +103,7 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumCachePlugin, autoStart: true },
 			{ plugin: ForumRatesPlugin, autoStart: true },
 			{ plugin: ForumMailPlugin, autoStart: true, config: mailConfig(env) },
-			{ plugin: ForumMentionsPlugin, autoStart: true },
 			{ plugin: ForumFollowsPlugin, autoStart: true },
-			{ plugin: ForumSolvedPlugin, autoStart: true },
 			// Quote-reposts: links between posts, the sidebar of who quoted a thread.
 			{ plugin: ForumQuotesPlugin, autoStart: true },
 			// Topics: #话题# in opening posts, topic pages, hot topics.
@@ -122,7 +113,6 @@ export default defineHostApplication(async (startup) => {
 			// Polls on opening posts.
 			{ plugin: ForumPollsPlugin, autoStart: true },
 			// 「沉睡 N 天后被顶起」 on threads a reply woke after a long sleep.
-			{ plugin: ForumRevivePlugin, autoStart: true },
 			// How busy each category is, as weather; in memory only.
 			{ plugin: ForumWeatherPlugin, autoStart: true },
 			// Live viewers and typing indicators per thread; in memory only.
@@ -152,7 +142,6 @@ export default defineHostApplication(async (startup) => {
 			// AI bots, PATs, webhooks, MCP server, and AI helpers.
 			{ plugin: ForumAgentsPlugin, autoStart: true },
 			// Drafts kept on the server, so writing continues on another device.
-			{ plugin: ForumDraftsPlugin, autoStart: true },
 			// Browser push notifications; its key pair lives in its Vault.
 			{ plugin: ForumPushPlugin, autoStart: true },
 			// Private messages and small group chats.

@@ -10,21 +10,16 @@ import { ForumCachePlugin, ForumCorePlugin, ForumMarkdownPlugin } from '@pluxum/
 import { ForumMailPlugin } from '@pluxum/mail'
 import { ForumMessagesPlugin } from '@pluxum/messages'
 import { ForumModerationPlugin, ForumRatesPlugin } from '@pluxum/moderation'
-import { ForumDraftsPlugin } from '@pluxum/drafts'
 import { ForumFollowsPlugin } from '@pluxum/follows'
 import { ForumFooterPlugin } from '@pluxum/footer'
 import { ForumNotificationsPlugin } from '@pluxum/notifications'
-import { ForumMentionsPlugin, ForumOutlinePlugin } from '@pluxum/posts'
+import { ForumPostsPlugin } from '@pluxum/posts'
 import { ForumPushPlugin } from '@pluxum/push'
 import { ForumQuotesPlugin } from '@pluxum/quotes'
-import { ForumReactionsPlugin } from '@pluxum/reactions'
-import { ForumReadsPlugin } from '@pluxum/reads'
 import { ForumSearchPlugin } from '@pluxum/search'
-import { ForumSolvedPlugin } from '@pluxum/solved'
 import { ForumTagsPlugin } from '@pluxum/tags'
 import { ForumCollectionsPlugin } from '@pluxum/collections'
 import { ForumPollsPlugin } from '@pluxum/polls'
-import { ForumRevivePlugin } from '@pluxum/revive'
 import { ForumWeatherPlugin } from '@pluxum/weather'
 import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumAnnotationsPlugin } from '@pluxum/annotations'
@@ -53,9 +48,7 @@ const forumPlugins = [
 	ForumAccountsPlugin,
 	ForumApiPlugin,
 	ForumMarkdownPlugin,
-	ForumReactionsPlugin,
-	ForumReadsPlugin,
-	ForumOutlinePlugin,
+	ForumPostsPlugin,
 	ForumAttachmentsPlugin,
 	ForumNotificationsPlugin,
 	ForumSearchPlugin,
@@ -64,14 +57,11 @@ const forumPlugins = [
 	ForumCachePlugin,
 	ForumRatesPlugin,
 	ForumMailPlugin,
-	ForumMentionsPlugin,
 	ForumFollowsPlugin,
-	ForumSolvedPlugin,
 	ForumQuotesPlugin,
 	ForumTagsPlugin,
 	ForumCollectionsPlugin,
 	ForumPollsPlugin,
-	ForumRevivePlugin,
 	ForumWeatherPlugin,
 	ForumPresencePlugin,
 	ForumAnnotationsPlugin,
@@ -86,7 +76,6 @@ const forumPlugins = [
 	ForumBountyPlugin,
 	ForumActivityPubPlugin,
 	ForumAgentsPlugin,
-	ForumDraftsPlugin,
 	ForumPushPlugin,
 	ForumMessagesPlugin,
 ] as const
