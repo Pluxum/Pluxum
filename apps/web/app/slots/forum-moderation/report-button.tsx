@@ -42,6 +42,7 @@ export function ReportAction({ post, setMenuItems }: SlotProps['post.actions']) 
 	const latestData = fetcher.data
 	const openDialog = useCallback(() => {
 		setAcknowledgedData(latestData)
+		setReason('')
 		setOpen(true)
 	}, [latestData])
 	useEffect(() => {

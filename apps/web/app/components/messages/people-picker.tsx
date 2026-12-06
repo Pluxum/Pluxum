@@ -55,7 +55,9 @@ export function PeoplePicker({
 		found: [],
 	})
 	const typedNow = query.trim().replace(/^@/, '')
+	const isLoadingSuggestions = typedNow !== '' && answered.typed !== typedNow
 	const options = typedNow === '' ? [] : answered.typed === typedNow ? answered.found : []
+	const [activeIdx, setActiveIdx] = useState(0)
 
 	// Asks once the typing pauses; answers for older text are dropped above.
 	const [settled] = useDebouncedValue(typedNow, { wait: 150 })
@@ -71,12 +73,15 @@ export function PeoplePicker({
 
 	const hidden = new Set([...exclude, ...picked.map((user) => user.id)])
 	const shown = (options ?? []).filter((user) => !hidden.has(user.id))
+	const clampedIdx = shown.length === 0 ? 0 : Math.min(activeIdx, shown.length - 1)
 	const full = picked.length >= max
 
 	const add = (user: MessageUser) => {
-		if (full) return
+		if (full || hidden.has(user.id)) return
+		if (picked.some((u) => u.handle === user.handle || u.id === user.id)) return
 		onChange([...picked, user])
 		setQuery('')
+		setActiveIdx(0)
 	}
 
 	return (
@@ -105,37 +110,77 @@ export function PeoplePicker({
 				type="text"
 				value={query}
 				disabled={full}
+				role="combobox"
+				aria-expanded={shown.length > 0}
+				aria-controls="people-picker-list"
 				placeholder={t`输入昵称或用户名`}
 				aria-label={t`添加成员`}
-				onChange={(event) => setQuery(event.currentTarget.value)}
+				onChange={(event) => {
+					setQuery(event.currentTarget.value)
+					setActiveIdx(0)
+				}}
 				onKeyDown={(event) => {
-					if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+					if (event.nativeEvent.isComposing) return
+					if (event.key === 'ArrowDown' && shown.length > 0) {
+						event.preventDefault()
+						setActiveIdx((cur) => (cur + 1) % shown.length)
+						return
+					}
+					if (event.key === 'ArrowUp' && shown.length > 0) {
+						event.preventDefault()
+						setActiveIdx((cur) => (cur - 1 + shown.length) % shown.length)
+						return
+					}
+					if (event.key === 'Escape' && query !== '') {
+						event.preventDefault()
+						setQuery('')
+						return
+					}
+					if (event.key !== 'Enter') return
 					event.preventDefault()
-					const first = shown[0]
+					const targetUser = shown[clampedIdx]
 					const typed = query.trim().replace(/^@/, '')
-					if (first !== undefined) add(first)
+					if (targetUser !== undefined) add(targetUser)
 					// Without suggestions the handle stands for the person; the server checks it.
-					else if (options === null && typed !== '')
+					else if (options === null && typed !== '') {
 						add({ id: typed, handle: typed, displayName: `@${typed}` })
+					}
 				}}
 				className="border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent h-control w-full rounded-[2px] border px-2.5 text-ui outline-none disabled:opacity-60"
 			/>
-			{shown.length > 0 && (
-				<ul className="border-line divide-line-soft max-h-52 divide-y overflow-y-auto rounded-[2px] border">
-					{shown.map((user) => (
-						<li key={user.id}>
-							<button
-								type="button"
-								className="hover:bg-hover flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left"
-								onClick={() => add(user)}
-							>
-								<UserAvatar user={user} size="sm" />
-								<span className="text-ink-strong truncate">{user.displayName}</span>
-								<span className="text-ink-weak truncate font-mono text-meta">@{user.handle}</span>
-							</button>
-						</li>
-					))}
+			{typedNow !== '' && shown.length > 0 ? (
+				<ul
+					id="people-picker-list"
+					role="listbox"
+					className="border-line divide-line-soft max-h-52 divide-y overflow-y-auto rounded-[2px] border"
+				>
+					{shown.map((user, index) => {
+						const isActive = index === clampedIdx
+						return (
+							<li key={user.id} role="option" aria-selected={isActive}>
+								<button
+									type="button"
+									onMouseMove={() => setActiveIdx(index)}
+									className={`flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left ${
+										isActive ? 'bg-selected' : 'hover:bg-hover'
+									}`}
+									onClick={() => add(user)}
+								>
+									<UserAvatar user={user} size="sm" />
+									<span className="text-ink-strong truncate">{user.displayName}</span>
+									<span className="text-ink-weak truncate font-mono text-meta">@{user.handle}</span>
+								</button>
+							</li>
+						)
+					})}
 				</ul>
+			) : (
+				typedNow !== '' &&
+				(isLoadingSuggestions ? (
+					<p className="text-ink-weak text-meta">{t`正在查找成员…`}</p>
+				) : (
+					options !== null && <p className="text-ink-weak text-meta">{t`未找到匹配成员`}</p>
+				))
 			)}
 		</div>
 	)

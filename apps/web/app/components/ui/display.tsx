@@ -306,9 +306,21 @@ export type NoticeTone = 'info' | 'success' | 'warning' | 'danger'
 
 const NOTICE: Record<NoticeTone, { icon: LucideIcon; className: string }> = {
 	info: { icon: Info, className: 'border-line bg-panel text-ink' },
-	success: { icon: CircleCheck, className: 'border-success/40 bg-success-soft text-success' },
-	warning: { icon: TriangleAlert, className: 'border-warning/40 bg-warning-soft text-warning' },
-	danger: { icon: CircleAlert, className: 'border-danger/40 bg-danger-soft text-danger' },
+	success: {
+		icon: CircleCheck,
+		className:
+			'border-success/40 bg-success-soft text-[color-mix(in_srgb,var(--c-success)_65%,var(--c-text-strong))]',
+	},
+	warning: {
+		icon: TriangleAlert,
+		className:
+			'border-warning/40 bg-warning-soft text-[color-mix(in_srgb,var(--c-warning)_65%,var(--c-text-strong))]',
+	},
+	danger: {
+		icon: CircleAlert,
+		className:
+			'border-danger/40 bg-danger-soft text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]',
+	},
 }
 
 /** An inline message. Danger and warning notices are announced to assistive technology. */

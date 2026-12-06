@@ -22,7 +22,7 @@ export const TagsWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/tags',
 			title: '话题',
 			icon: 'text-recognition',
-			navigation: { label: '话题', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '话题', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 126,
 		},
 	}),

@@ -234,7 +234,10 @@ export function summarizeCategoryAccess(
 	// Thread creation
 	if (!can('member', 'thread.create')) {
 		if (can('moderator', 'thread.create')) {
-			badges.push({ label: '仅版主发帖', tone: 'orange' })
+			badges.push({
+				label: customCan('thread.create') ? '版主及特定角色发帖' : '仅版主发帖',
+				tone: 'orange',
+			})
 		} else if (can('admin', 'thread.create')) {
 			badges.push({
 				label: customCan('thread.create') ? '限特定角色发帖' : '仅管理员发帖',
@@ -248,7 +251,10 @@ export function summarizeCategoryAccess(
 	// Reply creation
 	if (!can('member', 'post.create')) {
 		if (can('moderator', 'post.create')) {
-			badges.push({ label: '仅版主回复', tone: 'orange' })
+			badges.push({
+				label: customCan('post.create') ? '版主及特定角色回复' : '仅版主回复',
+				tone: 'orange',
+			})
 		} else if (can('admin', 'post.create')) {
 			badges.push({
 				label: customCan('post.create') ? '限特定角色回复' : '禁止普通回复',
@@ -284,6 +290,16 @@ export const ROLE_COLOR_SWATCHES = [
 	'#6741d9',
 	'#868e96',
 ] as const
+
+export const IMPLIED_ROLES = new Set(['guest', 'member'])
+
+export const ADMIN_PROTECTED_NODES = new Set([
+	'*',
+	'roles.manage',
+	'roles.*',
+	'category.view',
+	'category.*',
+])
 
 export const WEIGHT_PRESETS = [
 	{ value: '100', label: '普通身份 · 权重 100（与成员同级，如 VIP / 认证）' },

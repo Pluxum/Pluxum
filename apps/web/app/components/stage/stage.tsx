@@ -9,11 +9,13 @@ import {
 } from 'react'
 import {
 	Link,
+	NavigationType,
 	Outlet,
 	useLocation,
 	useMatches,
 	useNavigate,
 	useNavigation,
+	useNavigationType,
 	useParams,
 } from 'react-router'
 
@@ -21,7 +23,13 @@ import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useLingui } from '@lingui/react/macro'
 
 import { toggleFocusReading, useFocusReading } from '../../lib/focus'
-import { jumpPaneTo, useSmoothScroll } from './smooth-scroll'
+import {
+	jumpPaneTo,
+	readPaneScroll,
+	rememberPaneScroll,
+	useRememberPaneScroll,
+	useSmoothScroll,
+} from './smooth-scroll'
 import { IconButton } from '../ui/button'
 
 import {
@@ -134,8 +142,9 @@ const DETAIL =
  */
 export function FoldListButton() {
 	const { t } = useLingui()
+	const focus = useFocusReading()
 	return (
-		<IconButton label={t`收起主题列表（[）`} onPress={toggleFocusReading}>
+		<IconButton label={t`收起主题列表（[）`} aria-expanded={!focus} onPress={toggleFocusReading}>
 			<PanelLeftClose aria-hidden />
 		</IconButton>
 	)
@@ -161,11 +170,13 @@ export function StageSplit({
 	const { t } = useLingui()
 	const stage = useStage()
 	const location = useLocation()
+	const navType = useNavigationType()
 	const detailOpen = stage.depth === 2
 	const focus = useFocusReading() && detailOpen
 
-	// Another list (path, filters or page) starts at the top; opening a detail keeps the scroll.
+	// Another list (path, filters or page) starts at the top or restores on browser back/forward.
 	const listRef = useRef<HTMLElement>(null)
+	useRememberPaneScroll(listRef, stage.listKey)
 	const scrolledList = useRef(stage.listKey)
 	useLayoutEffect(() => {
 		const from = scrolledList.current
@@ -173,6 +184,15 @@ export function StageSplit({
 		scrolledList.current = stage.listKey
 		const pane = listRef.current
 		if (pane === null) return
+		if (from !== null) rememberPaneScroll(from, pane.scrollTop)
+		const cached =
+			navType === NavigationType.Pop && stage.listKey !== null
+				? readPaneScroll(stage.listKey)
+				: undefined
+		if (cached !== undefined) {
+			jumpPaneTo(pane, cached)
+			return
+		}
 		// Another tab of the same list keeps the place; it only comes up far enough for the tabs to
 		// show, when the reader had scrolled past them.
 		const tabs = pane.querySelector<HTMLElement>('[data-list-tabs]')
@@ -189,21 +209,28 @@ export function StageSplit({
 			return
 		}
 		jumpPaneTo(pane, 0)
-	}, [stage.listKey])
+	}, [stage.listKey, navType])
 
-	// A new detail, or another page of it, starts at the top unless the URL points at a post.
+	// A new detail, or another page of it, starts at the top unless restoring or targeting a post.
 	const detailPage = new URLSearchParams(location.search).get('page') ?? '1'
+	const detailScrollKey = stage.detailKey === null ? null : `${stage.detailKey}?page=${detailPage}`
 	const detailRef = useRef<HTMLDivElement>(null)
 	useSmoothScroll(listRef)
 	useSmoothScroll(detailRef, detailOpen)
-	const scrolledDetail = useRef<string | null>(null)
+	useRememberPaneScroll(detailRef, detailScrollKey)
+	const scrolledDetail = useRef<string | null>(detailScrollKey)
 	useLayoutEffect(() => {
-		const key = stage.detailKey === null ? null : `${stage.detailKey}?page=${detailPage}`
-		if (scrolledDetail.current === key) return
-		scrolledDetail.current = key
-		if (key === null || location.hash.startsWith('#post-')) return
-		if (detailRef.current !== null) jumpPaneTo(detailRef.current, 0)
-	}, [stage.detailKey, detailPage, location.hash])
+		const from = scrolledDetail.current
+		if (from === detailScrollKey) return
+		scrolledDetail.current = detailScrollKey
+		const pane = detailRef.current
+		if (from !== null && pane !== null) {
+			rememberPaneScroll(from, pane.scrollTop)
+		}
+		if (detailScrollKey === null || location.hash.startsWith('#post-') || pane === null) return
+		const cached = navType === NavigationType.Pop ? readPaneScroll(detailScrollKey) : undefined
+		jumpPaneTo(pane, cached ?? 0)
+	}, [detailScrollKey, location.hash, navType])
 
 	// Folding animates only once the page has painted, so a list that arrives folded (or whose old
 	// stored choice is carried into the cookie just after hydration) is simply folded.
@@ -232,7 +259,11 @@ export function StageSplit({
 					}`}
 				>
 					<div className="flex h-[var(--h-pane-bar)] shrink-0 items-center">
-						<IconButton label={t`展开主题列表（[）`} onPress={toggleFocusReading}>
+						<IconButton
+							label={t`展开主题列表（[）`}
+							aria-expanded={false}
+							onPress={toggleFocusReading}
+						>
 							<PanelLeftOpen aria-hidden />
 						</IconButton>
 					</div>

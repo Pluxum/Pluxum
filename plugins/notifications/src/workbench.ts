@@ -23,7 +23,7 @@ export const NotificationsWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/notifications',
 			title: '站内通知',
 			icon: 'receipt',
-			navigation: { label: '站内通知', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '站内通知', group: { id: 'forum-notify', label: '通知与触达' } },
 			order: 90,
 		},
 	}),

@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/button'
 import { FormError } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { ConfirmDialog } from '../../components/ui/overlay'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
@@ -80,7 +81,17 @@ export function ForkAction({ post, setMenuItems }: SlotProps['post.actions']) {
 	const [body, setBody] = useState('')
 	const [includeQuote, setIncludeQuote] = useState(true)
 	const [submitting, setSubmitting] = useState(false)
+	const [confirmDiscard, setConfirmDiscard] = useState(false)
 	const [error, setError] = useState<string | undefined>(undefined)
+
+	const tryClose = () => {
+		if (submitting) return
+		if (title.trim() !== '' || body.trim() !== '') {
+			setConfirmDiscard(true)
+			return
+		}
+		setOpen(false)
+	}
 
 	const available =
 		context !== null && !post.deleted && viewer !== null && writableBoards.length > 0
@@ -152,86 +163,100 @@ export function ForkAction({ post, setMenuItems }: SlotProps['post.actions']) {
 	}
 
 	return (
-		<Modal isOpen={open} onOpenChange={setOpen}>
-			<Modal.Backdrop isKeyboardDismissDisabled={false}>
-				<Modal.Container size="md">
-					<Modal.Dialog>
-						<KeyboardScope>
-							<form onSubmit={submit} className="flex flex-col gap-3">
-								<Modal.Header>
-									<Modal.Heading className="text-ink-strong text-heading font-bold">
-										<Trans>从 #{post.number} 楼分叉出新主题</Trans>
-									</Modal.Heading>
-								</Modal.Header>
-								<Modal.Body className="flex flex-col gap-3">
-									<FormError message={error} />
-									<label className="flex flex-col gap-1">
-										<span className="label">
-											<Trans>目标版块</Trans>
-										</span>
-										<NativeSelect
-											value={categoryId || defaultBoardId}
-											onChange={(e) => setCategoryId(e.target.value)}
-										>
-											{writableBoards.map((board) => (
-												<option key={board.id} value={board.id}>
-													{board.name}
-												</option>
-											))}
-										</NativeSelect>
-									</label>
-									<label className="flex flex-col gap-1">
-										<span className="label">
-											<Trans>新主题标题</Trans>
-										</span>
-										<input
-											type="text"
-											required
-											maxLength={200}
-											value={title}
-											onChange={(e) => setTitle(e.target.value)}
-											placeholder={t`为分支讨论起个标题`}
-											autoFocus
-											className="input w-full"
-										/>
-									</label>
-									<label className="flex flex-col gap-1">
-										<span className="label">
-											<Trans>补充说明（可选）</Trans>
-										</span>
-										<textarea
-											rows={3}
-											maxLength={10000}
-											value={body}
-											onChange={(e) => setBody(e.target.value)}
-											placeholder={t`说明为什么从该楼延伸讨论…`}
-											className="textarea w-full"
-										/>
-									</label>
-									<label className="text-ink flex cursor-pointer items-center gap-2 text-ui">
-										<input
-											type="checkbox"
-											className="accent-accent size-4"
-											checked={includeQuote}
-											onChange={(e) => setIncludeQuote(e.target.checked)}
-										/>
-										<Trans>自动引用原楼层摘要</Trans>
-									</label>
-								</Modal.Body>
-								<Modal.Footer className="flex justify-end gap-2">
-									<Button tone="ghost" onPress={() => setOpen(false)}>
-										<Trans>取消</Trans>
-									</Button>
-									<Button type="submit" tone="primary" isPending={submitting}>
-										<Trans>创建分叉主题</Trans>
-									</Button>
-								</Modal.Footer>
-							</form>
-						</KeyboardScope>
-					</Modal.Dialog>
-				</Modal.Container>
-			</Modal.Backdrop>
-		</Modal>
+		<>
+			<Modal
+				isOpen={open}
+				onOpenChange={(next) => {
+					if (!next) tryClose()
+				}}
+			>
+				<Modal.Backdrop isKeyboardDismissDisabled={false}>
+					<Modal.Container size="md">
+						<Modal.Dialog>
+							<KeyboardScope>
+								<form onSubmit={submit} className="flex flex-col gap-3">
+									<Modal.Header>
+										<Modal.Heading className="text-ink-strong text-heading font-bold">
+											<Trans>从 #{post.number} 楼分叉出新主题</Trans>
+										</Modal.Heading>
+									</Modal.Header>
+									<Modal.Body className="flex flex-col gap-3">
+										<FormError message={error} />
+										<label className="flex flex-col gap-1">
+											<span className="label">
+												<Trans>目标版块</Trans>
+											</span>
+											<NativeSelect
+												value={categoryId || defaultBoardId}
+												onChange={(e) => setCategoryId(e.target.value)}
+											>
+												{writableBoards.map((board) => (
+													<option key={board.id} value={board.id}>
+														{board.name}
+													</option>
+												))}
+											</NativeSelect>
+										</label>
+										<label className="flex flex-col gap-1">
+											<span className="label">
+												<Trans>新主题标题</Trans>
+											</span>
+											<input
+												type="text"
+												required
+												maxLength={200}
+												value={title}
+												onChange={(e) => setTitle(e.target.value)}
+												placeholder={t`为分支讨论起个标题`}
+												autoFocus
+												className="input w-full"
+											/>
+										</label>
+										<label className="flex flex-col gap-1">
+											<span className="label">
+												<Trans>补充说明（可选）</Trans>
+											</span>
+											<textarea
+												rows={3}
+												maxLength={10000}
+												value={body}
+												onChange={(e) => setBody(e.target.value)}
+												placeholder={t`说明为什么从该楼延伸讨论…`}
+												className="textarea w-full"
+											/>
+										</label>
+										<label className="text-ink flex cursor-pointer items-center gap-2 text-ui">
+											<input
+												type="checkbox"
+												className="accent-accent size-4"
+												checked={includeQuote}
+												onChange={(e) => setIncludeQuote(e.target.checked)}
+											/>
+											<Trans>自动引用原楼层摘要</Trans>
+										</label>
+									</Modal.Body>
+									<Modal.Footer className="flex justify-end gap-2">
+										<Button tone="ghost" onPress={tryClose}>
+											<Trans>取消</Trans>
+										</Button>
+										<Button type="submit" tone="primary" isPending={submitting}>
+											<Trans>创建分叉主题</Trans>
+										</Button>
+									</Modal.Footer>
+								</form>
+							</KeyboardScope>
+						</Modal.Dialog>
+					</Modal.Container>
+				</Modal.Backdrop>
+			</Modal>
+			<ConfirmDialog
+				isOpen={confirmDiscard}
+				onOpenChange={setConfirmDiscard}
+				title={t`放弃创建分叉主题？`}
+				confirmLabel={t`放弃`}
+				onConfirm={() => setOpen(false)}
+			/>
+		</>
 	)
 }
 

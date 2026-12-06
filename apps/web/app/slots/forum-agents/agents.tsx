@@ -24,6 +24,7 @@ import { Button } from '../../components/ui/button'
 import { FormError, Panel, SectionLabel, Tag, Timestamp } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { ConfirmDialog } from '../../components/ui/overlay'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { getForumJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
@@ -31,6 +32,16 @@ import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-agents'
+const ALL_TOKEN_SCOPES = ['read', 'write', 'mcp'] as const
+const WEBHOOK_EVENTS = [
+	'thread.created',
+	'thread.updated',
+	'thread.deleted',
+	'post.created',
+	'post.updated',
+	'post.deleted',
+	'*',
+] as const
 
 type BotEntry = Readonly<{
 	userId: string
@@ -259,12 +270,13 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 
 	const [tokenName, setTokenName] = useState('')
 	const [tokenOwner, setTokenOwner] = useState('')
+	const [tokenScopes, setTokenScopes] = useState<string[]>([...ALL_TOKEN_SCOPES])
 
 	const [hookUrl, setHookUrl] = useState('')
-	const [hookEvent, setHookEvent] = useState('post.created')
+	const [hookEvents, setHookEvents] = useState<string[]>(['thread.created', 'post.created'])
 	const [mcpCopied, setMcpCopied] = useState(false)
-	const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null)
-	const [confirmDeleteHookId, setConfirmDeleteHookId] = useState<string | null>(null)
+	const [confirmRevokeToken, setConfirmRevokeToken] = useState<TokenEntry | null>(null)
+	const [confirmDeleteHook, setConfirmDeleteHook] = useState<WebhookEntry | null>(null)
 
 	useEffect(() => {
 		if (!mcpCopied) return undefined
@@ -321,7 +333,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 	})
 
 	const createTokenMutation = useMutation({
-		mutationFn: (input: { name: string; botUserId?: string }) =>
+		mutationFn: (input: { name: string; botUserId?: string; scopes: string[] }) =>
 			postAgentAction(i18n, 'create-token', input),
 		onSuccess: (data) => {
 			setTokenName('')
@@ -335,7 +347,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 	const revokeTokenMutation = useMutation({
 		mutationFn: (id: string) => postAgentAction(i18n, 'revoke-token', { id }),
 		onSuccess: () => void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] }),
-		onSettled: () => setConfirmRevokeId(null),
+		onSettled: () => setConfirmRevokeToken(null),
 	})
 
 	const createHookMutation = useMutation({
@@ -353,7 +365,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 	const deleteHookMutation = useMutation({
 		mutationFn: (id: string) => postAgentAction(i18n, 'delete-webhook', { id }),
 		onSuccess: () => void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'webhooks'] }),
-		onSettled: () => setConfirmDeleteHookId(null),
+		onSettled: () => setConfirmDeleteHook(null),
 	})
 
 	if (!isSelf) return null
@@ -361,12 +373,33 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 	const bots = botsQuery.data ?? []
 	const tokens = tokensQuery.data ?? []
 	const hooks = hooksQuery.data ?? []
+	const loadError = botsQuery.isError || tokensQuery.isError || hooksQuery.isError
 	const anyError =
 		createBotMutation.error?.message ??
 		createTokenMutation.error?.message ??
 		revokeTokenMutation.error?.message ??
 		createHookMutation.error?.message ??
 		deleteHookMutation.error?.message
+
+	const toggleTokenScope = (scope: string) => {
+		setTokenScopes((prev) => {
+			if (prev.includes(scope)) {
+				return prev.length > 1 ? prev.filter((s) => s !== scope) : prev
+			}
+			return [...prev, scope]
+		})
+	}
+
+	const toggleHookEvent = (event: string) => {
+		setHookEvents((prev) => {
+			if (event === '*') return prev.includes('*') ? ['thread.created', 'post.created'] : ['*']
+			const base = prev.filter((e) => e !== '*')
+			if (base.includes(event)) {
+				return base.length > 1 ? base.filter((e) => e !== event) : base
+			}
+			return [...base, event]
+		})
+	}
 
 	return (
 		<section aria-labelledby="agents-settings-heading">
@@ -377,6 +410,24 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 			</SectionLabel>
 			<Panel className="flex flex-col gap-5 px-4 py-3">
 				<FormError message={anyError} />
+				{loadError && (
+					<div className="border-danger/40 bg-danger-soft flex flex-wrap items-center justify-between gap-2 rounded-[2px] border px-3 py-2 text-meta">
+						<span className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]">
+							<Trans>开发者配置加载失败，部分列表可能不完整。</Trans>
+						</span>
+						<Button
+							size="sm"
+							tone="secondary"
+							onPress={() => {
+								void botsQuery.refetch()
+								void tokensQuery.refetch()
+								void hooksQuery.refetch()
+							}}
+						>
+							<Trans>重试</Trans>
+						</Button>
+					</div>
+				)}
 
 				{revealedSecret !== null && (
 					<SecretReveal
@@ -496,40 +547,64 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 							createTokenMutation.mutate({
 								name,
 								botUserId: tokenOwner || undefined,
+								scopes: tokenScopes,
 							})
 						}}
-						className="flex flex-wrap items-center gap-2"
+						className="flex flex-col gap-2"
 					>
-						<input
-							type="text"
-							aria-label={t`令牌名称（如 CLI / MCP）`}
-							value={tokenName}
-							onChange={(e) => setTokenName(e.target.value)}
-							placeholder={t`令牌名称（如 CLI / MCP）`}
-							className="input min-w-0 basis-48 flex-1"
-						/>
-						<NativeSelect
-							aria-label={t`令牌所属账号`}
-							value={tokenOwner}
-							onChange={(e) => setTokenOwner(e.target.value)}
-							className="w-40"
+						<div className="flex flex-wrap items-center gap-2">
+							<input
+								type="text"
+								aria-label={t`令牌名称（如 CLI / MCP）`}
+								value={tokenName}
+								onChange={(e) => setTokenName(e.target.value)}
+								placeholder={t`令牌名称（如 CLI / MCP）`}
+								className="input min-w-0 basis-48 flex-1"
+							/>
+							<NativeSelect
+								aria-label={t`令牌所属账号`}
+								value={tokenOwner}
+								onChange={(e) => setTokenOwner(e.target.value)}
+								className="w-40"
+							>
+								<option value="">{t`我的账号`}</option>
+								{bots.map((bot) => (
+									<option key={bot.userId} value={bot.userId}>
+										@{bot.handle}
+									</option>
+								))}
+							</NativeSelect>
+							<Button
+								type="submit"
+								size="md"
+								tone="secondary"
+								isPending={createTokenMutation.isPending}
+								isDisabled={createTokenMutation.isPending || tokenName.trim() === ''}
+							>
+								<Plus aria-hidden />
+								<Trans>生成令牌</Trans>
+							</Button>
+						</div>
+						<div
+							role="group"
+							aria-label={t`令牌权限范围`}
+							className="text-ink-weak flex flex-wrap items-center gap-3 text-meta"
 						>
-							<option value="">{t`我的账号`}</option>
-							{bots.map((bot) => (
-								<option key={bot.userId} value={bot.userId}>
-									@{bot.handle}
-								</option>
+							<span>
+								<Trans>权限范围：</Trans>
+							</span>
+							{ALL_TOKEN_SCOPES.map((scope) => (
+								<label key={scope} className="inline-flex cursor-pointer items-center gap-1.5">
+									<input
+										type="checkbox"
+										className="accent-accent size-3.5"
+										checked={tokenScopes.includes(scope)}
+										onChange={() => toggleTokenScope(scope)}
+									/>
+									<code className="text-ink">{scope}</code>
+								</label>
 							))}
-						</NativeSelect>
-						<Button
-							type="submit"
-							size="md"
-							tone="secondary"
-							isDisabled={createTokenMutation.isPending || tokenName.trim() === ''}
-						>
-							<Plus aria-hidden />
-							<Trans>生成令牌</Trans>
-						</Button>
+						</div>
 					</form>
 					{tokens.length > 0 && (
 						<ul className="divide-y divide-line-soft text-meta">
@@ -538,9 +613,14 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 									key={item.id}
 									className="flex flex-wrap items-center justify-between gap-2 py-1.5"
 								>
-									<div className="flex items-center gap-2">
+									<div className="flex flex-wrap items-center gap-2">
 										<span className="text-ink-strong font-bold">{item.name}</span>
 										<code className="text-ink-weak">{item.tokenPrefix}…</code>
+										{item.scopes.map((scope) => (
+											<Tag key={scope} tone="neutral">
+												{scope}
+											</Tag>
+										))}
 										{item.revokedAt !== null ? (
 											<Tag tone="danger">
 												<Trans>已吊销</Trans>
@@ -553,36 +633,19 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 									</div>
 									<div className="flex items-center gap-2">
 										<Timestamp iso={item.createdAt} className="text-ink-weak" />
-										{item.revokedAt === null &&
-											(confirmRevokeId === item.id ? (
-												<>
-													<Button
-														size="sm"
-														tone="ghost"
-														isDisabled={revokeTokenMutation.isPending}
-														onPress={() => setConfirmRevokeId(null)}
-													>
-														<Trans>取消</Trans>
-													</Button>
-													<Button
-														size="sm"
-														tone="danger"
-														isPending={revokeTokenMutation.isPending}
-														onPress={() => revokeTokenMutation.mutate(item.id)}
-													>
-														<Trans>确认吊销</Trans>
-													</Button>
-												</>
-											) : (
-												<Button
-													size="sm"
-													tone="ghost"
-													className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
-													onPress={() => setConfirmRevokeId(item.id)}
-												>
-													<Trans>吊销</Trans>
-												</Button>
-											))}
+										{item.revokedAt === null && (
+											<Button
+												size="sm"
+												tone="ghost"
+												className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+												isPending={
+													revokeTokenMutation.isPending && revokeTokenMutation.variables === item.id
+												}
+												onPress={() => setConfirmRevokeToken(item)}
+											>
+												<Trans>吊销</Trans>
+											</Button>
+										)}
 									</div>
 								</li>
 							))}
@@ -600,37 +663,50 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 							event.preventDefault()
 							const url = hookUrl.trim()
 							if (!url) return
-							createHookMutation.mutate({ url, events: [hookEvent] })
+							createHookMutation.mutate({ url, events: hookEvents })
 						}}
-						className="flex flex-wrap items-center gap-2"
+						className="flex flex-col gap-2"
 					>
-						<input
-							type="url"
-							aria-label={t`Webhook 地址`}
-							value={hookUrl}
-							onChange={(e) => setHookUrl(e.target.value)}
-							placeholder="https://hooks.example.com/pluxum"
-							className="input min-w-0 basis-48 flex-1"
-						/>
-						<NativeSelect
-							aria-label={t`触发事件`}
-							value={hookEvent}
-							onChange={(e) => setHookEvent(e.target.value)}
-							className="w-40"
+						<div className="flex flex-wrap items-center gap-2">
+							<input
+								type="url"
+								aria-label={t`Webhook 地址`}
+								value={hookUrl}
+								onChange={(e) => setHookUrl(e.target.value)}
+								placeholder="https://hooks.example.com/pluxum"
+								className="input min-w-0 basis-48 flex-1"
+							/>
+							<Button
+								type="submit"
+								size="md"
+								tone="secondary"
+								isPending={createHookMutation.isPending}
+								isDisabled={createHookMutation.isPending || hookUrl.trim() === ''}
+							>
+								<Plus aria-hidden />
+								<Trans>添加订阅</Trans>
+							</Button>
+						</div>
+						<div
+							role="group"
+							aria-label={t`订阅事件`}
+							className="text-ink-weak flex flex-wrap items-center gap-x-3 gap-y-1 text-meta"
 						>
-							<option value="post.created">post.created</option>
-							<option value="thread.created">thread.created</option>
-							<option value="*">{t`全部事件 (*)`}</option>
-						</NativeSelect>
-						<Button
-							type="submit"
-							size="md"
-							tone="secondary"
-							isDisabled={createHookMutation.isPending || hookUrl.trim() === ''}
-						>
-							<Plus aria-hidden />
-							<Trans>添加订阅</Trans>
-						</Button>
+							<span>
+								<Trans>订阅事件：</Trans>
+							</span>
+							{WEBHOOK_EVENTS.map((ev) => (
+								<label key={ev} className="inline-flex cursor-pointer items-center gap-1.5">
+									<input
+										type="checkbox"
+										className="accent-accent size-3.5"
+										checked={hookEvents.includes(ev)}
+										onChange={() => toggleHookEvent(ev)}
+									/>
+									<code className="text-ink">{ev === '*' ? t`全部 (*)` : ev}</code>
+								</label>
+							))}
+						</div>
 					</form>
 					{hooks.length > 0 && (
 						<ul className="divide-y divide-line-soft text-meta">
@@ -644,36 +720,18 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 										<Tag tone="neutral">{hook.events.join(', ')}</Tag>
 									</div>
 									<div className="flex items-center gap-1.5">
-										{confirmDeleteHookId === hook.id ? (
-											<>
-												<Button
-													size="sm"
-													tone="ghost"
-													isDisabled={deleteHookMutation.isPending}
-													onPress={() => setConfirmDeleteHookId(null)}
-												>
-													<Trans>取消</Trans>
-												</Button>
-												<Button
-													size="sm"
-													tone="danger"
-													isPending={deleteHookMutation.isPending}
-													onPress={() => deleteHookMutation.mutate(hook.id)}
-												>
-													<Trans>确认删除</Trans>
-												</Button>
-											</>
-										) : (
-											<Button
-												size="sm"
-												tone="ghost"
-												className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
-												onPress={() => setConfirmDeleteHookId(hook.id)}
-											>
-												<Trash2 aria-hidden />
-												<Trans>删除</Trans>
-											</Button>
-										)}
+										<Button
+											size="sm"
+											tone="ghost"
+											className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+											isPending={
+												deleteHookMutation.isPending && deleteHookMutation.variables === hook.id
+											}
+											onPress={() => setConfirmDeleteHook(hook)}
+										>
+											<Trash2 aria-hidden />
+											<Trans>删除</Trans>
+										</Button>
 									</div>
 								</li>
 							))}
@@ -681,6 +739,46 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 					)}
 				</div>
 			</Panel>
+			{(() => {
+				const tokenLabel = confirmRevokeToken?.name ?? ''
+				const hookTargetUrl = confirmDeleteHook?.url ?? ''
+				return (
+					<>
+						<ConfirmDialog
+							isOpen={confirmRevokeToken !== null}
+							onOpenChange={(next) => {
+								if (!next) setConfirmRevokeToken(null)
+							}}
+							title={t`吊销访问令牌「${tokenLabel}」？`}
+							body={t`吊销后使用该令牌的 CLI / MCP 客户端将立即失效。`}
+							confirmLabel={t`确认吊销`}
+							isPending={revokeTokenMutation.isPending}
+							error={revokeTokenMutation.error?.message}
+							onConfirm={async () => {
+								if (confirmRevokeToken !== null) {
+									await revokeTokenMutation.mutateAsync(confirmRevokeToken.id)
+								}
+							}}
+						/>
+						<ConfirmDialog
+							isOpen={confirmDeleteHook !== null}
+							onOpenChange={(next) => {
+								if (!next) setConfirmDeleteHook(null)
+							}}
+							title={t`删除 Webhook 订阅？`}
+							body={hookTargetUrl}
+							confirmLabel={t`确认删除`}
+							isPending={deleteHookMutation.isPending}
+							error={deleteHookMutation.error?.message}
+							onConfirm={async () => {
+								if (confirmDeleteHook !== null) {
+									await deleteHookMutation.mutateAsync(confirmDeleteHook.id)
+								}
+							}}
+						/>
+					</>
+				)
+			})()}
 		</section>
 	)
 }
@@ -749,6 +847,7 @@ export function TranslateAction({ post, setMenuItems }: SlotProps['post.actions'
 	const [open, setOpen] = useState(false)
 	const [summaryOpen, setSummaryOpen] = useState(false)
 	const [targetLang, setTargetLang] = useState('en')
+	const [copiedTranslation, setCopiedTranslation] = useState(false)
 	const available = !post.deleted && post.body.trim() !== ''
 	const canSummarize = post.number === 1 && context !== null && context.thread.replyCount >= 2
 
@@ -850,8 +949,23 @@ export function TranslateAction({ post, setMenuItems }: SlotProps['post.actions'
 										</div>
 										<FormError message={mutation.error?.message} />
 										{mutation.data && (
-											<div className="border-line bg-control/50 text-ink animate-notice-in rounded-[2px] border p-3 text-ui whitespace-pre-wrap">
-												{mutation.data}
+											<div className="border-line bg-control/50 text-ink animate-notice-in flex flex-col gap-2 rounded-[2px] border p-3 text-ui">
+												<p className="whitespace-pre-wrap">{mutation.data}</p>
+												<div className="flex justify-end">
+													<Button
+														size="sm"
+														tone="ghost"
+														onPress={() => {
+															if (!mutation.data) return
+															void navigator.clipboard?.writeText(mutation.data)
+															setCopiedTranslation(true)
+															window.setTimeout(() => setCopiedTranslation(false), 1800)
+														}}
+													>
+														{copiedTranslation ? <Check aria-hidden /> : <Copy aria-hidden />}
+														{copiedTranslation ? <Trans>已复制</Trans> : <Trans>复制译文</Trans>}
+													</Button>
+												</div>
 											</div>
 										)}
 									</Modal.Body>

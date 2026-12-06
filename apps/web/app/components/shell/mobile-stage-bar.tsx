@@ -1,7 +1,16 @@
 import type { CategoryDto } from '@pluxum/domain'
 import { buttonVariants } from '@heroui/react'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ArrowLeft, Check, ChevronsUpDown, Hash, Lock, PenLine, Plus } from 'lucide-react'
+import {
+	ArrowLeft,
+	Check,
+	ChevronsUpDown,
+	Hash,
+	Lock,
+	PanelRight,
+	PenLine,
+	Plus,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Form, useNavigation, useRouteLoaderData } from 'react-router'
 
@@ -9,7 +18,7 @@ import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import { Composer } from '../composer/composer'
 import { MobileBarSpacer, StageLink, useStage } from '../stage/stage'
 import { BottomSheet } from '../ui/bottom-sheet'
-import { Button, ButtonAnchor, ButtonLink } from '../ui/button'
+import { Button, ButtonAnchor, ButtonLink, IconButton } from '../ui/button'
 import { FormError, Notice } from '../ui/display'
 import { ActionMenu, type MenuItem } from '../ui/overlay'
 import { STREAM_LABEL } from '../../lib/stream'
@@ -176,40 +185,50 @@ export function MobileCategoryBar({
  */
 export function MobileThreadBar({
 	threadId,
-	postsTotal,
 	canReply,
 	locked,
 	loginHref,
 	replyError,
 	bodyMax,
 	menu,
+	onOpenSidebar,
 }: {
 	threadId: string
-	postsTotal: number
+	postsTotal?: number
 	canReply: boolean
 	locked: boolean
 	loginHref: string | undefined
 	replyError: string | undefined
 	bodyMax: number | undefined
 	menu: readonly MenuItem[]
+	onOpenSidebar?: () => void
 }) {
 	const { t, i18n } = useLingui()
 	const stage = useStage()
-	const submitting = useNavigation().formData?.get('intent') === 'reply'
+	const navigation = useNavigation()
+	const submitting =
+		navigation.state === 'submitting' &&
+		navigation.formData?.get('intent') === 'reply' &&
+		navigation.formData?.get('parentId') == null
 	const [replyOpen, setReplyOpen] = useState(false)
 	const [trackedThreadId, setTrackedThreadId] = useState(threadId)
-	const [prevTotal, setPrevTotal] = useState(postsTotal)
+	const [wasSubmitting, setWasSubmitting] = useState(false)
+	const [submitCount, setSubmitCount] = useState(0)
 
-	if (trackedThreadId !== threadId || prevTotal !== postsTotal) {
-		const nextOpen = nextMobileReplySheetOpen({
-			isOpen: replyOpen,
-			threadChanged: trackedThreadId !== threadId,
-			prevTotal,
-			nextTotal: postsTotal,
-		})
-		if (trackedThreadId !== threadId) setTrackedThreadId(threadId)
-		if (prevTotal !== postsTotal) setPrevTotal(postsTotal)
-		if (nextOpen !== replyOpen) setReplyOpen(nextOpen)
+	if (trackedThreadId !== threadId) {
+		setTrackedThreadId(threadId)
+		setReplyOpen(false)
+		setWasSubmitting(false)
+	}
+
+	if (submitting && !wasSubmitting) {
+		setWasSubmitting(true)
+	} else if (navigation.state === 'idle' && wasSubmitting) {
+		setWasSubmitting(false)
+		if (replyError === undefined) {
+			setReplyOpen(false)
+			setSubmitCount((count) => count + 1)
+		}
 	}
 
 	useEffect(() => {
@@ -294,6 +313,17 @@ export function MobileThreadBar({
 					<div className="flex-1" />
 				)}
 
+				{onOpenSidebar !== undefined && (
+					<IconButton
+						label={t`主题侧栏`}
+						tone="ghost"
+						size="md"
+						className="shrink-0"
+						onPress={onOpenSidebar}
+					>
+						<PanelRight aria-hidden />
+					</IconButton>
+				)}
 				<ActionMenu label={t`主题操作`} items={barMenu} size="md" />
 			</nav>
 
@@ -309,7 +339,7 @@ export function MobileThreadBar({
 							)}
 							<FormError message={replyError} />
 							<Composer
-								key={`${threadId}-${postsTotal}`}
+								key={`${threadId}:${submitCount}`}
 								label={t`回复内容`}
 								hideLabel
 								required

@@ -39,7 +39,7 @@ export const StorageWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/storage',
 			title: '对象存储',
 			icon: 'cloud-upload',
-			navigation: { label: '对象存储', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '对象存储', group: { id: 'forum-infra', label: '集成与基础设施' } },
 			order: 170,
 		},
 	}),

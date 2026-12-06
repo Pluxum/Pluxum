@@ -1,5 +1,6 @@
 import { parseFloorNumber, type PostDto, type ThreadDto } from '@pluxum/domain'
-import { Lock, MessageSquare, Reply, Trash2, X } from 'lucide-react'
+import { Modal } from '@heroui/react'
+import { Lock, MessageSquare, PanelRight, Reply, Trash2, X } from 'lucide-react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
@@ -25,7 +26,10 @@ import { PostCard } from '../components/forum/post'
 import { ThreadFlags } from '../components/forum/rows'
 import { MobileThreadBar } from '../components/shell/mobile-stage-bar'
 import { StageLink, useStage, useStageNavigate } from '../components/stage/stage'
-import { Button, ButtonAnchor, ButtonLink } from '../components/ui/button'
+import { BottomSheet } from '../components/ui/bottom-sheet'
+import { Button, ButtonAnchor, ButtonLink, IconButton } from '../components/ui/button'
+import { KeyboardScope } from '../components/ui/keyboard-scope'
+import { NARROW_QUERY, useMediaQuery } from '../lib/media'
 import {
 	Crumbs,
 	EmptyState,
@@ -38,7 +42,7 @@ import {
 } from '../components/ui/display'
 import { NativeSelect, TextInputField } from '../components/ui/field'
 import { ActionMenu, ConfirmDialog, type MenuItem } from '../components/ui/overlay'
-import { Pager } from '../components/ui/pager'
+import { buildPageHref, Pager } from '../components/ui/pager'
 import {
 	activityLabelCount,
 	parseFloorLocation,
@@ -49,6 +53,7 @@ import {
 import { pageCount } from '../lib/format'
 import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
 import { useFocusReading } from '../lib/focus'
+import { useHasActiveEditor } from '../lib/active-editors'
 import { appHotkeys } from '../lib/hotkeys'
 import { ThreadContext } from '../lib/thread-context'
 import { defineStage, listPathOf, pagePathOf } from '../lib/stage'
@@ -218,6 +223,7 @@ export async function action({ request, params, url: location }: Route.ActionArg
 	switch (intent) {
 		case 'reply': {
 			const parentId = textField(form, 'parentId') || undefined
+			const fromDock = textField(form, 'source') === 'dock'
 			const result = await forumApi.createPost(
 				request,
 				params.id,
@@ -229,7 +235,9 @@ export async function action({ request, params, url: location }: Route.ActionArg
 			// the same list (`?cpage=`, search filters).
 			const url = new URL(location)
 			const located = orThrow(await forumApi.floorLocation(request, params.id, result.value.number))
-			return redirect(`${pagePathOf(url)}${floorSearch(url, located)}#post-${result.value.number}`)
+			const target = `${pagePathOf(url)}${floorSearch(url, located)}#post-${result.value.number}`
+			if (fromDock) return { ok: true as const, intent, redirectTo: target }
+			return redirect(target)
 		}
 		case 'move': {
 			const title = textField(form, 'title').trim()
@@ -242,7 +250,7 @@ export async function action({ request, params, url: location }: Route.ActionArg
 		}
 		case 'edit-post': {
 			const result = await forumApi.updatePost(request, postId, textField(form, 'body'))
-			return result.ok ? null : failed(intent, result, postId)
+			return result.ok ? { ok: true as const, intent, postId } : failed(intent, result, postId)
 		}
 		case 'delete-post': {
 			const result = await forumApi.deletePost(request, postId)
@@ -287,6 +295,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 	const replyCount = thread.replyCount
 	const forum = useRouteLoaderData<typeof rootLoader>('root')?.meta
 	const dock = useDock()
+	const hasActiveEditor = useHasActiveEditor()
 	const submit = useSubmit()
 	const stage = useStage()
 	// The category's own list open beside the thread already names it, so the crumbs would repeat it.
@@ -296,6 +305,13 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 	const closeHref = stage.listHref ?? `/c/${category.slug}`
 	const location = useLocation()
 	const hasSidebar = useHasFilledSlot('thread.sidebar')
+	const isNarrow = useMediaQuery(NARROW_QUERY)
+	const [sidebarOpen, setSidebarOpen] = useState(false)
+	const [trackedSidebarThread, setTrackedSidebarThread] = useState(thread.id)
+	if (trackedSidebarThread !== thread.id) {
+		setTrackedSidebarThread(thread.id)
+		setSidebarOpen(false)
+	}
 	// The title the rename form was opened for. A saved title differs from it, which closes the form.
 	const [renamingFrom, setRenamingFrom] = useState<string | undefined>(undefined)
 	const renaming = renamingFrom === thread.title
@@ -317,6 +333,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 	const threadError =
 		actionData !== undefined &&
 		actionData !== null &&
+		'error' in actionData &&
 		actionData.postId === undefined &&
 		actionData.intent !== 'reply'
 			? actionData.error
@@ -337,10 +354,16 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		).then(() => document.getElementById(`post-${target.number}`)?.scrollIntoView())
 	}, [location.hash, location.pathname, location.search, posts.items, replaceUrl])
 
-	// Esc closes the thread back to its list. An open dialog or menu takes Esc first, and a text
-	// field keeps it (it clears or leaves the field).
+	// Esc closes the thread back to its list. An open dialog, menu, dock or inline editor keeps Esc.
 	useHotkey(appHotkeys['thread.close'], () => void navigate(closeHref), {
-		enabled: !(confirmingDelete || renaming || moving),
+		enabled: !(
+			confirmingDelete ||
+			renaming ||
+			moving ||
+			sidebarOpen ||
+			dock.isOpen ||
+			hasActiveEditor
+		),
 		ignoreInputs: true,
 	})
 
@@ -432,7 +455,29 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		})
 	}
 
-	const replyError = actionData?.intent === 'reply' ? actionData.error : undefined
+	const replyError =
+		actionData !== undefined &&
+		actionData !== null &&
+		'error' in actionData &&
+		actionData.intent === 'reply' &&
+		actionData.parentId === undefined
+			? actionData.error
+			: undefined
+	const moveError =
+		actionData !== undefined &&
+		actionData !== null &&
+		'error' in actionData &&
+		actionData.intent === 'move'
+			? actionData.error
+			: undefined
+	const renameError =
+		actionData !== undefined &&
+		actionData !== null &&
+		'error' in actionData &&
+		actionData.intent === 'rename'
+			? actionData.error
+			: undefined
+	const attachWarning = new URLSearchParams(location.search).get('attachWarning') ?? undefined
 	const loginHref =
 		forum?.viewer.user === null && forum.auth.loginAvailable
 			? signInHref(forum.auth, `${location.pathname}${location.search}`)
@@ -458,6 +503,16 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 					<Reply aria-hidden />
 					<Trans context="verb">回复</Trans>
 				</Button>
+			)}
+			{hasSidebar && (
+				<IconButton
+					label={t`主题侧栏`}
+					size="sm"
+					className="2xl:hidden group-data-[focus=true]/detail:xl:hidden"
+					onPress={() => setSidebarOpen(true)}
+				>
+					<PanelRight aria-hidden />
+				</IconButton>
 			)}
 			<ActionMenu label={t`主题操作`} items={menu} size="md" />
 			<ButtonLink
@@ -504,14 +559,14 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 					thread={thread}
 					boards={boards.filter((board) => board.id !== thread.categoryId)}
 					titleMax={forum?.limits.threadTitleMax}
-					error={actionData?.intent === 'move' ? actionData.error : undefined}
+					error={moveError}
 					onCancel={() => setMoving(false)}
 				/>
 			) : renaming ? (
 				<RenameThread
 					title={thread.title}
 					max={forum?.limits.threadTitleMax}
-					error={actionData?.intent === 'rename' ? actionData.error : undefined}
+					error={renameError}
 					onCancel={() => setRenaming(false)}
 				/>
 			) : (
@@ -543,6 +598,11 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 					}
 				/>
 			)}
+			{attachWarning !== undefined && (
+				<Notice tone="warning" className="mb-3">
+					{t`主题已发布，但部分附加选项未能生效：${attachWarning}`}
+				</Notice>
+			)}
 			{threadError !== undefined && !renaming && !moving && <FormError message={threadError} />}
 			<div className="-mt-3 mb-3 flex flex-col gap-2 empty:hidden">
 				<ThreadHeaderSlots thread={thread} />
@@ -554,7 +614,21 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 				/>
 			)}
 			{posts.items.length === 0 ? (
-				<EmptyState icon={MessageSquare} title={t`本页无内容`} />
+				<EmptyState
+					icon={MessageSquare}
+					title={t`本页无内容`}
+					action={
+						posts.page > 1 ? (
+							<ButtonLink
+								to={buildPageHref(location.pathname, location.search, 1)}
+								tone="secondary"
+								size="sm"
+							>
+								<Trans>回到第一页</Trans>
+							</ButtonLink>
+						) : undefined
+					}
+				/>
 			) : (
 				<ol data-post-list className="border-line-soft mt-5 flex flex-col border-b max-lg:-mx-4">
 					{posts.items.map((post, index) => (
@@ -588,8 +662,8 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 				locked={thread.locked}
 				loginHref={loginHref}
 				threadId={thread.id}
-				// Keyed by thread + post count so rapid switches never leak drafts and replies reset cleanly.
-				key={`${thread.id}-${posts.total}`}
+				// Keyed by thread only so background revalidations never wipe an in-progress reply.
+				key={thread.id}
 				error={replyError}
 				bodyMax={forum?.limits.postBodyMax}
 			/>
@@ -602,6 +676,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 				replyError={replyError}
 				bodyMax={forum?.limits.postBodyMax}
 				menu={menu}
+				onOpenSidebar={hasSidebar ? () => setSidebarOpen(true) : undefined}
 			/>
 			<ConfirmDialog
 				isOpen={confirmingDelete}
@@ -611,6 +686,38 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 				confirmLabel={t`删除主题`}
 				fields={{ intent: 'delete-thread' }}
 			/>
+			{hasSidebar && sidebarOpen && isNarrow && (
+				<BottomSheet isOpen onOpenChange={setSidebarOpen} title={t`主题侧栏`}>
+					<div className="flex flex-col gap-4 pb-2">
+						<ThreadSidebarSlots thread={thread} />
+					</div>
+				</BottomSheet>
+			)}
+			{hasSidebar && sidebarOpen && !isNarrow && (
+				<Modal isOpen onOpenChange={setSidebarOpen}>
+					<Modal.Backdrop isKeyboardDismissDisabled={false}>
+						<Modal.Container size="md">
+							<Modal.Dialog>
+								<KeyboardScope>
+									<Modal.Header>
+										<Modal.Heading className="text-ink-strong text-heading font-bold">
+											<Trans>主题侧栏</Trans>
+										</Modal.Heading>
+									</Modal.Header>
+									<Modal.Body className="flex flex-col gap-4">
+										<ThreadSidebarSlots thread={thread} />
+									</Modal.Body>
+									<Modal.Footer className="flex justify-end">
+										<Button tone="ghost" size="sm" onPress={() => setSidebarOpen(false)}>
+											<Trans>关闭</Trans>
+										</Button>
+									</Modal.Footer>
+								</KeyboardScope>
+							</Modal.Dialog>
+						</Modal.Container>
+					</Modal.Backdrop>
+				</Modal>
+			)}
 		</>
 	)
 
@@ -625,7 +732,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 						<div className="min-w-0">{mainContent}</div>
 						<aside
 							aria-label={t`主题侧栏`}
-							className="hidden w-[240px] min-w-0 flex-col gap-4 self-start empty:hidden! lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] 2xl:ml-6 2xl:flex group-data-[focus=true]/detail:xl:ml-6 group-data-[focus=true]/detail:xl:flex"
+							className="hidden w-[240px] min-w-0 flex-col gap-4 self-start empty:hidden! lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] lg:max-h-[calc(100dvh-var(--h-pane-bar)-24px)] lg:overflow-y-auto 2xl:ml-6 2xl:flex group-data-[focus=true]/detail:xl:ml-6 group-data-[focus=true]/detail:xl:flex"
 						>
 							<ThreadSidebarSlots thread={thread} />
 						</aside>
@@ -755,7 +862,20 @@ function ReplyArea({
 	bodyMax: number | undefined
 }) {
 	const { t } = useLingui()
-	const submitting = useNavigation().formData?.get('intent') === 'reply'
+	const navigation = useNavigation()
+	const submitting =
+		navigation.state === 'submitting' &&
+		navigation.formData?.get('intent') === 'reply' &&
+		navigation.formData?.get('parentId') == null
+	const [wasSubmitting, setWasSubmitting] = useState(false)
+	const [resetCount, setResetCount] = useState(0)
+
+	if (submitting && !wasSubmitting) {
+		setWasSubmitting(true)
+	} else if (navigation.state === 'idle' && wasSubmitting) {
+		setWasSubmitting(false)
+		if (error === undefined) setResetCount((count) => count + 1)
+	}
 	if (!canReply) {
 		if (locked) {
 			return (
@@ -792,6 +912,7 @@ function ReplyArea({
 				)}
 				<FormError message={error} />
 				<Composer
+					key={`${threadId}:${resetCount}`}
 					label={t`回复内容`}
 					hideLabel
 					required

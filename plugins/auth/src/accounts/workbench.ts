@@ -51,7 +51,7 @@ export const AccountsWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/accounts',
 			title: '邮箱账号',
 			icon: 'users',
-			navigation: { label: '邮箱账号', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '邮箱账号', group: { id: 'forum-core', label: '核心与治理' } },
 			order: 40,
 		},
 	}),

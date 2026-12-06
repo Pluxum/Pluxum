@@ -2,13 +2,14 @@ import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { ChevronDown, MessageSquareQuote, Trash2 } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useRevalidator, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, IconButton } from '../../components/ui/button'
 import { FormError, Timestamp } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { ConfirmDialog } from '../../components/ui/overlay'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { getForumJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
@@ -18,6 +19,73 @@ import type { SlotProps } from '../slots'
 const EXT_ID = 'forum-annotations'
 const QUOTE_MAX = 300
 const BODY_MAX = 1000
+const ENABLED_STORAGE_KEY = 'forum_annotations_enabled'
+const POPUP_DELAY_MS = 250
+const FOCUS_EVENT = 'forum:focus-annotation'
+const EXCLUDED_SELECTION_SELECTOR =
+	'pre, code, a, button, input, textarea, [data-spoiler], span.spoiler'
+
+const prefListeners = new Set<() => void>()
+
+function readAnnotationsEnabled(): boolean {
+	if (typeof window === 'undefined') return false
+	try {
+		const raw = window.localStorage.getItem(ENABLED_STORAGE_KEY)
+		if (raw === '1') return true
+		if (raw === '0') return false
+	} catch {
+		// Private browsing or blocked storage: fall back to pointer capability.
+	}
+	return !window.matchMedia('(pointer: coarse)').matches
+}
+
+function setAnnotationsEnabled(next: boolean): void {
+	try {
+		window.localStorage.setItem(ENABLED_STORAGE_KEY, next ? '1' : '0')
+	} catch {
+		// Ignore storage quota / security errors.
+	}
+	for (const listener of prefListeners) listener()
+}
+
+function subscribeAnnotationsPref(listener: () => void): () => void {
+	prefListeners.add(listener)
+	const onStorage = (event: StorageEvent) => {
+		if (event.key === ENABLED_STORAGE_KEY) listener()
+	}
+	window.addEventListener('storage', onStorage)
+	return () => {
+		prefListeners.delete(listener)
+		window.removeEventListener('storage', onStorage)
+	}
+}
+
+export function useAnnotationsEnabled(): boolean {
+	return useSyncExternalStore(subscribeAnnotationsPref, readAnnotationsEnabled, () => false)
+}
+
+/** `thread.header`: persisted toggle allowing signed-in readers to turn selection annotations on/off. */
+export function AnnotationToggle(_props: SlotProps['thread.header']) {
+	const { t } = useLingui()
+	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+	const enabled = useAnnotationsEnabled()
+	if (viewer === null) return null
+	const toggleLabel = enabled ? t`关闭划词批注` : t`开启划词批注`
+	return (
+		<Button
+			tone={enabled ? 'secondary' : 'ghost'}
+			size="sm"
+			aria-pressed={enabled}
+			aria-label={toggleLabel}
+			onPress={() => setAnnotationsEnabled(!enabled)}
+		>
+			<MessageSquareQuote aria-hidden />
+			<span className="max-sm:sr-only">
+				<Trans>划词</Trans>
+			</span>
+		</Button>
+	)
+}
 
 type AnnotationItem = Readonly<{
 	id: string
@@ -118,6 +186,8 @@ export function AnnotationFooter({ post }: SlotProps['post.footer']) {
 	const revalidator = useRevalidator()
 	const [open, setOpen] = useState(false)
 	const [busyId, setBusyId] = useState<string | null>(null)
+	const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+	const [focusedId, setFocusedId] = useState<string | null>(null)
 	const [deleteError, setDeleteError] = useState<string | undefined>(undefined)
 
 	const threadId = context?.thread.id
@@ -134,6 +204,35 @@ export function AnnotationFooter({ post }: SlotProps['post.footer']) {
 			),
 	})
 
+	useEffect(() => {
+		const onFocusEvent = (event: Event) => {
+			if (!(event instanceof CustomEvent)) return
+			const detail: unknown = event.detail
+			if (!record(detail) || detail.postId !== post.id || typeof detail.annotationId !== 'string') {
+				return
+			}
+			setOpen(true)
+			setFocusedId(detail.annotationId)
+		}
+		window.addEventListener(FOCUS_EVENT, onFocusEvent)
+		return () => window.removeEventListener(FOCUS_EVENT, onFocusEvent)
+	}, [post.id])
+
+	useEffect(() => {
+		if (!open || focusedId === null || listQuery.data === undefined) return undefined
+		const frame = requestAnimationFrame(() => {
+			const el = document.querySelector(`[data-annotation-id="${CSS.escape(focusedId)}"]`)
+			if (el instanceof HTMLElement) {
+				el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+			}
+		})
+		const timer = window.setTimeout(() => setFocusedId(null), 2200)
+		return () => {
+			cancelAnimationFrame(frame)
+			window.clearTimeout(timer)
+		}
+	}, [open, focusedId, listQuery.data])
+
 	if (threadId === undefined || (count === 0 && !open)) return null
 
 	const items = (listQuery.data ?? []).filter((item) => item.postId === post.id)
@@ -145,9 +244,10 @@ export function AnnotationFooter({ post }: SlotProps['post.footer']) {
 		if (res.ok) {
 			await queryClient.invalidateQueries({ queryKey: [EXT_ID, 'list', threadId] })
 			void revalidator.revalidate()
-		} else {
-			setDeleteError(res.error)
+			return
 		}
+		setDeleteError(res.error)
+		throw new Error(res.error)
 	}
 
 	return (
@@ -178,46 +278,76 @@ export function AnnotationFooter({ post }: SlotProps['post.footer']) {
 							<p className="text-ink-weak text-meta">
 								<Trans>加载中…</Trans>
 							</p>
+						) : listQuery.isError ? (
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<p className="text-danger text-meta">
+									<Trans>批注加载失败，请重试。</Trans>
+								</p>
+								<Button tone="secondary" size="sm" onPress={() => void listQuery.refetch()}>
+									<Trans>重试</Trans>
+								</Button>
+							</div>
 						) : items.length === 0 ? (
 							<p className="text-ink-weak text-meta">
 								<Trans>暂无划词批注</Trans>
 							</p>
 						) : (
-							items.map((item) => (
-								<div
-									key={item.id}
-									className="border-line-soft border-b pb-2 last:border-b-0 last:pb-0"
-								>
-									<blockquote className="border-accent/60 text-ink-weak border-l-2 pl-2 text-meta italic break-words [overflow-wrap:anywhere]">
-										{item.prefix !== '' ? `…${item.prefix}` : ''}
-										<span className="text-ink-strong font-bold">{item.quoteText}</span>
-										{item.suffix !== '' ? `${item.suffix}…` : ''}
-									</blockquote>
-									<div className="mt-1 flex items-start justify-between gap-2">
-										<div className="min-w-0 flex-1 text-ui">
-											<p className="text-ink break-words [overflow-wrap:anywhere]">{item.body}</p>
-											<p className="text-ink-weak mt-0.5 text-meta">
-												{item.author?.displayName ?? t`已注销成员`} ·{' '}
-												<Timestamp iso={item.createdAt} />
-											</p>
+							items.map((item) => {
+								const authorName = item.author?.displayName ?? t`已注销成员`
+								return (
+									<div
+										key={item.id}
+										data-annotation-id={item.id}
+										className={`border-line-soft border-b pb-2 transition-colors last:border-b-0 last:pb-0 ${
+											focusedId === item.id ? 'bg-selected rounded-[2px] px-2 pt-1.5' : ''
+										}`}
+									>
+										<blockquote className="border-accent/60 text-ink-weak border-l-2 pl-2 text-meta italic break-words [overflow-wrap:anywhere]">
+											{item.prefix !== '' ? `…${item.prefix}` : ''}
+											<span className="text-ink-strong font-bold">{item.quoteText}</span>
+											{item.suffix !== '' ? `${item.suffix}…` : ''}
+										</blockquote>
+										<div className="mt-1 flex items-start justify-between gap-2">
+											<div className="min-w-0 flex-1 text-ui">
+												<p className="text-ink break-words [overflow-wrap:anywhere]">{item.body}</p>
+												<p className="text-ink-weak mt-0.5 text-meta">
+													{authorName} · <Timestamp iso={item.createdAt} />
+												</p>
+											</div>
+											{item.canDelete && (
+												<IconButton
+													label={t`删除批注`}
+													size="sm"
+													isPending={busyId === item.id}
+													onPress={() => {
+														setDeleteError(undefined)
+														setConfirmDeleteId(item.id)
+													}}
+												>
+													<Trash2 aria-hidden />
+												</IconButton>
+											)}
 										</div>
-										{item.canDelete && (
-											<IconButton
-												label={t`删除批注`}
-												size="sm"
-												isPending={busyId === item.id}
-												onPress={() => handleDelete(item.id)}
-											>
-												<Trash2 aria-hidden />
-											</IconButton>
-										)}
 									</div>
-								</div>
-							))
+								)
+							})
 						)}
 					</div>
 				</div>
 			</div>
+			<ConfirmDialog
+				isOpen={confirmDeleteId !== null}
+				onOpenChange={(next) => {
+					if (!next) setConfirmDeleteId(null)
+				}}
+				title={t`删除这条划词批注？`}
+				confirmLabel={t`删除`}
+				isPending={busyId !== null}
+				error={deleteError}
+				onConfirm={async () => {
+					if (confirmDeleteId !== null) await handleDelete(confirmDeleteId)
+				}}
+			/>
 		</div>
 	)
 }
@@ -299,14 +429,13 @@ function findQuoteRange(
 		if (candidate < 0) break
 		let score = 0
 		if (normPrefix !== '') {
-			const before = norm.slice(Math.max(0, candidate - normPrefix.length), candidate)
-			if (before === normPrefix) score += normPrefix.length + 10
+			const before = norm.slice(0, candidate).trimEnd()
+			if (before.endsWith(normPrefix)) score += normPrefix.length + 10
 			else if (before.endsWith(normPrefix.slice(-8))) score += 4
 		}
 		if (normSuffix !== '') {
-			const afterStart = candidate + needle.length
-			const after = norm.slice(afterStart, afterStart + normSuffix.length)
-			if (after === normSuffix) score += normSuffix.length + 10
+			const after = norm.slice(candidate + needle.length).trimStart()
+			if (after.startsWith(normSuffix)) score += normSuffix.length + 10
 			else if (after.startsWith(normSuffix.slice(0, 8))) score += 4
 		}
 		if (score > bestScore) {
@@ -399,44 +528,85 @@ type PendingSelection = Readonly<{
 	y: number
 }>
 
+/** Extract prefix and suffix directly from exact DOM Range boundaries inside `postEl`. */
+function contextAroundRange(postEl: Element, range: Range): { prefix: string; suffix: string } {
+	try {
+		const beforeRange = document.createRange()
+		beforeRange.selectNodeContents(postEl)
+		beforeRange.setEnd(range.startContainer, range.startOffset)
+		const beforeText = beforeRange.toString().replaceAll(/\s+/gu, ' ').trimEnd()
+
+		const afterRange = document.createRange()
+		afterRange.selectNodeContents(postEl)
+		afterRange.setStart(range.endContainer, range.endOffset)
+		const afterText = afterRange.toString().replaceAll(/\s+/gu, ' ').trimStart()
+
+		return {
+			prefix: beforeText.slice(-24),
+			suffix: afterText.slice(0, 24),
+		}
+	} catch {
+		return { prefix: '', suffix: '' }
+	}
+}
+
 /** `thread.view`: detects text selection inside `.post-body[data-post-id]`, renders highlights, and offers inline annotation creation. */
 export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 	const { t, i18n } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+	const enabled = useAnnotationsEnabled()
 	const queryClient = useQueryClient()
 	const revalidator = useRevalidator()
 	const [selection, setSelection] = useState<PendingSelection | null>(null)
 	const [composing, setComposing] = useState(false)
 	const [body, setBody] = useState('')
+	const [confirmDiscard, setConfirmDiscard] = useState(false)
 	const [submitting, setSubmitting] = useState(false)
 	const [error, setError] = useState<string | undefined>(undefined)
 	const [hasAnnotations, setHasAnnotations] = useState(false)
 	const rangeRef = useRef<Range | null>(null)
 	const anchorElRef = useRef<Element | null>(null)
 	const composingRef = useRef(composing)
+	const bodyRef = useRef(body)
+	const highlightEntriesRef = useRef<Array<{ item: AnnotationItem; range: Range }>>([])
 	const lastHighlightSigRef = useRef('')
 
 	useEffect(() => {
 		composingRef.current = composing
 	}, [composing])
 
+	useEffect(() => {
+		bodyRef.current = body
+	}, [body])
+
 	const clearSelection = useCallback(() => {
 		rangeRef.current = null
 		anchorElRef.current = null
 		setSelection(null)
 		setComposing(false)
+		setConfirmDiscard(false)
 		setBody('')
 		setError(undefined)
 	}, [])
 
 	useEffect(() => {
 		const root = document.querySelector('[data-post-list]') ?? document.body
-		const check = () =>
+		let frame = requestAnimationFrame(() => {
+			frame = 0
 			setHasAnnotations(document.querySelector('[data-annotation-count]') !== null)
-		check()
-		const observer = new MutationObserver(check)
+		})
+		const observer = new MutationObserver(() => {
+			if (frame !== 0) cancelAnimationFrame(frame)
+			frame = requestAnimationFrame(() => {
+				frame = 0
+				setHasAnnotations(document.querySelector('[data-annotation-count]') !== null)
+			})
+		})
 		observer.observe(root, { childList: true, subtree: true })
-		return () => observer.disconnect()
+		return () => {
+			if (frame !== 0) cancelAnimationFrame(frame)
+			observer.disconnect()
+		}
 	}, [])
 
 	const listQuery = useQuery({
@@ -453,6 +623,7 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 		const items = listQuery.data ?? []
 		if (api === null || items.length === 0) {
 			lastHighlightSigRef.current = ''
+			highlightEntriesRef.current = []
 			api?.highlights.delete('forum-annotation')
 			return undefined
 		}
@@ -460,6 +631,7 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 		const syncHighlights = () => {
 			frame = 0
 			const ranges: Range[] = []
+			const entries: Array<{ item: AnnotationItem; range: Range }> = []
 			const sigParts: string[] = []
 			const postElements = new Map<string, Element>()
 			for (const el of document.querySelectorAll('.post-body[data-post-id]')) {
@@ -472,9 +644,11 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 				const range = findQuoteRange(postEl, item.quoteText, item.prefix, item.suffix)
 				if (range !== null) {
 					ranges.push(range)
+					entries.push({ item, range })
 					sigParts.push(`${item.id}:${range.startOffset}-${range.endOffset}`)
 				}
 			}
+			highlightEntriesRef.current = entries
 			const sig = sigParts.join('|')
 			if (sig === lastHighlightSigRef.current) return
 			lastHighlightSigRef.current = sig
@@ -494,21 +668,69 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 			observer.disconnect()
 			if (frame !== 0) cancelAnimationFrame(frame)
 			lastHighlightSigRef.current = ''
+			highlightEntriesRef.current = []
 			api.highlights.delete('forum-annotation')
 		}
 	}, [listQuery.data])
 
+	// Clicking or tapping an existing highlight opens and focuses that annotation in the post footer.
 	useEffect(() => {
-		if (viewer === null) return undefined
-		let frame = 0
+		const onClick = (event: MouseEvent) => {
+			if (event.button !== 0 || event.defaultPrevented) return
+			if ((window.getSelection()?.toString() ?? '') !== '') return
+			const target = event.target
+			if (!(target instanceof Element)) return
+			if (target.closest('a, button, input, textarea, summary, details, span.spoiler')) return
+			const postBody = target.closest('.post-body[data-post-id]')
+			const postId = postBody?.getAttribute('data-post-id')
+			if (!postId) return
+			const x = event.clientX
+			const y = event.clientY
+			for (const entry of highlightEntriesRef.current) {
+				if (entry.item.postId !== postId) continue
+				for (const rect of entry.range.getClientRects()) {
+					if (
+						x >= rect.left - 3 &&
+						x <= rect.right + 3 &&
+						y >= rect.top - 3 &&
+						y <= rect.bottom + 3
+					) {
+						window.dispatchEvent(
+							new CustomEvent(FOCUS_EVENT, {
+								detail: { postId: entry.item.postId, annotationId: entry.item.id },
+							}),
+						)
+						return
+					}
+				}
+			}
+		}
+		document.addEventListener('click', onClick)
+		return () => document.removeEventListener('click', onClick)
+	}, [])
+
+	useEffect(() => {
+		if (viewer === null || !enabled) return undefined
+		let timer = 0
+		const cancelTimer = () => {
+			if (timer !== 0) {
+				window.clearTimeout(timer)
+				timer = 0
+			}
+		}
+		const onPointerDown = () => cancelTimer()
 		const onPointerUp = (event: PointerEvent) => {
 			const target = event.target
 			if (target instanceof Element && target.closest('[data-annotation-popover]')) return
-			if (frame !== 0) cancelAnimationFrame(frame)
-			frame = requestAnimationFrame(() => {
-				frame = 0
+			// Suppress popup on touch / coarse pointers so the OS copy & share bar works unobstructed.
+			if (event.pointerType === 'touch' || window.matchMedia('(pointer: coarse)').matches) {
+				return
+			}
+			cancelTimer()
+			timer = window.setTimeout(() => {
+				timer = 0
 				const sel = window.getSelection()
-				if (!sel || sel.isCollapsed) {
+				if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
 					if (!composingRef.current) clearSelection()
 					return
 				}
@@ -521,9 +743,23 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 					sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement
 				const focusEl =
 					sel.focusNode instanceof Element ? sel.focusNode : sel.focusNode?.parentElement
-				const postEl = anchorEl?.closest('[data-post-id]')
-				const focusPostEl = focusEl?.closest('[data-post-id]')
-				if (!postEl || postEl !== focusPostEl) {
+				if (
+					anchorEl?.closest(EXCLUDED_SELECTION_SELECTOR) !== null &&
+					anchorEl?.closest(EXCLUDED_SELECTION_SELECTOR) !== undefined
+				) {
+					if (!composingRef.current) clearSelection()
+					return
+				}
+				if (
+					focusEl?.closest(EXCLUDED_SELECTION_SELECTOR) !== null &&
+					focusEl?.closest(EXCLUDED_SELECTION_SELECTOR) !== undefined
+				) {
+					if (!composingRef.current) clearSelection()
+					return
+				}
+				const postEl = anchorEl?.closest('.post-body[data-post-id]')
+				const focusPostEl = focusEl?.closest('.post-body[data-post-id]')
+				if (!postEl || postEl !== focusPostEl || postEl.closest('.floor-replies') !== null) {
 					if (!composingRef.current) clearSelection()
 					return
 				}
@@ -533,11 +769,7 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 				const pos = popoverPosition(range.getBoundingClientRect(), false, postEl)
 				if (!pos.visible) return
 
-				const fullText = (postEl.textContent ?? '').replaceAll(/\s+/gu, ' ')
-				const idx = fullText.indexOf(text)
-				const prefix = idx > 0 ? fullText.slice(Math.max(0, idx - 24), idx) : ''
-				const suffix = idx >= 0 ? fullText.slice(idx + text.length, idx + text.length + 24) : ''
-
+				const { prefix, suffix } = contextAroundRange(postEl, range)
 				rangeRef.current = range
 				anchorElRef.current = postEl
 				setSelection({
@@ -549,16 +781,19 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 					y: pos.y,
 				})
 				setComposing(false)
+				setConfirmDiscard(false)
 				setError(undefined)
-			})
+			}, POPUP_DELAY_MS)
 		}
 
+		document.addEventListener('pointerdown', onPointerDown, true)
 		document.addEventListener('pointerup', onPointerUp)
 		return () => {
-			if (frame !== 0) cancelAnimationFrame(frame)
+			cancelTimer()
+			document.removeEventListener('pointerdown', onPointerDown, true)
 			document.removeEventListener('pointerup', onPointerUp)
 		}
-	}, [viewer, clearSelection])
+	}, [viewer, enabled, clearSelection])
 
 	const hasSelection = selection !== null
 
@@ -596,10 +831,26 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 				)
 			})
 		}
+		const requestDiscardOrClear = () => {
+			if (!composingRef.current) {
+				clearSelection()
+				return
+			}
+			if (bodyRef.current.trim() !== '') {
+				setConfirmDiscard(true)
+			} else {
+				clearSelection()
+			}
+		}
 		const onPointerDown = (event: PointerEvent) => {
 			const target = event.target
-			if (target instanceof Element && target.closest('[data-annotation-popover]')) return
-			if (composingRef.current) clearSelection()
+			if (
+				target instanceof Element &&
+				target.closest('[data-annotation-popover], [role="alertdialog"], [role="dialog"]')
+			) {
+				return
+			}
+			if (composingRef.current) requestDiscardOrClear()
 		}
 		const onSelectionChange = () => {
 			if (composingRef.current) return
@@ -608,10 +859,14 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== 'Escape') return
-			if (document.querySelector('[role="dialog"][aria-modal="true"]') !== null) return
+			if (
+				document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]') !== null
+			) {
+				return
+			}
 			event.preventDefault()
 			event.stopPropagation()
-			clearSelection()
+			requestDiscardOrClear()
 		}
 		window.addEventListener('scroll', updatePos, { capture: true, passive: true })
 		window.addEventListener('resize', updatePos, { passive: true })
@@ -628,9 +883,8 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 		}
 	}, [hasSelection, clearSelection])
 
-	if (viewer === null || selection === null) return null
-
 	const submit = async (event: React.FormEvent) => {
+		if (selection === null) return
 		event.preventDefault()
 		const trimmed = body.trim()
 		if (trimmed === '' || submitting) return
@@ -665,8 +919,10 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 		setComposing(true)
 	}
 
+	if (viewer === null || !enabled || selection === null) return null
+
 	if (!composing) {
-		// Just the button: clearing the selection or Esc closes it.
+		// Subtle secondary trigger pill: clearing the selection or Esc closes it.
 		return (
 			<div
 				data-annotation-popover
@@ -675,7 +931,7 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 				style={{ left: selection.x, top: selection.y }}
 				className="animate-notice-in shadow-overlay fixed z-50 rounded-[2px]"
 			>
-				<Button tone="primary" size="sm" onPress={startComposing}>
+				<Button tone="secondary" size="sm" onPress={startComposing}>
 					<MessageSquareQuote aria-hidden />
 					<Trans>批注</Trans>
 				</Button>
@@ -684,38 +940,47 @@ export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
 	}
 
 	return (
-		<div
-			data-annotation-popover
-			role="dialog"
-			aria-label={t`划词批注`}
-			style={{ left: selection.x, top: selection.y }}
-			className="border-line bg-panel shadow-overlay animate-notice-in fixed z-50 w-[min(19rem,calc(100vw-1.5rem))] rounded-[2px] border p-2.5"
-		>
-			<KeyboardScope>
-				<form onSubmit={submit} className="flex flex-col gap-2">
-					<span className="text-ink-weak truncate text-meta">“{selection.quoteText}”</span>
-					<FormError message={error} />
-					<textarea
-						aria-label={t`批注内容`}
-						value={body}
-						onChange={(e) => setBody(e.target.value)}
-						maxLength={BODY_MAX}
-						rows={2}
-						required
-						autoFocus
-						placeholder={t`写下针对这段文字的批注…`}
-						className="textarea w-full"
-					/>
-					<div className="flex justify-end gap-1.5">
-						<Button tone="ghost" size="sm" onPress={clearSelection}>
-							<Trans>取消</Trans>
-						</Button>
-						<Button type="submit" tone="primary" size="sm" isPending={submitting}>
-							<Trans>发表</Trans>
-						</Button>
-					</div>
-				</form>
-			</KeyboardScope>
-		</div>
+		<>
+			<div
+				data-annotation-popover
+				role="dialog"
+				aria-label={t`划词批注`}
+				style={{ left: selection.x, top: selection.y }}
+				className="border-line bg-panel shadow-overlay animate-notice-in fixed z-50 w-[min(19rem,calc(100vw-1.5rem))] rounded-[2px] border p-2.5"
+			>
+				<KeyboardScope>
+					<form onSubmit={submit} className="flex flex-col gap-2">
+						<span className="text-ink-weak truncate text-meta">“{selection.quoteText}”</span>
+						<FormError message={error} />
+						<textarea
+							aria-label={t`批注内容`}
+							value={body}
+							onChange={(e) => setBody(e.target.value)}
+							maxLength={BODY_MAX}
+							rows={2}
+							required
+							autoFocus
+							placeholder={t`写下针对这段文字的批注…`}
+							className="textarea w-full"
+						/>
+						<div className="flex justify-end gap-1.5">
+							<Button tone="ghost" size="sm" onPress={clearSelection}>
+								<Trans>取消</Trans>
+							</Button>
+							<Button type="submit" tone="primary" size="sm" isPending={submitting}>
+								<Trans>发表</Trans>
+							</Button>
+						</div>
+					</form>
+				</KeyboardScope>
+			</div>
+			<ConfirmDialog
+				isOpen={confirmDiscard}
+				onOpenChange={setConfirmDiscard}
+				title={t`放弃尚未发表的批注？`}
+				confirmLabel={t`放弃`}
+				onConfirm={clearSelection}
+			/>
+		</>
 	)
 }

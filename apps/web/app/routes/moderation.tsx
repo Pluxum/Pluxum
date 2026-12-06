@@ -5,8 +5,8 @@ import type {
 	ModerationReportStatus,
 } from '@pluxum/domain'
 import {
+	ArrowUpRight,
 	ClipboardList,
-	ExternalLink,
 	History,
 	LogIn,
 	ShieldAlert,
@@ -14,7 +14,8 @@ import {
 	ShieldOff,
 	Trash2,
 } from 'lucide-react'
-import { data, Form, useNavigation, useRouteLoaderData } from 'react-router'
+import { useState } from 'react'
+import { data, useFetcher, useRouteLoaderData } from 'react-router'
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -22,7 +23,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import type { Route } from './+types/moderation'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink } from '../components/stage/stage'
-import { Button, ButtonAnchor } from '../components/ui/button'
+import { Button, ButtonAnchor, ButtonLink } from '../components/ui/button'
 import {
 	EmptyState,
 	FormError,
@@ -32,6 +33,7 @@ import {
 	type TagTone,
 	Timestamp,
 } from '../components/ui/display'
+import { ConfirmDialog } from '../components/ui/overlay'
 import { Pager } from '../components/ui/pager'
 import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
 import { defineStage } from '../lib/stage'
@@ -298,7 +300,15 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 		return (
 			<>
 				<PageHeader title={t`审核队列`} />
-				<EmptyState icon={ShieldOff} title={t`审核功能未启用`} />
+				<EmptyState
+					icon={ShieldOff}
+					title={t`审核功能未启用`}
+					action={
+						<ButtonLink to="/" tone="secondary" size="sm">
+							<Trans>返回首页</Trans>
+						</ButtonLink>
+					}
+				/>
 			</>
 		)
 	}
@@ -326,7 +336,15 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 		return (
 			<>
 				<PageHeader title={t`审核队列`} />
-				<EmptyState icon={ShieldAlert} title={t`没有权限访问审核队列`} />
+				<EmptyState
+					icon={ShieldAlert}
+					title={t`没有权限访问审核队列`}
+					action={
+						<ButtonLink to="/" tone="secondary" size="sm">
+							<Trans>返回首页</Trans>
+						</ButtonLink>
+					}
+				/>
 			</>
 		)
 	}
@@ -463,16 +481,30 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 	)
 }
 
-function ReportCard({ report, error }: { report: ModerationReportDto; error: string | undefined }) {
+function ReportCard({
+	report,
+	error: routeError,
+}: {
+	report: ModerationReportDto
+	error: string | undefined
+}) {
 	const { t, i18n } = useLingui()
-	const navigation = useNavigation()
-	const isSubmittingThis =
-		navigation.state === 'submitting' && navigation.formData?.get('reportId') === report.id
-	const submittingMode = isSubmittingThis ? navigation.formData?.get('mode') : null
+	const fetcher = useFetcher<ActionResponse>()
+	const [note, setNote] = useState('')
+	const [confirmDelete, setConfirmDelete] = useState(false)
+	const isSubmittingThis = fetcher.state !== 'idle'
+	const submittingMode = isSubmittingThis ? fetcher.formData?.get('mode') : null
+	const fetcherError =
+		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
+	const error = fetcherError ?? routeError
 	const statusMeta = REPORT_STATUS_META[report.status]
 	const resolutionNote = report.resolutionNote ?? ''
 	const resolverName = report.resolvedBy?.displayName ?? ''
 	const targetHref = resolveReportTargetHref(report)
+
+	const submitDecision = (mode: 'dismiss' | 'resolve') => {
+		void fetcher.submit({ intent: 'resolve', reportId: report.id, mode, note }, { method: 'post' })
+	}
 
 	return (
 		<Panel as="article" className="flex flex-col gap-3 p-4">
@@ -516,7 +548,7 @@ function ReportCard({ report, error }: { report: ModerationReportDto; error: str
 						<span>
 							<Trans>查看目标</Trans>
 						</span>
-						<ExternalLink aria-hidden size={12} />
+						<ArrowUpRight aria-hidden size={13} />
 					</StageLink>
 				</div>
 			</div>
@@ -571,15 +603,18 @@ function ReportCard({ report, error }: { report: ModerationReportDto; error: str
 			)}
 
 			{report.status === 'open' && (
-				<Form method="post" className="border-line flex flex-col gap-2.5 border-t pt-3">
+				<div className="border-line flex flex-col gap-2.5 border-t pt-3">
 					<FormError message={error} />
-					<input type="hidden" name="intent" value="resolve" />
-					<input type="hidden" name="reportId" value={report.id} />
 					<div className="flex flex-wrap items-center gap-2">
 						<input
 							type="text"
 							name="note"
 							maxLength={500}
+							value={note}
+							onChange={(event) => setNote(event.currentTarget.value)}
+							onKeyDown={(event) => {
+								if (event.key === 'Enter') event.preventDefault()
+							}}
 							placeholder={t`备注（可选）`}
 							aria-label={t`处理备注`}
 							className="border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent h-control min-w-0 flex-1 basis-48 rounded-[2px] border px-2.5 text-ui outline-none"
@@ -587,38 +622,50 @@ function ReportCard({ report, error }: { report: ModerationReportDto; error: str
 						<div className="flex flex-wrap items-center gap-2">
 							<Button
 								tone="ghost"
-								type="submit"
-								name="mode"
-								value="dismiss"
+								type="button"
 								isPending={submittingMode === 'dismiss'}
 								isDisabled={isSubmittingThis}
+								onPress={() => submitDecision('dismiss')}
 							>
 								<Trans>驳回</Trans>
 							</Button>
 							<Button
 								tone="secondary"
-								type="submit"
-								name="mode"
-								value="resolve"
+								type="button"
 								isPending={submittingMode === 'resolve'}
 								isDisabled={isSubmittingThis}
+								onPress={() => submitDecision('resolve')}
 							>
 								<Trans>标记已处理</Trans>
 							</Button>
 							<Button
 								tone="danger"
-								type="submit"
-								name="mode"
-								value="resolve-delete"
+								type="button"
 								isPending={submittingMode === 'resolve-delete'}
 								isDisabled={isSubmittingThis}
+								onPress={() => setConfirmDelete(true)}
 							>
 								<Trash2 aria-hidden />
 								{report.targetType === 'thread' ? t`处理并删除主题` : t`处理并删除内容`}
 							</Button>
 						</div>
 					</div>
-				</Form>
+					<ConfirmDialog
+						isOpen={confirmDelete}
+						onOpenChange={setConfirmDelete}
+						title={
+							report.targetType === 'thread' ? t`确认处理并删除主题？` : t`确认处理并删除内容？`
+						}
+						body={t`此操作将删除被举报目标并标记举报为已处理，无法撤销。`}
+						confirmLabel={report.targetType === 'thread' ? t`删除主题` : t`删除内容`}
+						fields={{
+							intent: 'resolve',
+							reportId: report.id,
+							mode: 'resolve-delete',
+							note,
+						}}
+					/>
+				</div>
 			)}
 		</Panel>
 	)

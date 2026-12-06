@@ -24,7 +24,7 @@ export const ModerationWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/moderation',
 			title: '内容审核',
 			icon: 'shield-lock',
-			navigation: { label: '内容审核', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '内容审核', group: { id: 'forum-core', label: '核心与治理' } },
 			order: 130,
 		},
 	}),

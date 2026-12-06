@@ -1,6 +1,7 @@
 import { LIMITS, type CategoryDto, type SearchHitDto } from '@pluxum/domain'
 import { msg } from '@lingui/core/macro'
-import { Search, SearchX } from 'lucide-react'
+import { Search, SearchX, X } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Form, useNavigation, useRouteLoaderData } from 'react-router'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -15,7 +16,7 @@ import {
 	useOpenThreadRef,
 	useStageLinks,
 } from '../components/stage/stage'
-import { Button } from '../components/ui/button'
+import { Button, ButtonLink } from '../components/ui/button'
 import {
 	EmptyState,
 	FormError,
@@ -222,6 +223,9 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 											name="categoryId"
 											defaultValue={categoryId}
 											aria-label={t`按版块筛选`}
+											onChange={(event) => {
+												if (query !== '') event.currentTarget.form?.requestSubmit()
+											}}
 											className="max-w-full"
 										>
 											<option value="">{t`全部版块`}</option>
@@ -239,12 +243,26 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 												name="threadsOnly"
 												value="1"
 												defaultChecked={threadsOnly}
+												onChange={(event) => {
+													if (query !== '') event.currentTarget.form?.requestSubmit()
+												}}
 												className="size-3.5 accent-[var(--c-accent)]"
 											/>
 											<span>
 												<Trans>仅看主题</Trans>
 											</span>
 										</label>
+
+										{authorId !== undefined && (
+											<ButtonLink
+												to={query !== '' ? `/search?q=${encodeURIComponent(query)}` : '/search'}
+												tone="ghost"
+												size="sm"
+											>
+												<X aria-hidden size={13} />
+												<Trans>清除作者筛选</Trans>
+											</ButtonLink>
+										)}
 									</div>
 								</Form>
 							</Panel>
@@ -258,9 +276,34 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 					)}
 
 					{results === null ? (
-						error === undefined && <EmptyState icon={Search} title={t`输入关键词开始搜索`} />
+						error === undefined && (
+							<EmptyState
+								icon={Search}
+								title={t`输入关键词开始搜索`}
+								hint={t`支持按版块、仅主题过滤讨论帖与楼层回复`}
+							/>
+						)
 					) : results.items.length === 0 ? (
-						<EmptyState icon={SearchX} title={t`无匹配结果`} />
+						<EmptyState
+							icon={SearchX}
+							title={t`无匹配结果`}
+							hint={
+								categoryId !== '' || threadsOnly || authorId !== undefined
+									? t`当前筛选条件较严格，可尝试重置筛选后重新搜索`
+									: t`尝试更换关键词或减少限定字词`
+							}
+							action={
+								categoryId !== '' || threadsOnly || authorId !== undefined ? (
+									<ButtonLink
+										to={query !== '' ? `/search?q=${encodeURIComponent(query)}` : '/search'}
+										tone="secondary"
+										size="sm"
+									>
+										<Trans>重置筛选条件</Trans>
+									</ButtonLink>
+								) : undefined
+							}
+						/>
 					) : (
 						<section>
 							<SectionLabel>
@@ -301,6 +344,13 @@ function SearchInput({
 	autoFocus?: boolean
 }) {
 	const { t } = useLingui()
+	const inputRef = useRef<HTMLInputElement>(null)
+	const [trackedQuery, setTrackedQuery] = useState(query)
+	const [draft, setDraft] = useState(query)
+	if (trackedQuery !== query) {
+		setTrackedQuery(query)
+		setDraft(query)
+	}
 	return (
 		<div className="relative flex min-w-0 flex-1 items-center">
 			<Search
@@ -309,16 +359,32 @@ function SearchInput({
 				className="text-ink-weak pointer-events-none absolute left-2.5"
 			/>
 			<input
-				key={query}
+				ref={inputRef}
 				type="search"
 				name="q"
-				defaultValue={query}
+				value={draft}
+				onChange={(event) => setDraft(event.currentTarget.value)}
 				maxLength={LIMITS.searchQueryMax}
 				placeholder={t`搜索主题或回复…`}
 				aria-label={t`搜索关键词`}
 				autoFocus={autoFocus}
-				className={`border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent w-full rounded-[2px] border pr-3 pl-8 text-ui outline-none ${size === 'sm' ? 'h-control-sm' : 'h-control'}`}
+				className={`border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent w-full rounded-[2px] border pl-8 text-ui outline-none [&::-webkit-search-cancel-button]:hidden ${
+					draft !== '' ? 'pr-8' : 'pr-3'
+				} ${size === 'sm' ? 'h-control-sm' : 'h-control'}`}
 			/>
+			{draft !== '' && (
+				<button
+					type="button"
+					aria-label={t`清除关键词`}
+					onClick={() => {
+						setDraft('')
+						inputRef.current?.focus()
+					}}
+					className="text-ink-weak hover:text-ink-strong absolute right-1.5 inline-flex size-6 cursor-pointer items-center justify-center rounded-[2px]"
+				>
+					<X aria-hidden size={13} />
+				</button>
+			)}
 		</div>
 	)
 }

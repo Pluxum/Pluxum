@@ -45,7 +45,7 @@ export const PostsWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/interactions',
 			title: '互动',
 			icon: 'chart-bar',
-			navigation: { label: '互动', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '互动', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 80,
 		},
 	}),

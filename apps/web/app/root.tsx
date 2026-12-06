@@ -16,7 +16,7 @@ import { I18nProvider } from '@lingui/react'
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Home, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Home, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import {
 	isRouteErrorResponse,
@@ -42,9 +42,10 @@ import { PostEmbedSlots } from './slots/slots'
 import { WindowSmoothScroll } from './components/stage/smooth-scroll'
 import { GlobalShortcuts } from './components/shell/shortcuts'
 import { ShortcutSheet } from './components/shell/shortcut-sheet'
+import { ActiveEditorsProvider } from './lib/active-editors'
 import { PaletteProvider } from './components/palette/command-palette'
 import { LightboxProvider } from './components/ui/lightbox'
-import { ButtonLink } from './components/ui/button'
+import { Button, ButtonLink } from './components/ui/button'
 import { forumApi } from './lib/forum-api.server'
 import { siteOf, threadCardsAvailable } from './lib/site'
 import { focusFromRequest } from './lib/focus'
@@ -172,20 +173,22 @@ export default function App({ loaderData }: Route.ComponentProps) {
 		<QueryClientProvider client={queryClient}>
 			<HotkeysProvider appHotkeys={appHotkeys} defaultOptions={hotkeyDefaults}>
 				<LightboxProvider>
-					<DockProvider>
-						<PaletteProvider>
-							<GlobalShortcuts />
-							<ShortcutSheet />
-							<WindowSmoothScroll />
-							<HoverCards />
-							<SpoilerReveal />
-							<PostLinks />
-							<PostEmbedSlots meta={loaderData.meta} />
-							<Shell meta={loaderData.meta}>
-								<Outlet />
-							</Shell>
-						</PaletteProvider>
-					</DockProvider>
+					<ActiveEditorsProvider>
+						<DockProvider>
+							<PaletteProvider>
+								<GlobalShortcuts />
+								<ShortcutSheet />
+								<WindowSmoothScroll />
+								<HoverCards />
+								<SpoilerReveal />
+								<PostLinks />
+								<PostEmbedSlots meta={loaderData.meta} />
+								<Shell meta={loaderData.meta}>
+									<Outlet />
+								</Shell>
+							</PaletteProvider>
+						</DockProvider>
+					</ActiveEditorsProvider>
 				</LightboxProvider>
 			</HotkeysProvider>
 		</QueryClientProvider>
@@ -212,6 +215,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 		details = error.message
 		stack = error.stack
 	}
+	const canSearch = root?.meta?.search.available === true
 	return (
 		<Shell meta={root?.meta ?? null}>
 			<div className="flex flex-col items-center gap-3 py-16 text-center">
@@ -220,10 +224,22 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 					{status ?? t`出错了`}
 				</h1>
 				<p className="text-ink max-w-md">{details}</p>
-				<ButtonLink to="/" tone="secondary" className="mt-2">
-					<Home aria-hidden />
-					<Trans>返回首页</Trans>
-				</ButtonLink>
+				<div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+					<Button tone="ghost" onPress={() => window.history.back()}>
+						<ArrowLeft aria-hidden />
+						<Trans>返回上一页</Trans>
+					</Button>
+					<ButtonLink to="/" tone="secondary">
+						<Home aria-hidden />
+						<Trans>返回首页</Trans>
+					</ButtonLink>
+					{canSearch && (
+						<ButtonLink to="/search" tone="ghost">
+							<Search aria-hidden />
+							<Trans>搜索</Trans>
+						</ButtonLink>
+					)}
+				</div>
 			</div>
 			{stack !== undefined && (
 				<pre className="border-line bg-panel text-ink-weak mt-4 overflow-x-auto rounded-[2px] border p-4 font-mono text-meta">

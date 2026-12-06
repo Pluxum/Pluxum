@@ -5,7 +5,8 @@ export async function attachLive(
 	request: Request,
 	form: FormData,
 	threadId: string,
-): Promise<void> {
-	if (textField(form, 'live') !== '1') return
-	await forumApi.extAction(request, 'forum-live', 'start', { threadId })
+): Promise<string | null> {
+	if (textField(form, 'live') !== '1') return null
+	const result = await forumApi.extAction(request, 'forum-live', 'start', { threadId })
+	return result.ok ? null : result.error.message
 }

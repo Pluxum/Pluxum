@@ -3,6 +3,7 @@ import type { Hotkey } from '@tanstack/react-hotkeys'
 import { Hash, type LucideIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { Focusable, Tooltip, TooltipTrigger } from 'react-aria-components'
+import { useLingui } from '@lingui/react/macro'
 
 import { CategoryBadgeSlots } from '../../../slots/slots'
 import { StageLink } from '../../stage/stage'
@@ -96,6 +97,13 @@ export function RailNavItem({
 	collapsed: boolean
 	className?: string
 }) {
+	const { t } = useLingui()
+	const ariaLabel =
+		collapsed && badge !== undefined && badge > 0
+			? t`${label}（${badge} 条未读）`
+			: collapsed
+				? label
+				: undefined
 	return (
 		<li className={className}>
 			<RailTooltip enabled={collapsed} label={label} hotkey={hotkey}>
@@ -103,16 +111,24 @@ export function RailNavItem({
 					to={to}
 					prefetch="intent"
 					aria-current={active ? 'page' : undefined}
-					aria-label={collapsed ? label : undefined}
+					aria-label={ariaLabel}
 					className={railRowClass(active, pending)}
 				>
 					{active && <RailIndicator />}
 					<span className="flex size-5 shrink-0 items-center justify-center">
 						<Icon aria-hidden size={16} className={active ? 'text-accent' : 'text-ink-weak'} />
 					</span>
-					<span className={`min-w-0 flex-1 truncate ${RAIL_LABEL}`}>{label}</span>
+					<span
+						aria-hidden={collapsed || undefined}
+						className={`min-w-0 flex-1 truncate ${RAIL_LABEL}`}
+					>
+						{label}
+					</span>
 					{trailing !== undefined && (
-						<span className={`ml-auto flex shrink-0 items-center gap-1.5 ${RAIL_LABEL}`}>
+						<span
+							aria-hidden={collapsed || undefined}
+							className={`ml-auto flex shrink-0 items-center gap-1.5 ${RAIL_LABEL}`}
+						>
 							{trailing}
 						</span>
 					)}
@@ -187,8 +203,16 @@ export function RailCategoryItem({
 									{Array.from(category.name)[0] ?? '#'}
 								</span>
 							</span>
-							<span className={`min-w-0 flex-1 truncate ${RAIL_LABEL}`}>{category.name}</span>
-							<span className={`ml-auto flex shrink-0 items-center gap-1.5 ${RAIL_LABEL}`}>
+							<span
+								aria-hidden={collapsed || undefined}
+								className={`min-w-0 flex-1 truncate ${RAIL_LABEL}`}
+							>
+								{category.name}
+							</span>
+							<span
+								aria-hidden={collapsed || undefined}
+								className={`ml-auto flex shrink-0 items-center gap-1.5 ${RAIL_LABEL}`}
+							>
 								<span
 									className={`text-right text-meta tabular-nums ${
 										active ? 'text-ink' : 'text-ink-weak/80'

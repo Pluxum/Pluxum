@@ -60,7 +60,7 @@ export const SearchWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/search',
 			title: '搜索',
 			icon: 'search',
-			navigation: { label: '搜索', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '搜索', group: { id: 'forum-infra', label: '集成与基础设施' } },
 			order: 70,
 		},
 	}),

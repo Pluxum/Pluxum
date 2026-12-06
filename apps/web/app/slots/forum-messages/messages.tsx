@@ -50,7 +50,7 @@ export function MessagesButton({ meta }: { meta: MetaDto | null }) {
 }
 
 /** `user.header`: 「私信」 beside another member's name. */
-export function MessageUserButton({ user, compact }: { user: UserDto; compact: boolean }) {
+export function MessageUserButton({ user }: { user: UserDto; compact: boolean }) {
 	const { t, i18n } = useLingui()
 	const navigate = useStageNavigate()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
@@ -75,7 +75,7 @@ export function MessageUserButton({ user, compact }: { user: UserDto; compact: b
 	}
 
 	return (
-		<div className={`flex flex-wrap items-center gap-2 text-meta ${compact ? 'mt-1' : 'mt-3'}`}>
+		<div className="flex flex-wrap items-center gap-2 text-meta">
 			<Button tone="secondary" size="sm" isPending={busy} onPress={() => void start()}>
 				<MessageCircle aria-hidden />
 				<Trans context="verb">私信</Trans>

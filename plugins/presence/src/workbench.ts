@@ -25,7 +25,7 @@ export const PresenceWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/presence',
 			title: '在场感',
 			icon: 'users',
-			navigation: { label: '在场感', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '在场感', group: { id: 'forum-notify', label: '通知与触达' } },
 			order: 132,
 		},
 	}),

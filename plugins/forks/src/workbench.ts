@@ -23,7 +23,7 @@ export const ForksWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/forks',
 			title: '从某楼分叉',
 			icon: 'plug-connected',
-			navigation: { label: '从某楼分叉', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '从某楼分叉', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 134,
 		},
 	}),

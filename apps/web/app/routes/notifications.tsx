@@ -159,7 +159,15 @@ export default function NotificationsRoute({ loaderData, actionData }: Route.Com
 		return (
 			<>
 				<PageHeader title={t`通知`} />
-				<EmptyState icon={BellOff} title={t`通知功能未启用`} />
+				<EmptyState
+					icon={BellOff}
+					title={t`通知功能未启用`}
+					action={
+						<ButtonLink to="/" tone="secondary" size="sm">
+							<Trans>返回首页</Trans>
+						</ButtonLink>
+					}
+				/>
 			</>
 		)
 	}

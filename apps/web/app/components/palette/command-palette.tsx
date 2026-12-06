@@ -130,12 +130,18 @@ function CommandPalette({
 	const [query, setQuery] = useState(initial)
 	const [active, setActive] = useState(0)
 	const [loaded, setLoaded] = useState<Loaded | null>(null)
-	const [hits, setHits] = useState<readonly SearchHitDto[]>([])
+	const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>(
+		isOpen ? 'loading' : 'idle',
+	)
+	const [hitState, setHitState] = useState<
+		Readonly<{ query: string; items: readonly SearchHitDto[]; failed: boolean }>
+	>({ query: '', items: [], failed: false })
 	if (isOpen && trackedToken !== openToken) {
 		setTrackedToken(openToken)
 		setQuery(initial)
 		setActive(0)
-		setHits([])
+		setLoadStatus('loading')
+		setHitState({ query: '', items: [], failed: false })
 	}
 	const parsed = parsePaletteQuery(query)
 	const effective = useAppHotkeys()
@@ -143,7 +149,7 @@ function CommandPalette({
 
 	// The categories and the plugins' commands, read when the palette opens.
 	useEffect(() => {
-		if (!isOpen) return undefined
+		if (!isOpen || loadStatus !== 'loading') return undefined
 		const controller = new AbortController()
 		const load = async () => {
 			const [categories, commands] = await Promise.all([
@@ -151,12 +157,17 @@ function CommandPalette({
 				getJson<PaletteCommandDto[]>('/palette', controller.signal),
 			])
 			if (!controller.signal.aborted) {
-				setLoaded({ categories: categories?.items ?? [], commands: commands ?? [] })
+				if (categories === null && commands === null) {
+					setLoadStatus('failed')
+				} else {
+					setLoadStatus('ready')
+					setLoaded({ categories: categories?.items ?? [], commands: commands ?? [] })
+				}
 			}
 		}
 		void load()
 		return () => controller.abort()
-	}, [isOpen])
+	}, [isOpen, loadStatus])
 
 	// Threads: full-text search once the viewer pauses typing, when a search plugin runs.
 	const searchAvailable = meta?.search.available === true
@@ -173,16 +184,25 @@ function CommandPalette({
 				controller.signal,
 			)
 			if (controller.signal.aborted) return
+			if (page === null) {
+				setHitState({ query: settledText, items: [], failed: true })
+				return
+			}
 			const seen = new Set<string>()
-			setHits(
-				(page?.items ?? [])
+			setHitState({
+				query: settledText,
+				items: page.items
 					.filter((hit) => !seen.has(hit.threadId) && seen.add(hit.threadId))
 					.slice(0, SEARCH_HITS),
-			)
+				failed: false,
+			})
 		}
 		void search()
 		return () => controller.abort()
 	}, [fetchHits, settledText])
+	const hits = searching && hitState.query === settledText ? hitState.items : []
+	const waitingForSearch =
+		searching && (hitState.query !== settledText || settledText !== searchText)
 
 	const go = useCallback(
 		(href: string, external = false) => {
@@ -375,47 +395,73 @@ function CommandPalette({
 						</div>
 						<div id="palette-list" role="listbox" className="min-h-0 flex-1 overflow-y-auto py-1.5">
 							{flat.length === 0 ? (
-								<p className="text-ink-weak px-4 py-8 text-center">
-									{loaded === null ? t`加载中…` : t`无匹配结果`}
-								</p>
-							) : (
-								sections.map((section) => (
-									<div key={section.title} role="group" aria-label={section.title}>
-										<p className="section-label px-4 pt-2 pb-1">{section.title}</p>
-										{section.items.map((item) => {
-											const isActive = item.id === activeId
-											return (
-												<div
-													key={item.id}
-													id={`palette-${item.id}`}
-													role="option"
-													aria-selected={isActive}
-													data-active={isActive}
-													ref={isActive ? scrollNearest : undefined}
-													onMouseMove={() => setActive(flat.indexOf(item))}
-													onClick={item.run}
-													className={`mx-1.5 flex cursor-pointer items-center gap-3 rounded-[2px] border-l-2 px-2.5 py-2 ${
-														isActive
-															? 'border-l-accent bg-selected text-ink-strong'
-															: 'text-ink border-l-transparent'
-													}`}
-												>
-													<item.icon aria-hidden size={14} className="text-ink-weak shrink-0" />
-													<span className="min-w-0 flex-1 truncate">{item.label}</span>
-													{item.hint !== undefined && (
-														<span className="text-ink-weak shrink-0 text-meta">{item.hint}</span>
-													)}
-													{item.hotkey !== undefined && shortcuts.has(item.hotkey) && (
-														<HotkeyKeys
-															hotkey={effective[item.hotkey].hotkey}
-															className="max-sm:hidden"
-														/>
-													)}
-												</div>
-											)
-										})}
+								loadStatus === 'failed' && loaded === null ? (
+									<div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+										<p className="text-danger text-ui">{t`菜单数据加载失败`}</p>
+										<button
+											type="button"
+											onClick={() => setLoadStatus('loading')}
+											className="button button--secondary button--sm"
+										>
+											{t`重试`}
+										</button>
 									</div>
-								))
+								) : (
+									<p className="text-ink-weak px-4 py-8 text-center">
+										{loaded === null
+											? t`加载中…`
+											: waitingForSearch
+												? t`搜索帖子中…`
+												: searching && hitState.failed
+													? t`帖子搜索暂不可用`
+													: t`无匹配结果`}
+									</p>
+								)
+							) : (
+								<>
+									{sections.map((section) => (
+										<div key={section.title} role="group" aria-label={section.title}>
+											<p className="section-label px-4 pt-2 pb-1">{section.title}</p>
+											{section.items.map((item) => {
+												const isActive = item.id === activeId
+												return (
+													<div
+														key={item.id}
+														id={`palette-${item.id}`}
+														role="option"
+														aria-selected={isActive}
+														data-active={isActive}
+														ref={isActive ? scrollNearest : undefined}
+														onMouseMove={() => setActive(flat.indexOf(item))}
+														onClick={item.run}
+														className={`mx-1.5 flex cursor-pointer items-center gap-3 rounded-[2px] border-l-2 px-2.5 py-2 ${
+															isActive
+																? 'border-l-accent bg-selected text-ink-strong'
+																: 'text-ink border-l-transparent'
+														}`}
+													>
+														<item.icon aria-hidden size={14} className="text-ink-weak shrink-0" />
+														<span className="min-w-0 flex-1 truncate">{item.label}</span>
+														{item.hint !== undefined && (
+															<span className="text-ink-weak shrink-0 text-meta">{item.hint}</span>
+														)}
+														{item.hotkey !== undefined && shortcuts.has(item.hotkey) && (
+															<HotkeyKeys
+																hotkey={effective[item.hotkey].hotkey}
+																className="max-sm:hidden"
+															/>
+														)}
+													</div>
+												)
+											})}
+										</div>
+									))}
+									{waitingForSearch && (
+										<p role="status" className="text-ink-weak px-4 py-2 text-meta">
+											{t`正在搜索帖子…`}
+										</p>
+									)}
+								</>
 							)}
 						</div>
 						<div className="border-line-soft text-ink-weak flex items-center gap-4 border-t px-3.5 py-2 text-meta max-sm:hidden">

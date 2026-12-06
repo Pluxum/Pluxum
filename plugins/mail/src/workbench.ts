@@ -83,7 +83,7 @@ export const MailWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/mail',
 			title: '邮件',
 			icon: 'message-chatbot',
-			navigation: { label: '邮件', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '邮件', group: { id: 'forum-notify', label: '通知与触达' } },
 			order: 100,
 		},
 	}),

@@ -24,7 +24,7 @@ export const RatesWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/rates',
 			title: '写入限频',
 			icon: 'history',
-			navigation: { label: '写入限频', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '写入限频', group: { id: 'forum-core', label: '核心与治理' } },
 			order: 140,
 		},
 	}),

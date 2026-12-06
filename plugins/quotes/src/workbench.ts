@@ -22,7 +22,7 @@ export const QuotesWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/quotes',
 			title: '转发',
 			icon: 'message-chatbot',
-			navigation: { label: '转发', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '转发', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 125,
 		},
 	}),

@@ -1,8 +1,8 @@
 import { msg } from '@lingui/core/macro'
-import { MessagesSquare, Plus } from 'lucide-react'
+import { MessagesSquare, Plus, X } from 'lucide-react'
 import { useState } from 'react'
-import { useRevalidator, useRouteLoaderData } from 'react-router'
-import { useLingui } from '@lingui/react/macro'
+import { useLocation, useRevalidator, useRouteLoaderData, useSearchParams } from 'react-router'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/category'
 import { NewActivityPrompt } from '../components/forum/new-activity'
@@ -17,9 +17,9 @@ import {
 	useStageLinks,
 	useStageNavigate,
 } from '../components/stage/stage'
-import { Button, ButtonAnchor, IconButton } from '../components/ui/button'
-import { EmptyState, PageHeader, PaneBar, Panel } from '../components/ui/display'
-import { Pager } from '../components/ui/pager'
+import { Button, ButtonAnchor, ButtonLink, IconButton } from '../components/ui/button'
+import { EmptyState, Notice, PageHeader, PaneBar, Panel } from '../components/ui/display'
+import { buildPageHref, Pager } from '../components/ui/pager'
 import {
 	activityLabelCount,
 	listActivityPath,
@@ -88,7 +88,11 @@ export default function Category({ loaderData }: Route.ComponentProps) {
 	const openRef = useOpenThreadRef()
 	const { detail } = useStageLinks()
 	const forum = useRouteLoaderData<typeof rootLoader>('root')?.meta
+	const location = useLocation()
 	const navigate = useStageNavigate()
+	const [searchParams, setSearchParams] = useSearchParams()
+	const scheduledNotice = searchParams.get('scheduled') === '1'
+	const viewerHandle = forum?.viewer.user?.handle
 	const newThread = `/c/${category.slug}/new`
 	// The stream holds notes, written in the note box (here and on the home page), not the topic composer.
 	const canCreate = can.createThread && !isStream
@@ -163,6 +167,34 @@ export default function Category({ loaderData }: Route.ComponentProps) {
 					<div className="-mt-2 mb-4 flex flex-wrap items-center gap-3 empty:hidden">
 						<CategoryHeaderSlots category={category} compact={detailOpen} />
 					</div>
+					{scheduledNotice && !detailOpen && (
+						<Notice tone="success" className="mb-4">
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<span>
+									<Trans>定时主题已加入发布队列，到期后将自动发布。</Trans>{' '}
+									{viewerHandle !== undefined && (
+										<StageLink
+											to={`/u/${viewerHandle}?tab=settings&section=schedule`}
+											className="text-ink-strong font-bold underline underline-offset-2"
+										>
+											<Trans>查看待发布队列</Trans>
+										</StageLink>
+									)}
+								</span>
+								<IconButton
+									size="sm"
+									label={t`关闭提示`}
+									onPress={() => {
+										const next = new URLSearchParams(searchParams)
+										next.delete('scheduled')
+										setSearchParams(next, { replace: true })
+									}}
+								>
+									<X aria-hidden />
+								</IconButton>
+							</div>
+						</Notice>
+					)}
 					{canPostNote && <NoteComposer max={forum?.limits.noteBodyMax} onPosted={setFresh} />}
 					<NewActivityPrompt
 						label={activity === null ? null : t`${newCount} 条新内容`}
@@ -174,7 +206,19 @@ export default function Category({ loaderData }: Route.ComponentProps) {
 							icon={MessagesSquare}
 							title={threads.total > 0 ? t`本页无内容` : isStream ? t`暂无动态` : t`暂无主题`}
 							hint={threads.total === 0 && canCreate ? t`发布第一个主题` : undefined}
-							action={threads.total === 0 ? action(detailOpen) : undefined}
+							action={
+								threads.total > 0 ? (
+									<ButtonLink
+										to={buildPageHref(location.pathname, location.search, 1, LIST_PAGE_PARAM)}
+										tone="secondary"
+										size="sm"
+									>
+										<Trans>回到第一页</Trans>
+									</ButtonLink>
+								) : (
+									action(detailOpen)
+								)
+							}
 						/>
 					) : (
 						<Panel

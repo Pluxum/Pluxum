@@ -30,7 +30,7 @@ export const PushWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/push',
 			title: '浏览器推送',
 			icon: 'message-chatbot',
-			navigation: { label: '浏览器推送', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '浏览器推送', group: { id: 'forum-notify', label: '通知与触达' } },
 			order: 110,
 		},
 	}),

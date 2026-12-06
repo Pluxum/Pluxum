@@ -2,7 +2,7 @@ import type { MetaDto, UserDto } from '@pluxum/domain'
 import { Dropdown, Popover } from '@heroui/react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Ellipsis, LogIn, Palette } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { ButtonAnchor, IconButton } from '../ui/button'
@@ -14,6 +14,7 @@ import { LocaleSwitcher } from './locale-switcher'
 import { ThemeSwatches } from './theme-picker'
 import { loginHref } from '../../lib/login'
 import { KeyboardScope } from '../ui/keyboard-scope'
+import { ConfirmDialog } from '../ui/overlay'
 
 /**
  * Login link, or the signed-in account with its menu. `variant="bar"` is the top bar's avatar
@@ -123,12 +124,18 @@ function AccountMenu({
 	// submit these forms, so it stays a full navigation that clears the session cookie.
 	const logout = useRef<HTMLFormElement>(null)
 	const logoutAll = useRef<HTMLFormElement>(null)
-	const items: ReadonlyArray<{ id: string; label: string }> = [
-		{ id: 'profile', label: t`个人资料` },
-		{ id: 'settings', label: t`设置` },
-		...(showModeration ? [{ id: 'moderation', label: t`审核` }] : []),
-		{ id: 'logout', label: t`退出` },
-		{ id: 'logout-all', label: t`退出所有设备` },
+	const [confirmLogoutAll, setConfirmLogoutAll] = useState(false)
+	const items: ReadonlyArray<{
+		id: string
+		label: string
+		group: 'nav' | 'signout'
+		danger?: boolean
+	}> = [
+		{ id: 'profile', label: t`个人资料`, group: 'nav' },
+		{ id: 'settings', label: t`设置`, group: 'nav' },
+		...(showModeration ? [{ id: 'moderation', label: t`审核`, group: 'nav' as const }] : []),
+		{ id: 'logout', label: t`退出`, group: 'signout' },
+		{ id: 'logout-all', label: t`退出所有设备`, group: 'signout', danger: true },
 	]
 	const act = (key: string) => {
 		if (key === 'profile') void navigate(`/u/${user.handle}`, { viewTransition: true })
@@ -136,7 +143,7 @@ function AccountMenu({
 			void navigate(`/u/${user.handle}?tab=settings`, { viewTransition: true })
 		if (key === 'moderation') void navigate('/moderation', { viewTransition: true })
 		if (key === 'logout') logout.current?.requestSubmit()
-		if (key === 'logout-all') logoutAll.current?.requestSubmit()
+		if (key === 'logout-all') setConfirmLogoutAll(true)
 	}
 	const triggerClass =
 		'hover:bg-hover active:bg-pressed size-control flex cursor-pointer items-center justify-center rounded-[2px] outline-none data-[focus-visible=true]:outline-2 data-[focus-visible=true]:outline-[var(--c-accent)] focus-visible:outline-2 focus-visible:outline-[var(--c-accent)]'
@@ -153,6 +160,16 @@ function AccountMenu({
 		<>
 			<form ref={logout} method="post" action="/api/forum/auth/logout" hidden />
 			<form ref={logoutAll} method="post" action="/api/forum/auth/logout-all" hidden />
+			<ConfirmDialog
+				isOpen={confirmLogoutAll}
+				onOpenChange={setConfirmLogoutAll}
+				title={t`退出所有设备？`}
+				body={t`当前浏览器及其他所有已登录终端都将退出，需重新登录。`}
+				confirmLabel={t`全部退出`}
+				onConfirm={() => {
+					logoutAll.current?.requestSubmit()
+				}}
+			/>
 		</>
 	)
 
@@ -210,11 +227,29 @@ function AccountMenu({
 			>
 				<div className="border-line border-b px-3 py-2.5">{header}</div>
 				<Dropdown.Menu aria-label={t`账号`} onAction={(key) => act(String(key))}>
-					{items.map((item) => (
-						<Dropdown.Item key={item.id} id={item.id} textValue={item.label}>
-							{item.label}
-						</Dropdown.Item>
-					))}
+					{items.map((item, index) => {
+						const prev = index > 0 ? items[index - 1] : undefined
+						const divider = prev !== undefined && prev.group !== item.group
+						return (
+							<Fragment key={item.id}>
+								{divider && (
+									<li role="separator" aria-hidden className="border-line my-1 border-t" />
+								)}
+								<Dropdown.Item
+									id={item.id}
+									textValue={item.label}
+									variant={item.danger ? 'danger' : 'default'}
+									className={
+										item.danger
+											? 'text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]'
+											: undefined
+									}
+								>
+									{item.label}
+								</Dropdown.Item>
+							</Fragment>
+						)
+					})}
 				</Dropdown.Menu>
 				<div className="border-line flex items-center justify-between gap-3 border-t px-3 py-2.5">
 					<span className="text-ink-weak text-meta">
@@ -252,7 +287,7 @@ function NarrowAccountMenu({
 	triggerClass: string
 	user: UserDto
 	header: React.ReactNode
-	items: ReadonlyArray<{ id: string; label: string }>
+	items: ReadonlyArray<{ id: string; label: string; group: 'nav' | 'signout'; danger?: boolean }>
 	onAction: (key: string) => void
 }) {
 	const { t } = useLingui()
@@ -281,20 +316,28 @@ function NarrowAccountMenu({
 					<>
 						<div className="border-line border-b px-4 pt-2 pb-3">{header}</div>
 						<ul className="divide-line divide-y">
-							{items.map((item) => (
-								<li key={item.id}>
-									<button
-										type="button"
-										className="text-ink hover:bg-hover active:bg-pressed flex h-12 w-full cursor-pointer items-center px-4 text-left text-ui"
-										onClick={() => {
-											close()
-											onAction(item.id)
-										}}
-									>
-										{item.label}
-									</button>
-								</li>
-							))}
+							{items.map((item, index) => {
+								const prev = index > 0 ? items[index - 1] : undefined
+								const sectionBreak = prev !== undefined && prev.group !== item.group
+								return (
+									<li key={item.id} className={sectionBreak ? 'border-t-4 border-t-line-soft' : ''}>
+										<button
+											type="button"
+											className={`hover:bg-hover active:bg-pressed flex h-12 w-full cursor-pointer items-center px-4 text-left text-ui ${
+												item.danger
+													? 'text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]'
+													: 'text-ink'
+											}`}
+											onClick={() => {
+												close()
+												onAction(item.id)
+											}}
+										>
+											{item.label}
+										</button>
+									</li>
+								)
+							})}
 						</ul>
 						<div className="border-line flex items-center justify-between gap-3 border-t px-4 py-3">
 							<span className="text-ink-weak text-meta">

@@ -26,7 +26,7 @@ export const CollectionsWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/collections',
 			title: '收藏夹',
 			icon: 'receipt',
-			navigation: { label: '收藏夹', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '收藏夹', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 127,
 		},
 	}),

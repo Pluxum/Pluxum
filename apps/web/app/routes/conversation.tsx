@@ -11,8 +11,8 @@ import { PeoplePicker } from '../components/messages/people-picker'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
 import { Button } from '../components/ui/button'
-import { FormError } from '../components/ui/display'
-import { ActionMenu, type MenuItem } from '../components/ui/overlay'
+import { FormError, Tag } from '../components/ui/display'
+import { ActionMenu, ConfirmDialog, type MenuItem } from '../components/ui/overlay'
 import { apiErrorTextOfBody } from '../lib/api-errors'
 import { formatDateTime } from '../lib/format'
 import { forumApi, orThrow } from '../lib/forum-api.server'
@@ -23,6 +23,7 @@ import {
 	messagesApi,
 	otherMember,
 	setUnread,
+	useMessagesConnectionState,
 	useOpenConversation,
 	type ConversationDto,
 	type MessageDto,
@@ -55,11 +56,22 @@ export default function Conversation({ loaderData }: Route.ComponentProps) {
 	const [conversation, setConversation] = useState(loaderData.conversation)
 	if (conversation.id !== id) setConversation(loaderData.conversation)
 	const messages = shown.conversation.id === id ? shown.messages : loaderData.messages
+	const initialSeq = loaderData.messages.at(-1)?.seq ?? 0
 	const list = useRef<HTMLOListElement>(null)
 	const stick = useRef(true)
+	const lastLayoutId = useRef<string | null>(null)
+	const activeIdRef = useRef(id)
+	useEffect(() => {
+		activeIdRef.current = id
+	}, [id])
 
-	useOpenConversation(id, (incoming) => {
-		setShown((current) => ({ ...current, messages: merged(current.messages, incoming) }))
+	const connection = useMessagesConnectionState()
+	useOpenConversation(id, initialSeq, (incoming) => {
+		setShown((current) =>
+			current.conversation.id === id
+				? { ...current, messages: merged(current.messages, incoming) }
+				: current,
+		)
 	})
 
 	// Seen up to the newest message while the page is in view.
@@ -85,39 +97,51 @@ export default function Conversation({ loaderData }: Route.ComponentProps) {
 
 	// Follows new messages to the bottom unless the reader scrolled up to read older ones.
 	useLayoutEffect(() => {
+		if (lastLayoutId.current !== id) {
+			lastLayoutId.current = id
+			stick.current = true
+		}
 		const element = list.current
 		if (element !== null && stick.current) element.scrollTop = element.scrollHeight
 	}, [messages.length, id])
 
 	const [loadingOlder, setLoadingOlder] = useState(false)
 	async function loadOlder() {
+		const requestId = id
 		const first = messages[0]
 		const element = list.current
 		if (first === undefined || element === null) return
 		setLoadingOlder(true)
 		try {
-			const older = await messagesApi.get(id, first.seq)
+			const older = await messagesApi.get(requestId, first.seq)
+			if (activeIdRef.current !== requestId) return
 			const before = element.scrollHeight
 			stick.current = false
-			setShown((current) => ({
-				...current,
-				hasMore: older.hasMore,
-				messages: merged(older.messages, current.messages),
-			}))
+			setShown((current) =>
+				current.conversation.id === requestId
+					? {
+							...current,
+							hasMore: older.hasMore,
+							messages: merged(older.messages, current.messages),
+						}
+					: current,
+			)
 			// Keep the message that was at the top where it was.
 			requestAnimationFrame(() => {
+				if (activeIdRef.current !== requestId) return
 				element.scrollTop += element.scrollHeight - before
 			})
 		} catch {
 			// The button stays; trying again is the remedy.
 		} finally {
-			setLoadingOlder(false)
+			if (activeIdRef.current === requestId) setLoadingOlder(false)
 		}
 	}
 
 	return (
 		<div className="flex h-full min-h-0 flex-col">
 			<ConversationHead
+				key={id}
 				conversation={conversation}
 				viewerId={viewerId}
 				onChanged={(next) => {
@@ -126,6 +150,14 @@ export default function Conversation({ loaderData }: Route.ComponentProps) {
 				}}
 				onLeft={refresh}
 			/>
+			{connection === 'reconnecting' && (
+				<div
+					role="status"
+					className="bg-warning-soft text-warning px-3 py-1 text-center text-micro"
+				>
+					<Trans>连接中断，正在重连…</Trans>
+				</div>
+			)}
 			<ol
 				ref={list}
 				className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3"
@@ -158,6 +190,7 @@ export default function Conversation({ loaderData }: Route.ComponentProps) {
 				))}
 			</ol>
 			<MessageComposer
+				key={id}
 				conversationId={id}
 				onSent={(message) => {
 					stick.current = true
@@ -248,7 +281,7 @@ function MessageComposer({
 			)
 		} finally {
 			setBusy(false)
-			field.current?.focus()
+			requestAnimationFrame(() => field.current?.focus())
 		}
 	}
 
@@ -266,6 +299,7 @@ function MessageComposer({
 					ref={field}
 					value={text}
 					rows={1}
+					disabled={busy}
 					maxLength={MESSAGE_BODY_MAX}
 					placeholder={t`写消息…`}
 					aria-label={t`消息内容`}
@@ -277,13 +311,13 @@ function MessageComposer({
 							void send()
 						}
 					}}
-					className="border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent field-sizing-content max-h-40 min-h-control flex-1 resize-none rounded-[2px] border px-2.5 py-[calc((var(--h-control)_-_2px_-_1lh)/2)] text-ui leading-5 outline-none"
+					className="border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent field-sizing-content max-h-40 min-h-control flex-1 resize-none rounded-[2px] border px-2.5 py-[calc((var(--h-control)_-_2px_-_1lh)/2)] text-ui leading-5 outline-none disabled:opacity-60"
 				/>
 				<Button
 					tone="primary"
 					type="submit"
 					isPending={busy}
-					isDisabled={text.trim() === ''}
+					isDisabled={busy || text.trim() === ''}
 					aria-label={t`发送`}
 					className="button--icon-only"
 				>
@@ -307,7 +341,7 @@ function ConversationHead({
 }) {
 	const { t, i18n } = useLingui()
 	const navigate = useStageNavigate()
-	const [dialog, setDialog] = useState<'rename' | 'add' | 'leave' | null>(null)
+	const [dialog, setDialog] = useState<'rename' | 'add' | 'members' | 'leave' | null>(null)
 	const name = conversationName(conversation, viewerId)
 	const other = conversation.kind === 'direct' ? otherMember(conversation, viewerId) : undefined
 	const owner = conversation.ownerId === viewerId
@@ -315,6 +349,7 @@ function ConversationHead({
 	const items: MenuItem[] =
 		conversation.kind === 'group'
 			? [
+					{ id: 'members', label: t`成员列表`, onAction: () => setDialog('members') },
 					...(owner
 						? [
 								{ id: 'rename', label: t`重命名`, onAction: () => setDialog('rename') },
@@ -346,9 +381,13 @@ function ConversationHead({
 						{name}
 					</StageLink>
 				) : (
-					<p className="text-ink-strong truncate font-bold">
+					<button
+						type="button"
+						onClick={() => setDialog('members')}
+						className="text-ink-strong hover:text-accent max-w-full cursor-pointer truncate text-left font-bold transition-colors"
+					>
 						{name} <span className="text-ink-weak font-normal tabular-nums">({count})</span>
-					</p>
+					</button>
 				)}
 			</div>
 			<ActionMenu label={t`会话操作`} items={items} size="md" />
@@ -377,6 +416,22 @@ function ConversationHead({
 							onChanged(
 								await messagesApi.members(conversation.id, { add: people.map((user) => user.id) }),
 							)
+							return null
+						} catch (failure) {
+							return fail(failure)
+						}
+					}}
+				/>
+			)}
+			{dialog === 'members' && (
+				<GroupMembersDialog
+					conversation={conversation}
+					viewerId={viewerId}
+					isOwner={owner}
+					onClose={() => setDialog(null)}
+					onRemove={async (userId) => {
+						try {
+							onChanged(await messagesApi.members(conversation.id, { remove: [userId] }))
 							return null
 						} catch (failure) {
 							return fail(failure)
@@ -535,5 +590,130 @@ function AddMembersDialog({
 				</Modal.Container>
 			</Modal.Backdrop>
 		</Modal>
+	)
+}
+
+function GroupMembersDialog({
+	conversation,
+	viewerId,
+	isOwner,
+	onClose,
+	onRemove,
+}: {
+	conversation: ConversationDto
+	viewerId: string
+	isOwner: boolean
+	onClose: () => void
+	onRemove: (userId: string) => Promise<string | null>
+}) {
+	const { t } = useLingui()
+	const [confirmTarget, setConfirmTarget] = useState<MessageUser | null>(null)
+	const [busyId, setBusyId] = useState<string | null>(null)
+	const [error, setError] = useState<string | null>(null)
+	const members = [...conversation.members].toSorted((a, b) => {
+		if (a.id === conversation.ownerId) return -1
+		if (b.id === conversation.ownerId) return 1
+		return a.displayName.localeCompare(b.displayName)
+	})
+	const removeName = confirmTarget?.displayName ?? ''
+	return (
+		<>
+			<Modal isOpen onOpenChange={(next) => !next && onClose()}>
+				<Modal.Backdrop isKeyboardDismissDisabled={false}>
+					<Modal.Container size="sm">
+						<Modal.Dialog>
+							<KeyboardScope>
+								<Modal.Header>
+									<Modal.Heading className="text-ink-strong text-heading font-bold">
+										<Trans>群聊成员 ({members.length})</Trans>
+									</Modal.Heading>
+								</Modal.Header>
+								<Modal.Body className="flex flex-col gap-3">
+									<FormError message={error ?? undefined} />
+									<ul className="divide-line-soft max-h-72 divide-y overflow-y-auto">
+										{members.map((member) => {
+											const isGroupOwner = member.id === conversation.ownerId
+											const isViewer = member.id === viewerId
+											return (
+												<li
+													key={member.id}
+													className="flex items-center justify-between gap-2 py-2"
+												>
+													<StageLink
+														to={`/u/${member.handle}`}
+														onClick={onClose}
+														className="flex min-w-0 flex-1 items-center gap-2 hover:underline"
+													>
+														<UserAvatar user={member} size="sm" />
+														<span className="text-ink-strong truncate text-ui font-bold">
+															{member.displayName}
+														</span>
+														<span className="text-ink-weak truncate font-mono text-meta">
+															@{member.handle}
+														</span>
+													</StageLink>
+													<div className="flex shrink-0 items-center gap-1.5">
+														{isGroupOwner && (
+															<Tag tone="accent">
+																<Trans>群主</Trans>
+															</Tag>
+														)}
+														{isViewer && (
+															<Tag tone="neutral">
+																<Trans>我</Trans>
+															</Tag>
+														)}
+														{isOwner && !isViewer && (
+															<Button
+																size="sm"
+																tone="ghost"
+																className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+																isPending={busyId === member.id}
+																onPress={() => {
+																	setError(null)
+																	setConfirmTarget(member)
+																}}
+															>
+																<Trans>移除</Trans>
+															</Button>
+														)}
+													</div>
+												</li>
+											)
+										})}
+									</ul>
+								</Modal.Body>
+								<Modal.Footer className="flex justify-end">
+									<Button tone="ghost" onPress={onClose}>
+										<Trans>关闭</Trans>
+									</Button>
+								</Modal.Footer>
+							</KeyboardScope>
+						</Modal.Dialog>
+					</Modal.Container>
+				</Modal.Backdrop>
+			</Modal>
+			<ConfirmDialog
+				isOpen={confirmTarget !== null}
+				onOpenChange={(next) => {
+					if (!next) setConfirmTarget(null)
+				}}
+				title={t`将「${removeName}」移出群聊？`}
+				confirmLabel={t`移除`}
+				isPending={busyId !== null}
+				error={error ?? undefined}
+				onConfirm={async () => {
+					if (confirmTarget === null) return
+					setBusyId(confirmTarget.id)
+					const failure = await onRemove(confirmTarget.id)
+					setBusyId(null)
+					if (failure !== null) {
+						setError(failure)
+						throw new Error(failure)
+					}
+					setConfirmTarget(null)
+				}}
+			/>
+		</>
 	)
 }

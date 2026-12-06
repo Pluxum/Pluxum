@@ -26,7 +26,7 @@ export const TrustWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/trust',
 			title: '信任等级',
 			icon: 'shield-lock',
-			navigation: { label: '信任等级', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '信任等级', group: { id: 'forum-core', label: '核心与治理' } },
 			order: 136,
 		},
 	}),

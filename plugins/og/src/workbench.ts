@@ -29,7 +29,7 @@ export const OgWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/og',
 			title: '分享卡片',
 			icon: 'typography',
-			navigation: { label: '分享卡片', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '分享卡片', group: { id: 'forum-infra', label: '集成与基础设施' } },
 			order: 30,
 		},
 	}),

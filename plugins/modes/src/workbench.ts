@@ -57,7 +57,7 @@ export const ModesWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/modes',
 			title: '帖子玩法',
 			icon: 'typography',
-			navigation: { label: '帖子玩法', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '帖子玩法', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 128,
 		},
 	}),

@@ -18,7 +18,7 @@ import {
 	UnstyledButton,
 } from '@mantine/core'
 import { IconCheck, IconMinus, IconShield, IconTrash, IconX } from '@tabler/icons-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type {
 	AdminCategory,
 	AdminPermissionNode,
@@ -26,6 +26,7 @@ import type {
 	AdminRolesView,
 } from '../workbench.ts'
 import {
+	ADMIN_PROTECTED_NODES,
 	compileAdminModel,
 	failure,
 	formatTime,
@@ -101,14 +102,21 @@ function MatrixTab({
 	host,
 	category,
 	view,
+	onDirtyChange,
 }: {
 	host: Host
 	category: AdminCategory
 	view: AdminRolesView
+	onDirtyChange?: (dirty: boolean) => void
 }) {
 	const saveBatch = setRoleGrantsBatch.useMutation()
 	const [draft, setDraft] = useState<Map<string, GrantOverride>>(() => new Map())
 	const [showAllNodes, setShowAllNodes] = useState(false)
+
+	useEffect(() => {
+		onDirtyChange?.(draft.size > 0)
+		return () => onDirtyChange?.(false)
+	}, [draft.size, onDirtyChange])
 
 	const rolesAsc = view.roles.toReversed()
 	const previewModel = compileAdminModel(view, draft)
@@ -325,19 +333,30 @@ function MatrixTab({
 															<IconMinus size={12} />
 														</Button>
 													</Tooltip>
-													<Tooltip label="禁止" withArrow>
-														<Button
-															size="compact-xs"
-															px={6}
-															variant={explicit === false ? 'filled' : 'default'}
-															color={explicit === false ? 'red' : undefined}
-															disabled={saveBatch.isPending}
-															aria-label={`${role.name} 禁止 ${node.label}`}
-															onClick={() => handleCellClick(role, node.node, false)}
-														>
-															<IconX size={12} />
-														</Button>
-													</Tooltip>
+													{(() => {
+														const denyLocked =
+															role.id === 'admin' && ADMIN_PROTECTED_NODES.has(node.node)
+														return (
+															<Tooltip
+																label={
+																	denyLocked ? '内置管理员不可禁止此权限，以防锁定版块管理' : '禁止'
+																}
+																withArrow
+															>
+																<Button
+																	size="compact-xs"
+																	px={6}
+																	variant={explicit === false ? 'filled' : 'default'}
+																	color={explicit === false ? 'red' : undefined}
+																	disabled={saveBatch.isPending || denyLocked}
+																	aria-label={`${role.name} 禁止 ${node.label}`}
+																	onClick={() => handleCellClick(role, node.node, false)}
+																>
+																	<IconX size={12} />
+																</Button>
+															</Tooltip>
+														)
+													})()}
 												</Button.Group>
 												<Text size="10px" c={preview.value ? 'teal' : 'dimmed'}>
 													{explicit === null
@@ -357,8 +376,19 @@ function MatrixTab({
 			</Table.ScrollContainer>
 
 			{draft.size > 0 && (
-				<Paper withBorder p="xs" radius="sm">
-					<Group justify="space-between">
+				<Paper
+					withBorder
+					p="xs"
+					radius="sm"
+					shadow="sm"
+					style={{
+						position: 'sticky',
+						bottom: 0,
+						zIndex: 10,
+						backgroundColor: 'var(--mantine-color-body)',
+					}}
+				>
+					<Group justify="space-between" wrap="wrap" gap="xs">
 						<Text size="sm" fw={500}>
 							有 {draft.size} 项未保存的版块权限修改
 						</Text>
@@ -430,7 +460,19 @@ function ScopedMembersTab({
 		}
 	}
 
-	const revoke = async (entryUserId: string, entryRoleId: string) => {
+	const revoke = async (
+		entryUserId: string,
+		displayName: string,
+		entryRoleId: string,
+		roleName: string,
+	) => {
+		const confirmed = await host.confirm({
+			title: '撤销分区角色',
+			message: `确定撤销「${displayName}」在「${category.name}」的「${roleName}」角色吗？`,
+			confirmLabel: '撤销',
+			tone: 'danger',
+		})
+		if (!confirmed) return
 		try {
 			report(
 				host,
@@ -531,7 +573,14 @@ function ScopedMembersTab({
 											color="red"
 											aria-label="撤销"
 											disabled={changeRole.isPending}
-											onClick={() => void revoke(member.userId, member.roleId)}
+											onClick={() =>
+												void revoke(
+													member.userId,
+													member.displayName,
+													member.roleId,
+													role?.name ?? member.roleId,
+												)
+											}
 										>
 											<IconTrash size={16} />
 										</ActionIcon>
@@ -556,10 +605,34 @@ export function CategoryPermissionsModal({
 	onClose: () => void
 }) {
 	const roles = rolesQuery.useQuery()
+	const [activeTab, setActiveTab] = useState<string | null>('matrix')
+	const [matrixDirty, setMatrixDirty] = useState(false)
+
+	const confirmDiscard = async () => {
+		if (!matrixDirty) return true
+		return host.confirm({
+			title: '放弃未保存的修改？',
+			message: '版块权限矩阵中还有未保存的修改，离开后将丢失。',
+			confirmLabel: '放弃',
+			tone: 'danger',
+		})
+	}
+
+	const handleClose = async () => {
+		if (!(await confirmDiscard())) return
+		onClose()
+	}
+
+	const handleTabChange = async (next: string | null) => {
+		if (next === null || next === activeTab) return
+		if (!(await confirmDiscard())) return
+		setActiveTab(next)
+	}
+
 	return (
 		<Modal
 			opened
-			onClose={onClose}
+			onClose={() => void handleClose()}
 			size="900px"
 			title={
 				<Group gap="xs">
@@ -573,7 +646,7 @@ export function CategoryPermissionsModal({
 			) : roles.data === undefined ? (
 				<Alert color="red" title="读取角色数据失败" />
 			) : (
-				<Tabs defaultValue="matrix" keepMounted={false}>
+				<Tabs value={activeTab} onChange={(next) => void handleTabChange(next)} keepMounted={false}>
 					<Tabs.List>
 						<Tabs.Tab value="matrix">角色权限</Tabs.Tab>
 						<Tabs.Tab value="members">
@@ -581,7 +654,12 @@ export function CategoryPermissionsModal({
 						</Tabs.Tab>
 					</Tabs.List>
 					<Tabs.Panel value="matrix" pt="md">
-						<MatrixTab host={host} category={category} view={roles.data} />
+						<MatrixTab
+							host={host}
+							category={category}
+							view={roles.data}
+							onDirtyChange={setMatrixDirty}
+						/>
 					</Tabs.Panel>
 					<Tabs.Panel value="members" pt="md">
 						<ScopedMembersTab host={host} category={category} view={roles.data} />

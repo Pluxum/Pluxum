@@ -6,6 +6,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
 import { Panel, SectionLabel } from '../../components/ui/display'
+import { ConfirmDialog } from '../../components/ui/overlay'
 import { avatarUrlOf, base64Of, callAction, formatSize, useUploadLimits } from './shared'
 
 const AVATAR_PIXELS = 256
@@ -53,6 +54,7 @@ export function AvatarEditor({ profile }: { profile: UserProfileDto }) {
 	const input = useRef<HTMLInputElement>(null)
 	const revalidator = useRevalidator()
 	const [busy, setBusy] = useState<'upload' | 'remove' | null>(null)
+	const [confirmRemove, setConfirmRemove] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 	const limits = useUploadLimits()
 	if (!profile.can.edit) return null
@@ -127,7 +129,7 @@ export function AvatarEditor({ profile }: { profile: UserProfileDto }) {
 							size="sm"
 							isPending={busy === 'remove'}
 							isDisabled={busy !== null}
-							onPress={remove}
+							onPress={() => setConfirmRemove(true)}
 						>
 							<Trans>移除</Trans>
 						</Button>
@@ -148,6 +150,15 @@ export function AvatarEditor({ profile }: { profile: UserProfileDto }) {
 					</p>
 				)}
 			</Panel>
+			<ConfirmDialog
+				isOpen={confirmRemove}
+				onOpenChange={setConfirmRemove}
+				title={t`移除当前头像？`}
+				body={t`移除后将恢复为系统默认头像。`}
+				confirmLabel={t`移除`}
+				isPending={busy === 'remove'}
+				onConfirm={remove}
+			/>
 		</section>
 	)
 }

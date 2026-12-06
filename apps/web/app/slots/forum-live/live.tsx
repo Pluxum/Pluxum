@@ -9,7 +9,9 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '../../components/ui/button'
 import { FormError, Tag } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { ConfirmDialog } from '../../components/ui/overlay'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { useComposerOptions } from '../../lib/composer-options'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { ExtActionResult } from '../../routes/ext-action'
@@ -335,6 +337,8 @@ export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 	const context = useThreadContext()
 	const fetcher = useFetcher<ExtActionResult>()
 	const { submit } = fetcher
+	const [confirmingEnd, setConfirmingEnd] = useState(false)
+	const [errorOpen, setErrorOpen] = useState(false)
 
 	const live = context ? liveOf(context.thread) : null
 	const isLive = live?.status === 'live'
@@ -344,9 +348,26 @@ export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 		!post.deleted &&
 		viewer !== null &&
 		(context.thread.author.id === viewer.id || context.can.moderate)
+	const busy = fetcher.state !== 'idle'
+	const error =
+		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
 
+	const [wasBusy, setWasBusy] = useState(false)
+	if (busy && !wasBusy) {
+		setWasBusy(true)
+	} else if (!busy && wasBusy) {
+		setWasBusy(false)
+		if (fetcher.data?.ok === true) {
+			setConfirmingEnd(false)
+			setErrorOpen(false)
+		} else if (fetcher.data?.ok === false && !confirmingEnd) {
+			setErrorOpen(true)
+		}
+	}
+
+	const threadId = context?.thread.id
 	useEffect(() => {
-		if (!available) {
+		if (!available || threadId === undefined) {
 			setMenuItems([])
 			return
 		}
@@ -354,35 +375,96 @@ export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 			{
 				id: 'live-toggle',
 				label: isLive ? t`结束现场并生成纪要` : t`开启现场模式`,
+				disabled: busy,
 				onAction: () => {
-					void submit(JSON.stringify({ threadId: context.thread.id }), {
+					if (isLive) {
+						setConfirmingEnd(true)
+						return
+					}
+					void submit(JSON.stringify({ threadId }), {
 						method: 'post',
-						action: `/ext/${EXT_ID}/${isLive ? 'end' : 'start'}`,
+						action: `/ext/${EXT_ID}/start`,
 						encType: 'application/json',
 					})
 				},
 			},
 		])
-	}, [available, isLive, context, submit, setMenuItems, t])
+	}, [available, isLive, busy, threadId, submit, setMenuItems, t])
 
-	return null
+	if (!available || context === null) return null
+
+	return (
+		<>
+			<ConfirmDialog
+				isOpen={confirmingEnd && isLive}
+				onOpenChange={setConfirmingEnd}
+				title={t`结束现场并生成纪要？`}
+				body={t`结束后将停止实时流并自动在主题下发表一份现场回顾纪要回复。`}
+				confirmLabel={t`确认结束`}
+				isPending={busy}
+				error={error}
+				onConfirm={() => {
+					void submit(JSON.stringify({ threadId: context.thread.id }), {
+						method: 'post',
+						action: `/ext/${EXT_ID}/end`,
+						encType: 'application/json',
+					})
+				}}
+			/>
+			{errorOpen && error !== undefined && (
+				<AlertDialog isOpen onOpenChange={setErrorOpen}>
+					<AlertDialog.Backdrop isKeyboardDismissDisabled={false}>
+						<AlertDialog.Container size="sm">
+							<AlertDialog.Dialog>
+								<KeyboardScope>
+									<AlertDialog.Header>
+										<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
+											<Trans>无法开启现场模式</Trans>
+										</AlertDialog.Heading>
+									</AlertDialog.Header>
+									<AlertDialog.Body>
+										<FormError message={error} />
+									</AlertDialog.Body>
+									<AlertDialog.Footer className="flex justify-end">
+										<Button tone="primary" onPress={() => setErrorOpen(false)}>
+											<Trans>知道了</Trans>
+										</Button>
+									</AlertDialog.Footer>
+								</KeyboardScope>
+							</AlertDialog.Dialog>
+						</AlertDialog.Container>
+					</AlertDialog.Backdrop>
+				</AlertDialog>
+			)}
+		</>
+	)
 }
 
 /** `composer.toolbar`: allows marking a new thread as a live thread at creation time. */
 export function LiveToolbarToggle({ opening, openingKind }: SlotProps['composer.toolbar']) {
+	const { t } = useLingui()
+	const options = useComposerOptions()
 	const [enabled, setEnabled] = useState(false)
 	if (!opening || openingKind === 'note') return null
+	const scheduleConflict = options.scheduleMode !== 'none'
+	const active = !scheduleConflict && enabled
 	return (
 		<>
-			<input type="hidden" name="live" value={enabled ? '1' : ''} />
+			<input type="hidden" name="live" value={active ? '1' : ''} />
 			<button
 				type="button"
-				aria-pressed={enabled}
-				onClick={() => setEnabled((v) => !v)}
-				className={`button button--ghost button--sm ${enabled ? 'composer-tool--active' : 'text-ink-weak'}`}
+				aria-pressed={active}
+				disabled={scheduleConflict}
+				title={scheduleConflict ? t`定时发布或时间胶囊模式下不能开启现场模式` : undefined}
+				onClick={() => {
+					const next = !enabled
+					setEnabled(next)
+					options.setHasLive(next)
+				}}
+				className={`button button--ghost button--sm disabled:opacity-50 ${active ? 'composer-tool--active' : 'text-ink-weak'}`}
 			>
 				<Radio aria-hidden />
-				{enabled ? <Trans>已设现场帖</Trans> : <Trans>现场帖</Trans>}
+				{active ? <Trans>已设现场帖</Trans> : <Trans>现场帖</Trans>}
 			</button>
 		</>
 	)

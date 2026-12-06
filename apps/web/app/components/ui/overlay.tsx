@@ -1,11 +1,12 @@
 import { AlertDialog, Dropdown } from '@heroui/react'
 import type { LucideIcon } from 'lucide-react'
 import { Ellipsis } from 'lucide-react'
-import { useRef } from 'react'
-import { Form } from 'react-router'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { useFetcher } from 'react-router'
 import { Trans } from '@lingui/react/macro'
 
-import { Button, type ButtonSize } from './button'
+import { Button, type ButtonSize, type ButtonTone } from './button'
+import { FormError } from './display'
 import { KeyboardScope } from './keyboard-scope'
 
 export type MenuItem = Readonly<{
@@ -13,6 +14,8 @@ export type MenuItem = Readonly<{
 	label: string
 	icon?: LucideIcon
 	danger?: boolean
+	/** Visual grouping inside ActionMenu: dividers are inserted between adjacent groups. */
+	group?: 'primary' | 'extend' | 'danger'
 	/** Shown greyed out, e.g. an action already taken ("已举报"). */
 	disabled?: boolean
 	onAction: () => void
@@ -20,7 +23,7 @@ export type MenuItem = Readonly<{
 
 /**
  * An overflow menu ("…") of actions on one thing. Renders nothing when there are no actions.
- * Items are text only; `icon` shows on `danger` items alone.
+ * Supports optional visual groups and subtle icons.
  */
 export function ActionMenu({
 	label,
@@ -32,6 +35,9 @@ export function ActionMenu({
 	size?: ButtonSize
 }) {
 	if (items.length === 0) return null
+	const groupOf = (item: MenuItem): NonNullable<MenuItem['group']> =>
+		item.group ?? (item.danger ? 'danger' : 'primary')
+
 	return (
 		<Dropdown>
 			<Dropdown.Trigger
@@ -41,61 +47,155 @@ export function ActionMenu({
 				<Ellipsis aria-hidden />
 			</Dropdown.Trigger>
 			<Dropdown.Popover placement="bottom end" className="min-w-36">
-				<Dropdown.Menu
-					onAction={(key) => items.find((item) => item.id === key)?.onAction()}
-					disabledKeys={items.filter((item) => item.disabled === true).map((item) => item.id)}
-					aria-label={label}
-				>
-					{items.map((item) => (
-						<Dropdown.Item
-							key={item.id}
-							id={item.id}
-							textValue={item.label}
-							variant={item.danger ? 'danger' : 'default'}
-							// The variant alone leaves the text in the menu's colour; a destructive item reads as one,
-							// blended toward the strong ink so it stays legible on the dark themes' panels.
-							className={
-								item.danger
-									? 'text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]'
-									: undefined
-							}
-						>
-							{/* Menus are text; only a destructive item keeps its icon as a warning. */}
-							{item.danger === true && item.icon !== undefined && (
-								<item.icon aria-hidden size={14} />
-							)}
-							{item.label}
-						</Dropdown.Item>
-					))}
-				</Dropdown.Menu>
+				<KeyboardScope>
+					<Dropdown.Menu
+						onAction={(key) => items.find((item) => item.id === key)?.onAction()}
+						disabledKeys={items.filter((item) => item.disabled === true).map((item) => item.id)}
+						aria-label={label}
+					>
+						{items.map((item, index) => {
+							const prev = index > 0 ? items[index - 1] : undefined
+							const showDivider = prev !== undefined && groupOf(prev) !== groupOf(item)
+							return (
+								<Fragment key={item.id}>
+									{showDivider && (
+										<li role="separator" aria-hidden className="border-line my-1 border-t" />
+									)}
+									<Dropdown.Item
+										id={item.id}
+										textValue={item.label}
+										variant={item.danger ? 'danger' : 'default'}
+										// The variant alone leaves the text in the menu's colour; a destructive item reads as one,
+										// blended toward the strong ink so it stays legible on the dark themes' panels.
+										className={
+											item.danger
+												? 'text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]'
+												: undefined
+										}
+									>
+										{item.icon !== undefined && (
+											<item.icon
+												aria-hidden
+												size={14}
+												className={item.danger ? undefined : 'text-ink-weak'}
+											/>
+										)}
+										{item.label}
+									</Dropdown.Item>
+								</Fragment>
+							)
+						})}
+					</Dropdown.Menu>
+				</KeyboardScope>
 			</Dropdown.Popover>
 		</Dropdown>
 	)
 }
 
 /**
- * Asks before a destructive action, then posts `fields` to the current route's action. Controlled:
- * the caller opens it (usually from an ActionMenu item).
+ * Asks before a potentially destructive or irreversible action. Supports either route-action
+ * `fields` (submitted with pending + error feedback until completion) or a custom `onConfirm`
+ * callback. Lazy-mounts the dialog body when closed unless kept controlled.
  */
-export function ConfirmDialog({
-	isOpen,
+type ConfirmDialogProps = {
+	isOpen: boolean
+	onOpenChange: (open: boolean) => void
+	title: string
+	body?: React.ReactNode
+	confirmLabel: string
+	confirmTone?: Extract<ButtonTone, 'danger' | 'primary' | 'secondary'>
+	fields?: Readonly<Record<string, string>>
+	action?: string
+	onConfirm?: () => void | Promise<void>
+	isPending?: boolean
+	error?: string
+}
+
+/**
+ * Confirmation modal before destructive or sensitive actions: supports both fetcher-backed form
+ * submissions (keeping the dialog open and rendering returned `error` until `{ error: undefined }`
+ * succeeds) and async/sync `onConfirm` callbacks. Lazy-mounted when closed.
+ */
+export function ConfirmDialog(props: ConfirmDialogProps) {
+	if (!props.isOpen) return null
+	return <ConfirmDialogInner {...props} />
+}
+
+function ConfirmDialogInner({
 	onOpenChange,
 	title,
 	body,
 	confirmLabel,
+	confirmTone = 'danger',
 	fields,
-}: {
-	isOpen: boolean
-	onOpenChange: (open: boolean) => void
-	title: string
-	body?: string
-	confirmLabel: string
-	fields: Readonly<Record<string, string>>
-}) {
-	const form = useRef<HTMLFormElement>(null)
+	action,
+	onConfirm,
+	isPending: externalPending,
+	error: externalError,
+}: ConfirmDialogProps) {
+	const fetcher = useFetcher<{ ok?: boolean; error?: string }>()
+	const [callbackPending, setCallbackPending] = useState(false)
+	const [callbackError, setCallbackError] = useState<string | undefined>(undefined)
+	const wasSubmittingRef = useRef(false)
+
+	const fetcherBusy = fields !== undefined && fetcher.state !== 'idle'
+	const busy = externalPending === true || fetcherBusy || callbackPending
+	const fetcherError =
+		fields !== undefined && fetcher.state === 'idle' && fetcher.data?.error !== undefined
+			? fetcher.data.error
+			: undefined
+	const shownError = externalError ?? fetcherError ?? callbackError
+
+	useEffect(() => {
+		if (fields === undefined) return
+		if (fetcher.state !== 'idle') {
+			wasSubmittingRef.current = true
+			return
+		}
+		if (wasSubmittingRef.current) {
+			wasSubmittingRef.current = false
+			if (fetcher.data?.error === undefined && fetcher.data?.ok !== false) {
+				onOpenChange(false)
+			}
+		}
+	}, [fields, fetcher.state, fetcher.data, onOpenChange])
+
+	const submit = async () => {
+		if (busy) return
+		if (onConfirm !== undefined) {
+			setCallbackError(undefined)
+			const ret = onConfirm()
+			if (ret instanceof Promise) {
+				setCallbackPending(true)
+				try {
+					await ret
+					onOpenChange(false)
+				} catch (caught) {
+					setCallbackError(
+						caught instanceof Error && caught.message !== '' ? caught.message : undefined,
+					)
+				} finally {
+					setCallbackPending(false)
+				}
+			} else if (externalPending === undefined) {
+				onOpenChange(false)
+			}
+			return
+		}
+		if (fields !== undefined) {
+			wasSubmittingRef.current = true
+			void fetcher.submit(fields, { method: 'post', ...(action !== undefined ? { action } : {}) })
+		}
+	}
+
 	return (
-		<AlertDialog isOpen={isOpen} onOpenChange={onOpenChange}>
-			<AlertDialog.Backdrop isKeyboardDismissDisabled={false}>
+		<AlertDialog
+			isOpen
+			onOpenChange={(next) => {
+				if (!busy) onOpenChange(next)
+			}}
+		>
+			<AlertDialog.Backdrop isDismissable={!busy} isKeyboardDismissDisabled={busy}>
 				<AlertDialog.Container size="sm">
 					<AlertDialog.Dialog>
 						<KeyboardScope>
@@ -104,28 +204,19 @@ export function ConfirmDialog({
 									{title}
 								</AlertDialog.Heading>
 							</AlertDialog.Header>
-							{body !== undefined && (
-								<AlertDialog.Body className="text-ink">{body}</AlertDialog.Body>
+							{(body !== undefined || shownError !== undefined) && (
+								<AlertDialog.Body className="flex flex-col gap-3 text-ink">
+									<FormError message={shownError} />
+									{body !== undefined && <div>{body}</div>}
+								</AlertDialog.Body>
 							)}
-							<AlertDialog.Footer>
-								<Form ref={form} method="post" className="flex justify-end gap-2">
-									{Object.entries(fields).map(([name, value]) => (
-										<input key={name} type="hidden" name={name} value={value} />
-									))}
-									<Button tone="ghost" onPress={() => onOpenChange(false)}>
-										<Trans>取消</Trans>
-									</Button>
-									{/* The submit event fires synchronously, so the dialog may close right after. */}
-									<Button
-										tone="danger"
-										onPress={() => {
-											form.current?.requestSubmit()
-											onOpenChange(false)
-										}}
-									>
-										{confirmLabel}
-									</Button>
-								</Form>
+							<AlertDialog.Footer className="flex justify-end gap-2">
+								<Button tone="ghost" isDisabled={busy} onPress={() => onOpenChange(false)}>
+									<Trans>取消</Trans>
+								</Button>
+								<Button tone={confirmTone} isPending={busy} onPress={() => void submit()}>
+									{confirmLabel}
+								</Button>
 							</AlertDialog.Footer>
 						</KeyboardScope>
 					</AlertDialog.Dialog>

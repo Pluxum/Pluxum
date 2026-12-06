@@ -1,11 +1,15 @@
+import { Popover } from '@heroui/react'
 import { buttonVariants } from '@heroui/react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useState } from 'react'
 import { useLocation } from 'react-router'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 
 import { pageCount } from '../../lib/format'
 import { isDetailPath, LIST_PAGE_PARAM } from '../../lib/stage'
-import { StageLink } from '../stage/stage'
+import { StageLink, useStageNavigate } from '../stage/stage'
+import { Button } from './button'
+import { KeyboardScope } from './keyboard-scope'
 
 /** Builds a pagination href preserving `pathname` and orthogonal query parameters. */
 export function buildPageHref(
@@ -65,7 +69,10 @@ export function Pager({
 	const pageHref = (targetPage: number) =>
 		buildPageHref(location.pathname, location.search, targetPage, paramName)
 	return (
-		<nav aria-label={t`分页`} className="mt-4 flex items-center justify-center gap-1">
+		<nav
+			aria-label={t`分页`}
+			className="@container/pager mt-4 flex items-center justify-center gap-1"
+		>
 			{page > 1 ? (
 				<StageLink to={pageHref(page - 1)} className={STEP} aria-label={t`上一页`} rel="prev">
 					<ChevronLeft aria-hidden />
@@ -75,14 +82,18 @@ export function Pager({
 					<ChevronLeft />
 				</span>
 			)}
-			{/* Narrow screens show only "x / y"; the numbered links need room. */}
-			<span className="text-ink-weak px-2 tabular-nums sm:hidden">
-				{page} / {pages}
-			</span>
+			{/* Narrow containers show only "x / y"; when there are > 2 pages, tapping opens a quick jump popover. */}
+			{pages > 2 ? (
+				<MobilePageJump page={page} pages={pages} onJump={(target) => pageHref(target)} />
+			) : (
+				<span className="text-ink-weak px-2 tabular-nums @sm/pager:hidden">
+					{page} / {pages}
+				</span>
+			)}
 			{pageWindow(page, pages).map((item, index) =>
 				item === 'gap' ? (
 					// oxlint-disable-next-line react/no-array-index-key -- gaps have no identity of their own.
-					<span key={`gap-${index}`} className="text-ink-weak hidden px-1 sm:inline">
+					<span key={`gap-${index}`} className="text-ink-weak hidden px-1 @sm/pager:inline">
 						…
 					</span>
 				) : (
@@ -90,7 +101,7 @@ export function Pager({
 						key={item}
 						to={pageHref(item)}
 						aria-current={item === page ? 'page' : undefined}
-						className={`${STEP} hidden min-w-7 tabular-nums sm:inline-flex ${item === page ? 'bg-selected! text-accent!' : ''}`}
+						className={`${STEP} hidden min-w-7 tabular-nums @sm/pager:inline-flex ${item === page ? 'bg-selected! text-accent!' : ''}`}
 					>
 						{item}
 					</StageLink>
@@ -106,5 +117,74 @@ export function Pager({
 				</span>
 			)}
 		</nav>
+	)
+}
+
+function MobilePageJump({
+	page,
+	pages,
+	onJump,
+}: {
+	page: number
+	pages: number
+	onJump: (targetPage: number) => string
+}) {
+	const { t } = useLingui()
+	const navigate = useStageNavigate()
+	const [open, setOpen] = useState(false)
+	const [draft, setDraft] = useState(String(page))
+
+	const handleOpenChange = (next: boolean) => {
+		setOpen(next)
+		if (next) setDraft(String(page))
+	}
+
+	const submit = (event: React.FormEvent) => {
+		event.preventDefault()
+		const parsed = Number.parseInt(draft.trim(), 10)
+		const target = Number.isFinite(parsed) ? Math.min(pages, Math.max(1, parsed)) : page
+		setOpen(false)
+		if (target !== page) {
+			void navigate(onJump(target))
+		}
+	}
+
+	return (
+		<Popover isOpen={open} onOpenChange={handleOpenChange}>
+			<Button
+				tone="ghost"
+				size="sm"
+				aria-label={t`跳转到指定页（第 ${page} / ${pages} 页）`}
+				className="text-ink-weak hover:text-ink-strong px-2 tabular-nums @sm/pager:hidden"
+			>
+				{page} / {pages}
+			</Button>
+			<Popover.Content placement="top" className="p-0">
+				<Popover.Dialog aria-label={t`跳转到指定页`} className="p-2.5 outline-none">
+					<KeyboardScope>
+						<form onSubmit={submit} className="flex items-center gap-2">
+							<label className="sr-only" htmlFor="pager-jump-input">
+								<Trans>页码</Trans>
+							</label>
+							<input
+								id="pager-jump-input"
+								type="number"
+								min={1}
+								max={pages}
+								inputMode="numeric"
+								autoFocus
+								value={draft}
+								onChange={(event) => setDraft(event.target.value)}
+								className="field-input h-8 w-20 text-center tabular-nums"
+							/>
+							<span className="text-ink-weak shrink-0 text-meta tabular-nums">/ {pages}</span>
+							<Button type="submit" tone="primary" size="sm">
+								<Trans>跳转</Trans>
+							</Button>
+						</form>
+					</KeyboardScope>
+				</Popover.Dialog>
+			</Popover.Content>
+		</Popover>
 	)
 }

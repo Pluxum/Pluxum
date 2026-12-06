@@ -26,7 +26,7 @@ export const BountyWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/bounty',
 			title: '悬赏积分',
 			icon: 'receipt',
-			navigation: { label: '悬赏积分', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '悬赏积分', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 143,
 		},
 	}),

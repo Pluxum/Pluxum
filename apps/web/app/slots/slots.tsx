@@ -37,7 +37,11 @@ import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum
 import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
 import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
 import { PresenceHeader, PresenceReporter } from './forum-presence/presence'
-import { AnnotationFooter, AnnotationLayer } from './forum-annotations/annotations'
+import {
+	AnnotationFooter,
+	AnnotationLayer,
+	AnnotationToggle,
+} from './forum-annotations/annotations'
 import { ForkAction, ForkedFromBanner, ForkedToFooter } from './forum-forks/forks'
 import { WikiAction, WikiBadge, WikiFooter } from './forum-wiki/wiki'
 import { TrustBadge, TrustHeartbeat, TrustTab } from './forum-trust/trust'
@@ -192,7 +196,11 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 	},
 	'forum-accounts': { 'user.profile.tabs': AccountSettings },
 	'forum-presence': { 'thread.header': PresenceHeader, 'thread.view': PresenceReporter },
-	'forum-annotations': { 'post.footer': AnnotationFooter, 'thread.view': AnnotationLayer },
+	'forum-annotations': {
+		'thread.header': AnnotationToggle,
+		'post.footer': AnnotationFooter,
+		'thread.view': AnnotationLayer,
+	},
 	'forum-forks': {
 		'post.actions': ForkAction,
 		'post.before': ForkedFromBanner,
@@ -312,6 +320,19 @@ const SLOT_ORDER: Partial<Record<MountedSlot, readonly string[]>> = {
 		'forum-annotations',
 		'forum-anonymous',
 	],
+	'post.actions': [
+		'forum-quotes',
+		'forum-collections',
+		'forum-solved',
+		'forum-bounty',
+		'forum-forks',
+		'forum-wiki',
+		'forum-live',
+		'forum-agents',
+		'forum-moderation',
+	],
+	'thread.sidebar': ['forum-outline', 'forum-agents', 'forum-quotes', 'forum-graph'],
+	'thread.header': ['forum-live', 'forum-presence', 'forum-annotations'],
 	'category.header': ['forum-weather', 'forum-follows'],
 	'home.sidebar': ['forum-weather', 'forum-tags'],
 }
@@ -323,6 +344,7 @@ const SLOT_LAST: Partial<Record<MountedSlot, readonly string[]>> = {
 const USER_HEADER_BADGE_EXTS = new Set(['forum-trust', 'forum-bounty', 'forum-agents'])
 
 export type ProfileSection = 'status' | 'about' | 'settings'
+export type SettingsSection = 'profile' | 'notifications' | 'security' | 'schedule' | 'developer'
 
 const PROFILE_SECTIONS: Readonly<Record<ProfileSection, readonly string[]>> = {
 	status: ['forum-moderation'],
@@ -334,10 +356,27 @@ const PROFILE_SECTIONS: Readonly<Record<ProfileSection, readonly string[]>> = {
 		'forum-digest',
 		'forum-push',
 		'forum-messages',
-		'forum-schedule',
 		'forum-accounts',
+		'forum-schedule',
 		'forum-agents',
+		'forum-activitypub',
 	],
+}
+
+export const SETTINGS_SECTION_ORDER: readonly SettingsSection[] = [
+	'profile',
+	'notifications',
+	'security',
+	'schedule',
+	'developer',
+]
+
+const SETTINGS_SECTIONS: Readonly<Record<SettingsSection, readonly string[]>> = {
+	profile: ['forum-attachments'],
+	notifications: ['forum-follows', 'forum-mail', 'forum-digest', 'forum-push', 'forum-messages'],
+	security: ['forum-accounts'],
+	schedule: ['forum-schedule'],
+	developer: ['forum-agents', 'forum-activitypub'],
 }
 
 function slotRank(id: string, head?: readonly string[], tail?: readonly string[]): number {
@@ -480,9 +519,19 @@ export function UserHeaderSlots({
 					))}
 				</div>
 			)}
-			{others.map(([extId, Component]) => (
-				<Component key={extId} user={user} compact={compact} />
-			))}
+			{others.length > 0 && (
+				<div
+					className={
+						compact
+							? 'mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2 empty:hidden'
+							: 'mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 empty:hidden'
+					}
+				>
+					{others.map(([extId, Component]) => (
+						<Component key={extId} user={user} compact={compact} />
+					))}
+				</div>
+			)}
 		</>
 	)
 }
@@ -521,15 +570,35 @@ export function useHasProfileSection(section: ProfileSection): boolean {
 	return useFilled('user.profile.tabs').some(([extId]) => ids.includes(extId))
 }
 
+/** Settings sub-sections available to the current viewer (`profile` accepts staff edits too; others are self-only). */
+export function useAvailableSettingsSections(isSelf: boolean, canEdit: boolean): SettingsSection[] {
+	const filledIds = new Set(useFilled('user.profile.tabs').map(([extId]) => extId))
+	return SETTINGS_SECTION_ORDER.filter((sec) => {
+		if (sec === 'profile') {
+			if (!isSelf && !canEdit) return false
+		} else if (!isSelf) {
+			return false
+		}
+		return SETTINGS_SECTIONS[sec].some((extId) => filledIds.has(extId))
+	})
+}
+
 /** Sections running extensions add to a user's profile page, optionally scoped to one section group. */
 export function ProfileSlots({
 	profile,
 	section,
+	settingsSection,
 }: {
 	profile: UserProfileDto
 	section?: ProfileSection
+	settingsSection?: SettingsSection
 }) {
-	const ids = section === undefined ? undefined : PROFILE_SECTIONS[section]
+	const ids =
+		section === undefined
+			? undefined
+			: section === 'settings' && settingsSection !== undefined
+				? SETTINGS_SECTIONS[settingsSection]
+				: PROFILE_SECTIONS[section]
 	const entries = useFilled('user.profile.tabs').filter(
 		([extId]) => ids === undefined || ids.includes(extId),
 	)

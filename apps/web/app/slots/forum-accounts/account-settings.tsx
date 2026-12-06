@@ -105,6 +105,7 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 	// Signed in through the identity provider: its account settings live there.
 	if (!isSelf || me === null || me.account === null) return null
 	const account = me.account
+	const passwordMin = me.passwordMin
 
 	const open = (next: Editing) => {
 		setEditing(next)
@@ -143,9 +144,15 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 
 	async function changePassword(event: FormEvent<HTMLFormElement>) {
 		const form = new FormData(event.currentTarget)
+		const password = text(form, 'password')
+		if (password !== text(form, 'confirmPassword')) {
+			event.preventDefault()
+			setError(t`两次输入的新密码不一致`)
+			return
+		}
 		const body = await submit(event, '/password', {
 			current: text(form, 'current'),
-			password: text(form, 'password'),
+			password,
 		})
 		if (body === null) return
 		setMe({
@@ -196,6 +203,7 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 							name="email"
 							type="email"
 							label={t`新邮箱`}
+							hint={t`更换邮箱后，需前往新邮箱点击验证链接确认后才能恢复全部权限。`}
 							autoComplete="email"
 							required
 							maxLength={254}
@@ -231,6 +239,9 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 				{editing === 'password' ? (
 					<form className="flex flex-col gap-3 px-4 py-3" onSubmit={(e) => void changePassword(e)}>
 						<FormError message={error} />
+						<p className="text-ink-weak text-meta">
+							<Trans>修改密码后，其他已登录设备将自动退出登录。</Trans>
+						</p>
 						<TextInputField
 							name="current"
 							type="password"
@@ -244,9 +255,19 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 							name="password"
 							type="password"
 							label={t`新密码`}
+							hint={t`至少 ${passwordMin} 个字符`}
 							autoComplete="new-password"
 							required
-							minLength={me.passwordMin}
+							minLength={passwordMin}
+							maxLength={256}
+						/>
+						<TextInputField
+							name="confirmPassword"
+							type="password"
+							label={t`确认新密码`}
+							autoComplete="new-password"
+							required
+							minLength={passwordMin}
 							maxLength={256}
 						/>
 						{actions(<Trans>修改密码</Trans>)}
@@ -294,7 +315,7 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 function Row({ label, children }: { label: string; children: ReactNode }) {
 	return (
 		<div className="flex min-h-12 items-center gap-3 px-4 py-2">
-			<span className="text-ink-weak w-12 shrink-0 text-meta">{label}</span>
+			<span className="text-ink-weak min-w-20 shrink-0 text-meta sm:w-24">{label}</span>
 			{children}
 		</div>
 	)

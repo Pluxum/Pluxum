@@ -134,7 +134,11 @@ export default function Messages({ loaderData }: Route.ComponentProps) {
 				/>
 			</div>
 			{list.items.length === 0 && open === undefined ? (
-				<EmptyState icon={MessagesSquare} title={t`暂无私信`} />
+				<EmptyState
+					icon={MessagesSquare}
+					title={t`暂无私信`}
+					hint={t`点击上方「发起聊天」开始对话`}
+				/>
 			) : (
 				// One panel: the list and the open conversation side by side (one at a time on phones).
 				// Keep a space before each `${}` here: Tailwind does not read a class glued to one.
@@ -168,7 +172,13 @@ export default function Messages({ loaderData }: Route.ComponentProps) {
 					</section>
 				</Panel>
 			)}
-			{starting && <StartDialog viewerId={viewerId} onClose={() => setStarting(false)} />}
+			{starting && (
+				<StartDialog
+					viewerId={viewerId}
+					onCreated={outlet.refresh}
+					onClose={() => setStarting(false)}
+				/>
+			)}
 		</>
 	)
 }
@@ -228,7 +238,15 @@ function ConversationRow({
 const GROUP_MAX = 20
 
 /** Picks people: one starts a direct conversation, more start a group with an optional name. */
-function StartDialog({ viewerId, onClose }: { viewerId: string; onClose: () => void }) {
+function StartDialog({
+	viewerId,
+	onCreated,
+	onClose,
+}: {
+	viewerId: string
+	onCreated: () => void
+	onClose: () => void
+}) {
 	const { t, i18n } = useLingui()
 	const navigate = useStageNavigate()
 	const [picked, setPicked] = useState<MessageUser[]>([])
@@ -249,6 +267,7 @@ function StartDialog({ viewerId, onClose }: { viewerId: string; onClose: () => v
 						picked.map((user) => user.id),
 					)
 				: await messagesApi.start(first.id)
+			onCreated()
 			onClose()
 			void navigate(`/messages/${id}`)
 		} catch (failure) {

@@ -17,7 +17,11 @@ import {
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigation, useRouteLoaderData } from 'react-router'
 
-import { RAIL_AUTO_MINI_QUERY, useMediaQuery } from '../../../lib/media'
+import {
+	RAIL_AUTO_MINI_QUERY,
+	RAIL_AUTO_SIDEBAR_MINI_QUERY,
+	useMediaQuery,
+} from '../../../lib/media'
 import { MESSAGES_EXT_ID, useUnreadMessages } from '../../../lib/messages'
 import { type RailMode, type RailPreference, railWidthClass } from '../../../lib/rail'
 import { siteOf } from '../../../lib/site'
@@ -64,7 +68,11 @@ export function ForumRail({
 	const navigation = useNavigation()
 	const hotkeys = useAppHotkeys()
 	const isAutoMini = useMediaQuery(RAIL_AUTO_MINI_QUERY)
-	const visuallyCollapsed = mode === 'mini' || (mode === 'auto' && isAutoMini)
+	const isAutoSidebarMini = useMediaQuery(RAIL_AUTO_SIDEBAR_MINI_QUERY)
+	const visuallyCollapsed =
+		mode === 'mini' ||
+		(mode === 'auto' && isAutoMini) ||
+		(mode === 'auto-sidebar' && isAutoSidebarMini)
 
 	// Animate folding only after the initial paint, so pages arriving folded do not transition on load.
 	const [settled, setSettled] = useState(false)
@@ -154,18 +162,20 @@ export function ForumRail({
 						<PanelLeftOpen aria-hidden />
 					</IconButton>
 				) : (
-					<IconButton
-						key="collapse"
-						label={t`收起侧栏（\\）`}
-						className={`text-ink-weak ml-auto shrink-0 ${RAIL_LABEL}`}
-						onPress={() => toggleRail(preference)}
-					>
-						<PanelLeftClose aria-hidden />
-					</IconButton>
+					<div inert={visuallyCollapsed} className={`ml-auto shrink-0 ${RAIL_LABEL}`}>
+						<IconButton
+							key="collapse"
+							label={t`收起侧栏（\\）`}
+							className="text-ink-weak"
+							onPress={() => toggleRail(preference)}
+						>
+							<PanelLeftClose aria-hidden />
+						</IconButton>
+					</div>
 				)}
 			</div>
 
-			<div className="shrink-0 space-y-2 px-3 pt-1 pb-4">
+			<div className="shrink-0 space-y-1.5 px-3 pt-0.5 pb-3">
 				<PaletteTrigger
 					variant="rail"
 					collapsed={visuallyCollapsed}
@@ -195,7 +205,7 @@ export function ForumRail({
 				)}
 			</div>
 
-			<ul className="space-y-1 px-3 pb-4">
+			<ul className="space-y-0.5 px-3 pb-3">
 				<RailNavItem
 					to="/"
 					icon={LayoutGrid}
@@ -270,7 +280,8 @@ export function ForumRail({
 
 			{/* Folding closes this head to nothing, so the categories glide up instead of jumping. */}
 			<div
-				className={`flex h-11 shrink-0 items-center justify-between gap-2 overflow-hidden px-3 pt-4 pb-2 whitespace-nowrap rail-mini:h-0 rail-mini:py-0 rail-mini:opacity-0 ${
+				inert={visuallyCollapsed}
+				className={`flex h-9 shrink-0 items-center justify-between gap-2 overflow-hidden px-3 pt-3 pb-1 whitespace-nowrap rail-mini:h-0 rail-mini:py-0 rail-mini:opacity-0 ${
 					settled ? 'transition-[height,opacity,padding] duration-300 ease-[var(--stage-ease)]' : ''
 				}`}
 			>
@@ -343,6 +354,7 @@ export function ForumRail({
 				/>
 			</div>
 			<div
+				inert={visuallyCollapsed}
 				className={`grid shrink-0 grid-rows-[1fr] opacity-100 rail-mini:pointer-events-none rail-mini:grid-rows-[0fr] rail-mini:opacity-0 ${
 					settled
 						? 'transition-[grid-template-rows,opacity] duration-300 ease-[var(--stage-ease)]'

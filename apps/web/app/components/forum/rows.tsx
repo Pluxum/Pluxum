@@ -121,6 +121,7 @@ export function ThreadRow({
 	category,
 	showAuthor = true,
 	time = 'last',
+	trailingAction,
 }: {
 	thread: ThreadDto
 	href: string
@@ -128,6 +129,7 @@ export function ThreadRow({
 	category?: Pick<CategoryDto, 'slug' | 'name'>
 	showAuthor?: boolean
 	time?: 'last' | 'created'
+	trailingAction?: React.ReactNode
 }) {
 	const { t } = useLingui()
 	const shownTime = time === 'created' ? thread.createdAt : thread.lastPostAt
@@ -175,7 +177,9 @@ export function ThreadRow({
 				    Two lines at most at every width: a title without spaces would otherwise fill the row. */}
 				<p className="line-clamp-2 [overflow-wrap:anywhere]">
 					<UnreadDot thread={thread} hidden={isActive} />
-					<ThreadFlags thread={thread} tagClassName="mr-2 align-[1px]" />
+					<span className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle *:mr-0 [&>*:nth-child(n+4)]:hidden @lg/threads:[&>*:nth-child(n+4)]:inline-flex">
+						<ThreadFlags thread={thread} tagClassName="mr-1.5 align-[1px]" />
+					</span>
 					{/* The link's box covers the row, so the whole row is clickable. */}
 					<StageLink
 						to={href}
@@ -234,6 +238,9 @@ export function ThreadRow({
 					<Timestamp iso={shownTime} />
 				</span>
 			</div>
+			{trailingAction !== undefined && (
+				<div className="relative z-10 shrink-0 self-start">{trailingAction}</div>
+			)}
 		</li>
 	)
 }

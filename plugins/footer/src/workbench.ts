@@ -26,7 +26,7 @@ export const FooterWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/footer',
 			title: '页脚',
 			icon: 'building',
-			navigation: { label: '页脚', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '页脚', group: { id: 'forum-notify', label: '通知与触达' } },
 			order: 20,
 		},
 	}),

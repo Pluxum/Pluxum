@@ -24,7 +24,7 @@ export const AnnotationsWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/annotations',
 			title: '划词批注',
 			icon: 'typography',
-			navigation: { label: '划词批注', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '划词批注', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 133,
 		},
 	}),

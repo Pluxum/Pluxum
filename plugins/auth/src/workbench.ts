@@ -65,7 +65,7 @@ export const AuthWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/auth',
 			title: '外部登录',
 			icon: 'shield-lock',
-			navigation: { label: '外部登录', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '外部登录', group: { id: 'forum-core', label: '核心与治理' } },
 			order: 50,
 		},
 	}),

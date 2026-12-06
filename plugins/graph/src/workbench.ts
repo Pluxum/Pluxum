@@ -24,7 +24,7 @@ export const GraphWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/graph',
 			title: '关系图谱',
 			icon: 'plug-connected',
-			navigation: { label: '关系图谱', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '关系图谱', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 142,
 		},
 	}),

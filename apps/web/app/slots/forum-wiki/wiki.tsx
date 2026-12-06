@@ -8,6 +8,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '../../components/ui/button'
 import { FormError, Tag } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { ConfirmDialog } from '../../components/ui/overlay'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { ExtActionResult } from '../../routes/ext-action'
@@ -65,15 +66,24 @@ export function WikiAction({ post, setMenuItems }: SlotProps['post.actions']) {
 	const errorData = fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data : null
 	const error = errorData?.error
 	const [dismissedError, setDismissedError] = useState<ExtActionResult | null>(null)
+	const [confirmDisable, setConfirmDisable] = useState(false)
 	const errorOpen = error !== undefined && dismissedError !== errorData
 
-	const toggle = useCallback(() => {
+	const submitToggle = useCallback(() => {
 		void submit(JSON.stringify({ postId: post.id, enabled: !active }), {
 			method: 'post',
 			action: `/ext/${EXT_ID}/toggle`,
 			encType: 'application/json',
 		})
 	}, [submit, post.id, active])
+
+	const toggle = useCallback(() => {
+		if (active) {
+			setConfirmDisable(true)
+			return
+		}
+		submitToggle()
+	}, [active, submitToggle])
 
 	useEffect(() => {
 		if (!available) {
@@ -91,33 +101,46 @@ export function WikiAction({ post, setMenuItems }: SlotProps['post.actions']) {
 	}, [available, active, busy, toggle, setMenuItems, t])
 
 	return (
-		<AlertDialog
-			isOpen={errorOpen}
-			onOpenChange={(next) => {
-				if (!next) setDismissedError(errorData)
-			}}
-		>
-			<AlertDialog.Backdrop isKeyboardDismissDisabled={false}>
-				<AlertDialog.Container size="sm">
-					<AlertDialog.Dialog>
-						<KeyboardScope>
-							<AlertDialog.Header>
-								<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
-									<Trans>无法切换 Wiki 协作</Trans>
-								</AlertDialog.Heading>
-							</AlertDialog.Header>
-							<AlertDialog.Body>
-								<FormError message={error} />
-							</AlertDialog.Body>
-							<AlertDialog.Footer className="flex justify-end">
-								<Button tone="primary" onPress={() => setDismissedError(errorData)}>
-									<Trans>知道了</Trans>
-								</Button>
-							</AlertDialog.Footer>
-						</KeyboardScope>
-					</AlertDialog.Dialog>
-				</AlertDialog.Container>
-			</AlertDialog.Backdrop>
-		</AlertDialog>
+		<>
+			<ConfirmDialog
+				isOpen={confirmDisable}
+				onOpenChange={setConfirmDisable}
+				title={t`取消 Wiki 协作？`}
+				body={t`取消后其他成员将无法继续直接编辑此主楼内容。`}
+				confirmLabel={t`取消协作`}
+				confirmTone="secondary"
+				onConfirm={submitToggle}
+			/>
+			{errorOpen && (
+				<AlertDialog
+					isOpen
+					onOpenChange={(next) => {
+						if (!next) setDismissedError(errorData)
+					}}
+				>
+					<AlertDialog.Backdrop isKeyboardDismissDisabled={false}>
+						<AlertDialog.Container size="sm">
+							<AlertDialog.Dialog>
+								<KeyboardScope>
+									<AlertDialog.Header>
+										<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
+											<Trans>无法切换 Wiki 协作</Trans>
+										</AlertDialog.Heading>
+									</AlertDialog.Header>
+									<AlertDialog.Body>
+										<FormError message={error} />
+									</AlertDialog.Body>
+									<AlertDialog.Footer className="flex justify-end">
+										<Button tone="primary" onPress={() => setDismissedError(errorData)}>
+											<Trans>知道了</Trans>
+										</Button>
+									</AlertDialog.Footer>
+								</KeyboardScope>
+							</AlertDialog.Dialog>
+						</AlertDialog.Container>
+					</AlertDialog.Backdrop>
+				</AlertDialog>
+			)}
+		</>
 	)
 }

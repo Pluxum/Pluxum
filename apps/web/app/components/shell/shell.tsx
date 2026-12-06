@@ -11,6 +11,7 @@ import { ShellSlots } from '../../slots/slots'
 import { UnverifiedNotice } from '../../slots/forum-accounts/unverified-notice'
 import { siteOf } from '../../lib/site'
 import { BrandMark } from './logo-mark'
+import { MobileNavButton } from './mobile-nav-drawer'
 import { NavigationProgress } from './navigation-progress'
 import { SiteFooter } from './site-footer'
 import { UserMenu } from './user-menu'
@@ -59,6 +60,7 @@ export function Shell({ meta, children }: { meta: MetaDto | null; children: Reac
 			>
 				{/* The bar's controls are a step larger than the page's, and it keeps more air at the edges. */}
 				<div className="h-bar flex w-full items-center pr-5 pl-5 [--h-control:40px] [--icon:20px] lg:pr-8 lg:pl-[22px]">
+					<MobileNavButton meta={meta} />
 					<Link
 						to="/"
 						viewTransition

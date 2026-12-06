@@ -43,12 +43,12 @@ export function RailHotTags({
 			}`}
 		>
 			<div className="min-h-0 overflow-hidden">
-				<div className="border-line-soft my-3 border-t" />
+				<div className="border-line-soft my-2.5 border-t" />
 				<div className="px-0.5 pb-1">
-					<span className="text-ink-weak/75 mb-2 block pl-2 text-meta font-bold tracking-[0.08em] uppercase">
+					<span className="text-ink-weak/75 mb-1.5 block pl-2 text-meta font-bold tracking-[0.08em] uppercase">
 						{t`热门话题`}
 					</span>
-					<div className="flex flex-wrap gap-1.5 pr-1 pl-2">
+					<div className="flex flex-wrap gap-1 pr-1 pl-2">
 						{topTags.map((tag) => {
 							const isActive = activeTagName === tag.name
 							return (

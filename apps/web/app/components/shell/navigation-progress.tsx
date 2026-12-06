@@ -6,7 +6,7 @@ import { useNavigation } from 'react-router'
  * fast transitions stay invisible, then trickles forward and finishes smoothly on completion.
  */
 export function NavigationProgress() {
-	const loading = useNavigation().state === 'loading'
+	const loading = useNavigation().state !== 'idle'
 	const [phase, setPhase] = useState<'idle' | 'loading' | 'finishing'>('idle')
 
 	if (!loading && phase === 'loading') setPhase('finishing')

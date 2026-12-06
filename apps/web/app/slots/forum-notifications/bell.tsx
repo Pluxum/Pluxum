@@ -36,9 +36,17 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 	const list = useFetcher<typeof notificationsLoader>({ key: 'notification-popover' })
 	// Mark-read posts go to the `/notifications` action, which also revalidates the root badge.
 	// This fetcher lives in the bell, which stays mounted, so a post outlives the popover closing.
-	const mark = useFetcher({ key: 'notification-mark' })
+	const mark = useFetcher<{ error?: string }>({ key: 'notification-mark' })
 	const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set())
 	const [allRead, setAllRead] = useState(false)
+	const [trackedMarkData, setTrackedMarkData] = useState(mark.data)
+	if (mark.state === 'idle' && mark.data !== trackedMarkData) {
+		setTrackedMarkData(mark.data)
+		if (mark.data?.error !== undefined) {
+			setReadIds(new Set())
+			setAllRead(false)
+		}
+	}
 
 	function handleOpenChange(next: boolean) {
 		setOpen(next)
@@ -122,9 +130,14 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 					<Trans>加载中…</Trans>
 				</p>
 			) : unavailable ? (
-				<p className="text-ink-weak px-3 py-8 text-center text-ui">
-					<Trans>加载失败</Trans>
-				</p>
+				<div className="flex flex-col items-center gap-2 px-3 py-8 text-center">
+					<p className="text-danger text-ui">
+						<Trans>加载失败</Trans>
+					</p>
+					<Button size="sm" tone="secondary" onPress={() => void list.load('/notifications')}>
+						<Trans>重试</Trans>
+					</Button>
+				</div>
 			) : page !== null && page.items.length === 0 ? (
 				<p className="text-ink-weak px-3 py-8 text-center text-ui">
 					<Trans>暂无通知</Trans>

@@ -15,6 +15,11 @@ const KEEPALIVE_MAX = 60_000
 /** False once the plugin answered that it is not running, or that the visitor is signed out. */
 let available = true
 
+/** Whether the drafts extension is reachable for the current signed-in session. */
+export function isDraftsAvailable(): boolean {
+	return available
+}
+
 function unavailable(status: number): boolean {
 	if (status === 404 || status === 401) available = false
 	return !available
@@ -85,10 +90,12 @@ export function useDraft({
 	const pending = useRef<string | null>(null)
 	const submitted = useRef(false)
 	const latestKey = useRef(key)
+	const latestValue = useRef(value)
 	const latestPristine = useRef(pristine)
 	const latestRestore = useRef(restore)
 	useEffect(() => {
 		latestKey.current = key
+		latestValue.current = value
 		latestPristine.current = pristine
 		latestRestore.current = restore
 	})
@@ -114,7 +121,15 @@ export function useDraft({
 			const body = await fetchDraft(key, controller.signal)
 			if (controller.signal.aborted) return
 			saved.current = body
-			if (body.trim() !== '' && latestPristine.current()) latestRestore.current(body)
+			if (!latestPristine.current()) {
+				// The visitor started typing before `fetchDraft` settled: save what they typed instead of dropping it.
+				if (latestValue.current !== body) {
+					pending.current = latestValue.current
+					saver.maybeExecute()
+				}
+				return
+			}
+			if (body.trim() !== '') latestRestore.current(body)
 		})()
 		const onSubmit = () => {
 			submitted.current = true

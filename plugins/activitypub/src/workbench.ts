@@ -26,7 +26,7 @@ export const ActivityPubWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/activitypub',
 			title: 'ActivityPub',
 			icon: 'api',
-			navigation: { label: 'ActivityPub', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: 'ActivityPub', group: { id: 'forum-infra', label: '集成与基础设施' } },
 			order: 144,
 		},
 	}),

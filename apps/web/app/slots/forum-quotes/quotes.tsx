@@ -8,7 +8,12 @@ import { useFetcher, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Composer } from '../../components/composer/composer'
-import { CARD_STALE_MS, loadCard, type Card } from '../../components/hover/hover-cards'
+import {
+	CARD_STALE_MS,
+	loadCard,
+	previewCacheKey,
+	type Card,
+} from '../../components/hover/hover-cards'
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
 import { FormError } from '../../components/ui/display'
@@ -137,7 +142,7 @@ export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions'])
 										maxLength={
 											meta === undefined || meta === null
 												? undefined
-												: meta.limits.noteBodyMax - link.length - 2
+												: Math.max(0, meta.limits.noteBodyMax - link.length - 2)
 										}
 										rows={3}
 										placeholder={t`说点什么…`}
@@ -218,12 +223,15 @@ export function QuotedBySidebar({ thread }: SlotProps['thread.sidebar']) {
 }
 
 type Host = Readonly<{
+	id: number
 	anchor: HTMLAnchorElement
 	/** The link's own words, moved into a span that is hidden once the card shows. */
 	text: HTMLElement
 	container: HTMLElement
 	target: PreviewTarget
 }>
+
+let nextHostId = 1
 
 /**
  * The links in rendered posts that stand alone in their paragraph and lead to a thread of this
@@ -249,7 +257,7 @@ function scanHosts(known: readonly Host[]): Host[] {
 		container.className = 'block'
 		anchor.append(text, container)
 		anchor.dataset.quoteCard = ''
-		hosts.push({ anchor, text, container, target })
+		hosts.push({ id: nextHostId++, anchor, text, container, target })
 	}
 	return hosts
 }
@@ -286,7 +294,7 @@ export function QuoteCards() {
 		createPortal(
 			<QuoteCard target={host.target} text={host.text} />,
 			host.container,
-			host.anchor.href,
+			String(host.id),
 		),
 	)
 }
@@ -299,7 +307,7 @@ function QuotePreview({ target }: { target: PreviewTarget }) {
 }
 
 function useCard(target: PreviewTarget): Card | undefined {
-	const key = target.kind === 'thread' ? `t:${target.ref}` : `u:${target.handle}`
+	const key = previewCacheKey(target)
 	return useQuery({
 		queryKey: ['hover-card', key],
 		queryFn: ({ signal }) => loadCard(target, signal),

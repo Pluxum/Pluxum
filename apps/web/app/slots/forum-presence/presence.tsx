@@ -176,7 +176,7 @@ export function PresenceReporter({ thread }: SlotProps['thread.view']) {
 			if (viewer === null) return
 			const target = event.target
 			if (!(target instanceof Element)) return
-			if (!target.matches('textarea, input[type="text"], [contenteditable="true"]')) return
+			if (!target.matches('textarea, .composer-editor[contenteditable="true"]')) return
 			const now = Date.now()
 			if (now - lastTypingAt.current < TYPING_THROTTLE_MS) return
 			lastTypingAt.current = now

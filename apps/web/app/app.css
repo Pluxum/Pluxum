@@ -17,6 +17,11 @@
 			@slot;
 		}
 	}
+	@media (width >= 64rem) and (width < 110rem) {
+		&:where([data-rail='auto-sidebar'], [data-rail='auto-sidebar'] *) {
+			@slot;
+		}
+	}
 }
 
 /*
@@ -54,7 +59,8 @@
 	--c-text: #e5e9f0;
 	--c-text-strong: #eceff4;
 	--c-accent: #88c0d0;
-	--c-danger: #bf616a;
+	--c-danger: #b94c57;
+	--c-danger-fg: #ffffff;
 	--c-warning: #ebcb8b;
 	--c-success: #a3be8c;
 	--c-shadow: rgb(0 0 0 / 0.35);
@@ -74,6 +80,7 @@
 	--c-text-strong: #edf1f7;
 	--c-accent: #6fc3de;
 	--c-danger: #ef8b96;
+	--c-danger-fg: #0d0f13;
 	--c-warning: #d9c07b;
 	--c-success: #9bd0a5;
 	--c-shadow: rgb(0 0 0 / 0.5);
@@ -88,13 +95,14 @@
 	--c-panel: #f8fafc;
 	--c-control: #edf1f6;
 	--c-line: #cbd5e1;
-	--c-text-weak: #4a5870;
-	--c-text: #33415a;
-	--c-text-strong: #1f2a3a;
+	--c-text-weak: #435169;
+	--c-text: #2f3c55;
+	--c-text-strong: #1b2535;
 	--c-accent: #0e7490;
 	--c-danger: #b8342f;
-	--c-warning: #8f6f1f;
-	--c-success: #3e8e4e;
+	--c-danger-fg: #ffffff;
+	--c-warning: #805f11;
+	--c-success: #2a783a;
 	--c-shadow: rgb(15 23 42 / 0.14);
 	--c-logo-disc: var(--c-text-strong);
 	--c-scrim: rgb(15 23 42 / 0.32);
@@ -106,14 +114,15 @@
 	--c-sunken: #e6dcc9;
 	--c-panel: #faf6ec;
 	--c-control: #f1e9da;
-	--c-line: #ddd0b9;
-	--c-text-weak: #5b4e3c;
-	--c-text: #4a3f2f;
-	--c-text-strong: #2e2518;
+	--c-line: #d4c4aa;
+	--c-text-weak: #554836;
+	--c-text: #453a2a;
+	--c-text-strong: #2a2115;
 	--c-accent: #8a5a23;
 	--c-danger: #a63d32;
-	--c-warning: #84661f;
-	--c-success: #5c7a43;
+	--c-danger-fg: #ffffff;
+	--c-warning: #795913;
+	--c-success: #46662f;
 	--c-shadow: rgb(46 37 24 / 0.16);
 	--c-logo-disc: var(--c-text-strong);
 	--c-scrim: rgb(46 37 24 / 0.32);
@@ -220,7 +229,7 @@
 	--accent-soft-foreground: var(--c-accent);
 	--accent-soft-hover: color-mix(in srgb, var(--c-accent) 20%, transparent);
 	--danger: var(--c-danger);
-	--danger-foreground: var(--c-page);
+	--danger-foreground: var(--c-danger-fg);
 	--danger-hover: color-mix(in srgb, var(--c-danger) 86%, var(--c-text-strong) 14%);
 	--danger-soft: color-mix(in srgb, var(--c-danger) 14%, transparent);
 	--danger-soft-foreground: var(--c-danger);
@@ -791,6 +800,9 @@
 			color 0.15s,
 			background-color 0.15s;
 	}
+	.post-body:not(.composer-editor) span.spoiler:not([data-revealed]) {
+		user-select: none;
+	}
 	.post-body:not(.composer-editor) span.spoiler:not([data-revealed]):hover {
 		background: color-mix(in srgb, var(--c-text-weak) 30%, var(--c-control));
 	}
@@ -805,7 +817,7 @@
 	.post-body:not(.composer-editor) span.spoiler[data-revealed] {
 		background: var(--c-control);
 		color: inherit;
-		cursor: auto;
+		cursor: pointer;
 	}
 	.post-body span.spoiler:focus-visible {
 		outline: 2px solid var(--c-accent);
@@ -977,11 +989,22 @@
 		.composer-toolbar {
 			flex-wrap: nowrap;
 			overflow-x: auto;
+			padding-right: 22px;
 			padding-bottom: 4px;
 			scrollbar-width: none;
+			mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent);
 		}
 		.composer-toolbar button {
 			flex-shrink: 0;
+		}
+	}
+
+	@media (pointer: coarse) {
+		.floor-replies button,
+		.floor-replies a {
+			min-height: 32px;
+			display: inline-flex;
+			align-items: center;
 		}
 	}
 

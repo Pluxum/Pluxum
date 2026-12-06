@@ -1,43 +1,65 @@
 import { useEffect } from 'react'
 import { useLingui } from '@lingui/react/macro'
 
-const HIDDEN = '.post-body:not(.composer-editor) span.spoiler:not([data-revealed])'
+const SPOILER = '.post-body:not(.composer-editor) span.spoiler'
 
 /**
- * Inline spoilers (`||…||`) in rendered posts: a click, or Enter / Space once focused, reveals one.
- * The renderer cannot give them focus or a role, so they get both here, as posts appear. Mounted
- * once per page; draws nothing.
+ * Inline spoilers (`||…||`) in rendered posts: clicking or pressing Enter / Space toggles between
+ * hidden and revealed. Links and buttons inside an already-revealed spoiler stay interactive.
  */
 export function SpoilerReveal() {
 	const { t } = useLingui()
-	const label = t`剧透，点击显示`
+	const hiddenLabel = t`剧透，点击显示`
+	const shownLabel = t`已展开剧透，点击隐藏`
 	useEffect(() => {
+		const syncAria = (spoiler: HTMLElement) => {
+			const revealed = 'revealed' in spoiler.dataset
+			if (spoiler.tabIndex !== 0) spoiler.tabIndex = 0
+			if (spoiler.getAttribute('role') !== 'button') spoiler.setAttribute('role', 'button')
+			spoiler.setAttribute('aria-expanded', String(revealed))
+			spoiler.setAttribute('aria-label', revealed ? shownLabel : hiddenLabel)
+		}
 		const prepare = () => {
-			for (const spoiler of document.querySelectorAll<HTMLElement>(HIDDEN)) {
-				if (spoiler.tabIndex === 0) continue
-				spoiler.tabIndex = 0
-				spoiler.setAttribute('role', 'button')
-				spoiler.setAttribute('aria-label', label)
+			for (const spoiler of document.querySelectorAll<HTMLElement>(SPOILER)) {
+				syncAria(spoiler)
 			}
 		}
-		const reveal = (target: EventTarget | null): boolean => {
+		const toggle = (target: EventTarget | null, fromClick: boolean): boolean => {
 			if (!(target instanceof Element)) return false
-			const spoiler = target.closest<HTMLElement>(HIDDEN)
+			const spoiler = target.closest<HTMLElement>(SPOILER)
 			if (spoiler === null) return false
-			spoiler.dataset.revealed = ''
-			spoiler.removeAttribute('role')
-			spoiler.removeAttribute('aria-label')
-			spoiler.removeAttribute('tabindex')
+			const revealed = 'revealed' in spoiler.dataset
+			if (revealed && fromClick) {
+				// Let links, media or active text selections inside a revealed spoiler work normally.
+				const interactive = target.closest('a, button, img')
+				if (interactive !== null && spoiler.contains(interactive) && interactive !== spoiler) {
+					return false
+				}
+				if ((window.getSelection()?.toString() ?? '') !== '') return false
+			}
+			if (revealed) {
+				delete spoiler.dataset.revealed
+			} else {
+				spoiler.dataset.revealed = ''
+			}
+			syncAria(spoiler)
 			return true
 		}
 		const onClick = (event: MouseEvent) => {
-			// The first click shows the words; a link inside works from the second one.
-			if (reveal(event.target)) event.preventDefault()
+			if (toggle(event.target, true)) {
+				event.preventDefault()
+				event.stopPropagation()
+			}
 		}
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key !== 'Enter' && event.key !== ' ') return
-			if (event.target instanceof Element && event.target.matches(HIDDEN) && reveal(event.target)) {
+			if (
+				event.target instanceof Element &&
+				event.target.matches(SPOILER) &&
+				toggle(event.target, false)
+			) {
 				event.preventDefault()
+				event.stopPropagation()
 			}
 		}
 		let frame = 0
@@ -59,6 +81,6 @@ export function SpoilerReveal() {
 			document.removeEventListener('click', onClick, true)
 			document.removeEventListener('keydown', onKey)
 		}
-	}, [label])
+	}, [hiddenLabel, shownLabel])
 	return null
 }

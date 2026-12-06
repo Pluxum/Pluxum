@@ -10,7 +10,9 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '../../components/ui/button'
 import { FormError, Panel, SectionLabel, Tag, Timestamp } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { ConfirmDialog } from '../../components/ui/overlay'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { useComposerOptions } from '../../lib/composer-options'
 import { getForumJson } from '../../lib/query'
 import type { loader as rootLoader } from '../../root'
 import type { ExtActionResult } from '../../routes/ext-action'
@@ -164,6 +166,7 @@ export function CapsuleFooter({ post }: SlotProps['post.footer']) {
 /** `composer.toolbar`: lets an opening post choose scheduled publish or sealed time capsule. */
 export function ScheduleToolbarButton({ opening, openingKind }: SlotProps['composer.toolbar']) {
 	const { t } = useLingui()
+	const options = useComposerOptions()
 	const [open, setOpen] = useState(false)
 	const [mode, setMode] = useState<'none' | 'scheduled' | 'capsule'>('none')
 	const [draftMode, setDraftMode] = useState<'scheduled' | 'capsule'>('scheduled')
@@ -172,6 +175,8 @@ export function ScheduleToolbarButton({ opening, openingKind }: SlotProps['compo
 	const [error, setError] = useState<string | undefined>(undefined)
 
 	if (!opening || openingKind === 'note') return null
+
+	const hasConflictingFeature = options.hasPoll || options.hasBounty || options.hasLive
 
 	const openPicker = () => {
 		if (localValue === '') setLocalValue(defaultFutureInput())
@@ -188,6 +193,7 @@ export function ScheduleToolbarButton({ opening, openingKind }: SlotProps['compo
 			return
 		}
 		setMode(draftMode)
+		options.setScheduleMode(draftMode)
 		setIsoValue(date.toISOString())
 		setError(undefined)
 		setOpen(false)
@@ -195,14 +201,15 @@ export function ScheduleToolbarButton({ opening, openingKind }: SlotProps['compo
 
 	const clear = () => {
 		setMode('none')
+		options.setScheduleMode('none')
 		setIsoValue('')
 		setError(undefined)
 		setOpen(false)
 	}
 
-	const active = mode !== 'none' && isoValue !== ''
-	const scheduleAt = mode === 'scheduled' ? isoValue : ''
-	const capsuleUnlockAt = mode === 'capsule' ? isoValue : ''
+	const active = !hasConflictingFeature && mode !== 'none' && isoValue !== ''
+	const scheduleAt = active && mode === 'scheduled' ? isoValue : ''
+	const capsuleUnlockAt = active && mode === 'capsule' ? isoValue : ''
 
 	return (
 		<>
@@ -211,8 +218,12 @@ export function ScheduleToolbarButton({ opening, openingKind }: SlotProps['compo
 			<button
 				type="button"
 				aria-pressed={active}
+				disabled={hasConflictingFeature}
+				title={
+					hasConflictingFeature ? t`已附加投票、悬赏或现场模式时不可设为定时或胶囊` : undefined
+				}
 				onClick={openPicker}
-				className={`button button--ghost button--sm ${active ? 'composer-tool--active' : 'text-ink-weak'}`}
+				className={`button button--ghost button--sm disabled:opacity-50 ${active ? 'composer-tool--active' : 'text-ink-weak'}`}
 			>
 				<CalendarClock aria-hidden />
 				{mode === 'scheduled' && active ? (
@@ -336,7 +347,7 @@ export function ScheduleTab({ profile }: SlotProps['user.profile.tabs']) {
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
 	const isSelf = viewer?.user?.id === profile.user.id
 	const queryClient = useQueryClient()
-	const [cancellingId, setCancellingId] = useState<string | null>(null)
+	const [confirmingItem, setConfirmingItem] = useState<ScheduledItem | null>(null)
 
 	const listQuery = useQuery({
 		queryKey: [EXT_ID, 'mine'],
@@ -358,12 +369,42 @@ export function ScheduleTab({ profile }: SlotProps['user.profile.tabs']) {
 				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
 			}
 		},
-		onSuccess: () => void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'mine'] }),
-		onSettled: () => setCancellingId(null),
+		onSuccess: () => {
+			setConfirmingItem(null)
+			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'mine'] })
+		},
 	})
 
+	if (!isSelf) return null
+	if (listQuery.isError) {
+		return (
+			<section aria-labelledby="schedule-heading">
+				<SectionLabel>
+					<span id="schedule-heading">
+						<Trans>待发布的定时内容</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="flex flex-col gap-3 px-4 py-3">
+					<FormError message={t`定时内容列表加载失败`} />
+					<Button
+						size="sm"
+						tone="secondary"
+						className="self-start"
+						onPress={() => void listQuery.refetch()}
+					>
+						<Trans>重试</Trans>
+					</Button>
+				</Panel>
+			</section>
+		)
+	}
+
 	const pending = (listQuery.data ?? []).filter((item) => item.status === 'pending')
-	if (!isSelf || pending.length === 0) return null
+	if (pending.length === 0) return null
+
+	const confirmingTitle = confirmingItem ? confirmingItem.title || t`定时回复` : ''
+	const cancelError =
+		cancelMutation.error instanceof Error ? cancelMutation.error.message : undefined
 
 	return (
 		<section aria-labelledby="schedule-heading">
@@ -373,11 +414,6 @@ export function ScheduleTab({ profile }: SlotProps['user.profile.tabs']) {
 				</span>
 			</SectionLabel>
 			<Panel className="divide-y divide-line-soft">
-				{cancelMutation.error instanceof Error && (
-					<div className="px-4 py-3">
-						<FormError message={cancelMutation.error.message} />
-					</div>
-				)}
 				{pending.map((item) => (
 					<div key={item.id} className="flex items-center justify-between gap-3 px-4 py-3 text-ui">
 						<div className="min-w-0 flex-1">
@@ -391,10 +427,10 @@ export function ScheduleTab({ profile }: SlotProps['user.profile.tabs']) {
 							size="sm"
 							tone="ghost"
 							className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
-							isPending={cancelMutation.isPending && cancellingId === item.id}
+							isPending={cancelMutation.isPending && confirmingItem?.id === item.id}
 							onPress={() => {
-								setCancellingId(item.id)
-								cancelMutation.mutate(item.id)
+								cancelMutation.reset()
+								setConfirmingItem(item)
 							}}
 						>
 							<Trash2 aria-hidden />
@@ -403,6 +439,20 @@ export function ScheduleTab({ profile }: SlotProps['user.profile.tabs']) {
 					</div>
 				))}
 			</Panel>
+			<ConfirmDialog
+				isOpen={confirmingItem !== null}
+				onOpenChange={(open) => {
+					if (!open && !cancelMutation.isPending) setConfirmingItem(null)
+				}}
+				title={t`取消待发布的「${confirmingTitle}」？`}
+				body={t`取消后该定时内容将被移除且不会自动发布，无法恢复。`}
+				confirmLabel={t`确认取消`}
+				isPending={cancelMutation.isPending}
+				error={cancelError}
+				onConfirm={async () => {
+					if (confirmingItem !== null) await cancelMutation.mutateAsync(confirmingItem.id)
+				}}
+			/>
 		</section>
 	)
 }

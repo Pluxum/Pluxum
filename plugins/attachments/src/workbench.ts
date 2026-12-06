@@ -26,7 +26,7 @@ export const AttachmentsWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/attachments',
 			title: '附件与头像',
 			icon: 'cloud-upload',
-			navigation: { label: '附件与头像', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '附件与头像', group: { id: 'forum-infra', label: '集成与基础设施' } },
 			order: 60,
 		},
 	}),

@@ -10,6 +10,7 @@ import { Button, IconButton } from '../../components/ui/button'
 import { FormError, Tag, Timestamp } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { useComposerOptions } from '../../lib/composer-options'
 import { getForumJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import {
@@ -312,22 +313,29 @@ export function PollToolbarButton({ opening }: SlotProps['composer.toolbar']) {
 	const viewer = meta?.viewer.user ?? null
 	const canCreate =
 		meta === undefined || meta === null || meta.viewer.permissions.includes('polls.create')
+	const options = useComposerOptions()
 	const [draft, setDraft] = useState<PollDraft | null>(null)
 	const [open, setOpen] = useState(false)
 	if (!opening || viewer === null || !canCreate) return null
-	const count = draft?.options.length ?? 0
+	const scheduleConflict = options.scheduleMode !== 'none'
+	const activeDraft = scheduleConflict ? null : draft
+	const count = activeDraft?.options.length ?? 0
 	return (
 		<>
 			<button
 				type="button"
-				className={`button button--ghost button--sm ${draft === null ? 'text-ink-weak' : 'text-accent'}`}
-				aria-pressed={draft !== null}
+				disabled={scheduleConflict}
+				title={scheduleConflict ? t`定时发布或时间胶囊模式下不能附带投票` : undefined}
+				className={`button button--ghost button--sm disabled:opacity-50 ${activeDraft === null ? 'text-ink-weak' : 'composer-tool--active'}`}
+				aria-pressed={activeDraft !== null}
 				onClick={() => setOpen(true)}
 			>
 				<BarChart3 aria-hidden />
-				{draft === null ? t`投票` : t`投票 · ${count} 项`}
+				{activeDraft === null ? t`投票` : t`投票 · ${count} 项`}
 			</button>
-			{draft !== null && <input type="hidden" name="poll" value={JSON.stringify(draft)} />}
+			{activeDraft !== null && (
+				<input type="hidden" name="poll" value={JSON.stringify(activeDraft)} />
+			)}
 			<PollEditor
 				isOpen={open}
 				onOpenChange={setOpen}
@@ -335,6 +343,7 @@ export function PollToolbarButton({ opening }: SlotProps['composer.toolbar']) {
 				saveLabel={t`确定`}
 				onSave={(next) => {
 					setDraft(next)
+					options.setHasPoll(true)
 					setOpen(false)
 				}}
 				onRemove={
@@ -342,6 +351,7 @@ export function PollToolbarButton({ opening }: SlotProps['composer.toolbar']) {
 						? undefined
 						: () => {
 								setDraft(null)
+								options.setHasPoll(false)
 								setOpen(false)
 							}
 				}

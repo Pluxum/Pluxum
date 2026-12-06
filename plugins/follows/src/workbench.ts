@@ -23,7 +23,7 @@ export const FollowsWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/follows',
 			title: '关注',
 			icon: 'users',
-			navigation: { label: '关注', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '关注', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 120,
 		},
 	}),

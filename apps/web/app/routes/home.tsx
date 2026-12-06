@@ -20,7 +20,7 @@ import { NoteCard, NoteComposer } from '../components/forum/note-card'
 import { ThreadRow } from '../components/forum/rows'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
-import { Button, IconButton } from '../components/ui/button'
+import { Button, ButtonLink, IconButton } from '../components/ui/button'
 import { EmptyState, FormError, Panel, TabIndicator } from '../components/ui/display'
 import { Pager } from '../components/ui/pager'
 import { TextInputField } from '../components/ui/field'
@@ -264,6 +264,11 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 									icon={UserRoundPlus}
 									title={t`暂无关注内容`}
 									hint={t`关注用户或版块后，新帖会出现在这里。`}
+									action={
+										<ButtonLink to="/" tone="secondary" size="sm">
+											<Trans>浏览最新讨论</Trans>
+										</ButtonLink>
+									}
 								/>
 							) : (
 								<EmptyState icon={MessagesSquare} title={t`暂无讨论`} />

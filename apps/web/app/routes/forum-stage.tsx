@@ -1,15 +1,29 @@
-import { useRef } from 'react'
-import { Outlet, useLocation, useParams, useRouteLoaderData } from 'react-router'
+import { useLayoutEffect, useRef } from 'react'
+import {
+	NavigationType,
+	Outlet,
+	useLocation,
+	useNavigationType,
+	useParams,
+	useRouteLoaderData,
+} from 'react-router'
 
 import type { Route } from './+types/forum-stage'
 import { ForumRail } from '../components/shell/rail/rail'
 import { useRailPreference } from '../components/shell/rail-state'
-import { useSmoothScroll } from '../components/stage/smooth-scroll'
+import {
+	jumpPaneTo,
+	readPaneScroll,
+	rememberPaneScroll,
+	useRememberPaneScroll,
+	useSmoothScroll,
+} from '../components/stage/smooth-scroll'
 import { useStage } from '../components/stage/stage'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { railMode } from '../lib/rail'
 import { stageShouldRevalidate } from '../lib/revalidate'
 import type { loader as rootLoader } from '../root'
+import { useHasFilledSlot } from '../slots/slots'
 
 /**
  * The stage frame around every list and detail route. It owns the category navigation: a column
@@ -34,9 +48,24 @@ export default function ForumStage({ loaderData }: Route.ComponentProps) {
 	const root = useRouteLoaderData<typeof rootLoader>('root')
 	const canManageCategories = root?.meta?.viewer.can.manageCategories === true
 	const preference = useRailPreference()
-	const mode = railMode(preference, stage.depth)
+	const hasThreadSidebar = useHasFilledSlot('thread.sidebar')
+	const mode = railMode(preference, stage.depth, hasThreadSidebar)
+	const navType = useNavigationType()
+	const pageKey = stage.nav && stage.depth === 0 ? `${location.pathname}${location.search}` : null
 	const pageRef = useRef<HTMLDivElement>(null)
 	useSmoothScroll(pageRef, stage.nav && stage.depth === 0)
+	useRememberPaneScroll(pageRef, pageKey)
+	const scrolledPage = useRef<string | null>(pageKey)
+	useLayoutEffect(() => {
+		const from = scrolledPage.current
+		if (from === pageKey) return
+		scrolledPage.current = pageKey
+		const pane = pageRef.current
+		if (from !== null && pane !== null) rememberPaneScroll(from, pane.scrollTop)
+		if (pageKey === null || pane === null) return
+		const cached = navType === NavigationType.Pop ? readPaneScroll(pageKey) : undefined
+		jumpPaneTo(pane, cached ?? 0)
+	}, [pageKey, navType])
 
 	if (!stage.nav) return <Outlet />
 

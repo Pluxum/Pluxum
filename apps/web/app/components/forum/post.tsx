@@ -1,10 +1,12 @@
 import type { PageDto, PostDto } from '@pluxum/domain'
 import { ChevronDown, ChevronUp, MessageSquareReply, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Form, Link, useActionData, useNavigation } from 'react-router'
+import { Form, Link, useActionData, useFetcher, useNavigation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
+import { useActiveEditor } from '../../lib/active-editors'
 import { isAnonymousUser } from '../../lib/anonymous'
+import { storeDraft } from '../../lib/drafts'
 import { withoutLeadingTitle } from '../../lib/post-html'
 import { PostFooterSlots, usePostMenuSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
@@ -47,19 +49,11 @@ export function PostCard({
 	continued?: boolean
 }) {
 	const { t } = useLingui()
-	// Who the floor's reply box answers (the floor or one reply in it), opened at a reply count.
-	// Posting changes the count, which closes the box.
-	const [answering, setAnswering] = useState<Readonly<{ post: PostDto; total: number }> | null>(
-		null,
-	)
-	const repliesTotal = post.replies?.total ?? 0
-	const answer = answering !== null && answering.total === repliesTotal ? answering.post : null
-	const answerTo = (target: PostDto) => setAnswering({ post: target, total: repliesTotal })
+	// Who the floor's reply box answers (only closed explicitly on cancel or own reply completion).
+	const [answering, setAnswering] = useState<PostDto | null>(null)
+	const answerTo = (target: PostDto) => setAnswering(target)
 	const nested = post.replies !== undefined && !opening
-	// The edit time the editor was opened at. A saved edit comes back with a new one, which closes it.
-	const [editingFrom, setEditingFrom] = useState<string | null | undefined>(undefined)
-	const editing = editingFrom !== undefined && editingFrom === post.editedAt
-	const setEditing = (open: boolean) => setEditingFrom(open ? post.editedAt : undefined)
+	const [editing, setEditing] = useState(false)
 	const [confirming, setConfirming] = useState(false)
 	const lightbox = useLightbox()
 	const [copied, setCopied] = useState(false)
@@ -231,7 +225,7 @@ export function PostCard({
 						threadAuthorId={threadAuthorId}
 						canReply={canReply}
 						bodyMax={bodyMax}
-						answer={answer}
+						answer={answering}
 						onAnswer={answerTo}
 						onCancelAnswer={() => setAnswering(null)}
 					/>
@@ -382,8 +376,7 @@ function FloorReplies({
 					target={answer}
 					draftKey={`reply:${floor.threadId}:${floor.id}`}
 					bodyMax={bodyMax}
-					// Keyed by the target and count: a posted reply or another target starts afresh.
-					key={`${answer.id}-${replies.total}`}
+					key={floor.id}
 					onCancel={onCancelAnswer}
 				/>
 			)}
@@ -406,8 +399,7 @@ function FloorReply({
 	onAnswer: () => void
 }) {
 	const { t } = useLingui()
-	const [editingFrom, setEditingFrom] = useState<string | null | undefined>(undefined)
-	const editing = editingFrom !== undefined && editingFrom === reply.editedAt
+	const [editing, setEditing] = useState(false)
 	const [confirming, setConfirming] = useState(false)
 	const ext = usePostMenuSlots(reply)
 	const replyNumber = reply.number
@@ -428,7 +420,7 @@ function FloorReply({
 			id: 'edit',
 			label: t`编辑`,
 			icon: Pencil,
-			onAction: () => setEditingFrom(reply.editedAt),
+			onAction: () => setEditing(true),
 		})
 	}
 	if (reply.can.delete) {
@@ -492,12 +484,9 @@ function FloorReply({
 						)}
 					</p>
 					{editing ? (
-						<EditPost
-							post={reply}
-							bodyMax={bodyMax}
-							onDone={() => setEditingFrom(undefined)}
-							compact
-						/>
+						<div className="max-sm:-mr-1 max-sm:-ml-9">
+							<EditPost post={reply} bodyMax={bodyMax} onDone={() => setEditing(false)} compact />
+						</div>
 					) : (
 						<div
 							data-post-id={reply.id}
@@ -551,6 +540,7 @@ function AnswerInFloor({
 	onCancel: () => void
 }) {
 	const { t } = useLingui()
+	useActiveEditor(true)
 	const targetName = target.author.displayName
 	const navigation = useNavigation()
 	const submitting =
@@ -558,31 +548,61 @@ function AnswerInFloor({
 	const result = useActionData<{ error?: string; intent?: string; parentId?: string }>()
 	const error =
 		result?.intent === 'reply' && result.parentId === target.id ? result.error : undefined
+	const [wasSubmitting, setWasSubmitting] = useState(false)
+	const [bodyText, setBodyText] = useState('')
+	const [confirmDiscard, setConfirmDiscard] = useState(false)
+
+	if (submitting && !wasSubmitting) {
+		setWasSubmitting(true)
+	} else if (navigation.state === 'idle' && wasSubmitting) {
+		setWasSubmitting(false)
+		if (error === undefined) onCancel()
+	}
+
+	const tryCancel = () => {
+		if (bodyText.trim() !== '') {
+			setConfirmDiscard(true)
+			return
+		}
+		onCancel()
+	}
+
 	return (
-		<Form method="post" className="flex flex-col gap-2 py-2">
-			<input type="hidden" name="intent" value="reply" />
-			<input type="hidden" name="parentId" value={target.id} />
-			<FormError message={error} />
-			<Composer
-				label={t`回复 ${targetName}`}
-				hideLabel
-				required
-				maxLength={bodyMax}
-				rows={2}
-				placeholder={t`回复 ${targetName}`}
-				autoFocus
-				deferRich
-				draftKey={draftKey}
+		<>
+			<Form method="post" className="flex flex-col gap-2 py-2">
+				<input type="hidden" name="intent" value="reply" />
+				<input type="hidden" name="parentId" value={target.id} />
+				<FormError message={error} />
+				<Composer
+					label={t`回复 ${targetName}`}
+					hideLabel
+					required
+					maxLength={bodyMax}
+					rows={2}
+					placeholder={t`回复 ${targetName}`}
+					autoFocus
+					deferRich
+					draftKey={draftKey}
+					onValueChange={setBodyText}
+				/>
+				<div className="flex justify-end gap-2">
+					<Button tone="ghost" size="sm" onPress={tryCancel}>
+						<Trans>取消</Trans>
+					</Button>
+					<Button tone="primary" size="sm" type="submit" isPending={submitting}>
+						<Trans context="verb">回复</Trans>
+					</Button>
+				</div>
+			</Form>
+			<ConfirmDialog
+				isOpen={confirmDiscard}
+				onOpenChange={setConfirmDiscard}
+				title={t`放弃正在编写的回复？`}
+				body={t`当前内容尚未发送，取消后将收起回复框。`}
+				confirmLabel={t`放弃回复`}
+				onConfirm={onCancel}
 			/>
-			<div className="flex justify-end gap-2">
-				<Button tone="ghost" size="sm" onPress={onCancel}>
-					<Trans>取消</Trans>
-				</Button>
-				<Button tone="primary" size="sm" type="submit" isPending={submitting}>
-					<Trans context="verb">回复</Trans>
-				</Button>
-			</div>
-		</Form>
+		</>
 	)
 }
 
@@ -599,35 +619,75 @@ function EditPost({
 	compact?: boolean
 }) {
 	const { t } = useLingui()
-	const navigation = useNavigation()
-	const submitting =
-		navigation.state === 'submitting' && navigation.formData?.get('postId') === post.id
-	const result = useActionData<{ error?: string; postId?: string }>()
-	const error = result?.postId === post.id ? result.error : undefined
+	useActiveEditor(true)
+	const fetcher = useFetcher<{ ok?: boolean; error?: string; postId?: string }>()
+	const submitting = fetcher.state !== 'idle'
+	const [value, setValue] = useState(post.body)
+	const [wasSubmitting, setWasSubmitting] = useState(false)
+	const [unexpectedFailure, setUnexpectedFailure] = useState<string | undefined>(undefined)
+	const [confirmDiscard, setConfirmDiscard] = useState(false)
+	const error = fetcher.state === 'idle' ? (fetcher.data?.error ?? unexpectedFailure) : undefined
+
+	if (submitting && !wasSubmitting) {
+		setWasSubmitting(true)
+		if (unexpectedFailure !== undefined) setUnexpectedFailure(undefined)
+	} else if (!submitting && wasSubmitting) {
+		setWasSubmitting(false)
+		if (fetcher.data?.ok === true) {
+			void storeDraft(`edit:${post.id}`, '')
+			onDone()
+		} else if (fetcher.data?.error === undefined) {
+			setUnexpectedFailure(t`保存失败，网络异常或服务器未响应，请重试。`)
+		}
+	}
+
+	const tryCancel = () => {
+		if (value !== post.body) {
+			setConfirmDiscard(true)
+			return
+		}
+		onDone()
+	}
+
 	return (
-		<Form method="post" className={`flex flex-col gap-3 ${compact ? 'py-2' : 'pt-2'}`}>
-			<FormError message={error} />
-			<input type="hidden" name="intent" value="edit-post" />
-			<input type="hidden" name="postId" value={post.id} />
-			<Composer
-				label={t`编辑内容`}
-				hideLabel
-				required
-				maxLength={bodyMax}
-				defaultValue={post.body}
-				// Only a Markdown rendering can tell whether the rich editor would change the post.
-				renderedHtml={post.bodyFormat === 'markdown' ? post.bodyHtml : undefined}
-				rows={Math.min(16, Math.max(4, post.body.split('\n').length + 1))}
-				autoFocus
+		<>
+			<fetcher.Form method="post" className={`flex flex-col gap-3 ${compact ? 'py-2' : 'pt-2'}`}>
+				<FormError message={error} />
+				<input type="hidden" name="intent" value="edit-post" />
+				<input type="hidden" name="postId" value={post.id} />
+				<Composer
+					label={t`编辑内容`}
+					hideLabel
+					required
+					maxLength={bodyMax}
+					defaultValue={post.body}
+					// Only a Markdown rendering can tell whether the rich editor would change the post.
+					renderedHtml={post.bodyFormat === 'markdown' ? post.bodyHtml : undefined}
+					rows={Math.min(16, Math.max(4, post.body.split('\n').length + 1))}
+					autoFocus
+					draftKey={`edit:${post.id}`}
+					onValueChange={setValue}
+				/>
+				<div className="flex justify-end gap-2">
+					<Button tone="ghost" isDisabled={submitting} onPress={tryCancel}>
+						<Trans>取消</Trans>
+					</Button>
+					<Button tone="primary" type="submit" isPending={submitting}>
+						<Trans>保存</Trans>
+					</Button>
+				</div>
+			</fetcher.Form>
+			<ConfirmDialog
+				isOpen={confirmDiscard}
+				onOpenChange={setConfirmDiscard}
+				title={t`放弃未保存的修改？`}
+				body={t`取消编辑将还原为修改前的内容。`}
+				confirmLabel={t`放弃修改`}
+				onConfirm={() => {
+					void storeDraft(`edit:${post.id}`, '')
+					onDone()
+				}}
 			/>
-			<div className="flex justify-end gap-2">
-				<Button tone="ghost" onPress={onDone}>
-					<Trans>取消</Trans>
-				</Button>
-				<Button tone="primary" type="submit" isPending={submitting}>
-					<Trans>保存</Trans>
-				</Button>
-			</div>
-		</Form>
+		</>
 	)
 }

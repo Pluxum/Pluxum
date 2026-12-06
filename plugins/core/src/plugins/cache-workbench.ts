@@ -26,7 +26,7 @@ export const CacheWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/cache',
 			title: '缓存',
 			icon: 'settings',
-			navigation: { label: '缓存', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '缓存', group: { id: 'forum-infra', label: '集成与基础设施' } },
 			order: 150,
 		},
 	}),

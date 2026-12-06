@@ -9,20 +9,21 @@ export async function attachBounty(
 	request: Request,
 	form: FormData,
 	threadId: string,
-): Promise<void> {
+): Promise<string | null> {
 	const raw = textField(form, 'bounty').trim()
-	if (raw === '') return
+	if (raw === '') return null
 	let parsed: unknown
 	try {
 		parsed = JSON.parse(raw)
 	} catch {
-		return
+		return null
 	}
-	if (!isRecord(parsed) || typeof parsed.amount !== 'number') return
+	if (!isRecord(parsed) || typeof parsed.amount !== 'number') return null
 	const days = typeof parsed.days === 'number' ? parsed.days : undefined
-	await forumApi.extAction(request, 'forum-bounty', 'create', {
+	const result = await forumApi.extAction(request, 'forum-bounty', 'create', {
 		threadId,
 		amount: parsed.amount,
 		...(days !== undefined ? { days } : {}),
 	})
+	return result.ok ? null : result.error.message
 }

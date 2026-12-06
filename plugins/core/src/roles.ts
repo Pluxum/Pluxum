@@ -65,6 +65,14 @@ import { CONTRIBUTION_ID } from './policies'
 
 type Outcome<T> = Result<T, ForumError>
 
+const ADMIN_PROTECTED_NODES = new Set([
+	'*',
+	'roles.manage',
+	'roles.*',
+	'category.view',
+	'category.*',
+])
+
 const fail = (code: ForumErrorCode, detail: ErrorDetail): Outcome<never> =>
 	Result.err(failureOf(code, detail))
 const invalid = (detail: ErrorDetail) => fail('invalid', detail)
@@ -794,6 +802,9 @@ export class RoleStore {
 			if (!isPermissionPattern(node)) return invalid(errorDetail('permission.node_invalid'))
 			const value = item.change.value
 			const categoryId = item.change.categoryId ?? null
+			if (role.id === 'admin' && value === false && ADMIN_PROTECTED_NODES.has(node)) {
+				return invalid(errorDetail('role.built_in'))
+			}
 			if (categoryId !== null) {
 				if (!isEntityId(categoryId)) return notFound('category')
 				const def = this.compiled.nodes.get(node)

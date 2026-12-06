@@ -312,6 +312,7 @@ export function RichEditor({
 		submit.current = onSubmit
 	}, [onChange, onSubmit])
 	const [linkDraft, setLinkDraft] = useState<string | null>(null)
+	const [linkError, setLinkError] = useState<string | undefined>(undefined)
 
 	const editor = useEditor({
 		extensions: [
@@ -379,11 +380,15 @@ export function RichEditor({
 	function openLink() {
 		const current: unknown = editor.getAttributes('link').href
 		setLinkDraft(typeof current === 'string' ? current : '')
+		setLinkError(undefined)
 	}
 
 	function applyLink() {
 		const href = linkHref(linkDraft ?? '')
-		if (href === null) return
+		if (href === null) {
+			setLinkError(t`请输入有效的链接地址（支持 https:// 或 / 站内路径）`)
+			return
+		}
 		const chain = editor.chain().focus().extendMarkRange('link')
 		if (editor.state.selection.empty && !editor.isActive('link')) {
 			// Nothing selected: the address itself becomes the linked text.
@@ -392,12 +397,20 @@ export function RichEditor({
 			chain.setLink({ href })
 		}
 		chain.run()
+		setLinkError(undefined)
 		setLinkDraft(null)
 	}
 
 	function removeLink() {
 		editor.chain().focus().extendMarkRange('link').unsetLink().run()
+		setLinkError(undefined)
 		setLinkDraft(null)
+	}
+
+	function cancelLink() {
+		setLinkError(undefined)
+		setLinkDraft(null)
+		editor.commands.focus()
 	}
 
 	return (
@@ -444,18 +457,21 @@ export function RichEditor({
 						inputMode="url"
 						className="input min-w-0 flex-1"
 						aria-label={t`链接地址`}
+						aria-invalid={linkError !== undefined}
 						placeholder="https://"
 						value={linkDraft}
 						autoFocus
-						onChange={(event) => setLinkDraft(event.target.value)}
+						onChange={(event) => {
+							setLinkDraft(event.target.value)
+							setLinkError(undefined)
+						}}
 						onKeyDown={(event) => {
 							// Enter belongs to this row, not to the form around the composer.
 							if (event.key === 'Enter') {
 								event.preventDefault()
 								applyLink()
 							} else if (event.key === 'Escape') {
-								setLinkDraft(null)
-								editor.commands.focus()
+								cancelLink()
 							}
 						}}
 					/>
@@ -467,13 +483,14 @@ export function RichEditor({
 							<Trans>移除链接</Trans>
 						</button>
 					)}
-					<button
-						type="button"
-						className="button button--ghost button--sm"
-						onClick={() => setLinkDraft(null)}
-					>
+					<button type="button" className="button button--ghost button--sm" onClick={cancelLink}>
 						<Trans>取消</Trans>
 					</button>
+					{linkError !== undefined && (
+						<p role="alert" className="text-danger w-full text-meta">
+							{linkError}
+						</p>
+					)}
 				</div>
 			)}
 			<div className="relative">

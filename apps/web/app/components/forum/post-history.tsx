@@ -79,7 +79,7 @@ function PostHistoryDialog({
 	}
 
 	useEffect(() => {
-		if (!isOpen) return undefined
+		if (!isOpen || loaded.state !== 'loading') return undefined
 		const controller = new AbortController()
 		void (async () => {
 			try {
@@ -94,7 +94,7 @@ function PostHistoryDialog({
 			}
 		})()
 		return () => controller.abort()
-	}, [isOpen, postId])
+	}, [isOpen, postId, loaded.state])
 
 	const versions = loaded.state === 'ready' ? loaded.history.versions : []
 	const newest = versions.at(-1)
@@ -125,9 +125,18 @@ function PostHistoryDialog({
 									</p>
 								)}
 								{loaded.state === 'failed' && (
-									<p className="text-danger">
-										<Trans>加载失败，请重试。</Trans>
-									</p>
+									<div className="flex items-center gap-3">
+										<p className="text-danger">
+											<Trans>加载失败，请重试。</Trans>
+										</p>
+										<Button
+											size="sm"
+											tone="secondary"
+											onPress={() => setLoaded({ state: 'loading' })}
+										>
+											<Trans>重试</Trans>
+										</Button>
+									</div>
 								)}
 								{shown !== undefined && (
 									<>

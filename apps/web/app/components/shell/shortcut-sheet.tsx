@@ -2,6 +2,7 @@ import { Modal } from '@heroui/react'
 import type { MetaDto } from '@pluxum/domain'
 import { useAppHotkeys, useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import type { Hotkey, HotkeyChord } from '@tanstack/react-hotkeys'
+import { X } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -14,6 +15,7 @@ import {
 	type HotkeyId,
 } from '../../lib/hotkeys'
 import type { loader as rootLoader } from '../../root'
+import { IconButton } from '../ui/button'
 import { KeyboardScope } from '../ui/keyboard-scope'
 
 // Open or shut, shared by the `?` key and the palette's 「快捷键」 command.
@@ -100,7 +102,7 @@ export function ShortcutSheet() {
 }
 
 function SheetDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-	const { i18n } = useLingui()
+	const { t, i18n } = useLingui()
 	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
 	const effective = useAppHotkeys()
 	const ids = availableHotkeys(meta)
@@ -111,10 +113,13 @@ function SheetDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
 					<Modal.Dialog>
 						<KeyboardScope>
 							{isOpen && <CloseWithSameKey onClose={onClose} />}
-							<Modal.Header>
+							<Modal.Header className="flex items-center justify-between gap-2">
 								<Modal.Heading className="text-ink-strong text-heading font-bold">
 									<Trans>快捷键</Trans>
 								</Modal.Heading>
+								<IconButton label={t`关闭`} tone="ghost" size="sm" onPress={onClose}>
+									<X aria-hidden />
+								</IconButton>
 							</Modal.Header>
 							<Modal.Body className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
 								{HOTKEY_GROUPS.map((group) => {

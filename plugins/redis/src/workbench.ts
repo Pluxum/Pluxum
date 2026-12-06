@@ -34,7 +34,7 @@ export const RedisWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/redis',
 			title: 'Redis',
 			icon: 'plug-connected',
-			navigation: { label: 'Redis', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: 'Redis', group: { id: 'forum-infra', label: '集成与基础设施' } },
 			order: 160,
 		},
 	}),

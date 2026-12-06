@@ -2,7 +2,7 @@ import { Modal } from '@heroui/react'
 import { Bookmark, Lock, Plus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
+import { useRevalidator, useRouteLoaderData } from 'react-router'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -88,6 +88,7 @@ export function SaveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 function SaveList({ threadId }: { threadId: string }) {
 	const { t, i18n } = useLingui()
 	const queryClient = useQueryClient()
+	const revalidator = useRevalidator()
 	const key = [EXT_ID, 'mine', threadId]
 	const mine = useQuery({
 		queryKey: key,
@@ -96,11 +97,25 @@ function SaveList({ threadId }: { threadId: string }) {
 				await getForumJson(`/ext/${EXT_ID}/mine?threadId=${encodeURIComponent(threadId)}`, signal),
 			),
 	})
-	const refresh = () => queryClient.invalidateQueries({ queryKey: [EXT_ID] })
+	const refresh = () => {
+		void queryClient.invalidateQueries({ queryKey: [EXT_ID] })
+		void revalidator.revalidate()
+	}
+	const [pendingIds, setPendingIds] = useState<ReadonlyMap<string, boolean>>(() => new Map())
 	const save = useMutation({
 		mutationFn: (input: Readonly<{ collectionId: string; on: boolean }>) =>
 			postExt(i18n, 'save', { ...input, threadId }),
-		onSettled: refresh,
+		onMutate: (input) => {
+			setPendingIds((prev) => new Map(prev).set(input.collectionId, input.on))
+		},
+		onSettled: (_data, _err, input) => {
+			setPendingIds((prev) => {
+				const next = new Map(prev)
+				next.delete(input.collectionId)
+				return next
+			})
+			refresh()
+		},
 	})
 	const create = useMutation({
 		mutationFn: (input: Readonly<{ name: string; public: boolean }>) =>
@@ -108,9 +123,8 @@ function SaveList({ threadId }: { threadId: string }) {
 		onSuccess: refresh,
 	})
 	const [name, setName] = useState('')
-	const [shared, setShared] = useState(true)
+	const [shared, setShared] = useState(false)
 	const error = save.error?.message ?? create.error?.message
-	const pendingId = save.isPending ? save.variables.collectionId : null
 
 	return (
 		<Modal.Body className="flex flex-col gap-3">
@@ -124,8 +138,8 @@ function SaveList({ threadId }: { threadId: string }) {
 			) : (
 				<ul className="flex max-h-72 flex-col overflow-y-auto">
 					{mine.data.map((collection) => {
-						const checked =
-							pendingId === collection.id ? save.variables?.on === true : collection.contains
+						const pendingOn = pendingIds.get(collection.id)
+						const checked = pendingOn !== undefined ? pendingOn : collection.contains
 						const threads = collection.items
 						return (
 							<li key={collection.id}>
@@ -134,7 +148,7 @@ function SaveList({ threadId }: { threadId: string }) {
 										type="checkbox"
 										className="accent-accent size-4"
 										checked={checked}
-										disabled={pendingId === collection.id}
+										disabled={pendingIds.has(collection.id)}
 										onChange={(event) =>
 											save.mutate({ collectionId: collection.id, on: event.currentTarget.checked })
 										}
@@ -162,7 +176,7 @@ function SaveList({ threadId }: { threadId: string }) {
 						{
 							onSuccess: () => {
 								setName('')
-								setShared(true)
+								setShared(false)
 							},
 						},
 					)
@@ -184,7 +198,7 @@ function SaveList({ threadId }: { threadId: string }) {
 						isDisabled={name.trim() === ''}
 					>
 						<Plus aria-hidden />
-						<Trans>新建</Trans>
+						<Trans>新建并收藏</Trans>
 					</Button>
 				</div>
 				<label className="text-ink-weak flex cursor-pointer items-center gap-2 text-meta">
@@ -217,6 +231,18 @@ export function ProfileCollections({ profile }: SlotProps['user.profile.tabs']) 
 	})
 	if (loaded.isPending) {
 		return <p className="text-ink-weak px-1 py-4 text-meta">{t`加载中…`}</p>
+	}
+	if (loaded.isError) {
+		return (
+			<div className="flex flex-col items-start gap-2 px-1 py-4">
+				<p className="text-danger text-meta">
+					<Trans>收藏夹加载失败，请重试。</Trans>
+				</p>
+				<Button tone="secondary" size="sm" onPress={() => void loaded.refetch()}>
+					<Trans>重试</Trans>
+				</Button>
+			</div>
+		)
 	}
 	const items = loaded.data ?? []
 	if (items.length === 0) {

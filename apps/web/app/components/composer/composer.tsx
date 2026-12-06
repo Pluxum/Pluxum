@@ -14,6 +14,8 @@ import {
 	useComposerEditorExtensions,
 	type InsertAttachment,
 } from '../../slots/slots'
+import { FormError } from '../ui/display'
+import { ConfirmDialog } from '../ui/overlay'
 
 type RichModule = typeof import('./rich-editor')
 
@@ -157,6 +159,7 @@ export function Composer({
 	draftKey,
 	opening = false,
 	openingKind,
+	onValueChange,
 }: {
 	name?: string
 	label: string
@@ -182,11 +185,15 @@ export function Composer({
 	opening?: boolean
 	/** Distinguishes full topics from quick notes when `opening` is true. */
 	openingKind?: 'topic' | 'note'
+	/** Notifies parent controls when the text value changes (used for dirty guards). */
+	onValueChange?: (value: string) => void
 }) {
 	const { t } = useLingui()
 	const fieldId = useId()
 	const format = useRouteLoaderData<typeof rootLoader>('root')?.meta?.content.format ?? 'plain'
 	const [value, setValue] = useState(defaultValue)
+	const [validationError, setValidationError] = useState<string | undefined>(undefined)
+	const [confirmRichSwitch, setConfirmRichSwitch] = useState(false)
 	// On the first page load (or when deferred) nothing is mounted as rich yet.
 	const [mode, setMode] = useState<Mode>(() => initialMode(format, defaultValue, deferRich))
 	const [rich, setRich] = useState<RichModule | null>(loadedRich)
@@ -201,7 +208,8 @@ export function Composer({
 	const latest = useRef(value)
 	useEffect(() => {
 		latest.current = value
-	}, [value])
+		onValueChange?.(value)
+	}, [value, onValueChange])
 	// A restored draft replaces the text; the rich editor takes text only when it mounts.
 	const [restoreCount, setRestoreCount] = useState(0)
 	const restored = useRef<string | null>(null)
@@ -311,6 +319,29 @@ export function Composer({
 
 	const showRich = mode === 'rich' && rich !== null && extra !== null && format === 'markdown'
 
+	useEffect(() => {
+		const form = root.current?.closest('form')
+		if (!form || !showRich) return undefined
+		const onSubmit = (event: Event) => {
+			const current = latest.current
+			if (required && current.trim() === '') {
+				event.preventDefault()
+				event.stopPropagation()
+				setValidationError(t`请填写内容`)
+				return
+			}
+			if (maxLength !== undefined && current.length > maxLength) {
+				event.preventDefault()
+				event.stopPropagation()
+				setValidationError(t`内容不能超过 ${maxLength} 个字符`)
+				return
+			}
+			setValidationError(undefined)
+		}
+		form.addEventListener('submit', onSubmit, true)
+		return () => form.removeEventListener('submit', onSubmit, true)
+	}, [showRich, required, maxLength, t])
+
 	// Set by the rich editor while it is shown.
 	const richInsert = useRef<InsertAttachment | null>(null)
 
@@ -353,6 +384,7 @@ export function Composer({
 		/>
 	)
 
+	const overLimit = maxLength !== undefined && value.length > maxLength
 	const showCount = maxLength !== undefined && value.length > maxLength * 0.8
 	const hint =
 		format !== 'markdown' || showRich
@@ -365,7 +397,13 @@ export function Composer({
 		<button
 			type="button"
 			className="button button--ghost button--sm text-ink-weak ml-auto"
-			onClick={() => choose(showRich ? 'source' : 'rich')}
+			onClick={() => {
+				if (!showRich && !fits) {
+					setConfirmRichSwitch(true)
+					return
+				}
+				choose(showRich ? 'source' : 'rich')
+			}}
 		>
 			{showRich ? <Code aria-hidden /> : <Type aria-hidden />}
 			{showRich ? t`Markdown 源码` : t`富文本`}
@@ -374,18 +412,21 @@ export function Composer({
 
 	return (
 		<div ref={root} className={`flex flex-col gap-1${fill ? ' composer-fill' : ''}`}>
-			<div className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
-				{!hideLabel &&
-					(showRich ? (
-						<span className="label">{label}</span>
-					) : (
-						<label htmlFor={fieldId} className="label">
-							{label}
-						</label>
-					))}
-				{tools}
+			<div className="flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1 empty:hidden">
+				<div className="flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
+					{!hideLabel &&
+						(showRich ? (
+							<span className="label">{label}</span>
+						) : (
+							<label htmlFor={fieldId} className="label">
+								{label}
+							</label>
+						))}
+					<div className="flex flex-wrap items-center gap-1.5 empty:hidden">{tools}</div>
+				</div>
 				{toggle}
 			</div>
+			{validationError !== undefined && <FormError message={validationError} />}
 			{showRich ? (
 				<>
 					<input type="hidden" name={name} value={value} />
@@ -401,6 +442,7 @@ export function Composer({
 						onChange={(next) => {
 							latest.current = next
 							setValue(next)
+							if (validationError !== undefined) setValidationError(undefined)
 						}}
 						onSubmit={submit}
 						insertRef={richInsert}
@@ -416,6 +458,7 @@ export function Composer({
 					onChange={(next) => {
 						latest.current = next
 						setValue(next)
+						if (validationError !== undefined) setValidationError(undefined)
 					}}
 					fullWidth
 				>
@@ -446,12 +489,24 @@ export function Composer({
 				<div className="text-ink-weak flex items-start justify-between gap-3 text-meta">
 					<span>{hint}</span>
 					{showCount && (
-						<span className="tabular-nums" aria-live="polite">
+						<span
+							className={`tabular-nums ${overLimit ? 'text-danger font-bold' : ''}`}
+							aria-live="polite"
+						>
 							{value.length} / {maxLength}
 						</span>
 					)}
 				</div>
 			)}
+			<ConfirmDialog
+				isOpen={confirmRichSwitch}
+				onOpenChange={setConfirmRichSwitch}
+				title={t`切换到富文本模式？`}
+				body={t`当前内容包含复杂 Markdown 或原始 HTML，切换后可能丢失部分格式。建议先复制备份后再切换。`}
+				confirmLabel={t`仍要切换`}
+				confirmTone="primary"
+				onConfirm={() => choose('rich')}
+			/>
 		</div>
 	)
 }

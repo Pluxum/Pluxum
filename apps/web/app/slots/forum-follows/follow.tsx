@@ -112,9 +112,7 @@ export function UserFollow({ user, compact }: { user: UserDto; compact: boolean 
 	const canFollow = viewer?.user != null && viewer.user.id !== user.id
 	const followers = shown.followers
 	return (
-		<div
-			className={`text-ink-weak flex flex-wrap items-center gap-x-3 gap-y-2 text-meta ${compact ? 'mt-1' : 'mt-3'}`}
-		>
+		<div className="text-ink-weak flex flex-wrap items-center gap-x-3 gap-y-2 text-meta">
 			<span className="tabular-nums">
 				<span className="text-ink-strong font-bold">{summary.following}</span>{' '}
 				<Trans context="count of people one follows">关注</Trans>

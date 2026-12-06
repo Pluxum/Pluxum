@@ -27,7 +27,7 @@ export const WeatherWorkbench = workbench.define(import.meta.url, {
 			path: '/forum/weather',
 			title: '版块天气',
 			icon: 'chart-bar',
-			navigation: { label: '版块天气', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '版块天气', group: { id: 'forum-content', label: '内容与互动' } },
 			order: 131,
 		},
 	}),

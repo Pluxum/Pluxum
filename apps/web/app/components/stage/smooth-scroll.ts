@@ -12,6 +12,37 @@ import { type RefObject, useEffect } from 'react'
  */
 
 const instances = new Map<HTMLElement | Window, Lenis>()
+const MAX_SCROLL_CACHE = 60
+const paneScrollCache = new Map<string, number>()
+
+export function rememberPaneScroll(key: string, scrollTop: number): void {
+	if (paneScrollCache.has(key)) paneScrollCache.delete(key)
+	paneScrollCache.set(key, scrollTop)
+	if (paneScrollCache.size > MAX_SCROLL_CACHE) {
+		const oldest = paneScrollCache.keys().next().value
+		if (oldest !== undefined) paneScrollCache.delete(oldest)
+	}
+}
+
+export function readPaneScroll(key: string): number | undefined {
+	return paneScrollCache.get(key)
+}
+
+export function useRememberPaneScroll(
+	ref: RefObject<HTMLElement | null>,
+	key: string | null,
+): void {
+	useEffect(() => {
+		const element = ref.current
+		if (element === null || key === null) return undefined
+		const record = () => rememberPaneScroll(key, element.scrollTop)
+		element.addEventListener('scroll', record, { passive: true })
+		return () => {
+			record()
+			element.removeEventListener('scroll', record)
+		}
+	}, [ref, key])
+}
 
 function wanted(): boolean {
 	return window.matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches
@@ -26,6 +57,53 @@ function pageLocked(): boolean {
 		document.documentElement.style.overflow === 'hidden' ||
 		document.body.style.overflow === 'hidden'
 	)
+}
+
+const NESTED_SCROLL_GUARD =
+	'[data-lenis-prevent], [role="dialog"], [role="listbox"], [role="menu"], [data-slot="popover"], textarea, pre, [contenteditable="true"]'
+
+function shouldYieldWheel(event: Event, wrapper: HTMLElement | Window): boolean {
+	if (pageLocked()) return true
+	const rawTarget = event.target
+	let el: Element | null =
+		rawTarget instanceof Element
+			? rawTarget
+			: rawTarget instanceof Node
+				? rawTarget.parentElement
+				: null
+	const boundary = wrapper instanceof Window ? document.documentElement : wrapper
+	while (el !== null && el !== boundary) {
+		if (el.matches(NESTED_SCROLL_GUARD)) return true
+		if (el instanceof HTMLElement && event instanceof WheelEvent) {
+			const style = window.getComputedStyle(el)
+			if (
+				/(auto|scroll|overlay)/.test(style.overflowY) &&
+				el.scrollHeight > el.clientHeight + 1 &&
+				event.deltaY !== 0
+			) {
+				if (
+					(event.deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) ||
+					(event.deltaY < 0 && el.scrollTop > 1)
+				) {
+					return true
+				}
+			}
+			if (
+				/(auto|scroll|overlay)/.test(style.overflowX) &&
+				el.scrollWidth > el.clientWidth + 1 &&
+				event.deltaX !== 0
+			) {
+				if (
+					(event.deltaX > 0 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1) ||
+					(event.deltaX < 0 && el.scrollLeft > 1)
+				) {
+					return true
+				}
+			}
+		}
+		el = el.parentElement
+	}
+	return false
 }
 
 function create(wrapper: HTMLElement | Window): Lenis {
@@ -44,7 +122,7 @@ function create(wrapper: HTMLElement | Window): Lenis {
 		// A click on a link to another page stops a glide still under way, so it can't fight the
 		// scroll reset of the page it opens.
 		stopInertiaOnNavigate: true,
-		virtualScroll: () => !pageLocked(),
+		virtualScroll: ({ event }) => !shouldYieldWheel(event, wrapper),
 	})
 }
 

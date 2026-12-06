@@ -1,4 +1,4 @@
-import { Paperclip } from 'lucide-react'
+import { Paperclip, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import { useLingui } from '@lingui/react/macro'
@@ -93,8 +93,21 @@ export function UploadButton({ insert }: { insert: InsertAttachment }) {
 				{busy ? t`上传中…` : t`附件`}
 			</button>
 			{error !== null && (
-				<span role="alert" className="text-danger truncate text-meta">
-					{error}
+				<span
+					role="alert"
+					className="text-danger inline-flex max-w-52 items-center gap-1 text-meta"
+				>
+					<span className="truncate" title={error}>
+						{error}
+					</span>
+					<button
+						type="button"
+						aria-label={t`关闭错误提示`}
+						onClick={() => setError(null)}
+						className="text-ink-weak hover:text-ink-strong shrink-0 cursor-pointer"
+					>
+						<X aria-hidden size={12} />
+					</button>
 				</span>
 			)}
 		</span>

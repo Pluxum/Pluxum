@@ -7,9 +7,10 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
 import { IconButton } from '../../components/ui/button'
-import { FormError, Panel, SectionLabel } from '../../components/ui/display'
+import { FormError, Notice, Panel, SectionLabel } from '../../components/ui/display'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { getForumJson } from '../../lib/query'
+import { isUnverified } from '../forum-accounts/unverified-notice'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 
@@ -216,8 +217,10 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 /** `user.profile.tabs` (own profile): weekly email digest toggle. */
 export function DigestSettings({ profile }: SlotProps['user.profile.tabs']) {
 	const { i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta ?? null
+	const viewer = meta?.viewer
 	const isSelf = viewer?.user?.id === profile.user.id
+	const unverified = isUnverified(meta)
 	const queryClient = useQueryClient()
 
 	const prefsQuery = useQuery({
@@ -259,6 +262,11 @@ export function DigestSettings({ profile }: SlotProps['user.profile.tabs']) {
 				</span>
 			</SectionLabel>
 			<Panel className="flex flex-col gap-3 px-4 py-3">
+				{unverified && (
+					<Notice tone="warning">
+						<Trans>邮箱尚未验证，验证后才会实际投递每周摘要邮件。</Trans>
+					</Notice>
+				)}
 				<FormError
 					message={toggleMutation.error instanceof Error ? toggleMutation.error.message : undefined}
 				/>

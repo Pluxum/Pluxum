@@ -202,6 +202,26 @@ export function TrustTab({ profile }: SlotProps['user.profile.tabs']) {
 		)
 	}
 
+	if (statusQuery.isError) {
+		return (
+			<section aria-labelledby="trust-heading">
+				<SectionLabel>
+					<span id="trust-heading">
+						<Trans>信任等级</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+					<span className="text-danger text-meta">
+						<Trans>信任等级信息加载失败</Trans>
+					</span>
+					<Button size="sm" tone="secondary" onPress={() => void statusQuery.refetch()}>
+						<Trans>重试</Trans>
+					</Button>
+				</Panel>
+			</section>
+		)
+	}
+
 	const status = statusQuery.data
 	if (!status) return null
 

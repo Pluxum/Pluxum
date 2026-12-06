@@ -233,7 +233,7 @@ export const ForumCoreWorkbench = workbench.define(import.meta.url, {
 			path: '/forum',
 			title: '论坛管理',
 			icon: 'users',
-			navigation: { label: '论坛管理', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '论坛管理', group: { id: 'forum-core', label: '核心与治理' } },
 			order: 10,
 		},
 	}),

@@ -521,4 +521,30 @@ describe('roles and permission nodes', () => {
 				.find((role) => role.id === 'guest')?.grants,
 		).toEqual([])
 	})
+
+	it('prevents denying critical admin lockout nodes on the built-in admin role', async () => {
+		await using host = await createHost()
+		const core = await host.start(ForumCorePlugin.nodeAddress())
+		const { admin, category } = await seed(core)
+
+		expect(
+			await codeOf(
+				core.setRoleGrant(admin, 'admin', { node: 'roles.manage', categoryId: null, value: false }),
+			),
+		).toBe('role.built_in')
+		expect(
+			await codeOf(
+				core.setRoleGrant(admin, 'admin', { node: '*', categoryId: null, value: false }),
+			),
+		).toBe('role.built_in')
+		expect(
+			await codeOf(
+				core.setRoleGrant(admin, 'admin', {
+					node: 'category.view',
+					categoryId: category.id,
+					value: false,
+				}),
+			),
+		).toBe('role.built_in')
+	})
 })

@@ -1,11 +1,13 @@
 import { parseThreadRef, type CategoryDto, type UserDto } from '@pluxum/domain'
+import { Modal } from '@heroui/react'
 import { msg } from '@lingui/core/macro'
-import { MessagesSquare } from 'lucide-react'
+import { MessagesSquare, Shield } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
 	data,
 	Form,
 	redirect,
+	useLocation,
 	useNavigation,
 	useParams,
 	useRouteLoaderData,
@@ -25,7 +27,7 @@ import {
 	useOpenThreadRef,
 	useStageLinks,
 } from '../components/stage/stage'
-import { Button } from '../components/ui/button'
+import { Button, ButtonLink } from '../components/ui/button'
 import {
 	EmptyState,
 	FormError,
@@ -36,7 +38,8 @@ import {
 	Timestamp,
 } from '../components/ui/display'
 import { TextInputField } from '../components/ui/field'
-import { Pager } from '../components/ui/pager'
+import { KeyboardScope } from '../components/ui/keyboard-scope'
+import { buildPageHref, Pager } from '../components/ui/pager'
 import { forumApi, orThrow, textField } from '../lib/forum-api.server'
 import {
 	defineStage,
@@ -48,7 +51,14 @@ import {
 } from '../lib/stage'
 import type { loader as rootLoader } from '../root'
 import { ProfileCollections } from '../slots/forum-collections/collections'
-import { ProfileSlots, useHasProfileSection, UserHeaderSlots } from '../slots/slots'
+import { UserBanManagement } from '../slots/forum-moderation/user-ban-tab'
+import {
+	ProfileSlots,
+	type SettingsSection,
+	useAvailableSettingsSections,
+	useHasProfileSection,
+	UserHeaderSlots,
+} from '../slots/slots'
 import { badgeRoles, roleLabel } from '../lib/roles'
 import { RoleDot, RoleManager } from '../components/forum/role-manager'
 import { pageTitle } from '../lib/site'
@@ -149,6 +159,14 @@ export async function action({ request, params }: Route.ActionArgs) {
 	return data(failure, { status: result.status })
 }
 
+const SETTINGS_SECTION_LABEL = {
+	profile: msg`基本资料`,
+	notifications: msg`通知与隐私`,
+	security: msg`账号安全`,
+	schedule: msg`定时与胶囊`,
+	developer: msg`开发者与联邦`,
+} as const satisfies Record<SettingsSection, ReturnType<typeof msg>>
+
 export default function UserProfile({ loaderData, actionData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
 	const { user, roles, createdAt, threadCount, noteCount, postCount, threads, can, ghost } =
@@ -161,8 +179,11 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 		) === true
 	const isSelf = forum?.viewer.user?.id === user.id
 	const hasAbout = useHasProfileSection('about')
-	const hasSettingsSection = useHasProfileSection('settings')
-	const hasSettings = (isSelf || can.edit) && hasSettingsSection
+	const availableSettingsSections = useAvailableSettingsSections(isSelf, can.edit)
+	const hasSettings = availableSettingsSections.length > 0
+	const rawSection = searchParams.get('section')
+	const activeSettingsSection =
+		availableSettingsSections.find((sec) => sec === rawSection) ?? availableSettingsSections[0]
 	const rawTab = searchParams.get('tab')
 	const tab: 'topics' | 'notes' | 'collections' | 'about' | 'settings' =
 		rawTab === 'notes'
@@ -183,134 +204,213 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 	const roleList = forum?.roleList ?? []
 	const shownRoles = badgeRoles(roles, roleList)
 	const manageRoles = forum?.viewer.can.manageRoles === true && !ghost && !isSelf
+	const moderationOn = forum?.uiSlots.some((slot) => slot.extId === 'forum-moderation') === true
+	const canBan =
+		moderationOn &&
+		(forum?.viewer.permissions.includes('moderation.ban') ?? false) &&
+		!ghost &&
+		!isSelf
+	const canManageAccount = manageRoles || canBan
+	const [managingAccount, setManagingAccount] = useState(false)
 	const openRef = useOpenThreadRef()
 	const { detail } = useStageLinks()
 	const categories = useRouteLoaderData<typeof stageLoader>('routes/forum-stage')?.categories
 
 	return (
-		<StageSplit label={t`${userName} 的主页`} short={user.displayName}>
-			{(detailOpen) =>
-				detailOpen ? (
-					<>
-						{/* The list's head beside a detail: whose threads, and the way to fold the list away. */}
-						<PaneBar className="gap-2.5!">
-							<UserAvatar user={user} size="sm" />
-							<div className="min-w-0 flex-1 leading-tight">
-								<p className="text-ink-strong truncate font-bold">{user.displayName}</p>
-								{!ghost && (
-									<p className="text-ink-weak text-meta tabular-nums">
-										{tab === 'notes' ? t`${noteCount} 动态` : t`${threadCount} 主题`}
-									</p>
-								)}
-							</div>
-							<FoldListButton />
-						</PaneBar>
-						<UserThreads
-							threads={threads}
-							categories={categories}
-							activeId={openRef}
-							detail={detail}
-						/>
-					</>
-				) : (
-					<>
-						{/* The pane's head (wide screens); the card right below says whose page it is. */}
-						<PaneBar>
-							<p className="text-ink-strong text-heading font-bold">
-								<Trans>主页</Trans>
-							</p>
-						</PaneBar>
-						<Panel className="mb-6 flex flex-wrap items-start gap-4 px-4 py-4">
-							<UserAvatar user={user} size="xl" />
-							<div className="min-w-0 flex-1 basis-56">
-								{renaming ? (
-									<RenameUser
-										name={user.displayName}
-										userHandle={user.handle}
-										max={forum?.limits.displayNameMax}
-										handleMax={forum?.limits.handleMax}
-										error={actionData?.error}
-										onCancel={() => setRenamingFrom(undefined)}
-									/>
-								) : (
-									<>
-										<div className="flex flex-wrap items-center gap-2">
-											<h1 className="text-ink-strong text-[20px] leading-snug font-bold break-words">
-												{user.displayName}
-											</h1>
-											<span className="text-ink-weak font-mono text-meta">@{user.handle}</span>
-											{shownRoles.map((role) => (
-												<Tag key={role.id} tone="accent">
-													<RoleDot role={role} />
-													{roleLabel(i18n, role.id, roleList)}
-												</Tag>
-											))}
-											{!ghost && <UserHeaderSlots user={user} part="badges" />}
-										</div>
-										{/* Ghost holds deleted accounts' posts: only its name is shown. */}
-										{!ghost && (
-											<>
-												<p className="text-ink-weak mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
-													<span>
-														<Trans>加入于</Trans> <Timestamp iso={createdAt} />
-													</span>
-													<span className="tabular-nums">{t`${threadCount} 主题`}</span>
-													<span className="tabular-nums">{t`${noteCount} 动态`}</span>
-													<span className="tabular-nums">{t`${postCount} 回复`}</span>
-												</p>
-												<UserHeaderSlots user={user} part="rest" />
-											</>
+		<>
+			<StageSplit label={t`${userName} 的主页`} short={user.displayName}>
+				{(detailOpen) =>
+					detailOpen ? (
+						<>
+							{/* The list's head beside a detail: whose threads, and the way to fold the list away. */}
+							<PaneBar className="gap-2.5!">
+								<UserAvatar user={user} size="sm" />
+								<div className="min-w-0 flex-1 leading-tight">
+									<p className="text-ink-strong truncate font-bold">{user.displayName}</p>
+									{!ghost && (
+										<p className="text-ink-weak text-meta tabular-nums">
+											{tab === 'notes' ? t`${noteCount} 动态` : t`${threadCount} 主题`}
+										</p>
+									)}
+								</div>
+								<FoldListButton />
+							</PaneBar>
+							<UserThreads
+								threads={threads}
+								categories={categories}
+								activeId={openRef}
+								detail={detail}
+							/>
+						</>
+					) : (
+						<>
+							{/* The pane's head (wide screens); the card right below says whose page it is. */}
+							<PaneBar>
+								<p className="text-ink-strong text-heading font-bold">
+									<Trans>主页</Trans>
+								</p>
+							</PaneBar>
+							<Panel className="mb-6 flex flex-wrap items-start gap-4 px-4 py-4">
+								<UserAvatar user={user} size="xl" />
+								<div className="min-w-0 flex-1 basis-56">
+									{renaming ? (
+										<RenameUser
+											name={user.displayName}
+											userHandle={user.handle}
+											max={forum?.limits.displayNameMax}
+											handleMax={forum?.limits.handleMax}
+											error={actionData?.error}
+											onCancel={() => setRenamingFrom(undefined)}
+										/>
+									) : (
+										<>
+											<div className="flex flex-wrap items-center gap-2">
+												<h1 className="text-ink-strong text-[20px] leading-snug font-bold break-words">
+													{user.displayName}
+												</h1>
+												<span className="text-ink-weak font-mono text-meta">@{user.handle}</span>
+												{shownRoles.map((role) => (
+													<Tag key={role.id} tone="accent">
+														<RoleDot role={role} />
+														{roleLabel(i18n, role.id, roleList)}
+													</Tag>
+												))}
+												{!ghost && <UserHeaderSlots user={user} part="badges" />}
+											</div>
+											{/* Ghost holds deleted accounts' posts: only its name is shown. */}
+											{!ghost && (
+												<>
+													<p className="text-ink-weak mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
+														<span>
+															<Trans>加入于</Trans> <Timestamp iso={createdAt} />
+														</span>
+														<span className="tabular-nums">{t`${threadCount} 主题`}</span>
+														<span className="tabular-nums">{t`${noteCount} 动态`}</span>
+														<span className="tabular-nums">{t`${postCount} 回复`}</span>
+													</p>
+													<UserHeaderSlots user={user} part="rest" />
+												</>
+											)}
+										</>
+									)}
+								</div>
+								{(can.edit || canManageAccount) && !renaming && (
+									<div className="flex flex-wrap items-center gap-2">
+										{can.edit && (
+											<Button
+												tone="ghost"
+												size="sm"
+												onPress={() => setRenamingFrom(profileIdentity)}
+											>
+												<Trans>编辑资料</Trans>
+											</Button>
 										)}
-									</>
-								)}
-							</div>
-							{can.edit && !renaming && (
-								<Button tone="ghost" size="sm" onPress={() => setRenamingFrom(profileIdentity)}>
-									<Trans>编辑资料</Trans>
-								</Button>
-							)}
-						</Panel>
-
-						{!ghost && (
-							<div className="flex flex-col gap-6">
-								<ProfileSlots profile={loaderData} section="status" />
-								{manageRoles && <RoleManager userId={user.id} roles={roleList} />}
-								<section>
-									<ProfileListTabs
-										user={user}
-										tab={tab}
-										collectionsOn={collectionsOn}
-										hasAbout={hasAbout}
-										hasSettings={hasSettings}
-									/>
-									{/* Its own view-transition name: switching tabs moves only this (`tab` motion). */}
-									<div className="[view-transition-name:stage-tab-content]">
-										{tab === 'collections' ? (
-											<ProfileCollections profile={loaderData} />
-										) : tab === 'about' ? (
-											<div className="flex flex-col gap-6 pt-2">
-												<ProfileSlots profile={loaderData} section="about" />
-											</div>
-										) : tab === 'settings' ? (
-											<div className="flex flex-col gap-6 pt-2">
-												<ProfileSlots profile={loaderData} section="settings" />
-											</div>
-										) : (
-											<UserThreads
-												threads={threads}
-												categories={categories}
-												activeId={openRef}
-												detail={detail}
-											/>
+										{canManageAccount && (
+											<Button tone="secondary" size="sm" onPress={() => setManagingAccount(true)}>
+												<Shield aria-hidden />
+												<Trans>管理账号</Trans>
+											</Button>
 										)}
 									</div>
-								</section>
-							</div>
-						)}
-					</>
-				)
-			}
-		</StageSplit>
+								)}
+							</Panel>
+
+							{!ghost && (
+								<div className="flex flex-col gap-6">
+									<ProfileSlots profile={loaderData} section="status" />
+									<section>
+										<ProfileListTabs
+											user={user}
+											tab={tab}
+											collectionsOn={collectionsOn}
+											hasAbout={hasAbout}
+											hasSettings={hasSettings}
+										/>
+										{/* Its own view-transition name: switching tabs moves only this (`tab` motion). */}
+										<div className="[view-transition-name:stage-tab-content]">
+											{tab === 'collections' ? (
+												<ProfileCollections profile={loaderData} />
+											) : tab === 'about' ? (
+												<div className="flex flex-col gap-6 pt-2">
+													<ProfileSlots profile={loaderData} section="about" />
+												</div>
+											) : tab === 'settings' && activeSettingsSection !== undefined ? (
+												<div className="flex flex-col gap-5 pt-2">
+													{availableSettingsSections.length > 1 && (
+														<nav
+															aria-label={t`设置分类`}
+															className="border-line flex flex-wrap gap-1.5 border-b pb-3"
+														>
+															{availableSettingsSections.map((sec) => {
+																const active = sec === activeSettingsSection
+																return (
+																	<StageLink
+																		key={sec}
+																		to={`/u/${user.handle}?tab=settings&section=${sec}`}
+																		aria-current={active ? 'page' : undefined}
+																		className={`inline-flex h-control-sm items-center rounded-[2px] border px-2.5 text-meta transition-colors ${
+																			active
+																				? 'border-accent/40 bg-selected text-ink-strong font-bold'
+																				: 'border-transparent text-ink-weak hover:bg-hover hover:text-ink-strong'
+																		}`}
+																	>
+																		{i18n._(SETTINGS_SECTION_LABEL[sec])}
+																	</StageLink>
+																)
+															})}
+														</nav>
+													)}
+													<div className="flex flex-col gap-6">
+														<ProfileSlots
+															profile={loaderData}
+															section="settings"
+															settingsSection={activeSettingsSection}
+														/>
+													</div>
+												</div>
+											) : (
+												<UserThreads
+													threads={threads}
+													categories={categories}
+													activeId={openRef}
+													detail={detail}
+												/>
+											)}
+										</div>
+									</section>
+								</div>
+							)}
+						</>
+					)
+				}
+			</StageSplit>
+			{managingAccount && (
+				<Modal isOpen onOpenChange={setManagingAccount}>
+					<Modal.Backdrop isKeyboardDismissDisabled={false}>
+						<Modal.Container size="lg">
+							<Modal.Dialog>
+								<KeyboardScope>
+									<Modal.Header>
+										<Modal.Heading className="text-ink-strong text-heading font-bold">
+											<Trans>管理账号 · {userName}</Trans>
+										</Modal.Heading>
+									</Modal.Header>
+									<Modal.Body className="flex flex-col gap-5">
+										{canBan && <UserBanManagement profile={loaderData} />}
+										{manageRoles && <RoleManager userId={user.id} roles={roleList} />}
+									</Modal.Body>
+									<Modal.Footer className="flex justify-end">
+										<Button tone="ghost" size="sm" onPress={() => setManagingAccount(false)}>
+											<Trans>关闭</Trans>
+										</Button>
+									</Modal.Footer>
+								</KeyboardScope>
+							</Modal.Dialog>
+						</Modal.Container>
+					</Modal.Backdrop>
+				</Modal>
+			)}
+		</>
 	)
 }
 
@@ -381,7 +481,6 @@ function ProfileListTabs({
 				<StageLink
 					key={item.id}
 					to={item.to}
-					replace
 					data-tab-id={item.id}
 					aria-current={item.id === tab ? 'page' : undefined}
 					className={`h-control relative inline-flex shrink-0 items-center text-ui transition-colors ${
@@ -408,12 +507,24 @@ function UserThreads({
 	detail: (threadId: string) => string
 }) {
 	const { t } = useLingui()
+	const location = useLocation()
 	return (
 		<>
 			{threads.items.length === 0 ? (
 				<EmptyState
 					icon={MessagesSquare}
 					title={threads.total === 0 ? t`暂无内容` : t`本页无内容`}
+					action={
+						threads.total > 0 ? (
+							<ButtonLink
+								to={buildPageHref(location.pathname, location.search, 1, LIST_PAGE_PARAM)}
+								tone="secondary"
+								size="sm"
+							>
+								<Trans>回到第一页</Trans>
+							</ButtonLink>
+						) : undefined
+					}
 				/>
 			) : (
 				<Panel as="ul" className="divide-line divide-y">

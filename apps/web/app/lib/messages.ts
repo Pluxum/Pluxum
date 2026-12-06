@@ -1,7 +1,7 @@
 // Private messages (Pluxum Messages) in the browser: the shapes the API answers, its calls, and
 // one live connection per tab. A long poll runs while anything on the page listens; it carries the
 // conversation that is open, so its new messages arrive at once, and it keeps the unread count.
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 export const MESSAGES_EXT_ID = 'forum-messages'
 export const MESSAGE_BODY_MAX = 2000
@@ -118,12 +118,15 @@ export function otherMember(
 type Listener = () => void
 type MessageListener = (messages: readonly MessageDto[]) => void
 
+type MessagesConnection = 'connected' | 'reconnecting'
+
 const state = {
 	unread: 0,
 	seq: 0,
 	/** Bumped whenever anything arrived: lists reload on it. */
 	version: 0,
 	open: undefined as string | undefined,
+	connection: 'connected' as MessagesConnection,
 }
 const listeners = new Set<Listener>()
 const messageListeners = new Set<MessageListener>()
@@ -134,10 +137,37 @@ function emit(): void {
 	for (const listener of listeners) listener()
 }
 
+function waitForVisible(signal: AbortSignal): Promise<void> {
+	if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+		return Promise.resolve()
+	}
+	return new Promise((resolve) => {
+		const onVisible = () => {
+			if (document.visibilityState === 'visible' || signal.aborted) {
+				document.removeEventListener('visibilitychange', onVisible)
+				signal.removeEventListener('abort', onAbort)
+				resolve()
+			}
+		}
+		const onAbort = () => {
+			document.removeEventListener('visibilitychange', onVisible)
+			resolve()
+		}
+		document.addEventListener('visibilitychange', onVisible)
+		signal.addEventListener('abort', onAbort, { once: true })
+	})
+}
+
 async function loop(signal: AbortSignal): Promise<void> {
 	let wait = 0
 	let failures = 0
 	while (!signal.aborted) {
+		if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+			// oxlint-disable-next-line no-await-in-loop -- pause polling while the tab is hidden.
+			await waitForVisible(signal)
+			if (signal.aborted) return
+			wait = 0
+		}
 		const query = new URLSearchParams({ since: String(state.seq), wait: String(wait) })
 		if (state.open !== undefined) query.set('conversation', state.open)
 		try {
@@ -147,15 +177,22 @@ async function loop(signal: AbortSignal): Promise<void> {
 				signal,
 			})
 			// Signed out or the plugin stopped: nothing to keep up with.
-			if (response.status === 401 || response.status === 404) return
+			if (response.status === 401 || response.status === 404) {
+				if (state.connection !== 'connected') {
+					state.connection = 'connected'
+					emit()
+				}
+				return
+			}
 			if (!response.ok) throw new Error(`poll: ${response.status}`)
 			// oxlint-disable-next-line no-await-in-loop, typescript/no-unsafe-type-assertion -- see above; the API checks the shape.
 			const result = (await response.json()) as PollResult
 			failures = 0
 			const changed = result.changed && result.seq > state.seq
 			state.seq = Math.max(state.seq, result.seq)
-			if (result.unread !== state.unread || changed) {
+			if (result.unread !== state.unread || changed || state.connection !== 'connected') {
 				state.unread = result.unread
+				state.connection = 'connected'
 				if (changed) state.version += 1
 				emit()
 			}
@@ -166,6 +203,10 @@ async function loop(signal: AbortSignal): Promise<void> {
 		} catch {
 			if (signal.aborted) return
 			failures += 1
+			if (state.connection !== 'reconnecting') {
+				state.connection = 'reconnecting'
+				emit()
+			}
 			// oxlint-disable-next-line no-await-in-loop -- backing off before the next try.
 			await new Promise((resolve) => setTimeout(resolve, Math.min(30_000, 1000 * 2 ** failures)))
 		}
@@ -192,11 +233,25 @@ function subscribe(listener: Listener): () => void {
 	}
 }
 
+/** Seeds the polling cursor from loader data so cold-starting skips already-fetched history. */
+export function seedSeq(seq: number): void {
+	if (seq > state.seq) state.seq = seq
+}
+
 /** Called after something changed the count here (reading, sending). */
 export function setUnread(unread: number): void {
 	if (unread === state.unread) return
 	state.unread = unread
 	emit()
+}
+
+/** Whether live message polling is currently connected or retrying after an error. */
+export function useMessagesConnectionState(): MessagesConnection {
+	return useSyncExternalStore(
+		subscribe,
+		() => state.connection,
+		() => 'connected',
+	)
 }
 
 /** The signed-in member's unread messages, kept live. `enabled` false: no connection. */
@@ -220,15 +275,22 @@ export function useMessagesVersion(): number {
 /** Marks a conversation as the one on screen, and hands its new messages to `onMessages`. */
 export function useOpenConversation(
 	conversationId: string,
+	initialSeq: number,
 	onMessages: (messages: readonly MessageDto[]) => void,
 ): void {
+	const onMessagesRef = useRef(onMessages)
 	useEffect(() => {
+		onMessagesRef.current = onMessages
+	}, [onMessages])
+
+	useEffect(() => {
+		seedSeq(initialSeq)
 		state.open = conversationId
 		// The poll in flight carries the previous conversation; ask again with this one.
 		if (controller !== null) startLoop()
 		const listener: MessageListener = (incoming) => {
 			const mine = incoming.filter((message) => message.conversationId === conversationId)
-			if (mine.length > 0) onMessages(mine)
+			if (mine.length > 0) onMessagesRef.current(mine)
 		}
 		messageListeners.add(listener)
 		const unsubscribe = subscribe(() => undefined)
@@ -237,6 +299,5 @@ export function useOpenConversation(
 			if (state.open === conversationId) state.open = undefined
 			unsubscribe()
 		}
-		// oxlint-disable-next-line react-hooks/exhaustive-deps -- once per conversation; the callback is stable per mount.
-	}, [conversationId])
+	}, [conversationId, initialSeq])
 }

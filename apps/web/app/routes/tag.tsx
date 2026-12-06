@@ -13,6 +13,7 @@ import {
 	useOpenThreadRef,
 	useStageLinks,
 } from '../components/stage/stage'
+import { ButtonLink } from '../components/ui/button'
 import { EmptyState, PageHeader, PaneBar, Panel } from '../components/ui/display'
 import { Pager } from '../components/ui/pager'
 import { forumApi, orThrow } from '../lib/forum-api.server'
@@ -101,7 +102,6 @@ export default function Tag({ loaderData }: Route.ComponentProps) {
 								<StageLink
 									key={option.id}
 									to={option.id === 'new' ? `${base}?order=new` : base}
-									replace
 									aria-current={option.id === order ? 'page' : undefined}
 									className={`rounded-[2px] px-2 py-1 transition-colors ${
 										option.id === order
@@ -116,7 +116,15 @@ export default function Tag({ loaderData }: Route.ComponentProps) {
 						<span className="text-ink-weak shrink-0 text-meta tabular-nums">{t`${count} 帖`}</span>
 					</div>
 					{items.length === 0 ? (
-						<EmptyState icon={Hash} title={total > 0 ? t`本页无内容` : t`该话题下暂无帖子`} />
+						<EmptyState
+							icon={Hash}
+							title={total > 0 ? t`本页无内容` : t`该话题下暂无帖子`}
+							action={
+								<ButtonLink to={total > 0 ? base : '/'} tone="secondary" size="sm">
+									{total > 0 ? t`回到第一页` : t`返回首页`}
+								</ButtonLink>
+							}
+						/>
 					) : (
 						<Panel
 							as="ul"

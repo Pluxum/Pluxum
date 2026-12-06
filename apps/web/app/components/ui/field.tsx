@@ -1,6 +1,7 @@
 import { Description, Input, Label, TextField } from '@heroui/react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff } from 'lucide-react'
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import { useLingui } from '@lingui/react/macro'
 
 import { useDraft } from '../../lib/drafts'
 
@@ -32,6 +33,7 @@ export function TextInputField({
 	autoComplete,
 	minLength,
 	draftKey,
+	onValueChange,
 }: FieldBase & {
 	pattern?: string
 	type?: 'text' | 'email' | 'password'
@@ -39,12 +41,16 @@ export function TextInputField({
 	minLength?: number
 	/** Keeps the text as a draft under this key (Pluxum Drafts), restored when the field opens again. */
 	draftKey?: string
+	onValueChange?: (value: string) => void
 }) {
+	const { t } = useLingui()
 	const [value, setValue] = useState(defaultValue ?? '')
+	const [showPassword, setShowPassword] = useState(false)
 	const latest = useRef(value)
 	useEffect(() => {
 		latest.current = value
-	}, [value])
+		onValueChange?.(value)
+	}, [value, onValueChange])
 	const box = useRef<HTMLDivElement>(null)
 	useDraft({
 		key: draftKey,
@@ -53,6 +59,8 @@ export function TextInputField({
 		restore: setValue,
 		formOf: () => box.current,
 	})
+	const isPassword = type === 'password'
+	const resolvedType = isPassword && showPassword ? 'text' : type
 	return (
 		<TextField
 			ref={box}
@@ -60,15 +68,40 @@ export function TextInputField({
 			isRequired={required}
 			maxLength={maxLength}
 			minLength={minLength}
-			type={type}
+			type={resolvedType}
 			autoComplete={autoComplete}
 			// Controlled only for a draft; otherwise the field keeps the browser's own state.
-			{...(draftKey === undefined ? { defaultValue } : { value, onChange: setValue })}
+			{...(draftKey === undefined
+				? {
+						defaultValue,
+						...(onValueChange !== undefined ? { onChange: (next: string) => setValue(next) } : {}),
+					}
+				: { value, onChange: setValue })}
 			className={className}
 			fullWidth
 		>
 			<Label>{label}</Label>
-			<Input placeholder={placeholder} autoFocus={autoFocus} pattern={pattern} />
+			{isPassword ? (
+				<div className="relative flex w-full items-center">
+					<Input
+						placeholder={placeholder}
+						autoFocus={autoFocus}
+						pattern={pattern}
+						className="w-full pr-10"
+					/>
+					<button
+						type="button"
+						aria-label={showPassword ? t`隐藏密码` : t`显示密码`}
+						aria-pressed={showPassword}
+						onClick={() => setShowPassword((visible) => !visible)}
+						className="text-ink-weak hover:text-ink-strong focus-visible:outline-[var(--c-accent)] absolute right-1 inline-flex size-7 cursor-pointer items-center justify-center rounded-[2px] outline-none focus-visible:outline-2"
+					>
+						{showPassword ? <EyeOff aria-hidden size={15} /> : <Eye aria-hidden size={15} />}
+					</button>
+				</div>
+			) : (
+				<Input placeholder={placeholder} autoFocus={autoFocus} pattern={pattern} />
+			)}
 			{hint !== undefined && <Description>{hint}</Description>}
 		</TextField>
 	)

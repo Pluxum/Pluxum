@@ -18,14 +18,17 @@ export const DigestWorkbench = workbench.define(import.meta.url, {
 		document: './workbench.md',
 		slots: {
 			status: workbench.data(DigestStatus),
-			sendWeekly: workbench.action({ label: '立即投递本周摘要邮件' }),
+			sendWeekly: workbench.action({
+				label: '立即投递本周摘要邮件',
+				confirm: '将立即向所有订阅周报的成员投递本周摘要邮件。继续吗？',
+			}),
 		},
 		placement: {
 			kind: 'route',
 			path: '/forum/digest',
 			title: '离开回顾',
 			icon: 'receipt',
-			navigation: { label: '离开回顾', group: { id: 'forum', label: '论坛' } },
+			navigation: { label: '离开回顾', group: { id: 'forum-notify', label: '通知与触达' } },
 			order: 137,
 		},
 	}),

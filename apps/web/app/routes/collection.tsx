@@ -1,9 +1,17 @@
 import { msg } from '@lingui/core/macro'
 import { t as tm } from '@lingui/core/macro'
 import { Modal } from '@heroui/react'
-import { Bookmark, Lock, Pencil, Trash2, UserCheck, UserPlus } from 'lucide-react'
+import { Bookmark, Lock, Pencil, Trash2, UserCheck, UserPlus, X } from 'lucide-react'
 import { useState } from 'react'
-import { data, Form, redirect, useNavigation, useRouteLoaderData } from 'react-router'
+import {
+	data,
+	Form,
+	redirect,
+	useFetcher,
+	useLocation,
+	useNavigation,
+	useRouteLoaderData,
+} from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/collection'
@@ -16,7 +24,7 @@ import {
 	useOpenThreadRef,
 	useStageLinks,
 } from '../components/stage/stage'
-import { Button } from '../components/ui/button'
+import { Button, ButtonLink } from '../components/ui/button'
 import {
 	Crumbs,
 	EmptyState,
@@ -29,7 +37,7 @@ import {
 import { TextInputField } from '../components/ui/field'
 import { KeyboardScope } from '../components/ui/keyboard-scope'
 import { ActionMenu, ConfirmDialog } from '../components/ui/overlay'
-import { Pager } from '../components/ui/pager'
+import { buildPageHref, Pager } from '../components/ui/pager'
 import {
 	COLLECTION_DESCRIPTION_MAX,
 	COLLECTION_NAME_MAX,
@@ -75,11 +83,12 @@ export async function loader({ request, params, url: location }: Route.LoaderArg
 
 export const shouldRevalidate = listShouldRevalidate()
 
-/** Renames, follows or deletes the collection (`intent`); the plugin decides who may. */
+/** Renames, follows, removes items from, or deletes the collection (`intent`); the plugin decides who may. */
 export async function action({ request, params }: Route.ActionArgs) {
 	const form = await request.formData()
 	const intent = textField(form, 'intent')
 	const id = params.collectionId
+	const actionName = intent === 'remove' ? 'save' : intent
 	const payload =
 		intent === 'update'
 			? {
@@ -92,17 +101,24 @@ export async function action({ request, params }: Route.ActionArgs) {
 				? { id, on: textField(form, 'on') === 'true' }
 				: intent === 'delete'
 					? { id }
-					: null
+					: intent === 'remove'
+						? { collectionId: id, threadId: textField(form, 'threadId'), on: false }
+						: null
 	if (payload === null) {
-		return data({ error: tm(await i18nFromRequest(request))`请求内容无法解析。` }, { status: 400 })
+		return data(
+			{ error: tm(await i18nFromRequest(request))`请求内容无法解析。`, intent },
+			{ status: 400 },
+		)
 	}
-	const result = await forumApi.extAction(request, COLLECTIONS_EXT_ID, intent, payload)
-	if (!result.ok) return data({ error: result.error.message }, { status: result.status })
+	const result = await forumApi.extAction(request, COLLECTIONS_EXT_ID, actionName, payload)
+	if (!result.ok) {
+		return data({ error: result.error.message, intent }, { status: result.status })
+	}
 	if (intent === 'delete') {
 		const viewer = orThrow(await forumApi.meta(request)).viewer.user
 		return redirect(viewer === null ? '/' : `/u/${viewer.handle}`)
 	}
-	return { error: null, done: intent }
+	return { error: null, done: intent, intent }
 }
 
 export default function Collection({ loaderData, actionData }: Route.ComponentProps) {
@@ -111,6 +127,7 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 	const openRef = useOpenThreadRef()
 	const { detail } = useStageLinks()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer.user ?? null
+	const location = useLocation()
 	const navigation = useNavigation()
 	// The dialog stays open until a save succeeds: it remembers the answer it was opened over.
 	const [editOpenedOver, setEditOpenedOver] = useState<typeof actionData | 'closed'>('closed')
@@ -119,7 +136,11 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 	const editing =
 		editOpenedOver !== 'closed' && !(actionData !== editOpenedOver && done === 'update')
 	const setEditing = (open: boolean) => setEditOpenedOver(open ? actionData : 'closed')
+	const actionIntent =
+		actionData !== undefined && 'intent' in actionData ? actionData.intent : undefined
 	const error = actionData?.error ?? undefined
+	const modalError = actionIntent === 'update' ? error : undefined
+	const pageError = actionIntent !== 'update' ? error : undefined
 	const busy = navigation.state !== 'idle'
 	const base = `/collections/${collection.id}`
 	const name = collection.name
@@ -219,7 +240,7 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 									) : undefined
 								}
 							/>
-							{!editing && <FormError message={error} />}
+							{!editing && <FormError message={pageError} />}
 						</>
 					)}
 					{items.length === 0 ? (
@@ -227,6 +248,21 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 							icon={Bookmark}
 							title={total > 0 ? t`本页无内容` : t`暂无帖子`}
 							hint={collection.mine && total === 0 ? t`可在帖子「⋯」菜单中收藏` : undefined}
+							action={
+								total > 0 ? (
+									<ButtonLink
+										to={buildPageHref(location.pathname, location.search, 1, LIST_PAGE_PARAM)}
+										tone="secondary"
+										size="sm"
+									>
+										<Trans>回到第一页</Trans>
+									</ButtonLink>
+								) : (
+									<ButtonLink to="/" tone="secondary" size="sm">
+										<Trans>返回首页</Trans>
+									</ButtonLink>
+								)
+							}
 						/>
 					) : (
 						<Panel
@@ -241,6 +277,9 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 										href={detail(thread.ref)}
 										isActive={thread.ref === openRef || thread.id === openRef}
 										category={thread.category}
+										trailingAction={
+											collection.mine ? <RemoveThreadButton threadId={thread.id} /> : undefined
+										}
 									/>
 								) : (
 									<ThreadRow
@@ -249,6 +288,9 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 										href={detail(thread.ref)}
 										isActive={thread.ref === openRef || thread.id === openRef}
 										category={thread.category}
+										trailingAction={
+											collection.mine ? <RemoveThreadButton threadId={thread.id} /> : undefined
+										}
 									/>
 								),
 							)}
@@ -261,7 +303,7 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 								isOpen={editing}
 								onOpenChange={setEditing}
 								collection={collection}
-								error={error}
+								error={modalError}
 								busy={busy}
 							/>
 							<ConfirmDialog
@@ -277,6 +319,30 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 				</>
 			)}
 		</StageSplit>
+	)
+}
+
+function RemoveThreadButton({ threadId }: { threadId: string }) {
+	const { t } = useLingui()
+	const fetcher = useFetcher<typeof action>()
+	const busy = fetcher.state !== 'idle'
+	const error = fetcher.state === 'idle' ? (fetcher.data?.error ?? undefined) : undefined
+	return (
+		<fetcher.Form method="post" className="inline-flex items-center gap-1">
+			<input type="hidden" name="intent" value="remove" />
+			<input type="hidden" name="threadId" value={threadId} />
+			{error !== undefined && (
+				<span role="alert" className="text-danger text-micro">
+					{error}
+				</span>
+			)}
+			<Button type="submit" tone="ghost" size="sm" isPending={busy} aria-label={t`从收藏夹移出`}>
+				<X aria-hidden size={14} />
+				<span className="max-sm:sr-only">
+					<Trans>移出</Trans>
+				</span>
+			</Button>
+		</fetcher.Form>
 	)
 }
 

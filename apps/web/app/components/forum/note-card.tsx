@@ -17,7 +17,9 @@ import { UserAvatar } from './user-avatar'
 /** Whether a click landed on something of its own (a link, a button, a field) inside the card. */
 function onOwnControl(target: EventTarget | null, card: HTMLElement): boolean {
 	const element = target instanceof Element ? target : null
-	const control = element?.closest('a, button, input, textarea, select, [role="button"], label')
+	const control = element?.closest(
+		'a, button, input, textarea, select, [role="button"], label, summary, details, span.spoiler',
+	)
 	return control !== null && control !== undefined && card.contains(control)
 }
 
@@ -34,6 +36,7 @@ export function NoteCard({
 	category,
 	showAuthor = true,
 	fresh = false,
+	trailingAction,
 }: {
 	thread: ThreadDto
 	href: string
@@ -43,6 +46,7 @@ export function NoteCard({
 	/** Lists that mix categories name the stream, like a row names its category. */
 	category?: Pick<CategoryDto, 'slug' | 'name'>
 	showAuthor?: boolean
+	trailingAction?: React.ReactNode
 }) {
 	const { t } = useLingui()
 	const navigate = useStageNavigate()
@@ -68,6 +72,7 @@ export function NoteCard({
 				isActive ? 'border-l-accent bg-selected' : 'border-l-transparent'
 			}${fresh ? ' animate-fresh-in' : ''}`}
 			onClick={(event) => {
+				if (event.defaultPrevented) return
 				const card = event.currentTarget
 				const found = lightbox ? imagesForClick(event, card) : null
 				if (lightbox && found) {
@@ -136,7 +141,10 @@ export function NoteCard({
 							</span>
 						</StageLink>
 						{/* A note has no title to lead with: the mark closes its line, at the card's edge. */}
-						<UnreadDot thread={thread} hidden={isActive} className="ml-auto" />
+						<span className="ml-auto flex shrink-0 items-center gap-1.5">
+							<UnreadDot thread={thread} hidden={isActive} />
+							{trailingAction}
+						</span>
 					</p>
 					{opening !== undefined && (
 						<>

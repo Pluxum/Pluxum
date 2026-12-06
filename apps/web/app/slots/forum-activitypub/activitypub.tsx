@@ -2,7 +2,7 @@ import { t as tm } from '@lingui/core/macro'
 import { UserMinus, UserPlus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
+import { useRouteLoaderData, useSearchParams } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
@@ -77,6 +77,8 @@ function parseStatus(raw: unknown): ActivityPubStatus | null {
  */
 export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
 	const { t, i18n } = useLingui()
+	const [searchParams] = useSearchParams()
+	const inSettings = searchParams.get('tab') === 'settings'
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
 	const isSelf = viewer?.id === profile.user.id
 	const queryClient = useQueryClient()
@@ -85,6 +87,7 @@ export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
 
 	const statusQuery = useQuery({
 		queryKey: [EXT_ID, 'status', profile.user.handle],
+		enabled: !inSettings || isSelf,
 		queryFn: async ({ signal }) =>
 			parseStatus(
 				await getForumJson(
@@ -132,16 +135,38 @@ export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
 		onSettled: () => setUnfollowingUri(null),
 	})
 
+	if (inSettings && !isSelf) return null
+
 	if (statusQuery.isLoading) {
 		return (
 			<section aria-labelledby="fediverse-heading">
 				<SectionLabel>
 					<span id="fediverse-heading">
-						<Trans>联邦社交</Trans>
+						{inSettings ? <Trans>联邦社交关注管理</Trans> : <Trans>联邦社交</Trans>}
 					</span>
 				</SectionLabel>
 				<Panel className="text-ink-weak px-4 py-3 text-meta">
 					<Trans>加载中…</Trans>
+				</Panel>
+			</section>
+		)
+	}
+
+	if (statusQuery.isError) {
+		return (
+			<section aria-labelledby="fediverse-heading">
+				<SectionLabel>
+					<span id="fediverse-heading">
+						{inSettings ? <Trans>联邦社交关注管理</Trans> : <Trans>联邦社交</Trans>}
+					</span>
+				</SectionLabel>
+				<Panel className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+					<span className="text-danger text-meta">
+						<Trans>联邦社交状态加载失败</Trans>
+					</span>
+					<Button size="sm" tone="secondary" onPress={() => void statusQuery.refetch()}>
+						<Trans>重试</Trans>
+					</Button>
 				</Panel>
 			</section>
 		)
@@ -155,30 +180,19 @@ export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
 	const unfollowError =
 		unfollowMutation.error instanceof Error ? unfollowMutation.error.message : undefined
 
-	return (
-		<section aria-labelledby="fediverse-heading">
-			<SectionLabel>
-				<span id="fediverse-heading">
-					<Trans>联邦社交</Trans>
-				</span>
-			</SectionLabel>
-			<Panel className="flex flex-col gap-3 px-4 py-3">
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<div className="flex flex-col gap-0.5">
-						<span className="text-ink-strong text-ui font-bold">{status.fediverseHandle}</span>
-						<code className="text-ink-weak text-meta break-all">{status.actorUri}</code>
-					</div>
-					<div className="text-ink-weak flex items-center gap-4 text-meta tabular-nums">
-						<span>
-							<Trans>联邦关注者 {status.followersCount}</Trans>
-						</span>
-						<span>
-							<Trans>跨站关注 {status.followingCount}</Trans>
-						</span>
-					</div>
-				</div>
-
-				{isSelf && (
+	if (inSettings) {
+		return (
+			<section aria-labelledby="fediverse-settings-heading">
+				<SectionLabel>
+					<span id="fediverse-settings-heading">
+						<Trans>联邦社交关注管理</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="flex flex-col gap-3 px-4 py-3">
+					<p className="text-ink-weak text-meta">
+						<Trans>联邦标识：</Trans>
+						<span className="text-ink-strong font-bold">{status.fediverseHandle}</span>
+					</p>
 					<form
 						onSubmit={(event) => {
 							event.preventDefault()
@@ -207,35 +221,31 @@ export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
 							<Trans>跨站关注</Trans>
 						</Button>
 					</form>
-				)}
-
-				<FormError message={followError ?? unfollowError} />
-
-				{status.following.length > 0 && (
-					<div className="border-line-soft border-t pt-2.5">
-						<div className="label mb-1.5">
-							<Trans>已关注的远程账号</Trans>
-						</div>
-						<ul className="divide-y divide-line-soft text-meta">
-							{status.following.map((target) => {
-								const busy = unfollowMutation.isPending && unfollowingUri === target.actorUri
-								return (
-									<li
-										key={target.actorUri}
-										className="flex items-center justify-between gap-2 py-1.5"
-									>
-										<span className="text-ink min-w-0 truncate">{target.actorUri}</span>
-										<div className="flex shrink-0 items-center gap-2">
-											{target.status && (
-												<Tag tone={target.status === 'accepted' ? 'success' : 'neutral'}>
-													{target.status === 'accepted'
-														? t`已接受`
-														: target.status === 'pending'
-															? t`待确认`
-															: target.status}
-												</Tag>
-											)}
-											{isSelf && (
+					<FormError message={followError ?? unfollowError} />
+					{status.following.length > 0 && (
+						<div className="border-line-soft border-t pt-2.5">
+							<div className="label mb-1.5">
+								<Trans>已关注的远程账号</Trans>
+							</div>
+							<ul className="divide-y divide-line-soft text-meta">
+								{status.following.map((target) => {
+									const busy = unfollowMutation.isPending && unfollowingUri === target.actorUri
+									return (
+										<li
+											key={target.actorUri}
+											className="flex items-center justify-between gap-2 py-1.5"
+										>
+											<span className="text-ink min-w-0 truncate">{target.actorUri}</span>
+											<div className="flex shrink-0 items-center gap-2">
+												{target.status && (
+													<Tag tone={target.status === 'accepted' ? 'success' : 'neutral'}>
+														{target.status === 'accepted'
+															? t`已接受`
+															: target.status === 'pending'
+																? t`待确认`
+																: target.status}
+													</Tag>
+												)}
 												<Button
 													size="sm"
 													tone="ghost"
@@ -250,11 +260,64 @@ export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
 													<UserMinus aria-hidden />
 													<Trans>取关</Trans>
 												</Button>
-											)}
-										</div>
-									</li>
-								)
-							})}
+											</div>
+										</li>
+									)
+								})}
+							</ul>
+						</div>
+					)}
+				</Panel>
+			</section>
+		)
+	}
+
+	return (
+		<section aria-labelledby="fediverse-heading">
+			<SectionLabel>
+				<span id="fediverse-heading">
+					<Trans>联邦社交</Trans>
+				</span>
+			</SectionLabel>
+			<Panel className="flex flex-col gap-3 px-4 py-3">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div className="flex flex-col gap-0.5">
+						<span className="text-ink-strong text-ui font-bold">{status.fediverseHandle}</span>
+						<code className="text-ink-weak text-meta break-all">{status.actorUri}</code>
+					</div>
+					<div className="text-ink-weak flex items-center gap-4 text-meta tabular-nums">
+						<span>
+							<Trans>联邦关注者 {status.followersCount}</Trans>
+						</span>
+						<span>
+							<Trans>跨站关注 {status.followingCount}</Trans>
+						</span>
+					</div>
+				</div>
+
+				{status.following.length > 0 && (
+					<div className="border-line-soft border-t pt-2.5">
+						<div className="label mb-1.5">
+							<Trans>已关注的远程账号</Trans>
+						</div>
+						<ul className="divide-y divide-line-soft text-meta">
+							{status.following.map((target) => (
+								<li
+									key={target.actorUri}
+									className="flex items-center justify-between gap-2 py-1.5"
+								>
+									<span className="text-ink min-w-0 truncate">{target.actorUri}</span>
+									{target.status && (
+										<Tag tone={target.status === 'accepted' ? 'success' : 'neutral'}>
+											{target.status === 'accepted'
+												? t`已接受`
+												: target.status === 'pending'
+													? t`待确认`
+													: target.status}
+										</Tag>
+									)}
+								</li>
+							))}
 						</ul>
 					</div>
 				)}

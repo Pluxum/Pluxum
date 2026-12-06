@@ -9,6 +9,7 @@ import { Button, ButtonLink } from '../components/ui/button'
 import { FormError, PageHeader, Panel } from '../components/ui/display'
 import { NativeSelect, TextInputField } from '../components/ui/field'
 import { attachBounty } from '../lib/bounty.server'
+import { ComposerOptionsProvider, useComposerOptions } from '../lib/composer-options'
 import { forumApi, orThrow, textField } from '../lib/forum-api.server'
 import { attachLive } from '../lib/live.server'
 import { attachPoll } from '../lib/polls.server'
@@ -57,7 +58,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 			anonymous,
 		})
 		if (!scheduled.ok) return data({ error: scheduled.error.message }, { status: scheduled.status })
-		return redirect(`/c/${category.slug}`)
+		return redirect(`/c/${category.slug}?scheduled=1`)
 	}
 	const capsuleUnlockAt = textField(form, 'capsuleUnlockAt').trim()
 	if (capsuleUnlockAt !== '') {
@@ -86,13 +87,16 @@ export async function action({ request, params }: Route.ActionArgs) {
 		anonymous,
 	})
 	if (!result.ok) return data({ error: result.error.message }, { status: result.status })
-	// A refused poll leaves the thread standing; its author can add it from the post's menu.
-	await Promise.all([
-		attachPoll(request, form, result.value.id),
-		attachLive(request, form, result.value.id),
-		attachBounty(request, form, result.value.id),
-	])
-	return redirect(`/c/${category.slug}/t/${result.value.ref}`)
+	const attachErrors = (
+		await Promise.all([
+			attachPoll(request, form, result.value.id),
+			attachLive(request, form, result.value.id),
+			attachBounty(request, form, result.value.id),
+		])
+	).filter((msg): msg is string => msg !== null && msg !== '')
+	const warning =
+		attachErrors.length > 0 ? `?attachWarning=${encodeURIComponent(attachErrors.join('；'))}` : ''
+	return redirect(`/c/${category.slug}/t/${result.value.ref}${warning}`)
 }
 
 export default function ThreadNew({ loaderData, actionData }: Route.ComponentProps) {
@@ -122,49 +126,65 @@ export default function ThreadNew({ loaderData, actionData }: Route.ComponentPro
 				}
 			/>
 			<Panel as="section" className="p-4">
-				<Form method="post" className="flex flex-col gap-4">
-					<FormError message={actionData?.error} />
-					{/* Picked here, not by changing the URL, so a change keeps what is written. */}
-					<label className="flex flex-col gap-1">
-						<span className="label">
-							<Trans>版块</Trans>
-						</span>
-						<NativeSelect key={category.slug} name="category" defaultValue={category.slug}>
-							{boards.map((board) => (
-								<option key={board.id} value={board.slug}>
-									{board.name}
-								</option>
-							))}
-						</NativeSelect>
-					</label>
-					<TextInputField
-						name="title"
-						label={t`标题`}
-						required
-						maxLength={limits?.threadTitleMax}
-						placeholder={t`输入标题`}
-						autoFocus
-						draftKey="topic:title"
-					/>
-					<Composer
-						label={t`内容`}
-						required
-						maxLength={limits?.postBodyMax}
-						rows={12}
-						draftKey="topic"
-						opening
-						openingKind="topic"
-					/>
-					<div className="flex justify-end gap-2">
-						<ButtonLink to={`/c/${category.slug}`} tone="ghost">
-							<Trans>取消</Trans>
-						</ButtonLink>
-						<Button type="submit" tone="primary" isPending={submitting}>
-							<Trans context="verb">发布</Trans>
-						</Button>
-					</div>
-				</Form>
+				<ComposerOptionsProvider>
+					<Form method="post" className="flex flex-col gap-4">
+						<FormError message={actionData?.error} />
+						{/* Picked here, not by changing the URL, so a change keeps what is written. */}
+						<label className="flex flex-col gap-1">
+							<span className="label">
+								<Trans>版块</Trans>
+							</span>
+							<NativeSelect key={category.slug} name="category" defaultValue={category.slug}>
+								{boards.map((board) => (
+									<option key={board.id} value={board.slug}>
+										{board.name}
+									</option>
+								))}
+							</NativeSelect>
+						</label>
+						<TextInputField
+							name="title"
+							label={t`标题`}
+							required
+							maxLength={limits?.threadTitleMax}
+							placeholder={t`输入标题`}
+							autoFocus
+							draftKey="topic:title"
+						/>
+						<Composer
+							label={t`内容`}
+							required
+							maxLength={limits?.postBodyMax}
+							rows={12}
+							draftKey="topic"
+							opening
+							openingKind="topic"
+						/>
+						<div className="flex justify-end gap-2">
+							<ButtonLink to={`/c/${category.slug}`} tone="ghost">
+								<Trans>取消</Trans>
+							</ButtonLink>
+							<ThreadNewSubmitButton submitting={submitting} />
+						</div>
+					</Form>
+				</ComposerOptionsProvider>
 			</Panel>
 		</div>
+	)
+}
+
+function ThreadNewSubmitButton({ submitting }: { submitting: boolean }) {
+	const { t } = useLingui()
+	const { scheduleMode } = useComposerOptions()
+	const label =
+		scheduleMode === 'scheduled'
+			? t`定时发布`
+			: scheduleMode === 'capsule'
+				? t`发布时间胶囊`
+				: t({ message: '发布', context: 'verb' })
+	return (
+		<Button type="submit" tone="primary" isPending={submitting}>
+			{label}
+		</Button>
 	)
 }
