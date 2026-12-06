@@ -362,6 +362,10 @@ msgstr "「时间胶囊」立即建立主题但严格封存正文，直到到期
 msgid "@user@mastodon.social"
 msgstr "@user@mastodon.social"
 
+#: app/slots/forum-follows/follow.tsx
+msgid "<0>{followers}</0> 粉丝"
+msgstr "<0>{followers}</0> 粉丝"
+
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "1 小时"
 msgstr "1 小时"
@@ -560,10 +564,6 @@ msgstr "不能给自己发私信"
 msgid "与上一版的差异"
 msgstr "与上一版的差异"
 
-#: app/slots/forum-digest/digest.tsx
-#~ msgid "与你相关的新回复"
-#~ msgstr "与你相关的新回复"
-
 #: app/lib/hotkeys.ts
 msgid "专注阅读"
 msgstr "专注阅读"
@@ -750,10 +750,6 @@ msgstr "你的信任等级已提升至 TL{level}"
 #: app/slots/forum-digest/digest.tsx
 msgid "你离开期间"
 msgstr "你离开期间"
-
-#: app/slots/forum-digest/digest.tsx
-#~ msgid "你离开期间的新动态"
-#~ msgstr "你离开期间的新动态"
 
 #: app/slots/forum-agents/agents.tsx
 msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
@@ -1993,7 +1989,6 @@ msgid "成员"
 msgstr "成员"
 
 #: app/routes/messages.tsx
-#: app/routes/user.tsx
 msgid "我"
 msgstr "我"
 
@@ -3157,10 +3152,6 @@ msgstr "管理员指定（自动计算为 TL{0}）"
 msgid "管理员设定："
 msgstr "管理员设定："
 
-#: app/slots/forum-follows/follow.tsx
-msgid "粉丝"
-msgstr "粉丝"
-
 #: app/components/composer/rich-editor.tsx
 msgid "粗体"
 msgstr "粗体"
@@ -3302,10 +3293,6 @@ msgstr "聚合论坛内引用转发与分叉讨论连接"
 #: app/slots/forum-schedule/schedule.tsx
 msgid "胶囊已解封"
 msgstr "胶囊已解封"
-
-#: app/slots/forum-digest/digest.tsx
-#~ msgid "自"
-#~ msgstr "自"
 
 #: app/slots/forum-forks/forks.tsx
 msgid "自动引用原楼层摘要"
@@ -3820,10 +3807,6 @@ msgstr "链接预览"
 msgctxt "menu action"
 msgid "锁定"
 msgstr "锁定"
-
-#: app/slots/forum-digest/digest.tsx
-#~ msgid "错过的高热话题"
-#~ msgstr "错过的高热话题"
 
 #: app/slots/forum-polls/polls.tsx
 msgid "问题（可选）"

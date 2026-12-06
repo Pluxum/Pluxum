@@ -138,11 +138,7 @@ export function TrustBadge({ user, compact }: SlotProps['user.header']) {
 	const ext = userTrustOf(user.ext ?? {})
 	if (ext === null) return null
 	const tone = ext.level >= 2 ? 'success' : ext.level === 1 ? 'accent' : 'neutral'
-	return (
-		<Tag tone={tone} icon={ShieldCheck}>
-			{compact ? `TL${ext.level}` : trustLevelLabel(i18n, ext.level)}
-		</Tag>
-	)
+	return <Tag tone={tone}>{compact ? `TL${ext.level}` : trustLevelLabel(i18n, ext.level)}</Tag>
 }
 
 /** `thread.view`: periodically records reading time while signed-in user reads a thread. */

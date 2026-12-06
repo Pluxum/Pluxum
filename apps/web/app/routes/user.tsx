@@ -1,6 +1,6 @@
 import { parseThreadRef, type CategoryDto, type UserDto } from '@pluxum/domain'
 import { msg } from '@lingui/core/macro'
-import { CalendarDays, MessagesSquare } from 'lucide-react'
+import { MessagesSquare } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
 	data,
@@ -245,25 +245,20 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 													{roleLabel(i18n, role.id, roleList)}
 												</Tag>
 											))}
-											{isSelf && (
-												<Tag>
-													<Trans>我</Trans>
-												</Tag>
-											)}
+											{!ghost && <UserHeaderSlots user={user} part="badges" />}
 										</div>
 										{/* Ghost holds deleted accounts' posts: only its name is shown. */}
 										{!ghost && (
 											<>
 												<p className="text-ink-weak mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
-													<span className="flex items-center gap-1">
-														<CalendarDays aria-hidden size={12} />
+													<span>
 														<Trans>加入于</Trans> <Timestamp iso={createdAt} />
 													</span>
 													<span className="tabular-nums">{t`${threadCount} 主题`}</span>
 													<span className="tabular-nums">{t`${noteCount} 动态`}</span>
 													<span className="tabular-nums">{t`${postCount} 回复`}</span>
 												</p>
-												<UserHeaderSlots user={user} />
+												<UserHeaderSlots user={user} part="rest" />
 											</>
 										)}
 									</>

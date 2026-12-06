@@ -436,7 +436,7 @@ export function PointsBadge({ user }: SlotProps['user.header']) {
 	if (!record(ext) || typeof ext.balance !== 'number') return null
 	const balance = ext.balance
 	return (
-		<Tag tone="neutral" icon={Coins}>
+		<Tag tone="neutral">
 			<Trans>{balance} 积分</Trans>
 		</Tag>
 	)

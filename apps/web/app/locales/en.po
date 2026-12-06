@@ -362,6 +362,10 @@ msgstr "Time Capsules publish immediately with sealed content until unlock time.
 msgid "@user@mastodon.social"
 msgstr "@user@mastodon.social"
 
+#: app/slots/forum-follows/follow.tsx
+msgid "<0>{followers}</0> 粉丝"
+msgstr "{followers, plural, one {<0>{followers}</0> Follower} other {<0>{followers}</0> Followers}}"
+
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "1 小时"
 msgstr "1 hour"
@@ -560,10 +564,6 @@ msgstr "You can’t message yourself"
 msgid "与上一版的差异"
 msgstr "Changes from the previous version"
 
-#: app/slots/forum-digest/digest.tsx
-#~ msgid "与你相关的新回复"
-#~ msgstr "New replies mentioning or answering you"
-
 #: app/lib/hotkeys.ts
 msgid "专注阅读"
 msgstr "Focus reading"
@@ -750,10 +750,6 @@ msgstr "Your trust level has been upgraded to TL{level}"
 #: app/slots/forum-digest/digest.tsx
 msgid "你离开期间"
 msgstr "While you were away"
-
-#: app/slots/forum-digest/digest.tsx
-#~ msgid "你离开期间的新动态"
-#~ msgstr "What you missed while away"
 
 #: app/slots/forum-agents/agents.tsx
 msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
@@ -1993,7 +1989,6 @@ msgid "成员"
 msgstr "Member"
 
 #: app/routes/messages.tsx
-#: app/routes/user.tsx
 msgid "我"
 msgstr "You"
 
@@ -3157,10 +3152,6 @@ msgstr "Admin override (auto-computed: TL{0})"
 msgid "管理员设定："
 msgstr "Admin Override:"
 
-#: app/slots/forum-follows/follow.tsx
-msgid "粉丝"
-msgstr "Followers"
-
 #: app/components/composer/rich-editor.tsx
 msgid "粗体"
 msgstr "Bold"
@@ -3302,10 +3293,6 @@ msgstr "Connected graph of quotes, reposts, and forked discussions"
 #: app/slots/forum-schedule/schedule.tsx
 msgid "胶囊已解封"
 msgstr "Capsule Unlocked"
-
-#: app/slots/forum-digest/digest.tsx
-#~ msgid "自"
-#~ msgstr "Since"
 
 #: app/slots/forum-forks/forks.tsx
 msgid "自动引用原楼层摘要"
@@ -3820,10 +3807,6 @@ msgstr "Link preview"
 msgctxt "menu action"
 msgid "锁定"
 msgstr "Lock"
-
-#: app/slots/forum-digest/digest.tsx
-#~ msgid "错过的高热话题"
-#~ msgstr "Popular discussions you missed"
 
 #: app/slots/forum-polls/polls.tsx
 msgid "问题（可选）"

@@ -63,7 +63,7 @@ import {
 	PointsBadge,
 	PointsTab,
 } from './forum-bounty/bounty'
-import { FediverseHandleBadge, FediverseTab } from './forum-activitypub/activitypub'
+import { FediverseTab } from './forum-activitypub/activitypub'
 import {
 	AgentsSettingsTab,
 	BotBadge,
@@ -241,7 +241,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'user.profile.tabs': PointsTab,
 	},
 	'forum-activitypub': {
-		'user.header': FediverseHandleBadge,
 		'user.profile.tabs': FediverseTab,
 	},
 	'forum-agents': {
@@ -321,12 +320,7 @@ const SLOT_LAST: Partial<Record<MountedSlot, readonly string[]>> = {
 	'post.footer': ['forum-reactions'],
 }
 
-const USER_HEADER_BADGE_EXTS = new Set([
-	'forum-trust',
-	'forum-bounty',
-	'forum-agents',
-	'forum-activitypub',
-])
+const USER_HEADER_BADGE_EXTS = new Set(['forum-trust', 'forum-bounty', 'forum-agents'])
 
 export type ProfileSection = 'status' | 'about' | 'settings'
 
@@ -453,13 +447,27 @@ export function ThreadBadgeSlots({
 }
 
 /** What running extensions put beside a member's name. */
-export function UserHeaderSlots({ user, compact = false }: { user: UserDto; compact?: boolean }) {
+export function UserHeaderSlots({
+	user,
+	compact = false,
+	part = 'all',
+}: {
+	user: UserDto
+	compact?: boolean
+	/** The profile page puts the badges in its name row (`badges`) and the rest below (`rest`). */
+	part?: 'all' | 'badges' | 'rest'
+}) {
 	const entries = useFilled('user.header')
 	const badges = entries.filter(([extId]) => USER_HEADER_BADGE_EXTS.has(extId))
 	const others = entries.filter(([extId]) => !USER_HEADER_BADGE_EXTS.has(extId))
+	if (part === 'badges') {
+		return badges.map(([extId, Component]) => (
+			<Component key={extId} user={user} compact={compact} />
+		))
+	}
 	return (
 		<>
-			{badges.length > 0 && (
+			{part === 'all' && badges.length > 0 && (
 				<div
 					className={
 						compact

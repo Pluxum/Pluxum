@@ -1,5 +1,5 @@
 import { t as tm } from '@lingui/core/macro'
-import { Globe, UserMinus, UserPlus } from 'lucide-react'
+import { UserMinus, UserPlus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
@@ -69,31 +69,6 @@ function parseStatus(raw: unknown): ActivityPubStatus | null {
 		followers: parseActorList(raw.followers),
 		following: parseActorList(raw.following),
 	}
-}
-
-/** `user.header`: shows the member's Fediverse `@handle@domain` identity tag. */
-export function FediverseHandleBadge({ user, compact }: SlotProps['user.header']) {
-	const query = useQuery({
-		queryKey: [EXT_ID, 'status', user.handle],
-		enabled: !compact,
-		queryFn: async ({ signal }) =>
-			parseStatus(
-				await getForumJson(
-					`/ext/${EXT_ID}/status?handle=${encodeURIComponent(user.handle)}`,
-					signal,
-				),
-			),
-		staleTime: 60_000,
-	})
-
-	const status = query.data
-	if (!status || !status.enabled || compact) return null
-
-	return (
-		<Tag tone="neutral" icon={Globe} className="max-w-full min-w-0">
-			<span className="truncate">{status.fediverseHandle}</span>
-		</Tag>
-	)
 }
 
 /**
