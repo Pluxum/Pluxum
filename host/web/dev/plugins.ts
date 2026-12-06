@@ -19,17 +19,13 @@ import { ForumQuotesPlugin } from '@pluxum/quotes'
 import { ForumSearchPlugin } from '@pluxum/search'
 import { ForumTagsPlugin } from '@pluxum/tags'
 import { ForumCollectionsPlugin } from '@pluxum/collections'
-import { ForumPollsPlugin } from '@pluxum/polls'
+import { ForumModesPlugin } from '@pluxum/modes'
 import { ForumWeatherPlugin } from '@pluxum/weather'
 import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumAnnotationsPlugin } from '@pluxum/annotations'
 import { ForumForksPlugin } from '@pluxum/forks'
-import { ForumWikiPlugin } from '@pluxum/wiki'
 import { ForumTrustPlugin } from '@pluxum/trust'
 import { ForumDigestPlugin } from '@pluxum/digest'
-import { ForumLivePlugin } from '@pluxum/live'
-import { ForumSchedulePlugin } from '@pluxum/schedule'
-import { ForumAnonymousPlugin } from '@pluxum/anonymous'
 import { ForumGraphPlugin } from '@pluxum/graph'
 import { ForumBountyPlugin } from '@pluxum/bounty'
 import { ForumActivityPubPlugin } from '@pluxum/activitypub'
@@ -61,17 +57,13 @@ const forumPlugins = [
 	ForumQuotesPlugin,
 	ForumTagsPlugin,
 	ForumCollectionsPlugin,
-	ForumPollsPlugin,
+	ForumModesPlugin,
 	ForumWeatherPlugin,
 	ForumPresencePlugin,
 	ForumAnnotationsPlugin,
 	ForumForksPlugin,
-	ForumWikiPlugin,
 	ForumTrustPlugin,
 	ForumDigestPlugin,
-	ForumLivePlugin,
-	ForumSchedulePlugin,
-	ForumAnonymousPlugin,
 	ForumGraphPlugin,
 	ForumBountyPlugin,
 	ForumActivityPubPlugin,

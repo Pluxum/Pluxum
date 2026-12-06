@@ -1,6 +1,6 @@
 import type { UserDto } from '@pluxum/domain'
 
-/** Whether `user` is an anonymous per-thread alias from `@pluxum/anonymous`. */
+/** Whether `user` is an anonymous per-thread alias from Pluxum Thread Modes. */
 export function isAnonymousUser(user: Pick<UserDto, 'handle' | 'ext'>): boolean {
 	const value = user.ext?.['forum-anonymous']
 	if (

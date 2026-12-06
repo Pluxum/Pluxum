@@ -32,17 +32,13 @@ import { ForumRedisPlugin } from '@pluxum/redis'
 import { ForumSearchPlugin } from '@pluxum/search'
 import { ForumTagsPlugin } from '@pluxum/tags'
 import { ForumCollectionsPlugin } from '@pluxum/collections'
-import { ForumPollsPlugin } from '@pluxum/polls'
+import { ForumModesPlugin } from '@pluxum/modes'
 import { ForumWeatherPlugin } from '@pluxum/weather'
 import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumAnnotationsPlugin } from '@pluxum/annotations'
 import { ForumForksPlugin } from '@pluxum/forks'
-import { ForumWikiPlugin } from '@pluxum/wiki'
 import { ForumTrustPlugin } from '@pluxum/trust'
 import { ForumDigestPlugin } from '@pluxum/digest'
-import { ForumLivePlugin } from '@pluxum/live'
-import { ForumSchedulePlugin } from '@pluxum/schedule'
-import { ForumAnonymousPlugin } from '@pluxum/anonymous'
 import { ForumGraphPlugin } from '@pluxum/graph'
 import { ForumBountyPlugin } from '@pluxum/bounty'
 import { ForumActivityPubPlugin } from '@pluxum/activitypub'
@@ -110,9 +106,8 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumTagsPlugin, autoStart: true },
 			// Collections of threads, public or private, that others can follow.
 			{ plugin: ForumCollectionsPlugin, autoStart: true },
-			// Polls on opening posts.
-			{ plugin: ForumPollsPlugin, autoStart: true },
-			// 「沉睡 N 天后被顶起」 on threads a reply woke after a long sleep.
+			// Thread modes: polls, wiki floors, live threads, scheduled posts, treehole aliases.
+			{ plugin: ForumModesPlugin, autoStart: true },
 			// How busy each category is, as weather; in memory only.
 			{ plugin: ForumWeatherPlugin, autoStart: true },
 			// Live viewers and typing indicators per thread; in memory only.
@@ -121,18 +116,10 @@ export default defineHostApplication(async (startup) => {
 			{ plugin: ForumAnnotationsPlugin, autoStart: true },
 			// Fork a new topic from any post with bidirectional links.
 			{ plugin: ForumForksPlugin, autoStart: true },
-			// Collaborative Wiki opening posts.
-			{ plugin: ForumWikiPlugin, autoStart: true },
 			// Progressive TL0-TL3 trust levels & capability gates.
 			{ plugin: ForumTrustPlugin, autoStart: true },
 			// While-you-were-away home recap and weekly email digest.
 			{ plugin: ForumDigestPlugin, autoStart: true },
-			// Live threads with streaming updates and end recap.
-			{ plugin: ForumLivePlugin, autoStart: true },
-			// Scheduled publishing and sealed time capsules.
-			{ plugin: ForumSchedulePlugin, autoStart: true },
-			// Treehole per-thread consistent anonymous aliases.
-			{ plugin: ForumAnonymousPlugin, autoStart: true },
 			// Thread quote + fork relationship graph.
 			{ plugin: ForumGraphPlugin, autoStart: true },
 			// Community points wallet and thread bounties.
