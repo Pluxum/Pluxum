@@ -11,7 +11,7 @@ import { UserAvatar } from '../../components/forum/user-avatar'
 import { StageLink } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
 import { BottomSheet } from '../../components/ui/bottom-sheet'
-import { Timestamp } from '../../components/ui/display'
+import { MetaList, Timestamp } from '../../components/ui/display'
 import { NARROW_QUERY, useMediaQuery } from '../../lib/media'
 import { resolveNotificationHref } from './href'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
@@ -259,15 +259,12 @@ function PopoverRow({
 						{item.body}
 					</span>
 				)}
-				<span className="text-ink-weak mt-1 flex items-center gap-1.5 text-meta">
+				<MetaList as="span" className="text-ink-weak mt-1 text-meta">
 					{item.actor !== null && (
-						<>
-							<span className="truncate">{item.actor.displayName}</span>
-							<span aria-hidden>·</span>
-						</>
+						<span className="text-ink truncate">{item.actor.displayName}</span>
 					)}
-					<Timestamp iso={item.createdAt} />
-				</span>
+					<Timestamp iso={item.createdAt} className="shrink-0" />
+				</MetaList>
 			</span>
 			{!read && (
 				<span aria-label={t`未读`} className="bg-accent mt-1.5 size-2 shrink-0 rounded-full" />

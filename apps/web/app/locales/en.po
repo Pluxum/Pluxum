@@ -7,14 +7,6 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
-#: app/routes/moderation.tsx
-msgid "· 备注：{resolutionNote}"
-msgstr "· Note: {resolutionNote}"
-
-#: app/routes/moderation.tsx
-msgid "· 被举报作者："
-msgstr "· Reported author: "
-
 #: app/slots/forum-attachments/upload.tsx
 msgid "“{tooLargeName}”超过 {maxSize}。"
 msgstr "“{tooLargeName}” is over {maxSize}."
@@ -90,6 +82,10 @@ msgstr "{actor} accepted your answer in \"{title}\" and awarded {amount} points"
 msgid "{actor} 采纳了你的回答"
 msgstr "{actor} accepted your answer"
 
+#: app/slots/forum-bounty/bounty.tsx
+msgid "{amount} 积分奖励给最佳回答"
+msgstr "{amount} pts for the accepted answer"
+
 #: app/routes/thread.tsx
 msgid "{author} 的动态"
 msgstr "{author}'s note"
@@ -129,6 +125,10 @@ msgstr "{count, plural, one {# post} other {# posts}}"
 #: app/slots/forum-annotations/annotations.tsx
 msgid "{count} 条划词批注"
 msgstr "{count, plural, one {# annotation} other {# annotations}}"
+
+#: app/slots/forum-polls/polls.tsx
+msgid "{count} 项"
+msgstr "{count, plural, one {# option} other {# options}}"
 
 #: app/lib/format.ts
 msgid "{days, plural, other {#天前}}"
@@ -344,6 +344,10 @@ msgstr "{viewerCount, plural, one {# viewer} other {# viewers}}"
 msgid "{voters} 人参与"
 msgstr "{voters, plural, one {# voter} other {# voters}}"
 
+#: app/slots/forum-polls/polls.tsx
+msgid "{votes} 票"
+msgstr "{votes, plural, one {# vote} other {# votes}}"
+
 #: app/slots/forum-bounty/bounty.tsx
 msgid "{walletBalance} 积分"
 msgstr "{walletBalance} pts"
@@ -388,10 +392,6 @@ msgstr "24 hours"
 msgid "24 小时 {posts} 帖"
 msgstr "{posts, plural, one {# post} other {# posts}} in 24h"
 
-#: app/slots/forum-weather/weather.tsx
-msgid "24 小时 {posts} 帖 · 日均 {usual} 帖"
-msgstr "{posts, plural, one {# post} other {# posts}} in 24h · {usual}/day avg"
-
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "30 天"
 msgstr "30 days"
@@ -415,10 +415,6 @@ msgstr "AI service is not configured or unavailable"
 #: app/slots/forum-agents/agents.tsx
 msgid "Bot"
 msgstr "Bot"
-
-#: app/slots/forum-agents/agents.tsx
-msgid "Bot · {model}"
-msgstr "Bot · {model}"
 
 #: app/slots/forum-agents/agents.tsx
 msgid "Bot 名称"
@@ -469,8 +465,8 @@ msgid "Wiki"
 msgstr "Wiki"
 
 #: app/slots/forum-wiki/wiki.tsx
-msgid "Wiki 协作主楼 · 成员可直接编辑并保留修订历史"
-msgstr "Wiki opening post · Members can collaboratively edit with full revision history"
+msgid "Wiki 协作主楼"
+msgstr "Wiki opening post"
 
 #: app/slots/forum-quotes/quotes.tsx
 #: app/slots/forum-solved/solved.tsx
@@ -897,8 +893,8 @@ msgid "全部退出"
 msgstr "Log out everywhere"
 
 #: app/routes/notifications.tsx
-msgid "全部通知 · {total}"
-msgstr "All notifications · {total}"
+msgid "全部通知"
+msgstr "All notifications"
 
 #: app/routes/collection.tsx
 #: app/slots/forum-collections/collections.tsx
@@ -1086,10 +1082,6 @@ msgstr "Pagination"
 #: app/components/palette/command-palette.tsx
 msgid "切换主题"
 msgstr "Switch theme"
-
-#: app/components/palette/command-palette.tsx
-msgid "切换主题 · {themeName}"
-msgstr "Switch theme · {themeName}"
 
 #: app/components/composer/composer.tsx
 msgid "切换到富文本模式？"
@@ -1357,15 +1349,12 @@ msgstr "New thread"
 msgid "发布主题奖励"
 msgstr "New topic reward"
 
+#: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/lib/hotkeys.ts
 msgid "发布新主题"
 msgstr "New thread"
-
-#: app/components/palette/command-palette.tsx
-msgid "发布新主题 · {name}"
-msgstr "New thread · {name}"
 
 #: app/routes/thread-new.tsx
 msgid "发布时间胶囊"
@@ -1606,6 +1595,7 @@ msgstr "Back to page 1"
 msgid "回到顶部"
 msgstr "Back to top"
 
+#: app/components/dock/composer-dock.tsx
 #: app/lib/hotkeys.ts
 msgid "回复"
 msgstr "Reply"
@@ -1629,10 +1619,6 @@ msgstr "replying to"
 msgctxt "verb"
 msgid "回复"
 msgstr "Reply"
-
-#: app/components/dock/composer-dock.tsx
-msgid "回复 · {replyTo}"
-msgstr "Reply · {replyTo}"
 
 #: app/components/forum/post.tsx
 msgid "回复 {targetName}"
@@ -1709,6 +1695,10 @@ msgstr "Resolve and delete thread"
 #: app/routes/moderation.tsx
 msgid "处理并删除内容"
 msgstr "Resolve and delete content"
+
+#: app/routes/moderation.tsx
+msgid "备注：{resolutionNote}"
+msgstr "Note: {resolutionNote}"
 
 #: app/routes/moderation.tsx
 msgid "备注（可选）"
@@ -1820,8 +1810,8 @@ msgid "实时推送：开"
 msgstr "Live push: On"
 
 #: app/routes/graph.tsx
-msgid "实线：分叉新主题 · 虚线：引用/转发 · 拖拽平移，点击节点查看详情"
-msgstr "Solid: fork · Dashed: quote/repost · Drag to pan, click a node for details"
+msgid "实线：分叉新主题"
+msgstr "Solid: fork"
 
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
@@ -1876,8 +1866,8 @@ msgid "导航菜单"
 msgstr "Navigation menu"
 
 #: app/slots/forum-schedule/schedule.tsx
-msgid "封存中 · 将于 <0/> 解封"
-msgstr "Sealed · Unlocks at <0/>"
+msgid "封存中"
+msgstr "Sealed"
 
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "封禁原因"
@@ -1911,6 +1901,10 @@ msgstr "Ban account"
 #: app/routes/conversation.tsx
 msgid "将「{removeName}」移出群聊？"
 msgstr "Remove \"{removeName}\" from this group chat?"
+
+#: app/slots/forum-schedule/schedule.tsx
+msgid "将于 <0/> 解封"
+msgstr "Unlocks at <0/>"
 
 #: app/components/composer/rich-editor.tsx
 msgid "小标题"
@@ -2253,8 +2247,8 @@ msgid "悬赏过期退回"
 msgstr "Bounty refunded (expired)"
 
 #: app/slots/forum-bounty/bounty.tsx
-msgid "悬赏进行中 · {amount} 积分奖励给最佳回答"
-msgstr "Bounty active · {amount} pts for the accepted answer"
+msgid "悬赏进行中"
+msgstr "Bounty active"
 
 #: app/lib/roles.ts
 #: app/routes/home.tsx
@@ -2264,6 +2258,10 @@ msgstr "Member"
 #: app/routes/conversation.tsx
 msgid "成员列表"
 msgstr "Members"
+
+#: app/slots/forum-wiki/wiki.tsx
+msgid "成员可直接编辑并保留修订历史"
+msgstr "Members can collaboratively edit with full revision history"
 
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
@@ -2335,10 +2333,6 @@ msgctxt "verb"
 msgid "投票"
 msgstr "Vote"
 
-#: app/slots/forum-polls/polls.tsx
-msgid "投票 · {count} 项"
-msgstr "Poll · {count, plural, one {# option} other {# options}}"
-
 #: app/lib/api-errors.ts
 msgid "投票已截止"
 msgstr "Poll closed"
@@ -2350,6 +2344,10 @@ msgstr "A poll needs {min} to {max} options"
 #: app/lib/hotkeys.ts
 msgid "折叠版块栏"
 msgstr "Collapse categories"
+
+#: app/routes/graph.tsx
+msgid "拖拽平移，点击节点查看详情"
+msgstr "Drag to pan, click a node for details"
 
 #: app/components/hover/hover-cards.tsx
 msgid "指向第 {floor} 楼"
@@ -2409,8 +2407,8 @@ msgid "搜索“{query}”"
 msgstr "Search “{query}”"
 
 #: app/components/palette/command-palette.tsx
-msgid "搜索主题 · > 命令 · # 版块"
-msgstr "Search threads · > commands · # categories"
+msgid "搜索主题，> 命令，# 版块"
+msgstr "Search threads, > commands, # categories"
 
 #: app/components/palette/command-palette.tsx
 msgid "搜索主题、版块或输入命令"
@@ -2720,6 +2718,10 @@ msgstr "Unable to reach remote Fediverse account"
 msgid "无法读取该图片"
 msgstr "Couldn’t read image"
 
+#: app/slots/forum-weather/weather.tsx
+msgid "日均 {usual} 帖"
+msgstr "{usual}/day avg"
+
 #: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "时长：{durationText}。原因：{trimmedReason}"
 msgstr "Duration: {durationText}. Reason: {trimmedReason}"
@@ -2905,8 +2907,8 @@ msgid "未读"
 msgstr "Unread"
 
 #: app/routes/notifications.tsx
-msgid "未读通知 · {total}"
-msgstr "Unread notifications · {total}"
+msgid "未读通知"
+msgstr "Unread notifications"
 
 #: app/lib/api-errors.ts
 msgid "未配置邮件，请联系管理员重设"
@@ -3653,10 +3655,6 @@ msgstr "Admin Override:"
 msgid "管理账号"
 msgstr "Manage account"
 
-#: app/routes/user.tsx
-msgid "管理账号 · {userName}"
-msgstr "Manage account · {userName}"
-
 #: app/components/composer/rich-editor.tsx
 msgid "粗体"
 msgstr "Bold"
@@ -3856,6 +3854,10 @@ msgstr "Helpful reactions"
 msgid "菜单数据加载失败"
 msgstr "Failed to load menu data"
 
+#: app/routes/graph.tsx
+msgid "虚线：引用/转发"
+msgstr "Dashed: quote/repost"
+
 #: app/components/composer/rich-editor.tsx
 msgid "行内代码"
 msgstr "Inline code"
@@ -3863,6 +3865,10 @@ msgstr "Inline code"
 #: app/slots/forum-forks/forks.tsx
 msgid "补充说明（可选）"
 msgstr "Opening note (optional)"
+
+#: app/routes/moderation.tsx
+msgid "被举报作者："
+msgstr "Reported author: "
 
 #: app/slots/forum-follows/follow.tsx
 msgid "被关注时通知"

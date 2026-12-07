@@ -16,7 +16,7 @@ import {
 } from '../../components/hover/hover-cards'
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
-import { FormError } from '../../components/ui/display'
+import { FormError, MetaList } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { previewTarget, type PreviewTarget } from '../../lib/preview'
 import { getForumJson } from '../../lib/query'
@@ -209,10 +209,10 @@ export function QuotedBySidebar({ thread }: SlotProps['thread.sidebar']) {
 										? item.threadTitle
 										: t`${noteAuthor} 的动态`}
 								</span>
-								<span className="text-ink-weak block truncate text-micro">
-									{noteAuthor}
-									{item.excerpt !== '' && ` · ${item.excerpt}`}
-								</span>
+								<MetaList as="span" className="text-ink-weak text-micro">
+									<span className="text-ink shrink-0">{noteAuthor}</span>
+									{item.excerpt !== '' && <span className="min-w-0 truncate">{item.excerpt}</span>}
+								</MetaList>
 							</StageLink>
 						</li>
 					)
@@ -344,15 +344,14 @@ function CardBody({
 					<span className="text-ink-weak ml-1.5 font-normal tabular-nums">#{floor}</span>
 				)}
 			</span>
-			<span className="text-ink-weak flex flex-wrap items-center gap-x-2 text-meta">
+			<MetaList as="span" className="text-ink-weak flex-wrap text-meta">
+				<span className="text-ink">{card.author}</span>
 				<span>{card.category ?? i18n._(STREAM_LABEL)}</span>
-				<span aria-hidden>·</span>
-				<span>{card.author}</span>
 				<span className="flex items-center gap-1 tabular-nums">
 					<MessageSquare aria-hidden size={12} />
 					{card.replies}
 				</span>
-			</span>
+			</MetaList>
 			{card.excerpt !== '' && (
 				<span className="text-ink text-ui line-clamp-3 leading-relaxed break-words">
 					{card.excerpt}

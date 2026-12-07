@@ -11,7 +11,7 @@ import type { loader as rootLoader } from '../../root'
 import type { InsertAttachment } from '../../slots/slots'
 import { Composer } from '../composer/composer'
 import { Button, IconButton } from '../ui/button'
-import { FormError } from '../ui/display'
+import { FormError, MetaList } from '../ui/display'
 import { ConfirmDialog } from '../ui/overlay'
 
 /** The reply the dock is writing: to which thread, and the route that takes the post. */
@@ -183,7 +183,6 @@ function Dock({
 	}
 
 	const replyTo = target.title
-	const title = t`回复 · ${replyTo}`
 
 	return (
 		<>
@@ -228,11 +227,14 @@ function Dock({
 					<PenSquare aria-hidden size={14} className="text-ink-weak shrink-0" />
 					<button
 						type="button"
-						className="text-ink-strong min-w-0 flex-1 cursor-pointer truncate text-left font-bold"
+						className="text-ink-strong min-w-0 flex-1 cursor-pointer text-left font-bold"
 						onClick={() => onSize(size === 'min' ? 'half' : 'min')}
 						aria-expanded={size !== 'min'}
 					>
-						{title}
+						<MetaList as="span">
+							<span className="shrink-0">{t`回复`}</span>
+							<span className="text-ink-weak min-w-0 truncate font-normal">{replyTo}</span>
+						</MetaList>
 					</button>
 					<IconButton
 						label={size === 'min' ? t`展开` : t`最小化`}

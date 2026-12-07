@@ -27,6 +27,7 @@ import { Button, ButtonAnchor, ButtonLink } from '../components/ui/button'
 import {
 	EmptyState,
 	FormError,
+	MetaList,
 	PageHeader,
 	Panel,
 	Tag,
@@ -512,31 +513,33 @@ function ReportCard({
 				<div className="flex flex-wrap items-center gap-2">
 					<Tag tone={statusMeta.tone}>{i18n._(statusMeta.label)}</Tag>
 					<Tag>{report.targetType === 'thread' ? t`主题举报` : t`帖子举报`}</Tag>
-					<span className="text-ink-weak flex items-center gap-1.5 text-meta">
-						<span>
-							<Trans>举报人：</Trans>
-						</span>
-						<StageLink
-							to={`/u/${report.reporter.handle}`}
-							className="text-ink-strong inline-flex items-center gap-1 font-bold hover:underline"
-						>
-							<UserAvatar user={report.reporter} size="sm" />
-							<span>{report.reporter.displayName}</span>
-						</StageLink>
-					</span>
-					{report.targetAuthor !== null && (
-						<span className="text-ink-weak flex items-center gap-1.5 text-meta">
+					<MetaList className="text-ink-weak flex-wrap gap-y-1 text-meta">
+						<li className="flex items-center gap-1.5">
 							<span>
-								<Trans>· 被举报作者：</Trans>
+								<Trans>举报人：</Trans>
 							</span>
 							<StageLink
-								to={`/u/${report.targetAuthor.handle}`}
-								className="text-ink-strong font-bold hover:underline"
+								to={`/u/${report.reporter.handle}`}
+								className="text-ink-strong inline-flex items-center gap-1 font-bold hover:underline"
 							>
-								{report.targetAuthor.displayName}
+								<UserAvatar user={report.reporter} size="sm" />
+								<span>{report.reporter.displayName}</span>
 							</StageLink>
-						</span>
-					)}
+						</li>
+						{report.targetAuthor !== null && (
+							<li className="flex items-center gap-1.5">
+								<span>
+									<Trans>被举报作者：</Trans>
+								</span>
+								<StageLink
+									to={`/u/${report.targetAuthor.handle}`}
+									className="text-ink-strong font-bold hover:underline"
+								>
+									{report.targetAuthor.displayName}
+								</StageLink>
+							</li>
+						)}
+					</MetaList>
 				</div>
 
 				<div className="flex items-center gap-3 text-meta">
@@ -558,8 +561,8 @@ function ReportCard({
 			</div>
 
 			{report.status !== 'open' && (
-				<div className="text-ink-weak flex flex-wrap items-center gap-x-2 gap-y-1 text-meta">
-					<span>
+				<MetaList className="text-ink-weak flex-wrap gap-y-1 text-meta">
+					<li>
 						{report.resolvedBy !== null ? (
 							report.status === 'dismissed' ? (
 								<Trans>
@@ -589,17 +592,16 @@ function ReportCard({
 						) : (
 							t`由管理人员处理`
 						)}
-					</span>
+					</li>
 					{report.resolvedAt !== null && (
-						<>
-							<span>·</span>
+						<li>
 							<Timestamp iso={report.resolvedAt} />
-						</>
+						</li>
 					)}
 					{report.resolutionNote !== null && (
-						<span className="text-ink break-words">{t`· 备注：${resolutionNote}`}</span>
+						<li className="text-ink min-w-0 break-words">{t`备注：${resolutionNote}`}</li>
 					)}
-				</div>
+				</MetaList>
 			)}
 
 			{report.status === 'open' && (

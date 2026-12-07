@@ -6,7 +6,7 @@ import { useFetcher, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
-import { FormError, Tag } from '../../components/ui/display'
+import { FormError, MetaList, Tag } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { ConfirmDialog } from '../../components/ui/overlay'
 import { useThreadContext } from '../../lib/thread-context'
@@ -39,10 +39,17 @@ export function WikiBadge({ thread, tagClassName }: SlotProps['thread.badges']) 
 export function WikiFooter({ post }: SlotProps['post.footer']) {
 	if (post.number !== 1 || !isWikiEntity(post)) return null
 	return (
-		<p className="text-ink-weak flex items-center gap-1.5 px-4 pb-3 text-meta lg:px-5">
-			<BookOpen aria-hidden size={13} />
-			<Trans>Wiki 协作主楼 · 成员可直接编辑并保留修订历史</Trans>
-		</p>
+		<div className="text-ink-weak flex items-center gap-1.5 px-4 pb-3 text-meta lg:px-5">
+			<BookOpen aria-hidden size={13} className="shrink-0" />
+			<MetaList className="flex-wrap gap-y-0.5">
+				<li className="text-ink">
+					<Trans>Wiki 协作主楼</Trans>
+				</li>
+				<li>
+					<Trans>成员可直接编辑并保留修订历史</Trans>
+				</li>
+			</MetaList>
+		</div>
 	)
 }
 

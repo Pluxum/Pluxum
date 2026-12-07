@@ -20,6 +20,8 @@ import { Button, ButtonLink } from '../components/ui/button'
 import {
 	EmptyState,
 	FormError,
+	HeadingCount,
+	MetaList,
 	PageHeader,
 	PaneBar,
 	Panel,
@@ -307,7 +309,8 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 					) : (
 						<section>
 							<SectionLabel>
-								{t`搜索结果`} · {results.total}
+								{t`搜索结果`}
+								<HeadingCount value={results.total} />
 							</SectionLabel>
 							<Panel as="ol" className="divide-line divide-y">
 								{results.items.map((hit) => (
@@ -447,32 +450,27 @@ function SearchHitRow({
 					/>
 				)}
 
-				<div className="text-ink-weak mt-1.5 flex min-w-0 items-center gap-x-2 text-meta">
-					<StageLink
-						to={`/u/${hit.author.handle}`}
-						className="text-ink relative z-10 min-w-0 truncate hover:underline"
-					>
-						{hit.author.displayName}
-					</StageLink>
+				<MetaList className="text-ink-weak mt-1.5 text-meta">
+					<li className="text-ink min-w-0 truncate">
+						<StageLink to={`/u/${hit.author.handle}`} className="relative z-10 hover:underline">
+							{hit.author.displayName}
+						</StageLink>
+					</li>
 					{category !== undefined && (
-						<>
-							<span aria-hidden className="shrink-0">
-								·
-							</span>
+						<li className="max-w-32 shrink-0 truncate">
 							<StageLink
 								to={`/c/${category.slug}`}
 								prefetch="intent"
-								className="hover:text-ink-strong relative z-10 max-w-32 shrink-0 truncate hover:underline"
+								className="hover:text-ink-strong relative z-10 hover:underline"
 							>
 								{category.name}
 							</StageLink>
-						</>
+						</li>
 					)}
-					<span aria-hidden className="shrink-0">
-						·
-					</span>
-					<Timestamp iso={hit.createdAt} className="shrink-0 whitespace-nowrap" />
-				</div>
+					<li className="shrink-0 whitespace-nowrap">
+						<Timestamp iso={hit.createdAt} />
+					</li>
+				</MetaList>
 			</div>
 		</li>
 	)

@@ -21,7 +21,7 @@ import { ThreadRow } from '../components/forum/rows'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
 import { Button, ButtonLink, IconButton } from '../components/ui/button'
-import { EmptyState, FormError, Panel, TabIndicator } from '../components/ui/display'
+import { EmptyState, FormError, MetaList, Panel, TabIndicator } from '../components/ui/display'
 import { Pager } from '../components/ui/pager'
 import { TextInputField } from '../components/ui/field'
 import {
@@ -225,9 +225,11 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 						</h1>
 						<FeedTabs feed={feed} following={followingAvailable} />
 						<div className="flex items-center gap-3 lg:ml-auto">
-							<span className="text-ink-weak text-meta tabular-nums max-lg:hidden xl:hidden">
-								{t`${categoryCount} 版块`} · {t`${totalThreads} 主题`} · {t`${totalPosts} 帖子`}
-							</span>
+							<MetaList className="text-ink-weak text-meta tabular-nums max-lg:hidden xl:hidden">
+								<li>{t`${categoryCount} 版块`}</li>
+								<li>{t`${totalThreads} 主题`}</li>
+								<li>{t`${totalPosts} 帖子`}</li>
+							</MetaList>
 							{/* With the note box, the way to a topic sits beside it: one place to write from. */}
 							{signedIn && !canPostNote && <NewThreadMenu categories={postable} />}
 						</div>
@@ -590,7 +592,7 @@ function CategoryItem({ category }: { category: CategoryDto }) {
 			<StageLink
 				to={`/c/${category.slug}`}
 				prefetch="intent"
-				title={`${t`${threadCount} 主题`} · ${t`${postCount} 帖子`}`}
+				title={`${t`${threadCount} 主题`}，${t`${postCount} 帖子`}`}
 				className="hover:bg-hover active:bg-pressed col-span-full grid grid-cols-subgrid items-center px-3 py-2.5 transition-colors"
 			>
 				<span className="flex min-w-0 items-center gap-3">

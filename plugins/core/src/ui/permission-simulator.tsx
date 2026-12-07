@@ -14,7 +14,7 @@ import { IconShieldCheck } from '@tabler/icons-react'
 import { useState } from 'react'
 import type { AdminPermissionCheckTarget, AdminRolesView } from '../workbench.ts'
 import { checkPermission } from './admin.scope.ts'
-import { ContextSelect, NodePicker, UserSearchSelect } from './permission-controls.tsx'
+import { ContextSelect, MetaList, NodePicker, UserSearchSelect } from './permission-controls.tsx'
 
 /** Interactive permission simulator for guests, users, or hypothetical role holders. */
 export function PermissionSimulator({
@@ -169,8 +169,14 @@ export function PermissionSimulator({
 						<Stack gap={4}>
 							<Text size="sm">{check.data.reason}</Text>
 							{lastChecked !== null && (
-								<Text size="xs" c="dimmed">
-									{lastChecked.targetLabel} · {lastChecked.nodeLabel} · {lastChecked.scopeLabel}
+								<Text size="xs" c="dimmed" component="div">
+									<MetaList>
+										<Text span inherit c="var(--mantine-color-text)">
+											{lastChecked.targetLabel}
+										</Text>
+										<span>{lastChecked.nodeLabel}</span>
+										<span>{lastChecked.scopeLabel}</span>
+									</MetaList>
 								</Text>
 							)}
 						</Stack>

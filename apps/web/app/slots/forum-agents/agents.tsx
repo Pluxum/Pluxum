@@ -21,7 +21,14 @@ import { useRouteLoaderData } from 'react-router'
 
 import { StageLink } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
-import { FormError, Panel, SectionLabel, Tag, Timestamp } from '../../components/ui/display'
+import {
+	FormError,
+	MetaList,
+	Panel,
+	SectionLabel,
+	Tag,
+	Timestamp,
+} from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { ConfirmDialog } from '../../components/ui/overlay'
@@ -246,7 +253,16 @@ export function BotBadge({ user, compact }: SlotProps['user.header']) {
 
 	return (
 		<Tag tone="accent" icon={Bot}>
-			{!compact && model !== null ? <Trans>Bot · {model}</Trans> : <Trans>Bot</Trans>}
+			{!compact && model !== null ? (
+				<MetaList as="span" className="gap-x-1.5">
+					<span>
+						<Trans>Bot</Trans>
+					</span>
+					<span className="font-normal opacity-80">{model}</span>
+				</MetaList>
+			) : (
+				<Trans>Bot</Trans>
+			)}
 		</Tag>
 	)
 }

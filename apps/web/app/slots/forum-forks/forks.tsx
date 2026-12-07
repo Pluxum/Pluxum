@@ -2,13 +2,13 @@ import type { PostDto, ThreadDto } from '@pluxum/domain'
 import { Modal } from '@heroui/react'
 import { t as tm } from '@lingui/core/macro'
 import { GitFork } from 'lucide-react'
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
-import { FormError } from '../../components/ui/display'
+import { FormError, MetaList } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { ConfirmDialog } from '../../components/ui/overlay'
@@ -296,17 +296,18 @@ export function ForkedToFooter({ post }: SlotProps['post.footer']) {
 					<GitFork aria-hidden size={12} />
 					<Trans>分叉主题：</Trans>
 				</span>
-				{links.map((link, index) => (
-					<Fragment key={link.threadId}>
-						{index > 0 && <span aria-hidden>·</span>}
-						<StageLink
-							to={`/c/${link.categorySlug}/t/${link.threadRef}`}
-							className="text-accent hover:underline"
-						>
-							{link.title}
-						</StageLink>
-					</Fragment>
-				))}
+				<MetaList className="flex-wrap gap-y-1">
+					{links.map((link) => (
+						<li key={link.threadId} className="min-w-0 break-words">
+							<StageLink
+								to={`/c/${link.categorySlug}/t/${link.threadRef}`}
+								className="text-accent hover:underline"
+							>
+								{link.title}
+							</StageLink>
+						</li>
+					))}
+				</MetaList>
 			</div>
 		</div>
 	)

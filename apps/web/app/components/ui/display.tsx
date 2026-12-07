@@ -1,6 +1,7 @@
 import { ChevronRight, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
 import { useLingui } from '@lingui/react/macro'
 
 import { formatDateTime, formatHumanTime } from '../../lib/format'
@@ -153,6 +154,25 @@ export function Timestamp({ iso, className }: { iso: string; className?: string 
 	)
 }
 
+/**
+ * A row of facts about one thing (author, category, time), one `<li>` each. Items are told apart by
+ * spacing and by their own tone and weight, never by separator glyphs. Inside phrasing content
+ * (a button, a heading, a badge) pass `as="span"` with `<span>` items.
+ */
+export function MetaList({
+	as: Element = 'ul',
+	className,
+	children,
+}: {
+	as?: 'ul' | 'span'
+	className?: string
+	children: ReactNode
+}) {
+	return (
+		<Element className={`flex min-w-0 items-center gap-x-3 ${className ?? ''}`}>{children}</Element>
+	)
+}
+
 export function Crumbs({
 	items,
 	className = 'mb-4',
@@ -264,6 +284,11 @@ export function Panel({
 	children: React.ReactNode
 }) {
 	return <Element className={`bg-panel rounded-[2px] ${className ?? ''}`}>{children}</Element>
+}
+
+/** A heading's count (`版块 12`): set off from the bold label by weight and tone, not a separator. */
+export function HeadingCount({ value }: { value: number }) {
+	return <span className="ml-2 font-normal tracking-normal tabular-nums opacity-70">{value}</span>
 }
 
 export function SectionLabel({

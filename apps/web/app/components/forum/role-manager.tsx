@@ -9,7 +9,7 @@ import { getForumJson } from '../../lib/query'
 import { roleLabel } from '../../lib/roles'
 import type { loader as stageLoader } from '../../routes/forum-stage'
 import { Button, IconButton } from '../ui/button'
-import { FormError, Panel, SectionLabel, Timestamp } from '../ui/display'
+import { FormError, MetaList, Panel, SectionLabel, Timestamp } from '../ui/display'
 import { NativeSelect } from '../ui/field'
 import { ConfirmDialog } from '../ui/overlay'
 
@@ -130,7 +130,7 @@ export function RoleManager({ userId, roles }: { userId: string; roles: readonly
 	const durationLabel = (count: number) => (count === 0 ? t`永久` : t`${count} 天`)
 	const revokingName = revoking
 		? revoking.catName !== null
-			? `${revoking.roleLabel} · ${revoking.catName}`
+			? `${revoking.roleLabel}（${revoking.catName}）`
 			: revoking.roleLabel
 		: ''
 
@@ -162,10 +162,10 @@ export function RoleManager({ userId, roles }: { userId: string; roles: readonly
 									className="flex items-center gap-2 text-ui"
 								>
 									<RoleDot role={byId.get(entry.roleId)} />
-									<span className="text-ink-strong">
-										{nameText}
-										{catName !== null ? ` · ${catName}` : ''}
-									</span>
+									<MetaList as="span">
+										<span className="text-ink-strong">{nameText}</span>
+										{catName !== null && <span className="text-ink-weak">{catName}</span>}
+									</MetaList>
 									<span className="text-ink-weak text-meta">
 										{entry.expiresAt === null ? (
 											<Trans>永久</Trans>

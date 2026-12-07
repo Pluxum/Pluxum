@@ -9,7 +9,14 @@ import { useRevalidator, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
-import { FormError, Panel, SectionLabel, Tag, Timestamp } from '../../components/ui/display'
+import {
+	FormError,
+	MetaList,
+	Panel,
+	SectionLabel,
+	Tag,
+	Timestamp,
+} from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { useComposerOptions } from '../../lib/composer-options'
@@ -344,7 +351,14 @@ export function BountyBanner({ post, thread }: SlotProps['post.after']) {
 						/>
 					)}
 					{isOpen ? (
-						<Trans>悬赏进行中 · {amount} 积分奖励给最佳回答</Trans>
+						<MetaList as="span" className="flex-wrap">
+							<span>
+								<Trans>悬赏进行中</Trans>
+							</span>
+							<span className="text-ink font-normal">
+								<Trans>{amount} 积分奖励给最佳回答</Trans>
+							</span>
+						</MetaList>
 					) : isAwarded ? (
 						<Trans>本帖 {amount} 积分悬赏已颁发给获胜回答</Trans>
 					) : (

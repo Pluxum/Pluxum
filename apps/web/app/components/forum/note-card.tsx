@@ -9,7 +9,7 @@ import { PostFooterSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
 import { StageLink, useStageNavigate } from '../stage/stage'
 import { Button } from '../ui/button'
-import { FormError, Panel, Timestamp } from '../ui/display'
+import { FormError, MetaList, Panel, Timestamp } from '../ui/display'
 import { imagesForClick, useLightbox } from '../ui/lightbox'
 import { UnreadDot } from './rows'
 import { UserAvatar } from './user-avatar'
@@ -100,52 +100,52 @@ export function NoteCard({
 						</StageLink>
 					))}
 				<div className="min-w-0 flex-1">
-					<p className="text-ink-weak flex min-w-0 items-center gap-x-2 text-meta">
-						{showAuthor &&
-							(isAnonymousUser(thread.author) ? (
-								<span className="text-ink-strong min-w-0 truncate font-bold">
-									{thread.author.displayName}
-								</span>
-							) : (
+					<div className="text-ink-weak flex min-w-0 items-center gap-x-3 text-meta">
+						<MetaList>
+							{showAuthor && (
+								<li className="text-ink-strong min-w-0 truncate font-bold">
+									{isAnonymousUser(thread.author) ? (
+										thread.author.displayName
+									) : (
+										<StageLink to={`/u/${thread.author.handle}`} className="hover:underline">
+											{thread.author.displayName}
+										</StageLink>
+									)}
+								</li>
+							)}
+							{category !== undefined && (
+								<li className="shrink-0">
+									<StageLink
+										to={`/c/${category.slug}`}
+										prefetch="intent"
+										className="hover:text-ink-strong hover:underline"
+									>
+										{category.name}
+									</StageLink>
+								</li>
+							)}
+							<li className="shrink-0 whitespace-nowrap">
+								{/* The note's own link: what keyboard and screen-reader users open it by. */}
 								<StageLink
-									to={`/u/${thread.author.handle}`}
-									className="text-ink-strong min-w-0 truncate font-bold hover:underline"
-								>
-									{thread.author.displayName}
-								</StageLink>
-							))}
-						{category !== undefined && (
-							<>
-								{showAuthor && <span aria-hidden>·</span>}
-								<StageLink
-									to={`/c/${category.slug}`}
+									to={href}
 									prefetch="intent"
-									className="hover:text-ink-strong shrink-0 hover:underline"
+									data-thread-link
+									aria-current={isActive ? 'page' : undefined}
+									className="hover:text-ink-strong hover:underline"
 								>
-									{category.name}
+									<Timestamp iso={thread.createdAt} />
+									<span className="sr-only">
+										<Trans context="screen-reader suffix after a note's time">的动态</Trans>
+									</span>
 								</StageLink>
-							</>
-						)}
-						{(showAuthor || category !== undefined) && <span aria-hidden>·</span>}
-						{/* The note's own link: what keyboard and screen-reader users open it by. */}
-						<StageLink
-							to={href}
-							prefetch="intent"
-							data-thread-link
-							aria-current={isActive ? 'page' : undefined}
-							className="hover:text-ink-strong shrink-0 whitespace-nowrap hover:underline"
-						>
-							<Timestamp iso={thread.createdAt} />
-							<span className="sr-only">
-								<Trans context="screen-reader suffix after a note's time">的动态</Trans>
-							</span>
-						</StageLink>
+							</li>
+						</MetaList>
 						{/* A note has no title to lead with: the mark closes its line, at the card's edge. */}
 						<span className="ml-auto flex shrink-0 items-center gap-1.5">
 							<UnreadDot thread={thread} hidden={isActive} />
 							{trailingAction}
 						</span>
-					</p>
+					</div>
 					{opening !== undefined && (
 						<>
 							<div
@@ -208,32 +208,32 @@ export function NoteCard({
 function LatestReply({ reply, href }: { reply: PostDto; href: string }) {
 	return (
 		<div data-reply-href={href} className="border-line mt-1 border-l-2 py-0.5 pl-3">
-			<p className="text-ink-weak flex min-w-0 items-center gap-x-2 text-meta">
+			<div className="text-ink-weak flex min-w-0 items-center gap-x-2 text-meta">
 				<UserAvatar user={reply.author} size="sm" />
-				{isAnonymousUser(reply.author) ? (
-					<span className="text-ink-strong min-w-0 truncate font-bold">
-						{reply.author.displayName}
-					</span>
-				) : (
-					<StageLink
-						to={`/u/${reply.author.handle}`}
-						className="text-ink-strong min-w-0 truncate font-bold hover:underline"
-					>
-						{reply.author.displayName}
-					</StageLink>
-				)}
-				<span aria-hidden>·</span>
-				<StageLink
-					to={href}
-					prefetch="intent"
-					className="hover:text-ink-strong shrink-0 whitespace-nowrap hover:underline"
-				>
-					<Timestamp iso={reply.createdAt} />
-					<span className="sr-only">
-						<Trans context="screen-reader suffix after the newest reply's time">的回复</Trans>
-					</span>
-				</StageLink>
-			</p>
+				<MetaList>
+					<li className="text-ink-strong min-w-0 truncate font-bold">
+						{isAnonymousUser(reply.author) ? (
+							reply.author.displayName
+						) : (
+							<StageLink to={`/u/${reply.author.handle}`} className="hover:underline">
+								{reply.author.displayName}
+							</StageLink>
+						)}
+					</li>
+					<li className="shrink-0 whitespace-nowrap">
+						<StageLink
+							to={href}
+							prefetch="intent"
+							className="hover:text-ink-strong hover:underline"
+						>
+							<Timestamp iso={reply.createdAt} />
+							<span className="sr-only">
+								<Trans context="screen-reader suffix after the newest reply's time">的回复</Trans>
+							</span>
+						</StageLink>
+					</li>
+				</MetaList>
+			</div>
 			<div
 				className={`post-body note-reply mt-0.5${reply.bodyFormat === 'plain' ? ' post-body--plain' : ''}`}
 				// The forum core has already filtered this HTML against its allowlist.

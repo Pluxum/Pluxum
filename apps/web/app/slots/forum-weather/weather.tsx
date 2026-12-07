@@ -6,7 +6,7 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
-import { Panel } from '../../components/ui/display'
+import { MetaList, Panel } from '../../components/ui/display'
 import { getForumJson } from '../../lib/query'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import type { SlotProps } from '../slots'
@@ -103,13 +103,13 @@ function useWeather(categoryId: string): Weather | undefined {
 	return useAllWeather()?.get(categoryId)
 }
 
-/** 「24 小时 N 帖 · 日均 M 帖」, or 「24 小时 N 帖」 before a baseline exists. */
-function useDetail(weather: Weather): string {
+/** 「24 小时 N 帖」 and 「日均 M 帖」, or only the first before a baseline exists. */
+function useDetail(weather: Weather): string[] {
 	const { t } = useLingui()
 	const posts = weather.last24h
-	if (weather.dailyAverage === null) return t`24 小时 ${posts} 帖`
+	if (weather.dailyAverage === null) return [t`24 小时 ${posts} 帖`]
 	const usual = weather.dailyAverage
-	return t`24 小时 ${posts} 帖 · 日均 ${usual} 帖`
+	return [t`24 小时 ${posts} 帖`, t`日均 ${usual} 帖`]
 }
 
 /** `category.header`: the category's weather under its title, as an independent pill tag. */
@@ -124,16 +124,19 @@ function WeatherLine({ weather, label }: { weather: Weather; label: string }) {
 	const detail = useDetail(weather)
 	const { icon: Icon, iconTone, pill, labelTone } = LEVELS[weather.level]
 	return (
-		<p
-			className={`inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-[2px] border px-2 py-1 text-meta ${pill}`}
+		<div
+			className={`inline-flex max-w-full items-center gap-1.5 rounded-[2px] border px-2 py-1 text-meta ${pill}`}
 		>
 			<Icon aria-hidden size={14} strokeWidth={2} className={`shrink-0 ${iconTone}`} />
-			<span className={`font-bold ${labelTone}`}>{label}</span>
-			<span aria-hidden className="text-ink-weak/60">
-				·
-			</span>
-			<span className="text-ink-weak tabular-nums">{detail}</span>
-		</p>
+			<MetaList className="flex-wrap">
+				<li className={`font-bold ${labelTone}`}>{label}</li>
+				{detail.map((part) => (
+					<li key={part} className="text-ink-weak tabular-nums">
+						{part}
+					</li>
+				))}
+			</MetaList>
+		</div>
 	)
 }
 
@@ -153,7 +156,7 @@ function WeatherIcon({ weather }: { weather: Weather }) {
 		<span
 			role="img"
 			aria-label={label}
-			title={`${label} · ${detail}`}
+			title={[label, ...detail].join('，')}
 			className={`inline-flex size-5 shrink-0 items-center justify-center rounded-[2px] ${chip}`}
 		>
 			<Icon aria-hidden size={13} strokeWidth={weather.level === 'quiet' ? 1.75 : 2} />

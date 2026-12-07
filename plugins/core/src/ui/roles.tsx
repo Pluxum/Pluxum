@@ -20,7 +20,7 @@ import { useState } from 'react'
 import type { Host } from './admin-shared.ts'
 import { IMPLIED_ROLES } from './admin-shared.ts'
 import { rolesQuery } from './admin.scope.ts'
-import { RoleBadge } from './permission-controls.tsx'
+import { MetaList, RoleBadge } from './permission-controls.tsx'
 import { PermissionSimulator } from './permission-simulator.tsx'
 import { RoleGrantsTab } from './role-grants-tab.tsx'
 import { RoleMembersTab } from './role-members-tab.tsx'
@@ -144,11 +144,16 @@ export function RolesPanel({ host }: { host: Host }) {
 											</Group>
 										}
 										description={
-											role.id === 'guest'
-												? `未登录访客 · ${role.grants.length} 项`
-												: role.id === 'member'
-													? `所有账号 · ${role.grants.length} 项`
-													: `${role.memberCount} 人 · ${role.grants.length} 项`
+											<MetaList>
+												<span>
+													{role.id === 'guest'
+														? '未登录访客'
+														: role.id === 'member'
+															? '所有账号'
+															: `${role.memberCount} 人`}
+												</span>
+												<span>{role.grants.length} 项</span>
+											</MetaList>
 										}
 									/>
 								))}

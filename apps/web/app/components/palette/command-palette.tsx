@@ -261,7 +261,8 @@ function CommandPalette({
 							return {
 								id: `new.${category.id}`,
 								section: t`发布`,
-								label: t`发布新主题 · ${name}`,
+								label: t`发布新主题`,
+								hint: name,
 								keywords: ['新主题', '发帖', 'new thread', category.name],
 								icon: FilePlus2,
 								run: () => {
@@ -291,9 +292,15 @@ function CommandPalette({
 				return {
 					id: `theme.${theme.id}`,
 					section: t`切换主题`,
-					label: t`切换主题 · ${themeName}`,
+					label: themeName,
 					// Search aliases: both languages find the command whatever the interface language.
-					keywords: ['主题', 'theme', theme.dark ? '暗色' : '亮色', theme.dark ? 'dark' : 'light'],
+					keywords: [
+						'切换主题',
+						'主题',
+						'theme',
+						theme.dark ? '暗色' : '亮色',
+						theme.dark ? 'dark' : 'light',
+					],
 					icon: PaletteIcon,
 					run: () => {
 						onClose()
@@ -386,7 +393,7 @@ function CommandPalette({
 									setActive(0)
 								}}
 								onKeyDown={onKeyDown}
-								placeholder={t`搜索主题 · > 命令 · # 版块`}
+								placeholder={t`搜索主题，> 命令，# 版块`}
 								className="text-ink-strong placeholder:text-ink-weak/60 h-12 min-w-0 flex-1 bg-transparent text-heading outline-none"
 							/>
 							<kbd className="border-line text-ink-weak hidden h-5 items-center rounded-[2px] border px-1.5 font-mono text-micro sm:inline-flex">

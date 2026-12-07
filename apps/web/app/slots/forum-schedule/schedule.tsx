@@ -8,7 +8,14 @@ import { useFetcher, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
-import { FormError, Panel, SectionLabel, Tag, Timestamp } from '../../components/ui/display'
+import {
+	FormError,
+	MetaList,
+	Panel,
+	SectionLabel,
+	Tag,
+	Timestamp,
+} from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { ConfirmDialog } from '../../components/ui/overlay'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
@@ -128,15 +135,22 @@ export function CapsuleFooter({ post }: SlotProps['post.footer']) {
 			<div className="border-line bg-control/50 flex flex-col gap-2 rounded-[2px] border px-3 py-2 text-meta">
 				<FormError message={error} />
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<span className="text-ink flex flex-wrap items-center gap-1.5">
+					<div className="text-ink flex items-center gap-1.5">
 						<Lock aria-hidden size={13} className="text-warning shrink-0" />
-						<Trans>
-							封存中 · 将于 <Timestamp iso={capsule.unlockAt} /> 解封
-						</Trans>
-						<span className="text-ink-weak tabular-nums">
-							· <Trans>{count} 人已订阅</Trans>
-						</span>
-					</span>
+						<MetaList className="flex-wrap gap-y-0.5">
+							<li className="font-bold">
+								<Trans>封存中</Trans>
+							</li>
+							<li>
+								<Trans>
+									将于 <Timestamp iso={capsule.unlockAt} /> 解封
+								</Trans>
+							</li>
+							<li className="text-ink-weak tabular-nums">
+								<Trans>{count} 人已订阅</Trans>
+							</li>
+						</MetaList>
+					</div>
 					{viewer !== null && (
 						<Button
 							size="sm"

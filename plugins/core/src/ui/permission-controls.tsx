@@ -1,10 +1,22 @@
 import { Badge, Group, Select, Text, TextInput } from '@mantine/core'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { AdminPermissionGroup, AdminRoleDetail, AdminRolesView } from '../workbench.ts'
 import { EXPIRY_OPTIONS, type ExpiryMode } from './admin-shared.ts'
 import { usersQuery } from './admin.scope.ts'
 
 const GLOBAL = '__global__'
+
+/**
+ * Facts about one thing in a row (role, scope, count), told apart by spacing and tone instead of
+ * separator glyphs. Spans, so it fits in text, badges and descriptions.
+ */
+export function MetaList({ children }: { children: ReactNode }) {
+	return (
+		<Group component="span" gap={10} wrap="wrap" style={{ display: 'inline-flex' }}>
+			{children}
+		</Group>
+	)
+}
 
 export function RoleBadge({ role }: { role: Pick<AdminRoleDetail, 'name' | 'color'> }) {
 	return (

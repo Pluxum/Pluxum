@@ -40,7 +40,7 @@ import {
 	type Host,
 } from './admin-shared.ts'
 import { categoryMembersQuery, rolesQuery, setRoleGrantsBatch, setUserRole } from './admin.scope.ts'
-import { ExpiryPicker, RoleBadge, UserSearchSelect } from './permission-controls.tsx'
+import { ExpiryPicker, MetaList, RoleBadge, UserSearchSelect } from './permission-controls.tsx'
 
 const CORE_MATRIX_NODES = [
 	'category.view',
@@ -281,8 +281,17 @@ function MatrixTab({
 									<Text size="sm" fw={500}>
 										{node.label}
 									</Text>
-									<Text size="xs" c="dimmed" ff="monospace">
-										{showAllNodes ? `${groupLabel} · ${node.node}` : node.node}
+									<Text size="xs" c="dimmed" ff="monospace" component="div">
+										{showAllNodes ? (
+											<MetaList>
+												<Text span inherit ff="inherit" c="var(--mantine-color-text)">
+													{groupLabel}
+												</Text>
+												<span>{node.node}</span>
+											</MetaList>
+										) : (
+											node.node
+										)}
 									</Text>
 								</Table.Td>
 								{rolesAsc.map((role) => {

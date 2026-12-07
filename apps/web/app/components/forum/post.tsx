@@ -11,7 +11,7 @@ import { withoutLeadingTitle } from '../../lib/post-html'
 import { PostFooterSlots, usePostMenuSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
 import { Button } from '../ui/button'
-import { FormError, Tag, Timestamp } from '../ui/display'
+import { FormError, MetaList, Tag, Timestamp } from '../ui/display'
 import { imagesForClick, useLightbox } from '../ui/lightbox'
 import { ActionMenu, ConfirmDialog, type MenuItem } from '../ui/overlay'
 import { EditedMark } from './post-history'
@@ -157,41 +157,47 @@ export function PostCard({
 					</div>
 				) : (
 					<div className="-mt-1 flex min-w-0 items-center gap-2">
-						<div className="text-ink-weak flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-meta">
-							{anonymous ? (
-								<span className="text-ink-strong truncate text-body font-bold">
-									{post.author.displayName}
-								</span>
-							) : (
-								<Link
-									to={`/u/${post.author.handle}`}
-									viewTransition
-									className="text-ink-strong truncate text-body font-bold hover:underline"
-								>
-									{post.author.displayName}
-								</Link>
-							)}
-							{byThreadAuthor && !(anonymous && post.author.handle === 'anon-0') && (
-								<Tag>
-									<Trans>楼主</Trans>
-								</Tag>
-							)}
-							<Timestamp iso={post.createdAt} />
-							{post.editedAt !== null && !post.deleted && (
-								<>
-									<span aria-hidden>·</span>
-									<EditedMark post={post} />
-								</>
-							)}
-							<span aria-hidden>·</span>
-							<a
-								href={`#post-${post.number}`}
-								className="hover:text-ink-strong tabular-nums"
-								aria-label={t`第 ${number} 楼的链接`}
-							>
-								#{number}
-							</a>
-							{copied && <span role="status">· {t`已复制链接`}</span>}
+						<div className="text-ink-weak flex min-w-0 flex-1 items-center gap-x-3 text-meta">
+							<MetaList className="flex-wrap">
+								<li className="flex min-w-0 items-center gap-x-1.5">
+									{anonymous ? (
+										<span className="text-ink-strong truncate text-body font-bold">
+											{post.author.displayName}
+										</span>
+									) : (
+										<Link
+											to={`/u/${post.author.handle}`}
+											viewTransition
+											className="text-ink-strong truncate text-body font-bold hover:underline"
+										>
+											{post.author.displayName}
+										</Link>
+									)}
+									{byThreadAuthor && !(anonymous && post.author.handle === 'anon-0') && (
+										<Tag>
+											<Trans>楼主</Trans>
+										</Tag>
+									)}
+								</li>
+								<li>
+									<Timestamp iso={post.createdAt} />
+								</li>
+								{post.editedAt !== null && !post.deleted && (
+									<li>
+										<EditedMark post={post} />
+									</li>
+								)}
+								<li>
+									<a
+										href={`#post-${post.number}`}
+										className="hover:text-ink-strong tabular-nums"
+										aria-label={t`第 ${number} 楼的链接`}
+									>
+										#{number}
+									</a>
+								</li>
+							</MetaList>
+							{copied && <span role="status">{t`已复制链接`}</span>}
 						</div>
 						{actions}
 					</div>

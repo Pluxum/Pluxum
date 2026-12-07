@@ -31,6 +31,7 @@ import { Button, ButtonLink } from '../components/ui/button'
 import {
 	EmptyState,
 	FormError,
+	MetaList,
 	PaneBar,
 	Panel,
 	TabIndicator,
@@ -392,7 +393,14 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 								<KeyboardScope>
 									<Modal.Header>
 										<Modal.Heading className="text-ink-strong text-heading font-bold">
-											<Trans>管理账号 · {userName}</Trans>
+											<MetaList as="span">
+												<span>
+													<Trans>管理账号</Trans>
+												</span>
+												<span className="text-ink-weak min-w-0 truncate font-normal">
+													{userName}
+												</span>
+											</MetaList>
 										</Modal.Heading>
 									</Modal.Header>
 									<Modal.Body className="flex flex-col gap-5">

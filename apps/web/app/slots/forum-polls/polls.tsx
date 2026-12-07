@@ -7,7 +7,7 @@ import { useFetcher, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, IconButton } from '../../components/ui/button'
-import { FormError, Tag, Timestamp } from '../../components/ui/display'
+import { FormError, MetaList, Tag, Timestamp } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { useComposerOptions } from '../../lib/composer-options'
@@ -331,7 +331,8 @@ export function PollToolbarButton({ opening }: SlotProps['composer.toolbar']) {
 				onClick={() => setOpen(true)}
 			>
 				<BarChart3 aria-hidden />
-				{activeDraft === null ? t`投票` : t`投票 · ${count} 项`}
+				{t`投票`}
+				{activeDraft !== null && <span className="tabular-nums opacity-70">{t`${count} 项`}</span>}
 			</button>
 			{activeDraft !== null && (
 				<input type="hidden" name="poll" value={JSON.stringify(activeDraft)} />
@@ -470,6 +471,7 @@ export function PollFooter({ post }: SlotProps['post.footer']) {
 				<ul className="flex flex-col gap-1.5">
 					{poll.options.map((option, position) => {
 						const share = percent(option.votes, voters)
+						const votes = option.votes
 						const mine = poll.mine.includes(position)
 						if (choosing) {
 							const checked = picked.includes(position)
@@ -518,12 +520,16 @@ export function PollFooter({ post }: SlotProps['post.footer']) {
 												aria-expanded={votersOf === position}
 												onClick={() => setVotersOf(votersOf === position ? null : position)}
 											>
-												{share}% · {option.votes}
+												<MetaList as="span">
+													<span className="text-ink">{share}%</span>
+													<span>{t`${votes} 票`}</span>
+												</MetaList>
 											</button>
 										) : (
-											<span className="text-ink-weak shrink-0 text-meta tabular-nums">
-												{share}% · {option.votes}
-											</span>
+											<MetaList as="span" className="text-ink-weak shrink-0 text-meta tabular-nums">
+												<span className="text-ink">{share}%</span>
+												<span>{t`${votes} 票`}</span>
+											</MetaList>
 										)}
 									</span>
 								</div>

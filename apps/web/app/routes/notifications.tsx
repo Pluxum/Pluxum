@@ -11,6 +11,8 @@ import { Button, ButtonAnchor, ButtonLink } from '../components/ui/button'
 import {
 	EmptyState,
 	FormError,
+	HeadingCount,
+	MetaList,
 	PageHeader,
 	Panel,
 	SectionLabel,
@@ -262,7 +264,8 @@ export default function NotificationsRoute({ loaderData, actionData }: Route.Com
 			) : (
 				<section>
 					<SectionLabel>
-						{unreadOnly ? t`未读通知 · ${total}` : t`全部通知 · ${total}`}
+						{unreadOnly ? t`未读通知` : t`全部通知`}
+						<HeadingCount value={total} />
 					</SectionLabel>
 					<Panel as="ol" className="divide-line divide-y">
 						{notifications.items.map((item) => (
@@ -351,17 +354,21 @@ function NotificationRow({ item }: { item: NotificationDto }) {
 						</p>
 					)}
 
-					<div className="text-ink-weak mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta">
+					<MetaList className="text-ink-weak mt-1.5 flex-wrap gap-y-1 text-meta">
 						{item.actor !== null && (
-							<>
-								<StageLink to={`/u/${item.actor.handle}`} className="hover:text-ink-strong">
+							<li>
+								<StageLink
+									to={`/u/${item.actor.handle}`}
+									className="text-ink hover:text-ink-strong"
+								>
 									{item.actor.displayName}
 								</StageLink>
-								<span aria-hidden>·</span>
-							</>
+							</li>
 						)}
-						<Timestamp iso={item.createdAt} />
-					</div>
+						<li>
+							<Timestamp iso={item.createdAt} />
+						</li>
+					</MetaList>
 				</div>
 			</div>
 

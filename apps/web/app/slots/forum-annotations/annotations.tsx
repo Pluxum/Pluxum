@@ -7,7 +7,7 @@ import { useRevalidator, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, IconButton } from '../../components/ui/button'
-import { FormError, Timestamp } from '../../components/ui/display'
+import { FormError, MetaList, Timestamp } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { ConfirmDialog } from '../../components/ui/overlay'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
@@ -310,9 +310,12 @@ export function AnnotationFooter({ post }: SlotProps['post.footer']) {
 										<div className="mt-1 flex items-start justify-between gap-2">
 											<div className="min-w-0 flex-1 text-ui">
 												<p className="text-ink break-words [overflow-wrap:anywhere]">{item.body}</p>
-												<p className="text-ink-weak mt-0.5 text-meta">
-													{authorName} · <Timestamp iso={item.createdAt} />
-												</p>
+												<MetaList className="text-ink-weak mt-0.5 text-meta">
+													<li className="text-ink min-w-0 truncate">{authorName}</li>
+													<li className="shrink-0">
+														<Timestamp iso={item.createdAt} />
+													</li>
+												</MetaList>
 											</div>
 											{item.canDelete && (
 												<IconButton

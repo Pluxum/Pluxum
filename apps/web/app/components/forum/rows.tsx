@@ -1,11 +1,10 @@
 import type { CategoryDto, ThreadDto } from '@pluxum/domain'
-import { Fragment } from 'react'
 import { Hash, Lock, MessageSquare, Pin } from 'lucide-react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { StageLink } from '../stage/stage'
 import { isAnonymousUser } from '../../lib/anonymous'
 import { isUnread } from '../../slots/forum-reads/state'
-import { Tag, Timestamp } from '../ui/display'
+import { MetaList, Tag, Timestamp } from '../ui/display'
 import { UserAvatar } from './user-avatar'
 import { ThreadBadgeSlots } from '../../slots/slots'
 
@@ -42,9 +41,10 @@ export function CategoryRow({ category }: { category: CategoryDto }) {
 						<p className="text-ink-weak mt-0.5 break-words">{category.description}</p>
 					)}
 					{/* Narrow screens: counts move under the description. */}
-					<p className="text-ink-weak mt-1 text-meta tabular-nums sm:hidden">
-						{t`${threadCount} 主题`} · {t`${postCount} 帖子`}
-					</p>
+					<MetaList className="text-ink-weak mt-1 text-meta tabular-nums sm:hidden">
+						<li>{t`${threadCount} 主题`}</li>
+						<li>{t`${postCount} 帖子`}</li>
+					</MetaList>
 				</div>
 				<div className="hidden shrink-0 gap-4 sm:flex">
 					<Stat value={category.threadCount} label={t({ message: '主题', context: 'thread' })} />
@@ -135,30 +135,28 @@ export function ThreadRow({
 	const shownTime = time === 'created' ? thread.createdAt : thread.lastPostAt
 	const noteAuthor = thread.author.displayName
 	const meta = [
-		showAuthor &&
-			(isAnonymousUser(thread.author) ? (
-				<span key="author" className="text-ink relative z-10 min-w-0 truncate">
-					{thread.author.displayName}
-				</span>
-			) : (
-				// Above the row link's box, so the name opens the profile instead.
-				<StageLink
-					key="author"
-					to={`/u/${thread.author.handle}`}
-					className="text-ink relative z-10 min-w-0 truncate hover:underline"
-				>
-					{thread.author.displayName}
-				</StageLink>
-			)),
+		showAuthor && (
+			<li key="author" className="text-ink min-w-0 truncate">
+				{isAnonymousUser(thread.author) ? (
+					thread.author.displayName
+				) : (
+					// Above the row link's box, so the name opens the profile instead.
+					<StageLink to={`/u/${thread.author.handle}`} className="relative z-10 hover:underline">
+						{thread.author.displayName}
+					</StageLink>
+				)}
+			</li>
+		),
 		category !== undefined && (
-			<StageLink
-				key="category"
-				to={`/c/${category.slug}`}
-				prefetch="intent"
-				className="hover:text-ink-strong relative z-10 max-w-32 shrink-0 truncate hover:underline"
-			>
-				{category.name}
-			</StageLink>
+			<li key="category" className="max-w-32 shrink-0 truncate">
+				<StageLink
+					to={`/c/${category.slug}`}
+					prefetch="intent"
+					className="hover:text-ink-strong relative z-10 hover:underline"
+				>
+					{category.name}
+				</StageLink>
+			</li>
 		),
 	].filter((item) => item !== false)
 	return (
@@ -193,25 +191,13 @@ export function ThreadRow({
 					</StageLink>
 				</p>
 				<div className="text-ink-weak mt-1.5 flex items-center justify-between gap-3 text-meta">
-					<p className="flex min-w-0 items-center gap-x-2">
-						{meta.map((item, index) => (
-							<Fragment key={item.key}>
-								{index > 0 && (
-									<span aria-hidden className="shrink-0">
-										·
-									</span>
-								)}
-								{item}
-							</Fragment>
-						))}
+					<MetaList>
+						{meta}
 						{/* Wide rows show the moment in the right column instead. */}
-						{meta.length > 0 && (
-							<span aria-hidden className="shrink-0 @lg/threads:hidden">
-								·
-							</span>
-						)}
-						<Timestamp iso={shownTime} className="shrink-0 whitespace-nowrap @lg/threads:hidden" />
-					</p>
+						<li className="shrink-0 whitespace-nowrap @lg/threads:hidden">
+							<Timestamp iso={shownTime} />
+						</li>
+					</MetaList>
 					<span className="flex shrink-0 items-center gap-1 tabular-nums @lg/threads:hidden">
 						<MessageSquare aria-hidden size={12} />
 						{thread.replyCount}

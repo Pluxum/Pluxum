@@ -24,6 +24,7 @@ import { CategoryBadgeSlots } from '../../slots/slots'
 import { StageLink } from '../stage/stage'
 import { BottomSheet } from '../ui/bottom-sheet'
 import { ButtonLink, IconButton } from '../ui/button'
+import { HeadingCount } from '../ui/display'
 
 function navRowClass(active: boolean): string {
 	return `flex min-h-11 items-center gap-2.5 border-l-2 px-4 py-2 text-ui transition-colors ${
@@ -263,7 +264,8 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 							<>
 								<div className="border-line-soft mt-3 border-t px-4 pt-3 pb-1.5">
 									<span className="section-label">
-										{t`版块`} · {categoryCount}
+										{t`版块`}
+										<HeadingCount value={categoryCount} />
 									</span>
 								</div>
 								<ul className="divide-line-soft divide-y">

@@ -33,7 +33,13 @@ import {
 	type Host,
 } from './admin-shared.ts'
 import { rolesQuery, setUserGrant, setUserRole, userPermissionsQuery } from './admin.scope.ts'
-import { ContextSelect, ExpiryPicker, NodePicker, RoleBadge } from './permission-controls.tsx'
+import {
+	ContextSelect,
+	ExpiryPicker,
+	MetaList,
+	NodePicker,
+	RoleBadge,
+} from './permission-controls.tsx'
 import { PermissionSimulator } from './permission-simulator.tsx'
 
 export function UserPermissionsModal({
@@ -524,7 +530,10 @@ export function RoleBadges({
 				const catName = catNames.get(entry.categoryId) ?? entry.categoryId
 				return (
 					<Badge key={`${entry.roleId}|${entry.categoryId}`} variant="outline" size="sm">
-						{role ? role.name : entry.roleId} · {catName}
+						<MetaList>
+							<span>{role ? role.name : entry.roleId}</span>
+							<span style={{ fontWeight: 400, opacity: 0.75 }}>{catName}</span>
+						</MetaList>
 					</Badge>
 				)
 			})}

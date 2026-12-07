@@ -13,6 +13,7 @@ import { getForumJson } from '../../lib/query'
 import { excerptOf, previewTarget, type PreviewTarget } from '../../lib/preview'
 import { UserHeaderSlots } from '../../slots/slots'
 import { STREAM_LABEL } from '../../lib/stream'
+import { MetaList } from '../ui/display'
 
 /** What a preview of a thread or profile link shows. */
 export type Card =
@@ -285,16 +286,15 @@ export function HoverCards() {
 						<p className="text-ink-strong leading-snug font-bold break-words">
 							{shownCard.title ?? t`${noteAuthor} 的动态`}
 						</p>
-						<p className="text-ink-weak flex flex-wrap items-center gap-x-2 text-meta">
-							<span>{shownCard.category ?? i18n._(STREAM_LABEL)}</span>
-							<span aria-hidden>·</span>
-							<span>{shownCard.author}</span>
-							<span className="flex items-center gap-1 tabular-nums">
+						<MetaList className="text-ink-weak flex-wrap text-meta">
+							<li className="text-ink">{shownCard.author}</li>
+							<li>{shownCard.category ?? i18n._(STREAM_LABEL)}</li>
+							<li className="flex items-center gap-1 tabular-nums">
 								<MessageSquare aria-hidden size={12} />
 								{shownCard.replies}
-							</span>
-							{floor !== null && <span>{t`指向第 ${floor} 楼`}</span>}
-						</p>
+							</li>
+							{floor !== null && <li>{t`指向第 ${floor} 楼`}</li>}
+						</MetaList>
 						{shownCard.excerpt !== '' && (
 							<p className="text-ink line-clamp-4 leading-relaxed break-words">
 								{shownCard.excerpt}
@@ -308,9 +308,11 @@ export function HoverCards() {
 							<p className="text-ink-weak text-meta">@{shownCard.user.handle}</p>
 						) : (
 							<>
-								<p className="text-ink-weak text-meta tabular-nums">
-									@{shownCard.user.handle} · {t`${threads} 主题`} · {t`${posts} 回复`}
-								</p>
+								<MetaList className="text-ink-weak flex-wrap text-meta tabular-nums">
+									<li>@{shownCard.user.handle}</li>
+									<li>{t`${threads} 主题`}</li>
+									<li>{t`${posts} 回复`}</li>
+								</MetaList>
 								<UserHeaderSlots user={shownCard.user} compact />
 							</>
 						)}

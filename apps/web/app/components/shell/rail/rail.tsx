@@ -31,6 +31,7 @@ import { CategoryBadgeSlots } from '../../../slots/slots'
 import { PaletteTrigger } from '../../palette/palette-trigger'
 import { StageLink } from '../../stage/stage'
 import { IconButton } from '../../ui/button'
+import { HeadingCount } from '../../ui/display'
 import { BrandMark } from '../logo-mark'
 import { toggleRail } from '../rail-state'
 import { HotkeyKeys, openShortcutSheet } from '../shortcut-sheet'
@@ -286,7 +287,8 @@ export function ForumRail({
 				}`}
 			>
 				<span className="text-ink-weak/75 pl-2.5 text-meta font-bold tracking-[0.08em] uppercase">
-					{t`版块`} · {categories.length}
+					{t`版块`}
+					<HeadingCount value={categories.length} />
 				</span>
 				{canManageCategories && (
 					<StageLink
