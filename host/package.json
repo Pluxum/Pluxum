@@ -36,7 +36,6 @@
 		"@pluxum/follows": "workspace:*",
 		"@pluxum/footer": "workspace:*",
 		"@pluxum/forks": "workspace:*",
-		"@pluxum/graph": "workspace:*",
 		"@pluxum/mail": "workspace:*",
 		"@pluxum/messages": "workspace:*",
 		"@pluxum/moderation": "workspace:*",

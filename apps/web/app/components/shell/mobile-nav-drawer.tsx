@@ -7,7 +7,6 @@ import {
 	LayoutGrid,
 	Menu,
 	MessageCircle,
-	Network,
 	NotebookPen,
 	PenLine,
 	ShieldCheck,
@@ -69,7 +68,6 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 		writableBoards.find((category) => category.slug === params.slug) ?? writableBoards[0]
 
 	const stream = effectiveMeta?.stream ?? null
-	const graphOn = effectiveMeta?.uiSlots.some((slot) => slot.extId === 'forum-graph') === true
 	const notificationsOn =
 		signedIn &&
 		effectiveMeta.uiSlots.some(
@@ -157,28 +155,6 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 											}
 										/>
 										<span className="min-w-0 flex-1 truncate">{i18n._(STREAM_LABEL)}</span>
-									</StageLink>
-								</li>
-							)}
-							{graphOn && (
-								<li>
-									<StageLink
-										to="/graph"
-										prefetch="intent"
-										onClick={close}
-										aria-current={location.pathname === '/graph' ? 'page' : undefined}
-										className={navRowClass(location.pathname === '/graph')}
-									>
-										<Network
-											aria-hidden
-											size={16}
-											className={
-												location.pathname === '/graph'
-													? 'text-accent shrink-0'
-													: 'text-ink-weak shrink-0'
-											}
-										/>
-										<span className="min-w-0 flex-1 truncate">{t`关系图谱`}</span>
 									</StageLink>
 								</li>
 							)}

@@ -266,10 +266,6 @@ msgstr "{posts} 回复"
 msgid "{posts} 帖"
 msgstr "{posts} 帖"
 
-#: app/routes/graph.tsx
-msgid "{replies} 回复"
-msgstr "{replies} 回复"
-
 #: app/routes/thread.tsx
 msgid "{replyCount} 回复"
 msgstr "{replyCount} 回复"
@@ -866,7 +862,6 @@ msgstr "全屏"
 msgid "全站"
 msgstr "全站"
 
-#: app/routes/graph.tsx
 #: app/routes/moderation.tsx
 #: app/routes/notifications.tsx
 msgid "全部"
@@ -936,19 +931,6 @@ msgstr "关注版块"
 #: app/routes/home.tsx
 msgid "关注用户或版块后，新帖会出现在这里。"
 msgstr "关注用户或版块后，新帖会出现在这里。"
-
-#: app/components/shell/mobile-nav-drawer.tsx
-#: app/components/shell/rail/rail.tsx
-msgid "关系图谱"
-msgstr "关系图谱"
-
-#: app/routes/graph.tsx
-msgid "关系筛选"
-msgstr "关系筛选"
-
-#: app/slots/forum-graph/graph.tsx
-msgid "关联脉络"
-msgstr "关联脉络"
 
 #: app/components/dock/composer-dock.tsx
 #: app/components/forum/post-history.tsx
@@ -1052,10 +1034,6 @@ msgstr "出错了"
 #: app/components/forum/note-card.tsx
 msgid "分享点什么…"
 msgstr "分享点什么…"
-
-#: app/routes/graph.tsx
-msgid "分叉"
-msgstr "分叉"
 
 #: app/slots/forum-forks/forks.tsx
 msgid "分叉为新主题"
@@ -1260,7 +1238,6 @@ msgid "加载失败，请重试。"
 msgstr "加载失败，请重试。"
 
 #: app/slots/forum-digest/digest.tsx
-#: app/slots/forum-graph/graph.tsx
 msgid "动态"
 msgstr "动态"
 
@@ -1517,10 +1494,6 @@ msgstr "取消编辑将还原为修改前的内容。"
 msgid "取消置顶"
 msgstr "取消置顶"
 
-#: app/routes/graph.tsx
-msgid "取消选中"
-msgstr "取消选中"
-
 #: app/slots/forum-solved/solved.tsx
 msgid "取消采纳"
 msgstr "取消采纳"
@@ -1655,10 +1628,6 @@ msgstr "图片数据无法解析"
 #: app/lib/api-errors.ts
 msgid "图片文件内容与格式不符"
 msgstr "图片文件内容与格式不符"
-
-#: app/routes/graph.tsx
-msgid "图谱加载失败，请稍后重试。"
-msgstr "图谱加载失败，请稍后重试。"
 
 #: app/components/composer/rich-editor.tsx
 msgid "在下方插入行"
@@ -1808,10 +1777,6 @@ msgstr "实时推送：关"
 #: app/slots/forum-live/live.tsx
 msgid "实时推送：开"
 msgstr "实时推送：开"
-
-#: app/routes/graph.tsx
-msgid "实线：分叉新主题"
-msgstr "实线：分叉新主题"
 
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
@@ -2070,21 +2035,9 @@ msgstr "帖子"
 msgid "帖子举报"
 msgstr "帖子举报"
 
-#: app/routes/graph.tsx
-msgid "帖子关系图谱"
-msgstr "帖子关系图谱"
-
-#: app/routes/graph.tsx
-msgid "帖子关系图谱画布"
-msgstr "帖子关系图谱画布"
-
 #: app/components/palette/command-palette.tsx
 msgid "帖子搜索暂不可用"
 msgstr "帖子搜索暂不可用"
-
-#: app/routes/graph.tsx
-msgid "帖子间产生引用转发或分叉讨论后，关联脉络会在此展示。"
-msgstr "帖子间产生引用转发或分叉讨论后，关联脉络会在此展示。"
 
 #: app/slots/forum-weather/weather.tsx
 msgid "平稳"
@@ -2123,7 +2076,6 @@ msgid "开始翻译"
 msgstr "开始翻译"
 
 #: app/components/composer/rich-editor.tsx
-#: app/routes/graph.tsx
 msgid "引用"
 msgstr "引用"
 
@@ -2304,10 +2256,6 @@ msgstr "所有人"
 msgid "所有回复会一并删除。"
 msgstr "所有回复会一并删除。"
 
-#: app/routes/graph.tsx
-msgid "打开主题"
-msgstr "打开主题"
-
 #: app/components/palette/command-palette.tsx
 msgid "执行"
 msgstr "执行"
@@ -2344,10 +2292,6 @@ msgstr "投票需要 {min} 到 {max} 个选项"
 #: app/lib/hotkeys.ts
 msgid "折叠版块栏"
 msgstr "折叠版块栏"
-
-#: app/routes/graph.tsx
-msgid "拖拽平移，点击节点查看详情"
-msgstr "拖拽平移，点击节点查看详情"
 
 #: app/components/hover/hover-cards.tsx
 msgid "指向第 {floor} 楼"
@@ -2565,7 +2509,6 @@ msgid "改票"
 msgstr "改票"
 
 #: app/components/ui/lightbox.tsx
-#: app/routes/graph.tsx
 msgid "放大"
 msgstr "放大"
 
@@ -2771,10 +2714,6 @@ msgstr "暂无划词批注"
 msgid "暂无动态"
 msgstr "暂无动态"
 
-#: app/routes/graph.tsx
-msgid "暂无可展示的主题关联"
-msgstr "暂无可展示的主题关联"
-
 #: app/routes/moderation.tsx
 msgid "暂无审核日志"
 msgstr "暂无审核日志"
@@ -2975,18 +2914,10 @@ msgstr "查找中…"
 msgid "查找相似或已解决讨论"
 msgstr "查找相似或已解决讨论"
 
-#: app/routes/graph.tsx
-msgid "查看全局图谱"
-msgstr "查看全局图谱"
-
 #: app/routes/notifications.tsx
 #: app/slots/forum-notifications/bell.tsx
 msgid "查看全部通知"
 msgstr "查看全部通知"
-
-#: app/slots/forum-graph/graph.tsx
-msgid "查看图谱"
-msgstr "查看图谱"
 
 #: app/routes/notifications.tsx
 msgid "查看帖子"
@@ -3077,10 +3008,6 @@ msgstr "正在加载角色信息…"
 #: app/components/palette/command-palette.tsx
 msgid "正在搜索帖子…"
 msgstr "正在搜索帖子…"
-
-#: app/routes/graph.tsx
-msgid "正在构建图谱…"
-msgstr "正在构建图谱…"
 
 #: app/components/messages/people-picker.tsx
 msgid "正在查找成员…"
@@ -3713,7 +3640,6 @@ msgid "编辑资料"
 msgstr "编辑资料"
 
 #: app/components/ui/lightbox.tsx
-#: app/routes/graph.tsx
 msgid "缩小"
 msgstr "缩小"
 
@@ -3812,10 +3738,6 @@ msgstr "联邦社交关注管理"
 msgid "联邦社交状态加载失败"
 msgstr "联邦社交状态加载失败"
 
-#: app/routes/graph.tsx
-msgid "聚合论坛内引用转发与分叉讨论连接"
-msgstr "聚合论坛内引用转发与分叉讨论连接"
-
 #: app/slots/forum-schedule/schedule.tsx
 msgid "胶囊已解封"
 msgstr "胶囊已解封"
@@ -3853,10 +3775,6 @@ msgstr "获得反馈"
 #: app/components/palette/command-palette.tsx
 msgid "菜单数据加载失败"
 msgstr "菜单数据加载失败"
-
-#: app/routes/graph.tsx
-msgid "虚线：引用/转发"
-msgstr "虚线：引用/转发"
 
 #: app/components/composer/rich-editor.tsx
 msgid "行内代码"
@@ -3950,10 +3868,6 @@ msgstr "论坛服务暂时不可用"
 #: app/slots/forum-wiki/wiki.tsx
 msgid "设为 Wiki 协作楼"
 msgstr "设为 Wiki 协作楼"
-
-#: app/routes/graph.tsx
-msgid "设为中心查看"
-msgstr "设为中心查看"
 
 #: app/components/shell/user-menu.tsx
 #: app/routes/user.tsx
@@ -4221,7 +4135,6 @@ msgstr "返回结果"
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
 #: app/routes/collection.tsx
-#: app/routes/graph.tsx
 #: app/routes/moderation.tsx
 #: app/routes/notifications.tsx
 #: app/routes/tag.tsx
@@ -4417,10 +4330,6 @@ msgstr "重新生成"
 msgid "重新请求重设链接"
 msgstr "重新请求重设链接"
 
-#: app/routes/graph.tsx
-msgid "重置视图"
-msgstr "重置视图"
-
 #: app/routes/search.tsx
 msgid "重置筛选条件"
 msgstr "重置筛选条件"
@@ -4440,7 +4349,6 @@ msgstr "重设链接格式无效或已损坏，请确认链接完整后重试或
 #: app/components/forum/post-history.tsx
 #: app/components/forum/role-manager.tsx
 #: app/components/palette/command-palette.tsx
-#: app/routes/graph.tsx
 #: app/slots/forum-activitypub/activitypub.tsx
 #: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-annotations/annotations.tsx

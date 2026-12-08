@@ -6,7 +6,6 @@ import {
 	Keyboard,
 	LayoutGrid,
 	MessageCircle,
-	Network,
 	NotebookPen,
 	PanelLeftClose,
 	PanelLeftOpen,
@@ -124,7 +123,6 @@ export function ForumRail({
 		)
 	const messagesOn = signedIn && meta.uiSlots.some((slot) => slot.extId === MESSAGES_EXT_ID)
 	const unreadMessages = useUnreadMessages(messagesOn)
-	const graphOn = meta?.uiSlots.some((slot) => slot.extId === 'forum-graph') === true
 	const tagsOn = meta?.uiSlots.some((slot) => slot.extId === 'forum-tags') === true
 	const richCategories = categories.length <= RICH_CATEGORY_THRESHOLD
 
@@ -225,16 +223,6 @@ export function ForumRail({
 						active={activeSlug === stream.slug}
 						pending={pendingSlug === stream.slug}
 						trailing={<CategoryBadgeSlots categoryId={stream.id} />}
-						collapsed={visuallyCollapsed}
-					/>
-				)}
-				{graphOn && (
-					<RailNavItem
-						to="/graph"
-						icon={Network}
-						label={t`关系图谱`}
-						active={pathname === '/graph'}
-						pending={pendingPathname === '/graph'}
 						collapsed={visuallyCollapsed}
 					/>
 				)}

@@ -58,7 +58,6 @@ import {
 	AnonymousRevealFooter,
 	AnonymousToolbarToggle,
 } from './forum-anonymous/anonymous'
-import { GraphSidebar } from './forum-graph/graph'
 import {
 	AwardBountyAction,
 	BountyBadge,
@@ -237,9 +236,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'thread.badges': AnonymousBadge,
 		'post.footer': AnonymousRevealFooter,
 	},
-	'forum-graph': {
-		'thread.sidebar': GraphSidebar,
-	},
 	'forum-bounty': {
 		'composer.toolbar': BountyToolbarButton,
 		'post.actions': AwardBountyAction,
@@ -331,7 +327,7 @@ const SLOT_ORDER: Partial<Record<MountedSlot, readonly string[]>> = {
 		'forum-agents',
 		'forum-moderation',
 	],
-	'thread.sidebar': ['forum-outline', 'forum-agents', 'forum-quotes', 'forum-graph'],
+	'thread.sidebar': ['forum-outline', 'forum-agents', 'forum-quotes'],
 	'thread.header': ['forum-live', 'forum-presence', 'forum-annotations'],
 	'category.header': ['forum-weather', 'forum-follows'],
 	'home.sidebar': ['forum-weather', 'forum-tags'],

@@ -39,7 +39,6 @@ export default defineConfig({
 					'@pluxum/forks#check-tests',
 					'@pluxum/trust#check-tests',
 					'@pluxum/digest#check-tests',
-					'@pluxum/graph#check-tests',
 					'@pluxum/bounty#check-tests',
 					'@pluxum/activitypub#check-tests',
 					'@pluxum/agents#check-tests',

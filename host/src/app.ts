@@ -39,7 +39,6 @@ import { ForumAnnotationsPlugin } from '@pluxum/annotations'
 import { ForumForksPlugin } from '@pluxum/forks'
 import { ForumTrustPlugin } from '@pluxum/trust'
 import { ForumDigestPlugin } from '@pluxum/digest'
-import { ForumGraphPlugin } from '@pluxum/graph'
 import { ForumBountyPlugin } from '@pluxum/bounty'
 import { ForumActivityPubPlugin } from '@pluxum/activitypub'
 import { ForumAgentsPlugin } from '@pluxum/agents'
@@ -121,7 +120,6 @@ export default defineHostApplication(async (startup) => {
 			// While-you-were-away home recap and weekly email digest.
 			{ plugin: ForumDigestPlugin, autoStart: true },
 			// Thread quote + fork relationship graph.
-			{ plugin: ForumGraphPlugin, autoStart: true },
 			// Community points wallet and thread bounties.
 			{ plugin: ForumBountyPlugin, autoStart: true },
 			// ActivityPub / Fediverse federation.

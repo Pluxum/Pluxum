@@ -26,7 +26,6 @@ import { ForumAnnotationsPlugin } from '@pluxum/annotations'
 import { ForumForksPlugin } from '@pluxum/forks'
 import { ForumTrustPlugin } from '@pluxum/trust'
 import { ForumDigestPlugin } from '@pluxum/digest'
-import { ForumGraphPlugin } from '@pluxum/graph'
 import { ForumBountyPlugin } from '@pluxum/bounty'
 import { ForumActivityPubPlugin } from '@pluxum/activitypub'
 import { ForumAgentsPlugin } from '@pluxum/agents'
@@ -64,7 +63,6 @@ const forumPlugins = [
 	ForumForksPlugin,
 	ForumTrustPlugin,
 	ForumDigestPlugin,
-	ForumGraphPlugin,
 	ForumBountyPlugin,
 	ForumActivityPubPlugin,
 	ForumAgentsPlugin,
