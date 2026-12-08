@@ -7,7 +7,7 @@ import { diffText } from '../../lib/diff'
 import { formatDateTime } from '../../lib/format'
 import { useTimeZone } from '../../lib/timezone'
 import { Button } from '../ui/button'
-import { MetaList, Timestamp } from '../ui/display'
+import { MetaItem, MetaList, Timestamp } from '../ui/display'
 import { KeyboardScope } from '../ui/keyboard-scope'
 
 function isHistory(value: unknown): value is PostHistoryDto {
@@ -155,10 +155,12 @@ function PostHistoryDialog({
 														>
 															<span className="font-bold">{labelOf(version.number)}</span>
 															<MetaList as="span" className="text-ink-weak max-w-full">
-																<span className="text-ink truncate">
+																<MetaItem className="truncate">
 																	{version.editor.displayName}
-																</span>
-																<Timestamp iso={version.createdAt} className="shrink-0" />
+																</MetaItem>
+																<MetaItem tone="tertiary" className="shrink-0">
+																	<Timestamp iso={version.createdAt} />
+																</MetaItem>
 															</MetaList>
 														</button>
 													</li>

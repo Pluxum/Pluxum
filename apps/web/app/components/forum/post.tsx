@@ -11,7 +11,7 @@ import { withoutLeadingTitle } from '../../lib/post-html'
 import { PostFooterSlots, usePostMenuSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
 import { Button } from '../ui/button'
-import { FormError, MetaList, Tag, Timestamp } from '../ui/display'
+import { FormError, MetaItem, MetaList, Tag, Timestamp } from '../ui/display'
 import { imagesForClick, useLightbox } from '../ui/lightbox'
 import { ActionMenu, ConfirmDialog, type MenuItem } from '../ui/overlay'
 import { EditedMark } from './post-history'
@@ -179,15 +179,15 @@ export function PostCard({
 										</Tag>
 									)}
 								</li>
-								<li>
+								<MetaItem tone="tertiary">
 									<Timestamp iso={post.createdAt} />
-								</li>
+								</MetaItem>
 								{post.editedAt !== null && !post.deleted && (
-									<li>
+									<MetaItem tone="tertiary">
 										<EditedMark post={post} />
-									</li>
+									</MetaItem>
 								)}
-								<li>
+								<MetaItem tone="tertiary">
 									<a
 										href={`#post-${post.number}`}
 										className="hover:text-ink-strong tabular-nums"
@@ -195,7 +195,7 @@ export function PostCard({
 									>
 										#{number}
 									</a>
-								</li>
+								</MetaItem>
 							</MetaList>
 							{copied && <span role="status">{t`已复制链接`}</span>}
 						</div>

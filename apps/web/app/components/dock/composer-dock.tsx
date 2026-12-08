@@ -233,7 +233,7 @@ function Dock({
 					>
 						<MetaList as="span">
 							<span className="shrink-0">{t`回复`}</span>
-							<span className="text-ink-weak min-w-0 truncate font-normal">{replyTo}</span>
+							<span className="text-ink-faint min-w-0 truncate font-normal">{replyTo}</span>
 						</MetaList>
 					</button>
 					<IconButton

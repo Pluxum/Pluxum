@@ -8,7 +8,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
-import { FormError, MetaList } from '../../components/ui/display'
+import { FormError, MetaItem, MetaList } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { ConfirmDialog } from '../../components/ui/overlay'
@@ -298,14 +298,14 @@ export function ForkedToFooter({ post }: SlotProps['post.footer']) {
 				</span>
 				<MetaList className="flex-wrap gap-y-1">
 					{links.map((link) => (
-						<li key={link.threadId} className="min-w-0 break-words">
+						<MetaItem key={link.threadId} className="min-w-0 break-words">
 							<StageLink
 								to={`/c/${link.categorySlug}/t/${link.threadRef}`}
 								className="text-accent hover:underline"
 							>
 								{link.title}
 							</StageLink>
-						</li>
+						</MetaItem>
 					))}
 				</MetaList>
 			</div>

@@ -8,7 +8,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import type { Route } from './+types/graph'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
 import { Button, ButtonLink, IconButton } from '../components/ui/button'
-import { EmptyState, MetaList, PageHeader, Panel } from '../components/ui/display'
+import { EmptyState, MetaItem, MetaList, PageHeader, Panel } from '../components/ui/display'
 import { i18nOfRoot } from '../lib/i18n'
 import { getForumJson } from '../lib/query'
 import { pageTitle } from '../lib/site'
@@ -612,15 +612,15 @@ export default function GraphPage() {
 					</div>
 					<div className="text-ink-weak border-line-soft mt-2 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-meta">
 						<MetaList className="flex-wrap gap-y-1">
-							<li>
+							<MetaItem>
 								<Trans>实线：分叉新主题</Trans>
-							</li>
-							<li>
+							</MetaItem>
+							<MetaItem>
 								<Trans>虚线：引用/转发</Trans>
-							</li>
-							<li>
+							</MetaItem>
+							<MetaItem tone="tertiary">
 								<Trans>拖拽平移，点击节点查看详情</Trans>
-							</li>
+							</MetaItem>
 						</MetaList>
 						<StageLink to="/" className="hover:text-ink-strong hover:underline">
 							<Trans>返回首页</Trans>
@@ -652,9 +652,11 @@ function NodeInspector({
 			<div className="flex items-start gap-2">
 				<div className="min-w-0 flex-1">
 					<p className="text-ink-strong truncate font-bold">{card.title}</p>
-					<MetaList className="text-ink-weak">
-						<li className="min-w-0 truncate">{card.categoryName}</li>
-						<li className="shrink-0">{t`${replies} 回复`}</li>
+					<MetaList>
+						<MetaItem className="min-w-0 truncate">{card.categoryName}</MetaItem>
+						<MetaItem tone="tertiary" className="shrink-0">
+							{t`${replies} 回复`}
+						</MetaItem>
 					</MetaList>
 				</div>
 				{selected !== null && (

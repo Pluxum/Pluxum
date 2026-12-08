@@ -355,7 +355,7 @@ export function BountyBanner({ post, thread }: SlotProps['post.after']) {
 							<span>
 								<Trans>悬赏进行中</Trans>
 							</span>
-							<span className="text-ink font-normal">
+							<span className="text-ink-faint font-normal">
 								<Trans>{amount} 积分奖励给最佳回答</Trans>
 							</span>
 						</MetaList>

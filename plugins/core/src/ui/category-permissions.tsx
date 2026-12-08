@@ -284,7 +284,7 @@ function MatrixTab({
 									<Text size="xs" c="dimmed" ff="monospace" component="div">
 										{showAllNodes ? (
 											<MetaList>
-												<Text span inherit ff="inherit" c="var(--mantine-color-text)">
+												<Text span inherit ff="inherit" fw={700} c="var(--mantine-color-text)">
 													{groupLabel}
 												</Text>
 												<span>{node.node}</span>

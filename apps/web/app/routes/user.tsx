@@ -397,7 +397,7 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 												<span>
 													<Trans>管理账号</Trans>
 												</span>
-												<span className="text-ink-weak min-w-0 truncate font-normal">
+												<span className="text-ink-faint min-w-0 truncate font-normal">
 													{userName}
 												</span>
 											</MetaList>

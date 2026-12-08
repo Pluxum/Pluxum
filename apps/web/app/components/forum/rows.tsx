@@ -4,7 +4,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { StageLink } from '../stage/stage'
 import { isAnonymousUser } from '../../lib/anonymous'
 import { isUnread } from '../../slots/forum-reads/state'
-import { MetaList, Tag, Timestamp } from '../ui/display'
+import { MetaItem, MetaList, Tag, Timestamp } from '../ui/display'
 import { UserAvatar } from './user-avatar'
 import { ThreadBadgeSlots } from '../../slots/slots'
 
@@ -41,9 +41,9 @@ export function CategoryRow({ category }: { category: CategoryDto }) {
 						<p className="text-ink-weak mt-0.5 break-words">{category.description}</p>
 					)}
 					{/* Narrow screens: counts move under the description. */}
-					<MetaList className="text-ink-weak mt-1 text-meta tabular-nums sm:hidden">
-						<li>{t`${threadCount} 主题`}</li>
-						<li>{t`${postCount} 帖子`}</li>
+					<MetaList className="mt-1 text-meta sm:hidden">
+						<MetaItem tone="tertiary">{t`${threadCount} 主题`}</MetaItem>
+						<MetaItem tone="tertiary">{t`${postCount} 帖子`}</MetaItem>
 					</MetaList>
 				</div>
 				<div className="hidden shrink-0 gap-4 sm:flex">
@@ -136,7 +136,7 @@ export function ThreadRow({
 	const noteAuthor = thread.author.displayName
 	const meta = [
 		showAuthor && (
-			<li key="author" className="text-ink min-w-0 truncate">
+			<MetaItem key="author" tone="primary" className="min-w-0 truncate">
 				{isAnonymousUser(thread.author) ? (
 					thread.author.displayName
 				) : (
@@ -145,10 +145,10 @@ export function ThreadRow({
 						{thread.author.displayName}
 					</StageLink>
 				)}
-			</li>
+			</MetaItem>
 		),
 		category !== undefined && (
-			<li key="category" className="max-w-32 shrink-0 truncate">
+			<MetaItem key="category" className="max-w-32 shrink-0 truncate">
 				<StageLink
 					to={`/c/${category.slug}`}
 					prefetch="intent"
@@ -156,7 +156,7 @@ export function ThreadRow({
 				>
 					{category.name}
 				</StageLink>
-			</li>
+			</MetaItem>
 		),
 	].filter((item) => item !== false)
 	return (
@@ -194,9 +194,9 @@ export function ThreadRow({
 					<MetaList>
 						{meta}
 						{/* Wide rows show the moment in the right column instead. */}
-						<li className="shrink-0 whitespace-nowrap @lg/threads:hidden">
+						<MetaItem tone="tertiary" className="shrink-0 whitespace-nowrap @lg/threads:hidden">
 							<Timestamp iso={shownTime} />
-						</li>
+						</MetaItem>
 					</MetaList>
 					<span className="flex shrink-0 items-center gap-1 tabular-nums @lg/threads:hidden">
 						<MessageSquare aria-hidden size={12} />
@@ -215,7 +215,7 @@ export function ThreadRow({
 						<Trans context="noun">回复</Trans>
 					</span>
 				</span>
-				<span className="text-ink-weak whitespace-nowrap">
+				<span className="text-ink-faint text-micro whitespace-nowrap">
 					{time === 'last' && (
 						<span className="sr-only">
 							<Trans>最后回复</Trans>{' '}

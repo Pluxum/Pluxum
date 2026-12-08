@@ -47,7 +47,7 @@ import {
 } from './admin.scope.ts'
 import { failure, report, type Host } from './admin-shared.ts'
 import { CategoryAccessBadges, CategoryPermissionsModal } from './category-permissions.tsx'
-import { MetaList } from './permission-controls.tsx'
+import { MetaItem, MetaList } from './permission-controls.tsx'
 import { RoleBadges, RolesPanel, UserPermissionsButton } from './roles.tsx'
 
 type Draft = { name: string; slug: string; description: string }
@@ -481,13 +481,13 @@ function BrandSlot({ host, asset }: { host: Host; asset: AdminBrandAsset }) {
 					</Text>
 					<Text size="xs" c="dimmed" component="div">
 						<MetaList>
-							<span>
+							<MetaItem>
 								{accepts}，最多 {Math.round(asset.maxBytes / 1024)} KB
-							</span>
+							</MetaItem>
 							{asset.size !== null && (
-								<span>
+								<MetaItem tone="tertiary">
 									当前 {TYPE_LABELS[asset.type ?? ''] ?? ''} {Math.ceil(asset.size / 1024)} KB
-								</span>
+								</MetaItem>
 							)}
 						</MetaList>
 					</Text>

@@ -9,7 +9,7 @@ import { PostFooterSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
 import { StageLink, useStageNavigate } from '../stage/stage'
 import { Button } from '../ui/button'
-import { FormError, MetaList, Panel, Timestamp } from '../ui/display'
+import { FormError, MetaItem, MetaList, Panel, Timestamp } from '../ui/display'
 import { imagesForClick, useLightbox } from '../ui/lightbox'
 import { UnreadDot } from './rows'
 import { UserAvatar } from './user-avatar'
@@ -103,7 +103,7 @@ export function NoteCard({
 					<div className="text-ink-weak flex min-w-0 items-center gap-x-3 text-meta">
 						<MetaList>
 							{showAuthor && (
-								<li className="text-ink-strong min-w-0 truncate font-bold">
+								<MetaItem tone="primary" className="min-w-0 truncate">
 									{isAnonymousUser(thread.author) ? (
 										thread.author.displayName
 									) : (
@@ -111,10 +111,10 @@ export function NoteCard({
 											{thread.author.displayName}
 										</StageLink>
 									)}
-								</li>
+								</MetaItem>
 							)}
 							{category !== undefined && (
-								<li className="shrink-0">
+								<MetaItem className="shrink-0">
 									<StageLink
 										to={`/c/${category.slug}`}
 										prefetch="intent"
@@ -122,9 +122,9 @@ export function NoteCard({
 									>
 										{category.name}
 									</StageLink>
-								</li>
+								</MetaItem>
 							)}
-							<li className="shrink-0 whitespace-nowrap">
+							<MetaItem tone="tertiary" className="shrink-0 whitespace-nowrap">
 								{/* The note's own link: what keyboard and screen-reader users open it by. */}
 								<StageLink
 									to={href}
@@ -138,7 +138,7 @@ export function NoteCard({
 										<Trans context="screen-reader suffix after a note's time">的动态</Trans>
 									</span>
 								</StageLink>
-							</li>
+							</MetaItem>
 						</MetaList>
 						{/* A note has no title to lead with: the mark closes its line, at the card's edge. */}
 						<span className="ml-auto flex shrink-0 items-center gap-1.5">
@@ -211,7 +211,7 @@ function LatestReply({ reply, href }: { reply: PostDto; href: string }) {
 			<div className="text-ink-weak flex min-w-0 items-center gap-x-2 text-meta">
 				<UserAvatar user={reply.author} size="sm" />
 				<MetaList>
-					<li className="text-ink-strong min-w-0 truncate font-bold">
+					<MetaItem tone="primary" className="min-w-0 truncate">
 						{isAnonymousUser(reply.author) ? (
 							reply.author.displayName
 						) : (
@@ -219,8 +219,8 @@ function LatestReply({ reply, href }: { reply: PostDto; href: string }) {
 								{reply.author.displayName}
 							</StageLink>
 						)}
-					</li>
-					<li className="shrink-0 whitespace-nowrap">
+					</MetaItem>
+					<MetaItem tone="tertiary" className="shrink-0 whitespace-nowrap">
 						<StageLink
 							to={href}
 							prefetch="intent"
@@ -231,7 +231,7 @@ function LatestReply({ reply, href }: { reply: PostDto; href: string }) {
 								<Trans context="screen-reader suffix after the newest reply's time">的回复</Trans>
 							</span>
 						</StageLink>
-					</li>
+					</MetaItem>
 				</MetaList>
 			</div>
 			<div

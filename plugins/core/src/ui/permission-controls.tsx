@@ -18,6 +18,35 @@ export function MetaList({ children }: { children: ReactNode }) {
 	)
 }
 
+/** One fact in a `MetaList`: `primary` is bold, `tertiary` (times, counts) dimmed and smaller. */
+export function MetaItem({
+	tone = 'secondary',
+	children,
+}: {
+	tone?: 'primary' | 'secondary' | 'tertiary'
+	children: ReactNode
+}) {
+	if (tone === 'primary') {
+		return (
+			<Text span inherit fw={700} c="var(--mantine-color-text)">
+				{children}
+			</Text>
+		)
+	}
+	if (tone === 'tertiary') {
+		return (
+			<Text span inherit c="dimmed" fz="0.9em" style={{ fontVariantNumeric: 'tabular-nums' }}>
+				{children}
+			</Text>
+		)
+	}
+	return (
+		<Text span inherit>
+			{children}
+		</Text>
+	)
+}
+
 export function RoleBadge({ role }: { role: Pick<AdminRoleDetail, 'name' | 'color'> }) {
 	return (
 		<Badge

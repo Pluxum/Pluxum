@@ -7,7 +7,7 @@ import { useFetcher, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, IconButton } from '../../components/ui/button'
-import { FormError, MetaList, Tag, Timestamp } from '../../components/ui/display'
+import { FormError, MetaItem, MetaList, Tag, Timestamp } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { useComposerOptions } from '../../lib/composer-options'
@@ -521,14 +521,14 @@ export function PollFooter({ post }: SlotProps['post.footer']) {
 												onClick={() => setVotersOf(votersOf === position ? null : position)}
 											>
 												<MetaList as="span">
-													<span className="text-ink">{share}%</span>
-													<span>{t`${votes} 票`}</span>
+													<MetaItem tone="primary">{share}%</MetaItem>
+													<MetaItem tone="tertiary">{t`${votes} 票`}</MetaItem>
 												</MetaList>
 											</button>
 										) : (
-											<MetaList as="span" className="text-ink-weak shrink-0 text-meta tabular-nums">
-												<span className="text-ink">{share}%</span>
-												<span>{t`${votes} 票`}</span>
+											<MetaList as="span" className="shrink-0 text-meta tabular-nums">
+												<MetaItem tone="primary">{share}%</MetaItem>
+												<MetaItem tone="tertiary">{t`${votes} 票`}</MetaItem>
 											</MetaList>
 										)}
 									</span>

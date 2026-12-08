@@ -9,7 +9,7 @@ import { getForumJson } from '../../lib/query'
 import { roleLabel } from '../../lib/roles'
 import type { loader as stageLoader } from '../../routes/forum-stage'
 import { Button, IconButton } from '../ui/button'
-import { FormError, MetaList, Panel, SectionLabel, Timestamp } from '../ui/display'
+import { FormError, MetaItem, MetaList, Panel, SectionLabel, Timestamp } from '../ui/display'
 import { NativeSelect } from '../ui/field'
 import { ConfirmDialog } from '../ui/overlay'
 
@@ -163,8 +163,8 @@ export function RoleManager({ userId, roles }: { userId: string; roles: readonly
 								>
 									<RoleDot role={byId.get(entry.roleId)} />
 									<MetaList as="span">
-										<span className="text-ink-strong">{nameText}</span>
-										{catName !== null && <span className="text-ink-weak">{catName}</span>}
+										<MetaItem tone="primary">{nameText}</MetaItem>
+										{catName !== null && <MetaItem>{catName}</MetaItem>}
 									</MetaList>
 									<span className="text-ink-weak text-meta">
 										{entry.expiresAt === null ? (

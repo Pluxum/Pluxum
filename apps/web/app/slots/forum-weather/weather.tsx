@@ -6,7 +6,7 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
-import { MetaList, Panel } from '../../components/ui/display'
+import { MetaItem, MetaList, Panel } from '../../components/ui/display'
 import { getForumJson } from '../../lib/query'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import type { SlotProps } from '../slots'
@@ -131,9 +131,9 @@ function WeatherLine({ weather, label }: { weather: Weather; label: string }) {
 			<MetaList className="flex-wrap">
 				<li className={`font-bold ${labelTone}`}>{label}</li>
 				{detail.map((part) => (
-					<li key={part} className="text-ink-weak tabular-nums">
+					<MetaItem key={part} tone="tertiary">
 						{part}
-					</li>
+					</MetaItem>
 				))}
 			</MetaList>
 		</div>

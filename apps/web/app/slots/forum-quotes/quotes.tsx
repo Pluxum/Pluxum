@@ -16,7 +16,7 @@ import {
 } from '../../components/hover/hover-cards'
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
-import { FormError, MetaList } from '../../components/ui/display'
+import { FormError, MetaItem, MetaList } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { previewTarget, type PreviewTarget } from '../../lib/preview'
 import { getForumJson } from '../../lib/query'
@@ -209,9 +209,15 @@ export function QuotedBySidebar({ thread }: SlotProps['thread.sidebar']) {
 										? item.threadTitle
 										: t`${noteAuthor} 的动态`}
 								</span>
-								<MetaList as="span" className="text-ink-weak text-micro">
-									<span className="text-ink shrink-0">{noteAuthor}</span>
-									{item.excerpt !== '' && <span className="min-w-0 truncate">{item.excerpt}</span>}
+								<MetaList as="span" className="text-micro">
+									<MetaItem tone="primary" className="shrink-0">
+										{noteAuthor}
+									</MetaItem>
+									{item.excerpt !== '' && (
+										<MetaItem tone="tertiary" className="min-w-0 truncate">
+											{item.excerpt}
+										</MetaItem>
+									)}
 								</MetaList>
 							</StageLink>
 						</li>
@@ -344,13 +350,13 @@ function CardBody({
 					<span className="text-ink-weak ml-1.5 font-normal tabular-nums">#{floor}</span>
 				)}
 			</span>
-			<MetaList as="span" className="text-ink-weak flex-wrap text-meta">
-				<span className="text-ink">{card.author}</span>
-				<span>{card.category ?? i18n._(STREAM_LABEL)}</span>
-				<span className="flex items-center gap-1 tabular-nums">
+			<MetaList as="span" className="flex-wrap text-meta">
+				<MetaItem tone="primary">{card.author}</MetaItem>
+				<MetaItem>{card.category ?? i18n._(STREAM_LABEL)}</MetaItem>
+				<MetaItem tone="tertiary" className="flex items-center gap-1">
 					<MessageSquare aria-hidden size={12} />
 					{card.replies}
-				</span>
+				</MetaItem>
 			</MetaList>
 			{card.excerpt !== '' && (
 				<span className="text-ink text-ui line-clamp-3 leading-relaxed break-words">

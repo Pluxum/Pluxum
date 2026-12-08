@@ -1,6 +1,6 @@
 import { ChevronRight, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useState, useSyncExternalStore } from 'react'
+import { createContext, useContext, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { useLingui } from '@lingui/react/macro'
 
@@ -155,9 +155,25 @@ export function Timestamp({ iso, className }: { iso: string; className?: string 
 }
 
 /**
- * A row of facts about one thing (author, category, time), one `<li>` each. Items are told apart by
- * spacing and by their own tone and weight, never by separator glyphs. Inside phrasing content
- * (a button, a heading, a badge) pass `as="span"` with `<span>` items.
+ * The three tiers of a meta row. With no separators, they are what tells the items apart:
+ * - `primary`: who or what the row is about (an author, a label); strong and bold.
+ * - `secondary`: where it belongs (a category, a scope); body text.
+ * - `tertiary`: when and how much (a time, a count, a floor); faint, one size down.
+ */
+export type MetaTone = 'primary' | 'secondary' | 'tertiary'
+
+const META_TONES: Record<MetaTone, string> = {
+	primary: 'text-ink-strong font-bold',
+	secondary: 'text-ink',
+	tertiary: 'text-ink-faint text-micro tabular-nums',
+}
+
+const MetaItemElement = createContext<'li' | 'span'>('li')
+
+/**
+ * A row of facts about one thing (author, category, time), one `MetaItem` each. Items are told
+ * apart by spacing and by their tone, never by separator glyphs. Inside phrasing content (a
+ * button, a heading, a badge) pass `as="span"`; the items follow.
  */
 export function MetaList({
 	as: Element = 'ul',
@@ -169,7 +185,37 @@ export function MetaList({
 	children: ReactNode
 }) {
 	return (
-		<Element className={`flex min-w-0 items-center gap-x-3 ${className ?? ''}`}>{children}</Element>
+		<MetaItemElement.Provider value={Element === 'ul' ? 'li' : 'span'}>
+			<Element className={`flex min-w-0 items-center gap-x-3 ${className ?? ''}`}>
+				{children}
+			</Element>
+		</MetaItemElement.Provider>
+	)
+}
+
+export function MetaItem({
+	tone = 'secondary',
+	className,
+	children,
+}: {
+	tone?: MetaTone
+	className?: string
+	children: ReactNode
+}) {
+	const classes = `${META_TONES[tone]} ${className ?? ''}`
+	return useContext(MetaItemElement) === 'li' ? (
+		<li className={classes}>{children}</li>
+	) : (
+		<span className={classes}>{children}</span>
+	)
+}
+
+/** A heading's count (`版块 12`): set off from the bold label by weight, size and tone. */
+export function HeadingCount({ value }: { value: number }) {
+	return (
+		<span className="text-ink-faint ml-2 text-micro font-normal tracking-normal tabular-nums">
+			{value}
+		</span>
 	)
 }
 
@@ -284,11 +330,6 @@ export function Panel({
 	children: React.ReactNode
 }) {
 	return <Element className={`bg-panel rounded-[2px] ${className ?? ''}`}>{children}</Element>
-}
-
-/** A heading's count (`版块 12`): set off from the bold label by weight and tone, not a separator. */
-export function HeadingCount({ value }: { value: number }) {
-	return <span className="ml-2 font-normal tracking-normal tabular-nums opacity-70">{value}</span>
 }
 
 export function SectionLabel({

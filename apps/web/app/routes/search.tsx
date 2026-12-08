@@ -21,6 +21,7 @@ import {
 	EmptyState,
 	FormError,
 	HeadingCount,
+	MetaItem,
 	MetaList,
 	PageHeader,
 	PaneBar,
@@ -450,14 +451,14 @@ function SearchHitRow({
 					/>
 				)}
 
-				<MetaList className="text-ink-weak mt-1.5 text-meta">
-					<li className="text-ink min-w-0 truncate">
+				<MetaList className="mt-1.5 text-meta">
+					<MetaItem tone="primary" className="min-w-0 truncate">
 						<StageLink to={`/u/${hit.author.handle}`} className="relative z-10 hover:underline">
 							{hit.author.displayName}
 						</StageLink>
-					</li>
+					</MetaItem>
 					{category !== undefined && (
-						<li className="max-w-32 shrink-0 truncate">
+						<MetaItem className="max-w-32 shrink-0 truncate">
 							<StageLink
 								to={`/c/${category.slug}`}
 								prefetch="intent"
@@ -465,11 +466,11 @@ function SearchHitRow({
 							>
 								{category.name}
 							</StageLink>
-						</li>
+						</MetaItem>
 					)}
-					<li className="shrink-0 whitespace-nowrap">
+					<MetaItem tone="tertiary" className="shrink-0 whitespace-nowrap">
 						<Timestamp iso={hit.createdAt} />
-					</li>
+					</MetaItem>
 				</MetaList>
 			</div>
 		</li>

@@ -36,6 +36,7 @@
  *   --c-panel       raised panel (cards, bars) --c-text         body text
  *   --c-control     control background         --c-text-strong  headings, emphasis
  *   --c-line        borders and dividers       --c-accent       the one accent colour
+ *   --c-text-faint  the quietest text that still reads at 4.5:1: times and counts in meta rows
  *   --c-danger / --c-warning / --c-success     low-saturation status colours
  *   --c-scrim       the veil behind a modal sheet or dialog: always darker than the page, so the
  *                   raised layer stands out on light themes too
@@ -58,6 +59,7 @@
 	--c-text-weak: #d8dee9;
 	--c-text: #e5e9f0;
 	--c-text-strong: #eceff4;
+	--c-text-faint: #aab1bd;
 	--c-accent: #88c0d0;
 	--c-danger: #b94c57;
 	--c-danger-fg: #ffffff;
@@ -78,6 +80,7 @@
 	--c-text-weak: #b8c0cc;
 	--c-text: #cad1dc;
 	--c-text-strong: #edf1f7;
+	--c-text-faint: #808790;
 	--c-accent: #6fc3de;
 	--c-danger: #ef8b96;
 	--c-danger-fg: #0d0f13;
@@ -98,6 +101,7 @@
 	--c-text-weak: #435169;
 	--c-text: #2f3c55;
 	--c-text-strong: #1b2535;
+	--c-text-faint: #5c697e;
 	--c-accent: #0e7490;
 	--c-danger: #b8342f;
 	--c-danger-fg: #ffffff;
@@ -118,6 +122,7 @@
 	--c-text-weak: #554836;
 	--c-text: #453a2a;
 	--c-text-strong: #2a2115;
+	--c-text-faint: #6f6453;
 	--c-accent: #8a5a23;
 	--c-danger: #a63d32;
 	--c-danger-fg: #ffffff;
@@ -281,6 +286,7 @@
 	--color-line-soft: var(--c-line-soft);
 	--color-sunken: var(--c-sunken);
 	/* Text, weak to strong */
+	--color-ink-faint: var(--c-text-faint);
 	--color-ink-weak: var(--c-text-weak);
 	--color-ink: var(--c-text);
 	--color-ink-strong: var(--c-text-strong);

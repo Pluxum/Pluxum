@@ -13,7 +13,7 @@ import { getForumJson } from '../../lib/query'
 import { excerptOf, previewTarget, type PreviewTarget } from '../../lib/preview'
 import { UserHeaderSlots } from '../../slots/slots'
 import { STREAM_LABEL } from '../../lib/stream'
-import { MetaList } from '../ui/display'
+import { MetaItem, MetaList } from '../ui/display'
 
 /** What a preview of a thread or profile link shows. */
 export type Card =
@@ -287,13 +287,13 @@ export function HoverCards() {
 							{shownCard.title ?? t`${noteAuthor} 的动态`}
 						</p>
 						<MetaList className="text-ink-weak flex-wrap text-meta">
-							<li className="text-ink">{shownCard.author}</li>
-							<li>{shownCard.category ?? i18n._(STREAM_LABEL)}</li>
-							<li className="flex items-center gap-1 tabular-nums">
+							<MetaItem tone="primary">{shownCard.author}</MetaItem>
+							<MetaItem>{shownCard.category ?? i18n._(STREAM_LABEL)}</MetaItem>
+							<MetaItem tone="tertiary" className="flex items-center gap-1">
 								<MessageSquare aria-hidden size={12} />
 								{shownCard.replies}
-							</li>
-							{floor !== null && <li>{t`指向第 ${floor} 楼`}</li>}
+							</MetaItem>
+							{floor !== null && <MetaItem tone="tertiary">{t`指向第 ${floor} 楼`}</MetaItem>}
 						</MetaList>
 						{shownCard.excerpt !== '' && (
 							<p className="text-ink line-clamp-4 leading-relaxed break-words">
@@ -309,9 +309,9 @@ export function HoverCards() {
 						) : (
 							<>
 								<MetaList className="text-ink-weak flex-wrap text-meta tabular-nums">
-									<li>@{shownCard.user.handle}</li>
-									<li>{t`${threads} 主题`}</li>
-									<li>{t`${posts} 回复`}</li>
+									<MetaItem>@{shownCard.user.handle}</MetaItem>
+									<MetaItem tone="tertiary">{t`${threads} 主题`}</MetaItem>
+									<MetaItem tone="tertiary">{t`${posts} 回复`}</MetaItem>
 								</MetaList>
 								<UserHeaderSlots user={shownCard.user} compact />
 							</>

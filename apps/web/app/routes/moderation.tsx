@@ -27,12 +27,13 @@ import { Button, ButtonAnchor, ButtonLink } from '../components/ui/button'
 import {
 	EmptyState,
 	FormError,
+	MetaItem,
 	MetaList,
 	PageHeader,
 	Panel,
 	Tag,
-	type TagTone,
 	Timestamp,
+	type TagTone,
 } from '../components/ui/display'
 import { ConfirmDialog } from '../components/ui/overlay'
 import { Pager } from '../components/ui/pager'
@@ -513,8 +514,8 @@ function ReportCard({
 				<div className="flex flex-wrap items-center gap-2">
 					<Tag tone={statusMeta.tone}>{i18n._(statusMeta.label)}</Tag>
 					<Tag>{report.targetType === 'thread' ? t`主题举报` : t`帖子举报`}</Tag>
-					<MetaList className="text-ink-weak flex-wrap gap-y-1 text-meta">
-						<li className="flex items-center gap-1.5">
+					<MetaList className="flex-wrap gap-y-1 text-meta">
+						<MetaItem className="flex items-center gap-1.5">
 							<span>
 								<Trans>举报人：</Trans>
 							</span>
@@ -525,9 +526,9 @@ function ReportCard({
 								<UserAvatar user={report.reporter} size="sm" />
 								<span>{report.reporter.displayName}</span>
 							</StageLink>
-						</li>
+						</MetaItem>
 						{report.targetAuthor !== null && (
-							<li className="flex items-center gap-1.5">
+							<MetaItem className="flex items-center gap-1.5">
 								<span>
 									<Trans>被举报作者：</Trans>
 								</span>
@@ -537,13 +538,13 @@ function ReportCard({
 								>
 									{report.targetAuthor.displayName}
 								</StageLink>
-							</li>
+							</MetaItem>
 						)}
 					</MetaList>
 				</div>
 
 				<div className="flex items-center gap-3 text-meta">
-					<Timestamp iso={report.createdAt} className="text-ink-weak" />
+					<Timestamp iso={report.createdAt} className="text-ink-faint text-micro" />
 					<StageLink
 						to={targetHref}
 						className="text-accent inline-flex items-center gap-1 hover:underline"
@@ -561,8 +562,8 @@ function ReportCard({
 			</div>
 
 			{report.status !== 'open' && (
-				<MetaList className="text-ink-weak flex-wrap gap-y-1 text-meta">
-					<li>
+				<MetaList className="flex-wrap gap-y-1 text-meta">
+					<MetaItem>
 						{report.resolvedBy !== null ? (
 							report.status === 'dismissed' ? (
 								<Trans>
@@ -592,14 +593,14 @@ function ReportCard({
 						) : (
 							t`由管理人员处理`
 						)}
-					</li>
+					</MetaItem>
 					{report.resolvedAt !== null && (
-						<li>
+						<MetaItem tone="tertiary">
 							<Timestamp iso={report.resolvedAt} />
-						</li>
+						</MetaItem>
 					)}
 					{report.resolutionNote !== null && (
-						<li className="text-ink min-w-0 break-words">{t`备注：${resolutionNote}`}</li>
+						<MetaItem className="min-w-0 break-words">{t`备注：${resolutionNote}`}</MetaItem>
 					)}
 				</MetaList>
 			)}

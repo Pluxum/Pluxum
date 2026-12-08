@@ -7,7 +7,7 @@ import { Link, useFetcher, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
-import { FormError, MetaList, Tag } from '../../components/ui/display'
+import { FormError, MetaItem, MetaList, Tag } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { ConfirmDialog } from '../../components/ui/overlay'
 import { appHotkeys } from '../../lib/hotkeys'
@@ -93,8 +93,8 @@ export function SolutionPin({ post, thread }: SlotProps['post.after']) {
 						<CircleCheck aria-hidden size={14} />
 						<Trans>已采纳的答案</Trans>
 					</span>
-					<span className="text-ink">{solution.author?.displayName ?? t`一位成员`}</span>
-					<span className="tabular-nums">#{solution.floor}</span>
+					<MetaItem tone="primary">{solution.author?.displayName ?? t`一位成员`}</MetaItem>
+					<MetaItem tone="tertiary">#{solution.floor}</MetaItem>
 				</MetaList>
 				{solution.excerpt !== '' && (
 					<span className="text-ink line-clamp-2 break-words">{solution.excerpt}</span>

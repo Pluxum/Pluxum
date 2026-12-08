@@ -10,6 +10,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '../../components/ui/button'
 import {
 	FormError,
+	MetaItem,
 	MetaList,
 	Panel,
 	SectionLabel,
@@ -138,17 +139,17 @@ export function CapsuleFooter({ post }: SlotProps['post.footer']) {
 					<div className="text-ink flex items-center gap-1.5">
 						<Lock aria-hidden size={13} className="text-warning shrink-0" />
 						<MetaList className="flex-wrap gap-y-0.5">
-							<li className="font-bold">
+							<MetaItem tone="primary">
 								<Trans>封存中</Trans>
-							</li>
-							<li>
+							</MetaItem>
+							<MetaItem>
 								<Trans>
 									将于 <Timestamp iso={capsule.unlockAt} /> 解封
 								</Trans>
-							</li>
-							<li className="text-ink-weak tabular-nums">
+							</MetaItem>
+							<MetaItem tone="tertiary">
 								<Trans>{count} 人已订阅</Trans>
-							</li>
+							</MetaItem>
 						</MetaList>
 					</div>
 					{viewer !== null && (

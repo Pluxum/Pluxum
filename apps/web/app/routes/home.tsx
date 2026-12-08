@@ -21,7 +21,14 @@ import { ThreadRow } from '../components/forum/rows'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
 import { Button, ButtonLink, IconButton } from '../components/ui/button'
-import { EmptyState, FormError, MetaList, Panel, TabIndicator } from '../components/ui/display'
+import {
+	EmptyState,
+	FormError,
+	MetaItem,
+	MetaList,
+	Panel,
+	TabIndicator,
+} from '../components/ui/display'
 import { Pager } from '../components/ui/pager'
 import { TextInputField } from '../components/ui/field'
 import {
@@ -225,10 +232,10 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 						</h1>
 						<FeedTabs feed={feed} following={followingAvailable} />
 						<div className="flex items-center gap-3 lg:ml-auto">
-							<MetaList className="text-ink-weak text-meta tabular-nums max-lg:hidden xl:hidden">
-								<li>{t`${categoryCount} 版块`}</li>
-								<li>{t`${totalThreads} 主题`}</li>
-								<li>{t`${totalPosts} 帖子`}</li>
+							<MetaList className="text-meta max-lg:hidden xl:hidden">
+								<MetaItem tone="tertiary">{t`${categoryCount} 版块`}</MetaItem>
+								<MetaItem tone="tertiary">{t`${totalThreads} 主题`}</MetaItem>
+								<MetaItem tone="tertiary">{t`${totalPosts} 帖子`}</MetaItem>
 							</MetaList>
 							{/* With the note box, the way to a topic sits beside it: one place to write from. */}
 							{signedIn && !canPostNote && <NewThreadMenu categories={postable} />}

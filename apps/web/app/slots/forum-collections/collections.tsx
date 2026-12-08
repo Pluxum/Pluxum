@@ -9,7 +9,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
-import { EmptyState, FormError, MetaList, Panel } from '../../components/ui/display'
+import { EmptyState, FormError, MetaItem, MetaList, Panel } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import {
@@ -276,12 +276,9 @@ export function ProfileCollections({ profile }: SlotProps['user.profile.tabs']) 
 									)}
 								</span>
 							</span>
-							<MetaList
-								as="span"
-								className="text-ink-weak shrink-0 pl-7 text-meta tabular-nums sm:pl-0"
-							>
-								<span>{t`${threads} 帖`}</span>
-								<span>{t`${followers} 人关注`}</span>
+							<MetaList as="span" className="shrink-0 pl-7 text-meta sm:pl-0">
+								<MetaItem tone="tertiary">{t`${threads} 帖`}</MetaItem>
+								<MetaItem tone="tertiary">{t`${followers} 人关注`}</MetaItem>
 							</MetaList>
 						</StageLink>
 					</li>

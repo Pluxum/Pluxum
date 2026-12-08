@@ -6,7 +6,7 @@ import { useFetcher, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
-import { FormError, MetaList, Tag } from '../../components/ui/display'
+import { FormError, MetaItem, MetaList, Tag } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { ConfirmDialog } from '../../components/ui/overlay'
 import { useThreadContext } from '../../lib/thread-context'
@@ -42,12 +42,12 @@ export function WikiFooter({ post }: SlotProps['post.footer']) {
 		<div className="text-ink-weak flex items-center gap-1.5 px-4 pb-3 text-meta lg:px-5">
 			<BookOpen aria-hidden size={13} className="shrink-0" />
 			<MetaList className="flex-wrap gap-y-0.5">
-				<li className="text-ink">
+				<MetaItem tone="primary">
 					<Trans>Wiki 协作主楼</Trans>
-				</li>
-				<li>
+				</MetaItem>
+				<MetaItem>
 					<Trans>成员可直接编辑并保留修订历史</Trans>
-				</li>
+				</MetaItem>
 			</MetaList>
 		</div>
 	)

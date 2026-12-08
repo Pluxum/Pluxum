@@ -20,7 +20,7 @@ import { useState } from 'react'
 import type { Host } from './admin-shared.ts'
 import { IMPLIED_ROLES } from './admin-shared.ts'
 import { rolesQuery } from './admin.scope.ts'
-import { MetaList, RoleBadge } from './permission-controls.tsx'
+import { MetaItem, MetaList, RoleBadge } from './permission-controls.tsx'
 import { PermissionSimulator } from './permission-simulator.tsx'
 import { RoleGrantsTab } from './role-grants-tab.tsx'
 import { RoleMembersTab } from './role-members-tab.tsx'
@@ -145,14 +145,14 @@ export function RolesPanel({ host }: { host: Host }) {
 										}
 										description={
 											<MetaList>
-												<span>
+												<MetaItem>
 													{role.id === 'guest'
 														? '未登录访客'
 														: role.id === 'member'
 															? '所有账号'
 															: `${role.memberCount} 人`}
-												</span>
-												<span>{role.grants.length} 项</span>
+												</MetaItem>
+												<MetaItem tone="tertiary">{role.grants.length} 项</MetaItem>
 											</MetaList>
 										}
 									/>

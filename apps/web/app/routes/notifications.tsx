@@ -12,6 +12,7 @@ import {
 	EmptyState,
 	FormError,
 	HeadingCount,
+	MetaItem,
 	MetaList,
 	PageHeader,
 	Panel,
@@ -354,20 +355,17 @@ function NotificationRow({ item }: { item: NotificationDto }) {
 						</p>
 					)}
 
-					<MetaList className="text-ink-weak mt-1.5 flex-wrap gap-y-1 text-meta">
+					<MetaList className="mt-1.5 flex-wrap gap-y-1 text-meta">
 						{item.actor !== null && (
-							<li>
-								<StageLink
-									to={`/u/${item.actor.handle}`}
-									className="text-ink hover:text-ink-strong"
-								>
+							<MetaItem tone="primary">
+								<StageLink to={`/u/${item.actor.handle}`} className="hover:underline">
 									{item.actor.displayName}
 								</StageLink>
-							</li>
+							</MetaItem>
 						)}
-						<li>
+						<MetaItem tone="tertiary">
 							<Timestamp iso={item.createdAt} />
-						</li>
+						</MetaItem>
 					</MetaList>
 				</div>
 			</div>
