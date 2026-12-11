@@ -637,12 +637,24 @@ importers:
 
   host/web:
     dependencies:
+      '@mantine/core':
+        specifier: catalog:frontend
+        version: 9.7.4(@mantine/hooks@9.7.4(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@mantine/hooks':
+        specifier: catalog:frontend
+        version: 9.7.4(react@19.3.1)
+      '@tanstack/react-query':
+        specifier: catalog:frontend
+        version: 5.108.3(@types/react@19.3.0)(react@19.3.1)
       react:
         specifier: catalog:frontend
         version: 19.3.1
       react-dom:
         specifier: catalog:frontend
         version: 19.3.1(react@19.3.1)
+      valibot-form:
+        specifier: link:../../.pluxel/sources/6b76349dc399/valibot-form-d4e1d265acb7
+        version: link:../../.pluxel/sources/6b76349dc399/valibot-form-d4e1d265acb7
     devDependencies:
       '@pluxel/agent-sdk':
         specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+agent-sdk-ba1e49a581de

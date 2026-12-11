@@ -6,8 +6,12 @@
 		"typecheck": "vp run check-types"
 	},
 	"dependencies": {
+		"@mantine/core": "catalog:frontend",
+		"@mantine/hooks": "catalog:frontend",
+		"@tanstack/react-query": "catalog:frontend",
 		"react": "catalog:frontend",
-		"react-dom": "catalog:frontend"
+		"react-dom": "catalog:frontend",
+		"valibot-form": "catalog:validation"
 	},
 	"devDependencies": {
 		"@pluxel/agent-sdk": "catalog:pluxel",

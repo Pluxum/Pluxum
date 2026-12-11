@@ -1,35 +1,52 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import '@mantine/core/styles.css'
 import './styles.css'
+import { Button, MantineProvider, Stack, Text } from '@mantine/core'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { StrictMode, useSyncExternalStore } from 'react'
+import { createRoot } from 'react-dom/client'
+import { App } from './App'
+import { session } from './session'
 
-// The forum frontend is the standalone React Router app in apps/web; this host page only points operators there.
-function HostPlaceholder() {
+const queryClient = new QueryClient({
+	defaultOptions: { queries: { retry: false, refetchOnWindowFocus: true } },
+})
+// A reconnect hands over a new client; read everything again through it.
+session.subscribe((state) => {
+	if (state.kind === 'ready') void queryClient.invalidateQueries()
+})
+
+function Gate() {
+	const state = useSyncExternalStore(session.subscribe, session.get)
+	if (state.kind === 'ready') return <App client={state.client} />
+	if (state.kind === 'loading') return null
 	return (
-		<main className="placeholder">
-			<h1>Pluxum host</h1>
-			<p className="summary">
-				论坛前台是独立的 React Router 应用（<code>apps/web</code>），默认开发端口为{' '}
-				<code>:3000</code>；本服务负责 API 与插件运行时管理。
-			</p>
-			<ul className="links">
-				<li>
-					<a href="/__pluxel/workbench">Workbench 管理台</a>
-				</li>
-				<li>
-					<a href="/api/forum/ping">
-						API 健康检查（<code>/api/forum/ping</code>）
-					</a>
-				</li>
-			</ul>
-		</main>
+		<Stack className="gate" align="center" gap="sm">
+			<Text>{state.kind === 'denied' ? '无权访问' : state.message}</Text>
+			{state.kind === 'closed' ? (
+				<Button size="xs" variant="default" onClick={() => window.location.reload()}>
+					重新连接
+				</Button>
+			) : null}
+		</Stack>
 	)
 }
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element')
-
-createRoot(root).render(
+const view = createRoot(root)
+view.render(
 	<StrictMode>
-		<HostPlaceholder />
+		<MantineProvider defaultColorScheme="auto">
+			<QueryClientProvider client={queryClient}>
+				<Gate />
+			</QueryClientProvider>
+		</MantineProvider>
 	</StrictMode>,
 )
+
+if (import.meta.hot) {
+	import.meta.hot.dispose(() => {
+		view.unmount()
+		session.dispose()
+	})
+}

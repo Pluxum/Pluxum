@@ -43,6 +43,15 @@ export default defineConfig(() => {
 			// runtime resolution must keep using package exports.
 			tsconfigPaths: false,
 		},
+		environments: {
+			client: {
+				resolve: {
+					// valibot-form links to the Pluxel checkout, whose own React and Mantine copies
+					// would split the admin page's hooks and theme context.
+					dedupe: ['react', 'react-dom', '@mantine/core', '@mantine/hooks'],
+				},
+			},
+		},
 		server: {
 			host: environment.hostBind ?? '127.0.0.1',
 			port: environment.hostPort,
