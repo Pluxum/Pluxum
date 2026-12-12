@@ -92,6 +92,47 @@ docker compose pull && docker compose up -d
 
 Pin a release with `PLUXUM_VERSION` in `.env` instead of `latest` to upgrade deliberately.
 
+### Upgrading PostgreSQL (17 to 19)
+
+Official PostgreSQL 18+ images changed the data volume mount from `/var/lib/postgresql/data` to `/var/lib/postgresql` (PostgreSQL 19 stores its cluster under `/var/lib/postgresql/19/docker`), and PostgreSQL 19 cannot open a PostgreSQL 17 data directory in place. For existing PostgreSQL 17 deployments, dump and restore into a fresh PostgreSQL 19 volume:
+
+1. Stop `server` and `web` while keeping PostgreSQL 17 running:
+
+   ```sh
+   docker compose stop server web
+   ```
+
+2. Dump the database (and also back up `server-data` per the backup section above):
+
+   ```sh
+   docker compose exec postgres pg_dump -U pluxum pluxum > pluxum-pg17.sql
+   ```
+
+3. Keep `pluxum-pg17.sql` safe, then stop the stack and remove the old PostgreSQL 17 volume:
+
+   ```sh
+   docker compose down && docker volume rm pluxum_postgres-data
+   ```
+
+4. Pull or update `compose.yaml` (`postgres:19.0-alpine` with `postgres-data:/var/lib/postgresql`) and start PostgreSQL 19:
+
+   ```sh
+   docker compose up -d postgres
+   ```
+
+5. Restore the dump and refresh planner statistics:
+
+   ```sh
+   docker compose exec -T postgres psql -U pluxum -d pluxum -v ON_ERROR_STOP=1 < pluxum-pg17.sql
+   docker compose exec postgres psql -U pluxum -d pluxum -c "ANALYZE;"
+   ```
+
+6. Start the rest of the stack (add `--profile caddy` if using bundled Caddy):
+
+   ```sh
+   docker compose up -d
+   ```
+
 ## Building the images yourself
 
 ```sh

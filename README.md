@@ -16,15 +16,15 @@ A plugin-first forum on [Pluxel](https://github.com/PluxelJS/pluxel). The host s
 
 ## Layout
 
-| Path                         | Role                                                                               |
-| ---------------------------- | ---------------------------------------------------------------------------------- |
-| `apps/web/`                  | Forum frontend: React Router SSR and HeroUI. Proxies `/api/forum/**` to the host.  |
-| `host/`                      | Pluxel application: plugin catalog, database, Workbench, Vault and runtime policy. |
-| `host/web/`                  | Placeholder on the host origin. `host/web/dev/` holds dev-console scripts.         |
-| `plugins/`                   | One package per feature, listed below.                                             |
-| `packages/domain/`           | Shared forum types, rules and error keys, with no Pluxel dependency.               |
-| `compose.dev.yaml`           | Local Valkey (`pluxum-valkey` on `127.0.0.1:6380`).                                |
-| `compose.yaml`, `Dockerfile` | Production images and the one-file stack. See [docs/deploy.md](docs/deploy.md).    |
+| Path                         | Role                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `apps/web/`                  | Forum frontend: React Router SSR and HeroUI. Proxies `/api/forum/**` to the host.                             |
+| `host/`                      | Pluxel application: plugin catalog, database, Workbench, Vault and runtime policy.                            |
+| `host/web/`                  | Placeholder on the host origin. `host/web/dev/` holds dev-console scripts.                                    |
+| `plugins/`                   | One package per feature, listed below.                                                                        |
+| `packages/domain/`           | Shared forum types, rules and error keys, with no Pluxel dependency.                                          |
+| `compose.dev.yaml`           | Local PostgreSQL 19 (`pluxum-postgres` on `127.0.0.1:5433`) and Valkey (`pluxum-valkey` on `127.0.0.1:6380`). |
+| `compose.yaml`, `Dockerfile` | Production images and the one-file stack. See [docs/deploy.md](docs/deploy.md).                               |
 
 ### Plugins
 
@@ -70,7 +70,7 @@ vp run verify         # governance, lint, types, tests, production builds
 
 With a local Pluxel checkout, run that checkout's `pluxel source install --root <this repo>` so `@pluxel/*` resolves to the checkout.
 
-`REDIS_CONNECTIONS` in `mise.toml` seeds the Redis catalog. `FORUM_TEST_REDIS_URL` enables the live Redis test. Machine-local public origins go in the ignored `mise.local.toml`: `PLUXEL_PUBLIC_ORIGIN` for the host and Workbench, `FORUM_WEB_PUBLIC_ORIGIN` for the frontend.
+`REDIS_CONNECTIONS` in `mise.toml` seeds the Redis catalog. `FORUM_TEST_REDIS_URL` enables the live Redis test. Local development uses embedded PGlite by default, or native PostgreSQL 19 from `compose.dev.yaml` when `DATABASE_URL = "postgres://pluxum:pluxum@127.0.0.1:5433/pluxum"` is set in `mise.local.toml`. Machine-local public origins go in the ignored `mise.local.toml`: `PLUXEL_PUBLIC_ORIGIN` for the host and Workbench, `FORUM_WEB_PUBLIC_ORIGIN` for the frontend.
 
 Plugin config declared in `host/src/runtime-state.ts` applies until Workbench saves the same field. Delete the saved value to return to the declaration.
 
