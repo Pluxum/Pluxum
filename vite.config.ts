@@ -19,6 +19,8 @@ export default defineConfig({
 				command: [],
 				dependsOn: [
 					'@pluxum/domain#check-tests',
+					'@pluxum/sdk#check-tests',
+					'@pluxum/runtime#check-tests',
 					'@pluxum/core#check-tests',
 					'@pluxum/auth#check-tests',
 					'@pluxum/api#check-tests',

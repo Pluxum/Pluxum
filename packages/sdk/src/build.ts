@@ -1,0 +1,489 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { parseSync } from 'oxc-parser'
+import { BACKEND_SHARED_MODULES, PLUGIN_ID_RE } from './index'
+
+export interface ExtractedPluginMeta {
+	readonly id: string
+	readonly inject: readonly string[]
+	readonly optional: readonly string[]
+	readonly provides: string | null
+	readonly hasDatabase: boolean
+	readonly hasConfig: boolean
+}
+
+export interface PluxumPackPluginOptions {
+	readonly entryFile?: string
+	readonly packageJsonPath?: string
+	readonly writePackageJson?: boolean
+	readonly sharedModules?: readonly string[]
+	readonly allowBundledShared?: boolean
+	readonly allowNativeAddons?: boolean
+}
+
+export interface PackPluginContext {
+	error(message: string): never
+	warn(message: string): void
+}
+
+export interface PackOutputBundleItem {
+	readonly type: string
+	readonly fileName: string
+	readonly moduleIds?: readonly string[]
+	readonly modules?: Readonly<Record<string, unknown>>
+}
+
+export interface PackHookPlugin {
+	readonly name: string
+	buildStart?(this: PackPluginContext, options: { input?: unknown }): void | Promise<void>
+	resolveId?(
+		this: PackPluginContext,
+		source: string,
+		importer?: string,
+	): void | null | undefined | Promise<void | null | undefined>
+	load?(this: PackPluginContext, id: string): void | null | undefined
+	generateBundle?(
+		this: PackPluginContext,
+		outputOptions: { dir?: string },
+		bundle: Readonly<Record<string, PackOutputBundleItem>>,
+	): void | Promise<void>
+	writeBundle?(this: PackPluginContext): void | Promise<void>
+}
+
+interface AstNode {
+	readonly type: string
+	readonly [key: string]: unknown
+}
+
+function isAstNode(value: unknown): value is AstNode {
+	return (
+		typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string'
+	)
+}
+
+function unwrapExpression(node: AstNode): AstNode {
+	let current = node
+	while (
+		current.type === 'ParenthesizedExpression' ||
+		current.type === 'TSAsExpression' ||
+		current.type === 'TSSatisfiesExpression' ||
+		current.type === 'TSTypeAssertion' ||
+		current.type === 'TSNonNullExpression'
+	) {
+		const inner = current.expression
+		if (!isAstNode(inner)) break
+		current = inner
+	}
+	return current
+}
+
+function readStaticString(node: AstNode): string | undefined {
+	const target = unwrapExpression(node)
+	if (target.type === 'Literal' && typeof target.value === 'string') {
+		return target.value
+	}
+	if (target.type === 'TemplateLiteral') {
+		const expressions = Array.isArray(target.expressions) ? target.expressions : []
+		const quasis = Array.isArray(target.quasis) ? target.quasis : []
+		if (expressions.length === 0 && quasis.length === 1 && isAstNode(quasis[0])) {
+			const value = quasis[0].value
+			if (typeof value === 'object' && value !== null && 'cooked' in value) {
+				return typeof value.cooked === 'string' ? value.cooked : undefined
+			}
+		}
+	}
+	return undefined
+}
+
+function readStringArray(node: AstNode, fieldName: string): string[] {
+	const target = unwrapExpression(node)
+	if (target.type !== 'ArrayExpression' || !Array.isArray(target.elements)) {
+		throw new TypeError(`definePlugin().${fieldName} must be a static array literal of strings`)
+	}
+	const result: string[] = []
+	for (const element of target.elements) {
+		if (!isAstNode(element)) {
+			throw new TypeError(`definePlugin().${fieldName} must not contain holes or spreads`)
+		}
+		const text = readStaticString(element)
+		if (text === undefined) {
+			throw new TypeError(
+				`definePlugin().${fieldName} entries must be static string literals (found ${element.type})`,
+			)
+		}
+		result.push(text)
+	}
+	return result
+}
+
+function propertyKeyName(prop: AstNode): string | undefined {
+	if (prop.computed === true) return undefined
+	const key = prop.key
+	if (!isAstNode(key)) return undefined
+	if (key.type === 'Identifier' && typeof key.name === 'string') return key.name
+	if (key.type === 'Literal' && typeof key.value === 'string') return key.value
+	return undefined
+}
+
+function walkAst(node: unknown, visit: (node: AstNode) => void): void {
+	if (Array.isArray(node)) {
+		for (const item of node) walkAst(item, visit)
+		return
+	}
+	if (!isAstNode(node)) return
+	visit(node)
+	for (const [key, value] of Object.entries(node)) {
+		if (key === 'type' || key === 'start' || key === 'end' || key === 'loc' || key === 'range') {
+			continue
+		}
+		if (value !== null && typeof value === 'object') {
+			walkAst(value, visit)
+		}
+	}
+}
+
+function extractObjectMetadata(obj: AstNode, filename: string): ExtractedPluginMeta {
+	const props = Array.isArray(obj.properties) ? obj.properties : []
+	let id: string | undefined
+	let inject: string[] = []
+	let optional: string[] = []
+	let provides: string | null = null
+	let hasDatabase = false
+	let hasConfig = false
+
+	for (const rawProp of props) {
+		if (!isAstNode(rawProp) || rawProp.type !== 'Property') {
+			throw new TypeError(
+				`definePlugin({...}) in "${filename}" must not use spread properties for static metadata`,
+			)
+		}
+		const key = propertyKeyName(rawProp)
+		if (!key || !isAstNode(rawProp.value)) continue
+
+		switch (key) {
+			case 'id': {
+				id = readStaticString(rawProp.value)
+				if (id === undefined) {
+					throw new TypeError(`definePlugin().id in "${filename}" must be a static string literal`)
+				}
+				break
+			}
+			case 'inject': {
+				inject = readStringArray(rawProp.value, 'inject')
+				break
+			}
+			case 'optional': {
+				optional = readStringArray(rawProp.value, 'optional')
+				break
+			}
+			case 'provides': {
+				const valueNode = unwrapExpression(rawProp.value)
+				if (
+					(valueNode.type === 'Literal' && valueNode.value === null) ||
+					(valueNode.type === 'Identifier' && valueNode.name === 'undefined')
+				) {
+					provides = null
+				} else {
+					const str = readStaticString(valueNode)
+					if (str === undefined) {
+						throw new TypeError(
+							`definePlugin().provides in "${filename}" must be a static string literal or null`,
+						)
+					}
+					provides = str
+				}
+				break
+			}
+			case 'database': {
+				const valueNode = unwrapExpression(rawProp.value)
+				if (!(valueNode.type === 'Identifier' && valueNode.name === 'undefined')) {
+					hasDatabase = true
+				}
+				break
+			}
+			case 'config': {
+				const valueNode = unwrapExpression(rawProp.value)
+				if (!(valueNode.type === 'Identifier' && valueNode.name === 'undefined')) {
+					hasConfig = true
+				}
+				break
+			}
+			default:
+				break
+		}
+	}
+
+	if (id === undefined) {
+		throw new TypeError(`definePlugin({...}) in "${filename}" is missing static "id"`)
+	}
+	if (!PLUGIN_ID_RE.test(id)) {
+		throw new TypeError(`definePlugin().id "${id}" in "${filename}" is not a valid plugin ID`)
+	}
+
+	return {
+		id,
+		inject,
+		optional,
+		provides,
+		hasDatabase,
+		hasConfig,
+	}
+}
+
+/**
+ * Statically extracts `definePlugin({ ... })` metadata from plugin source using `oxc-parser`
+ * without executing any plugin code.
+ */
+export function extractPluginMetadataFromSource(
+	code: string,
+	filename = 'server.ts',
+): ExtractedPluginMeta {
+	const parsed = parseSync(filename, code)
+	if (parsed.errors.length > 0) {
+		const message = parsed.errors.map((err) => err.message).join('; ')
+		throw new SyntaxError(`Failed to parse "${filename}": ${message}`)
+	}
+
+	const localDefineNames = new Set<string>(['definePlugin'])
+	const sdkNamespaces = new Set<string>()
+	const calls: AstNode[] = []
+
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- oxc Program AST node conforms to runtime AstNode traversal
+	const program = parsed.program as unknown as AstNode
+	walkAst(program, (node) => {
+		if (node.type === 'ImportDeclaration' && isAstNode(node.source)) {
+			const source = readStaticString(node.source)
+			if (source === '@pluxum/sdk' && Array.isArray(node.specifiers)) {
+				localDefineNames.clear()
+				for (const spec of node.specifiers) {
+					if (!isAstNode(spec)) continue
+					if (
+						spec.type === 'ImportSpecifier' &&
+						isAstNode(spec.imported) &&
+						spec.imported.name === 'definePlugin' &&
+						isAstNode(spec.local) &&
+						typeof spec.local.name === 'string'
+					) {
+						localDefineNames.add(spec.local.name)
+					} else if (
+						spec.type === 'ImportNamespaceSpecifier' &&
+						isAstNode(spec.local) &&
+						typeof spec.local.name === 'string'
+					) {
+						sdkNamespaces.add(spec.local.name)
+					}
+				}
+			}
+			return
+		}
+		if (node.type === 'CallExpression' && isAstNode(node.callee)) {
+			const callee = unwrapExpression(node.callee)
+			const matchesLocal =
+				callee.type === 'Identifier' &&
+				typeof callee.name === 'string' &&
+				localDefineNames.has(callee.name)
+			const matchesNamespace =
+				callee.type === 'MemberExpression' &&
+				isAstNode(callee.object) &&
+				callee.object.type === 'Identifier' &&
+				typeof callee.object.name === 'string' &&
+				sdkNamespaces.has(callee.object.name) &&
+				isAstNode(callee.property) &&
+				callee.property.type === 'Identifier' &&
+				callee.property.name === 'definePlugin'
+			if (matchesLocal || matchesNamespace) {
+				calls.push(node)
+			}
+		}
+	})
+
+	if (calls.length === 0) {
+		throw new Error(`Could not find a definePlugin({...}) call in "${filename}"`)
+	}
+	if (calls.length > 1) {
+		throw new Error(`Found multiple definePlugin({...}) calls in "${filename}"; expected one`)
+	}
+	const call = calls[0]
+	const args = Array.isArray(call?.arguments) ? call.arguments : []
+	const firstArg = args[0]
+	if (!isAstNode(firstArg)) {
+		throw new TypeError(`definePlugin() in "${filename}" must receive an object literal`)
+	}
+	const specObject = unwrapExpression(firstArg)
+	if (specObject.type !== 'ObjectExpression') {
+		throw new TypeError(`definePlugin() in "${filename}" must receive a static object literal`)
+	}
+
+	return extractObjectMetadata(specObject, filename)
+}
+
+function normalizePosix(path: string): string {
+	return path.replaceAll('\\', '/')
+}
+
+function toPlainRecord(value: unknown): Record<string, unknown> {
+	if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
+	return Object.fromEntries(Object.entries(value))
+}
+
+function resolveEntryFromInput(input: unknown, cwd: string): string | undefined {
+	if (typeof input === 'string') return resolve(cwd, input)
+	if (Array.isArray(input) && typeof input[0] === 'string') return resolve(cwd, input[0])
+	if (input !== null && typeof input === 'object') {
+		const record = toPlainRecord(input)
+		if (typeof record.server === 'string') return resolve(cwd, record.server)
+		if (typeof record.index === 'string') return resolve(cwd, record.index)
+		const first = Object.values(record).find((v): v is string => typeof v === 'string')
+		if (first) return resolve(cwd, first)
+	}
+	return undefined
+}
+
+function matchesBundledSharedModule(
+	moduleId: string,
+	sharedModules: readonly string[],
+): string | undefined {
+	const normalized = normalizePosix(moduleId)
+	for (const specifier of sharedModules) {
+		const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+		const nmPattern = new RegExp(`/node_modules/${escaped}(?:/|$)`)
+		if (nmPattern.test(normalized)) {
+			return specifier
+		}
+		if (specifier === '@pluxum/sdk' && /\/packages\/sdk\/(?:src|dist)\//.test(normalized)) {
+			return specifier
+		}
+		if (
+			specifier === '@pluxum/sdk/web' &&
+			/\/packages\/sdk\/(?:src|dist)\/web\./.test(normalized)
+		) {
+			return specifier
+		}
+	}
+	return undefined
+}
+
+function detectIndent(raw: string): string {
+	const match = raw.match(/\n([ \t]+)"[^"]+"\s*:/)
+	return match?.[1] ?? '\t'
+}
+
+/**
+ * Vite+/tsdown pack plugin that:
+ * 1. Extracts `definePlugin(...)` metadata via `oxc-parser` and syncs `package.json#pluxum`;
+ * 2. Fails the build if shared host modules were bundled instead of kept external;
+ * 3. Rejects native `.node` binary addons in plugin output.
+ */
+export function pluxumPackPlugin(options: PluxumPackPluginOptions = {}): PackHookPlugin {
+	const sharedModules = options.sharedModules ?? BACKEND_SHARED_MODULES
+	const allowBundledShared = options.allowBundledShared === true
+	const allowNativeAddons = options.allowNativeAddons === true
+	const writePackageJson = options.writePackageJson !== false
+
+	let extractedMeta: ExtractedPluginMeta | undefined
+	let detectedNativeReference: string | undefined
+
+	return {
+		name: 'pluxum-pack',
+
+		async buildStart(inputOptions) {
+			extractedMeta = undefined
+			detectedNativeReference = undefined
+			const cwd = process.cwd()
+			const entryPath = options.entryFile
+				? resolve(cwd, options.entryFile)
+				: resolveEntryFromInput(inputOptions.input, cwd)
+			if (!entryPath) {
+				this.error('pluxumPackPlugin: unable to determine plugin entry file')
+			}
+			let code: string
+			try {
+				code = await readFile(entryPath, 'utf8')
+			} catch (error) {
+				const reason = error instanceof Error ? error.message : String(error)
+				this.error(`pluxumPackPlugin: cannot read entry file "${entryPath}": ${reason}`)
+			}
+			try {
+				extractedMeta = extractPluginMetadataFromSource(code, entryPath)
+			} catch (error) {
+				const reason = error instanceof Error ? error.message : String(error)
+				this.error(`pluxumPackPlugin: ${reason}`)
+			}
+		},
+
+		resolveId(source) {
+			if (!allowNativeAddons && source.endsWith('.node')) {
+				detectedNativeReference = source
+				this.error(`pluxumPackPlugin: native .node addons are forbidden in plugins (${source})`)
+			}
+			return null
+		},
+
+		load(id) {
+			if (!allowNativeAddons && id.endsWith('.node')) {
+				detectedNativeReference = id
+				this.error(`pluxumPackPlugin: native .node addons are forbidden in plugins (${id})`)
+			}
+			return null
+		},
+
+		generateBundle(_outputOptions, bundle) {
+			if (detectedNativeReference !== undefined && !allowNativeAddons) {
+				this.error(
+					`pluxumPackPlugin: native .node addons are forbidden in plugins (${detectedNativeReference})`,
+				)
+			}
+			for (const [fileName, item] of Object.entries(bundle)) {
+				if (!allowNativeAddons && (fileName.endsWith('.node') || item.fileName.endsWith('.node'))) {
+					this.error(`pluxumPackPlugin: native .node output asset is forbidden (${fileName})`)
+				}
+				const moduleIds = [...(item.moduleIds ?? []), ...Object.keys(item.modules ?? {})]
+				for (const moduleId of moduleIds) {
+					if (!allowNativeAddons && moduleId.endsWith('.node')) {
+						this.error(`pluxumPackPlugin: native .node module is forbidden (${moduleId})`)
+					}
+					if (!allowBundledShared) {
+						const shared = matchesBundledSharedModule(moduleId, sharedModules)
+						if (shared !== undefined) {
+							this.error(
+								`pluxumPackPlugin: shared host module "${shared}" must remain external (neverBundle), not bundled from "${moduleId}"`,
+							)
+						}
+					}
+				}
+			}
+		},
+
+		async writeBundle() {
+			if (!writePackageJson || !extractedMeta) return
+			const packageJsonPath = options.packageJsonPath
+				? resolve(process.cwd(), options.packageJsonPath)
+				: resolve(process.cwd(), 'package.json')
+			const raw = await readFile(packageJsonPath, 'utf8')
+			const indent = detectIndent(raw)
+			const trailingNewline = raw.endsWith('\n') ? '\n' : ''
+			const parsedRaw: unknown = JSON.parse(raw)
+			const parsed = toPlainRecord(parsedRaw)
+			const existingPluxum = toPlainRecord(parsed.pluxum)
+			const existingCapabilities = toPlainRecord(existingPluxum.capabilities)
+
+			parsed.pluxum = {
+				...existingPluxum,
+				id: extractedMeta.id,
+				inject: [...extractedMeta.inject],
+				optional: [...extractedMeta.optional],
+				provides: extractedMeta.provides,
+				capabilities: {
+					...existingCapabilities,
+					database: extractedMeta.hasDatabase,
+				},
+			}
+
+			await writeFile(
+				packageJsonPath,
+				`${JSON.stringify(parsed, null, indent)}${trailingNewline}`,
+				'utf8',
+			)
+		},
+	}
+}

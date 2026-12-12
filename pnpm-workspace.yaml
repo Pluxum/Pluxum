@@ -10,14 +10,20 @@ allowBuilds:
 
 catalogs:
   backend:
+    '@hono/node-server': ^1.19.19
+    '@hono/standard-validator': ^0.4.1
     '@node-rs/jieba': ^2.0.4
     '@sinclair/typebox': ^0.34.52
+    '@standard-schema/spec': ^1.1.0
+    better-result: ^3.0.1
     exact-mirror: ^1.2.8
     elysia: 2.0.0-rc.5
     drizzle-orm: ^0.45.4
+    hono: ^4.13.26
     marked: 17.0.6
     nodemailer: 10.3.1
     pg: ^8.23.1
+    pino: ^10.4.0
     redis: ^6.4.0
     s3mini: ^1.0.3
     sanitize-html: 2.18.1
@@ -46,6 +52,9 @@ catalogs:
     '@react-router/dev': ^8.5.1
     '@react-router/node': ^8.5.1
     '@react-router/serve': ^8.5.1
+    '@rjsf/core': ^6.11.1
+    '@rjsf/utils': ^6.11.1
+    '@rjsf/validator-ajv8': ^6.11.1
     '@tabler/icons-react': ^3.50.0
     '@tailwindcss/vite': ^4.3.4
     # Hotkeys and Query follow the bundled Pluxel catalog (pluxel source doctor refuses drift).
@@ -99,13 +108,16 @@ catalogs:
   validation:
     valibot: ^1.5.0
     valibot-form: ^1.1.0
+    zod: ^4.6.7
   test:
     happy-dom: 21.0.4
     vitest: 5.0.5
   tooling:
     '@babel/core': ^7.29.0
     '@rolldown/plugin-babel': ^0.3.1
+    '@types/pg': ^8.23.1
     '@types/sanitize-html': 2.16.2
+    oxc-parser: ^0.162.0
     tegami: ^1.5.0
     vite-plus: 1.4.0
     '@types/node': ^26.6.6
