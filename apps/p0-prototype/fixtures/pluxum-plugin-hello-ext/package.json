@@ -1,0 +1,27 @@
+{
+	"name": "pluxum-plugin-hello-ext",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./dist/server.mjs",
+		"./web": "./dist/web/client.mjs"
+	},
+	"pluxum": {
+		"id": "hello-ext",
+		"entry": "./dist/server.mjs",
+		"inject": [
+			"httpRegistry"
+		],
+		"optional": [],
+		"provides": null,
+		"capabilities": {
+			"database": false
+		},
+		"web": {
+			"client": "./dist/web/client.mjs",
+			"server": "./dist/web/server.mjs",
+			"css": "./dist/web/style.css"
+		}
+	}
+}

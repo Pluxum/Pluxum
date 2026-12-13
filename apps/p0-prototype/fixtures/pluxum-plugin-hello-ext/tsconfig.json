@@ -1,0 +1,12 @@
+{
+	"extends": "../../../../tsconfig.base.json",
+	"compilerOptions": {
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
+		"types": ["node"],
+		"jsx": "react-jsx",
+		"customConditions": [],
+		"experimentalDecorators": false
+	},
+	"include": ["src/**/*", "vite.config.ts", "build-fixture.mjs"],
+	"exclude": ["dist"]
+}

@@ -13,5 +13,11 @@ export default {
 	bracketSameLine: false,
 	bracketSpacing: true,
 	sortPackageJson: false,
-	ignorePatterns: ['**/dist/**', '**/node_modules/**', '**/.vite/**'],
+	ignorePatterns: [
+		'**/dist/**',
+		'**/node_modules/**',
+		'**/.vite/**',
+		'apps/p0-prototype/build/**',
+		'**/.react-router/**',
+	],
 } satisfies OxfmtConfig

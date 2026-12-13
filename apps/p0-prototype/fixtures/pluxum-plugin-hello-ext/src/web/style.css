@@ -1,0 +1,11 @@
+@import 'tailwindcss/theme' reference;
+@import 'tailwindcss/utilities' layer(plugin);
+
+@layer plugin {
+	.pluxum-hello-ext-banner {
+		border: 2px solid var(--c-accent);
+		border-radius: var(--radius);
+		background: var(--c-panel);
+		color: var(--c-text-strong);
+	}
+}
