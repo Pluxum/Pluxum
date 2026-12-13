@@ -1,8 +1,12 @@
-import { integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// Server-only: the trust plugin's own managed database.
+// Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { integer, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+export const trustSchema = pluginSchema('trust')
 
 /** Per-user reading stats, computed TL0-TL3 level, and optional admin override. */
-export const trustProfiles = pgTable('trust_profiles', {
+export const trustProfiles = trustSchema.table('trust_profiles', {
 	userId: uuid('user_id').primaryKey(),
 	level: integer('level').notNull().default(0),
 	pinnedLevel: integer('pinned_level'),
@@ -13,6 +17,5 @@ export const trustProfiles = pgTable('trust_profiles', {
 	updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-export const TrustDatabase = defineDatabase({
-	schema: { trustProfiles },
-})
+export const trustTables = { trustProfiles }
+export type TrustTables = typeof trustTables
