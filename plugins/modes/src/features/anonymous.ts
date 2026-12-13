@@ -1,5 +1,5 @@
-import { Feature, type FeatureSettings } from './feature'
 import { createHash } from 'node:crypto'
+import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import {
 	failure,
 	isEntityId,
@@ -9,14 +9,11 @@ import {
 	type ThreadDto,
 	type UserDto,
 } from '@pluxum/domain'
-import { type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { Result } from '@pluxel/core/better-result'
-import { asc, count, eq, inArray, max } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import * as v from 'valibot'
-import * as f from 'valibot-form'
-import { anonymousAliases, anonymousThreads } from '../database'
-import { type AnonymousStatus } from '../workbench'
+import { Result } from 'better-result'
+import { asc, eq, inArray, max } from 'drizzle-orm'
+import { z } from 'zod'
+import { anonymousAliases, anonymousThreads } from '../database.ts'
+import { Feature } from './feature.ts'
 
 export const ANONYMOUS_EXT_ID = 'forum-anonymous'
 export const ANONYMOUS_TRANSFORM_ID = 'forum-anonymous.mask'
@@ -32,38 +29,35 @@ export const ANONYMOUS_PERMISSION_NODES: readonly PermissionNodeDef[] = Object.f
 	},
 ])
 
-export const ForumAnonymousConfig = v.object({
-	categories: v.optional(
-		v.pipe(
-			v.string(),
-			f.formMeta({
-				title: '默认匿名版块 Slug',
-				description: '多个版块 Slug 用英文逗号分隔，这些版块下的全部帖子自动启用树洞匿名',
-			}),
-		),
-		'',
-	),
-	allowOptIn: v.optional(
-		v.pipe(v.boolean(), f.formMeta({ title: '允许成员发布普通主题时设为匿名树洞' })),
-		true,
-	),
+export const ForumAnonymousConfig = z.object({
+	categories: z.string().default('').meta({
+		title: '默认匿名版块 Slug',
+		description: '多个版块 Slug 用英文逗号分隔，这些版块下的全部帖子自动启用树洞匿名',
+	}),
+	allowOptIn: z
+		.boolean()
+		.default(true)
+		.meta({
+			title: '允许成员发布普通主题时设为匿名树洞',
+			'x-ui': { widget: 'switch' },
+		}),
 })
-export type ForumAnonymousConfig = v.InferOutput<typeof ForumAnonymousConfig>
+export type ForumAnonymousConfig = z.infer<typeof ForumAnonymousConfig>
 
-const EnableInput = Type.Object({ threadId: Type.String({ maxLength: 64 }) })
-const EnableOutput = Type.Object({ threadId: Type.String(), anonymous: Type.Boolean() })
+const EnableInput = z.object({ threadId: z.string().max(64) })
+const EnableOutput = z.object({ threadId: z.string(), anonymous: z.boolean() })
 
-const RevealInput = Type.Object({ threadId: Type.String({ maxLength: 64 }) })
-const RevealAliasDto = Type.Object({
-	aliasNumber: Type.Integer(),
-	codename: Type.String(),
-	userId: Type.String(),
-	handle: Type.String(),
-	displayName: Type.String(),
+const RevealInput = z.object({ threadId: z.string().max(64) })
+const RevealAliasDto = z.object({
+	aliasNumber: z.number().int(),
+	codename: z.string(),
+	userId: z.string(),
+	handle: z.string(),
+	displayName: z.string(),
 })
-const RevealOutput = Type.Object({
-	threadId: Type.String(),
-	aliases: Type.Array(RevealAliasDto),
+const RevealOutput = z.object({
+	threadId: z.string(),
+	aliases: z.array(RevealAliasDto),
 })
 
 function syntheticAnonId(threadId: string, aliasNumber: number): string {
@@ -87,155 +81,111 @@ function parseCategorySlugs(csv: string): Set<string> {
  * edit/delete ownership intact and letting authorized moderators audit aliases via `reveal`.
  */
 export class AnonymousFeature extends Feature {
-	private get config(): FeatureSettings['anonymous'] {
-		return this.host.config().anonymous
+	private get config(): ForumAnonymousConfig {
+		return this.host.config.anonymous
 	}
 	private configuredSlugs = new Set<string>()
 
-	override async configChanged(): Promise<void> {
-		this.configuredSlugs = parseCategorySlugs(this.config.categories)
-		await this.core.protectThreads([], [...this.configuredSlugs])
-	}
-
-	async start(): Promise<Array<() => void>> {
-		const off: Array<() => void> = []
+	override async start(): Promise<void> {
 		this.configuredSlugs = parseCategorySlugs(this.config.categories)
 
-		const existing = await this.database.read((db) =>
-			db.select({ threadId: anonymousThreads.threadId }).from(anonymousThreads),
-		)
-		await this.core.protectThreads(
+		const existing = await this.db
+			.select({ threadId: anonymousThreads.threadId })
+			.from(anonymousThreads)
+		await this.forum.protectThreads(
 			existing.map((row) => row.threadId),
 			[...this.configuredSlugs],
 		)
 
-		off.push(
-			this.core.registerPermissions({
-				id: ANONYMOUS_EXT_ID,
-				label: '匿名树洞',
-				nodes: ANONYMOUS_PERMISSION_NODES,
-			}),
-		)
-		off.push(
-			this.core.registerDtoTransform({
-				id: ANONYMOUS_TRANSFORM_ID,
-				required: true,
-				transformThreads: (threads) => this.maskThreads(threads),
-				transformPosts: (posts) => this.maskPosts(posts),
-			}),
-		)
-		off.push(
-			this.core.registerEntityExtension({
-				id: ANONYMOUS_EXT_ID,
-				entity: 'thread',
-				load: (threadIds) => this.threadExt(threadIds),
-			}),
-		)
-		off.push(
-			this.core.registerUiSlots({
-				id: ANONYMOUS_EXT_ID,
-				slots: ['composer.toolbar', 'thread.badges', 'post.footer'],
-			}),
-		)
-		off.push(
-			this.core.registerPostHook({
-				id: ANONYMOUS_HOOK_ID,
-				afterWrite: (event) => this.onPostEvent(event),
-			}),
-		)
-		off.push(
-			this.core.registerUserRemoval({
-				id: `${ANONYMOUS_EXT_ID}.removal`,
-				remove: async ({ userId }) => {
-					await this.database.transaction((tx) =>
-						tx.delete(anonymousAliases).where(eq(anonymousAliases.userId, userId)),
-					)
-				},
-			}),
-		)
-		off.push(
-			this.api.registerExtAction({
-				extId: ANONYMOUS_EXT_ID,
-				action: 'enable',
-				method: 'POST',
-				login: true,
-				input: EnableInput,
-				output: EnableOutput,
-				handle: ({ principal, input }) => this.enableThread(principal, input.threadId),
-			}),
-		)
-		off.push(
-			this.api.registerExtAction({
-				extId: ANONYMOUS_EXT_ID,
-				action: 'reveal',
-				method: 'GET',
-				login: true,
-				input: RevealInput,
-				output: RevealOutput,
-				handle: ({ principal, input }) => this.revealThread(principal, input.threadId),
-			}),
-		)
-		off.push(
-			this.core.registerAnonymityPolicy({
-				allowsOptIn: () => this.config.allowOptIn,
-				category: (slug) => this.configuredSlugs.has(slug),
-			}),
-		)
-
-		return off
-	}
-
-	/** Totals for the Workbench page. */
-	async status(): Promise<AnonymousStatus> {
-		const [[threadRow], [aliasRow]] = await this.database.read((db) =>
-			Promise.all([
-				db.select({ value: count() }).from(anonymousThreads),
-				db.select({ value: count() }).from(anonymousAliases),
-			]),
-		)
-		return {
-			optInThreads: threadRow?.value ?? 0,
-			aliasesAssigned: aliasRow?.value ?? 0,
-		}
+		this.forum.registerPermissions({
+			id: ANONYMOUS_EXT_ID,
+			label: '匿名树洞',
+			nodes: ANONYMOUS_PERMISSION_NODES,
+		})
+		this.forum.registerDtoTransform({
+			id: ANONYMOUS_TRANSFORM_ID,
+			required: true,
+			transformThreads: (threads) => this.maskThreads(threads),
+			transformPosts: (posts) => this.maskPosts(posts),
+		})
+		this.forum.registerEntityExtension({
+			id: ANONYMOUS_EXT_ID,
+			entity: 'thread',
+			load: (threadIds) => this.threadExt(threadIds),
+		})
+		this.forum.registerUiSlots({
+			id: ANONYMOUS_EXT_ID,
+			slots: ['composer.toolbar', 'thread.badges', 'post.footer'],
+		})
+		this.forum.registerPostHook({
+			id: ANONYMOUS_HOOK_ID,
+			afterWrite: (event) => this.onPostEvent(event),
+		})
+		this.forum.registerUserRemoval({
+			id: `${ANONYMOUS_EXT_ID}.removal`,
+			remove: async ({ userId }) => {
+				await this.db.delete(anonymousAliases).where(eq(anonymousAliases.userId, userId))
+			},
+		})
+		this.api.registerExtAction({
+			extId: ANONYMOUS_EXT_ID,
+			action: 'enable',
+			method: 'POST',
+			login: true,
+			input: EnableInput,
+			output: EnableOutput,
+			handle: ({ principal, input }) => this.enableThread(principal, input.threadId),
+		})
+		this.api.registerExtAction({
+			extId: ANONYMOUS_EXT_ID,
+			action: 'reveal',
+			method: 'GET',
+			login: true,
+			input: RevealInput,
+			output: RevealOutput,
+			handle: ({ principal, input }) => this.revealThread(principal, input.threadId),
+		})
+		this.forum.registerAnonymityPolicy({
+			allowsOptIn: () => this.config.allowOptIn,
+			category: (slug) => this.configuredSlugs.has(slug),
+		})
 	}
 
 	private async resolveAnonymousThreadIds(threadIds: readonly string[]): Promise<Set<string>> {
-		return this.core.anonymousThreadIds(threadIds.filter(isEntityId))
+		return this.forum.anonymousThreadIds(threadIds.filter(isEntityId))
 	}
 
-	async threadExt(
+	private async threadExt(
 		threadIds: readonly string[],
 	): Promise<Map<string, Readonly<{ anonymous: true }>>> {
 		const anon = await this.resolveAnonymousThreadIds(threadIds)
 		return new Map([...anon].map((id) => [id, { anonymous: true }]))
 	}
 
-	async enableThread(
+	private async enableThread(
 		principal: Principal,
 		threadRef: string,
-	): Promise<ForumResult<Static<typeof EnableOutput>>> {
+	): Promise<ForumResult<z.infer<typeof EnableOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		if (!this.config.allowOptIn) {
 			return Result.err(failure('forbidden', 'anonymous.disabled'))
 		}
-		const located = await this.core.locateThread(principal, threadRef)
+		const located = await this.forum.locateThread(principal, threadRef)
 		if (located.isErr()) return Result.err(located.error)
-		const openingId = await this.core.openingPostIdOf(located.value.threadId)
-		const snap = openingId ? await this.core.postSnapshot(openingId) : null
+		const openingId = await this.forum.openingPostIdOf(located.value.threadId)
+		const snap = openingId ? await this.forum.postSnapshot(openingId) : null
 		const isAuthor = snap?.authorId === userId
-		const canModerate = this.core.can(principal, 'post.delete', located.value.resource)
+		const canModerate = this.forum.can(principal, 'post.delete', located.value.resource)
 		if (!isAuthor && !canModerate) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
 
-		await this.database.transaction((tx) =>
-			tx
-				.insert(anonymousThreads)
-				.values({ threadId: located.value.threadId })
-				.onConflictDoNothing(),
-		)
-		await this.core.protectThreads([located.value.threadId])
+		await this.db
+			.insert(anonymousThreads)
+			.values({ threadId: located.value.threadId })
+			.onConflictDoNothing()
+		await this.forum.protectThreads([located.value.threadId])
 		if (snap) {
 			await this.ensureAliases(
 				new Map([[located.value.threadId, new Set([snap.authorId])]]),
@@ -245,26 +195,24 @@ export class AnonymousFeature extends Feature {
 		return Result.ok({ threadId: located.value.threadId, anonymous: true })
 	}
 
-	async revealThread(
+	private async revealThread(
 		principal: Principal,
 		threadRef: string,
-	): Promise<ForumResult<Static<typeof RevealOutput>>> {
+	): Promise<ForumResult<z.infer<typeof RevealOutput>>> {
 		if (principal.userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const located = await this.core.locateThread(principal, threadRef)
+		const located = await this.forum.locateThread(principal, threadRef)
 		if (located.isErr()) return Result.err(located.error)
-		if (!this.core.can(principal, 'anonymous.reveal', located.value.resource)) {
+		if (!this.forum.can(principal, 'anonymous.reveal', located.value.resource)) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
-		const rows = await this.database.read((db) =>
-			db
-				.select()
-				.from(anonymousAliases)
-				.where(eq(anonymousAliases.threadId, located.value.threadId))
-				.orderBy(asc(anonymousAliases.aliasNumber)),
-		)
-		const users = await Promise.all(rows.map((r) => this.core.getUser(r.userId)))
+		const rows = await this.db
+			.select()
+			.from(anonymousAliases)
+			.where(eq(anonymousAliases.threadId, located.value.threadId))
+			.orderBy(asc(anonymousAliases.aliasNumber))
+		const users = await Promise.all(rows.map((r) => this.forum.getUser(r.userId)))
 		// Every reveal leaves a trace of who looked.
-		this.logger.warn('anonymous identities revealed', {
+		this.log.warn('anonymous identities revealed', {
 			actorId: principal.userId,
 			threadId: located.value.threadId,
 			aliases: rows.length,
@@ -291,7 +239,7 @@ export class AnonymousFeature extends Feature {
 		const threadIds = [...neededByThread.keys()].filter(isEntityId).toSorted()
 		if (threadIds.length === 0) return new Map()
 
-		return this.database.transaction(async (tx) => {
+		return this.db.transaction(async (tx) => {
 			await tx
 				.insert(anonymousThreads)
 				.values(threadIds.map((threadId) => ({ threadId })))
@@ -380,8 +328,9 @@ export class AnonymousFeature extends Feature {
 			set.add(t.author.id)
 			for (const nested of [t.opening, t.latestReply]) {
 				if (!nested) continue
-				for (const user of [nested.author, nested.replyTo])
+				for (const user of [nested.author, nested.replyTo]) {
 					if (user && !user.ext?.[ANONYMOUS_EXT_ID]) set.add(user.id)
+				}
 			}
 			needed.set(t.id, set)
 		}
@@ -411,8 +360,8 @@ export class AnonymousFeature extends Feature {
 		const opByThread = new Map<string, string>()
 		await Promise.all(
 			[...anonSet].map(async (tid) => {
-				const openId = await this.core.openingPostIdOf(tid)
-				const snap = openId ? await this.core.postSnapshot(openId) : null
+				const openId = await this.forum.openingPostIdOf(tid)
+				const snap = openId ? await this.forum.postSnapshot(openId) : null
 				if (snap) opByThread.set(tid, snap.authorId)
 			}),
 		)
@@ -438,7 +387,7 @@ export class AnonymousFeature extends Feature {
 
 	private async onPostEvent(event: PostAfterWriteEvent): Promise<void> {
 		if (event.kind !== 'thread.deleted') return
-		await this.database.transaction(async (tx) => {
+		await this.db.transaction(async (tx) => {
 			await tx.delete(anonymousThreads).where(eq(anonymousThreads.threadId, event.threadId))
 			await tx.delete(anonymousAliases).where(eq(anonymousAliases.threadId, event.threadId))
 		})

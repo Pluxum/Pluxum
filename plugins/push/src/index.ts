@@ -1,33 +1,32 @@
+import { resolve } from 'node:path'
+import type { ForumApiService } from '@pluxum/api'
+import type { ForumAuth } from '@pluxum/auth'
+import type { ForumResult } from '@pluxum/core'
 import { failure, type ForumNotification, type NoticeKey, type Principal } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth } from '@pluxum/auth'
-import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
-import { and, count, countDistinct, desc, eq, notInArray } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import { PushDatabase, pushSubscriptions } from './database'
-import { PushWorkbench, type PushStatus } from './workbench'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { and, desc, eq, notInArray } from 'drizzle-orm'
+import { z } from 'zod'
+import { pushSubscriptions, pushTables } from './database.ts'
 import {
 	generateVapidKeys,
 	isPushEndpoint,
 	sendPush,
-	type Fetch,
 	type PushTarget,
 	type VapidKeys,
-} from './webpush'
+} from './webpush.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+export { pushSchema, pushTables, type PushTables } from './database.ts'
+export { encryptPayload, generateVapidKeys, isPushEndpoint, vapidAuthorization } from './webpush.ts'
 
-export { encryptPayload, generateVapidKeys, isPushEndpoint, vapidAuthorization } from './webpush'
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const PUSH_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 /** The extension's ID: its segment of the ext ingress and its UI slot key. */
 export const PUSH_EXT_ID = 'forum-push'
 export const PUSH_CHANNEL_ID = 'forum-push.channel'
 
-/** The Vault record of the server's VAPID key pair. */
+/** The secret record of the server's VAPID key pair. */
 export const VAPID_KEYS_RECORD = 'vapid-keys'
 
 /** A member's browsers beyond this many: the longest-subscribed one is dropped. */
@@ -36,30 +35,34 @@ export const SUBSCRIPTIONS_PER_USER = 20
 /** How long a push service keeps trying to reach a browser that is offline. */
 const TTL_SECONDS = 24 * 3600
 
-const PushLocale = Type.Union([Type.Literal('zh-CN'), Type.Literal('en')])
-export type PushLocale = Static<typeof PushLocale>
+export const PushLocale = z.enum(['zh-CN', 'en'])
+export type PushLocale = z.infer<typeof PushLocale>
 
 /** What a browser learns about push: whether the forum sends it, and whether this browser gets it. */
-export const PushState = Type.Object({
-	/** The server key a browser subscribes with; null while push cannot be sent (Vault locked). */
-	publicKey: Type.Union([Type.String(), Type.Null()]),
-	subscribed: Type.Boolean(),
+export const PushState = z.object({
+	/** The server key a browser subscribes with; null while push cannot be sent. */
+	publicKey: z.string().nullable(),
+	subscribed: z.boolean(),
 })
-export type PushState = Static<typeof PushState>
+export type PushState = z.infer<typeof PushState>
 
-const Endpoint = Type.String({ minLength: 1, maxLength: 1024 })
+const Endpoint = z.string().min(1).max(1024)
 const Base64Url = (max: number) =>
-	Type.String({ minLength: 1, maxLength: max, pattern: '^[A-Za-z0-9_-]+=*$' })
-const SubscribeInput = Type.Object({
+	z
+		.string()
+		.min(1)
+		.max(max)
+		.regex(/^[A-Za-z0-9_-]+=*$/)
+const SubscribeInput = z.object({
 	endpoint: Endpoint,
 	p256dh: Base64Url(128),
 	auth: Base64Url(64),
 	locale: PushLocale,
 })
-const EndpointInput = Type.Object({ endpoint: Endpoint })
-const OptionalEndpointInput = Type.Object({ endpoint: Type.Optional(Endpoint) })
+const EndpointInput = z.object({ endpoint: Endpoint })
+const OptionalEndpointInput = z.object({ endpoint: Endpoint.optional() })
 
-const TestResult = Type.Object({ sent: Type.Boolean() })
+const TestResult = z.object({ sent: z.boolean() })
 
 /** English titles; the Chinese one comes finished with each notification. */
 const EN_TITLES: {
@@ -114,151 +117,104 @@ export function pushMessage(
  * Browser push notifications (Web Push with VAPID), as an extension of the forum. Every
  * notification the forum delivers also goes to each browser its recipient switched push on in,
  * worded in that browser's language. The server key pair is made on first start and kept in this
- * plugin's Vault. Contributes:
+ * plugin's secrets. Contributes:
  * - a notification channel (`forum-push.channel`);
  * - `extActions` `state`, `subscribe`, `unsubscribe` and `test` under `/api/forum/ext/forum-push`;
  * - `uiSlots`: the switch in `user.profile.tabs` (own profile).
  *
  * Stopping it stops the notices; subscriptions stay stored and work again when it starts.
  */
-// PGlite compiles its WASM module on first use, which can exceed the default start timeout.
-@Plugin({ displayName: 'Pluxum Push', startTimeoutMs: 30_000 })
-export class ForumPushPlugin extends BasePlugin {
-	private database!: PluginDatabaseHandle<typeof PushDatabase>
+export class ForumPushPlugin extends definePlugin({
+	id: 'push',
+	inject: ['forum', 'api', 'auth'],
+	database: pushTables,
+}) {
 	private keys: VapidKeys | null = null
-	private sending = new Set<Promise<void>>()
-	/** Stands in for the network in tests; null sends for real. */
-	private transport: Fetch | null = null
+	private readonly sending = new Set<Promise<void>>()
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-		private readonly auth: ForumAuth,
-	) {
-		super()
+	override async setup(): Promise<void> {
+		await this.loadKeys()
+		this.ctx.onDispose(async () => {
+			while (this.sending.size > 0) {
+				// oxlint-disable-next-line no-await-in-loop -- drain in-flight sends before closing DB.
+				await Promise.allSettled(this.sending)
+			}
+		})
+		this.forum.registerUserRemoval({
+			id: `${PUSH_EXT_ID}.removal`,
+			remove: async ({ userId }) => {
+				await this.ctx.db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId))
+			},
+		})
+		this.forum.registerNotificationChannel({
+			id: PUSH_CHANNEL_ID,
+			deliver: (notification) => this.deliver(notification),
+		})
+		this.forum.registerUiSlots({ id: PUSH_EXT_ID, slots: ['user.profile.tabs'] })
+		this.registerActions(this.api)
 	}
 
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(PushDatabase)
-		await this.loadKeys()
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${PUSH_EXT_ID}.removal`,
-				remove: ({ userId }) =>
-					this.database.transaction(async (tx) => {
-						await tx.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId))
-					}),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerNotificationChannel({
-				id: PUSH_CHANNEL_ID,
-				deliver: (notification) => this.deliver(notification),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({ id: PUSH_EXT_ID, slots: ['user.profile.tabs'] }),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: PUSH_EXT_ID,
-				action: 'state',
-				method: 'GET',
-				login: false,
-				input: OptionalEndpointInput,
-				output: PushState,
-				handle: ({ principal, input }) => this.state(principal, input.endpoint),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: PUSH_EXT_ID,
-				action: 'subscribe',
-				method: 'POST',
-				login: true,
-				input: SubscribeInput,
-				output: PushState,
-				handle: ({ principal, input }) => this.subscribe(principal, input),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: PUSH_EXT_ID,
-				action: 'unsubscribe',
-				method: 'POST',
-				login: true,
-				input: EndpointInput,
-				output: PushState,
-				handle: ({ principal, input }) => this.unsubscribe(principal, input.endpoint),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: PUSH_EXT_ID,
-				action: 'test',
-				method: 'POST',
-				login: true,
-				input: EndpointInput,
-				output: TestResult,
-				handle: ({ principal, input }) => this.test(principal, input.endpoint),
-			}),
-		)
-		this.ctx.service(WorkbenchRef)?.publish(PushWorkbench, {
-			push: () => this.workbenchContent(),
+	private registerActions(api: ForumApiService): void {
+		api.registerExtAction({
+			extId: PUSH_EXT_ID,
+			action: 'state',
+			method: 'GET',
+			login: false,
+			input: OptionalEndpointInput,
+			output: PushState,
+			handle: ({ principal, input }) => this.state(principal, input.endpoint),
+		})
+		api.registerExtAction({
+			extId: PUSH_EXT_ID,
+			action: 'subscribe',
+			method: 'POST',
+			login: true,
+			input: SubscribeInput,
+			output: PushState,
+			handle: ({ principal, input }) => this.subscribe(principal, input),
+		})
+		api.registerExtAction({
+			extId: PUSH_EXT_ID,
+			action: 'unsubscribe',
+			method: 'POST',
+			login: true,
+			input: EndpointInput,
+			output: PushState,
+			handle: ({ principal, input }) => this.unsubscribe(principal, input.endpoint),
+		})
+		api.registerExtAction({
+			extId: PUSH_EXT_ID,
+			action: 'test',
+			method: 'POST',
+			login: true,
+			input: EndpointInput,
+			output: TestResult,
+			handle: ({ principal, input }) => this.test(principal, input.endpoint),
 		})
 	}
 
-	private workbenchContent() {
-		return {
-			load: async () => ({ status: await this.workbenchStatus() }),
-			actions: {
-				reloadKeys: async () => {
-					if (this.keys !== null) {
-						return { ok: true as const, message: 'VAPID 密钥已就绪' }
-					}
-					const keys = await this.loadKeys()
-					return keys !== null
-						? { ok: true as const, message: 'VAPID 密钥已加载，浏览器推送已启用' }
-						: { ok: false as const, message: '仍无法读取 Vault，请先解锁 Vault' }
-				},
-			},
-		}
+	/** Outbound HTTP request; spied on in tests to stand in for the network. */
+	sendHttp(url: string, init: RequestInit): Promise<Response> {
+		return this.ctx.http.fetch(url, init)
 	}
 
-	private async workbenchStatus(): Promise<PushStatus> {
-		const [row] = await this.database.read((db) =>
-			db
-				.select({
-					subscriptions: count(),
-					users: countDistinct(pushSubscriptions.userId),
-				})
-				.from(pushSubscriptions),
-		)
-		return {
-			vapid: this.keys !== null ? 'ready' : 'locked',
-			subject: this.subject(),
-			subscriptions: row?.subscriptions ?? 0,
-			users: row?.users ?? 0,
-			sending: this.sending.size,
-		}
-	}
-
-	/** The VAPID keys, made and saved on first use; null while Vault cannot be read. */
+	/** The VAPID keys, made and saved on first use; null while secrets cannot be read. */
 	private async loadKeys(): Promise<VapidKeys | null> {
 		if (this.keys !== null) return this.keys
 		try {
-			const kv = this.ctx.vault.kv()
-			const record = await kv.get<VapidKeys>(VAPID_KEYS_RECORD)
-			if (record.exists && isVapidKeys(record.value)) {
-				this.keys = record.value
-			} else {
-				const made = generateVapidKeys()
-				// Two starts racing: the loser's write fails on the revision and it reads the winner's.
-				await kv.set(VAPID_KEYS_RECORD, made, { expectedRevision: record.revision })
-				this.keys = made
+			const raw = await this.ctx.secrets.get(VAPID_KEYS_RECORD)
+			if (raw !== null) {
+				const parsed: unknown = JSON.parse(raw)
+				if (isVapidKeys(parsed)) {
+					this.keys = parsed
+					return this.keys
+				}
 			}
+			const made = generateVapidKeys()
+			await this.ctx.secrets.set(VAPID_KEYS_RECORD, JSON.stringify(made))
+			this.keys = made
 		} catch (error) {
-			this.ctx.logger.warn('push keys unavailable; browser push is off until Vault opens', {
+			this.ctx.log.warn('push keys unavailable; browser push is off until secrets are ready', {
 				error,
 			})
 			return null
@@ -268,32 +224,34 @@ export class ForumPushPlugin extends BasePlugin {
 
 	/** The contact push services get with each message: the forum's public address. */
 	private subject(): string {
-		return this.auth.publicOrigin() ?? 'mailto:push@localhost'
+		const auth: ForumAuth = this.auth
+		return auth.publicOrigin() ?? 'mailto:push@localhost'
 	}
 
-	async state(principal: Principal, endpoint: string | undefined): Promise<ForumResult<PushState>> {
+	private async state(
+		principal: Principal,
+		endpoint: string | undefined,
+	): Promise<ForumResult<PushState>> {
 		const keys = await this.loadKeys()
 		if (principal.userId === null || endpoint === undefined) {
 			return Result.ok({ publicKey: keys?.publicKey ?? null, subscribed: false })
 		}
-		const [row] = await this.database.read((db) =>
-			db
-				.select({ endpoint: pushSubscriptions.endpoint })
-				.from(pushSubscriptions)
-				.where(
-					and(
-						eq(pushSubscriptions.endpoint, endpoint),
-						eq(pushSubscriptions.userId, principal.userId ?? ''),
-					),
+		const [row] = await this.ctx.db
+			.select({ endpoint: pushSubscriptions.endpoint })
+			.from(pushSubscriptions)
+			.where(
+				and(
+					eq(pushSubscriptions.endpoint, endpoint),
+					eq(pushSubscriptions.userId, principal.userId),
 				),
-		)
+			)
 		return Result.ok({ publicKey: keys?.publicKey ?? null, subscribed: row !== undefined })
 	}
 
 	/** Saves a browser's subscription for the member; the same browser moves to whoever signed in last. */
-	async subscribe(
+	private async subscribe(
 		principal: Principal,
-		input: Static<typeof SubscribeInput>,
+		input: z.infer<typeof SubscribeInput>,
 	): Promise<ForumResult<PushState>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
@@ -301,7 +259,7 @@ export class ForumPushPlugin extends BasePlugin {
 		if (keys === null) return Result.err(failure('unavailable', 'request.invalid'))
 		if (!isPushEndpoint(input.endpoint)) return Result.err(failure('invalid', 'request.invalid'))
 		const { endpoint, p256dh, auth, locale } = input
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx
 				.insert(pushSubscriptions)
 				.values({ endpoint, userId, p256dh, auth, locale })
@@ -324,33 +282,32 @@ export class ForumPushPlugin extends BasePlugin {
 		return Result.ok({ publicKey: keys.publicKey, subscribed: true })
 	}
 
-	async unsubscribe(principal: Principal, endpoint: string): Promise<ForumResult<PushState>> {
+	private async unsubscribe(
+		principal: Principal,
+		endpoint: string,
+	): Promise<ForumResult<PushState>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		await this.database.transaction((tx) =>
-			tx
-				.delete(pushSubscriptions)
-				.where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId))),
-		)
+		await this.ctx.db
+			.delete(pushSubscriptions)
+			.where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId)))
 		return Result.ok({ publicKey: this.keys?.publicKey ?? null, subscribed: false })
 	}
 
 	/** Sends a sample notice to one of the member's browsers, and says whether the service took it. */
-	async test(
+	private async test(
 		principal: Principal,
 		endpoint: string,
-	): Promise<ForumResult<Static<typeof TestResult>>> {
+	): Promise<ForumResult<z.infer<typeof TestResult>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const [row] = await this.database.read((db) =>
-			db
-				.select()
-				.from(pushSubscriptions)
-				.where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId))),
-		)
+		const [row] = await this.ctx.db
+			.select()
+			.from(pushSubscriptions)
+			.where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId)))
 		if (row === undefined) return Result.err(failure('invalid', 'request.invalid'))
 		const locale: PushLocale = row.locale === 'en' ? 'en' : 'zh-CN'
-		const site = this.core.site().name
+		const site = this.forum.site().name
 		const sent = await this.sendTo(row, {
 			title: site,
 			body: locale === 'en' ? 'Notifications are on.' : '通知已开启',
@@ -360,27 +317,12 @@ export class ForumPushPlugin extends BasePlugin {
 		return Result.ok({ sent })
 	}
 
-	/** Replaces the network for tests. */
-	useTransport(send: Fetch | null): void {
-		this.transport = send
-	}
-
-	/** Resolves once background sends have finished (for tests). */
-	async idle(): Promise<void> {
-		while (this.sending.size > 0) {
-			// oxlint-disable-next-line no-await-in-loop -- sends started meanwhile are waited for too.
-			await Promise.allSettled(this.sending)
-		}
-	}
-
 	private async deliver(notification: ForumNotification): Promise<void> {
 		if ((await this.loadKeys()) === null) return
-		const rows = await this.database.read((db) =>
-			db
-				.select()
-				.from(pushSubscriptions)
-				.where(eq(pushSubscriptions.userId, notification.recipientId)),
-		)
+		const rows = await this.ctx.db
+			.select()
+			.from(pushSubscriptions)
+			.where(eq(pushSubscriptions.userId, notification.recipientId))
 		if (rows.length === 0) return
 		// Push services can be slow; the forum does not wait for them.
 		const job = Promise.allSettled(
@@ -405,14 +347,14 @@ export class ForumPushPlugin extends BasePlugin {
 			keys,
 			this.subject(),
 			TTL_SECONDS,
-			this.transport ?? undefined,
+			(url, init) => this.sendHttp(url, init),
 		)
 		if (outcome === 'gone') {
-			await this.database.transaction((tx) =>
-				tx.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, target.endpoint)),
-			)
+			await this.ctx.db
+				.delete(pushSubscriptions)
+				.where(eq(pushSubscriptions.endpoint, target.endpoint))
 		} else if (outcome === 'failed') {
-			this.ctx.logger.warn('push service refused a message', {
+			this.ctx.log.warn('push service refused a message', {
 				status,
 				host: new URL(target.endpoint).host,
 			})
@@ -420,6 +362,8 @@ export class ForumPushPlugin extends BasePlugin {
 		return outcome === 'sent'
 	}
 }
+
+export default ForumPushPlugin
 
 function isVapidKeys(value: unknown): value is VapidKeys {
 	return (

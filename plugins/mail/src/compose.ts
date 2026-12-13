@@ -6,7 +6,7 @@ import {
 	renderTemplate,
 	type MailLocale,
 	type MailTemplates,
-} from './templates'
+} from './templates.ts'
 
 /** A message ready for the transport: plain text plus an equivalent HTML part. */
 export type MailMessage = Readonly<{
