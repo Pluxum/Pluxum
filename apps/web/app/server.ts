@@ -9,6 +9,7 @@ import {
 	ForumCorePlugin,
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
+import { ForumNotificationsPlugin, NOTIFICATIONS_MIGRATIONS_DIR } from '@pluxum/notifications'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import { ForumPushPlugin, PUSH_MIGRATIONS_DIR } from '@pluxum/push'
 import { ForumWeatherPlugin } from '@pluxum/weather'
@@ -237,6 +238,11 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('push')) {
 		runtime.registerBuiltIn(ForumPushPlugin, { migrations: PUSH_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('notifications')) {
+		runtime.registerBuiltIn(ForumNotificationsPlugin, {
+			migrations: NOTIFICATIONS_MIGRATIONS_DIR,
+		})
 	}
 
 	await runtime.startAll()

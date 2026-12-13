@@ -1,135 +1,78 @@
-import type { ForumNotification, NotificationPageDto } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
+import type { Authentication, ForumAuth } from '@pluxum/auth'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import type { ForumNotification, NotificationPageDto } from '@pluxum/domain'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
+import { describe, expect, it } from 'vitest'
 import {
 	ForumNotificationsPlugin,
 	INBOX_CHANNEL_ID,
 	NOTIFICATIONS_EXT_ID,
-} from '@pluxum/notifications'
-import { BasePlugin, Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
-import { describe, expect, it } from 'vitest'
+	NOTIFICATIONS_MIGRATIONS_DIR,
+} from '../src'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-
-	override allowsOrigin(): boolean {
-		return true
-	}
-
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-
-	override logout(): never {
-		throw new Error('not used')
-	}
-
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-
-	override publicOrigin(): string | null {
-		return null
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const user = request.headers.get('x-test-user')
+				return Promise.resolve(
+					user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
+				)
+			},
+			allowsOrigin: () => true,
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
 const bridgedNotifications: ForumNotification[] = []
 
-@Plugin()
-class MailBridgePlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerNotificationChannel({
-				id: 'test-mail.bridge',
-				deliver: (notification) => {
-					bridgedNotifications.push(notification)
-				},
-			}),
-		)
+class BridgePlugin extends definePlugin({ id: 'test-bridge', inject: ['forum'] }) {
+	override setup(): void {
+		this.forum.registerNotificationChannel({
+			id: 'test-mail.bridge',
+			deliver: (notification) => {
+				bridgedNotifications.push(notification)
+			},
+		})
 	}
 }
 
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string, init?: RequestInit) => {
+		const response = await harness.request(`/api/forum${path}`, init)
 		const text = await response.text()
 		const body = text ? JSON.parse(text) : undefined
 		return { status: response.status, body }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
 	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
+		get: (path: string) => send(path, { headers: identity }),
 		post: (path: string, payload: unknown = {}) =>
-			send(
-				new Request(url(path), {
-					method: 'POST',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'POST',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 	}
 }
 
-async function setUp(host: Host) {
+async function setUp(withBridge = false) {
 	bridgedNotifications.length = 0
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(FakeAuth.nodeAddress())
-		change.start(ForumApiPlugin.nodeAddress())
-		change.start(ForumNotificationsPlugin.nodeAddress())
-	})
-	const core = host.require(ForumCorePlugin.nodeAddress())
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(FakeAuth)
+	harness.register(ForumApiPlugin)
+	harness.register(ForumNotificationsPlugin, { migrations: NOTIFICATIONS_MIGRATIONS_DIR })
+	if (withBridge) harness.register(BridgePlugin)
+	await harness.runtime.startAll()
+	const core = harness.runtime.getService('forum')
+	if (!core) throw new Error('the forum service is not active')
 	const adminUser = (
 		await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 	).unwrap()
@@ -145,7 +88,16 @@ async function setUp(host: Host) {
 			body: 'Opening body',
 		})
 	).unwrap()
-	return { core, admin, alice, bob, category, thread }
+	return {
+		harness,
+		core,
+		admin,
+		alice,
+		bob,
+		category,
+		thread,
+		[Symbol.asyncDispose]: () => harness.close(),
+	}
 }
 
 const LIST = `/ext/${NOTIFICATIONS_EXT_ID}/list`
@@ -155,9 +107,8 @@ const MARK_ALL_READ = `/ext/${NOTIFICATIONS_EXT_ID}/mark-all-read`
 
 describe('ForumNotificationsPlugin', () => {
 	it('delivers reply notifications to thread authors, skips self-replies, and fans out to bridge channels', async () => {
-		await using host = await createHost()
-		const { core, alice, bob, thread } = await setUp(host)
-		await host.start(MailBridgePlugin.nodeAddress())
+		await using env = await setUp(true)
+		const { harness, core, alice, bob, thread } = env
 
 		// Alice replying to her own thread must NOT notify her.
 		;(
@@ -166,10 +117,10 @@ describe('ForumNotificationsPlugin', () => {
 				body: 'Self follow-up note',
 			})
 		).unwrap()
-		expect((await client(host, alice.id).get(UNREAD_COUNT)).body).toEqual({ count: 0 })
+		expect((await client(harness, alice.id).get(UNREAD_COUNT)).body).toEqual({ count: 0 })
 		expect(bridgedNotifications).toEqual([])
 
-		// Bob replying to Alice's thread notifies Alice across both inbox and mail bridge channels.
+		// Bob replying to Alice's thread notifies Alice across both inbox and bridge channels.
 		const reply = (
 			await core.createPost(await core.principalOf(bob.id), {
 				threadId: thread.id,
@@ -177,10 +128,10 @@ describe('ForumNotificationsPlugin', () => {
 			})
 		).unwrap()
 
-		expect((await client(host, alice.id).get(UNREAD_COUNT)).body).toEqual({ count: 1 })
-		expect((await client(host, bob.id).get(UNREAD_COUNT)).body).toEqual({ count: 0 })
+		expect((await client(harness, alice.id).get(UNREAD_COUNT)).body).toEqual({ count: 1 })
+		expect((await client(harness, bob.id).get(UNREAD_COUNT)).body).toEqual({ count: 0 })
 
-		const listResponse = await client(host, alice.id).get(LIST)
+		const listResponse = await client(harness, alice.id).get(LIST)
 		expect(listResponse.status).toBe(200)
 		const page: NotificationPageDto = listResponse.body
 		expect(page.total).toBe(1)
@@ -216,7 +167,7 @@ describe('ForumNotificationsPlugin', () => {
 				parentId: reply.id,
 			})
 		).unwrap()
-		const bobPage: NotificationPageDto = (await client(host, bob.id).get(LIST)).body
+		const bobPage: NotificationPageDto = (await client(harness, bob.id).get(LIST)).body
 		expect(bobPage.items[0]).toMatchObject({
 			id: inner.id,
 			recipientId: bob.id,
@@ -224,12 +175,12 @@ describe('ForumNotificationsPlugin', () => {
 			title: 'Alice 在《Notifications Thread》中回复了你',
 			path: `/t/${thread.ref}/${inner.number}`,
 		})
-		expect((await client(host, alice.id).get(UNREAD_COUNT)).body).toEqual({ count: 1 })
+		expect((await client(harness, alice.id).get(UNREAD_COUNT)).body).toEqual({ count: 1 })
 	})
 
 	it('persists direct core.deliverNotification calls idempotently and supports pagination & unread filtering', async () => {
-		await using host = await createHost()
-		const { core, alice, bob } = await setUp(host)
+		await using env = await setUp()
+		const { harness, core, alice, bob } = env
 
 		const custom: ForumNotification = {
 			id: '00000000-0000-4000-8000-000000000101',
@@ -262,7 +213,7 @@ describe('ForumNotificationsPlugin', () => {
 		await core.deliverNotification(second)
 		await core.deliverNotification(third)
 
-		const asAlice = client(host, alice.id)
+		const asAlice = client(harness, alice.id)
 		const firstPage: NotificationPageDto = (await asAlice.get(`${LIST}?page=1&pageSize=2`)).body
 		expect(firstPage).toMatchObject({
 			page: 1,
@@ -295,8 +246,8 @@ describe('ForumNotificationsPlugin', () => {
 	})
 
 	it('enforces authentication and recipient ownership on mark-read and mark-all-read', async () => {
-		await using host = await createHost()
-		const { core, alice, bob, thread } = await setUp(host)
+		await using env = await setUp()
+		const { harness, core, alice, bob, thread } = env
 
 		const bobReply = (
 			await core.createPost(await core.principalOf(bob.id), {
@@ -314,14 +265,14 @@ describe('ForumNotificationsPlugin', () => {
 		await core.deliverNotification(bobNotification)
 
 		// Guests are rejected on all 4 endpoints.
-		const guest = client(host)
+		const guest = client(harness)
 		expect((await guest.get(LIST)).status).toBe(401)
 		expect((await guest.get(UNREAD_COUNT)).status).toBe(401)
 		expect((await guest.post(MARK_READ, { id: bobReply.id })).status).toBe(401)
 		expect((await guest.post(MARK_ALL_READ)).status).toBe(401)
 
-		const asAlice = client(host, alice.id)
-		const asBob = client(host, bob.id)
+		const asAlice = client(harness, alice.id)
+		const asBob = client(harness, bob.id)
 
 		// Bob cannot mark Alice's notification read; returns 404 and leaves Alice's unread.
 		expect((await asBob.post(MARK_READ, { id: bobReply.id })).status).toBe(404)

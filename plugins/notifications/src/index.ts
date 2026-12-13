@@ -1,5 +1,9 @@
+import { resolve } from 'node:path'
+import type { ForumApiService } from '@pluxum/api'
+import { answeredAuthorOf, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
 import {
 	failure,
+	hideSpoilersInSource,
 	isEntityId,
 	isNoticeKey,
 	normalizePage,
@@ -11,120 +15,104 @@ import {
 	type NotificationPageDto,
 	type Principal,
 	type UserDto,
-	hideSpoilersInSource,
 } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
-import {
-	answeredAuthorOf,
-	ForumCorePlugin,
-	type ForumResult,
-	type PostAfterWriteEvent,
-} from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
 import { and, count, desc, eq, isNull } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import * as v from 'valibot'
-import * as f from 'valibot-form'
-import { notifications, NotificationsDatabase } from './database'
-import { NotificationsWorkbench, type NotificationsStatus } from './workbench'
+import { z } from 'zod'
+import { notifications, notificationsTables } from './database.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+export { notificationsSchema, notificationsTables, type NotificationsTables } from './database.ts'
+
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const NOTIFICATIONS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 /** The extension's ID: UI slot contributor ID and `/api/forum/ext/:extId` segment. */
 export const NOTIFICATIONS_EXT_ID = 'forum-notifications'
 export const INBOX_CHANNEL_ID = 'forum-notifications.inbox'
 export const NOTIFICATIONS_POST_HOOK_ID = 'forum-notifications.replies'
 
-export const ForumNotificationsConfig = v.object({
+export const ForumNotificationsConfig = z.object({
 	/** Characters of the reply kept in a reply notification. */
-	excerptChars: v.optional(
-		v.pipe(
-			v.number(),
-			v.integer(),
-			v.minValue(40),
-			v.maxValue(500),
-			f.formMeta({
-				title: '回复摘要长度',
-				description: '回帖通知里保留的回复正文字数。只影响之后产生的通知',
-			}),
-			f.numberMeta({ step: 20 }),
-		),
-		160,
-	),
+	excerptChars: z
+		.number()
+		.int()
+		.min(40)
+		.max(500)
+		.default(160)
+		.meta({
+			title: '回复摘要长度',
+			description: '回帖通知里保留的回复正文字数。只影响之后产生的通知',
+			'x-ui': { step: 20 },
+		}),
 })
-export type ForumNotificationsConfig = v.InferOutput<typeof ForumNotificationsConfig>
+export type ForumNotificationsConfig = z.infer<typeof ForumNotificationsConfig>
 
-export const NotificationActor = Type.Object({
-	id: Type.String(),
-	handle: Type.String(),
-	displayName: Type.String(),
-	ext: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+export const NotificationActor = z.object({
+	id: z.string(),
+	handle: z.string(),
+	displayName: z.string(),
+	ext: z.record(z.string(), z.unknown()).optional(),
 })
-export type NotificationActor = Static<typeof NotificationActor>
+export type NotificationActor = z.infer<typeof NotificationActor>
 
-export const NotificationItem = Type.Object({
-	id: Type.String(),
-	recipientId: Type.String(),
-	kind: Type.String(),
-	title: Type.String(),
-	titleKey: Type.Union([Type.String(), Type.Null()]),
-	titleParams: Type.Union([
-		Type.Record(Type.String(), Type.Union([Type.String(), Type.Number()])),
-		Type.Null(),
-	]),
-	body: Type.Union([Type.String(), Type.Null()]),
-	path: Type.Union([Type.String(), Type.Null()]),
-	threadId: Type.Union([Type.String(), Type.Null()]),
-	postId: Type.Union([Type.String(), Type.Null()]),
-	actor: Type.Union([NotificationActor, Type.Null()]),
-	read: Type.Boolean(),
-	readAt: Type.Union([Type.String(), Type.Null()]),
-	createdAt: Type.String(),
+export const NotificationItem = z.object({
+	id: z.string(),
+	recipientId: z.string(),
+	kind: z.string(),
+	title: z.string(),
+	titleKey: z.string().nullable(),
+	titleParams: z.record(z.string(), z.union([z.string(), z.number()])).nullable(),
+	body: z.string().nullable(),
+	path: z.string().nullable(),
+	threadId: z.string().nullable(),
+	postId: z.string().nullable(),
+	actor: NotificationActor.nullable(),
+	read: z.boolean(),
+	readAt: z.string().nullable(),
+	createdAt: z.string(),
 })
-export type NotificationItem = Static<typeof NotificationItem>
+export type NotificationItem = z.infer<typeof NotificationItem>
 
-export const NotificationListResult = Type.Object({
-	items: Type.Array(NotificationItem),
-	page: Type.Integer({ minimum: 1 }),
-	pageSize: Type.Integer({ minimum: 1 }),
-	total: Type.Integer({ minimum: 0 }),
-	unreadCount: Type.Integer({ minimum: 0 }),
+export const NotificationListResult = z.object({
+	items: z.array(NotificationItem),
+	page: z.number().int().min(1),
+	pageSize: z.number().int().min(1),
+	total: z.number().int().min(0),
+	unreadCount: z.number().int().min(0),
 })
-export type NotificationListResult = Static<typeof NotificationListResult>
+export type NotificationListResult = z.infer<typeof NotificationListResult>
 
-export const UnreadCountResult = Type.Object({
-	count: Type.Integer({ minimum: 0 }),
+export const UnreadCountResult = z.object({
+	count: z.number().int().min(0),
 })
-export type UnreadCountResult = Static<typeof UnreadCountResult>
+export type UnreadCountResult = z.infer<typeof UnreadCountResult>
 
-export const MarkReadResult = Type.Object({
-	id: Type.String(),
-	read: Type.Literal(true),
-	readAt: Type.String(),
-	unreadCount: Type.Integer({ minimum: 0 }),
+export const MarkReadResult = z.object({
+	id: z.string(),
+	read: z.literal(true),
+	readAt: z.string(),
+	unreadCount: z.number().int().min(0),
 })
-export type MarkReadResult = Static<typeof MarkReadResult>
+export type MarkReadResult = z.infer<typeof MarkReadResult>
 
-export const MarkAllReadResult = Type.Object({
-	marked: Type.Integer({ minimum: 0 }),
-	unreadCount: Type.Literal(0),
+export const MarkAllReadResult = z.object({
+	marked: z.number().int().min(0),
+	unreadCount: z.literal(0),
 })
-export type MarkAllReadResult = Static<typeof MarkAllReadResult>
+export type MarkAllReadResult = z.infer<typeof MarkAllReadResult>
 
 // Query parameters on `GET` extActions arrive as strings.
-const ListNotificationsInput = Type.Object({
-	page: Type.Optional(Type.String({ maxLength: 10 })),
-	pageSize: Type.Optional(Type.String({ maxLength: 10 })),
-	unreadOnly: Type.Optional(Type.String({ maxLength: 10 })),
+const ListNotificationsInput = z.object({
+	page: z.string().max(10).optional(),
+	pageSize: z.string().max(10).optional(),
+	unreadOnly: z.string().max(10).optional(),
 })
 
-const EmptyInput = Type.Object({})
+const EmptyInput = z.object({})
 
-const MarkReadInput = Type.Object({
-	id: Type.String({ maxLength: 64 }),
+const MarkReadInput = z.object({
+	id: z.string().max(64),
 })
 
 function queryInt(value: string | undefined): number | undefined {
@@ -153,167 +141,127 @@ function optionalEntityId(value: string | undefined): string | null {
  * - `uiSlots` (`shell.actions`) so the top-bar notification bell hides when this plugin stops;
  * - `extActions` under `/api/forum/ext/forum-notifications/{list,unread-count,mark-read,mark-all-read}`.
  */
-@Plugin({ displayName: 'Pluxum Notifications', startTimeoutMs: 30_000 })
-export class ForumNotificationsPlugin extends BasePlugin {
-	private readonly config = this.configs.use(ForumNotificationsConfig)
-	private database!: PluginDatabaseHandle<typeof NotificationsDatabase>
-
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-	) {
-		super()
-	}
-
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(NotificationsDatabase)
+export class ForumNotificationsPlugin extends definePlugin({
+	id: 'notifications',
+	inject: ['forum', 'api'],
+	config: ForumNotificationsConfig,
+	database: notificationsTables,
+}) {
+	override setup(): void {
 		// A removed account's inbox goes; what it did to others now reads as Ghost's.
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${NOTIFICATIONS_EXT_ID}.removal`,
-				remove: ({ userId, ghostId }) =>
-					this.database.transaction(async (tx) => {
-						await tx.delete(notifications).where(eq(notifications.recipientId, userId))
-						await tx
-							.update(notifications)
-							.set({ actorId: ghostId })
-							.where(eq(notifications.actorId, userId))
-					}),
-			}),
-		)
-		// The excerpt length is read per notification, so a new value applies as is.
-		this.configs.onUpdate(this.config, () => {})
-
-		this.ctx.effects.defer(
-			this.core.registerPaletteCommands({
-				id: 'forum-notifications',
-				commands: [
-					{
-						id: 'inbox',
-						label: '通知',
-						keywords: ['消息', 'inbox'],
-						href: '/notifications',
-						signedIn: true,
-					},
-				],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerNotificationChannel({
-				id: INBOX_CHANNEL_ID,
-				deliver: (notification) => this.persistNotification(notification),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
-				id: NOTIFICATIONS_POST_HOOK_ID,
-				afterWrite: (event) => this.onPostAfterWrite(event),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: NOTIFICATIONS_EXT_ID,
-				slots: ['shell.actions'],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: NOTIFICATIONS_EXT_ID,
-				action: 'list',
-				method: 'GET',
-				login: true,
-				input: ListNotificationsInput,
-				output: NotificationListResult,
-				handle: ({ principal, input }) =>
-					this.list(principal, {
-						page: queryInt(input.page),
-						pageSize: queryInt(input.pageSize),
-						unreadOnly: input.unreadOnly === 'true' || input.unreadOnly === '1',
-					}),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: NOTIFICATIONS_EXT_ID,
-				action: 'unread-count',
-				method: 'GET',
-				login: true,
-				input: EmptyInput,
-				output: UnreadCountResult,
-				handle: ({ principal }) => this.unreadCount(principal),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: NOTIFICATIONS_EXT_ID,
-				action: 'mark-read',
-				method: 'POST',
-				login: true,
-				input: MarkReadInput,
-				output: MarkReadResult,
-				handle: ({ principal, input }) => this.markRead(principal, input.id),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: NOTIFICATIONS_EXT_ID,
-				action: 'mark-all-read',
-				method: 'POST',
-				login: true,
-				input: EmptyInput,
-				output: MarkAllReadResult,
-				handle: ({ principal }) => this.markAllRead(principal),
-			}),
-		)
-		this.ctx.service(WorkbenchRef)?.publish(NotificationsWorkbench, {
-			notifications: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+		this.forum.registerUserRemoval({
+			id: `${NOTIFICATIONS_EXT_ID}.removal`,
+			remove: ({ userId, ghostId }) =>
+				this.ctx.db.transaction(async (tx) => {
+					await tx.delete(notifications).where(eq(notifications.recipientId, userId))
+					await tx
+						.update(notifications)
+						.set({ actorId: ghostId })
+						.where(eq(notifications.actorId, userId))
+				}),
 		})
+		// The excerpt length is read per notification, so a new value applies without a restart.
+		this.ctx.onConfigChange(() => {})
+
+		this.forum.registerPaletteCommands({
+			id: NOTIFICATIONS_EXT_ID,
+			commands: [
+				{
+					id: 'inbox',
+					label: '通知',
+					keywords: ['消息', 'inbox'],
+					href: '/notifications',
+					signedIn: true,
+				},
+			],
+		})
+		this.forum.registerNotificationChannel({
+			id: INBOX_CHANNEL_ID,
+			deliver: (notification) => this.persistNotification(notification),
+		})
+		this.forum.registerPostHook({
+			id: NOTIFICATIONS_POST_HOOK_ID,
+			afterWrite: (event) => this.onPostAfterWrite(event),
+		})
+		this.forum.registerUiSlots({
+			id: NOTIFICATIONS_EXT_ID,
+			slots: ['shell.actions'],
+		})
+		this.registerActions(this.api)
 	}
 
-	private async workbenchStatus(): Promise<NotificationsStatus> {
-		const [[totalRow], [unreadRow]] = await this.database.read((db) =>
-			Promise.all([
-				db.select({ value: count() }).from(notifications),
-				db.select({ value: count() }).from(notifications).where(isNull(notifications.readAt)),
-			]),
-		)
-		return {
-			excerptChars: this.config.excerptChars,
-			total: totalRow?.value ?? 0,
-			unread: unreadRow?.value ?? 0,
-		}
+	private registerActions(api: ForumApiService): void {
+		api.registerExtAction({
+			extId: NOTIFICATIONS_EXT_ID,
+			action: 'list',
+			method: 'GET',
+			login: true,
+			input: ListNotificationsInput,
+			output: NotificationListResult,
+			handle: ({ principal, input }) =>
+				this.list(principal, {
+					page: queryInt(input.page),
+					pageSize: queryInt(input.pageSize),
+					unreadOnly: input.unreadOnly === 'true' || input.unreadOnly === '1',
+				}),
+		})
+		api.registerExtAction({
+			extId: NOTIFICATIONS_EXT_ID,
+			action: 'unread-count',
+			method: 'GET',
+			login: true,
+			input: EmptyInput,
+			output: UnreadCountResult,
+			handle: ({ principal }) => this.unreadCount(principal),
+		})
+		api.registerExtAction({
+			extId: NOTIFICATIONS_EXT_ID,
+			action: 'mark-read',
+			method: 'POST',
+			login: true,
+			input: MarkReadInput,
+			output: MarkReadResult,
+			handle: ({ principal, input }) => this.markRead(principal, input.id),
+		})
+		api.registerExtAction({
+			extId: NOTIFICATIONS_EXT_ID,
+			action: 'mark-all-read',
+			method: 'POST',
+			login: true,
+			input: EmptyInput,
+			output: MarkAllReadResult,
+			handle: ({ principal }) => this.markAllRead(principal),
+		})
 	}
 
 	/**
 	 * Persists a delivered notification into the in-app inbox. Idempotent on `notification.id` so
 	 * duplicate deliveries are harmless.
 	 */
-	async persistNotification(notification: ForumNotification): Promise<void> {
+	private async persistNotification(notification: ForumNotification): Promise<void> {
 		if (!isEntityId(notification.recipientId)) {
 			throw new TypeError('Invalid notification recipientId')
 		}
 		const id = isEntityId(notification.id) ? notification.id : crypto.randomUUID()
 		const parsedTime = Date.parse(notification.createdAt)
 		const createdAt = Number.isNaN(parsedTime) ? new Date() : new Date(parsedTime)
-		await this.database.transaction((tx) =>
-			tx
-				.insert(notifications)
-				.values({
-					id,
-					recipientId: notification.recipientId,
-					kind: notification.kind,
-					title: notification.title,
-					titleKey: notification.titleKey ?? null,
-					titleParams: notification.titleParams ?? null,
-					body: notification.body ?? null,
-					path: notification.path ?? null,
-					threadId: optionalEntityId(notification.threadId),
-					postId: optionalEntityId(notification.postId),
-					actorId: optionalEntityId(notification.actor?.id),
-					createdAt,
-				})
-				.onConflictDoNothing({ target: notifications.id }),
-		)
+		await this.ctx.db
+			.insert(notifications)
+			.values({
+				id,
+				recipientId: notification.recipientId,
+				kind: notification.kind,
+				title: notification.title,
+				titleKey: notification.titleKey ?? null,
+				titleParams: notification.titleParams ?? null,
+				body: notification.body ?? null,
+				path: notification.path ?? null,
+				threadId: optionalEntityId(notification.threadId),
+				postId: optionalEntityId(notification.postId),
+				actorId: optionalEntityId(notification.actor?.id),
+				createdAt,
+			})
+			.onConflictDoNothing({ target: notifications.id })
 	}
 
 	private async onPostAfterWrite(event: PostAfterWriteEvent): Promise<void> {
@@ -322,11 +270,11 @@ export class ForumNotificationsPlugin extends BasePlugin {
 		if (recipientId === event.authorId) return
 		if (!isEntityId(recipientId)) return
 
-		const actorResult = await this.core.getUser(event.authorId)
+		const actorResult = await this.forum.getUser(event.authorId)
 		const actor: UserDto = actorResult.isOk()
 			? actorResult.value
 			: placeholderUser(event.authorId, 'member')
-		const excerpt = summarizeReplyBody(event.body, this.config.excerptChars)
+		const excerpt = summarizeReplyBody(event.body, this.ctx.config.excerptChars)
 		const notification: ForumNotification = {
 			id: isEntityId(event.postId) ? event.postId : crypto.randomUUID(),
 			recipientId,
@@ -339,11 +287,11 @@ export class ForumNotificationsPlugin extends BasePlugin {
 			actor,
 			createdAt: event.createdAt,
 		}
-		await this.core.deliverNotification(notification)
+		await this.forum.deliverNotification(notification)
 	}
 
 	/** Lists a page of notifications for the signed-in principal together with their unread count. */
-	async list(
+	private async list(
 		principal: Principal,
 		options: { page?: number; pageSize?: number; unreadOnly?: boolean } = {},
 	): Promise<ForumResult<NotificationPageDto>> {
@@ -355,25 +303,23 @@ export class ForumNotificationsPlugin extends BasePlugin {
 			: eq(notifications.recipientId, userId)
 		const unreadFilter = and(eq(notifications.recipientId, userId), isNull(notifications.readAt))
 
-		const { rows, total, unread } = await this.database.read(async (db) => {
-			const [totalRow] = await db.select({ value: count() }).from(notifications).where(filter)
-			const [unreadRow] = await db
-				.select({ value: count() })
-				.from(notifications)
-				.where(unreadFilter)
-			const pageRows = await db
-				.select()
-				.from(notifications)
-				.where(filter)
-				.orderBy(desc(notifications.createdAt), desc(notifications.id))
-				.limit(pageSize)
-				.offset((page - 1) * pageSize)
-			return {
-				rows: pageRows,
-				total: totalRow?.value ?? 0,
-				unread: unreadRow?.value ?? 0,
-			}
-		})
+		const [totalRow] = await this.ctx.db
+			.select({ value: count() })
+			.from(notifications)
+			.where(filter)
+		const [unreadRow] = await this.ctx.db
+			.select({ value: count() })
+			.from(notifications)
+			.where(unreadFilter)
+		const rows = await this.ctx.db
+			.select()
+			.from(notifications)
+			.where(filter)
+			.orderBy(desc(notifications.createdAt), desc(notifications.id))
+			.limit(pageSize)
+			.offset((page - 1) * pageSize)
+		const total = totalRow?.value ?? 0
+		const unread = unreadRow?.value ?? 0
 
 		const actorIds = [
 			...new Set(
@@ -385,7 +331,7 @@ export class ForumNotificationsPlugin extends BasePlugin {
 		const actorsById = new Map<string, UserDto>()
 		await Promise.all(
 			actorIds.map(async (actorId) => {
-				const resolved = await this.core.getUser(actorId, principal)
+				const resolved = await this.forum.getUser(actorId, principal)
 				actorsById.set(actorId, resolved.isOk() ? resolved.value : placeholderUser(actorId))
 			}),
 		)
@@ -418,15 +364,13 @@ export class ForumNotificationsPlugin extends BasePlugin {
 	}
 
 	/** Returns the number of unread notifications for the signed-in principal. */
-	async unreadCount(principal: Principal): Promise<ForumResult<UnreadCountResult>> {
+	private async unreadCount(principal: Principal): Promise<ForumResult<UnreadCountResult>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const [row] = await this.database.read((db) =>
-			db
-				.select({ value: count() })
-				.from(notifications)
-				.where(and(eq(notifications.recipientId, userId), isNull(notifications.readAt))),
-		)
+		const [row] = await this.ctx.db
+			.select({ value: count() })
+			.from(notifications)
+			.where(and(eq(notifications.recipientId, userId), isNull(notifications.readAt)))
 		return Result.ok({ count: row?.value ?? 0 })
 	}
 
@@ -434,7 +378,7 @@ export class ForumNotificationsPlugin extends BasePlugin {
 	 * Marks one of the principal's own notifications as read. Returns `not_found` (404) when the
 	 * notification does not exist or belongs to another account, leaving other accounts untouched.
 	 */
-	async markRead(
+	private async markRead(
 		principal: Principal,
 		notificationId: string,
 	): Promise<ForumResult<MarkReadResult>> {
@@ -444,7 +388,7 @@ export class ForumNotificationsPlugin extends BasePlugin {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'notification' }))
 		}
 
-		const outcome = await this.database.transaction(async (tx) => {
+		const outcome = await this.ctx.db.transaction(async (tx) => {
 			const [existing] = await tx
 				.select({ id: notifications.id, readAt: notifications.readAt })
 				.from(notifications)
@@ -470,26 +414,27 @@ export class ForumNotificationsPlugin extends BasePlugin {
 			}
 		})
 
-		if (!outcome)
+		if (!outcome) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'notification' }))
+		}
 		return Result.ok(outcome)
 	}
 
 	/** Marks all unread notifications of the signed-in principal as read. */
-	async markAllRead(principal: Principal): Promise<ForumResult<MarkAllReadResult>> {
+	private async markAllRead(principal: Principal): Promise<ForumResult<MarkAllReadResult>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		const now = new Date()
-		const updated = await this.database.transaction((tx) =>
-			tx
-				.update(notifications)
-				.set({ readAt: now })
-				.where(and(eq(notifications.recipientId, userId), isNull(notifications.readAt)))
-				.returning({ id: notifications.id }),
-		)
+		const updated = await this.ctx.db
+			.update(notifications)
+			.set({ readAt: now })
+			.where(and(eq(notifications.recipientId, userId), isNull(notifications.readAt)))
+			.returning({ id: notifications.id })
 		return Result.ok({ marked: updated.length, unreadCount: 0 })
 	}
 }
+
+export default ForumNotificationsPlugin
 
 /** The fields of a notification that say its title: the Chinese text, and the key and params behind it. */
 function noticeFields(
