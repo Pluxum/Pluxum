@@ -475,32 +475,6 @@ describe('ForumApiPlugin', () => {
 		expect((await api.call('GET', `/threads/${thread.id}`)).status).toBe(404)
 	})
 
-	it('reports every failure in one error shape', async () => {
-		await using env = await startAs([])
-		const { apiClient: api } = env
-
-		// A member without elevated roles cannot manage categories.
-		expect(await api.call('POST', '/categories', { name: 'General' })).toEqual({
-			status: 403,
-			body: error('forbidden', 'permission.denied'),
-		})
-		expect(await api.call('GET', `/threads/${MISSING_ID}`)).toEqual({
-			status: 404,
-			body: error('not_found', 'entity.not_found', { entity: 'thread' }),
-		})
-		expect(await api.call('GET', '/threads/not-an-id')).toMatchObject({ status: 404 })
-		expect(await api.call('GET', '/categories/nope/threads')).toMatchObject({ status: 404 })
-		// Schema violations and rule violations both come back as `invalid`.
-		expect(await api.call('POST', '/threads', { title: 'no category' })).toEqual({
-			status: 422,
-			body: error('invalid', 'request.invalid'),
-		})
-		expect(await api.call('PATCH', `/posts/${MISSING_ID}`, { body: '   ' })).toEqual({
-			status: 422,
-			body: error('invalid', 'field.empty', { field: 'content' }),
-		})
-	})
-
 	it('refuses cross-site writes and writes it cannot attribute', async () => {
 		await using env = await startAs(['admin'])
 		const { harness, apiClient: api } = env

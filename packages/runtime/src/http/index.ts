@@ -73,6 +73,8 @@ export interface CreatePluxumHttpAppOptions {
 	readonly apiPrefix?: string
 	readonly pluginAssetDirs?: ReadonlyMap<string, string> | (() => ReadonlyMap<string, string>)
 	readonly configureRoutes?: (app: Hono, registry: PluginHttpRegistry) => void
+	/** Decides who may read `<apiPrefix>/admin/*`. Without it those routes answer 403. */
+	readonly authorizeAdmin?: (request: Request) => boolean | Promise<boolean>
 }
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
@@ -374,6 +376,14 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 			}
 		},
 	}
+
+	app.use(`${apiPrefix}/admin/*`, async (c, next) => {
+		const allowed = options.authorizeAdmin ? await options.authorizeAdmin(c.req.raw) : false
+		if (!allowed) {
+			return c.json({ error: { code: 'forbidden', message: 'Admin only' } }, 403)
+		}
+		return next()
+	})
 
 	app.get(`${apiPrefix}/admin/plugins`, (c) => {
 		const plugins: SerializedPluginSummary[] = options.runtime.list().map((record) => ({

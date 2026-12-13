@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PGlite } from '@electric-sql/pglite'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ACCOUNTS_MIGRATIONS_DIR, ForumAccountsPlugin, ForumAuthPlugin } from '@pluxum/auth'
 import {
@@ -113,6 +112,7 @@ function resolveStorageManager(dataDir: string): RuntimeStorageManager {
 	})
 }
 
+/** Seeds auth config on first boot only; afterwards `pluxum.config` is the source of truth. */
 function readAuthBootstrapConfig(): Record<string, unknown> | undefined {
 	const publicOrigin =
 		process.env.FORUM_PUBLIC_ORIGIN?.trim() || process.env.FORUM_WEB_PUBLIC_ORIGIN?.trim()
@@ -165,6 +165,11 @@ async function bootWebHost(): Promise<HostBootState> {
 		if (dbUrl) {
 			return createPgRuntimeDatabase(dbUrl)
 		}
+		// An empty embedded database would boot a blank forum in place of the real one.
+		if (production) {
+			throw new Error('DATABASE_URL is required in production')
+		}
+		const { PGlite } = await import('@electric-sql/pglite')
 		return createPgliteRuntimeDatabase(
 			new PGlite(process.env.PLUXUM_PGLITE_DIR?.trim() || resolve(dataDir, 'pgdata')),
 		)
@@ -183,7 +188,18 @@ async function bootWebHost(): Promise<HostBootState> {
 		() => new PluxumRuntime({ db, keyring, redis, storage }),
 	)
 
-	const { app: httpApp, ingress } = createPluxumHttpApp({ runtime })
+	const { app: httpApp, ingress } = createPluxumHttpApp({
+		runtime,
+		// Plugin state carries error text; only accounts that may manage roles see it.
+		authorizeAdmin: async (request) => {
+			const auth = runtime.getService('auth')
+			const forum = runtime.getService('forum')
+			if (!auth || !forum) return false
+			const authentication = await auth.authenticate(request)
+			if (authentication.status !== 'authenticated') return false
+			return forum.can(await forum.principalOf(authentication.userId), 'roles.manage')
+		},
+	})
 
 	if (!runtime.getState('host-ingress')) {
 		runtime.registerBuiltIn(createIngressPlugin(ingress))
@@ -199,7 +215,7 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('auth')) {
 		const authBootstrap = readAuthBootstrapConfig()
-		runtime.registerBuiltIn(ForumAuthPlugin, authBootstrap ? { config: authBootstrap } : undefined)
+		runtime.registerBuiltIn(ForumAuthPlugin, { initialConfig: authBootstrap })
 	}
 	if (!runtime.getState('accounts')) {
 		runtime.registerBuiltIn(ForumAccountsPlugin, { migrations: ACCOUNTS_MIGRATIONS_DIR })

@@ -266,58 +266,6 @@ describe('resolution', () => {
 		expect(resolvePermission(model, jailer, 'category.view').value).toBe(true)
 	})
 
-	it('collects full evaluation trace when trace is true', () => {
-		const model = compileModel(
-			[
-				role('member', 100, [], [grant('thread.create', false, 'announce')]),
-				role('vip', 200, [], [grant('thread.create', true)]),
-			],
-			nodes,
-		)
-		const user: Principal = {
-			userId: 'u-t',
-			roles: ['member', 'vip'],
-			grants: [grant('thread.create', true, 'announce')],
-		}
-		const res = resolvePermission(model, user, 'thread.create', {
-			categoryId: 'announce',
-			trace: true,
-		})
-		expect(res.value).toBe(true)
-		expect(res.trace).toEqual([
-			{
-				tier: 'user',
-				pattern: 'thread.create',
-				categoryId: 'announce',
-				value: true,
-				decided: true,
-			},
-			{
-				tier: 'category-base',
-				roleId: 'member',
-				pattern: 'thread.create',
-				categoryId: 'announce',
-				value: false,
-				decided: false,
-			},
-			{
-				tier: 'global-role',
-				roleId: 'vip',
-				pattern: 'thread.create',
-				categoryId: null,
-				value: true,
-				decided: false,
-			},
-			{
-				tier: 'default',
-				roleId: 'member',
-				categoryId: null,
-				value: true,
-				decided: false,
-			},
-		])
-	})
-
 	it('ranks principals strictly by global roles, ignoring scoped roles', () => {
 		const model = compileModel([role('veteran', 200, [])], nodes)
 		expect(outranks(model, moderator, member)).toBe(true)

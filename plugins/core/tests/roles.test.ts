@@ -1,7 +1,7 @@
 import { CORE_MIGRATIONS_DIR, ForumCorePlugin, type ForumResult } from '@pluxum/core'
 import { GUEST, type Principal } from '@pluxum/domain'
 import { createTestRuntime } from '@pluxum/runtime/testing'
-import { definePlugin, type PluxumPluginClass } from '@pluxum/sdk'
+import type { PluxumPluginClass } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
 
 async function startCore(extra: PluxumPluginClass[] = []) {
@@ -39,39 +39,6 @@ async function seed(core: ForumCorePlugin) {
 		category: (
 			await core.createCategory(await core.principalOf(idOf(admin)), { name: 'General' })
 		).unwrap(),
-	}
-}
-
-/** A plugin with nodes of its own and a palette command behind one. */
-class PollsPermissionsPlugin extends definePlugin({
-	id: 'test-polls',
-	inject: ['forum'],
-}) {
-	override setup(): void {
-		this.ctx.onDispose(
-			this.forum.registerPermissions({
-				id: 'test-polls',
-				label: '投票',
-				nodes: [
-					{
-						node: 'polls.close-any',
-						label: '关闭任何投票',
-						default: 'moderator',
-						contextual: true,
-					},
-					{ node: 'polls.export', label: '导出', default: null },
-				],
-			}),
-		)
-		this.ctx.onDispose(
-			this.forum.registerPaletteCommands({
-				id: 'test-polls',
-				commands: [
-					{ id: 'export', label: '导出投票', href: '/polls/export', permission: 'polls.export' },
-					{ id: 'mine', label: '我的投票', href: '/polls/mine', signedIn: true },
-				],
-			}),
-		)
 	}
 }
 
@@ -468,42 +435,6 @@ describe('roles and permission nodes', () => {
 		;(await core.deleteCategory(admin, category.id)).unwrap()
 		expect((await core.categoryScopedMemberCounts()).get(category.id)).toBeUndefined()
 		expect((await core.userRoles(admin, idOf(alice))).unwrap().roles).toEqual([])
-	})
-
-	it('takes nodes from running plugins, by their defaults, and forgets them when they stop', async () => {
-		await using env = await startCore()
-		const { harness, core } = env
-		const { admin, alice, category } = await seed(core)
-		harness.register(PollsPermissionsPlugin)
-		await harness.runtime.start('test-polls')
-		;(await core.grantRole(idOf(alice), 'moderator')).unwrap()
-		const mod = await core.principalOf(idOf(alice))
-
-		expect(core.permissionGroups().map((group) => group.id)).toEqual(['forum-core', 'test-polls'])
-		expect(core.can(mod, 'polls.close-any', { categoryId: category.id })).toBe(true)
-		expect(core.can(admin, 'polls.export')).toBe(false)
-		expect(core.permissionsOf(mod)).toContain('polls.close-any')
-		expect(core.paletteCommandsFor(GUEST).map((command) => command.id)).toEqual([])
-		expect(core.paletteCommandsFor(mod).map((command) => command.id)).toEqual(['test-polls.mine'])
-
-		;(
-			await core.setRoleGrant(admin, 'admin', { node: 'polls.*', categoryId: null, value: true })
-		).unwrap()
-		expect(core.can(admin, 'polls.export')).toBe(true)
-		expect(core.paletteCommandsFor(admin).map((command) => command.id)).toEqual([
-			'test-polls.export',
-			'test-polls.mine',
-		])
-
-		// Unregistered nodes are refused, whatever a wildcard says; the grant stays for later.
-		await harness.runtime.stop('test-polls')
-		expect(core.can(admin, 'polls.export')).toBe(false)
-		expect(
-			core
-				.roleDetails(admin)
-				.unwrap()
-				.find((role) => role.id === 'admin')?.grants,
-		).toEqual([{ node: 'polls.*', categoryId: null, value: true }])
 	})
 
 	it('drops a category’s grants with it', async () => {

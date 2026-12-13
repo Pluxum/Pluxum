@@ -10,9 +10,15 @@ import {
 	type PluginDatabase,
 	type PluginLogger,
 	type PluxumPluginClass,
+	type Services,
 } from '@pluxum/sdk'
 import pino from 'pino'
-import { MemoryConfigStore, PgConfigStore, type ConfigStore } from '../config/store.ts'
+import {
+	ConfigRevisionConflictError,
+	MemoryConfigStore,
+	PgConfigStore,
+	type ConfigStore,
+} from '../config/store.ts'
 import type { RuntimeDatabase } from '../db/driver.ts'
 import { RuntimeCacheManager } from '../infra/cache.ts'
 import { createPluginOutboundHttp } from '../infra/http.ts'
@@ -38,7 +44,13 @@ export interface RegisteredPluginRecord {
 }
 
 export interface RegisterPluginOptions {
+	/** Fixed config that ignores `pluxum.config` (tests and embedded hosts only). */
 	readonly config?: unknown
+	/**
+	 * First-boot config: used and persisted only when `pluxum.config` has no row for the plugin.
+	 * Later changes to its source (such as env) never override what is stored.
+	 */
+	readonly initialConfig?: unknown
 	readonly db?: PluginDatabase<Record<string, unknown>>
 	readonly migrations?: MigrationSource
 }
@@ -68,6 +80,7 @@ interface InternalPluginEntry {
 	status: PluginStatus
 	rawConfig: unknown
 	hasExplicitConfig: boolean
+	initialConfig?: unknown
 	parsedConfig: unknown
 	db?: PluginDatabase<Record<string, unknown>>
 	migrations?: MigrationSource
@@ -295,6 +308,7 @@ export class PluxumRuntime {
 			status: 'registered',
 			rawConfig: options.config,
 			hasExplicitConfig: options.config !== undefined,
+			initialConfig: options.initialConfig,
 			parsedConfig: undefined,
 			db: options.db,
 			migrations: options.migrations,
@@ -328,6 +342,8 @@ export class PluxumRuntime {
 		}))
 	}
 
+	getService<K extends keyof Services>(serviceName: K): Services[K] | undefined
+	getService(serviceName: string): unknown
 	getService(serviceName: string): unknown {
 		return this.activeServices.get(serviceName)
 	}
@@ -715,15 +731,26 @@ export class PluxumRuntime {
 			}
 
 			let sourceConfig = entry.rawConfig
+			let seedPending = false
 			if (!entry.hasExplicitConfig) {
 				const persisted = await this.configStore.get(entry.id)
 				if (persisted !== null) {
 					sourceConfig = persisted.value
-					entry.rawConfig = persisted.value
+				} else {
+					sourceConfig = entry.initialConfig
+					seedPending = entry.initialConfig !== undefined
 				}
+				entry.rawConfig = sourceConfig
 			}
 
 			const parsedConfig = await validatePluginConfig(entry.spec.config, sourceConfig)
+			if (seedPending) {
+				await this.configStore.set(entry.id, parsedConfig, 0).catch((error: unknown) => {
+					// Another process seeded it first; its row wins on the next start.
+					if (!(error instanceof ConfigRevisionConflictError)) throw error
+				})
+				entry.initialConfig = undefined
+			}
 			entry.parsedConfig = parsedConfig
 			const liveConfigRef = { current: parsedConfig }
 			entry.liveConfigRef = liveConfigRef

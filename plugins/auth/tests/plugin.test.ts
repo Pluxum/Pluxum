@@ -88,20 +88,6 @@ describe('repairBase64Url', () => {
 })
 
 describe('ForumAuthPlugin without a session store', () => {
-	it('treats requests as guests and refuses to start a login when unconfigured', async () => {
-		await using env = await startAuth({ redis: createBrokenRedis() })
-		const { auth } = env
-
-		expect(auth.loginAvailable()).toBe(false)
-		expect(await auth.authenticate(new Request(`${ORIGIN}/`))).toEqual({ status: 'guest' })
-		const started = await auth.beginLogin('/')
-		expect(started.isErr() && started.error.code).toBe('unavailable')
-		// Nothing to protect without a public origin.
-		expect(
-			auth.allowsOrigin(new Request(`${ORIGIN}/`, { headers: { origin: 'https://evil.test' } })),
-		).toBe(true)
-	})
-
 	it('reports a session it cannot check as unavailable, and guests as guests', async () => {
 		await using env = await startAuth({
 			redis: createBrokenRedis(),

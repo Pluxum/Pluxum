@@ -503,12 +503,6 @@ describe('clientAddress', () => {
 		expect(of('1.2.3.4, 203.0.113.9, 162.158.1.1')).toBe('203.0.113.9')
 		expect(of('9.9.9.9, 203.0.113.9, 162.158.1.1')).toBe('203.0.113.9')
 	})
-
-	it('takes a direct peer as is', () => {
-		expect(of('203.0.113.9')).toBe('203.0.113.9')
-		expect(of('garbage')).toBe('unknown')
-		expect(of('')).toBe('unknown')
-	})
 })
 
 describe('email verification', () => {

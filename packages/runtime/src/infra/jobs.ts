@@ -227,7 +227,13 @@ export class RuntimeJobsManager {
 							await handler()
 						}),
 					)
-					await boss.sendAfter(queueName, null, null, targetDate)
+					// `at()` runs on every start; the key makes a re-declared run reuse the job it
+					// already made (pending or finished, while pg-boss still keeps it) instead of adding one.
+					const singletonKey = targetDate.toISOString()
+					const existing = await boss.findJobs(queueName, { key: singletonKey, limit: 1 })
+					if (existing.length === 0) {
+						await boss.sendAfter(queueName, null, { singletonKey }, targetDate)
+					}
 					return
 				}
 				this.scheduleTimeout(pluginId, targetDate.getTime() - Date.now(), () => {
