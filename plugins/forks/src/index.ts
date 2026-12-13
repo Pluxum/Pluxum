@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
+import { resolve } from 'node:path'
+import type { ForumApiService } from '@pluxum/api'
+import type { ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import {
 	failure,
 	hideSpoilersInSource,
@@ -9,18 +12,18 @@ import {
 	type NoticeDetail,
 	type Principal,
 } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
-import { asc, count, desc, eq, inArray, or } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import { forks, ForksDatabase } from './database'
-import { ForksWorkbench, type ForksStatus } from './workbench'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { asc, desc, eq, inArray, or } from 'drizzle-orm'
+import { z } from 'zod'
+import { forks, forksTables } from './database.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+type _EnsureServices = [ForumApi, ForumApiService]
+
+export { forks, forksSchema, forksTables, type ForksTables } from './database.ts'
+
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const FORKS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 export const FORKS_EXT_ID = 'forum-forks'
 export const FORKS_POST_HOOK_ID = 'forum-forks.sync'
@@ -41,18 +44,36 @@ export type ThreadForksExt = Readonly<{
 	forkedToCount: number
 }>
 
-const CreateInput = Type.Object({
-	postId: Type.String({ maxLength: 64 }),
-	categoryId: Type.String({ maxLength: 64 }),
-	title: Type.String({ minLength: 1, maxLength: 200 }),
-	body: Type.Optional(Type.String({ maxLength: 40_000 })),
-	includeQuote: Type.Optional(Type.Boolean()),
+export type ForkEdge = Readonly<{
+	sourceThreadId: string
+	targetThreadId: string
+	count: number
+}>
+
+export type ForksApi = Readonly<{
+	listEdges(
+		options?: Readonly<{ threadIds?: readonly string[]; limit?: number }>,
+	): Promise<ForkEdge[]>
+}>
+
+declare module '@pluxum/sdk' {
+	interface Services {
+		forks: ForksApi
+	}
+}
+
+const CreateInput = z.object({
+	postId: z.string().max(64),
+	categoryId: z.string().max(64),
+	title: z.string().min(1).max(200),
+	body: z.string().max(40_000).optional(),
+	includeQuote: z.boolean().optional(),
 })
 
-const CreateOutput = Type.Object({
-	threadId: Type.String(),
-	threadRef: Type.String(),
-	categorySlug: Type.String(),
+const CreateOutput = z.object({
+	threadId: z.string(),
+	threadRef: z.string(),
+	categorySlug: z.string(),
 })
 
 function excerptOf(body: string, max = 220): string {
@@ -84,100 +105,77 @@ function noticeFields(
  * Creates a new thread referencing the source floor, stores bidirectional links filtered by
  * category visibility, notifies the source post author, and exposes `listEdges()` for the graph.
  */
-@Plugin({ displayName: 'Pluxum Forks', startTimeoutMs: 30_000 })
-export class ForumForksPlugin extends BasePlugin {
-	private database!: PluginDatabaseHandle<typeof ForksDatabase>
+export class ForumForksPlugin extends definePlugin({
+	id: 'forks',
+	inject: ['forum', 'api'],
+	provides: 'forks',
+	database: forksTables,
+}) {
 	/** Prevents recursive `entityExtension -> getThreadSummaries -> entityExtension` loops. */
 	private readonly extGuard = new AsyncLocalStorage<boolean>()
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-	) {
-		super()
-	}
-
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(ForksDatabase)
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${FORKS_EXT_ID}.removal`,
-				remove: async ({ userId, ghostId }) => {
-					await this.database.transaction((tx) =>
-						tx.update(forks).set({ createdBy: ghostId }).where(eq(forks.createdBy, userId)),
-					)
-				},
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
-				id: FORKS_EXT_ID,
-				entity: 'post',
-				load: (postIds, viewer) => this.postExt(postIds, viewer),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
-				id: FORKS_EXT_ID,
-				entity: 'thread',
-				load: (threadIds, viewer) => this.threadExt(threadIds, viewer),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: FORKS_EXT_ID,
-				slots: ['post.actions', 'post.before', 'post.footer'],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
-				id: FORKS_POST_HOOK_ID,
-				afterWrite: (event) => this.sync(event),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: FORKS_EXT_ID,
-				action: 'create',
-				method: 'POST',
-				login: true,
-				input: CreateInput,
-				output: CreateOutput,
-				handle: ({ principal, input }) => this.createFork(principal, input),
-			}),
-		)
-		this.ctx.service(WorkbenchRef)?.publish(ForksWorkbench, {
-			forks: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+	override setup(): ForksApi {
+		this.forum.registerUserRemoval({
+			id: `${FORKS_EXT_ID}.removal`,
+			remove: async ({ userId, ghostId }) => {
+				await this.ctx.db
+					.update(forks)
+					.set({ createdBy: ghostId })
+					.where(eq(forks.createdBy, userId))
+			},
 		})
-	}
-
-	private async workbenchStatus(): Promise<ForksStatus> {
-		const [row] = await this.database.read((db) => db.select({ value: count() }).from(forks))
-		return { total: row?.value ?? 0 }
+		this.forum.registerEntityExtension({
+			id: FORKS_EXT_ID,
+			entity: 'post',
+			load: (postIds, viewer) => this.postExt(postIds, viewer),
+		})
+		this.forum.registerEntityExtension({
+			id: FORKS_EXT_ID,
+			entity: 'thread',
+			load: (threadIds, viewer) => this.threadExt(threadIds, viewer),
+		})
+		this.forum.registerUiSlots({
+			id: FORKS_EXT_ID,
+			slots: ['post.actions', 'post.before', 'post.footer'],
+		})
+		this.forum.registerPostHook({
+			id: FORKS_POST_HOOK_ID,
+			afterWrite: (event) => this.sync(event),
+		})
+		this.api.registerExtAction({
+			extId: FORKS_EXT_ID,
+			action: 'create',
+			method: 'POST',
+			login: true,
+			input: CreateInput,
+			output: CreateOutput,
+			handle: ({ principal, input }) => this.createFork(principal, input),
+		})
+		return {
+			listEdges: (options) => this.listEdges(options),
+		}
 	}
 
 	/** Edges for the thread relation graph plugin (C12). */
 	async listEdges(
 		options: Readonly<{ threadIds?: readonly string[]; limit?: number }> = {},
-	): Promise<Array<Readonly<{ sourceThreadId: string; targetThreadId: string; count: number }>>> {
+	): Promise<ForkEdge[]> {
 		const ids = options.threadIds?.filter(isEntityId)
 		if (ids !== undefined && ids.length === 0) return []
 		const limit = Math.min(Math.max(1, options.limit ?? 200), 500)
-		const rows = await this.database.read((db) =>
-			db
-				.select({
-					sourceThreadId: forks.sourceThreadId,
-					targetThreadId: forks.targetThreadId,
-				})
-				.from(forks)
-				.where(
-					ids === undefined
-						? undefined
-						: or(inArray(forks.sourceThreadId, ids), inArray(forks.targetThreadId, ids)),
-				)
-				.orderBy(desc(forks.createdAt))
-				.limit(limit),
-		)
+		const rows = await this.ctx.db
+			.select({
+				sourceThreadId: forks.sourceThreadId,
+				targetThreadId: forks.targetThreadId,
+			})
+			.from(forks)
+			.where(
+				ids === undefined
+					? undefined
+					: or(inArray(forks.sourceThreadId, ids), inArray(forks.targetThreadId, ids)),
+			)
+			.orderBy(desc(forks.createdAt))
+			.limit(limit)
 		return rows.map((row) => ({ ...row, count: 1 }))
 	}
 
@@ -185,12 +183,14 @@ export class ForumForksPlugin extends BasePlugin {
 		if (this.extGuard.getStore()) return new Map()
 		const ids = postIds.filter(isEntityId)
 		if (ids.length === 0) return new Map()
-		const rows = await this.database.read((db) =>
-			db.select().from(forks).where(inArray(forks.sourcePostId, ids)).orderBy(asc(forks.createdAt)),
-		)
+		const rows = await this.ctx.db
+			.select()
+			.from(forks)
+			.where(inArray(forks.sourcePostId, ids))
+			.orderBy(asc(forks.createdAt))
 		if (rows.length === 0) return new Map()
 		const visibleTargets = await this.extGuard.run(true, () =>
-			this.core.getThreadSummaries(
+			this.forum.getThreadSummaries(
 				viewer,
 				rows.map((r) => r.targetThreadId),
 			),
@@ -222,19 +222,17 @@ export class ForumForksPlugin extends BasePlugin {
 		if (this.extGuard.getStore()) return new Map()
 		const ids = threadIds.filter(isEntityId)
 		if (ids.length === 0) return new Map()
-		const [fromRows, toRows] = await this.database.read((db) =>
-			Promise.all([
-				db.select().from(forks).where(inArray(forks.targetThreadId, ids)),
-				db.select().from(forks).where(inArray(forks.sourceThreadId, ids)),
-			]),
-		)
+		const [fromRows, toRows] = await Promise.all([
+			this.ctx.db.select().from(forks).where(inArray(forks.targetThreadId, ids)),
+			this.ctx.db.select().from(forks).where(inArray(forks.sourceThreadId, ids)),
+		])
 		if (fromRows.length === 0 && toRows.length === 0) return new Map()
 		const candidateIds = [
 			...fromRows.map((r) => r.sourceThreadId),
 			...toRows.map((r) => r.targetThreadId),
 		]
 		const visible = await this.extGuard.run(true, () =>
-			this.core.getThreadSummaries(viewer, candidateIds),
+			this.forum.getThreadSummaries(viewer, candidateIds),
 		)
 		const byId = new Map(visible.map((t) => [t.id, t]))
 
@@ -267,15 +265,15 @@ export class ForumForksPlugin extends BasePlugin {
 
 	async createFork(
 		principal: Principal,
-		input: Static<typeof CreateInput>,
-	): Promise<ForumResult<Static<typeof CreateOutput>>> {
+		input: z.infer<typeof CreateInput>,
+	): Promise<ForumResult<z.infer<typeof CreateOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const located = await this.core.locatePost(principal, input.postId)
+		const located = await this.forum.locatePost(principal, input.postId)
 		if (located.isErr()) return Result.err(located.error)
 		const source = located.value
 
-		const categories = await this.core.listCategories(principal)
+		const categories = await this.forum.listCategories(principal)
 		const targetCat = categories.find((c) => c.id === input.categoryId && c.kind === 'board')
 		if (!targetCat)
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'category' }))
@@ -296,27 +294,25 @@ export class ForumForksPlugin extends BasePlugin {
 		const userBody = input.body?.trim() ?? ''
 		if (userBody !== '') parts.push(userBody)
 
-		const created = await this.core.createThread(principal, {
+		const created = await this.forum.createThread(principal, {
 			categoryId: targetCat.id,
 			title: input.title,
 			body: parts.join('\n\n'),
 		})
 		if (created.isErr()) return Result.err(created.error)
 
-		const [row] = await this.database.transaction((tx) =>
-			tx
-				.insert(forks)
-				.values({
-					sourceThreadId: source.threadId,
-					sourcePostId: source.postId,
-					sourcePostNumber: source.postNumber,
-					sourceCategoryId: source.resource.categoryId ?? source.threadId,
-					targetThreadId: created.value.id,
-					targetCategoryId: targetCat.id,
-					createdBy: userId,
-				})
-				.returning(),
-		)
+		const [row] = await this.ctx.db
+			.insert(forks)
+			.values({
+				sourceThreadId: source.threadId,
+				sourcePostId: source.postId,
+				sourcePostNumber: source.postNumber,
+				sourceCategoryId: source.resource.categoryId ?? source.threadId,
+				targetThreadId: created.value.id,
+				targetCategoryId: targetCat.id,
+				createdBy: userId,
+			})
+			.returning()
 		if (!row) throw new Error('Fork insert returned no row')
 
 		if (source.authorId !== userId) {
@@ -338,11 +334,11 @@ export class ForumForksPlugin extends BasePlugin {
 		categorySlug: string,
 	): Promise<void> {
 		try {
-			const viewer = await this.core.principalOf(recipientId)
-			if ((await this.core.locateThread(viewer, target.id)).isErr()) return
-			const actor = await this.core.getUser(actorId)
+			const viewer = await this.forum.principalOf(recipientId)
+			if ((await this.forum.locateThread(viewer, target.id)).isErr()) return
+			const actor = await this.forum.getUser(actorId)
 			if (actor.isErr()) return
-			await this.core.deliverNotification({
+			await this.forum.deliverNotification({
 				id: forkNoticeId(forkId),
 				recipientId,
 				kind: 'post.forked',
@@ -358,32 +354,25 @@ export class ForumForksPlugin extends BasePlugin {
 				createdAt: new Date().toISOString(),
 			})
 		} catch (error) {
-			this.ctx.logger.error('could not send fork notice', { error, forkId })
+			this.ctx.log.error('could not send fork notice', { error, forkId })
 		}
 	}
 
 	private async sync(event: PostAfterWriteEvent): Promise<void> {
 		switch (event.kind) {
 			case 'post.deleted':
-				await this.database.transaction((tx) =>
-					tx.delete(forks).where(eq(forks.sourcePostId, event.postId)),
-				)
+				await this.ctx.db.delete(forks).where(eq(forks.sourcePostId, event.postId))
 				return
 			case 'thread.deleted':
-				await this.database.transaction((tx) =>
-					tx
-						.delete(forks)
-						.where(
-							or(
-								eq(forks.sourceThreadId, event.threadId),
-								eq(forks.targetThreadId, event.threadId),
-							),
-						),
-				)
+				await this.ctx.db
+					.delete(forks)
+					.where(
+						or(eq(forks.sourceThreadId, event.threadId), eq(forks.targetThreadId, event.threadId)),
+					)
 				return
 			case 'thread.updated':
 				if (event.categoryId !== event.previousCategoryId) {
-					await this.database.transaction(async (tx) => {
+					await this.ctx.db.transaction(async (tx) => {
 						await tx
 							.update(forks)
 							.set({ sourceCategoryId: event.categoryId })
@@ -399,3 +388,5 @@ export class ForumForksPlugin extends BasePlugin {
 		}
 	}
 }
+
+export default ForumForksPlugin

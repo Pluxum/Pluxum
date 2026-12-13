@@ -1,8 +1,12 @@
-import { index, integer, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// Server-only: the forks plugin's own managed database.
+// Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { index, integer, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+export const forksSchema = pluginSchema('forks')
 
 /** Bidirectional links between a source post and the thread forked from it. */
-export const forks = pgTable(
+export const forks = forksSchema.table(
 	'forks',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -21,6 +25,5 @@ export const forks = pgTable(
 	],
 )
 
-export const ForksDatabase = defineDatabase({
-	schema: { forks },
-})
+export const forksTables = { forks }
+export type ForksTables = typeof forksTables
