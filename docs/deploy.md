@@ -102,15 +102,17 @@ Official PostgreSQL 18+ images changed the data volume mount from `/var/lib/post
    docker compose stop server web
    ```
 
-2. Dump the database (and also back up `server-data` per the backup section above):
+2. Dump the cluster roles and the database (and also back up `server-data` per the backup section above). `pg_dump` leaves out roles, and Pluxum's per-plugin roles must exist before the restore's `GRANT`s run. Use `-T` so no TTY mangles the output:
 
    ```sh
-   docker compose exec postgres pg_dump -U pluxum pluxum > pluxum-pg17.sql
+   docker compose exec -T postgres pg_dumpall -U pluxum --roles-only --no-role-passwords > pluxum-pg17-roles.sql
+   docker compose exec -T postgres pg_dump -U pluxum pluxum > pluxum-pg17.sql
    ```
 
-3. Keep `pluxum-pg17.sql` safe, then stop the stack and remove the old PostgreSQL 17 volume:
+3. Check that the dump finished (the last lines must include `PostgreSQL database dump complete`). Only then stop the stack and remove the old PostgreSQL 17 volume, as this deletes the old cluster for good:
 
    ```sh
+   tail -n 3 pluxum-pg17.sql
    docker compose down && docker volume rm pluxum_postgres-data
    ```
 
@@ -120,9 +122,10 @@ Official PostgreSQL 18+ images changed the data volume mount from `/var/lib/post
    docker compose up -d postgres
    ```
 
-5. Restore the dump and refresh planner statistics:
+5. Restore the roles, then the dump, then refresh planner statistics. The roles step reports that role `pluxum` already exists; that error is expected and harmless:
 
    ```sh
+   docker compose exec -T postgres psql -U pluxum -d pluxum < pluxum-pg17-roles.sql
    docker compose exec -T postgres psql -U pluxum -d pluxum -v ON_ERROR_STOP=1 < pluxum-pg17.sql
    docker compose exec postgres psql -U pluxum -d pluxum -c "ANALYZE;"
    ```
