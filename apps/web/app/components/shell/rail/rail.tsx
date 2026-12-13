@@ -11,6 +11,7 @@ import {
 	PanelLeftOpen,
 	PenLine,
 	Plus,
+	Settings,
 	ShieldCheck,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -115,6 +116,7 @@ export function ForumRail({
 		meta != null &&
 		meta.viewer.permissions.includes('moderation.reports') &&
 		meta.uiSlots.some((slot) => slot.extId === 'forum-moderation')
+	const adminOn = meta?.viewer.permissions.includes('admin.access') === true
 	const stream = meta?.stream ?? null
 	const notificationsOn =
 		signedIn &&
@@ -261,6 +263,17 @@ export function ForumRail({
 						pending={pendingPathname === '/moderation'}
 						collapsed={visuallyCollapsed}
 						className={!notificationsOn && !messagesOn ? 'mt-2.5' : undefined}
+					/>
+				)}
+				{adminOn && (
+					<RailNavItem
+						to="/admin"
+						icon={Settings}
+						label={t`管理`}
+						active={pathname === '/admin' || pathname.startsWith('/admin/')}
+						pending={pendingPathname?.startsWith('/admin') === true}
+						collapsed={visuallyCollapsed}
+						className={!notificationsOn && !messagesOn && !moderationOn ? 'mt-2.5' : undefined}
 					/>
 				)}
 			</ul>

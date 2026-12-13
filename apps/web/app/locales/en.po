@@ -114,6 +114,7 @@ msgstr "{count, plural, one {# post} other {# posts}}"
 msgid "{count} 人已订阅"
 msgstr "{count, plural, one {# subscriber} other {# subscribers}}"
 
+#: app/components/admin/fields.tsx
 #: app/components/forum/role-manager.tsx
 msgid "{count} 天"
 msgstr "{count, plural, one {# day} other {# days}}"
@@ -129,6 +130,10 @@ msgstr "{count, plural, one {# annotation} other {# annotations}}"
 #: app/slots/forum-polls/polls.tsx
 msgid "{count} 项"
 msgstr "{count, plural, one {# option} other {# options}}"
+
+#: app/components/admin/save-bar.tsx
+msgid "{count} 项未保存"
+msgstr "{count} unsaved"
 
 #: app/lib/format.ts
 msgid "{days, plural, other {#天前}}"
@@ -159,6 +164,10 @@ msgstr "{field, select, title {title} category_name {category name} category_des
 #: app/slots/forum-follows/follow.tsx
 msgid "{followers} 人关注"
 msgstr "{followers, plural, one {# follower} other {# followers}}"
+
+#: app/routes/admin-roles.tsx
+msgid "{grants} 项设置"
+msgstr "{grants} settings"
 
 #: app/routes/search.tsx
 msgid "{hitAuthor} 的动态"
@@ -192,6 +201,10 @@ msgstr "{label} ({badge} unread)"
 #: app/components/shell/theme-picker.tsx
 msgid "{label}（{mode}）"
 msgstr "{label} ({mode})"
+
+#: app/routes/admin-roles.tsx
+msgid "{members} 人"
+msgstr "{members} members"
 
 #: app/slots/forum-trust/trust.tsx
 msgid "{mins} 分钟"
@@ -249,6 +262,10 @@ msgstr "{noteAuthor}'s update"
 msgid "{noteCount} 动态"
 msgstr "{noteCount, plural, one {# note} other {# notes}}"
 
+#: app/routes/admin-site.tsx
+msgid "{overrides} 项权限覆盖"
+msgstr "{overrides} permission overrides"
+
 #: app/routes/user.tsx
 msgid "{postCount} 回复"
 msgstr "{postCount, plural, one {# reply} other {# replies}}"
@@ -266,9 +283,25 @@ msgstr "{posts, plural, one {# reply} other {# replies}}"
 msgid "{posts} 帖"
 msgstr "{posts, plural, one {# post} other {# posts}}"
 
+#: app/routes/admin-site.tsx
+msgid "{posts} 帖子"
+msgstr "{posts} posts"
+
 #: app/routes/thread.tsx
 msgid "{replyCount} 回复"
 msgstr "{replyCount, plural, one {# reply} other {# replies}}"
+
+#: app/lib/admin.ts
+msgid "{role}的授权（{scope}，{pattern}）"
+msgstr "Grant of {role} ({scope}, {pattern})"
+
+#: app/lib/admin.ts
+msgid "{role}的默认权限"
+msgstr "Default of {role}"
+
+#: app/routes/admin-site.tsx
+msgid "{scoped} 位分区成员"
+msgstr "{scoped} category members"
 
 #: app/lib/format.ts
 msgid "{seconds, plural, other {#秒前}}"
@@ -303,6 +336,7 @@ msgid "{threadCount} 主题"
 msgstr "{threadCount, plural, one {# thread} other {# threads}}"
 
 #: app/components/hover/hover-cards.tsx
+#: app/routes/admin-site.tsx
 msgid "{threads} 主题"
 msgstr "{threads, plural, one {# thread} other {# threads}}"
 
@@ -311,6 +345,10 @@ msgstr "{threads, plural, one {# thread} other {# threads}}"
 #: app/slots/forum-tags/hot-tags.tsx
 msgid "{threads} 帖"
 msgstr "{threads, plural, one {# post} other {# posts}}"
+
+#: app/routes/admin-users.tsx
+msgid "{total} 人"
+msgstr "{total} users"
 
 #: app/routes/home.tsx
 msgid "{total} 帖"
@@ -323,6 +361,10 @@ msgstr "{totalPosts, plural, one {# post} other {# posts}}"
 #: app/routes/home.tsx
 msgid "{totalThreads} 主题"
 msgstr "{totalThreads, plural, one {# thread} other {# threads}}"
+
+#: app/routes/admin-site.tsx
+msgid "{types}，不超过 {limit} KB"
+msgstr "{types}, up to {limit} KB"
 
 #: app/slots/forum-notifications/bell.tsx
 msgid "{unreadCount} 条未读"
@@ -481,6 +523,10 @@ msgstr "Previous image"
 msgid "上一页"
 msgstr "Previous page"
 
+#: app/routes/admin-site.tsx
+msgid "上传"
+msgstr "Upload"
+
 #: app/slots/forum-attachments/upload.tsx
 msgid "上传中…"
 msgstr "Uploading…"
@@ -493,6 +539,10 @@ msgstr "Upload failed. Try again"
 msgid "上传头像"
 msgstr "Upload avatar"
 
+#: app/routes/admin-site.tsx
+msgid "上移 {name}"
+msgstr "Move {name} up"
+
 #: app/lib/hotkeys.ts
 msgid "下一个主题"
 msgstr "Next thread"
@@ -504,6 +554,10 @@ msgstr "Next image"
 #: app/components/ui/pager.tsx
 msgid "下一页"
 msgstr "Next page"
+
+#: app/routes/admin-site.tsx
+msgid "下移 {name}"
+msgstr "Move {name} down"
 
 #: app/components/ui/lightbox.tsx
 msgid "下载原图"
@@ -726,9 +780,21 @@ msgstr "Personal attacks or harassment"
 msgid "仅删除收藏夹，不影响其中的帖子。"
 msgstr "Posts inside won’t be deleted."
 
+#: app/routes/admin-role.tsx
+msgid "仅已设置"
+msgstr "Set only"
+
+#: app/routes/admin-category.tsx
+msgid "仅登录可见"
+msgstr "Signed-in only"
+
 #: app/routes/search.tsx
 msgid "仅看主题"
 msgstr "Threads only"
+
+#: app/routes/admin-category.tsx
+msgid "仅管理员"
+msgstr "Admins only"
 
 #: app/components/composer/composer.tsx
 msgid "仍要切换"
@@ -791,7 +857,11 @@ msgstr "While you were away"
 msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
 msgstr "Use a plx_... token generated below as a Bearer token to call posting and search tools."
 
+#: app/components/admin/role-form.tsx
+#: app/components/admin/rows.tsx
+#: app/components/admin/save-bar.tsx
 #: app/components/forum/post.tsx
+#: app/routes/admin-site.tsx
 #: app/routes/collection.tsx
 #: app/routes/conversation.tsx
 #: app/slots/forum-accounts/account-settings.tsx
@@ -850,6 +920,13 @@ msgstr "Rename thread"
 msgid "修改邮箱"
 msgstr "Change email"
 
+#: app/components/admin/permission-check.tsx
+#: app/routes/admin-category.tsx
+#: app/routes/admin-role.tsx
+#: app/routes/admin-user.tsx
+msgid "允许"
+msgstr "Allow"
+
 #: app/slots/forum-polls/polls.tsx
 msgid "允许多选"
 msgstr "Multiple choices"
@@ -858,9 +935,19 @@ msgstr "Multiple choices"
 msgid "全屏"
 msgstr "Full screen"
 
+#: app/components/admin/fields.tsx
 #: app/components/forum/role-manager.tsx
+#: app/lib/admin.ts
 msgid "全站"
 msgstr "Site-wide"
+
+#: app/lib/admin.ts
+msgid "全站基础身份"
+msgstr "Base role (site)"
+
+#: app/lib/admin.ts
+msgid "全站角色"
+msgstr "Role (site)"
 
 #: app/routes/moderation.tsx
 #: app/routes/notifications.tsx
@@ -875,6 +962,10 @@ msgstr "All (*)"
 msgid "全部已读"
 msgstr "Mark all as read"
 
+#: app/routes/admin-category.tsx
+msgid "全部权限"
+msgstr "All permissions"
+
 #: app/routes/notifications.tsx
 msgid "全部标为已读"
 msgstr "Mark all as read"
@@ -883,6 +974,10 @@ msgstr "Mark all as read"
 msgid "全部版块"
 msgstr "All categories"
 
+#: app/routes/admin-users.tsx
+msgid "全部角色"
+msgstr "All roles"
+
 #: app/components/shell/user-menu.tsx
 msgid "全部退出"
 msgstr "Log out everywhere"
@@ -890,6 +985,14 @@ msgstr "Log out everywhere"
 #: app/routes/notifications.tsx
 msgid "全部通知"
 msgstr "All notifications"
+
+#: app/routes/admin-category.tsx
+msgid "公告"
+msgstr "Announcements"
+
+#: app/routes/admin-category.tsx
+msgid "公开"
+msgstr "Public"
 
 #: app/routes/collection.tsx
 #: app/slots/forum-collections/collections.tsx
@@ -977,6 +1080,10 @@ msgstr "Content cannot exceed {maxLength} characters"
 msgid "内容含违禁词"
 msgstr "Content contains blocked words"
 
+#: app/routes/admin-role.tsx
+msgid "内置"
+msgstr "Built-in"
+
 #: app/lib/api-errors.ts
 msgid "内置角色不能这样修改"
 msgstr "Built-in roles cannot be changed this way"
@@ -1031,9 +1138,21 @@ msgstr "Something went wrong"
 msgid "出错了"
 msgstr "Something went wrong"
 
+#: app/routes/admin-site.tsx
+msgid "分享图"
+msgstr "Social image"
+
 #: app/components/forum/note-card.tsx
 msgid "分享点什么…"
 msgstr "Share something…"
+
+#: app/routes/admin-category.tsx
+msgid "分区成员"
+msgstr "Category members"
+
+#: app/lib/admin.ts
+msgid "分区角色"
+msgstr "Category role"
 
 #: app/slots/forum-forks/forks.tsx
 msgid "分叉为新主题"
@@ -1089,6 +1208,10 @@ msgstr "just now"
 msgid "创作抽屉"
 msgstr "Composer"
 
+#: app/components/admin/role-form.tsx
+msgid "创建"
+msgstr "Create"
+
 #: app/slots/forum-agents/agents.tsx
 msgid "创建 Bot"
 msgstr "Create Bot"
@@ -1105,7 +1228,9 @@ msgstr "Create category"
 msgid "创建群聊"
 msgstr "Create group"
 
+#: app/components/admin/role-form.tsx
 #: app/components/forum/post.tsx
+#: app/routes/admin-site.tsx
 #: app/routes/collection.tsx
 #: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-annotations/annotations.tsx
@@ -1137,6 +1262,10 @@ msgstr "Delete annotation"
 msgid "删除收藏夹？"
 msgstr "Delete this collection?"
 
+#: app/routes/admin-site.tsx
+msgid "删除版块「{removingName}」？"
+msgstr "Delete category “{removingName}”?"
+
 #: app/components/composer/rich-editor.tsx
 msgid "删除线"
 msgstr "Strikethrough"
@@ -1148,6 +1277,14 @@ msgstr "Delete row"
 #: app/components/composer/rich-editor.tsx
 msgid "删除表格"
 msgstr "Delete table"
+
+#: app/components/admin/role-form.tsx
+msgid "删除角色"
+msgstr "Delete role"
+
+#: app/components/admin/role-form.tsx
+msgid "删除角色「{roleLabel}」？"
+msgstr "Delete role “{roleLabel}”?"
 
 #: app/routes/thread.tsx
 msgid "删除这个主题？"
@@ -1165,9 +1302,14 @@ msgstr "Delete this reply?"
 msgid "删除选项 {number}"
 msgstr "Remove option {number}"
 
+#: app/components/admin/rows.tsx
 #: app/components/forum/role-manager.tsx
 msgid "到期"
 msgstr "Expires"
+
+#: app/components/admin/fields.tsx
+msgid "到期时间"
+msgstr "Expires at"
 
 #: app/lib/api-errors.ts
 msgid "到期时间必须晚于现在"
@@ -1284,6 +1426,10 @@ msgstr "Half screen"
 #: app/lib/api-errors.ts
 msgid "单个收藏夹最多 {max} 帖"
 msgstr "Up to {max} posts per collection"
+
+#: app/routes/admin-user.tsx
+msgid "单独授权"
+msgstr "Account grants"
 
 #: app/slots/forum-moderation/report-button.tsx
 msgid "原因"
@@ -1415,10 +1561,13 @@ msgstr "Send reset link"
 msgid "取关"
 msgstr "Unfollow"
 
+#: app/components/admin/role-form.tsx
+#: app/components/admin/rows.tsx
 #: app/components/composer/rich-editor.tsx
 #: app/components/forum/post.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/components/ui/overlay.tsx
+#: app/routes/admin-site.tsx
 #: app/routes/collection.tsx
 #: app/routes/conversation.tsx
 #: app/routes/home.tsx
@@ -1522,6 +1671,10 @@ msgstr "You can only grant permissions you hold yourself"
 msgid "只能管理权重低于你的角色和账号"
 msgstr "You can only manage roles and accounts that rank below you"
 
+#: app/routes/admin-category.tsx
+msgid "只读"
+msgstr "Read-only"
+
 #: app/routes/collection.tsx
 msgid "可在帖子「⋯」菜单中收藏"
 msgstr "Save posts from their “…” menu"
@@ -1538,6 +1691,8 @@ msgstr "CLI and MCP clients using this token will lose access immediately."
 msgid "吊销访问令牌「{tokenLabel}」？"
 msgstr "Revoke access token \"{tokenLabel}\"?"
 
+#: app/components/admin/role-form.tsx
+#: app/routes/admin-site.tsx
 #: app/routes/collection.tsx
 #: app/routes/home.tsx
 msgid "名称"
@@ -1555,6 +1710,10 @@ msgstr "Commands"
 #: app/lib/hotkeys.ts
 msgid "命令面板"
 msgstr "Command palette"
+
+#: app/routes/admin-site.tsx
+msgid "品牌"
+msgstr "Brand"
 
 #: app/routes/category.tsx
 #: app/routes/collection.tsx
@@ -1640,6 +1799,10 @@ msgstr "Insert column to the right"
 #: app/slots/forum-push/push-settings.tsx
 msgid "在当前设备接收推送"
 msgstr "Push notifications on this device"
+
+#: app/components/admin/role-form.tsx
+msgid "在用户名旁显示徽章"
+msgstr "Show a badge beside names"
 
 #: app/slots/forum-moderation/report-button.tsx
 msgid "垃圾广告或恶意推广"
@@ -1778,6 +1941,14 @@ msgstr "Live push: Off"
 msgid "实时推送：开"
 msgstr "Live push: On"
 
+#: app/routes/admin-role.tsx
+msgid "实际允许"
+msgstr "Allowed"
+
+#: app/routes/admin-role.tsx
+msgid "实际禁止"
+msgstr "Denied"
+
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/user-menu.tsx
@@ -1871,6 +2042,10 @@ msgstr "Remove \"{removeName}\" from this group chat?"
 msgid "将于 <0/> 解封"
 msgstr "Unlocks at <0/>"
 
+#: app/components/admin/role-form.tsx
+msgid "小写字母开头，只含小写字母、数字和连字符"
+msgstr "Starts with a letter; lowercase letters, digits and hyphens only"
+
 #: app/components/composer/rich-editor.tsx
 msgid "小标题"
 msgstr "Subheading"
@@ -1878,6 +2053,10 @@ msgstr "Subheading"
 #: app/routes/search.tsx
 msgid "尝试更换关键词或减少限定字词"
 msgstr "Try different keywords or fewer filters"
+
+#: app/components/admin/permission-check.tsx
+msgid "层级"
+msgstr "Tier"
 
 #: app/components/dock/composer-dock.tsx
 msgid "展开"
@@ -2158,6 +2337,10 @@ msgstr "Summarizing…"
 msgid "总结讨论"
 msgstr "Summarize"
 
+#: app/routes/admin-site.tsx
+msgid "恢复默认"
+msgstr "Reset"
+
 #: app/slots/forum-moderation/report-button.tsx
 msgid "恶意灌水或偏离主题"
 msgstr "Flooding or off-topic"
@@ -2203,6 +2386,7 @@ msgid "悬赏进行中"
 msgstr "Bounty active"
 
 #: app/lib/roles.ts
+#: app/routes/admin-role.tsx
 #: app/routes/home.tsx
 msgid "成员"
 msgstr "Member"
@@ -2293,15 +2477,32 @@ msgstr "A poll needs {min} to {max} options"
 msgid "折叠版块栏"
 msgstr "Collapse categories"
 
+#: app/components/admin/permission-check.tsx
+msgid "拒绝"
+msgstr "Denied"
+
+#: app/components/admin/role-form.tsx
+msgid "持有它的账号会失去这个角色。"
+msgstr "Accounts holding it will lose this role."
+
 #: app/components/hover/hover-cards.tsx
 msgid "指向第 {floor} 楼"
 msgstr "Points to floor {floor}"
+
+#: app/components/admin/fields.tsx
+msgid "指定时间"
+msgstr "Until…"
 
 #: app/routes/search.tsx
 msgid "按版块筛选"
 msgstr "Filter by category"
 
+#: app/routes/admin-users.tsx
+msgid "按角色筛选"
+msgstr "Filter by role"
+
 #: app/components/forum/role-manager.tsx
+#: app/routes/admin-user.tsx
 msgid "授予"
 msgstr "Grant"
 
@@ -2342,6 +2543,7 @@ msgstr "Insert table"
 #: app/components/shell/site-footer.tsx
 #: app/lib/hotkeys.ts
 #: app/root.tsx
+#: app/routes/admin-users.tsx
 #: app/routes/search.tsx
 msgid "搜索"
 msgstr "Search"
@@ -2349,6 +2551,10 @@ msgstr "Search"
 #: app/routes/search.tsx
 msgid "搜索“{query}”"
 msgstr "Search “{query}”"
+
+#: app/components/admin/fields.tsx
+msgid "搜索中…"
+msgstr "Searching…"
 
 #: app/components/palette/command-palette.tsx
 msgid "搜索主题，> 命令，# 版块"
@@ -2386,6 +2592,11 @@ msgstr "Search is temporarily unavailable"
 msgid "搜索服务未启用"
 msgstr "Search is not enabled"
 
+#: app/components/admin/fields.tsx
+#: app/routes/admin-users.tsx
+msgid "搜索用户"
+msgstr "Search users"
+
 #: app/routes/search.tsx
 msgid "搜索结果"
 msgstr "Search results"
@@ -2394,9 +2605,15 @@ msgstr "Search results"
 msgid "撤回"
 msgstr "Withdraw"
 
+#: app/components/admin/members.tsx
 #: app/components/composer/rich-editor.tsx
+#: app/routes/admin-user.tsx
 msgid "撤销"
 msgstr "Undo"
+
+#: app/components/admin/members.tsx
+msgid "撤销「{name}」的角色？"
+msgstr "Remove the role from “{name}”?"
 
 #: app/components/forum/role-manager.tsx
 msgid "撤销后该用户将立即失去此角色对应的权限。"
@@ -2409,6 +2626,10 @@ msgstr "Revoke role {nameText}"
 #: app/components/forum/role-manager.tsx
 msgid "撤销角色 {nameText}（{catName}）"
 msgstr "Revoke role {nameText} ({catName})"
+
+#: app/routes/admin-user.tsx
+msgid "撤销角色「{name}」？"
+msgstr "Remove role “{name}”?"
 
 #: app/components/forum/role-manager.tsx
 msgid "撤销角色「{revokingName}」？"
@@ -2441,6 +2662,7 @@ msgid "操作失败，请重试"
 msgstr "Failed. Try again"
 
 #: app/components/forum/role-manager.tsx
+#: app/lib/admin.ts
 msgid "操作没有成功，请稍后再试"
 msgstr "That didn't work. Please try again later"
 
@@ -2512,6 +2734,7 @@ msgstr "Change vote"
 msgid "放大"
 msgstr "Zoom in"
 
+#: app/components/admin/save-bar.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-forks/forks.tsx
 msgid "放弃"
@@ -2541,6 +2764,7 @@ msgstr "Discard & Switch"
 msgid "放弃当前回复并切换到「{nextTargetTitle}」？"
 msgstr "Discard current draft and switch to “{nextTargetTitle}”?"
 
+#: app/components/admin/save-bar.tsx
 #: app/components/forum/post.tsx
 msgid "放弃未保存的修改？"
 msgstr "Discard unsaved changes?"
@@ -2596,9 +2820,14 @@ msgid "新建并收藏"
 msgstr "Create & Save"
 
 #: app/components/shell/rail/rail.tsx
+#: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "新建版块"
 msgstr "New category"
+
+#: app/routes/admin-roles.tsx
+msgid "新建角色"
+msgstr "New role"
 
 #: app/slots/forum-collections/collections.tsx
 msgid "新收藏夹"
@@ -2726,6 +2955,10 @@ msgstr "No posts yet"
 msgid "暂无待处理举报"
 msgstr "No open reports"
 
+#: app/components/admin/members.tsx
+msgid "暂无成员"
+msgstr "No members"
+
 #: app/slots/forum-collections/collections.tsx
 msgid "暂无收藏夹"
 msgstr "No collections yet"
@@ -2747,6 +2980,7 @@ msgid "暂无法读取"
 msgstr "Unavailable"
 
 #: app/components/shell/rail/rail.tsx
+#: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "暂无版块"
 msgstr "No categories yet"
@@ -2816,6 +3050,8 @@ msgstr "Helpful"
 msgid "服务器内部错误"
 msgstr "Internal server error"
 
+#: app/components/admin/fields.tsx
+#: app/components/admin/rows.tsx
 #: app/components/forum/role-manager.tsx
 msgid "期限"
 msgstr "Duration"
@@ -2877,9 +3113,29 @@ msgstr "Sign-ups are closed"
 msgid "本页无内容"
 msgstr "Nothing on this page"
 
+#: app/routes/admin-roles.tsx
+msgid "权重 {weight}"
+msgstr "Weight {weight}"
+
+#: app/components/admin/role-form.tsx
+msgid "权重（成员 100，版主 500，管理员 1000）"
+msgstr "Weight (member 100, moderator 500, admin 1000)"
+
 #: app/lib/api-errors.ts
 msgid "权重必须是 {min} 到 {max} 之间的整数"
 msgstr "The weight must be a whole number from {min} to {max}"
+
+#: app/components/admin/fields.tsx
+#: app/routes/admin-category.tsx
+#: app/routes/admin-role.tsx
+#: app/routes/admin-site.tsx
+msgid "权限"
+msgstr "Permissions"
+
+#: app/routes/admin-user.tsx
+#: app/routes/admin.tsx
+msgid "权限检查"
+msgstr "Check"
 
 #: app/lib/api-errors.ts
 msgid "权限节点格式无效"
@@ -2944,13 +3200,26 @@ msgstr "Similar"
 msgid "标为已读"
 msgstr "Mark as read"
 
+#: app/routes/admin-site.tsx
+msgid "标志"
+msgstr "Logo"
+
 #: app/routes/moderation.tsx
 msgid "标记已处理"
 msgstr "Mark resolved"
 
+#: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "标识"
 msgstr "Slug"
+
+#: app/routes/admin-site.tsx
+msgid "标识（地址）"
+msgstr "Slug (URL)"
+
+#: app/components/admin/role-form.tsx
+msgid "标识（留空自动生成）"
+msgstr "ID (leave empty to generate)"
 
 #: app/lib/api-errors.ts
 msgid "标识只能包含小写字母、数字和连字符"
@@ -2969,6 +3238,18 @@ msgstr "Formatting"
 #: app/routes/user.tsx
 msgid "档案"
 msgstr "About"
+
+#: app/components/admin/permission-check.tsx
+msgid "检查"
+msgstr "Check"
+
+#: app/components/admin/permission-check.tsx
+msgid "检查失败"
+msgstr "The check failed"
+
+#: app/components/admin/permission-check.tsx
+msgid "检查对象"
+msgstr "Who to check"
 
 #: app/components/forum/post.tsx
 msgid "楼主"
@@ -3041,6 +3322,8 @@ msgstr "Weekly Digest Email"
 msgid "每周自动汇总论坛高热话题发送到你的绑定邮箱"
 msgstr "Automatically email weekly community highlights to your linked email address"
 
+#: app/components/admin/fields.tsx
+#: app/components/admin/rows.tsx
 #: app/components/forum/role-manager.tsx
 msgid "永久"
 msgstr "Permanent"
@@ -3053,11 +3336,28 @@ msgstr "Permanent ban"
 msgid "沉睡 {days} 天"
 msgstr "{days, plural, one {Dormant # day} other {Dormant # days}}"
 
+#: app/routes/admin-user.tsx
+msgid "没有单独授权"
+msgstr "No account grants"
+
+#: app/components/admin/fields.tsx
+msgid "没有找到"
+msgstr "No matches"
+
+#: app/routes/admin-users.tsx
+msgid "没有找到用户"
+msgstr "No users found"
+
 #: app/slots/forum-mentions/editor.ts
 msgid "没有找到这个人"
 msgstr "No one found"
 
+#: app/lib/admin.ts
+msgid "没有授予"
+msgstr "Not granted"
+
 #: app/lib/api-errors.ts
+#: app/routes/admin.tsx
 msgid "没有权限"
 msgstr "Permission denied"
 
@@ -3072,6 +3372,10 @@ msgstr "No account? Sign up"
 #: app/components/forum/role-manager.tsx
 msgid "没有额外的角色。"
 msgstr "No extra roles."
+
+#: app/routes/admin-user.tsx
+msgid "没有额外角色"
+msgstr "No extra roles"
 
 #: app/routes/login.tsx
 msgid "注册"
@@ -3101,6 +3405,8 @@ msgstr "The browser blocked notifications"
 msgid "消息内容"
 msgstr "Message"
 
+#: app/components/admin/members.tsx
+#: app/routes/admin-user.tsx
 #: app/routes/conversation.tsx
 #: app/slots/forum-polls/polls.tsx
 msgid "添加"
@@ -3139,6 +3445,7 @@ msgstr "Clear keywords"
 msgid "清除设置"
 msgstr "Clear"
 
+#: app/components/admin/permission-check.tsx
 #: app/lib/roles.ts
 msgid "游客"
 msgstr "Guest"
@@ -3177,19 +3484,36 @@ msgstr "Moderator"
 msgid "版主审计：查看真身"
 msgstr "Moderator Audit: Reveal Identities"
 
+#: app/routes/admin-category.tsx
+msgid "版务"
+msgstr "Staff"
+
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/site-footer.tsx
+#: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 #: app/routes/thread-new.tsx
 #: app/routes/thread.tsx
 msgid "版块"
 msgstr "Categories"
 
+#: app/routes/admin-category.tsx
+msgid "版块不存在"
+msgstr "Category not found"
+
 #: app/lib/api-errors.ts
 msgid "版块内已有主题，不能删除"
 msgstr "The category still has threads and cannot be deleted"
+
+#: app/lib/admin.ts
+msgid "版块内的基础身份"
+msgstr "Base role (category)"
+
+#: app/lib/admin.ts
+msgid "版块内的角色"
+msgstr "Role (category)"
 
 #: app/slots/forum-weather/weather.tsx
 msgid "版块天气"
@@ -3203,6 +3527,10 @@ msgstr "Category navigation"
 #: app/components/shell/mobile-stage-bar.tsx
 msgid "版块快捷栏"
 msgstr "Category bar"
+
+#: app/routes/admin-category.tsx
+msgid "版块权限"
+msgstr "Category permissions"
 
 #: app/lib/api-errors.ts
 msgid "版块标识已被使用"
@@ -3239,6 +3567,17 @@ msgstr "Failed to generate summary"
 #: app/routes/login.tsx
 msgid "用外部账号登录"
 msgstr "Sign in with another account"
+
+#: app/components/admin/fields.tsx
+#: app/components/admin/permission-check.tsx
+#: app/routes/admin-user.tsx
+#: app/routes/admin.tsx
+msgid "用户"
+msgstr "Users"
+
+#: app/routes/admin.tsx
+msgid "用户与权限"
+msgstr "Users & roles"
 
 #: app/routes/user.tsx
 msgid "用户名"
@@ -3364,6 +3703,10 @@ msgstr "OK"
 msgid "确定"
 msgstr "OK"
 
+#: app/components/admin/rows.tsx
+msgid "确认"
+msgstr "Confirm"
+
 #: app/slots/forum-agents/agents.tsx
 msgid "确认删除"
 msgstr "Confirm Delete"
@@ -3441,6 +3784,13 @@ msgstr "Confirm Email Verification"
 msgid "社区"
 msgstr "Community"
 
+#: app/components/admin/permission-check.tsx
+#: app/routes/admin-category.tsx
+#: app/routes/admin-role.tsx
+#: app/routes/admin-user.tsx
+msgid "禁止"
+msgstr "Deny"
+
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/routes/messages.tsx
@@ -3498,6 +3848,8 @@ msgstr "Move"
 msgid "移动到其他版块"
 msgstr "Move to another category"
 
+#: app/routes/admin-role.tsx
+#: app/routes/admin-user.tsx
 #: app/routes/conversation.tsx
 #: app/slots/forum-attachments/avatar.tsx
 msgid "移除"
@@ -3507,6 +3859,10 @@ msgstr "Remove"
 #: app/components/messages/people-picker.tsx
 msgid "移除 {0}"
 msgstr "Remove {0}"
+
+#: app/routes/admin-user.tsx
+msgid "移除「{name}」的单独授权？"
+msgstr "Remove the account grant “{name}”?"
 
 #: app/slots/forum-attachments/avatar.tsx
 msgid "移除后将恢复为系统默认头像。"
@@ -3527,6 +3883,15 @@ msgstr "Remove link"
 #: app/components/shell/site-footer.tsx
 msgid "站内"
 msgstr "On this site"
+
+#: app/routes/admin-category.tsx
+#: app/routes/admin.tsx
+msgid "站点"
+msgstr "Site"
+
+#: app/routes/admin-site.tsx
+msgid "站点图标"
+msgstr "Site icon"
 
 #: app/slots/forum-mail/mail-settings.tsx
 msgid "站点默认语言"
@@ -3552,6 +3917,11 @@ msgstr "Actions for floor {replyNumber}"
 msgid "等 {rest} 人"
 msgstr "and {rest} more"
 
+#: app/routes/admin-role.tsx
+msgid "筛选权限"
+msgstr "Filter permissions"
+
+#: app/routes/admin-site.tsx
 #: app/routes/collection.tsx
 #: app/routes/home.tsx
 msgid "简介"
@@ -3560,6 +3930,13 @@ msgstr "Description"
 #: app/slots/forum-agents/agents.tsx
 msgid "简体中文"
 msgstr "Simplified Chinese"
+
+#: app/components/shell/mobile-nav-drawer.tsx
+#: app/components/shell/rail/rail.tsx
+#: app/components/shell/user-menu.tsx
+#: app/routes/admin.tsx
+msgid "管理"
+msgstr "Admin"
 
 #: app/lib/roles.ts
 msgid "管理员"
@@ -3606,15 +3983,29 @@ msgstr "End Live & Post Recap"
 msgid "结束现场并生成纪要？"
 msgstr "End live session and post recap?"
 
+#: app/components/admin/permission-check.tsx
+#: app/routes/admin-user.tsx
+msgid "结果"
+msgstr "Result"
+
+#: app/routes/admin-role.tsx
+msgid "继承"
+msgstr "Inherit"
+
 #: app/lib/api-errors.ts
 msgid "继承的角色不存在，或会形成循环继承"
 msgstr "An inherited role does not exist, or would make inheritance circular"
+
+#: app/components/admin/role-form.tsx
+msgid "继承自"
+msgstr "Inherits from"
 
 #: app/routes/home.tsx
 msgid "综合讨论"
 msgstr "General discussion"
 
 #: app/components/forum/post.tsx
+#: app/routes/admin-site.tsx
 #: app/routes/collection.tsx
 msgid "编辑"
 msgstr "Edit"
@@ -3756,9 +4147,18 @@ msgstr "Auto-computed"
 msgid "至少 {passwordMin} 个字符"
 msgstr "At least {passwordMin} characters"
 
+#: app/components/admin/permission-check.tsx
+msgid "节点"
+msgstr "Node"
+
 #: app/routes/reset-password.tsx
 msgid "若邮箱已注册，重设链接已发送。"
 msgstr "If registered, a reset link was sent."
+
+#: app/components/admin/fields.tsx
+#: app/components/admin/permission-check.tsx
+msgid "范围"
+msgstr "Scope"
 
 #: app/components/dock/composer-dock.tsx
 msgid "草稿同步当前不可用，关闭回复抽屉后已输入内容将丢失。"
@@ -3796,13 +4196,27 @@ msgstr "Notify when followed"
 msgid "被引用"
 msgstr "Quoted by"
 
+#: app/components/admin/permission-check.tsx
+msgid "被策略改写（封禁、版块不可见或游客限制）"
+msgstr "Overridden by policy (ban, hidden category or guest limit)"
+
 #: app/components/forum/role-manager.tsx
 msgid "要授予的角色"
 msgstr "Role to grant"
 
+#: app/components/admin/members.tsx
+#: app/components/admin/permission-check.tsx
 #: app/components/forum/role-manager.tsx
+#: app/routes/admin-role.tsx
+#: app/routes/admin-roles.tsx
+#: app/routes/admin-user.tsx
+#: app/routes/admin.tsx
 msgid "角色"
 msgstr "Roles"
+
+#: app/routes/admin-role.tsx
+msgid "角色不存在"
+msgstr "Role not found"
 
 #: app/components/forum/role-manager.tsx
 msgid "角色信息加载失败"
@@ -3870,6 +4284,7 @@ msgid "设为 Wiki 协作楼"
 msgstr "Enable Wiki mode"
 
 #: app/components/shell/user-menu.tsx
+#: app/routes/admin-role.tsx
 #: app/routes/user.tsx
 msgid "设置"
 msgstr "Settings"
@@ -3943,6 +4358,10 @@ msgstr "Email already registered"
 msgid "语言"
 msgstr "Language"
 
+#: app/components/admin/role-form.tsx
+msgid "说明"
+msgstr "Description"
+
 #: app/slots/forum-forks/forks.tsx
 msgid "说明为什么从该楼延伸讨论…"
 msgstr "Describe why you are branching out from this floor…"
@@ -3952,6 +4371,7 @@ msgid "说点什么…"
 msgstr "Say something…"
 
 #: app/lib/api-errors.ts
+#: app/routes/admin.tsx
 #: app/routes/messages.tsx
 #: app/routes/moderation.tsx
 #: app/routes/notifications.tsx
@@ -4027,6 +4447,14 @@ msgstr "Account banned from posting"
 #: app/lib/api-errors.ts
 msgid "账号已封禁，无法操作"
 msgstr "Account banned"
+
+#: app/lib/admin.ts
+msgid "账号授权"
+msgstr "Account grant"
+
+#: app/lib/admin.ts
+msgid "账号授权（{scope}，{pattern}）"
+msgstr "Account grant ({scope}, {pattern})"
 
 #: app/slots/forum-mail/mail-settings.tsx
 msgid "账号未验证邮箱，无法接收邮件。"
@@ -4195,11 +4623,17 @@ msgstr "Pick a conversation"
 msgid "选择发布或解封时间"
 msgstr "Choose publish or unlock date/time"
 
+#: app/components/admin/fields.tsx
+msgid "选择权限"
+msgstr "Choose a permission"
+
 #: app/routes/home.tsx
 msgid "选择版块"
 msgstr "Choose category"
 
+#: app/components/admin/members.tsx
 #: app/components/forum/role-manager.tsx
+#: app/routes/admin-user.tsx
 msgid "选择角色"
 msgstr "Choose a role"
 
@@ -4243,6 +4677,15 @@ msgstr "Notifications are not enabled"
 msgid "通知筛选"
 msgstr "Notification filter"
 
+#: app/routes/admin-role.tsx
+#: app/routes/admin-user.tsx
+msgid "通配符"
+msgstr "Wildcards"
+
+#: app/routes/admin-user.tsx
+msgid "通配符…"
+msgstr "Wildcard…"
+
 #: app/slots/forum-mail/mail-settings.tsx
 msgid "邮件提醒"
 msgstr "Email notifications"
@@ -4260,6 +4703,10 @@ msgstr "Email"
 #: app/lib/api-errors.ts
 msgid "邮箱地址无效"
 msgstr "Invalid email address"
+
+#: app/lib/api-errors.ts
+msgid "邮箱密码登录已停用"
+msgstr "Email and password sign-in is turned off"
 
 #: app/slots/forum-digest/digest.tsx
 msgid "邮箱尚未验证，验证后才会实际投递每周摘要邮件。"
@@ -4433,6 +4880,10 @@ msgstr "Award {amount} pts bounty"
 msgid "预计发布："
 msgstr "Scheduled for:"
 
+#: app/components/admin/role-form.tsx
+msgid "颜色"
+msgstr "Colour"
+
 #: app/lib/api-errors.ts
 msgid "颜色必须是 #rrggbb 格式"
 msgstr "The colour must look like #rrggbb"
@@ -4464,3 +4915,20 @@ msgstr "Verification link is invalid or expired. Send a new one."
 #: app/routes/verify-email.tsx
 msgid "验证链接无效或缺少验证令牌。"
 msgstr "Verification link is invalid or missing its token."
+
+#: app/components/admin/role-form.tsx
+#: app/routes/admin-site.tsx
+msgid "默认"
+msgstr "Default"
+
+#: app/lib/admin.ts
+msgid "默认值"
+msgstr "Default"
+
+#: app/routes/admin-category.tsx
+msgid "默认可"
+msgstr "Default: yes"
+
+#: app/routes/admin-category.tsx
+msgid "默认否"
+msgstr "Default: no"

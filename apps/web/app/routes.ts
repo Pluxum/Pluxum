@@ -28,6 +28,17 @@ export default [
 		route('messages', 'routes/messages.tsx', [route(':id', 'routes/conversation.tsx')]),
 		route('notifications', 'routes/notifications.tsx'),
 		route('moderation', 'routes/moderation.tsx'),
+		// The admin area; its layout turns away anyone without `admin.access`.
+		route('admin', 'routes/admin.tsx', [
+			index('routes/admin-index.ts'),
+			route('site', 'routes/admin-site.tsx'),
+			route('site/categories/:categoryId', 'routes/admin-category.tsx'),
+			route('users', 'routes/admin-users.tsx'),
+			route('users/:userId', 'routes/admin-user.tsx'),
+			route('roles', 'routes/admin-roles.tsx'),
+			route('roles/:roleId', 'routes/admin-role.tsx'),
+			route('check', 'routes/admin-check.tsx'),
+		]),
 		route('login', 'routes/login.tsx'),
 		route('reset-password', 'routes/reset-password.tsx'),
 		route('verify-email', 'routes/verify-email.tsx'),
