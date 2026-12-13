@@ -1,9 +1,12 @@
 // Server-only: the follows plugin's own managed database. Rows refer to the forum core's users and
 // categories by their stable IDs only; there are no foreign keys across plugins.
-import { boolean, index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { boolean, index, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
-export const follows = pgTable(
+export const followsSchema = pluginSchema('follows')
+
+export const follows = followsSchema.table(
 	'follows',
 	{
 		followerId: uuid('follower_id').notNull(),
@@ -21,12 +24,11 @@ export const follows = pgTable(
 )
 
 /** Per-account choice about follow notices. No row means the default: notify. */
-export const followSettings = pgTable('follow_settings', {
+export const followSettings = followsSchema.table('follow_settings', {
 	userId: uuid('user_id').primaryKey(),
 	notify: boolean('notify').notNull(),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-export const FollowsDatabase = defineDatabase({
-	schema: { follows, followSettings },
-})
+export const followsTables = { follows, followSettings }
+export type FollowsTables = typeof followsTables
