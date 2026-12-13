@@ -1,6 +1,13 @@
 // In-process client for the forum API (mounted on Hono in the same Node process). Loaders and
 // actions call it directly without an HTTP hop.
 import type {
+	AdminBrandAssetDto,
+	AdminCategoryDto,
+	AdminCategoryMemberDto,
+	AdminRoleMemberDto,
+	AdminRolesDto,
+	AdminUserPageDto,
+	AdminUserPermissionsDto,
 	ApiError,
 	CategoryDto,
 	CategoryThreadsDto,
@@ -495,6 +502,27 @@ export const forumApi = {
 			method: 'POST',
 			body,
 		}),
+	// /admin: reads only. Changes are sent from the browser (lib/admin.ts).
+	adminBrand: (request: Request) => call<AdminBrandAssetDto[]>(request, '/admin/brand'),
+	adminCategories: (request: Request) => call<AdminCategoryDto[]>(request, '/admin/categories'),
+	adminCategoryMembers: (request: Request, id: string) =>
+		call<AdminCategoryMemberDto[]>(request, `/admin/categories/${encodeURIComponent(id)}/members`),
+	adminUsers: (
+		request: Request,
+		filter: Readonly<{ query: string; roleId: string; page: number }>,
+	) => {
+		const params = new URLSearchParams()
+		if (filter.query !== '') params.set('query', filter.query)
+		if (filter.roleId !== '') params.set('roleId', filter.roleId)
+		if (filter.page > 1) params.set('page', String(filter.page))
+		const search = params.size > 0 ? `?${params}` : ''
+		return call<AdminUserPageDto>(request, `/admin/users${search}`)
+	},
+	adminUserPermissions: (request: Request, id: string) =>
+		call<AdminUserPermissionsDto>(request, `/admin/users/${encodeURIComponent(id)}/permissions`),
+	adminRoles: (request: Request) => call<AdminRolesDto>(request, '/admin/roles'),
+	adminRoleMembers: (request: Request, roleId: string) =>
+		call<AdminRoleMemberDto[]>(request, `/admin/roles/${encodeURIComponent(roleId)}/members`),
 }
 
 /** A text form field; a missing or file value reads as empty. */
