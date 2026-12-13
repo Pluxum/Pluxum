@@ -1,8 +1,12 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// Server-only: the bounty plugin's own managed database.
+// Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { index, integer, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+export const bountySchema = pluginSchema('bounty')
 
 /** Member points balance for bounties and rewards. */
-export const pointAccounts = pgTable('point_accounts', {
+export const pointAccounts = bountySchema.table('point_accounts', {
 	userId: uuid('user_id').primaryKey(),
 	balance: integer('balance').notNull().default(100),
 	earnedTotal: integer('earned_total').notNull().default(0),
@@ -11,7 +15,7 @@ export const pointAccounts = pgTable('point_accounts', {
 })
 
 /** Audit trail of point credits and debits. */
-export const pointLedger = pgTable(
+export const pointLedger = bountySchema.table(
 	'point_ledger',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -25,7 +29,7 @@ export const pointLedger = pgTable(
 )
 
 /** Active and settled thread bounties. */
-export const bounties = pgTable(
+export const bounties = bountySchema.table(
 	'bounties',
 	{
 		threadId: uuid('thread_id').primaryKey(),
@@ -41,6 +45,5 @@ export const bounties = pgTable(
 	(table) => [index('bounties_status_exp_idx').on(table.status, table.expiresAt)],
 )
 
-export const BountyDatabase = defineDatabase({
-	schema: { pointAccounts, pointLedger, bounties },
-})
+export const bountyTables = { pointAccounts, pointLedger, bounties }
+export type BountyTables = typeof bountyTables

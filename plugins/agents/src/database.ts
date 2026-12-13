@@ -1,17 +1,12 @@
-import {
-	boolean,
-	index,
-	jsonb,
-	pgTable,
-	text,
-	timestamp,
-	uniqueIndex,
-	uuid,
-} from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// Server-only: the agents plugin's own managed database.
+// Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { boolean, index, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+
+export const agentsSchema = pluginSchema('agents')
 
 /** Bot accounts linked to an owning forum member. */
-export const botAccounts = pgTable('bot_accounts', {
+export const botAccounts = agentsSchema.table('bot_accounts', {
 	userId: uuid('user_id').primaryKey(),
 	ownerId: uuid('owner_id').notNull(),
 	description: text('description').notNull().default(''),
@@ -20,7 +15,7 @@ export const botAccounts = pgTable('bot_accounts', {
 })
 
 /** Personal access tokens (`plx_...`) stored strictly by SHA-256 hash. */
-export const accessTokens = pgTable(
+export const accessTokens = agentsSchema.table(
 	'access_tokens',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -40,7 +35,7 @@ export const accessTokens = pgTable(
 )
 
 /** Signed HMAC-SHA256 outgoing webhook subscriptions. */
-export const webhooks = pgTable(
+export const webhooks = agentsSchema.table(
 	'webhooks',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -55,13 +50,12 @@ export const webhooks = pgTable(
 )
 
 /** Cached AI summaries and translations keyed cleanly by entity + version. */
-export const aiCache = pgTable('ai_cache', {
+export const aiCache = agentsSchema.table('ai_cache', {
 	cacheKey: text('cache_key').primaryKey(),
 	kind: text('kind').notNull(),
 	resultText: text('result_text').notNull(),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-export const AgentsDatabase = defineDatabase({
-	schema: { botAccounts, accessTokens, webhooks, aiCache },
-})
+export const agentsTables = { botAccounts, accessTokens, webhooks, aiCache }
+export type AgentsTables = typeof agentsTables
