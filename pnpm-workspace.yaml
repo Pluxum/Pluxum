@@ -149,4 +149,3 @@ peerDependencyRules:
 
 minimumReleaseAgeExclude:
   - lenis@1.3.30
-  - hono@4.13.26
