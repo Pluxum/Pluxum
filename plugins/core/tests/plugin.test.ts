@@ -1,5 +1,5 @@
-import { GUEST, type ForumNotification, type Principal } from '@pluxum/domain'
 import {
+	CORE_MIGRATIONS_DIR,
 	ForumCorePlugin,
 	trimmedDailyAverage,
 	type ActivityQuery,
@@ -7,10 +7,9 @@ import {
 	type PostAfterWriteEvent,
 	type SearchProviderQuery,
 } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { createTestHost } from '@pluxel/test'
+import { GUEST, type ForumNotification, type Principal } from '@pluxum/domain'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin, PLUGIN_SPEC, type PluxumPluginClass } from '@pluxum/sdk'
 import { describe, expect, it, vi } from 'vitest'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
@@ -18,7 +17,36 @@ const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 /** Lets the clock move on, so what follows is strictly later than what came before. */
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
 
-const createHost = () => createTestHost({ services: [postgres(pglite({ dataDir: 'memory://' }))] })
+function requireCore(harness: TestRuntimeHarness): ForumCorePlugin {
+	const core = harness.runtime.getService('forum')
+	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+	return core
+}
+
+async function startCore(extra: PluxumPluginClass[] = []) {
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	for (const plugin of extra) harness.register(plugin)
+	await harness.runtime.startAll()
+	return { harness, core: requireCore(harness), [Symbol.asyncDispose]: () => harness.close() }
+}
+
+async function restartCore(harness: TestRuntimeHarness): Promise<ForumCorePlugin> {
+	await harness.runtime.reload('core')
+	return requireCore(harness)
+}
+
+async function expectStartFail(
+	harness: TestRuntimeHarness,
+	plugin: PluxumPluginClass,
+): Promise<void> {
+	harness.register(plugin)
+	const id = plugin[PLUGIN_SPEC].id
+	await harness.runtime.start(id)
+	const state = harness.runtime.getState(id)
+	expect(state?.status).toBe('failed')
+	expect(state?.error).toBeInstanceOf(Error)
+}
 
 /** The failure code of an operation, or undefined when it succeeded. */
 async function codeOf(pending: Promise<ForumResult<unknown>>) {
@@ -94,15 +122,10 @@ async function seed(core: ForumCorePlugin) {
 }
 
 /** A renderer with a bug: it throws for every post. */
-@Plugin()
-class BrokenRendererPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerContentRenderer({
+class BrokenRendererPlugin extends definePlugin({ id: 'test-broken-renderer', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerContentRenderer({
 				id: 'test.broken',
 				format: 'markdown',
 				render: () => {
@@ -114,15 +137,10 @@ class BrokenRendererPlugin extends BasePlugin {
 }
 
 /** Passes the source through as HTML, so tests can feed the core's filter directly. */
-@Plugin()
-class RawHtmlPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerContentRenderer({
+class RawHtmlPlugin extends definePlugin({ id: 'test-raw-html', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerContentRenderer({
 				id: 'test.raw',
 				format: 'markdown',
 				render: (source) => source,
@@ -135,15 +153,10 @@ class RawHtmlPlugin extends BasePlugin {
 const badgeBatches: string[][] = []
 
 /** Tags every post with who is looking and fills a slot, to observe the extension registries. */
-@Plugin()
-class BadgePlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
+class BadgePlugin extends definePlugin({ id: 'test-badge', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerEntityExtension({
 				id: 'test.badge',
 				entity: 'post',
 				load: (ids, viewer) => {
@@ -152,22 +165,20 @@ class BadgePlugin extends BasePlugin {
 				},
 			}),
 		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({ id: 'test.badge', slots: ['post.footer', 'post.actions'] }),
+		this.ctx.onDispose(
+			this.forum.registerUiSlots({ id: 'test.badge', slots: ['post.footer', 'post.actions'] }),
 		)
 	}
 }
 
 /** Two faulty extensions: one throws for posts, one never answers for threads. */
-@Plugin()
-class FaultyExtensionsPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
+class FaultyExtensionsPlugin extends definePlugin({
+	id: 'test-faulty-extensions',
+	inject: ['forum'],
+}) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerEntityExtension({
 				id: 'test.throws',
 				entity: 'post',
 				load: () => {
@@ -175,8 +186,8 @@ class FaultyExtensionsPlugin extends BasePlugin {
 				},
 			}),
 		)
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
+		this.ctx.onDispose(
+			this.forum.registerEntityExtension({
 				id: 'test.hangs',
 				entity: 'thread',
 				load: () => new Promise(() => {}),
@@ -187,8 +198,8 @@ class FaultyExtensionsPlugin extends BasePlugin {
 
 describe('ForumCorePlugin', () => {
 	it('creates accounts once per subject and resolves their roles', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 
 		const first = (await core.ensureUser({ subject: 'idp|1', displayName: ' Ada  L ' })).unwrap()
 		const again = (await core.ensureUser({ subject: 'idp|1', displayName: 'Renamed' })).unwrap()
@@ -216,8 +227,8 @@ describe('ForumCorePlugin', () => {
 	})
 
 	it('removes an account, handing what it wrote to Ghost', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob, category } = await seed(core)
 		const thread = (
 			await core.createThread(alice, { categoryId: category.id, title: 'Hi', body: 'Opening' })
@@ -274,8 +285,8 @@ describe('ForumCorePlugin', () => {
 	})
 
 	it('runs a thread from creation through replies with consistent counters', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { alice, bob, category } = await seed(core)
 
 		const thread = (
@@ -334,8 +345,8 @@ describe('ForumCorePlugin', () => {
 	})
 
 	it("counts what is new in a list since an instant, leaving out the viewer's own posts", async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob, category: general } = await seed(core)
 		const staff = (await core.createCategory(admin, { name: 'Staff' })).unwrap()
 		await restrict(core, admin, staff.id, { view: 'moderator' })
@@ -387,8 +398,8 @@ describe('ForumCorePlugin', () => {
 	})
 
 	it('counts new replies in a thread since an instant and names the first new floor', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob, category } = await seed(core)
 		const thread = (
 			await core.createThread(alice, { categoryId: category.id, title: 'Talk', body: 'a' })
@@ -417,8 +428,8 @@ describe('ForumCorePlugin', () => {
 	})
 
 	it('long-polls: answers when someone else writes, waits out own posts, and times out', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { alice, bob, category } = await seed(core)
 		const old = (
 			await core.createThread(alice, { categoryId: category.id, title: 'Old', body: 'a' })
@@ -480,8 +491,8 @@ describe('ForumCorePlugin', () => {
 	})
 
 	it('rejects writes from guests and from members without the right', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob, category } = await seed(core)
 		const thread = (
 			await core.createThread(alice, { categoryId: category.id, title: 'Rules', body: 'Be kind' })
@@ -514,8 +525,8 @@ describe('ForumCorePlugin', () => {
 	})
 
 	it('validates input and reports missing or conflicting entities', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, category } = await seed(core)
 
 		expect(await codeOf(core.createCategory(admin, { name: 'General' }))).toBe('conflict')
@@ -550,8 +561,8 @@ describe('ForumCorePlugin', () => {
 	})
 
 	it('edits posts with history and hides deleted posts and threads', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob, category } = await seed(core)
 		const thread = (
 			await core.createThread(alice, { categoryId: category.id, title: 'Draft', body: 'v1' })
@@ -621,8 +632,8 @@ describe('ForumCorePlugin', () => {
 
 describe('notes, moves, replies inside floors and hot (M6.1)', () => {
 	it('nests replies one level inside floors and locates any floor on its page', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob, category } = await seed(core)
 		const events: PostAfterWriteEvent[] = []
 		const listen = core.registerPostHook({
@@ -708,8 +719,8 @@ describe('notes, moves, replies inside floors and hot (M6.1)', () => {
 	})
 
 	it('ranks hot threads by replies and engagement decaying with age', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { alice, bob, category } = await seed(core)
 		const open = async (title: string) =>
 			(await core.createThread(alice, { categoryId: category.id, title, body: 'x' })).unwrap()
@@ -728,8 +739,8 @@ describe('notes, moves, replies inside floors and hot (M6.1)', () => {
 
 describe('follow graph slot (M6.2)', () => {
 	it('builds the following feed from the graph, within what the reader may see', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob, category } = await seed(core)
 		const hidden = (await core.createCategory(admin, { name: 'Staff' })).unwrap()
 		const titles = async (principal: Principal) =>
@@ -772,8 +783,8 @@ describe('follow graph slot (M6.2)', () => {
 	})
 
 	it('serves an empty feed when the graph fails or answers nonsense', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { alice, category } = await seed(core)
 		await core.createThread(alice, { categoryId: category.id, title: 'Mine', body: 'x' })
 		expect(() =>
@@ -813,8 +824,8 @@ async function openingPost(core: ForumCorePlugin, body: string) {
 
 describe('content renderer', () => {
 	it('shows posts as escaped plain text without a renderer', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const read = await openingPost(core, `<b>1 & 2</b>\n"it's"`)
 
 		expect(core.contentRendererId()).toBeNull()
@@ -826,18 +837,16 @@ describe('content renderer', () => {
 	})
 
 	it('falls back to plain text when the renderer throws', async () => {
-		await using host = await createHost()
-		const core = (
-			await host.start([ForumCorePlugin.nodeAddress(), BrokenRendererPlugin.nodeAddress()])
-		)[0]
+		await using env = await startCore([BrokenRendererPlugin])
+		const { core } = env
 		const read = await openingPost(core, 'a < b')
 
 		expect(await read()).toMatchObject({ bodyFormat: 'plain', bodyHtml: 'a &lt; b' })
 	})
 
 	it('filters renderer output down to the allowlist', async () => {
-		await using host = await createHost()
-		const core = (await host.start([ForumCorePlugin.nodeAddress(), RawHtmlPlugin.nodeAddress()]))[0]
+		await using env = await startCore([RawHtmlPlugin])
+		const { core } = env
 		const source = [
 			'<h1>t</h1><h2 id="x" onclick="evil()">ok</h2>',
 			'<script>alert(1)</script><style>p{}</style><img src=x onerror=alert(1)>',
@@ -877,8 +886,8 @@ describe('content renderer', () => {
 
 describe('entity extensions and UI slots', () => {
 	it('attaches extension data in one batch per page, only while the contributor runs', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { harness, core } = env
 		const { alice, bob, category } = await seed(core)
 		const thread = (
 			await core.createThread(alice, { categoryId: category.id, title: 'Ext', body: 'one' })
@@ -890,7 +899,8 @@ describe('entity extensions and UI slots', () => {
 		expect(core.uiSlots()).toEqual([])
 
 		badgeBatches.length = 0
-		await host.start(BadgePlugin.nodeAddress())
+		harness.register(BadgePlugin)
+		await harness.runtime.start('test-badge')
 		expect(core.entityExtensionIds('post')).toEqual(['test.badge'])
 		expect(core.entityExtensionIds('thread')).toEqual([])
 		expect(core.uiSlots()).toEqual([
@@ -908,21 +918,15 @@ describe('entity extensions and UI slots', () => {
 		const third = (await core.createPost(alice, { threadId: thread.id, body: 'three' })).unwrap()
 		expect(third.ext).toEqual({ 'test.badge': { seenBy: alice.userId } })
 
-		await host.stop(BadgePlugin.nodeAddress())
+		await harness.runtime.stop('test-badge')
 		expect(core.entityExtensionIds('post')).toEqual([])
 		expect(core.uiSlots()).toEqual([])
 		expect((await read()).posts.items.map((post) => post.ext)).toEqual([{}, {}, {}])
 	})
 
 	it('serves pages without an extension that throws or does not answer', async () => {
-		await using host = await createHost()
-		const core = (
-			await host.start([
-				ForumCorePlugin.nodeAddress(),
-				BadgePlugin.nodeAddress(),
-				FaultyExtensionsPlugin.nodeAddress(),
-			])
-		)[0]
+		await using env = await startCore([BadgePlugin, FaultyExtensionsPlugin])
+		const { core } = env
 		const { alice, category } = await seed(core)
 		// Creating the thread already waits out the extension that never answers.
 		const thread = (
@@ -936,8 +940,8 @@ describe('entity extensions and UI slots', () => {
 	})
 
 	it('summarises threads in the order asked, leaving out what the reader cannot see', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, category } = await seed(core)
 		const staff = (await core.createCategory(admin, { name: 'Staff' })).unwrap()
 		await restrict(core, admin, staff.id, { view: 'moderator' })
@@ -975,8 +979,8 @@ describe('entity extensions and UI slots', () => {
 	})
 
 	it('counts how busy each category was today against trimmed baseline days', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob, category: brandNew } = await seed(core)
 		const DAY_MS = 86_400_000
 		const now = Date.now()
@@ -1061,8 +1065,8 @@ describe('entity extensions and UI slots', () => {
 	})
 
 	it('locates only posts the principal can see', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { alice, bob, category } = await seed(core)
 		const thread = (
 			await core.createThread(alice, { categoryId: category.id, title: 'Where', body: 'x' })
@@ -1097,15 +1101,10 @@ describe('entity extensions and UI slots', () => {
 const afterWriteLog: PostAfterWriteEvent[] = []
 
 /** Filters banned words before writes and records committed writes after they happen. */
-@Plugin()
-class WordFilterHookPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
+class WordFilterHookPlugin extends definePlugin({ id: 'test-word-filter', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerPostHook({
 				id: 'test.word-filter',
 				beforeWrite: (event) => {
 					const text =
@@ -1126,15 +1125,10 @@ class WordFilterHookPlugin extends BasePlugin {
 	}
 }
 
-@Plugin()
-class DuplicateHookPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
+class DuplicateHookPlugin extends definePlugin({ id: 'test-duplicate-hook', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerPostHook({
 				id: 'test.word-filter',
 				afterWrite: () => {},
 			}),
@@ -1142,26 +1136,16 @@ class DuplicateHookPlugin extends BasePlugin {
 	}
 }
 
-@Plugin()
-class EmptyHookPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(this.core.registerPostHook({ id: 'test.empty-hook' }))
+class EmptyHookPlugin extends definePlugin({ id: 'test-empty-hook', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(this.forum.registerPostHook({ id: 'test.empty-hook' }))
 	}
 }
 
-@Plugin()
-class BrokenHookPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
+class BrokenHookPlugin extends definePlugin({ id: 'test-broken-hook', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerPostHook({
 				id: 'test.broken-hook',
 				beforeWrite: () => {
 					throw new Error('beforeWrite bug')
@@ -1174,12 +1158,13 @@ class BrokenHookPlugin extends BasePlugin {
 
 describe('post hooks registry', () => {
 	it('runs beforeWrite validation and emits afterWrite events while the contributor runs', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { harness, core } = env
 		const { alice, bob, category } = await seed(core)
 
 		afterWriteLog.length = 0
-		await host.start(WordFilterHookPlugin.nodeAddress())
+		harness.register(WordFilterHookPlugin)
+		await harness.runtime.start('test-word-filter')
 		expect(core.postHookIds()).toEqual(['test.word-filter'])
 
 		// Rejected writes abort the transaction and emit no afterWrite event.
@@ -1281,7 +1266,7 @@ describe('post hooks registry', () => {
 			authorId: alice.userId,
 		})
 
-		await host.stop(WordFilterHookPlugin.nodeAddress())
+		await harness.runtime.stop('test-word-filter')
 		expect(core.postHookIds()).toEqual([])
 		expect(
 			(
@@ -1296,14 +1281,8 @@ describe('post hooks registry', () => {
 	})
 
 	it('isolates broken hooks, rejects bad registrations and survives core restarts', async () => {
-		await using host = await createHost()
-		const before = (
-			await host.start([
-				ForumCorePlugin.nodeAddress(),
-				WordFilterHookPlugin.nodeAddress(),
-				BrokenHookPlugin.nodeAddress(),
-			])
-		)[0]
+		await using env = await startCore([WordFilterHookPlugin, BrokenHookPlugin])
+		const { harness, core: before } = env
 		const { alice, category } = await seed(before)
 
 		// BrokenHookPlugin throws in both beforeWrite and afterWrite, yet normal writes succeed.
@@ -1311,21 +1290,12 @@ describe('post hooks registry', () => {
 			(await before.createThread(alice, { categoryId: category.id, title: 'T', body: 'B' })).isOk(),
 		).toBe(true)
 
-		const core = await host.restart(ForumCorePlugin.nodeAddress())
+		const core = await restartCore(harness)
 		expect(core).not.toBe(before)
 		expect(core.postHookIds().toSorted()).toEqual(['test.broken-hook', 'test.word-filter'])
 
-		const duplicate = await host.commitExpectFail((change) =>
-			change.start(DuplicateHookPlugin.nodeAddress()),
-		)
-		const empty = await host.commitExpectFail((change) =>
-			change.start(EmptyHookPlugin.nodeAddress()),
-		)
-		for (const failure of [duplicate, empty]) {
-			expect(failure.lifecycleReport.issues).toContainEqual(
-				expect.objectContaining({ kind: 'start-failed' }),
-			)
-		}
+		await expectStartFail(harness, DuplicateHookPlugin)
+		await expectStartFail(harness, EmptyHookPlugin)
 		expect(core.postHookIds().toSorted()).toEqual(['test.broken-hook', 'test.word-filter'])
 	})
 })
@@ -1333,15 +1303,10 @@ describe('post hooks registry', () => {
 const inboxDeliveries: ForumNotification[] = []
 const mailDeliveries: ForumNotification[] = []
 
-@Plugin()
-class InboxChannelPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerNotificationChannel({
+class InboxChannelPlugin extends definePlugin({ id: 'test-inbox-channel', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerNotificationChannel({
 				id: 'test.inbox',
 				deliver: (notification) => {
 					inboxDeliveries.push(notification)
@@ -1351,21 +1316,19 @@ class InboxChannelPlugin extends BasePlugin {
 	}
 }
 
-@Plugin()
-class MailAndBrokenChannelPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerNotificationChannel({
+class MailAndBrokenChannelPlugin extends definePlugin({
+	id: 'test-mail-broken-channel',
+	inject: ['forum'],
+}) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerNotificationChannel({
 				id: 'test.broken-channel',
 				deliver: () => Promise.reject(new Error('smtp down')),
 			}),
 		)
-		this.ctx.effects.defer(
-			this.core.registerNotificationChannel({
+		this.ctx.onDispose(
+			this.forum.registerNotificationChannel({
 				id: 'test.mail',
 				deliver: async (notification) => {
 					await Promise.resolve()
@@ -1376,15 +1339,13 @@ class MailAndBrokenChannelPlugin extends BasePlugin {
 	}
 }
 
-@Plugin()
-class DuplicateChannelPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerNotificationChannel({
+class DuplicateChannelPlugin extends definePlugin({
+	id: 'test-duplicate-channel',
+	inject: ['forum'],
+}) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerNotificationChannel({
 				id: 'test.inbox',
 				deliver: () => {},
 			}),
@@ -1394,8 +1355,9 @@ class DuplicateChannelPlugin extends BasePlugin {
 
 describe('notification channels registry', () => {
 	it('delivers notifications across running channels and isolates channel failures', async () => {
-		await using host = await createHost()
-		let core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { harness, core: initialCore } = env
+		let core = initialCore
 		const sample: ForumNotification = {
 			id: '00000000-0000-4000-8000-000000000099',
 			recipientId: '00000000-0000-4000-8000-000000000001',
@@ -1409,7 +1371,10 @@ describe('notification channels registry', () => {
 		mailDeliveries.length = 0
 		expect(await core.deliverNotification(sample)).toEqual([])
 
-		await host.start([InboxChannelPlugin.nodeAddress(), MailAndBrokenChannelPlugin.nodeAddress()])
+		harness.register(InboxChannelPlugin)
+		harness.register(MailAndBrokenChannelPlugin)
+		await harness.runtime.start('test-inbox-channel')
+		await harness.runtime.start('test-mail-broken-channel')
 		expect(core.notificationChannelIds()).toEqual([
 			'test.inbox',
 			'test.broken-channel',
@@ -1419,43 +1384,33 @@ describe('notification channels registry', () => {
 		expect(inboxDeliveries).toEqual([sample])
 		expect(mailDeliveries).toEqual([sample])
 
-		core = await host.restart(ForumCorePlugin.nodeAddress())
+		core = await restartCore(harness)
 		expect(core.notificationChannelIds().toSorted()).toEqual([
 			'test.broken-channel',
 			'test.inbox',
 			'test.mail',
 		])
 
-		await host.stop(MailAndBrokenChannelPlugin.nodeAddress())
+		await harness.runtime.stop('test-mail-broken-channel')
 		expect(core.notificationChannelIds()).toEqual(['test.inbox'])
 		expect(await core.deliverNotification(sample)).toEqual(['test.inbox'])
 		expect(inboxDeliveries).toHaveLength(2)
 		expect(mailDeliveries).toHaveLength(1)
 
-		const failure = await host.commitExpectFail((change) =>
-			change.start(DuplicateChannelPlugin.nodeAddress()),
-		)
-		expect(failure.lifecycleReport.issues).toContainEqual(
-			expect.objectContaining({ kind: 'start-failed' }),
-		)
+		await expectStartFail(harness, DuplicateChannelPlugin)
 	})
 })
 
 const searchQueries: SearchProviderQuery[] = []
 
-@Plugin()
-class FakeSearchPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerSearchProvider({
+class FakeSearchPlugin extends definePlugin({ id: 'test-fake-search', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerSearchProvider({
 				id: 'test.search',
 				search: async (query) => {
 					searchQueries.push(query)
-					const posts = await this.core.listIndexablePosts()
+					const posts = await this.forum.listIndexablePosts()
 					const matched = posts.filter(
 						(post) =>
 							query.categoryIds.includes(post.categoryId) &&
@@ -1482,15 +1437,10 @@ class FakeSearchPlugin extends BasePlugin {
 	}
 }
 
-@Plugin()
-class SecondSearchPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerSearchProvider({
+class SecondSearchPlugin extends definePlugin({ id: 'test-second-search', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerSearchProvider({
 				id: 'test.second-search',
 				search: () => Promise.resolve({ items: [], total: 0 }),
 			}),
@@ -1498,15 +1448,10 @@ class SecondSearchPlugin extends BasePlugin {
 	}
 }
 
-@Plugin()
-class BrokenSearchPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerSearchProvider({
+class BrokenSearchPlugin extends definePlugin({ id: 'test-broken-search', inject: ['forum'] }) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerSearchProvider({
 				id: 'test.broken-search',
 				search: () => Promise.reject(new Error('index corrupt')),
 			}),
@@ -1516,8 +1461,9 @@ class BrokenSearchPlugin extends BasePlugin {
 
 describe('search providers registry and indexable post scan', () => {
 	it('scans visible posts in batches and serves search only while a provider runs', async () => {
-		await using host = await createHost()
-		let core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { harness, core: initialCore } = env
+		let core = initialCore
 		const { alice, bob, category } = await seed(core)
 
 		const thread = (
@@ -1553,7 +1499,8 @@ describe('search providers registry and indexable post scan', () => {
 		expect(await codeOf(core.search(GUEST, { query: '乒乓' }))).toBe('unavailable')
 
 		searchQueries.length = 0
-		await host.start(FakeSearchPlugin.nodeAddress())
+		harness.register(FakeSearchPlugin)
+		await harness.runtime.start('test-fake-search')
 		expect(core.searchAvailable()).toBe(true)
 		expect(core.searchProviderId()).toBe('test.search')
 
@@ -1590,34 +1537,32 @@ describe('search providers registry and indexable post scan', () => {
 			author: { id: alice.userId, displayName: 'Alice' },
 		})
 
-		core = await host.restart(ForumCorePlugin.nodeAddress())
+		core = await restartCore(harness)
 		expect(core.searchProviderId()).toBe('test.search')
 
 		// Refuses a second search provider while the first is installed, then accepts it once free.
-		const duplicate = await host.commitExpectFail((change) =>
-			change.start(SecondSearchPlugin.nodeAddress()),
-		)
-		expect(duplicate.lifecycleReport.issues).toContainEqual(
-			expect.objectContaining({ kind: 'start-failed' }),
-		)
+		await expectStartFail(harness, SecondSearchPlugin)
 		expect(core.searchProviderId()).toBe('test.search')
 
-		await host.stop(FakeSearchPlugin.nodeAddress())
-		await host.start(SecondSearchPlugin.nodeAddress())
+		await harness.runtime.stop('test-fake-search')
+		await harness.runtime.start('test-second-search')
 		expect(core.searchProviderId()).toBe('test.second-search')
 
-		await host.stop(SecondSearchPlugin.nodeAddress())
+		await harness.runtime.stop('test-second-search')
 		expect(core.searchAvailable()).toBe(false)
-		await host.start(BrokenSearchPlugin.nodeAddress())
+		harness.register(BrokenSearchPlugin)
+		await harness.runtime.start('test-broken-search')
 		expect(await codeOf(core.search(GUEST, { query: '乒乓' }))).toBe('unavailable')
 	})
 })
 
 describe('category access', () => {
 	it('lets a category say who sees it, starts threads and replies in it', async () => {
-		await using host = await createHost()
-		let core = await host.start(ForumCorePlugin.nodeAddress())
-		await host.start(InboxChannelPlugin.nodeAddress())
+		await using env = await startCore()
+		const { harness, core: initialCore } = env
+		let core = initialCore
+		harness.register(InboxChannelPlugin)
+		await harness.runtime.start('test-inbox-channel')
 		const { admin, alice, bob, category } = await seed(core)
 
 		// Posting never asks for less than seeing: hidden means closed.
@@ -1681,7 +1626,7 @@ describe('category access', () => {
 		])
 
 		// The grants are read again on a cold start.
-		core = await host.restart(ForumCorePlugin.nodeAddress())
+		core = await restartCore(harness)
 		expect(await codeOf(core.getThread(alice, notice.id))).toBe('not_found')
 		expect((await core.getThread(admin, notice.id)).unwrap().thread.title).toBe('Notice')
 	})

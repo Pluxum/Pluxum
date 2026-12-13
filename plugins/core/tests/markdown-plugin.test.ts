@@ -1,11 +1,6 @@
-import { ForumCorePlugin } from '@pluxum/core'
-import { ForumMarkdownPlugin } from '@pluxum/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { createTestHost } from '@pluxel/test'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin, ForumMarkdownPlugin } from '@pluxum/core'
+import { createTestRuntime } from '@pluxum/runtime/testing'
 import { describe, expect, it } from 'vitest'
-
-const createHost = () => createTestHost({ services: [postgres(pglite({ dataDir: 'memory://' }))] })
 
 /** A thread whose opening post has the given source; returns a reader of that post. */
 async function openingPost(core: ForumCorePlugin, body: string) {
@@ -22,10 +17,13 @@ async function openingPost(core: ForumCorePlugin, body: string) {
 
 describe('ForumMarkdownPlugin', () => {
 	it('has its links filtered by the core', async () => {
-		await using host = await createHost()
-		const core = (
-			await host.start([ForumCorePlugin.nodeAddress(), ForumMarkdownPlugin.nodeAddress()])
-		)[0]
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(ForumMarkdownPlugin)
+		await harness.runtime.startAll()
+		const core = harness.runtime.getService('forum')
+		if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+
 		const read = await openingPost(
 			core,
 			'[坏](javascript:alert(1)) [外](https://example.com/?a=1&b=2) [内](/c/general)',

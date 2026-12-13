@@ -2,6 +2,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { serve } from '@hono/node-server'
 import { sValidator } from '@hono/standard-validator'
+import { definePlugin, type HttpIngress, type PluxumPluginClass } from '@pluxum/sdk'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import { Hono, type Context } from 'hono'
 import { createRequestHandler, RouterContextProvider, type ServerBuild } from 'react-router'
@@ -9,6 +10,23 @@ import type { PluxumRuntime, PluginStatus } from '../lifecycle/container.ts'
 import { PLUGIN_EPOCH_HEADER } from './constants.ts'
 
 export { PLUGIN_EPOCH_HEADER }
+
+declare module '@pluxum/sdk' {
+	interface Services {
+		ingress: HttpIngress
+	}
+}
+
+export function createIngressPlugin(ingress: HttpIngress): PluxumPluginClass {
+	return class HostIngressPlugin extends definePlugin({
+		id: 'host-ingress',
+		provides: 'ingress',
+	}) {
+		setup(): HttpIngress {
+			return ingress
+		}
+	}
+}
 
 export type RawHandlerScope = 'well-known' | 'nodeinfo' | 'ap' | 'mcp'
 export type ActionMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -289,16 +307,48 @@ async function runActionWithValidation<TInput extends StandardSchemaV1 | undefin
 export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 	readonly app: Hono
 	readonly registry: PluginHttpRegistry
+	readonly ingress: HttpIngress
 } {
 	const app = new Hono()
 	const apiPrefix = (options.apiPrefix ?? '/api/forum').replace(/\/+$/, '')
 	const actions = new Map<string, StoredActionEntry>()
 	const rawHandlers = new Map<string, (c: Context) => Response | Promise<Response>>()
+	interface MountedIngress {
+		readonly prefix: string
+		readonly handler: { fetch(request: Request): Response | Promise<Response> }
+	}
+	const mounts: MountedIngress[] = []
 
 	app.use('*', async (c, next) => {
 		await next()
-		c.header(PLUGIN_EPOCH_HEADER, String(options.runtime.getEpoch()))
+		const epochValue = String(options.runtime.getEpoch())
+		if (c.res.headers.has(PLUGIN_EPOCH_HEADER)) return
+		try {
+			c.res.headers.set(PLUGIN_EPOCH_HEADER, epochValue)
+		} catch (error) {
+			if (!(error instanceof TypeError)) throw error
+			const headers = new Headers(c.res.headers)
+			headers.set(PLUGIN_EPOCH_HEADER, epochValue)
+			c.res = new Response(c.res.body, {
+				status: c.res.status,
+				statusText: c.res.statusText,
+				headers,
+			})
+		}
 	})
+
+	const ingress: HttpIngress = {
+		mount(prefix, handler) {
+			const normalized = prefix === '/' ? '/' : prefix.replace(/\/+$/, '')
+			const entry: MountedIngress = { prefix: normalized, handler }
+			mounts.push(entry)
+			mounts.sort((a, b) => b.prefix.length - a.prefix.length)
+			return () => {
+				const idx = mounts.indexOf(entry)
+				if (idx !== -1) mounts.splice(idx, 1)
+			}
+		},
+	}
 
 	const registry: PluginHttpRegistry = {
 		registerAction(pluginId, action, spec, handler) {
@@ -325,17 +375,6 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		},
 	}
 
-	app.all(`${apiPrefix}/ext/:pluginId/:action`, async (c) => {
-		const pluginId = c.req.param('pluginId')
-		const action = c.req.param('action')
-		const method = c.req.method.toUpperCase()
-		const entry = actions.get(`${method}:${pluginId}/${action}`)
-		if (!entry) {
-			return c.json({ error: { code: 'not_found', message: 'Plugin action not found' } }, 404)
-		}
-		return entry.execute(c)
-	})
-
 	app.get(`${apiPrefix}/admin/plugins`, (c) => {
 		const plugins: SerializedPluginSummary[] = options.runtime.list().map((record) => ({
 			id: record.id,
@@ -349,21 +388,6 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 			plugins,
 		})
 	})
-
-	const mountRawScope = (scope: RawHandlerScope, mountPrefix: string) => {
-		app.all(`${mountPrefix}/*`, async (c) => {
-			const subPath = c.req.path.slice(mountPrefix.length).replace(/^\/+/, '')
-			const handler = rawHandlers.get(rawRouteKey(scope, subPath))
-			if (!handler) {
-				return c.notFound()
-			}
-			return handler(c)
-		})
-	}
-	mountRawScope('well-known', '/.well-known')
-	mountRawScope('nodeinfo', '/nodeinfo')
-	mountRawScope('ap', '/ap')
-	mountRawScope('mcp', '/mcp')
 
 	app.get('/plugin-assets/:mountId/*', async (c) => {
 		const mountId = c.req.param('mountId')
@@ -400,8 +424,55 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		return fileResponse
 	})
 
+	app.use('*', async (c, next) => {
+		const reqPath = c.req.path
+		if (
+			reqPath === `${apiPrefix}/admin` ||
+			reqPath.startsWith(`${apiPrefix}/admin/`) ||
+			reqPath.startsWith('/plugin-assets/')
+		) {
+			await next()
+			return
+		}
+		const match = mounts.find(
+			(entry) =>
+				entry.prefix === '/' || reqPath === entry.prefix || reqPath.startsWith(`${entry.prefix}/`),
+		)
+		if (match) {
+			c.res = await match.handler.fetch(c.req.raw)
+			return
+		}
+		await next()
+	})
+
+	app.all(`${apiPrefix}/ext/:pluginId/:action`, async (c) => {
+		const pluginId = c.req.param('pluginId')
+		const action = c.req.param('action')
+		const method = c.req.method.toUpperCase()
+		const entry = actions.get(`${method}:${pluginId}/${action}`)
+		if (!entry) {
+			return c.json({ error: { code: 'not_found', message: 'Plugin action not found' } }, 404)
+		}
+		return entry.execute(c)
+	})
+
+	const mountRawScope = (scope: RawHandlerScope, mountPrefix: string) => {
+		app.all(`${mountPrefix}/*`, async (c) => {
+			const subPath = c.req.path.slice(mountPrefix.length).replace(/^\/+/, '')
+			const handler = rawHandlers.get(rawRouteKey(scope, subPath))
+			if (!handler) {
+				return c.notFound()
+			}
+			return handler(c)
+		})
+	}
+	mountRawScope('well-known', '/.well-known')
+	mountRawScope('nodeinfo', '/nodeinfo')
+	mountRawScope('ap', '/ap')
+	mountRawScope('mcp', '/mcp')
+
 	options.configureRoutes?.(app, registry)
-	return { app, registry }
+	return { app, registry, ingress }
 }
 
 export interface CreatePluxumSingleProcessServerOptions {

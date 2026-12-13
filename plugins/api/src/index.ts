@@ -1,3 +1,6 @@
+import { sValidator } from '@hono/standard-validator'
+import { type AuthFailure, type Logout } from '@pluxum/auth'
+import { ACTIVITY_WAIT_MAX_MS, type ActivityWait, type ForumResult } from '@pluxum/core'
 import {
 	failure as keyed,
 	GUEST,
@@ -10,18 +13,10 @@ import {
 	type PageRequest,
 	type Principal,
 } from '@pluxum/domain'
-import { ForumAuth, type AuthFailure, type Logout } from '@pluxum/auth'
-import {
-	ACTIVITY_WAIT_MAX_MS,
-	ForumCorePlugin,
-	type ActivityWait,
-	type ForumResult,
-} from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
-import { ElysiaApp } from '@pluxel/services/elysia'
-import type { Elysia } from 'elysia'
-import type { TSchema } from 'typebox'
-import { Value } from 'typebox/value'
+import { definePlugin, type HttpIngress } from '@pluxum/sdk'
+import type { StandardSchemaV1 } from '@standard-schema/spec'
+import { Hono } from 'hono'
+import { HTTPException } from 'hono/http-exception'
 import {
 	ExtActionRegistry,
 	ExtFileRegistry,
@@ -30,7 +25,8 @@ import {
 	type ExtFileContribution,
 } from './ext'
 import * as schema from './schemas'
-export { fetchPublicHttp, publicHttpUrl } from './public-http'
+
+export { fetchPublicHttp, publicHttpUrl } from '@pluxum/runtime'
 
 export type {
 	ExtActionContribution,
@@ -38,6 +34,13 @@ export type {
 	ExtFileContribution,
 	ExtFileObject,
 } from './ext'
+
+declare module '@pluxum/sdk' {
+	interface Services {
+		api: ForumApiPlugin
+		ingress: HttpIngress
+	}
+}
 
 /** Protocol-level raw HTTP handlers mounted on fixed scopes (ActivityPub, WebFinger, MCP). */
 export type RawEndpointScope = 'well-known' | 'ap' | 'mcp'
@@ -47,7 +50,7 @@ export type RawHandlerContribution = Readonly<{
 	handle: (request: Request) => Promise<Response | null>
 }>
 
-/** Public prefix for every forum HTTP route; the frontend proxies this path on its own origin. */
+/** Public prefix for every forum HTTP route. */
 export const FORUM_API_PREFIX = '/api/forum'
 
 const STATUS: Readonly<Record<ForumErrorCode, number>> = {
@@ -58,6 +61,18 @@ const STATUS: Readonly<Record<ForumErrorCode, number>> = {
 	conflict: 409,
 	unavailable: 503,
 	rate_limited: 429,
+}
+
+async function runRawCandidates(
+	candidates: readonly RawHandlerContribution[],
+	request: Request,
+	index = 0,
+): Promise<Response | null> {
+	const candidate = candidates[index]
+	if (!candidate) return null
+	const response = await candidate.handle(request)
+	if (response !== null) return response
+	return runRawCandidates(candidates, request, index + 1)
 }
 
 function errorResponse(status: number, error: ApiError): Response {
@@ -123,18 +138,6 @@ function noContent(result: ForumResult<void>): Response {
 	return new Response(null, { status: 204 })
 }
 
-/**
- * Elysia tags its own errors with a stable `code` and HTTP `status`. Reading those fields, rather
- * than testing `instanceof`, keeps working when a source-linked host loads a second Elysia copy.
- */
-function elysiaErrorFacts(error: unknown): { code?: unknown; status?: unknown } {
-	if (typeof error !== 'object' || error === null) return {}
-	return {
-		code: 'code' in error ? error.code : undefined,
-		status: 'status' in error ? error.status : undefined,
-	}
-}
-
 /** A non-negative integer from a query string, or undefined for anything else. */
 function queryInt(value: string | undefined): number | undefined {
 	return value !== undefined && /^\d+$/.test(value) ? Number(value) : undefined
@@ -160,11 +163,6 @@ function longPollOf(
 	}
 }
 
-/**
- * Fixed HTTP ingress for the forum. The core owns the domain and its rules; this plugin owns the
- * URLs, resolves who is calling and projects results onto the wire contract. Dynamic extensions
- * never mount routes: they contribute handlers to `registerExtAction`, served under `/ext`.
- */
 const SAFE_INLINE_IMAGES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 
 function contentDisposition(inline: boolean, filename?: string): string {
@@ -175,27 +173,48 @@ function contentDisposition(inline: boolean, filename?: string): string {
 	return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`
 }
 
-@Plugin({ displayName: 'Pluxum API' })
-export class ForumApiPlugin extends BasePlugin {
+const validateJson = <S extends StandardSchemaV1>(targetSchema: S) =>
+	sValidator('json', targetSchema, (result) => {
+		if (!result.success) return errorResponse(422, keyed('invalid', 'request.invalid'))
+		return undefined
+	})
+
+const validateQuery = <S extends StandardSchemaV1>(targetSchema: S) =>
+	sValidator('query', targetSchema, (result) => {
+		if (!result.success) return errorResponse(422, keyed('invalid', 'request.invalid'))
+		return undefined
+	})
+
+async function readJsonPayload(request: Request, fallbackEmpty: unknown): Promise<unknown> {
+	const text = await request.text()
+	if (text.trim() === '') return fallbackEmpty
+	try {
+		return JSON.parse(text)
+	} catch {
+		throw new ApiFailure(400, keyed('invalid', 'request.unparsable'))
+	}
+}
+
+/**
+ * Fixed HTTP ingress for the forum. The core owns the domain and its rules; this plugin owns the
+ * URLs, resolves who is calling and projects results onto the wire contract. Dynamic extensions
+ * never mount routes: they contribute handlers to `registerExtAction`, served under `/ext`.
+ */
+export class ForumApiPlugin extends definePlugin({
+	id: 'api',
+	inject: ['forum', 'auth', 'ingress'],
+	provides: 'api',
+}) {
 	private readonly extActions = new ExtActionRegistry()
 	private readonly extFiles = new ExtFileRegistry()
 	private readonly rawHandlers = new Map<string, RawHandlerContribution>()
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly auth: ForumAuth,
-	) {
-		super()
-	}
-
 	/**
 	 * Serves an extension's action at `GET|POST /api/forum/ext/:extId/:action`. The ingress resolves
 	 * the caller, refuses cross-site writes and guests where login is required, and checks input
-	 * and output against the contributed schemas. The returned disposer must be handed to the
-	 * contributor's `ctx.effects`; once it ran, the path answers 404. Throws on an invalid name or
-	 * when the path is already taken.
+	 * and output against the contributed schemas.
 	 */
-	registerExtAction<Input extends TSchema, Output extends TSchema>(
+	registerExtAction<Input extends StandardSchemaV1, Output extends StandardSchemaV1>(
 		contribution: ExtActionContribution<Input, Output>,
 	): () => void {
 		return this.extActions.register(contribution)
@@ -208,8 +227,7 @@ export class ForumApiPlugin extends BasePlugin {
 
 	/**
 	 * Serves an extension's binary files at `GET /api/forum/ext/:extId/files/:fileId` with strict
-	 * `nosniff`, CSP and `Content-Disposition` headers. The returned disposer must be handed to the
-	 * contributor's `ctx.effects`.
+	 * `nosniff`, CSP and `Content-Disposition` headers.
 	 */
 	registerExtFile(contribution: ExtFileContribution): () => void {
 		return this.extFiles.register(contribution)
@@ -222,7 +240,6 @@ export class ForumApiPlugin extends BasePlugin {
 
 	/**
 	 * Registers a raw HTTP handler for a fixed protocol scope (`well-known`, `ap`, or `mcp`).
-	 * Returns a disposer for `ctx.effects`.
 	 */
 	registerRawHandler(contribution: RawHandlerContribution): () => void {
 		if (this.rawHandlers.has(contribution.id)) {
@@ -250,117 +267,378 @@ export class ForumApiPlugin extends BasePlugin {
 				!requiredScopes.every((scope) => auth.scopes?.includes(scope)))
 		)
 			throw new ApiFailure(403, keyed('forbidden', 'permission.denied'))
-		return auth.status === 'authenticated' ? this.core.principalOf(auth.userId) : GUEST
+		return auth.status === 'authenticated' ? this.forum.principalOf(auth.userId) : GUEST
 	}
 
 	private async runRaw(scope: RawEndpointScope, request: Request): Promise<Response> {
 		const candidates = [...this.rawHandlers.values()].filter((entry) => entry.scope === scope)
-		return candidates
-			.reduce<Promise<Response | null>>(
-				(chain, entry) => chain.then((found) => (found !== null ? found : entry.handle(request))),
-				Promise.resolve(null),
-			)
-			.then((res) => res ?? errorResponse(404, keyed('not_found', 'route.not_found')))
+		const response = await runRawCandidates(candidates, request)
+		return response ?? errorResponse(404, keyed('not_found', 'route.not_found'))
 	}
 
-	protected override init(): void {
-		this.ctx
-			.service(ElysiaApp)
-			.onError(({ error }) => {
-				if (error instanceof ApiFailure) return errorResponse(error.status, error.failure)
-				const { code, status } = elysiaErrorFacts(error)
-				// A response that fails its own schema is a server fault (500), not bad input.
-				if (code === 'validation' && status === 422) {
-					return errorResponse(422, keyed('invalid', 'request.invalid'))
-				}
-				if (code === 'parse') {
-					return errorResponse(400, keyed('invalid', 'request.unparsable'))
-				}
-				if (code === 'not-found') {
-					return errorResponse(404, keyed('not_found', 'route.not_found'))
-				}
-				this.ctx.logger.error('forum api request failed', { error })
-				return errorResponse(500, keyed('internal', 'server.internal'))
-			})
-			.group(FORUM_API_PREFIX, (app) =>
-				app
-					.get('/ping', { response: schema.ping }, () => ({
-						status: 'ok' as const,
-						service: 'forum-api' as const,
-						time: new Date().toISOString(),
-					}))
-					.get('/meta', { response: schema.meta }, ({ request }) => this.meta(request))
-					.get('/brand/:kind', ({ request, params }) => this.serveBrandAsset(request, params.kind))
-					.get('/palette', { response: schema.paletteCommands }, async ({ request }) =>
-						this.core.paletteCommandsFor(await this.viewer(request)),
-					)
-					.get(
-						'/community',
-						{ response: schema.community },
-						async ({ request }) => await this.core.communityPulse(await this.viewer(request)),
-					)
-					// Long-polled (`wait`) by open pages for their 「N 条新内容」 prompt: per viewer and instant, so
-					// neither the CDN nor the browser may keep it.
-					.get(
-						'/activity',
-						{ query: schema.activityQuery, response: schema.activity },
-						async ({ request, query, set }) => {
-							set.headers['cache-control'] = 'private, no-store'
-							const viewer = await this.viewer(request)
-							const list = {
-								since: query.since,
-								categorySlug: query.category,
-								sort: query.sort,
-								scope: query.scope,
-							}
-							const wait = longPollOf(query, request.signal)
-							return valueOf(
-								wait === null
-									? await this.core.activitySince(viewer, list)
-									: await this.core.awaitActivity(viewer, list, wait),
-							)
-						},
-					)
-					.get(
-						'/search',
-						{ query: schema.searchQuery, response: schema.searchPage },
-						async ({ request, query }) =>
-							valueOf(
-								await this.core.search(await this.viewer(request), {
-									query: query.q ?? '',
-									categoryId: query.categoryId,
-									authorId: query.authorId,
-									threadsOnly: query.threadsOnly === 'true' || query.threadsOnly === '1',
-									...pageOf(query),
-								}),
-							),
-					)
-					.use(this.authRoutes())
-					.use(this.userRoutes())
-					.use(this.categoryRoutes())
-					.use(this.threadRoutes())
-					.use(this.postRoutes())
-					.use(this.extRoutes())
-					.all('/mcp', ({ request }) => this.runRaw('mcp', request)),
-			)
-			.all('/.well-known/*', ({ request }) => this.runRaw('well-known', request))
-			.get('/nodeinfo/*', ({ request }) => this.runRaw('well-known', request))
-			.all('/ap/*', ({ request }) => this.runRaw('ap', request))
-	}
+	override setup(): ForumApiPlugin {
+		const core = this.forum
+		const auth = this.auth
 
-	// The fixed routes behind which every extension action and file lives.
-	private extRoutes() {
-		return (app: Elysia) =>
-			app
-				.get('/ext/:extId/files/:fileId', ({ request, params }) =>
-					this.serveExtFile(request, params),
-				)
-				.get('/ext/:extId/:action', ({ request, params, query }) =>
-					this.runExtAction('GET', request, params, query),
-				)
-				.post('/ext/:extId/:action', ({ request, params, body }) =>
-					this.runExtAction('POST', request, params, body),
-				)
+		const app = new Hono({ strict: false }).basePath(FORUM_API_PREFIX)
+
+		app.onError((error) => {
+			if (error instanceof ApiFailure) return errorResponse(error.status, error.failure)
+			if (error instanceof HTTPException && error.status === 400) {
+				return errorResponse(400, keyed('invalid', 'request.unparsable'))
+			}
+			this.ctx.log.error('forum api request failed', { error })
+			return errorResponse(500, keyed('internal', 'server.internal'))
+		})
+
+		app.notFound(() => errorResponse(404, keyed('not_found', 'route.not_found')))
+
+		app.get('/ping', (c) =>
+			c.json({
+				status: 'ok' as const,
+				service: 'forum-api' as const,
+				time: new Date().toISOString(),
+			}),
+		)
+		app.get('/meta', async (c) => c.json(await this.meta(c.req.raw)))
+		app.get('/brand/:kind', (c) => this.serveBrandAsset(c.req.raw, c.req.param('kind')))
+		app.get('/palette', async (c) => c.json(core.paletteCommandsFor(await this.viewer(c.req.raw))))
+		app.get('/community', async (c) =>
+			c.json(await core.communityPulse(await this.viewer(c.req.raw))),
+		)
+		app.get('/activity', validateQuery(schema.activityQuery), async (c) => {
+			c.header('cache-control', 'private, no-store')
+			const query = c.req.valid('query')
+			const viewer = await this.viewer(c.req.raw)
+			const list = {
+				since: query.since,
+				categorySlug: query.category,
+				sort: query.sort,
+				scope: query.scope,
+			}
+			const wait = longPollOf(query, c.req.raw.signal)
+			return c.json(
+				valueOf(
+					wait === null
+						? await core.activitySince(viewer, list)
+						: await core.awaitActivity(viewer, list, wait),
+				),
+			)
+		})
+		app.get('/search', validateQuery(schema.searchQuery), async (c) => {
+			const query = c.req.valid('query')
+			return c.json(
+				valueOf(
+					await core.search(await this.viewer(c.req.raw), {
+						query: query.q ?? '',
+						categoryId: query.categoryId,
+						authorId: query.authorId,
+						threadsOnly: query.threadsOnly === 'true' || query.threadsOnly === '1',
+						...pageOf(query),
+					}),
+				),
+			)
+		})
+
+		// Auth routes
+		app.get('/auth/login', async (c) => {
+			const returnTo = new URL(c.req.raw.url).searchParams.get('returnTo')
+			const started = await auth.beginLogin(returnTo)
+			if (started.isErr()) throw authFailure(started.error)
+			return redirect(started.value)
+		})
+		app.get('/auth/callback', async (c) => {
+			const login = await auth.completeLogin(c.req.raw)
+			if (login.isErr()) return redirect(`/?login=${login.error.code}`)
+			return redirect(login.value.returnTo, login.value.setCookie)
+		})
+		app.post('/auth/logout', async (c) => {
+			this.requireSameOrigin(c.req.raw)
+			return loggedOut(await auth.logout(c.req.raw))
+		})
+		app.post('/auth/logout-all', async (c) => {
+			this.requireSameOrigin(c.req.raw)
+			const logout = await auth.logoutEverywhere(c.req.raw)
+			if (logout.isErr()) throw authFailure(logout.error)
+			return loggedOut(logout.value)
+		})
+		app.post('/auth/test-login', async (c) => {
+			if (!auth.testLoginAvailable()) {
+				throw new ApiFailure(404, keyed('not_found', 'route.not_found'))
+			}
+			const body = await readJsonPayload(c.req.raw, undefined)
+			const input = testLoginInputOf(body)
+			if (input === null) {
+				throw new ApiFailure(400, { code: 'invalid', message: 'name is required' })
+			}
+			const login = await auth.testLogin(
+				c.req.raw.headers.get('x-test-login-token'),
+				input,
+				c.req.raw.headers.get('user-agent'),
+			)
+			if (login.isErr()) throw authFailure(login.error)
+			return Response.json(
+				{ userId: login.value.userId },
+				{ headers: { 'cache-control': 'no-store', 'set-cookie': login.value.setCookie } },
+			)
+		})
+		app.post('/auth/backchannel-logout', async (c) => {
+			const body = await c.req.parseBody()
+			const token = logoutTokenOf(body)
+			if (token === null) {
+				throw new ApiFailure(400, { code: 'invalid', message: 'logout_token is required' })
+			}
+			const result = await auth.backchannelLogout(token)
+			if (result.isErr()) throw authFailure(result.error)
+			return new Response(null, { status: 200, headers: { 'cache-control': 'no-store' } })
+		})
+
+		// User routes
+		app.get('/users/:id', validateQuery(schema.profileQuery), async (c) => {
+			const query = c.req.valid('query')
+			return c.json(
+				valueOf(
+					await core.getUserProfile(await this.viewer(c.req.raw), c.req.param('id'), {
+						...pageOf(query),
+						kind: query.kind,
+					}),
+				),
+			)
+		})
+		app.patch('/users/:id', validateJson(schema.updateUserBody), async (c) =>
+			c.json(
+				valueOf(
+					await core.updateProfile(
+						await this.actor(c.req.raw),
+						c.req.param('id'),
+						c.req.valid('json'),
+					),
+				),
+			),
+		)
+		app.get('/users/:id/roles', async (c) =>
+			c.json(valueOf(await core.userRoles(await this.viewer(c.req.raw), c.req.param('id')))),
+		)
+		app.put('/users/:id/roles/:role', validateJson(schema.assignRoleBody), async (c) => {
+			const body = c.req.valid('json')
+			return noContent(
+				await core.assignRole(
+					await this.actor(c.req.raw),
+					c.req.param('id'),
+					c.req.param('role'),
+					body.expiresAt ?? null,
+					body.categoryId ?? null,
+				),
+			)
+		})
+		app.delete('/users/:id/roles/:role', validateQuery(schema.unassignRoleQuery), async (c) => {
+			const query = c.req.valid('query')
+			return noContent(
+				await core.unassignRole(
+					await this.actor(c.req.raw),
+					c.req.param('id'),
+					c.req.param('role'),
+					query.categoryId ?? null,
+				),
+			)
+		})
+
+		// Category routes
+		app.get('/categories', async (c) =>
+			c.json({ items: await core.listCategories(await this.viewer(c.req.raw)) }),
+		)
+		app.post('/categories', validateJson(schema.createCategoryBody), async (c) =>
+			c.json(
+				valueOf(await core.createCategory(await this.actor(c.req.raw), c.req.valid('json'))),
+				201,
+			),
+		)
+		app.get('/categories/:category/threads', validateQuery(schema.paging), async (c) =>
+			c.json(
+				valueOf(
+					await core.listThreads(
+						await this.viewer(c.req.raw),
+						c.req.param('category'),
+						pageOf(c.req.valid('query')),
+					),
+				),
+			),
+		)
+		app.patch('/categories/:category', validateJson(schema.updateCategoryBody), async (c) =>
+			c.json(
+				valueOf(
+					await core.updateCategory(
+						await this.actor(c.req.raw),
+						c.req.param('category'),
+						c.req.valid('json'),
+					),
+				),
+			),
+		)
+		app.delete('/categories/:category', async (c) =>
+			noContent(await core.deleteCategory(await this.actor(c.req.raw), c.req.param('category'))),
+		)
+
+		// Thread routes
+		app.get('/threads', validateQuery(schema.recentThreadsQuery), async (c) => {
+			const query = c.req.valid('query')
+			return c.json(
+				await core.listRecentThreads(await this.viewer(c.req.raw), pageOf(query), {
+					sort: query.sort,
+					scope: query.scope,
+				}),
+			)
+		})
+		app.post('/threads', validateJson(schema.createThreadBody), async (c) =>
+			c.json(
+				valueOf(await core.createThread(await this.actor(c.req.raw), c.req.valid('json'))),
+				201,
+			),
+		)
+		app.get('/threads/:id', validateQuery(schema.threadQuery), async (c) => {
+			const query = c.req.valid('query')
+			return c.json(
+				valueOf(
+					await core.getThread(await this.viewer(c.req.raw), c.req.param('id'), {
+						...pageOf(query),
+						expandFloor: queryInt(query.expand),
+					}),
+				),
+			)
+		})
+		app.get('/threads/:id/activity', validateQuery(schema.threadActivityQuery), async (c) => {
+			c.header('cache-control', 'private, no-store')
+			const query = c.req.valid('query')
+			const viewer = await this.viewer(c.req.raw)
+			const wait = longPollOf(query, c.req.raw.signal)
+			return c.json(
+				valueOf(
+					wait === null
+						? await core.threadActivitySince(viewer, c.req.param('id'), query.since)
+						: await core.awaitThreadActivity(viewer, c.req.param('id'), query.since, wait),
+				),
+			)
+		})
+		app.get('/threads/:id/floors/:floor', validateQuery(schema.paging), async (c) =>
+			c.json(
+				valueOf(
+					await core.locateFloor(
+						await this.viewer(c.req.raw),
+						c.req.param('id'),
+						queryInt(c.req.param('floor')) ?? 0,
+						pageOf(c.req.valid('query')),
+					),
+				),
+			),
+		)
+		app.patch('/threads/:id', validateJson(schema.updateThreadBody), async (c) =>
+			c.json(
+				valueOf(
+					await core.updateThread(
+						await this.actor(c.req.raw),
+						c.req.param('id'),
+						c.req.valid('json'),
+					),
+				),
+			),
+		)
+		app.delete('/threads/:id', async (c) =>
+			noContent(await core.deleteThread(await this.actor(c.req.raw), c.req.param('id'))),
+		)
+		app.post('/threads/:id/posts', validateJson(schema.createPostBody), async (c) => {
+			const body = c.req.valid('json')
+			return c.json(
+				valueOf(
+					await core.createPost(await this.actor(c.req.raw), {
+						threadId: c.req.param('id'),
+						body: body.body,
+						parentId: body.parentId,
+					}),
+				),
+				201,
+			)
+		})
+
+		// Post routes
+		app.get('/posts/:id/location', async (c) => {
+			const located = valueOf(
+				await core.locatePost(await this.viewer(c.req.raw), c.req.param('id')),
+			)
+			return c.json({ threadRef: located.threadRef, postNumber: located.postNumber })
+		})
+		app.get('/posts/:id/replies', validateQuery(schema.paging), async (c) =>
+			c.json(
+				valueOf(
+					await core.listReplies(
+						await this.viewer(c.req.raw),
+						c.req.param('id'),
+						pageOf(c.req.valid('query')),
+					),
+				),
+			),
+		)
+		app.get('/posts/:id/history', async (c) =>
+			c.json(valueOf(await core.getPostHistory(await this.viewer(c.req.raw), c.req.param('id')))),
+		)
+		app.patch('/posts/:id', validateJson(schema.postBody), async (c) =>
+			c.json(
+				valueOf(
+					await core.updatePost(
+						await this.actor(c.req.raw),
+						c.req.param('id'),
+						c.req.valid('json'),
+					),
+				),
+			),
+		)
+		app.delete('/posts/:id', async (c) =>
+			noContent(await core.deletePost(await this.actor(c.req.raw), c.req.param('id'))),
+		)
+		app.post('/preview', validateJson(schema.postBody), async (c) => {
+			const principal = await this.actor(c.req.raw)
+			if (principal.userId === null) {
+				throw new ApiFailure(401, keyed('unauthenticated', 'auth.required'))
+			}
+			return c.json(valueOf(core.previewBody(c.req.valid('json').body)))
+		})
+
+		// Ext routes
+		app.get('/ext/:extId/files/:fileId', (c) =>
+			this.serveExtFile(c.req.raw, {
+				extId: c.req.param('extId'),
+				fileId: c.req.param('fileId'),
+			}),
+		)
+		app.get('/ext/:extId/:action', (c) =>
+			this.runExtAction(
+				'GET',
+				c.req.raw,
+				{ extId: c.req.param('extId'), action: c.req.param('action') },
+				c.req.query(),
+			),
+		)
+		app.post('/ext/:extId/:action', async (c) =>
+			this.runExtAction(
+				'POST',
+				c.req.raw,
+				{ extId: c.req.param('extId'), action: c.req.param('action') },
+				await readJsonPayload(c.req.raw, {}),
+			),
+		)
+
+		// MCP raw protocol endpoint
+		app.all('/mcp', (c) => this.runRaw('mcp', c.req.raw))
+
+		this.ctx.onDispose(this.ingress.mount(FORUM_API_PREFIX, app))
+		this.ctx.onDispose(
+			this.ingress.mount('/.well-known', { fetch: (req) => this.runRaw('well-known', req) }),
+		)
+		this.ctx.onDispose(
+			this.ingress.mount('/nodeinfo', { fetch: (req) => this.runRaw('well-known', req) }),
+		)
+		this.ctx.onDispose(this.ingress.mount('/ap', { fetch: (req) => this.runRaw('ap', req) }))
+
+		return this
 	}
 
 	private async serveExtFile(
@@ -399,12 +677,12 @@ export class ForumApiPlugin extends BasePlugin {
 	}
 
 	/**
-	 * A brand image uploaded in Workbench (see Pluxum Core). URLs carry `?v=<content version>`,
-	 * so a versioned request is cached for good; SVG runs under a sandboxing CSP like ext files.
+	 * A brand image uploaded in admin. URLs carry `?v=<content version>`, so a versioned request is
+	 * cached for good; SVG runs under a sandboxing CSP like ext files.
 	 */
 	private async serveBrandAsset(request: Request, kind: string): Promise<Response> {
 		if (!isBrandAssetKind(kind)) throw new ApiFailure(404, keyed('not_found', 'route.not_found'))
-		const asset = await this.core.brandAsset(kind)
+		const asset = await this.forum.brandAsset(kind)
 		if (!asset) throw new ApiFailure(404, keyed('not_found', 'route.not_found'))
 		const etag = `"${asset.version}"`
 		const versioned = new URL(request.url).searchParams.get('v') === asset.version
@@ -443,349 +721,72 @@ export class ForumApiPlugin extends BasePlugin {
 		if (found.login && principal.userId === null) {
 			throw new ApiFailure(401, keyed('unauthenticated', 'auth.required'))
 		}
-		const input = Value.Clean(found.input, raw ?? {})
-		if (!Value.Check(found.input, input)) {
+		const checkedInput = await found.input['~standard'].validate(raw ?? {})
+		if (checkedInput.issues) {
 			throw new ApiFailure(422, keyed('invalid', 'request.invalid'))
 		}
-		const result = await found.handle({ principal, input, signal: request.signal })
+		const result = await found.handle({
+			principal,
+			input: checkedInput.value,
+			signal: request.signal,
+		})
 		// Stopped or replaced while it ran: its answer is no longer this endpoint's.
 		if (!this.extActions.holds(found)) {
 			throw new ApiFailure(404, keyed('not_found', 'route.not_found'))
 		}
-		const output = Value.Clean(found.output, structuredClone(valueOf(result)))
-		if (!Value.Check(found.output, output)) {
+		const checkedOutput = await found.output['~standard'].validate(structuredClone(valueOf(result)))
+		if (checkedOutput.issues) {
 			throw new Error(`Ext action "${params.extId}/${params.action}" broke its output schema`)
 		}
-		return Response.json(output, { headers: { 'cache-control': 'no-store' } })
-	}
-
-	private userRoutes() {
-		return (app: Elysia) =>
-			app
-				.get(
-					'/users/:id',
-					{ query: schema.profileQuery, response: schema.userProfile },
-					async ({ request, params, query }) =>
-						valueOf(
-							await this.core.getUserProfile(await this.viewer(request), params.id, {
-								...pageOf(query),
-								kind: query.kind,
-							}),
-						),
-				)
-				.patch(
-					'/users/:id',
-					{ body: schema.updateUserBody, response: schema.user },
-					async ({ request, params, body }) =>
-						valueOf(await this.core.updateProfile(await this.actor(request), params.id, body)),
-				)
-				// Assigned roles, for someone who may manage them (`roles.manage`, below themselves).
-				.get('/users/:id/roles', { response: schema.userRoles }, async ({ request, params }) =>
-					valueOf(await this.core.userRoles(await this.viewer(request), params.id)),
-				)
-				.put(
-					'/users/:id/roles/:role',
-					{ body: schema.assignRoleBody },
-					async ({ request, params, body }) =>
-						noContent(
-							await this.core.assignRole(
-								await this.actor(request),
-								params.id,
-								params.role,
-								body.expiresAt ?? null,
-								body.categoryId ?? null,
-							),
-						),
-				)
-				.delete(
-					'/users/:id/roles/:role',
-					{ query: schema.unassignRoleQuery },
-					async ({ request, params, query }) =>
-						noContent(
-							await this.core.unassignRole(
-								await this.actor(request),
-								params.id,
-								params.role,
-								query.categoryId ?? null,
-							),
-						),
-				)
-	}
-
-	private categoryRoutes() {
-		return (app: Elysia) =>
-			app
-				.get('/categories', { response: schema.categoryList }, async ({ request }) => ({
-					items: await this.core.listCategories(await this.viewer(request)),
-				}))
-				.post(
-					'/categories',
-					{ body: schema.createCategoryBody, response: { 201: schema.category } },
-					async ({ request, body, status }) =>
-						status(201, valueOf(await this.core.createCategory(await this.actor(request), body))),
-				)
-				// `:category` is the slug when reading threads and the ID when managing the category.
-				.get(
-					'/categories/:category/threads',
-					{ query: schema.paging, response: schema.categoryThreads },
-					async ({ request, params, query }) =>
-						valueOf(
-							await this.core.listThreads(
-								await this.viewer(request),
-								params.category,
-								pageOf(query),
-							),
-						),
-				)
-				.patch(
-					'/categories/:category',
-					{ body: schema.updateCategoryBody, response: schema.category },
-					async ({ request, params, body }) =>
-						valueOf(
-							await this.core.updateCategory(await this.actor(request), params.category, body),
-						),
-				)
-				.delete('/categories/:category', async ({ request, params }) =>
-					noContent(await this.core.deleteCategory(await this.actor(request), params.category)),
-				)
-	}
-
-	private threadRoutes() {
-		return (app: Elysia) =>
-			app
-				.get(
-					'/threads',
-					{ query: schema.recentThreadsQuery, response: schema.recentThreads },
-					async ({ request, query }) =>
-						await this.core.listRecentThreads(await this.viewer(request), pageOf(query), {
-							sort: query.sort,
-							scope: query.scope,
-						}),
-				)
-				.post(
-					'/threads',
-					{ body: schema.createThreadBody, response: { 201: schema.thread } },
-					async ({ request, body, status }) =>
-						status(201, valueOf(await this.core.createThread(await this.actor(request), body))),
-				)
-				.get(
-					'/threads/:id',
-					{ query: schema.threadQuery, response: schema.threadDetail },
-					async ({ request, params, query }) =>
-						valueOf(
-							await this.core.getThread(await this.viewer(request), params.id, {
-								...pageOf(query),
-								expandFloor: queryInt(query.expand),
-							}),
-						),
-				)
-				// Long-polled by an open thread for its 「新回复」 prompt; never cached, like `/activity`.
-				.get(
-					'/threads/:id/activity',
-					{ query: schema.threadActivityQuery, response: schema.threadActivity },
-					async ({ request, params, query, set }) => {
-						set.headers['cache-control'] = 'private, no-store'
-						const viewer = await this.viewer(request)
-						const wait = longPollOf(query, request.signal)
-						return valueOf(
-							wait === null
-								? await this.core.threadActivitySince(viewer, params.id, query.since)
-								: await this.core.awaitThreadActivity(viewer, params.id, query.since, wait),
-						)
-					},
-				)
-				// Which page shows a floor (and which floor it replies inside), for `/t/<ref>/<floor>`.
-				.get(
-					'/threads/:id/floors/:floor',
-					{ query: schema.paging, response: schema.floorLocation },
-					async ({ request, params, query }) =>
-						valueOf(
-							await this.core.locateFloor(
-								await this.viewer(request),
-								params.id,
-								queryInt(params.floor) ?? 0,
-								pageOf(query),
-							),
-						),
-				)
-				.patch(
-					'/threads/:id',
-					{ body: schema.updateThreadBody, response: schema.thread },
-					async ({ request, params, body }) =>
-						valueOf(await this.core.updateThread(await this.actor(request), params.id, body)),
-				)
-				.delete('/threads/:id', async ({ request, params }) =>
-					noContent(await this.core.deleteThread(await this.actor(request), params.id)),
-				)
-				.post(
-					'/threads/:id/posts',
-					{ body: schema.createPostBody, response: { 201: schema.post } },
-					async ({ request, params, body, status }) =>
-						status(
-							201,
-							valueOf(
-								await this.core.createPost(await this.actor(request), {
-									threadId: params.id,
-									body: body.body,
-									parentId: body.parentId,
-								}),
-							),
-						),
-				)
-	}
-
-	private postRoutes() {
-		return (app: Elysia) =>
-			app
-				// Resolves a post id to its floor, for links that only know the id.
-				.get(
-					'/posts/:id/location',
-					{ response: schema.postLocation },
-					async ({ request, params }) => {
-						const located = valueOf(
-							await this.core.locatePost(await this.viewer(request), params.id),
-						)
-						return { threadRef: located.threadRef, postNumber: located.postNumber }
-					},
-				)
-				// The replies inside a top-level post ("楼中楼"), page by page.
-				.get(
-					'/posts/:id/replies',
-					{ query: schema.paging, response: schema.replyPage },
-					async ({ request, params, query }) =>
-						valueOf(
-							await this.core.listReplies(await this.viewer(request), params.id, pageOf(query)),
-						),
-				)
-				// Every version of a post, for its 「已编辑」 history.
-				.get('/posts/:id/history', { response: schema.postHistory }, async ({ request, params }) =>
-					valueOf(await this.core.getPostHistory(await this.viewer(request), params.id)),
-				)
-				.patch(
-					'/posts/:id',
-					{ body: schema.postBody, response: schema.post },
-					async ({ request, params, body }) =>
-						valueOf(await this.core.updatePost(await this.actor(request), params.id, body)),
-				)
-				.delete('/posts/:id', async ({ request, params }) =>
-					noContent(await this.core.deletePost(await this.actor(request), params.id)),
-				)
-				// Renders a body as a saved post would look. Members only: it runs the renderer.
-				.post(
-					'/preview',
-					{ body: schema.postBody, response: schema.preview },
-					async ({ request, body }) => {
-						const principal = await this.actor(request)
-						if (principal.userId === null) {
-							throw new ApiFailure(401, keyed('unauthenticated', 'auth.required'))
-						}
-						return valueOf(this.core.previewBody(body.body))
-					},
-				)
-	}
-
-	private authRoutes() {
-		return (app: Elysia) =>
-			app
-				.get('/auth/login', async ({ request }) => {
-					const returnTo = new URL(request.url).searchParams.get('returnTo')
-					const started = await this.auth.beginLogin(returnTo)
-					if (started.isErr()) throw authFailure(started.error)
-					return redirect(started.value)
-				})
-				.get('/auth/callback', async ({ request }) => {
-					const login = await this.auth.completeLogin(request)
-					// The browser arrives here by redirect, so a failure goes back to a page, not JSON.
-					if (login.isErr()) return redirect(`/?login=${login.error.code}`)
-					return redirect(login.value.returnTo, login.value.setCookie)
-				})
-				.post('/auth/logout', async ({ request }) => {
-					this.requireSameOrigin(request)
-					return loggedOut(await this.auth.logout(request))
-				})
-				.post('/auth/logout-all', async ({ request }) => {
-					this.requireSameOrigin(request)
-					const logout = await this.auth.logoutEverywhere(request)
-					if (logout.isErr()) throw authFailure(logout.error)
-					return loggedOut(logout.value)
-				})
-				// Throwaway test accounts for checking signed-in UI; off unless a token hash is configured.
-				// Off reads as 404 so the route does not advertise itself.
-				.post('/auth/test-login', async ({ request, body }) => {
-					if (!this.auth.testLoginAvailable()) {
-						throw new ApiFailure(404, keyed('not_found', 'route.not_found'))
-					}
-					const input = testLoginInputOf(body)
-					if (input === null) {
-						throw new ApiFailure(400, { code: 'invalid', message: 'name is required' })
-					}
-					const login = await this.auth.testLogin(
-						request.headers.get('x-test-login-token'),
-						input,
-						request.headers.get('user-agent'),
-					)
-					if (login.isErr()) throw authFailure(login.error)
-					return Response.json(
-						{ userId: login.value.userId },
-						{ headers: { 'cache-control': 'no-store', 'set-cookie': login.value.setCookie } },
-					)
-				})
-				// Called by the identity provider, not by a browser: the signed token is the credential.
-				.post('/auth/backchannel-logout', async ({ body }) => {
-					const token = logoutTokenOf(body)
-					if (token === null) {
-						throw new ApiFailure(400, { code: 'invalid', message: 'logout_token is required' })
-					}
-					const result = await this.auth.backchannelLogout(token)
-					if (result.isErr()) throw authFailure(result.error)
-					return new Response(null, { status: 200, headers: { 'cache-control': 'no-store' } })
-				})
+		return Response.json(checkedOutput.value, { headers: { 'cache-control': 'no-store' } })
 	}
 
 	private async meta(request: Request): Promise<MetaDto> {
+		const core = this.forum
+		const auth = this.auth
 		const principal = await this.viewer(request)
 		const [user, stream, following, ghostUserId] = await Promise.all([
 			principal.userId === null
 				? null
-				: this.core.getUser(principal.userId, principal).then((found) => found.unwrapOr(null)),
-			this.core.streamFor(principal),
-			this.core.followingOf(principal),
-			this.core.findGhostId(),
+				: core.getUser(principal.userId, principal).then((found) => found.unwrapOr(null)),
+			core.streamFor(principal),
+			core.followingOf(principal),
+			core.findGhostId(),
 		])
 		return {
 			viewer: {
 				user,
 				roles: [...principal.roles],
-				permissions: this.core.permissionsOf(principal),
+				permissions: core.permissionsOf(principal),
 				can: {
-					manageCategories: this.core.can(principal, 'category.manage'),
-					manageRoles: this.core.can(principal, 'roles.manage'),
+					manageCategories: core.can(principal, 'category.manage'),
+					manageRoles: core.can(principal, 'roles.manage'),
 					postNote: stream?.canPost ?? false,
 				},
 				following,
 			},
 			auth: {
-				loginAvailable: this.auth.loginAvailable() || this.auth.passwordLoginAvailable(),
-				provider: this.auth.loginAvailable(),
-				providerLabel: this.auth.providerLabel(),
-				password: this.auth.passwordLoginAvailable(),
+				loginAvailable: auth.loginAvailable() || auth.passwordLoginAvailable(),
+				provider: auth.loginAvailable(),
+				providerLabel: auth.providerLabel(),
+				password: auth.passwordLoginAvailable(),
 			},
-			search: { available: this.core.searchAvailable() },
+			search: { available: core.searchAvailable() },
 			limits: {
 				categoryNameMax: LIMITS.categoryNameMax,
 				threadTitleMax: LIMITS.threadTitleMax,
 				postBodyMax: LIMITS.postBodyMax,
-				noteBodyMax: this.core.noteBodyMax(),
+				noteBodyMax: core.noteBodyMax(),
 				displayNameMax: LIMITS.displayNameMax,
 				handleMax: LIMITS.handleMax,
 			},
-			content: { format: this.core.contentFormat() },
+			content: { format: core.contentFormat() },
 			stream: stream?.category ?? null,
-			roleList: this.core.roleList(),
+			roleList: core.roleList(),
 			ghostUserId,
-			uiSlots: this.core.uiSlots(),
-			site: this.core.site(),
-			footer: this.core.footer(),
+			uiSlots: core.uiSlots(),
+			site: core.site(),
+			footer: core.footer(),
 		}
 	}
 
@@ -815,7 +816,7 @@ export class ForumApiPlugin extends BasePlugin {
 			throw new ApiFailure(503, keyed('unavailable', 'login.unavailable'))
 		}
 		return authentication.status === 'authenticated'
-			? this.core.principalOf(authentication.userId)
+			? this.forum.principalOf(authentication.userId)
 			: GUEST
 	}
 
@@ -825,3 +826,5 @@ export class ForumApiPlugin extends BasePlugin {
 		}
 	}
 }
+
+export type ForumApiService = ForumApiPlugin

@@ -12,8 +12,19 @@ import {
 	type PluxumPluginClass,
 } from '@pluxum/sdk'
 import pino from 'pino'
+import { MemoryConfigStore, PgConfigStore, type ConfigStore } from '../config/store.ts'
+import type { RuntimeDatabase } from '../db/driver.ts'
+import { RuntimeCacheManager } from '../infra/cache.ts'
+import { createPluginOutboundHttp } from '../infra/http.ts'
+import { RuntimeJobsManager } from '../infra/jobs.ts'
+import { RuntimeRatesManager } from '../infra/rates.ts'
+import { createPluginRedisView, NOOP_REDIS_MANAGER, type RedisManagerLike } from '../infra/redis.ts'
+import type { RuntimeStorageManager } from '../infra/storage.ts'
+import type { RuntimeWorkersManager } from '../infra/workers.ts'
 import { readPluginManifest, topoSortPlugins, type StaticPluginReview } from '../loader/manifest.ts'
-import { decryptSecret, encryptSecret, type SecretKeyring } from '../secrets/jwe.ts'
+import { runPluginMigrations, type MigrationSource } from '../migrate/runner.ts'
+import type { SecretKeyring } from '../secrets/jwe.ts'
+import { MemorySecretStore, PgSecretStore, type SecretStore } from '../secrets/store.ts'
 
 export type PluginStatus = 'registered' | 'running' | 'stopped' | 'failed' | 'missing-deps'
 
@@ -29,11 +40,25 @@ export interface RegisteredPluginRecord {
 export interface RegisterPluginOptions {
 	readonly config?: unknown
 	readonly db?: PluginDatabase<Record<string, unknown>>
+	readonly migrations?: MigrationSource
+}
+
+export interface UpdateConfigOptions {
+	readonly expectedRevision?: number
 }
 
 export interface PluxumRuntimeOptions {
 	readonly logger?: pino.Logger
 	readonly keyring?: SecretKeyring
+	readonly db?: RuntimeDatabase
+	readonly configStore?: ConfigStore
+	readonly secretStore?: SecretStore
+	readonly redis?: RedisManagerLike
+	readonly cache?: RuntimeCacheManager
+	readonly rates?: RuntimeRatesManager
+	readonly storage?: RuntimeStorageManager
+	readonly jobs?: RuntimeJobsManager
+	readonly workers?: RuntimeWorkersManager
 }
 
 interface InternalPluginEntry {
@@ -42,8 +67,10 @@ interface InternalPluginEntry {
 	spec: AnyPluginSpec
 	status: PluginStatus
 	rawConfig: unknown
+	hasExplicitConfig: boolean
 	parsedConfig: unknown
 	db?: PluginDatabase<Record<string, unknown>>
+	migrations?: MigrationSource
 	manifest?: StaticPluginReview
 	error?: Error
 	missingDependencies?: string[]
@@ -155,14 +182,39 @@ export class PluxumRuntime {
 	private readonly serviceProviders = new Map<string, string>()
 	private readonly serviceProxies = new Map<string, unknown>()
 	private readonly activeServices = new Map<string, unknown>()
-	private readonly secretStore = new Map<string, string>()
 	private readonly rootLogger: pino.Logger
-	private readonly keyring?: SecretKeyring
+	private readonly db?: RuntimeDatabase
+	private readonly configStore: ConfigStore
+	private readonly secretStore: SecretStore
+	private readonly redisManager: RedisManagerLike
+	private readonly cacheManager: RuntimeCacheManager
+	private readonly ratesManager: RuntimeRatesManager
+	private readonly storageManager?: RuntimeStorageManager
+	private readonly jobsManager: RuntimeJobsManager
+	private readonly workersManager?: RuntimeWorkersManager
 	private epoch = 1
 
 	constructor(options: PluxumRuntimeOptions = {}) {
 		this.rootLogger = options.logger ?? pino({ level: 'silent' })
-		this.keyring = options.keyring
+		this.db = options.db
+		this.configStore =
+			options.configStore ?? (this.db ? new PgConfigStore(this.db) : new MemoryConfigStore())
+		this.secretStore =
+			options.secretStore ??
+			(this.db && options.keyring
+				? new PgSecretStore(this.db, options.keyring)
+				: new MemorySecretStore(options.keyring))
+		this.redisManager = options.redis ?? NOOP_REDIS_MANAGER
+		this.cacheManager = options.cache ?? new RuntimeCacheManager({ redis: options.redis })
+		this.ratesManager = options.rates ?? new RuntimeRatesManager({ redis: options.redis })
+		this.storageManager = options.storage
+		this.jobsManager =
+			options.jobs ??
+			new RuntimeJobsManager({
+				db: this.db,
+				logger: createPinoPluginLogger(this.rootLogger.child({ component: 'jobs' })),
+			})
+		this.workersManager = options.workers
 	}
 
 	getEpoch(): number {
@@ -215,7 +267,8 @@ export class PluxumRuntime {
 				`External plugin ID mismatch: package.json declares "${review.manifest.pluxum.id}", module exports "${spec.id}"`,
 			)
 		}
-		this.registerEntry(candidate, spec, options, review)
+		const migrations = options.migrations ?? resolve(review.pluginDir, 'migrations')
+		this.registerEntry(candidate, spec, { ...options, migrations }, review)
 		return review
 	}
 
@@ -241,8 +294,10 @@ export class PluxumRuntime {
 			spec,
 			status: 'registered',
 			rawConfig: options.config,
+			hasExplicitConfig: options.config !== undefined,
 			parsedConfig: undefined,
 			db: options.db,
+			migrations: options.migrations,
 			manifest,
 			disposers: [],
 			configListeners: [],
@@ -453,23 +508,79 @@ export class PluxumRuntime {
 		this.bumpEpoch()
 	}
 
-	async updateConfig(id: string, rawConfig: unknown): Promise<void> {
+	async updateConfig(id: string, rawConfig: unknown, options?: UpdateConfigOptions): Promise<void> {
 		const entry = this.requireEntry(id)
 		const nextParsed = await validatePluginConfig(entry.spec.config, rawConfig)
+		const prevRaw = entry.rawConfig
+		const prevExplicit = entry.hasExplicitConfig
 		const prevParsed = entry.parsedConfig
-		entry.rawConfig = rawConfig
-		entry.parsedConfig = nextParsed
 
-		if (entry.status !== 'running') return
-
-		if (entry.configListeners.length > 0 && entry.liveConfigRef) {
-			entry.liveConfigRef.current = nextParsed
-			await runSequential(entry.configListeners, (listener) => listener(nextParsed, prevParsed))
+		if (entry.status !== 'running') {
+			await this.configStore.set(id, nextParsed, options?.expectedRevision)
+			entry.rawConfig = rawConfig
+			entry.hasExplicitConfig = true
+			entry.parsedConfig = nextParsed
 			return
 		}
 
+		if (entry.configListeners.length > 0 && entry.liveConfigRef) {
+			if (options?.expectedRevision !== undefined) {
+				const existing = await this.configStore.get(id)
+				const actual = existing?.revision ?? null
+				if (actual !== options.expectedRevision) {
+					await this.configStore.set(id, prevParsed, options.expectedRevision)
+				}
+			}
+			entry.rawConfig = rawConfig
+			entry.hasExplicitConfig = true
+			entry.parsedConfig = nextParsed
+			entry.liveConfigRef.current = nextParsed
+			try {
+				await runSequential(entry.configListeners, (listener) => listener(nextParsed, prevParsed))
+				await this.configStore.set(id, nextParsed, options?.expectedRevision)
+			} catch (error) {
+				entry.rawConfig = prevRaw
+				entry.hasExplicitConfig = prevExplicit
+				entry.parsedConfig = prevParsed
+				entry.liveConfigRef.current = prevParsed
+				throw error
+			}
+			return
+		}
+
+		await this.configStore.set(id, nextParsed, options?.expectedRevision)
+		entry.rawConfig = rawConfig
+		entry.hasExplicitConfig = true
+		entry.parsedConfig = nextParsed
 		// No onChange listener registered: automatically hot-restart this plugin and dependents.
 		await this.reload(id)
+	}
+
+	async close(): Promise<void> {
+		const runningIds = [...this.plugins.values()]
+			.filter((entry) => entry.status === 'running')
+			.map((entry) => ({
+				id: entry.id,
+				inject: entry.spec.inject,
+				optional: entry.spec.optional,
+				provides: entry.spec.provides,
+			}))
+		const topo = topoSortPlugins(runningIds)
+		const stopOrder = topo.order.toReversed()
+		await runSequential(stopOrder, async (id) => {
+			const entry = this.plugins.get(id)
+			if (entry && entry.status === 'running') {
+				await this.stopSingle(entry)
+			}
+		})
+		await runSequential([...this.plugins.values()], async (entry) => {
+			if (entry.status === 'running') {
+				await this.stopSingle(entry)
+			}
+		})
+		await this.jobsManager.close()
+		await this.cacheManager.close()
+		await this.workersManager?.close()
 	}
 
 	private requireEntry(id: string): InternalPluginEntry {
@@ -515,14 +626,14 @@ export class PluxumRuntime {
 	private buildContext(
 		entry: InternalPluginEntry,
 		liveConfigRef: { current: unknown },
+		resolvedDb: PluginDatabase<Record<string, unknown>> | undefined,
 	): PluginContext<unknown, Record<string, unknown> | undefined> {
 		const pluginLogger = createPinoPluginLogger(this.rootLogger.child({ plugin: entry.id }))
-		const secretsKey = (key: string): string => `${entry.id}:${key}`
-		const keyring = this.keyring
+		const pluginId = entry.id
 		const secretStore = this.secretStore
 
 		return {
-			pluginId: entry.id,
+			pluginId,
 			log: pluginLogger,
 			get config() {
 				return liveConfigRef.current
@@ -535,81 +646,47 @@ export class PluxumRuntime {
 				}
 			},
 			secrets: {
-				async get(key) {
-					const stored = secretStore.get(secretsKey(key))
-					if (stored === undefined) return null
-					if (!keyring) return stored
-					return decryptSecret(keyring, { pluginId: entry.id, secretKey: key }, stored)
+				get(key) {
+					return secretStore.get(pluginId, key)
 				},
-				async set(key, plaintext) {
-					if (!keyring) {
-						secretStore.set(secretsKey(key), plaintext)
-						return
-					}
-					const current = keyring.keys[keyring.currentKid]
-					if (!current) throw new Error(`Unknown keyring kid "${keyring.currentKid}"`)
-					const jwe = await encryptSecret(
-						current.publicJwk,
-						current.kid,
-						{ pluginId: entry.id, secretKey: key },
-						plaintext,
-					)
-					secretStore.set(secretsKey(key), jwe)
+				set(key, plaintext) {
+					return secretStore.set(pluginId, key, plaintext)
 				},
-				async delete(key) {
-					secretStore.delete(secretsKey(key))
+				delete(key) {
+					return secretStore.delete(pluginId, key)
 				},
 			},
-			db: entry.db,
-			jobs: {
-				async every() {
-					throw new Error('ctx.jobs.every requires pg-boss (configured in P1)')
-				},
-				async at() {
-					throw new Error('ctx.jobs.at requires pg-boss (configured in P1)')
-				},
-				async enqueue() {
-					throw new Error('ctx.jobs.enqueue requires pg-boss (configured in P1)')
-				},
-				memoryEvery() {
-					throw new Error('ctx.jobs.memoryEvery requires croner (configured in P1)')
-				},
-			},
-			cache: {
-				async get() {
-					return undefined
-				},
-				async set() {},
-				async delete() {},
-				async clear() {},
-			},
-			rates: {
-				async consume() {
-					return { allowed: true, remaining: 1, resetAt: Date.now() }
-				},
-			},
-			storage: {
-				async put() {
-					throw new Error('ctx.storage is configured in P1')
-				},
-				async get() {
-					return null
-				},
-				async delete() {},
-				async exists() {
-					return false
-				},
-			},
-			workers: {
-				async run() {
-					throw new Error('ctx.workers is configured in P1')
-				},
-			},
-			http: {
-				fetch(url, init) {
-					return fetch(url, init)
-				},
-			},
+			db: resolvedDb,
+			jobs: this.jobsManager.forPlugin(pluginId),
+			cache: this.cacheManager.forPlugin(pluginId),
+			rates: this.ratesManager.forPlugin(pluginId),
+			storage: this.storageManager
+				? this.storageManager.forPlugin(pluginId)
+				: {
+						async put() {
+							throw new Error('ctx.storage is not configured on this runtime')
+						},
+						async get() {
+							return null
+						},
+						async delete() {},
+						async exists() {
+							return false
+						},
+					},
+			workers: this.workersManager
+				? this.workersManager.forPlugin(pluginId)
+				: {
+						async run() {
+							throw new Error('ctx.workers is not configured on this runtime')
+						},
+					},
+			http: createPluginOutboundHttp(
+				pluginId,
+				entry.manifest?.manifest.pluxum.capabilities?.network,
+				pluginLogger,
+			),
+			redis: createPluginRedisView(this.redisManager),
 			onDispose(fn) {
 				entry.disposers.push(fn)
 			},
@@ -633,10 +710,27 @@ export class PluxumRuntime {
 				return
 			}
 
-			const parsedConfig = await validatePluginConfig(entry.spec.config, entry.rawConfig)
+			if (entry.migrations && this.db) {
+				await runPluginMigrations(this.db, entry.id, entry.migrations)
+			}
+
+			let sourceConfig = entry.rawConfig
+			if (!entry.hasExplicitConfig) {
+				const persisted = await this.configStore.get(entry.id)
+				if (persisted !== null) {
+					sourceConfig = persisted.value
+					entry.rawConfig = persisted.value
+				}
+			}
+
+			const parsedConfig = await validatePluginConfig(entry.spec.config, sourceConfig)
 			entry.parsedConfig = parsedConfig
 			const liveConfigRef = { current: parsedConfig }
 			entry.liveConfigRef = liveConfigRef
+
+			const resolvedDb =
+				entry.db ??
+				(this.db && entry.spec.database ? this.db.drizzle(entry.spec.database) : undefined)
 
 			const services: Record<string, unknown> = {}
 			for (const name of entry.spec.inject ?? []) {
@@ -648,7 +742,7 @@ export class PluxumRuntime {
 				}
 			}
 
-			const ctx = this.buildContext(entry, liveConfigRef)
+			const ctx = this.buildContext(entry, liveConfigRef, resolvedDb)
 			const instance = new entry.ctor(ctx, services)
 			entry.instance = instance
 
@@ -662,6 +756,8 @@ export class PluxumRuntime {
 			entry.status = 'failed'
 			entry.error = error instanceof Error ? error : new Error(String(error))
 			await this.runDisposers(entry)
+			await this.jobsManager.disposePlugin(entry.id)
+			this.secretStore.clearPluginCache(entry.id)
 			if (entry.spec.provides) {
 				this.activeServices.delete(entry.spec.provides)
 			}
@@ -675,6 +771,8 @@ export class PluxumRuntime {
 			this.activeServices.delete(entry.spec.provides)
 		}
 		await this.runDisposers(entry)
+		await this.jobsManager.disposePlugin(entry.id)
+		this.secretStore.clearPluginCache(entry.id)
 		entry.configListeners = []
 		entry.liveConfigRef = undefined
 		entry.providedValue = undefined

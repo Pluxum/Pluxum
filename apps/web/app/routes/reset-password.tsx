@@ -7,12 +7,7 @@ import type { Route } from './+types/reset-password'
 import { Button, ButtonLink } from '../components/ui/button'
 import { FormError, Notice, PageHeader } from '../components/ui/display'
 import { TextInputField } from '../components/ui/field'
-import {
-	accountsCall,
-	invalidateForumCaches,
-	textField,
-	type AccountOptions,
-} from '../lib/forum-api.server'
+import { accountsCall, textField, type AccountOptions } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
 import { safeReturnTo } from '../lib/login'
@@ -78,7 +73,6 @@ export async function action({ request }: Route.ActionArgs) {
 			const failure: ActionResponse = { error: result.error.message }
 			return data(failure, { status: result.status })
 		}
-		invalidateForumCaches()
 		return redirect(
 			returnTo,
 			setCookie === null ? undefined : { headers: { 'set-cookie': setCookie } },

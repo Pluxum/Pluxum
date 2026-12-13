@@ -1,0 +1,261 @@
+import { existsSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { PGlite } from '@electric-sql/pglite'
+import { ForumApiPlugin } from '@pluxum/api'
+import { ACCOUNTS_MIGRATIONS_DIR, ForumAccountsPlugin, ForumAuthPlugin } from '@pluxum/auth'
+import {
+	CORE_MIGRATIONS_DIR,
+	ForumCachePlugin,
+	ForumCorePlugin,
+	ForumMarkdownPlugin,
+} from '@pluxum/core'
+import {
+	createPgRuntimeDatabase,
+	createPgliteRuntimeDatabase,
+	loadOrCreateKeyringFile,
+	parseRedisConnectionsEnv,
+	PluxumRuntime,
+	registerSharedModuleHooks,
+	resolveSharedModulesWith,
+	RuntimeRedisManager,
+	RuntimeStorageManager,
+	type RuntimeDatabase,
+	type RuntimeStorageDriverConfig,
+} from '@pluxum/runtime'
+import {
+	createInProcessFetch,
+	createIngressPlugin,
+	createPluxumHttpApp,
+	createPluxumSingleProcessServer,
+} from '@pluxum/runtime/http'
+import { getOrCreateDevSingleton } from '@pluxum/runtime/vite'
+import { BACKEND_SHARED_MODULES } from '@pluxum/sdk'
+import type { Hono } from 'hono'
+import { RouterContextProvider } from 'react-router'
+import { setInProcessApiFetch } from './lib/forum-api.server'
+import { pluxumServerContext } from './server-context'
+
+function installHostSharedHooks(): void {
+	getOrCreateDevSingleton('pluxum-web:sharedHooks', () => {
+		const specifiers = [
+			...new Set([
+				...BACKEND_SHARED_MODULES,
+				'react',
+				'react/jsx-runtime',
+				'react/jsx-dev-runtime',
+				'react-dom',
+				'react-dom/client',
+				'react-dom/server',
+				'react-router',
+			]),
+		]
+		return registerSharedModuleHooks({
+			resolutions: resolveSharedModulesWith(
+				(specifier) => import.meta.resolve(specifier),
+				specifiers,
+			),
+		})
+	})
+}
+
+installHostSharedHooks()
+
+function resolveClientBuildDir(): string | undefined {
+	const currentDir = dirname(fileURLToPath(import.meta.url))
+	const candidates = [
+		resolve(currentDir, '../client'),
+		resolve(currentDir, '../../client'),
+		resolve(process.cwd(), 'build/client'),
+	]
+	return candidates.find((candidate) => existsSync(resolve(candidate, 'assets')))
+}
+
+function resolvePublicDir(production: boolean, clientDir: string | undefined): string | undefined {
+	if (production && clientDir) return clientDir
+	const candidates = [
+		resolve(dirname(fileURLToPath(import.meta.url)), '../../public'),
+		resolve(process.cwd(), 'public'),
+	]
+	return candidates.find((candidate) => existsSync(candidate))
+}
+
+function resolveRedisManager(): RuntimeRedisManager | undefined {
+	const connections = parseRedisConnectionsEnv(process.env.REDIS_CONNECTIONS)
+	if (connections.length > 0) {
+		return new RuntimeRedisManager(connections)
+	}
+	const singleUrl = process.env.REDIS_URL?.trim()
+	if (!singleUrl) return undefined
+	return new RuntimeRedisManager([
+		{ id: 'default', url: singleUrl },
+		{ id: 'session', url: singleUrl },
+	])
+}
+
+function resolveStorageManager(dataDir: string): RuntimeStorageManager {
+	const endpoint = process.env.PLUXUM_STORAGE_S3_ENDPOINT?.trim()
+	const accessKeyId = process.env.PLUXUM_STORAGE_S3_ACCESS_KEY_ID?.trim()
+	const secretAccessKey = process.env.PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY?.trim()
+	if (endpoint && accessKeyId && secretAccessKey) {
+		const cfg: RuntimeStorageDriverConfig = {
+			type: 's3',
+			endpoint,
+			accessKeyId,
+			secretAccessKey,
+			region: process.env.PLUXUM_STORAGE_S3_REGION?.trim() || undefined,
+		}
+		return new RuntimeStorageManager(cfg)
+	}
+	return new RuntimeStorageManager({
+		type: 'local',
+		rootDir: process.env.PLUXUM_STORAGE_DIR?.trim() || resolve(dataDir, 'storage'),
+	})
+}
+
+function readAuthBootstrapConfig(): Record<string, unknown> | undefined {
+	const publicOrigin =
+		process.env.FORUM_PUBLIC_ORIGIN?.trim() || process.env.FORUM_WEB_PUBLIC_ORIGIN?.trim()
+	const adminSubjectsRaw = process.env.FORUM_ADMIN_SUBJECTS?.trim()
+	const testLoginTokenSha256 = process.env.FORUM_TEST_LOGIN_TOKEN_SHA256?.trim()
+	const out: Record<string, unknown> = {}
+	if (publicOrigin) out.publicOrigin = publicOrigin
+	if (adminSubjectsRaw) {
+		out.adminSubjects = adminSubjectsRaw
+			.split(',')
+			.map((s) => s.trim())
+			.filter(Boolean)
+	}
+	if (testLoginTokenSha256) out.testLoginTokenSha256 = testLoginTokenSha256
+	return Object.keys(out).length > 0 ? out : undefined
+}
+
+interface HostBootState {
+	readonly rootApp: Hono
+}
+
+async function bootWebHost(): Promise<HostBootState> {
+	const production = process.env.NODE_ENV === 'production'
+	const clientDir = production ? resolveClientBuildDir() : undefined
+	const publicDir = resolvePublicDir(production, clientDir)
+
+	if (process.env.IS_RR_BUILD_REQUEST === 'yes') {
+		const runtime = new PluxumRuntime()
+		const { app: httpApp } = createPluxumHttpApp({ runtime })
+		const apiFetch = createInProcessFetch(httpApp)
+		const rootApp = await createPluxumSingleProcessServer({
+			httpApp,
+			runtime,
+			listen: false,
+			getServerBuild: () => import('virtual:react-router/server-build'),
+			getLoadContext: () => {
+				const ctx = new RouterContextProvider()
+				ctx.set(pluxumServerContext, { apiFetch, runtime, epoch: 0 })
+				return ctx
+			},
+		})
+		return { rootApp }
+	}
+
+	const dataDir = resolve(
+		process.env.PLUXUM_DATA_DIR?.trim() || resolve(process.cwd(), '.pluxum-data'),
+	)
+	const db: RuntimeDatabase = await getOrCreateDevSingleton('pluxum-web:db', async () => {
+		const dbUrl = process.env.DATABASE_URL?.trim()
+		if (dbUrl) {
+			return createPgRuntimeDatabase(dbUrl)
+		}
+		return createPgliteRuntimeDatabase(
+			new PGlite(process.env.PLUXUM_PGLITE_DIR?.trim() || resolve(dataDir, 'pgdata')),
+		)
+	})
+	const redis = getOrCreateDevSingleton('pluxum-web:redis', () => resolveRedisManager())
+	if (redis) {
+		await redis.connect()
+	}
+	const keyring = await loadOrCreateKeyringFile(
+		process.env.PLUXUM_SECRET_KEY_FILE?.trim() || resolve(dataDir, 'secret-keyring.json'),
+	)
+	const storage = resolveStorageManager(dataDir)
+
+	const runtime = getOrCreateDevSingleton(
+		'pluxum-web:runtime',
+		() => new PluxumRuntime({ db, keyring, redis, storage }),
+	)
+
+	const { app: httpApp, ingress } = createPluxumHttpApp({ runtime })
+
+	if (!runtime.getState('host-ingress')) {
+		runtime.registerBuiltIn(createIngressPlugin(ingress))
+	}
+	if (!runtime.getState('core')) {
+		runtime.registerBuiltIn(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('markdown')) {
+		runtime.registerBuiltIn(ForumMarkdownPlugin)
+	}
+	if (!runtime.getState('cache')) {
+		runtime.registerBuiltIn(ForumCachePlugin)
+	}
+	if (!runtime.getState('auth')) {
+		const authBootstrap = readAuthBootstrapConfig()
+		runtime.registerBuiltIn(ForumAuthPlugin, authBootstrap ? { config: authBootstrap } : undefined)
+	}
+	if (!runtime.getState('accounts')) {
+		runtime.registerBuiltIn(ForumAccountsPlugin, { migrations: ACCOUNTS_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('api')) {
+		runtime.registerBuiltIn(ForumApiPlugin)
+	}
+
+	await runtime.startAll()
+
+	const apiFetch = createInProcessFetch(httpApp)
+	setInProcessApiFetch((request) => apiFetch(request))
+
+	let closing = false
+	const shutdown = async () => {
+		if (closing) return
+		closing = true
+		await runtime.close().catch(() => {})
+		await redis?.close().catch(() => {})
+		await db.close().catch(() => {})
+	}
+	if (production) {
+		process.once('SIGINT', () => {
+			void shutdown().finally(() => process.exit(0))
+		})
+		process.once('SIGTERM', () => {
+			void shutdown().finally(() => process.exit(0))
+		})
+	}
+
+	const rootApp = await createPluxumSingleProcessServer({
+		httpApp,
+		runtime,
+		clientAssetsDir: clientDir ? resolve(clientDir, 'assets') : undefined,
+		publicAssetsDir: publicDir,
+		extraActionOrigins: () => [
+			process.env.FORUM_WEB_PUBLIC_ORIGIN,
+			process.env.FORUM_PUBLIC_ORIGIN,
+		],
+		getServerBuild: () => import('virtual:react-router/server-build'),
+		getLoadContext: () => {
+			const ctx = new RouterContextProvider()
+			ctx.set(pluxumServerContext, {
+				apiFetch,
+				runtime,
+				epoch: runtime.getEpoch(),
+			})
+			return ctx
+		},
+		port: Number(process.env.PORT ?? 3000),
+		hostname: process.env.HOST?.trim() || '127.0.0.1',
+	})
+
+	return { rootApp }
+}
+
+const booted = await getOrCreateDevSingleton('pluxum-web:bootedServer', () => bootWebHost())
+
+export default booted.rootApp

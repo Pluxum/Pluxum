@@ -11,7 +11,6 @@ import { TextInputField } from '../components/ui/field'
 import {
 	accountsCall,
 	forumApi,
-	invalidateForumCaches,
 	orThrow,
 	textField,
 	type AccountOptions,
@@ -93,7 +92,6 @@ export async function action({ request }: Route.ActionArgs) {
 		const failure: ActionResponse = { error: result.error.message }
 		return data(failure, { status: result.status })
 	}
-	invalidateForumCaches()
 	return redirect(
 		returnTo,
 		setCookie === null ? undefined : { headers: { 'set-cookie': setCookie } },

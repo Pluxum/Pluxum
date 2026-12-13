@@ -1,8 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
-import * as fsp from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { FsPromises } from '@pluxel/core/fs'
+import { RuntimeStorageManager } from '@pluxum/runtime'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { BrandAssetStore, sniffBrandImage } from '../src/brand'
 
@@ -12,21 +11,6 @@ const SVG = new TextEncoder().encode(
 	'<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>',
 )
 const HTML = new TextEncoder().encode('<html><script>alert(1)</script></html>')
-
-/** Node's fs rooted at a temporary directory, standing in for the plugin's `ctx.fs()`. */
-function rootedFs(root: string): FsPromises {
-	const at = (path: string) => join(root, path)
-	// oxlint-disable-next-line no-unsafe-type-assertion -- only the methods the store calls exist
-	return {
-		mkdir: (path: string, options?: object) => fsp.mkdir(at(path), options),
-		open: (path: string, flags?: string, mode?: number) => fsp.open(at(path), flags, mode),
-		rename: (from: string, to: string) => fsp.rename(at(from), at(to)),
-		unlink: (path: string) => fsp.unlink(at(path)),
-		rm: (path: string, options?: object) => fsp.rm(at(path), options),
-		readFile: (path: string, encoding?: BufferEncoding) =>
-			encoding ? fsp.readFile(at(path), encoding) : fsp.readFile(at(path)),
-	} as unknown as FsPromises
-}
 
 describe('brand images', () => {
 	let root: string
@@ -45,7 +29,8 @@ describe('brand images', () => {
 	})
 
 	it('refuses types a slot does not take, disguised files and oversized ones', async () => {
-		const store = await BrandAssetStore.open(rootedFs(root))
+		const storage = new RuntimeStorageManager({ type: 'local', rootDir: root }).forPlugin('core')
+		const store = await BrandAssetStore.open(storage)
 		expect(await store.write('social', SVG)).toMatch(/不支持/)
 		expect(await store.write('logo', ICO)).toMatch(/不支持/)
 		expect(await store.write('icon', HTML)).toMatch(/不支持/)
