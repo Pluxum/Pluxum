@@ -31,6 +31,7 @@
 		"@pluxum/core": "workspace:*",
 		"@pluxum/domain": "workspace:*",
 		"@pluxum/posts": "workspace:*",
+		"@pluxum/push": "workspace:*",
 		"@pluxum/runtime": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
 		"@pluxum/ui": "workspace:*",

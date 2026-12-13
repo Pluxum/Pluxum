@@ -10,6 +10,7 @@ import {
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
+import { ForumPushPlugin, PUSH_MIGRATIONS_DIR } from '@pluxum/push'
 import { ForumWeatherPlugin } from '@pluxum/weather'
 import {
 	createPgRuntimeDatabase,
@@ -233,6 +234,9 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('weather')) {
 		runtime.registerBuiltIn(ForumWeatherPlugin)
+	}
+	if (!runtime.getState('push')) {
+		runtime.registerBuiltIn(ForumPushPlugin, { migrations: PUSH_MIGRATIONS_DIR })
 	}
 
 	await runtime.startAll()
