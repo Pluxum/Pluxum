@@ -1,66 +1,45 @@
 import { createHmac } from 'node:crypto'
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { ForumPostsPlugin } from '@pluxum/posts'
-import { Plugin } from '@pluxel/core'
-import { elysia } from '@pluxel/services/elysia'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { createTestHost } from '@pluxel/test'
-import { describe, expect, it } from 'vitest'
-import { ForumAgentsPlugin, LLM_API_KEY_SECRET } from '../src'
+import type { Authentication, ForumAuth, RequestAuthenticator } from '@pluxum/auth'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
+import { PgSecretStore } from '@pluxum/runtime'
+import { createTestRuntime } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AGENTS_MIGRATIONS_DIR, ForumAgentsPlugin, LLM_API_KEY_SECRET } from '../src'
 
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-	override async authenticate(request: Request): Promise<Authentication> {
-		const ext = await this.authenticateExternal(request)
-		if (ext !== null) return ext
-		const user = request.headers.get('x-test-user')
-		return user === null ? { status: 'guest' } : { status: 'authenticated', userId: user }
-	}
-	override allowsOrigin(): boolean {
-		return true
-	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): never {
-		throw new Error('not used')
-	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-	override publicOrigin(): string | null {
-		return 'https://forum.example'
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const authenticators = new Map<string, RequestAuthenticator>()
+		const fake = {
+			registerRequestAuthenticator: (authenticator: RequestAuthenticator) => {
+				authenticators.set(authenticator.id, authenticator)
+				return () => {
+					if (authenticators.get(authenticator.id) === authenticator) {
+						authenticators.delete(authenticator.id)
+					}
+				}
+			},
+			authenticate: async (request: Request): Promise<Authentication> => {
+				const results = await Promise.all(
+					[...authenticators.values()].map((entry) => entry.authenticate(request)),
+				)
+				const external = results.find((result) => result !== null)
+				if (external) return external
+				const user = request.headers.get('x-test-user')
+				return user === null ? { status: 'guest' } : { status: 'authenticated', userId: user }
+			},
+			allowsOrigin: (request: Request) => !request.headers.has('origin'),
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
+afterEach(() => {
+	vi.restoreAllMocks()
+})
 
 describe('ForumAgentsPlugin', () => {
 	it('supports bots, PAT lifecycle, HMAC webhooks, MCP tools, similar-thread search boost, summarize and translate', async () => {
@@ -68,39 +47,46 @@ describe('ForumAgentsPlugin', () => {
 			[]
 		let llmCalls = 0
 
-		await using host = await createHost()
-		await host.commit((change) => {
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(FakeAuth.nodeAddress())
-			change.start(ForumApiPlugin.nodeAddress())
-			change.start(ForumPostsPlugin.nodeAddress())
-			change.start(ForumAgentsPlugin.nodeAddress())
-		})
-
-		const core = host.require(ForumCorePlugin.nodeAddress())
-		const agents = host.require(ForumAgentsPlugin.nodeAddress())
-
-		agents.setFetchForTest(async (input, init) => {
-			const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-			if (url.endsWith('/chat/completions')) {
-				llmCalls += 1
-				return Response.json({
-					choices: [{ message: { content: 'Translated post text.' } }],
-				})
-			}
-			const headers: Record<string, string> = {}
-			if (init?.headers && typeof init.headers === 'object') {
-				for (const [k, v] of Object.entries(init.headers)) {
-					if (typeof v === 'string') headers[k.toLowerCase()] = v
+		const setupDescriptor = Object.getOwnPropertyDescriptor(ForumAgentsPlugin.prototype, 'setup')
+		vi.spyOn(ForumAgentsPlugin.prototype, 'setup').mockImplementation(function (
+			this: ForumAgentsPlugin,
+		) {
+			this.ctx.http.fetch = async (url, init) => {
+				if (url.endsWith('/chat/completions')) {
+					llmCalls += 1
+					return Response.json({
+						choices: [{ message: { content: 'Translated post text.' } }],
+					})
 				}
+				const headers: Record<string, string> = {}
+				if (init?.headers && typeof init.headers === 'object') {
+					for (const [k, v] of Object.entries(init.headers)) {
+						if (typeof v === 'string') headers[k.toLowerCase()] = v
+					}
+				}
+				webhookRequests.push({
+					url,
+					headers,
+					body: typeof init?.body === 'string' ? init.body : '',
+				})
+				return new Response('ok', { status: 200 })
 			}
-			webhookRequests.push({
-				url,
-				headers,
-				body: typeof init?.body === 'string' ? init.body : '',
-			})
-			return new Response('ok', { status: 200 })
+			if (typeof setupDescriptor?.value !== 'function') {
+				throw new Error('ForumAgentsPlugin.prototype.setup is missing')
+			}
+			Reflect.apply(setupDescriptor.value, this, [])
 		})
+
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR })
+		harness.register(ForumAgentsPlugin, { migrations: AGENTS_MIGRATIONS_DIR })
+		await harness.runtime.startAll()
+
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
 
 		const adminUser = (
 			await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
@@ -118,8 +104,7 @@ describe('ForumAgentsPlugin', () => {
 		const bobP = await core.principalOf(bob.id)
 		const talk = (await core.createCategory(adminP, { name: 'Talk', slug: 'talk' })).unwrap()
 
-		const apiFetch = (path: string, init: RequestInit = {}) =>
-			host.http.fetch(new Request(new URL(path, host.http.origin), init))
+		const apiFetch = (path: string, init: RequestInit = {}) => harness.request(path, init)
 
 		// 1. Create a Bot account -> returns bot user ext['forum-agents'] + initial Bearer token
 		const botRes = await apiFetch('/api/forum/ext/forum-agents/create-bot', {
@@ -195,9 +180,13 @@ describe('ForumAgentsPlugin', () => {
 		})
 		expect(rejectedRestRes.status).toBe(401)
 
-		const restricted = (
-			await agents.createToken(aliceP, { name: 'Reader', scopes: ['read'] })
-		).unwrap()
+		const restrictedRes = await apiFetch('/api/forum/ext/forum-agents/create-token', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', 'x-test-user': alice.id },
+			body: JSON.stringify({ name: 'Reader', scopes: ['read'] }),
+		})
+		expect(restrictedRes.status).toBe(200)
+		const restricted = await restrictedRes.json()
 		const deniedWrite = await apiFetch('/api/forum/threads', {
 			method: 'POST',
 			headers: { authorization: `Bearer ${restricted.token}`, 'content-type': 'application/json' },
@@ -373,7 +362,7 @@ describe('ForumAgentsPlugin', () => {
 		})
 		expect((await sum2.json()).cached).toBe(true)
 
-		// 7. Translate unavailable without LLM key; succeeds + caches once Vault key is stored
+		// 7. Translate unavailable without LLM key; succeeds + caches once secret key is stored
 		const transFail = await apiFetch('/api/forum/ext/forum-agents/translate', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
@@ -381,7 +370,11 @@ describe('ForumAgentsPlugin', () => {
 		})
 		expect(transFail.status).toBe(503)
 
-		await agents.ctx.vault.kv().set(LLM_API_KEY_SECRET, 'sk-test-secret')
+		await new PgSecretStore(harness.db, harness.keyring).set(
+			'agents',
+			LLM_API_KEY_SECRET,
+			'sk-test-secret',
+		)
 		const transOk1 = await apiFetch('/api/forum/ext/forum-agents/translate', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },

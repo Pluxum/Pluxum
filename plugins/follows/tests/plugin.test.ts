@@ -1,110 +1,46 @@
-import type { ForumNotification, RecentThreadsDto } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
+import type { Authentication, ForumAuth } from '@pluxum/auth'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import type { ForumNotification, RecentThreadsDto } from '@pluxum/domain'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
-import { FOLLOWS_EXT_ID, followNoticeId, ForumFollowsPlugin } from '../src'
+import { FOLLOWS_EXT_ID, FOLLOWS_MIGRATIONS_DIR, followNoticeId, ForumFollowsPlugin } from '../src'
 
 /** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-	override allowsOrigin(): boolean {
-		return true
-	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): never {
-		throw new Error('not used')
-	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-	override publicOrigin(): string | null {
-		return null
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const userId = request.headers.get('x-test-user')
+				return Promise.resolve(
+					userId === null ? { status: 'guest' } : { status: 'authenticated', userId },
+				)
+			},
+			allowsOrigin: (request: Request) => !request.headers.has('origin'),
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-const delivered: ForumNotification[] = []
-
-/** Collects what the core delivers, standing in for the inbox. */
-@Plugin()
-class CollectingChannelPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerNotificationChannel({
-				id: 'test.collect',
-				deliver: (notification) => {
-					delivered.push(notification)
-				},
-			}),
-		)
-	}
-}
-
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string, init: RequestInit = {}) => {
+		const response = await harness.request(`/api/forum${path}`, init)
 		const text = await response.text()
 		// Parsed JSON stays untyped here; each test states the shape it expects.
 		const body = text ? JSON.parse(text) : undefined
 		return { status: response.status, body }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
 	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
+		get: (path: string) => send(path, { headers: identity }),
 		post: (path: string, payload: unknown) =>
-			send(
-				new Request(url(path), {
-					method: 'POST',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'POST',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 	}
 }
 
@@ -114,16 +50,24 @@ const EXT = `/ext/${FOLLOWS_EXT_ID}`
  * Three members and two categories: Alice writes in General, Bob in Off-topic, Carol in both,
  * and Bob posts a note.
  */
-async function setUp(host: Host) {
-	delivered.length = 0
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(FakeAuth.nodeAddress())
-		change.start(ForumApiPlugin.nodeAddress())
-		change.start(CollectingChannelPlugin.nodeAddress())
-		change.start(ForumFollowsPlugin.nodeAddress())
+async function setUp() {
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(FakeAuth)
+	harness.register(ForumApiPlugin)
+	harness.register(ForumFollowsPlugin, { migrations: FOLLOWS_MIGRATIONS_DIR })
+	await harness.runtime.startAll()
+	const core = harness.runtime.getService('forum')
+	if (!core) throw new Error('the forum service is not active')
+
+	const delivered: ForumNotification[] = []
+	core.registerNotificationChannel({
+		id: 'test.collect',
+		deliver: (notification) => {
+			delivered.push(notification)
+		},
 	})
-	const core = host.require(ForumCorePlugin.nodeAddress())
+
 	const adminUser = (
 		await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 	).unwrap()
@@ -149,19 +93,35 @@ async function setUp(host: Host) {
 	const note = await post(bob.id, stream?.category.id ?? '', '')
 	/** Titles (notes: `note`) of the 「关注」 feed as `userId` sees it. */
 	const feed = async (userId?: string) => {
-		const { status, body } = await client(host, userId).get('/threads?scope=following')
+		const { status, body } = await client(harness, userId).get('/threads?scope=following')
 		expect(status).toBe(200)
 		const page: RecentThreadsDto = body
 		return page.items.map((item) => (item.kind === 'note' ? 'note' : item.title)).toSorted()
 	}
-	return { core, admin, alice, bob, carol, general, offTopic, byAlice, byBob, byCarol, note, feed }
+	return {
+		harness,
+		core,
+		admin,
+		alice,
+		bob,
+		carol,
+		general,
+		offTopic,
+		byAlice,
+		byBob,
+		byCarol,
+		note,
+		delivered,
+		feed,
+		[Symbol.asyncDispose]: () => harness.close(),
+	}
 }
 
 describe('ForumFollowsPlugin', () => {
 	it('builds the following feed from people and categories', async () => {
-		await using host = await createHost()
-		const { alice, bob, offTopic, feed } = await setUp(host)
-		const asAlice = client(host, alice.id)
+		await using ctx = await setUp()
+		const { harness, alice, bob, offTopic, feed } = ctx
+		const asAlice = client(harness, alice.id)
 
 		// Following nothing yet: only one's own threads.
 		expect(await feed(alice.id)).toEqual(['Alice in General'])
@@ -185,12 +145,13 @@ describe('ForumFollowsPlugin', () => {
 	})
 
 	it('refuses guests, oneself, unknown targets and hidden categories', async () => {
-		await using host = await createHost()
-		const { core, alice, general } = await setUp(host)
-		const asAlice = client(host, alice.id)
+		await using ctx = await setUp()
+		const { harness, core, alice, general } = ctx
+		const asAlice = client(harness, alice.id)
 
 		expect(
-			(await client(host).post(`${EXT}/follow`, { kind: 'user', id: alice.id, on: true })).status,
+			(await client(harness).post(`${EXT}/follow`, { kind: 'user', id: alice.id, on: true }))
+				.status,
 		).toBe(401)
 		expect(
 			(await asAlice.post(`${EXT}/follow`, { kind: 'user', id: alice.id, on: true })).status,
@@ -214,10 +175,10 @@ describe('ForumFollowsPlugin', () => {
 	})
 
 	it('notifies the person followed once per follower, unless they switched it off', async () => {
-		await using host = await createHost()
-		const { alice, bob, carol } = await setUp(host)
+		await using ctx = await setUp()
+		const { harness, alice, bob, carol, delivered } = ctx
 		const follow = (from: string, to: string, on: boolean) =>
-			client(host, from).post(`${EXT}/follow`, { kind: 'user', id: to, on })
+			client(harness, from).post(`${EXT}/follow`, { kind: 'user', id: to, on })
 
 		await follow(alice.id, bob.id, true)
 		await follow(alice.id, bob.id, true)
@@ -235,7 +196,7 @@ describe('ForumFollowsPlugin', () => {
 		await follow(alice.id, bob.id, true)
 		expect(new Set(delivered.map((notice) => notice.id)).size).toBe(1)
 
-		const asBob = client(host, bob.id)
+		const asBob = client(harness, bob.id)
 		expect((await asBob.get(`${EXT}/settings`)).body).toEqual({ notify: true })
 		expect((await asBob.post(`${EXT}/preference`, { notify: false })).body).toEqual({
 			notify: false,

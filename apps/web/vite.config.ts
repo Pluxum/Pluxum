@@ -13,10 +13,15 @@ const WEB_SSR_EXTERNALS = [
 	'@heroui/react',
 	'@hono/node-server',
 	'@hono/standard-validator',
+	'@pluxum/agents',
 	'@pluxum/api',
 	'@pluxum/auth',
+	'@pluxum/bounty',
 	'@pluxum/core',
+	'@pluxum/digest',
 	'@pluxum/domain',
+	'@pluxum/follows',
+	'@pluxum/forks',
 	'@pluxum/posts',
 	'@pluxum/moderation',
 	'@pluxum/messages',
@@ -29,6 +34,8 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/runtime/web',
 	'@pluxum/sdk',
 	'@pluxum/sdk/web',
+	'@pluxum/tags',
+	'@pluxum/trust',
 	'@pluxum/ui',
 	'better-result',
 	'croner',
@@ -58,17 +65,10 @@ const WEB_SSR_EXTERNALS = [
  * Built-in plugins: Vite transforms their TypeScript source in dev (Node's type stripping can't load
  * parameter properties and the like), while the production server loads their packed `dist`.
  */
-const BUILT_IN_PLUGINS = new Set([
-	'@pluxum/api',
-	'@pluxum/auth',
-	'@pluxum/core',
-	'@pluxum/posts',
-	'@pluxum/moderation',
-	'@pluxum/messages',
-	'@pluxum/collections',
-	'@pluxum/annotations',
-	'@pluxum/quotes',
-])
+const SHARED_PACKAGES = /^@pluxum\/(?:domain|runtime|sdk|ui)(?:\/|$)/
+const BUILT_IN_PLUGINS = new Set(
+	WEB_SSR_EXTERNALS.filter((id) => id.startsWith('@pluxum/') && !SHARED_PACKAGES.test(id)),
+)
 
 export default defineConfig({
 	// Lingui's `t`/`<Trans>` macros are compiled by its Babel plugin (run through rolldown); the

@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto'
+import { resolve } from 'node:path'
+import type { ForumApiService } from '@pluxum/api'
+import type { Followed, ForumApi, ForumResult } from '@pluxum/core'
 import {
 	failure,
 	isEntityId,
@@ -7,18 +10,24 @@ import {
 	type NoticeDetail,
 	type Principal,
 } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumCorePlugin, type Followed, type ForumResult } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
 import { and, count, desc, eq, inArray, or } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import { follows, FollowsDatabase, followSettings } from './database'
-import { FollowsWorkbench, type FollowsStatus } from './workbench'
+import { z } from 'zod'
+import { follows, followSettings, followsTables } from './database.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+type _EnsureServices = [ForumApi, ForumApiService]
+
+export {
+	follows,
+	followSettings,
+	followsSchema,
+	followsTables,
+	type FollowsTables,
+} from './database.ts'
+
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const FOLLOWS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 /** The extension's ID: the key of its data in a user's `ext` and its segment of the ext ingress. */
 export const FOLLOWS_EXT_ID = 'forum-follows'
@@ -27,41 +36,41 @@ export const FOLLOW_GRAPH_ID = 'forum-follows.graph'
 /** The graph hands the core at most this many targets per reader, newest follows first. */
 export const FOLLOWING_LIMIT = 2000
 
-const TargetKind = Type.Union([Type.Literal('user'), Type.Literal('category')])
-export type TargetKind = Static<typeof TargetKind>
+const TargetKind = z.enum(['user', 'category'])
+export type TargetKind = z.infer<typeof TargetKind>
 
 /** What a user's `ext['forum-follows']` holds. */
-export const UserFollowSummary = Type.Object({
+export const UserFollowSummary = z.object({
 	/** How many people follow them. */
-	followers: Type.Integer({ minimum: 0 }),
+	followers: z.number().int().min(0),
 	/** How many people they follow. */
-	following: Type.Integer({ minimum: 0 }),
+	following: z.number().int().min(0),
 	/** Whether the viewer follows them. */
-	followed: Type.Boolean(),
+	followed: z.boolean(),
 })
-export type UserFollowSummary = Static<typeof UserFollowSummary>
+export type UserFollowSummary = z.infer<typeof UserFollowSummary>
 
 /** One person or category as the viewer sees it: what `follow` and `state` answer. */
-export const FollowState = Type.Object({
+export const FollowState = z.object({
 	kind: TargetKind,
-	id: Type.String(),
-	followed: Type.Boolean(),
-	followers: Type.Integer({ minimum: 0 }),
+	id: z.string(),
+	followed: z.boolean(),
+	followers: z.number().int().min(0),
 })
-export type FollowState = Static<typeof FollowState>
+export type FollowState = z.infer<typeof FollowState>
 
-export const FollowPreference = Type.Object({
+export const FollowPreference = z.object({
 	/** Whether someone following you sends a notice. */
-	notify: Type.Boolean(),
+	notify: z.boolean(),
 })
-export type FollowPreference = Static<typeof FollowPreference>
+export type FollowPreference = z.infer<typeof FollowPreference>
 
-const TargetInput = Type.Object({ kind: TargetKind, id: Type.String({ maxLength: 64 }) })
-const FollowInput = Type.Object({
+const TargetInput = z.object({ kind: TargetKind, id: z.string().max(64) })
+const FollowInput = z.object({
 	kind: TargetKind,
-	id: Type.String({ maxLength: 64 }),
+	id: z.string().max(64),
 	/** The state to end in, not a toggle: repeating the call changes nothing. */
-	on: Type.Boolean(),
+	on: z.boolean(),
 })
 
 /** A UUID (version 8, name-based) for the notice of one person following another. */
@@ -86,132 +95,88 @@ export function followNoticeId(followerId: string, targetId: string): string {
  * Stopping it removes all of that, and the home page goes back to 「热门」 and 「最新」; the follows
  * stay stored and return with it.
  */
-// PGlite compiles its WASM module on first use, which can exceed the default start timeout.
-@Plugin({ displayName: 'Pluxum Follows', startTimeoutMs: 30_000 })
-export class ForumFollowsPlugin extends BasePlugin {
-	private database!: PluginDatabaseHandle<typeof FollowsDatabase>
-
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-	) {
-		super()
-	}
-
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(FollowsDatabase)
+export class ForumFollowsPlugin extends definePlugin({
+	id: 'follows',
+	inject: ['forum', 'api'],
+	database: followsTables,
+}) {
+	override setup(): void {
 		// Follows are personal: a removed account's go, both ways, and nobody follows Ghost for it.
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${FOLLOWS_EXT_ID}.removal`,
-				remove: ({ userId }) =>
-					this.database.transaction(async (tx) => {
-						await tx
-							.delete(follows)
-							.where(
-								or(
-									eq(follows.followerId, userId),
-									and(eq(follows.targetKind, 'user'), eq(follows.targetId, userId)),
-								),
-							)
-						await tx.delete(followSettings).where(eq(followSettings.userId, userId))
-					}),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerFollowGraph({
-				id: FOLLOW_GRAPH_ID,
-				following: (userId) => this.following(userId),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
-				id: FOLLOWS_EXT_ID,
-				entity: 'user',
-				load: (userIds, viewer) => this.summaries(userIds, viewer),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: FOLLOWS_EXT_ID,
-				slots: ['user.header', 'category.header', 'user.profile.tabs'],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: FOLLOWS_EXT_ID,
-				action: 'follow',
-				method: 'POST',
-				login: true,
-				input: FollowInput,
-				output: FollowState,
-				handle: ({ principal, input }) => this.follow(principal, input.kind, input.id, input.on),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: FOLLOWS_EXT_ID,
-				action: 'state',
-				method: 'GET',
-				login: false,
-				input: TargetInput,
-				output: FollowState,
-				handle: ({ principal, input }) => this.state(principal, input.kind, input.id),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: FOLLOWS_EXT_ID,
-				action: 'settings',
-				method: 'GET',
-				login: true,
-				input: Type.Object({}),
-				output: FollowPreference,
-				handle: async ({ principal }) =>
-					Result.ok({ notify: await this.notifies(principal.userId ?? '') }),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: FOLLOWS_EXT_ID,
-				action: 'preference',
-				method: 'POST',
-				login: true,
-				input: FollowPreference,
-				output: FollowPreference,
-				handle: ({ principal, input }) => this.setPreference(principal, input.notify),
-			}),
-		)
-		this.ctx.service(WorkbenchRef)?.publish(FollowsWorkbench, {
-			follows: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+		this.forum.registerUserRemoval({
+			id: `${FOLLOWS_EXT_ID}.removal`,
+			remove: ({ userId }) =>
+				this.ctx.db.transaction(async (tx) => {
+					await tx
+						.delete(follows)
+						.where(
+							or(
+								eq(follows.followerId, userId),
+								and(eq(follows.targetKind, 'user'), eq(follows.targetId, userId)),
+							),
+						)
+					await tx.delete(followSettings).where(eq(followSettings.userId, userId))
+				}),
 		})
-	}
-
-	private async workbenchStatus(): Promise<FollowsStatus> {
-		const [[userRow], [categoryRow], [mutedRow]] = await this.database.read((db) =>
-			Promise.all([
-				db.select({ value: count() }).from(follows).where(eq(follows.targetKind, 'user')),
-				db.select({ value: count() }).from(follows).where(eq(follows.targetKind, 'category')),
-				db.select({ value: count() }).from(followSettings).where(eq(followSettings.notify, false)),
-			]),
-		)
-		return {
-			userFollows: userRow?.value ?? 0,
-			categoryFollows: categoryRow?.value ?? 0,
-			mutedUsers: mutedRow?.value ?? 0,
-		}
+		this.forum.registerFollowGraph({
+			id: FOLLOW_GRAPH_ID,
+			following: (userId) => this.following(userId),
+		})
+		this.forum.registerEntityExtension({
+			id: FOLLOWS_EXT_ID,
+			entity: 'user',
+			load: (userIds, viewer) => this.summaries(userIds, viewer),
+		})
+		this.forum.registerUiSlots({
+			id: FOLLOWS_EXT_ID,
+			slots: ['user.header', 'category.header', 'user.profile.tabs'],
+		})
+		this.api.registerExtAction({
+			extId: FOLLOWS_EXT_ID,
+			action: 'follow',
+			method: 'POST',
+			login: true,
+			input: FollowInput,
+			output: FollowState,
+			handle: ({ principal, input }) => this.follow(principal, input.kind, input.id, input.on),
+		})
+		this.api.registerExtAction({
+			extId: FOLLOWS_EXT_ID,
+			action: 'state',
+			method: 'GET',
+			login: false,
+			input: TargetInput,
+			output: FollowState,
+			handle: ({ principal, input }) => this.state(principal, input.kind, input.id),
+		})
+		this.api.registerExtAction({
+			extId: FOLLOWS_EXT_ID,
+			action: 'settings',
+			method: 'GET',
+			login: true,
+			input: z.object({}),
+			output: FollowPreference,
+			handle: async ({ principal }) =>
+				Result.ok({ notify: await this.notifies(principal.userId ?? '') }),
+		})
+		this.api.registerExtAction({
+			extId: FOLLOWS_EXT_ID,
+			action: 'preference',
+			method: 'POST',
+			login: true,
+			input: FollowPreference,
+			output: FollowPreference,
+			handle: ({ principal, input }) => this.setPreference(principal, input.notify),
+		})
 	}
 
 	/** Whom `userId` follows, for the core's 「关注」 feed. */
 	async following(userId: string): Promise<Followed> {
-		const rows = await this.database.read((db) =>
-			db
-				.select({ kind: follows.targetKind, id: follows.targetId })
-				.from(follows)
-				.where(eq(follows.followerId, userId))
-				.orderBy(desc(follows.createdAt))
-				.limit(FOLLOWING_LIMIT),
-		)
+		const rows = await this.ctx.db
+			.select({ kind: follows.targetKind, id: follows.targetId })
+			.from(follows)
+			.where(eq(follows.followerId, userId))
+			.orderBy(desc(follows.createdAt))
+			.limit(FOLLOWING_LIMIT)
 		return {
 			userIds: rows.filter((row) => row.kind === 'user').map((row) => row.id),
 			categoryIds: rows.filter((row) => row.kind === 'category').map((row) => row.id),
@@ -228,32 +193,30 @@ export class ForumFollowsPlugin extends BasePlugin {
 			ids.map((id) => [id, { followers: 0, following: 0, followed: false }]),
 		)
 		if (ids.length === 0) return summaries
-		const [followers, following, mine] = await this.database.read((db) =>
-			Promise.all([
-				db
-					.select({ id: follows.targetId, value: count() })
-					.from(follows)
-					.where(and(eq(follows.targetKind, 'user'), inArray(follows.targetId, ids)))
-					.groupBy(follows.targetId),
-				db
-					.select({ id: follows.followerId, value: count() })
-					.from(follows)
-					.where(and(eq(follows.targetKind, 'user'), inArray(follows.followerId, ids)))
-					.groupBy(follows.followerId),
-				viewer.userId === null
-					? Promise.resolve([])
-					: db
-							.select({ id: follows.targetId })
-							.from(follows)
-							.where(
-								and(
-									eq(follows.followerId, viewer.userId),
-									eq(follows.targetKind, 'user'),
-									inArray(follows.targetId, ids),
-								),
+		const [followers, following, mine] = await Promise.all([
+			this.ctx.db
+				.select({ id: follows.targetId, value: count() })
+				.from(follows)
+				.where(and(eq(follows.targetKind, 'user'), inArray(follows.targetId, ids)))
+				.groupBy(follows.targetId),
+			this.ctx.db
+				.select({ id: follows.followerId, value: count() })
+				.from(follows)
+				.where(and(eq(follows.targetKind, 'user'), inArray(follows.followerId, ids)))
+				.groupBy(follows.followerId),
+			viewer.userId === null
+				? Promise.resolve([])
+				: this.ctx.db
+						.select({ id: follows.targetId })
+						.from(follows)
+						.where(
+							and(
+								eq(follows.followerId, viewer.userId),
+								eq(follows.targetKind, 'user'),
+								inArray(follows.targetId, ids),
 							),
-			]),
-		)
+						),
+		])
 		const patch = (id: string, change: Partial<UserFollowSummary>) => {
 			const current = summaries.get(id)
 			if (current) summaries.set(id, { ...current, ...change })
@@ -294,7 +257,7 @@ export class ForumFollowsPlugin extends BasePlugin {
 			return Result.err(failure('invalid', 'follow.self'))
 		}
 		// Ghost holds deleted accounts' posts; there is nobody to follow.
-		if (on && kind === 'user' && targetId === (await this.core.findGhostId())) {
+		if (on && kind === 'user' && targetId === (await this.forum.findGhostId())) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
 		const key = and(
@@ -302,16 +265,14 @@ export class ForumFollowsPlugin extends BasePlugin {
 			eq(follows.targetKind, kind),
 			eq(follows.targetId, targetId),
 		)
-		const changed = await this.database.transaction(async (tx) => {
-			const touched = on
-				? await tx
-						.insert(follows)
-						.values({ followerId, targetKind: kind, targetId })
-						.onConflictDoNothing()
-						.returning({ id: follows.targetId })
-				: await tx.delete(follows).where(key).returning({ id: follows.targetId })
-			return touched.length > 0
-		})
+		const touched = on
+			? await this.ctx.db
+					.insert(follows)
+					.values({ followerId, targetKind: kind, targetId })
+					.onConflictDoNothing()
+					.returning({ id: follows.targetId })
+			: await this.ctx.db.delete(follows).where(key).returning({ id: follows.targetId })
+		const changed = touched.length > 0
 		if (changed && on && kind === 'user') await this.notifyFollowed(followerId, targetId)
 		return Result.ok(await this.stateOf(followerId, kind, targetId))
 	}
@@ -319,12 +280,10 @@ export class ForumFollowsPlugin extends BasePlugin {
 	/** Whether `userId` hears about new followers. */
 	async notifies(userId: string): Promise<boolean> {
 		if (!isEntityId(userId)) return true
-		const [row] = await this.database.read((db) =>
-			db
-				.select({ notify: followSettings.notify })
-				.from(followSettings)
-				.where(eq(followSettings.userId, userId)),
-		)
+		const [row] = await this.ctx.db
+			.select({ notify: followSettings.notify })
+			.from(followSettings)
+			.where(eq(followSettings.userId, userId))
 		return row?.notify ?? true
 	}
 
@@ -334,15 +293,13 @@ export class ForumFollowsPlugin extends BasePlugin {
 	): Promise<ForumResult<FollowPreference>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		await this.database.transaction((tx) =>
-			tx
-				.insert(followSettings)
-				.values({ userId, notify })
-				.onConflictDoUpdate({
-					target: followSettings.userId,
-					set: { notify, updatedAt: new Date() },
-				}),
-		)
+		await this.ctx.db
+			.insert(followSettings)
+			.values({ userId, notify })
+			.onConflictDoUpdate({
+				target: followSettings.userId,
+				set: { notify, updatedAt: new Date() },
+			})
 		return Result.ok({ notify })
 	}
 
@@ -353,10 +310,10 @@ export class ForumFollowsPlugin extends BasePlugin {
 		ref: string,
 	): Promise<ForumResult<string>> {
 		if (kind === 'user') {
-			const found = await this.core.getUser(ref, principal)
+			const found = await this.forum.getUser(ref, principal)
 			return found.isOk() ? Result.ok(found.value.id) : Result.err(found.error)
 		}
-		const visible = await this.core.listCategories(principal)
+		const visible = await this.forum.listCategories(principal)
 		const category = visible.find((entry) => entry.id === ref || entry.slug === ref)
 		return category
 			? Result.ok(category.id)
@@ -369,26 +326,24 @@ export class ForumFollowsPlugin extends BasePlugin {
 		targetId: string,
 	): Promise<FollowState> {
 		const target = and(eq(follows.targetKind, kind), eq(follows.targetId, targetId))
-		const [[total], mine] = await this.database.read((db) =>
-			Promise.all([
-				db.select({ value: count() }).from(follows).where(target),
-				viewerId === null
-					? Promise.resolve([])
-					: db
-							.select({ id: follows.targetId })
-							.from(follows)
-							.where(and(target, eq(follows.followerId, viewerId))),
-			]),
-		)
+		const [[total], mine] = await Promise.all([
+			this.ctx.db.select({ value: count() }).from(follows).where(target),
+			viewerId === null
+				? Promise.resolve([])
+				: this.ctx.db
+						.select({ id: follows.targetId })
+						.from(follows)
+						.where(and(target, eq(follows.followerId, viewerId))),
+		])
 		return { kind, id: targetId, followed: mine.length > 0, followers: total?.value ?? 0 }
 	}
 
 	private async notifyFollowed(followerId: string, targetId: string): Promise<void> {
 		try {
 			if (!(await this.notifies(targetId))) return
-			const actor = await this.core.getUser(followerId)
+			const actor = await this.forum.getUser(followerId)
 			if (actor.isErr()) return
-			await this.core.deliverNotification({
+			await this.forum.deliverNotification({
 				// One notice per pair, so unfollowing and following again does not repeat it.
 				id: followNoticeId(followerId, targetId),
 				recipientId: targetId,
@@ -400,7 +355,7 @@ export class ForumFollowsPlugin extends BasePlugin {
 			})
 		} catch (error) {
 			// The follow itself is saved; a notice that cannot go out is not worth failing it for.
-			this.ctx.logger.error('could not send the follow notice', { error, followerId, targetId })
+			this.ctx.log.error('could not send the follow notice', { error, followerId, targetId })
 		}
 	}
 }
@@ -411,3 +366,5 @@ function noticeFields(
 ): Pick<ForumNotification, 'title' | 'titleKey' | 'titleParams'> {
 	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
 }
+
+export default ForumFollowsPlugin

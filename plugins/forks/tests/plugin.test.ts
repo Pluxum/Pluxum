@@ -1,100 +1,60 @@
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
+import type { Authentication, ForumAuth } from '@pluxum/auth'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
-import { FORKS_EXT_ID, ForumForksPlugin } from '../src'
+import { FORKS_EXT_ID, FORKS_MIGRATIONS_DIR, ForumForksPlugin } from '../src'
 
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-	override allowsOrigin(): boolean {
-		return true
-	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): never {
-		throw new Error('not used')
-	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-	override publicOrigin(): string | null {
-		return 'https://forum.example'
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const user = request.headers.get('x-test-user')
+				return Promise.resolve(
+					user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
+				)
+			},
+			allowsOrigin: (request: Request) => !request.headers.has('origin'),
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string, init: RequestInit = {}) => {
+		const response = await harness.request(`/api/forum${path}`, init)
 		const text = await response.text()
 		return { status: response.status, body: text ? JSON.parse(text) : undefined }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
 	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
+		get: (path: string) => send(path, { headers: identity }),
 		post: (path: string, payload: unknown) =>
-			send(
-				new Request(url(path), {
-					method: 'POST',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'POST',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 	}
 }
 
 describe('ForumForksPlugin', () => {
 	it('forks a post into a new thread with bidirectional visibility-filtered links and edges', async () => {
 		const delivered: unknown[] = []
-		await using host = await createHost()
-		await host.commit((change) => {
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(FakeAuth.nodeAddress())
-			change.start(ForumApiPlugin.nodeAddress())
-			change.start(ForumForksPlugin.nodeAddress())
-		})
-		const core = host.require(ForumCorePlugin.nodeAddress())
-		const forksPlugin = host.require(ForumForksPlugin.nodeAddress())
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumForksPlugin, { migrations: FORKS_MIGRATIONS_DIR })
+		await harness.runtime.startAll()
+
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
+		const forksService = harness.runtime.getService('forks')
+		if (!forksService) throw new Error('the forks service is not active')
+
 		core.registerNotificationChannel({
 			id: 'test.capture',
 			deliver: (n) => {
@@ -147,7 +107,7 @@ describe('ForumForksPlugin', () => {
 		).unwrap()
 
 		// Bob forks reply into public board `talk`.
-		const forked = await client(host, bob.id).post('/ext/forum-forks/create', {
+		const forked = await client(harness, bob.id).post('/ext/forum-forks/create', {
 			postId: reply.id,
 			categoryId: talk.id,
 			title: 'Tooling Deep Dive',
@@ -158,8 +118,8 @@ describe('ForumForksPlugin', () => {
 		expect(delivered).toHaveLength(1)
 
 		// Admin forks opening post into private board `secret`.
-		const opening = (await client(host).get(`/threads/${original.id}`)).body.posts.items[0]
-		const secretFork = await client(host, adminUser.id).post('/ext/forum-forks/create', {
+		const opening = (await client(harness).get(`/threads/${original.id}`)).body.posts.items[0]
+		const secretFork = await client(harness, adminUser.id).post('/ext/forum-forks/create', {
 			postId: opening.id,
 			categoryId: secret.id,
 			title: 'Internal Review',
@@ -167,20 +127,20 @@ describe('ForumForksPlugin', () => {
 		expect(secretFork.status).toBe(200)
 
 		// Guest sees only public fork on original thread, while admin sees both.
-		const guestOriginal = (await client(host).get(`/threads/${original.id}`)).body
+		const guestOriginal = (await client(harness).get(`/threads/${original.id}`)).body
 		expect(guestOriginal.thread.ext[FORKS_EXT_ID]).toEqual({ forkedToCount: 1 })
 		expect(guestOriginal.posts.items[1].ext[FORKS_EXT_ID].forkedTo).toHaveLength(1)
 		expect(guestOriginal.posts.items[0].ext[FORKS_EXT_ID]).toBeUndefined()
 
-		const guestForked = (await client(host).get(`/threads/${forked.body.threadId}`)).body
+		const guestForked = (await client(harness).get(`/threads/${forked.body.threadId}`)).body
 		expect(guestForked.thread.ext[FORKS_EXT_ID].forkedFrom.title).toBe('Main Topic')
 		expect(guestForked.thread.ext[FORKS_EXT_ID].forkedFrom.postNumber).toBe(2)
 
-		const edges = await forksPlugin.listEdges()
+		const edges = await forksService.listEdges()
 		expect(edges).toHaveLength(2)
 
 		// Deleting target thread deletes fork link.
 		;(await core.deleteThread(admin, forked.body.threadId)).unwrap()
-		expect(await forksPlugin.listEdges()).toHaveLength(1)
+		expect(await forksService.listEdges()).toHaveLength(1)
 	})
 })
