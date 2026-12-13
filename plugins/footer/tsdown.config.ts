@@ -6,12 +6,7 @@ export default defineConfig({
 	tsconfig: './tsconfig.json',
 	entry: { index: 'src/index.ts' },
 	deps: {
-		neverBundle: [
-			...BACKEND_SHARED_MODULES,
-			'@pluxum/core',
-			'@pluxum/domain',
-			'zod',
-		],
+		neverBundle: [...BACKEND_SHARED_MODULES, '@pluxum/core', '@pluxum/domain', 'zod'],
 	},
 	plugins: [
 		pluxumPackPlugin({

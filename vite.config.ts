@@ -25,7 +25,6 @@ export default defineConfig({
 					'@pluxum/core#check-tests',
 					'@pluxum/auth#check-tests',
 					'@pluxum/api#check-tests',
-					'@pluxum/redis#check-tests',
 					'@pluxum/posts#check-tests',
 					'@pluxum/follows#check-tests',
 					'@pluxum/attachments#check-tests',

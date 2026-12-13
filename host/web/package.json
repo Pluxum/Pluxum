@@ -22,7 +22,6 @@
 		"@pluxum/api": "workspace:*",
 		"@pluxum/core": "workspace:*",
 		"@pluxum/posts": "workspace:*",
-		"@pluxum/redis": "workspace:*",
 		"@types/node": "catalog:tooling",
 		"@types/react": "catalog:frontend",
 		"@types/react-dom": "catalog:frontend",
