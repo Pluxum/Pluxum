@@ -1,8 +1,12 @@
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// Server-only: the annotations plugin's own managed database in `plugin_annotations`.
+// Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { index, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+export const annotationsSchema = pluginSchema('annotations')
 
 /** Inline text-selection annotations attached to posts. */
-export const annotations = pgTable(
+export const annotations = annotationsSchema.table(
 	'annotations',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -22,6 +26,5 @@ export const annotations = pgTable(
 	],
 )
 
-export const AnnotationsDatabase = defineDatabase({
-	schema: { annotations },
-})
+export const annotationsTables = { annotations }
+export type AnnotationsTables = typeof annotationsTables

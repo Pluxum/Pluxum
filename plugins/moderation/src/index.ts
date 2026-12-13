@@ -1,8 +1,13 @@
+import { resolve } from 'node:path'
+import type { ForumApiService } from '@pluxum/api'
+import type { ForumAuth } from '@pluxum/auth'
+import type { ForumResult, PostBeforeWriteEvent, PostHookRejection } from '@pluxum/core'
+import type { ForumApi } from '@pluxum/core/types'
 import {
-	placeholderUser,
 	failure,
 	isEntityId,
 	normalizePage,
+	placeholderUser,
 	type ForumAction,
 	type ModerationLogDto,
 	type ModerationLogPageDto,
@@ -14,26 +19,16 @@ import {
 	type UserBanStatusDto,
 	type UserDto,
 } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth } from '@pluxum/auth'
-import {
-	ForumCorePlugin,
-	type ForumResult,
-	type PostBeforeWriteEvent,
-	type PostHookRejection,
-} from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
-import { and, count, desc, eq, gt, isNull, or } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import * as v from 'valibot'
-import * as f from 'valibot-form'
-import { bans, ModerationDatabase, moderationLogs, reports } from './database'
-import { ModerationWorkbench, type ModerationStatus } from './workbench'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { count, desc, eq, and, isNull } from 'drizzle-orm'
+import { z } from 'zod'
+import { bans, moderationLogs, moderationTables, reports } from './database.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+export { moderationSchema, moderationTables, type ModerationTables } from './database.ts'
+
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const MODERATION_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 /** The extension's ID: key in `user.ext`, UI slot contributor ID and `/api/forum/ext/:extId` segment. */
 export const MODERATION_EXT_ID = 'forum-moderation'
@@ -43,21 +38,18 @@ export const MODERATION_POST_HOOK_ID = 'forum-moderation.filter'
 const REASON_MAX_LENGTH = 500
 const NOTE_MAX_LENGTH = 500
 
-export const ForumModerationConfig = v.object({
+export const ForumModerationConfig = z.object({
 	/** Words or phrases (matched case-insensitively after NFKC normalization) rejected in titles and post bodies. */
-	blockedWords: v.optional(
-		v.pipe(
-			v.array(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120))),
-			f.formMeta({
-				title: '屏蔽词',
-				description: '标题或正文含有这些词时拒绝发布，不区分大小写和全半角',
-			}),
-			f.arrayMeta({ itemLabel: '屏蔽词', addLabel: '添加屏蔽词', emptyHint: '未设置屏蔽词' }),
-		),
-		[],
-	),
+	blockedWords: z
+		.array(z.string().trim().min(1).max(120))
+		.default([])
+		.meta({
+			title: '屏蔽词',
+			description: '标题或正文含有这些词时拒绝发布，不区分大小写和全半角',
+			'x-ui': { itemLabel: '屏蔽词', addLabel: '添加屏蔽词' },
+		}),
 })
-export type ForumModerationConfig = v.InferOutput<typeof ForumModerationConfig>
+export type ForumModerationConfig = z.infer<typeof ForumModerationConfig>
 
 /** Reviewing reports, resolving them and reading the moderation log. */
 export const REPORTS_NODE = 'moderation.reports'
@@ -109,121 +101,121 @@ type ActiveBan = Readonly<{
 
 type ReportRow = typeof reports.$inferSelect
 
-export const ModerationUser = Type.Object({
-	id: Type.String(),
-	handle: Type.String(),
-	displayName: Type.String(),
-	ext: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+export const ModerationUser = z.object({
+	id: z.string(),
+	handle: z.string(),
+	displayName: z.string(),
+	ext: z.record(z.string(), z.unknown()).optional(),
 })
-export type ModerationUser = Static<typeof ModerationUser>
+export type ModerationUser = z.infer<typeof ModerationUser>
 
-export const ReportSubmittedResult = Type.Object({
-	id: Type.String(),
-	targetType: Type.Union([Type.Literal('post'), Type.Literal('thread')]),
-	targetId: Type.String(),
-	threadId: Type.String(),
-	postId: Type.Union([Type.String(), Type.Null()]),
-	status: Type.Literal('open'),
-	createdAt: Type.String(),
+export const ReportSubmittedResult = z.object({
+	id: z.string(),
+	targetType: z.enum(['post', 'thread']),
+	targetId: z.string(),
+	threadId: z.string(),
+	postId: z.string().nullable(),
+	status: z.literal('open'),
+	createdAt: z.string(),
 })
-export type ReportSubmittedResult = Static<typeof ReportSubmittedResult>
+export type ReportSubmittedResult = z.infer<typeof ReportSubmittedResult>
 
-export const ModerationReportItem = Type.Object({
-	id: Type.String(),
-	targetType: Type.Union([Type.Literal('post'), Type.Literal('thread')]),
-	targetId: Type.String(),
-	threadId: Type.String(),
-	postId: Type.Union([Type.String(), Type.Null()]),
-	reason: Type.String(),
-	status: Type.Union([Type.Literal('open'), Type.Literal('resolved'), Type.Literal('dismissed')]),
+export const ModerationReportItem = z.object({
+	id: z.string(),
+	targetType: z.enum(['post', 'thread']),
+	targetId: z.string(),
+	threadId: z.string(),
+	postId: z.string().nullable(),
+	reason: z.string(),
+	status: z.enum(['open', 'resolved', 'dismissed']),
 	reporter: ModerationUser,
-	targetAuthor: Type.Union([ModerationUser, Type.Null()]),
-	resolutionNote: Type.Union([Type.String(), Type.Null()]),
-	resolvedBy: Type.Union([ModerationUser, Type.Null()]),
-	resolvedAt: Type.Union([Type.String(), Type.Null()]),
-	createdAt: Type.String(),
+	targetAuthor: ModerationUser.nullable(),
+	resolutionNote: z.string().nullable(),
+	resolvedBy: ModerationUser.nullable(),
+	resolvedAt: z.string().nullable(),
+	createdAt: z.string(),
 })
-export type ModerationReportItem = Static<typeof ModerationReportItem>
+export type ModerationReportItem = z.infer<typeof ModerationReportItem>
 
-export const ModerationQueueResult = Type.Object({
-	items: Type.Array(ModerationReportItem),
-	page: Type.Integer({ minimum: 1 }),
-	pageSize: Type.Integer({ minimum: 1 }),
-	total: Type.Integer({ minimum: 0 }),
-	openCount: Type.Integer({ minimum: 0 }),
+export const ModerationQueueResult = z.object({
+	items: z.array(ModerationReportItem),
+	page: z.number().int().min(1),
+	pageSize: z.number().int().min(1),
+	total: z.number().int().min(0),
+	openCount: z.number().int().min(0),
 })
-export type ModerationQueueResult = Static<typeof ModerationQueueResult>
+export type ModerationQueueResult = z.infer<typeof ModerationQueueResult>
 
-export const BanResult = Type.Object({
-	userId: Type.String(),
-	banned: Type.Literal(true),
-	reason: Type.String(),
-	expiresAt: Type.Union([Type.String(), Type.Null()]),
-	revokedSessions: Type.Integer({ minimum: 0 }),
+export const BanResult = z.object({
+	userId: z.string(),
+	banned: z.literal(true),
+	reason: z.string(),
+	expiresAt: z.string().nullable(),
+	revokedSessions: z.number().int().min(0),
 })
-export type BanResult = Static<typeof BanResult>
+export type BanResult = z.infer<typeof BanResult>
 
-export const UnbanResult = Type.Object({
-	userId: Type.String(),
-	banned: Type.Literal(false),
+export const UnbanResult = z.object({
+	userId: z.string(),
+	banned: z.literal(false),
 })
-export type UnbanResult = Static<typeof UnbanResult>
+export type UnbanResult = z.infer<typeof UnbanResult>
 
-export const ModerationLogItem = Type.Object({
-	id: Type.String(),
+export const ModerationLogItem = z.object({
+	id: z.string(),
 	actor: ModerationUser,
-	action: Type.String(),
-	targetType: Type.String(),
-	targetId: Type.String(),
-	targetUser: Type.Union([ModerationUser, Type.Null()]),
-	detail: Type.Union([Type.String(), Type.Null()]),
-	createdAt: Type.String(),
+	action: z.string(),
+	targetType: z.string(),
+	targetId: z.string(),
+	targetUser: ModerationUser.nullable(),
+	detail: z.string().nullable(),
+	createdAt: z.string(),
 })
-export type ModerationLogItem = Static<typeof ModerationLogItem>
+export type ModerationLogItem = z.infer<typeof ModerationLogItem>
 
-export const ModerationLogsResult = Type.Object({
-	items: Type.Array(ModerationLogItem),
-	page: Type.Integer({ minimum: 1 }),
-	pageSize: Type.Integer({ minimum: 1 }),
-	total: Type.Integer({ minimum: 0 }),
+export const ModerationLogsResult = z.object({
+	items: z.array(ModerationLogItem),
+	page: z.number().int().min(1),
+	pageSize: z.number().int().min(1),
+	total: z.number().int().min(0),
 })
-export type ModerationLogsResult = Static<typeof ModerationLogsResult>
+export type ModerationLogsResult = z.infer<typeof ModerationLogsResult>
 
-const ReportInput = Type.Object({
-	postId: Type.Optional(Type.String({ maxLength: 64 })),
-	targetId: Type.Optional(Type.String({ maxLength: 64 })),
-	targetType: Type.Optional(Type.Union([Type.Literal('post'), Type.Literal('thread')])),
-	reason: Type.String({ maxLength: 500 }),
+const ReportInput = z.object({
+	postId: z.string().max(64).optional(),
+	targetId: z.string().max(64).optional(),
+	targetType: z.enum(['post', 'thread']).optional(),
+	reason: z.string().max(500),
 })
 
 // Query parameters on `GET` extActions arrive as strings.
-const QueueInput = Type.Object({
-	status: Type.Optional(Type.String({ maxLength: 16 })),
-	page: Type.Optional(Type.String({ maxLength: 10 })),
-	pageSize: Type.Optional(Type.String({ maxLength: 10 })),
+const QueueInput = z.object({
+	status: z.string().max(16).optional(),
+	page: z.string().max(10).optional(),
+	pageSize: z.string().max(10).optional(),
 })
 
-const ResolveInput = Type.Object({
-	reportId: Type.String({ maxLength: 64 }),
-	decision: Type.Union([Type.Literal('resolved'), Type.Literal('dismissed')]),
-	deleteTarget: Type.Optional(Type.Boolean()),
-	note: Type.Optional(Type.String({ maxLength: 500 })),
+const ResolveInput = z.object({
+	reportId: z.string().max(64),
+	decision: z.enum(['resolved', 'dismissed']),
+	deleteTarget: z.boolean().optional(),
+	note: z.string().max(500).optional(),
 })
 
-const BanInput = Type.Object({
-	userId: Type.String({ maxLength: 64 }),
-	reason: Type.String({ maxLength: 500 }),
-	durationHours: Type.Optional(Type.Number({ exclusiveMinimum: 0, maximum: 87_600 })),
+const BanInput = z.object({
+	userId: z.string().max(64),
+	reason: z.string().max(500),
+	durationHours: z.number().gt(0).max(87_600).optional(),
 })
 
-const UnbanInput = Type.Object({
-	userId: Type.String({ maxLength: 64 }),
-	reason: Type.Optional(Type.String({ maxLength: 500 })),
+const UnbanInput = z.object({
+	userId: z.string().max(64),
+	reason: z.string().max(500).optional(),
 })
 
-const LogsInput = Type.Object({
-	page: Type.Optional(Type.String({ maxLength: 10 })),
-	pageSize: Type.Optional(Type.String({ maxLength: 10 })),
+const LogsInput = z.object({
+	page: z.string().max(10).optional(),
+	pageSize: z.string().max(10).optional(),
 })
 
 function queryInt(value: string | undefined): number | undefined {
@@ -256,236 +248,181 @@ function cleanText(raw: string | undefined, maxLength: number): string | null {
  * - `uiSlots` (`post.actions`, `user.profile.tabs`);
  * - `extActions` under `/api/forum/ext/forum-moderation/{report,queue,resolve,ban,unban,logs}`.
  */
-@Plugin({ displayName: 'Pluxum Moderation', startTimeoutMs: 30_000 })
-export class ForumModerationPlugin extends BasePlugin {
-	private readonly config = this.configs.use(ForumModerationConfig)
-	private database!: PluginDatabaseHandle<typeof ModerationDatabase>
+export class ForumModerationPlugin extends definePlugin({
+	id: 'moderation',
+	inject: ['forum', 'api', 'auth'],
+	config: ForumModerationConfig,
+	database: moderationTables,
+}) {
 	private readonly activeBans = new Map<string, ActiveBan>()
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-		private readonly auth: ForumAuth,
-	) {
-		super()
-	}
+	override async setup(): Promise<void> {
+		const forum: ForumApi = this.forum
+		const api: ForumApiService = this.api
 
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(ModerationDatabase)
 		// A removed account's ban goes with it; reports and the log keep their record, as Ghost's.
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${MODERATION_EXT_ID}.removal`,
-				remove: async ({ userId, ghostId }) => {
-					await this.database.transaction(async (tx) => {
-						await tx.delete(bans).where(eq(bans.userId, userId))
-						await tx.update(bans).set({ bannedBy: ghostId }).where(eq(bans.bannedBy, userId))
-						await tx.update(bans).set({ revokedBy: ghostId }).where(eq(bans.revokedBy, userId))
-						await tx
-							.update(reports)
-							.set({ reporterId: ghostId })
-							.where(eq(reports.reporterId, userId))
-						await tx
-							.update(reports)
-							.set({ targetAuthorId: ghostId })
-							.where(eq(reports.targetAuthorId, userId))
-						await tx
-							.update(reports)
-							.set({ resolvedBy: ghostId })
-							.where(eq(reports.resolvedBy, userId))
-						await tx
-							.update(moderationLogs)
-							.set({ actorId: ghostId })
-							.where(eq(moderationLogs.actorId, userId))
-					})
-					this.activeBans.delete(userId)
-				},
-			}),
-		)
+		forum.registerUserRemoval({
+			id: `${MODERATION_EXT_ID}.removal`,
+			remove: async ({ userId, ghostId }) => {
+				await this.ctx.db.transaction(async (tx) => {
+					await tx.delete(bans).where(eq(bans.userId, userId))
+					await tx.update(bans).set({ bannedBy: ghostId }).where(eq(bans.bannedBy, userId))
+					await tx.update(bans).set({ revokedBy: ghostId }).where(eq(bans.revokedBy, userId))
+					await tx
+						.update(reports)
+						.set({ reporterId: ghostId })
+						.where(eq(reports.reporterId, userId))
+					await tx
+						.update(reports)
+						.set({ targetAuthorId: ghostId })
+						.where(eq(reports.targetAuthorId, userId))
+					await tx
+						.update(reports)
+						.set({ resolvedBy: ghostId })
+						.where(eq(reports.resolvedBy, userId))
+					await tx
+						.update(moderationLogs)
+						.set({ actorId: ghostId })
+						.where(eq(moderationLogs.actorId, userId))
+				})
+				this.activeBans.delete(userId)
+			},
+		})
 		await this.preloadActiveBans()
 		// Blocked words are read on every write, so a new list applies as soon as it is saved.
-		this.configs.onUpdate(this.config, () => {})
-
-		this.ctx.effects.defer(() => {
+		this.ctx.onConfigChange(() => {})
+		this.ctx.onDispose(() => {
 			this.activeBans.clear()
 		})
-		this.ctx.effects.defer(
-			this.core.registerPaletteCommands({
-				id: 'forum-moderation',
-				commands: [
-					{
-						id: 'queue',
-						label: '审核队列',
-						keywords: ['举报', '版主', 'moderation'],
-						href: '/moderation',
-						permission: REPORTS_NODE,
-					},
-				],
-			}),
-		)
 
-		this.ctx.effects.defer(
-			this.core.registerPermissions({
-				id: MODERATION_EXT_ID,
-				label: '审核',
-				nodes: [
-					{
-						node: REPORTS_NODE,
-						label: '处理举报',
-						description: '查看审核队列、处理举报和查看审核记录',
-						default: 'moderator',
-					},
-					{
-						node: BAN_NODE,
-						label: '封禁账号',
-						description: '只能封禁角色权重低于自己的账号，管理员不能被封禁',
-						default: 'moderator',
-					},
-				],
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.core.registerPermissionPolicy({
-				id: MODERATION_POLICY_ID,
-				evaluate: ({ principal, action }) => {
-					if (!isBannedWrite(action)) return 'abstain'
-					return this.activeBanOf(principal.userId) !== null ? 'deny' : 'abstain'
+		forum.registerPaletteCommands({
+			id: 'forum-moderation',
+			commands: [
+				{
+					id: 'queue',
+					label: '审核队列',
+					keywords: ['举报', '版主', 'moderation'],
+					href: '/moderation',
+					permission: REPORTS_NODE,
 				},
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
-				id: MODERATION_POST_HOOK_ID,
-				beforeWrite: (event) => this.onBeforeWrite(event),
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
-				id: MODERATION_EXT_ID,
-				entity: 'user',
-				load: (userIds) => this.userBanSummaries(userIds),
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: MODERATION_EXT_ID,
-				slots: ['post.actions', 'user.profile.tabs'],
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: MODERATION_EXT_ID,
-				action: 'report',
-				method: 'POST',
-				login: true,
-				input: ReportInput,
-				output: ReportSubmittedResult,
-				handle: ({ principal, input }) => this.submitReport(principal, input),
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: MODERATION_EXT_ID,
-				action: 'queue',
-				method: 'GET',
-				login: true,
-				input: QueueInput,
-				output: ModerationQueueResult,
-				handle: ({ principal, input }) =>
-					this.listQueue(principal, {
-						status: input.status,
-						page: queryInt(input.page),
-						pageSize: queryInt(input.pageSize),
-					}),
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: MODERATION_EXT_ID,
-				action: 'resolve',
-				method: 'POST',
-				login: true,
-				input: ResolveInput,
-				output: ModerationReportItem,
-				handle: ({ principal, input }) => this.resolveReport(principal, input),
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: MODERATION_EXT_ID,
-				action: 'ban',
-				method: 'POST',
-				login: true,
-				input: BanInput,
-				output: BanResult,
-				handle: ({ principal, input }) => this.banUser(principal, input),
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: MODERATION_EXT_ID,
-				action: 'unban',
-				method: 'POST',
-				login: true,
-				input: UnbanInput,
-				output: UnbanResult,
-				handle: ({ principal, input }) => this.unbanUser(principal, input),
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: MODERATION_EXT_ID,
-				action: 'logs',
-				method: 'GET',
-				login: true,
-				input: LogsInput,
-				output: ModerationLogsResult,
-				handle: ({ principal, input }) =>
-					this.listLogs(principal, {
-						page: queryInt(input.page),
-						pageSize: queryInt(input.pageSize),
-					}),
-			}),
-		)
-		this.ctx.service(WorkbenchRef)?.publish(ModerationWorkbench, {
-			moderation: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+			],
 		})
-	}
 
-	private async workbenchStatus(): Promise<ModerationStatus> {
-		const now = new Date()
-		const [[openRow], [banRow], [logRow]] = await this.database.read((db) =>
-			Promise.all([
-				db.select({ value: count() }).from(reports).where(eq(reports.status, 'open')),
-				db
-					.select({ value: count() })
-					.from(bans)
-					.where(and(isNull(bans.revokedAt), or(isNull(bans.expiresAt), gt(bans.expiresAt, now)))),
-				db.select({ value: count() }).from(moderationLogs),
-			]),
-		)
-		return {
-			openReports: openRow?.value ?? 0,
-			activeBans: banRow?.value ?? 0,
-			blockedWords: this.config.blockedWords.length,
-			logs: logRow?.value ?? 0,
-		}
+		forum.registerPermissions({
+			id: MODERATION_EXT_ID,
+			label: '审核',
+			nodes: [
+				{
+					node: REPORTS_NODE,
+					label: '处理举报',
+					description: '查看审核队列、处理举报和查看审核记录',
+					default: 'moderator',
+				},
+				{
+					node: BAN_NODE,
+					label: '封禁账号',
+					description: '只能封禁角色权重低于自己的账号，管理员不能被封禁',
+					default: 'moderator',
+				},
+			],
+		})
+
+		forum.registerPermissionPolicy({
+			id: MODERATION_POLICY_ID,
+			evaluate: ({ principal, action }) => {
+				if (!isBannedWrite(action)) return 'abstain'
+				return this.activeBanOf(principal.userId) !== null ? 'deny' : 'abstain'
+			},
+		})
+
+		forum.registerPostHook({
+			id: MODERATION_POST_HOOK_ID,
+			beforeWrite: (event) => this.onBeforeWrite(event),
+		})
+
+		forum.registerEntityExtension({
+			id: MODERATION_EXT_ID,
+			entity: 'user',
+			load: (userIds) => this.userBanSummaries(userIds),
+		})
+
+		forum.registerUiSlots({
+			id: MODERATION_EXT_ID,
+			slots: ['post.actions', 'user.profile.tabs'],
+		})
+
+		api.registerExtAction({
+			extId: MODERATION_EXT_ID,
+			action: 'report',
+			method: 'POST',
+			login: true,
+			input: ReportInput,
+			output: ReportSubmittedResult,
+			handle: ({ principal, input }) => this.submitReport(principal, input),
+		})
+
+		api.registerExtAction({
+			extId: MODERATION_EXT_ID,
+			action: 'queue',
+			method: 'GET',
+			login: true,
+			input: QueueInput,
+			output: ModerationQueueResult,
+			handle: ({ principal, input }) =>
+				this.listQueue(principal, {
+					status: input.status,
+					page: queryInt(input.page),
+					pageSize: queryInt(input.pageSize),
+				}),
+		})
+
+		api.registerExtAction({
+			extId: MODERATION_EXT_ID,
+			action: 'resolve',
+			method: 'POST',
+			login: true,
+			input: ResolveInput,
+			output: ModerationReportItem,
+			handle: ({ principal, input }) => this.resolveReport(principal, input),
+		})
+
+		api.registerExtAction({
+			extId: MODERATION_EXT_ID,
+			action: 'ban',
+			method: 'POST',
+			login: true,
+			input: BanInput,
+			output: BanResult,
+			handle: ({ principal, input }) => this.banUser(principal, input),
+		})
+
+		api.registerExtAction({
+			extId: MODERATION_EXT_ID,
+			action: 'unban',
+			method: 'POST',
+			login: true,
+			input: UnbanInput,
+			output: UnbanResult,
+			handle: ({ principal, input }) => this.unbanUser(principal, input),
+		})
+
+		api.registerExtAction({
+			extId: MODERATION_EXT_ID,
+			action: 'logs',
+			method: 'GET',
+			login: true,
+			input: LogsInput,
+			output: ModerationLogsResult,
+			handle: ({ principal, input }) =>
+				this.listLogs(principal, {
+					page: queryInt(input.page),
+					pageSize: queryInt(input.pageSize),
+				}),
+		})
 	}
 
 	private async preloadActiveBans(): Promise<void> {
-		const rows = await this.database.read((db) =>
-			db.select().from(bans).where(isNull(bans.revokedAt)),
-		)
+		const rows = await this.ctx.db.select().from(bans).where(isNull(bans.revokedAt))
 		const now = Date.now()
 		this.activeBans.clear()
 		for (const row of rows) {
@@ -516,7 +453,7 @@ export class ForumModerationPlugin extends BasePlugin {
 		if (this.activeBanOf(event.principal.userId) !== null) {
 			return failure('forbidden', 'ban.cannot_post')
 		}
-		const words = this.config.blockedWords
+		const words = this.ctx.config.blockedWords
 		if (words.length === 0) return undefined
 
 		const texts: string[] = []
@@ -562,7 +499,7 @@ export class ForumModerationPlugin extends BasePlugin {
 		if (principal.userId === null) {
 			return Result.err(failure('unauthenticated', 'auth.required'))
 		}
-		if (!this.core.can(principal, node)) {
+		if (!this.forum.can(principal, node)) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
 		return Result.ok(principal.userId)
@@ -580,7 +517,7 @@ export class ForumModerationPlugin extends BasePlugin {
 		const byId = new Map<string, UserDto>()
 		await Promise.all(
 			uniqueIds.map(async (userId) => {
-				const resolved = await this.core.getUser(userId, viewer)
+				const resolved = await this.forum.getUser(userId, viewer)
 				byId.set(userId, resolved.isOk() ? resolved.value : placeholderUser(userId))
 			}),
 		)
@@ -649,7 +586,7 @@ export class ForumModerationPlugin extends BasePlugin {
 			return Result.err(failure('invalid', 'report.no_target'))
 		}
 
-		const located = await this.core.locatePost(principal, lookupPostId)
+		const located = await this.forum.locatePost(principal, lookupPostId)
 		if (located.isErr()) return Result.err(located.error)
 
 		const targetType: ModerationTargetType = input.targetType ?? 'post'
@@ -659,7 +596,7 @@ export class ForumModerationPlugin extends BasePlugin {
 		const storedPostId = targetType === 'post' ? postId : null
 		const targetAuthorId = located.value.resource.authorId ?? null
 
-		return this.database.transaction(async (tx) => {
+		return this.ctx.db.transaction(async (tx) => {
 			const [duplicate] = await tx
 				.select({ id: reports.id })
 				.from(reports)
@@ -726,25 +663,17 @@ export class ForumModerationPlugin extends BasePlugin {
 		const { page, pageSize } = normalizePage(options)
 		const filter = rawStatus === 'all' ? undefined : eq(reports.status, rawStatus)
 
-		const { rows, total, openCount } = await this.database.read(async (db) => {
-			const [totalRow] = await db.select({ value: count() }).from(reports).where(filter)
-			const [openRow] = await db
-				.select({ value: count() })
-				.from(reports)
-				.where(eq(reports.status, 'open'))
-			const pageRows = await db
+		const [[totalRow], [openRow], rows] = await Promise.all([
+			this.ctx.db.select({ value: count() }).from(reports).where(filter),
+			this.ctx.db.select({ value: count() }).from(reports).where(eq(reports.status, 'open')),
+			this.ctx.db
 				.select()
 				.from(reports)
 				.where(filter)
 				.orderBy(desc(reports.createdAt), desc(reports.id))
 				.limit(pageSize)
-				.offset((page - 1) * pageSize)
-			return {
-				rows: pageRows,
-				total: totalRow?.value ?? 0,
-				openCount: openRow?.value ?? 0,
-			}
-		})
+				.offset((page - 1) * pageSize),
+		])
 
 		const usersById = await this.resolveUsers(
 			rows.flatMap((row) => [row.reporterId, row.targetAuthorId, row.resolvedBy]),
@@ -755,8 +684,8 @@ export class ForumModerationPlugin extends BasePlugin {
 			items: rows.map((row) => this.toReportDto(row, usersById)),
 			page,
 			pageSize,
-			total,
-			openCount,
+			total: totalRow?.value ?? 0,
+			openCount: openRow?.value ?? 0,
 		})
 	}
 
@@ -784,9 +713,11 @@ export class ForumModerationPlugin extends BasePlugin {
 		}
 		const note = cleanText(input.note, NOTE_MAX_LENGTH)
 
-		const [existing] = await this.database.read((db) =>
-			db.select().from(reports).where(eq(reports.id, input.reportId)).limit(1),
-		)
+		const [existing] = await this.ctx.db
+			.select()
+			.from(reports)
+			.where(eq(reports.id, input.reportId))
+			.limit(1)
 		if (!existing) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'report' }))
 		}
@@ -794,17 +725,17 @@ export class ForumModerationPlugin extends BasePlugin {
 		const deleteTarget = input.decision === 'resolved' && input.deleteTarget === true
 		if (deleteTarget) {
 			if (existing.targetType === 'thread') {
-				const deleted = await this.core.deleteThread(principal, existing.threadId)
+				const deleted = await this.forum.deleteThread(principal, existing.threadId)
 				if (deleted.isErr() && deleted.error.code !== 'not_found') {
 					return Result.err(deleted.error)
 				}
 			} else {
 				const targetPostId = existing.postId ?? existing.targetId
-				const deleted = await this.core.deletePost(principal, targetPostId)
+				const deleted = await this.forum.deletePost(principal, targetPostId)
 				if (deleted.isErr()) {
 					if (deleted.error.code === 'conflict') {
 						// Reporting the opening post and choosing "delete target" deletes the whole thread.
-						const threadDeleted = await this.core.deleteThread(principal, existing.threadId)
+						const threadDeleted = await this.forum.deleteThread(principal, existing.threadId)
 						if (threadDeleted.isErr() && threadDeleted.error.code !== 'not_found') {
 							return Result.err(threadDeleted.error)
 						}
@@ -823,7 +754,7 @@ export class ForumModerationPlugin extends BasePlugin {
 					? 'report.resolved_deleted'
 					: 'report.resolved'
 
-		const updated = await this.database.transaction(async (tx) => {
+		const updated = await this.ctx.db.transaction(async (tx) => {
 			const [row] = await tx
 				.update(reports)
 				.set({
@@ -890,14 +821,14 @@ export class ForumModerationPlugin extends BasePlugin {
 			return Result.err(failure('invalid', 'ban.duration'))
 		}
 
-		const targetUser = await this.core.getUser(input.userId, principal)
+		const targetUser = await this.forum.getUser(input.userId, principal)
 		if (targetUser.isErr()) return Result.err(targetUser.error)
 
-		const targetPrincipal = await this.core.principalOf(input.userId)
+		const targetPrincipal = await this.forum.principalOf(input.userId)
 		if (targetPrincipal.roles.includes('admin')) {
 			return Result.err(failure('forbidden', 'ban.admin'))
 		}
-		if (!this.core.outranks(principal, targetPrincipal)) {
+		if (!this.forum.outranks(principal, targetPrincipal)) {
 			return Result.err(failure('forbidden', 'ban.outranked'))
 		}
 
@@ -907,7 +838,7 @@ export class ForumModerationPlugin extends BasePlugin {
 				? null
 				: new Date(now.getTime() + Math.max(1, Math.round(input.durationHours * 3_600_000)))
 
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx
 				.insert(bans)
 				.values({
@@ -951,7 +882,8 @@ export class ForumModerationPlugin extends BasePlugin {
 			expiresAt,
 		})
 
-		const revokedSessions = await this.auth.revokeUserSessions(input.userId)
+		const auth: ForumAuth = this.auth
+		const revokedSessions = await auth.revokeUserSessions(input.userId)
 
 		return Result.ok({
 			userId: input.userId,
@@ -980,13 +912,13 @@ export class ForumModerationPlugin extends BasePlugin {
 			)
 		}
 
-		const targetUser = await this.core.getUser(input.userId, principal)
+		const targetUser = await this.forum.getUser(input.userId, principal)
 		if (targetUser.isErr()) return Result.err(targetUser.error)
 
 		const reason = cleanText(input.reason, REASON_MAX_LENGTH)
 		const now = new Date()
 
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx
 				.update(bans)
 				.set({ revokedAt: now, revokedBy: actorId })
@@ -1018,19 +950,15 @@ export class ForumModerationPlugin extends BasePlugin {
 		if (staff.isErr()) return Result.err(staff.error)
 
 		const { page, pageSize } = normalizePage(options)
-		const { rows, total } = await this.database.read(async (db) => {
-			const [totalRow] = await db.select({ value: count() }).from(moderationLogs)
-			const pageRows = await db
+		const [[totalRow], rows] = await Promise.all([
+			this.ctx.db.select({ value: count() }).from(moderationLogs),
+			this.ctx.db
 				.select()
 				.from(moderationLogs)
 				.orderBy(desc(moderationLogs.createdAt), desc(moderationLogs.id))
 				.limit(pageSize)
-				.offset((page - 1) * pageSize)
-			return {
-				rows: pageRows,
-				total: totalRow?.value ?? 0,
-			}
-		})
+				.offset((page - 1) * pageSize),
+		])
 
 		const usersById = await this.resolveUsers(
 			rows.flatMap((row) =>
@@ -1057,10 +985,12 @@ export class ForumModerationPlugin extends BasePlugin {
 			items,
 			page,
 			pageSize,
-			total,
+			total: totalRow?.value ?? 0,
 		})
 	}
 }
 
+export default ForumModerationPlugin
+
 // Write limits, shipped beside moderation; still started, stopped and configured on its own.
-export * from './rates'
+export * from './rates.ts'

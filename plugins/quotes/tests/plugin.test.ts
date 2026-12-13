@@ -1,126 +1,77 @@
-import type { ForumNotification, ThreadDetailDto } from '@pluxum/domain'
+import type { Authentication, ForumAuth } from '@pluxum/auth'
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import type { ForumNotification, ThreadDetailDto } from '@pluxum/domain'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
-import { ForumQuotesPlugin, QUOTES_EXT_ID, quotedTargets, quoteNoticeId } from '../src'
+import {
+	ForumQuotesPlugin,
+	QUOTES_EXT_ID,
+	QUOTES_MIGRATIONS_DIR,
+	quotedTargets,
+	quoteNoticeId,
+} from '../src/index.ts'
 
 /** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-	override allowsOrigin(): boolean {
-		return true
-	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): never {
-		throw new Error('not used')
-	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-	override publicOrigin(): string | null {
-		return 'https://forum.example'
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const user = request.headers.get('x-test-user')
+				return Promise.resolve(
+					user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
+				)
+			},
+			allowsOrigin: () => true,
+			publicOrigin: () => 'https://forum.example',
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-const delivered: ForumNotification[] = []
-
-/** Collects what the core delivers, standing in for the inbox. */
-@Plugin()
-class CollectingChannelPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerNotificationChannel({
-				id: 'test.collect',
-				deliver: (notification) => {
-					delivered.push(notification)
-				},
-			}),
-		)
-	}
-}
-
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string, init?: RequestInit) => {
+		const response = await harness.request(`/api/forum${path}`, init)
 		const text = await response.text()
 		// Parsed JSON stays untyped here; each test states the shape it expects.
 		const body = text ? JSON.parse(text) : undefined
 		return { status: response.status, body }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
 	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
+		get: (path: string) => send(path, { headers: identity }),
 		post: (path: string, payload: unknown) =>
-			send(
-				new Request(url(path), {
-					method: 'POST',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'POST',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 	}
 }
 
 const QUOTED_BY = `/ext/${QUOTES_EXT_ID}/quoted-by`
 
 /** Alice opens a topic and Carol replies in it; Bob is around to quote them. */
-async function setUp(host: Host) {
-	delivered.length = 0
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(FakeAuth.nodeAddress())
-		change.start(ForumApiPlugin.nodeAddress())
-		change.start(CollectingChannelPlugin.nodeAddress())
-		change.start(ForumQuotesPlugin.nodeAddress())
+async function setUp() {
+	const delivered: ForumNotification[] = []
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(FakeAuth)
+	harness.register(ForumApiPlugin)
+	harness.register(ForumQuotesPlugin, { migrations: QUOTES_MIGRATIONS_DIR })
+	await harness.runtime.startAll()
+
+	const core = harness.runtime.getService('forum')
+	if (!core) throw new Error('the forum service is not active')
+	core.registerNotificationChannel({
+		id: 'test.collect',
+		deliver: (notification) => {
+			delivered.push(notification)
+		},
 	})
-	const core = host.require(ForumCorePlugin.nodeAddress())
+
 	const adminUser = (
 		await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 	).unwrap()
@@ -150,17 +101,31 @@ async function setUp(host: Host) {
 	).unwrap()
 	/** The quote count on the topic and the sidebar list, as `userId` sees them. */
 	const quoted = async (userId?: string) => {
-		const page = await client(host, userId).get(`/threads/${topic.id}`)
+		const page = await client(harness, userId).get(`/threads/${topic.id}`)
 		expect(page.status).toBe(200)
 		const detail: ThreadDetailDto = page.body
-		const list = await client(host, userId).get(`${QUOTED_BY}?threadId=${topic.id}`)
+		const list = await client(harness, userId).get(`${QUOTED_BY}?threadId=${topic.id}`)
 		expect(list.status).toBe(200)
 		const items: unknown[] = list.body.items
 		return { ext: detail.thread.ext[QUOTES_EXT_ID], items }
 	}
 	const opening =
 		(await core.getThread(await as(alice.id), topic.id)).unwrap().posts.items[0]?.id ?? ''
-	return { core, as, alice, bob, carol, topic, opening, carolReply, other, quoted }
+	return {
+		harness,
+		core,
+		delivered,
+		as,
+		alice,
+		bob,
+		carol,
+		topic,
+		opening,
+		carolReply,
+		other,
+		quoted,
+		[Symbol.asyncDispose]: () => harness.close(),
+	}
 }
 
 describe('quotedTargets', () => {
@@ -184,9 +149,9 @@ describe('quotedTargets', () => {
 
 describe('ForumQuotesPlugin', () => {
 	it('records a quote, counts it, lists it and notifies the quoted author once', async () => {
-		await using host = await createHost()
-		const { core, as, alice, bob, carol, topic, opening, carolReply, other, quoted } =
-			await setUp(host)
+		await using env = await setUp()
+		const { core, delivered, as, alice, bob, carol, topic, opening, carolReply, other, quoted } =
+			env
 		expect(await quoted()).toEqual({ ext: undefined, items: [] })
 
 		const reply = (
@@ -226,8 +191,8 @@ describe('ForumQuotesPlugin', () => {
 	})
 
 	it('ignores links within the same thread and to posts that do not exist', async () => {
-		await using host = await createHost()
-		const { core, as, alice, topic, quoted } = await setUp(host)
+		await using env = await setUp()
+		const { core, delivered, as, alice, topic, quoted } = env
 		;(
 			await core.createPost(await as(alice.id), {
 				threadId: topic.id,
@@ -239,8 +204,8 @@ describe('ForumQuotesPlugin', () => {
 	})
 
 	it('forgets quotes when the quoting post or the quoted thread is deleted', async () => {
-		await using host = await createHost()
-		const { core, as, alice, bob, topic, other, quoted } = await setUp(host)
+		await using env = await setUp()
+		const { harness, core, as, alice, bob, topic, other, quoted } = env
 		const reply = (
 			await core.createPost(await as(bob.id), { threadId: other.id, body: `/t/${topic.ref}` })
 		).unwrap()
@@ -252,7 +217,10 @@ describe('ForumQuotesPlugin', () => {
 		).unwrap()
 		expect((await quoted()).ext).toEqual({ quotedBy: 1 })
 		;(await core.deleteThread(await as(alice.id), topic.id)).unwrap()
-		const plugin = host.require(ForumQuotesPlugin.nodeAddress())
-		expect(await plugin.threadQuotes([topic.id])).toEqual(new Map())
+		const remaining = await harness.db.execute(
+			'SELECT count(*)::int AS count FROM plugin_quotes.quotes WHERE target_thread_id = $1',
+			[topic.id],
+		)
+		expect(remaining.rows[0]?.count).toBe(0)
 	})
 })
