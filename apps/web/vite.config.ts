@@ -18,6 +18,7 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/core',
 	'@pluxum/domain',
 	'@pluxum/posts',
+	'@pluxum/push',
 	'@pluxum/weather',
 	'@pluxum/runtime',
 	'@pluxum/runtime/http',
@@ -59,6 +60,7 @@ const BUILT_IN_PLUGINS = new Set([
 	'@pluxum/auth',
 	'@pluxum/core',
 	'@pluxum/posts',
+	'@pluxum/push',
 	'@pluxum/weather',
 ])
 
