@@ -2,10 +2,8 @@
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
 		"experimentalDecorators": false,
-		"declaration": true,
-		"isolatedDeclarations": true,
 		"jsx": "react-jsx",
 		"types": []
 	},
-	"include": ["src/**/*.ts", "src/**/*.tsx"]
+	"include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx", "vitest.config.ts"]
 }
