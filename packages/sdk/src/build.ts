@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseSync } from 'oxc-parser'
-import { BACKEND_SHARED_MODULES, PLUGIN_ID_RE } from './index'
+import { BACKEND_SHARED_MODULES, PLUGIN_ID_RE } from './index.ts'
 
 export interface ExtractedPluginMeta {
 	readonly id: string
@@ -486,4 +486,199 @@ export function pluxumPackPlugin(options: PluxumPackPluginOptions = {}): PackHoo
 			)
 		},
 	}
+}
+
+export type CssValidationKind = 'preflight' | 'unlayered' | 'global-selector'
+
+export interface CssValidationIssue {
+	readonly kind: CssValidationKind
+	readonly message: string
+	readonly snippet: string
+}
+
+const PREFLIGHT_MARKERS: readonly RegExp[] = [
+	/@import\s+(?:url\(\s*)?['"]tailwindcss(?:\/preflight)?['"]/i,
+	/\*\s*,\s*::(?:before|after)\s*(?:,\s*::(?:before|after)\s*)?(?:,\s*::backdrop\s*)?\{[\s\S]*?box-sizing\s*:\s*border-box/i,
+	/tailwindcss[^*]*preflight/i,
+]
+
+const FORBIDDEN_GLOBAL_SELECTOR_RE =
+	/^(?:\*(?:::?(?:before|after|backdrop))?|html|body|:root|::?(?:before|after|backdrop))(?:\s|$|>|\+|~|\[|:|,)/i
+
+function stripCssComments(css: string): string {
+	return css.replaceAll(/\/\*[\s\S]*?\*\//g, '')
+}
+
+function readBalancedBlock(
+	source: string,
+	openBraceIndex: number,
+): { readonly content: string; readonly endIndex: number } {
+	let depth = 0
+	let quote: string | null = null
+	for (let idx = openBraceIndex; idx < source.length; idx++) {
+		const ch = source[idx]
+		if (quote !== null) {
+			if (ch === '\\') {
+				idx++
+				continue
+			}
+			if (ch === quote) quote = null
+			continue
+		}
+		if (ch === "'" || ch === '"') {
+			quote = ch
+			continue
+		}
+		if (ch === '{') {
+			depth++
+			continue
+		}
+		if (ch === '}') {
+			depth--
+			if (depth === 0) {
+				return {
+					content: source.slice(openBraceIndex + 1, idx),
+					endIndex: idx,
+				}
+			}
+		}
+	}
+	return {
+		content: source.slice(openBraceIndex + 1),
+		endIndex: source.length - 1,
+	}
+}
+
+function scanTopLevelCssStatements(
+	css: string,
+	onBlock: (prelude: string, body: string) => void,
+	onAtRule: (statement: string) => void,
+): void {
+	let index = 0
+	let preludeStart = 0
+	let quote: string | null = null
+
+	while (index < css.length) {
+		const ch = css[index]
+		if (quote !== null) {
+			if (ch === '\\') {
+				index += 2
+				continue
+			}
+			if (ch === quote) quote = null
+			index++
+			continue
+		}
+		if (ch === "'" || ch === '"') {
+			quote = ch
+			index++
+			continue
+		}
+		if (ch === ';') {
+			const stmt = css.slice(preludeStart, index).trim()
+			if (stmt.startsWith('@')) onAtRule(stmt)
+			preludeStart = index + 1
+			index++
+			continue
+		}
+		if (ch === '{') {
+			const prelude = css.slice(preludeStart, index).trim()
+			const { content, endIndex } = readBalancedBlock(css, index)
+			onBlock(prelude, content)
+			preludeStart = endIndex + 1
+			index = endIndex + 1
+			continue
+		}
+		index++
+	}
+}
+
+function inspectPluginSelectors(selectorPrelude: string, issues: CssValidationIssue[]): void {
+	for (const part of selectorPrelude.split(',')) {
+		const normalized = part.replaceAll(/\s+/g, ' ').trim()
+		if (!normalized) continue
+		if (FORBIDDEN_GLOBAL_SELECTOR_RE.test(normalized)) {
+			issues.push({
+				kind: 'global-selector',
+				message: `Plugin CSS must not target bare global selector "${normalized}"`,
+				snippet: normalized,
+			})
+		}
+	}
+}
+
+function scanLayeredBlock(body: string, issues: CssValidationIssue[]): void {
+	scanTopLevelCssStatements(
+		body,
+		(prelude, innerBody) => {
+			if (prelude.startsWith('@')) {
+				if (/^@(?:media|supports|container|document|scope)\b/i.test(prelude)) {
+					scanLayeredBlock(innerBody, issues)
+				}
+				return
+			}
+			inspectPluginSelectors(prelude, issues)
+		},
+		() => {},
+	)
+}
+
+/**
+ * Statically validates plugin CSS assets built for `@pluxum/sdk/web`.
+ * Enforces `@layer plugin` wrapping and rejects Tailwind preflight or bare global selectors.
+ */
+export function validatePluginCss(css: string): readonly CssValidationIssue[] {
+	const issues: CssValidationIssue[] = []
+	for (const pattern of PREFLIGHT_MARKERS) {
+		const match = css.match(pattern)
+		if (match) {
+			issues.push({
+				kind: 'preflight',
+				message: 'Plugin CSS must not bundle Tailwind preflight or base reset rules',
+				snippet: match[0].slice(0, 120),
+			})
+		}
+	}
+
+	const stripped = stripCssComments(css)
+	scanTopLevelCssStatements(
+		stripped,
+		(prelude, body) => {
+			if (/^@layer\s+plugin\b/i.test(prelude)) {
+				scanLayeredBlock(body, issues)
+				return
+			}
+			if (/^@(?:keyframes|font-face|property)\b/i.test(prelude)) {
+				return
+			}
+			if (prelude.startsWith('@')) {
+				issues.push({
+					kind: 'unlayered',
+					message: `Plugin CSS at-rule "${prelude}" must live inside @layer plugin`,
+					snippet: prelude.slice(0, 120),
+				})
+				if (/^@(?:layer|media|supports|container)\b/i.test(prelude)) {
+					scanLayeredBlock(body, issues)
+				}
+				return
+			}
+			issues.push({
+				kind: 'unlayered',
+				message: `Plugin CSS rule "${prelude}" must be wrapped in @layer plugin`,
+				snippet: prelude.slice(0, 120),
+			})
+			inspectPluginSelectors(prelude, issues)
+		},
+		(atRule) => {
+			if (/^@import\b/i.test(atRule) && !/reference/i.test(atRule)) {
+				issues.push({
+					kind: 'unlayered',
+					message: `Unscoped CSS @import is forbidden in built plugin CSS: ${atRule}`,
+					snippet: atRule.slice(0, 120),
+				})
+			}
+		},
+	)
+
+	return issues
 }

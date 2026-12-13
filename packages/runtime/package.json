@@ -18,6 +18,21 @@
 			"development": "./src/index.ts",
 			"types": "./src/index.ts",
 			"default": "./dist/index.mjs"
+		},
+		"./http": {
+			"development": "./src/http/index.ts",
+			"types": "./src/http/index.ts",
+			"default": "./dist/http/index.mjs"
+		},
+		"./vite": {
+			"development": "./src/vite/index.ts",
+			"types": "./src/vite/index.ts",
+			"default": "./dist/vite/index.mjs"
+		},
+		"./web": {
+			"development": "./src/web/index.ts",
+			"types": "./src/web/index.ts",
+			"default": "./dist/web/index.mjs"
 		}
 	},
 	"scripts": {
@@ -26,28 +41,55 @@
 		"test": "vp run check-tests"
 	},
 	"dependencies": {
+		"@hono/node-server": "catalog:backend",
+		"@hono/standard-validator": "catalog:backend",
 		"@pluxum/sdk": "workspace:*",
 		"@standard-schema/spec": "catalog:backend",
 		"better-result": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
+		"hono": "catalog:backend",
 		"jose": "catalog:prod",
-		"pino": "catalog:backend"
+		"pino": "catalog:backend",
+		"react-router": "catalog:frontend",
+		"react-router-hono-server": "catalog:backend"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
+		"@electric-sql/pglite-tools": "catalog:tooling",
 		"@types/node": "catalog:tooling",
 		"@types/pg": "catalog:tooling",
 		"pg": "catalog:backend",
 		"typescript": "catalog:tooling",
+		"vite": "catalog:tooling",
 		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test",
 		"zod": "catalog:validation"
+	},
+	"peerDependencies": {
+		"vite": "catalog:tooling"
+	},
+	"peerDependenciesMeta": {
+		"vite": {
+			"optional": true
+		}
 	},
 	"publishConfig": {
 		"exports": {
 			".": {
 				"types": "./dist/index.d.mts",
 				"default": "./dist/index.mjs"
+			},
+			"./http": {
+				"types": "./dist/http/index.d.mts",
+				"default": "./dist/http/index.mjs"
+			},
+			"./vite": {
+				"types": "./dist/vite/index.d.mts",
+				"default": "./dist/vite/index.mjs"
+			},
+			"./web": {
+				"types": "./dist/web/index.d.mts",
+				"default": "./dist/web/index.mjs"
 			}
 		},
 		"access": "public"

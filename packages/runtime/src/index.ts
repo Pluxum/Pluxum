@@ -1,9 +1,11 @@
 export {
 	registerSharedModuleHooks,
 	resolveHostSharedModules,
+	resolveSharedModulesFrom,
+	resolveSharedModulesWith,
 	type RegisterSharedModuleHooksOptions,
 	type SharedModuleHookHandle,
-} from './loader/shared-modules'
+} from './loader/shared-modules.ts'
 export {
 	readPluginManifest,
 	topoSortPlugins,
@@ -12,14 +14,14 @@ export {
 	type PluginTopologyDescriptor,
 	type StaticPluginReview,
 	type TopoSortResult,
-} from './loader/manifest'
+} from './loader/manifest.ts'
 export {
 	PluxumRuntime,
 	type PluginStatus,
 	type PluxumRuntimeOptions,
 	type RegisteredPluginRecord,
 	type RegisterPluginOptions,
-} from './lifecycle/container'
+} from './lifecycle/container.ts'
 export {
 	addKeyToKeyring,
 	createKeyring,
@@ -33,10 +35,10 @@ export {
 	type SecretKeyPair,
 	type SecretKeyring,
 	type SecretScope,
-} from './secrets/jwe'
+} from './secrets/jwe.ts'
 export {
 	scanDestructiveSql,
 	sha256Hex,
 	type DestructiveSqlFinding,
 	type DestructiveSqlKind,
-} from './migrate/sql-safety'
+} from './migrate/sql-safety.ts'

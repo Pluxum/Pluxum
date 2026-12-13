@@ -15,6 +15,8 @@ export default defineConfig({
 			'drizzle-orm',
 			'drizzle-orm/pg-core',
 			'oxc-parser',
+			'react',
+			'react/jsx-runtime',
 		],
 	},
 	format: ['esm'],
