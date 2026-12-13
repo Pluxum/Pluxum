@@ -1,10 +1,13 @@
 // Server-only: the tags plugin's own managed database. Rows refer to the forum core's threads and
 // categories by their stable IDs only; there are no foreign keys across plugins.
-import { index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { index, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+export const tagsSchema = pluginSchema('tags')
 
 /** A topic: `key` is how spellings are told apart (`tagKey`), `name` the first spelling used. */
-export const tags = pgTable(
+export const tags = tagsSchema.table(
 	'tags',
 	{
 		id: uuid('id').primaryKey().defaultRandom(),
@@ -21,7 +24,7 @@ export const tags = pgTable(
  * times are copied here so a topic's page can be filtered by what the reader may see and sorted
  * without asking the core first; moves and replies keep them current.
  */
-export const threadTags = pgTable(
+export const threadTags = tagsSchema.table(
 	'thread_tags',
 	{
 		threadId: uuid('thread_id').notNull(),
@@ -39,6 +42,5 @@ export const threadTags = pgTable(
 	],
 )
 
-export const TagsDatabase = defineDatabase({
-	schema: { tags, threadTags },
-})
+export const tagsTables = { tags, threadTags }
+export type TagsTables = typeof tagsTables

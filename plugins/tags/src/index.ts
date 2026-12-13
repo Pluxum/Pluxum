@@ -1,28 +1,20 @@
+import { resolve } from 'node:path'
+import type { ForumApiService } from '@pluxum/api'
+import type { ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import { failure, isEntityId, tagKey, tagsIn, TAG_NAME_MAX, type Principal } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
-import {
-	and,
-	asc,
-	count,
-	countDistinct,
-	desc,
-	eq,
-	gte,
-	inArray,
-	like,
-	notInArray,
-	sql,
-} from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import { tags, TagsDatabase, threadTags } from './database'
-import { TagsWorkbench, type TagsStatus } from './workbench'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { and, asc, count, desc, eq, gte, inArray, like, notInArray, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import { tags, tagsTables, threadTags } from './database.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+// Ensure TypeScript sees `api` and `forum` on `Services` via the imported module declarations.
+type _EnsureServices = [ForumApi, ForumApiService]
+
+export { tags, tagsSchema, tagsTables, threadTags, type TagsTables } from './database.ts'
+
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const TAGS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 /** The extension's ID: its segment of the ext ingress and its key in `/meta`'s slots. */
 export const TAGS_EXT_ID = 'forum-tags'
@@ -38,34 +30,34 @@ export const HOT_DAYS = 7
 const HOT_CACHE_MS = 60_000
 
 /** A topic and how many threads the reader can see under it. */
-export const TagSummary = Type.Object({
-	name: Type.String(),
-	threads: Type.Integer({ minimum: 0 }),
+export const TagSummary = z.object({
+	name: z.string(),
+	threads: z.number().int().min(0),
 })
-export type TagSummary = Static<typeof TagSummary>
+export type TagSummary = z.infer<typeof TagSummary>
 
-export const TagList = Type.Object({ items: Type.Array(TagSummary) })
-export type TagList = Static<typeof TagList>
+export const TagList = z.object({ items: z.array(TagSummary) })
+export type TagList = z.infer<typeof TagList>
 
 /**
  * One page of a topic. The threads are the core's `RecentThreadDto`s, the same as the overview's;
  * the ingress does not check their shape again.
  */
-export const TagPage = Type.Object({
+export const TagPage = z.object({
 	tag: TagSummary,
-	items: Type.Array(Type.Unknown()),
-	page: Type.Integer({ minimum: 1 }),
-	pageSize: Type.Integer({ minimum: 1 }),
-	total: Type.Integer({ minimum: 0 }),
+	items: z.array(z.unknown()),
+	page: z.number().int().min(1),
+	pageSize: z.number().int().min(1),
+	total: z.number().int().min(0),
 })
-export type TagPage = Static<typeof TagPage>
+export type TagPage = z.infer<typeof TagPage>
 
 // GET inputs arrive as query strings.
-const SuggestInput = Type.Object({ q: Type.String({ maxLength: TAG_NAME_MAX * 4 }) })
-const TagPageInput = Type.Object({
-	name: Type.String({ maxLength: TAG_NAME_MAX * 4 }),
-	order: Type.Optional(Type.Union([Type.Literal('active'), Type.Literal('new')])),
-	page: Type.Optional(Type.String({ maxLength: 6 })),
+const SuggestInput = z.object({ q: z.string().max(TAG_NAME_MAX * 4) })
+const TagPageInput = z.object({
+	name: z.string().max(TAG_NAME_MAX * 4),
+	order: z.enum(['active', 'new']).optional(),
+	page: z.string().max(6).optional(),
 })
 
 /** `%`, `_` and `\` match anything in LIKE; they stand for themselves here. */
@@ -86,85 +78,55 @@ function likeEscaped(text: string): string {
  *
  * Stopping it removes all of that; the rows stay stored, and posts written meanwhile are not read.
  */
-// PGlite compiles its WASM module on first use, which can exceed the default start timeout.
-@Plugin({ displayName: 'Pluxum Tags', startTimeoutMs: 30_000 })
-export class ForumTagsPlugin extends BasePlugin {
-	private database!: PluginDatabaseHandle<typeof TagsDatabase>
+export class ForumTagsPlugin extends definePlugin({
+	id: 'tags',
+	inject: ['forum', 'api'],
+	database: tagsTables,
+}) {
 	private readonly hotCache = new Map<string, Readonly<{ at: number; items: TagSummary[] }>>()
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-	) {
-		super()
-	}
-
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(TagsDatabase)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({ id: TAGS_EXT_ID, slots: ['composer.editor', 'home.sidebar'] }),
-		)
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
-				id: TAGS_POST_HOOK_ID,
-				afterWrite: (event) => this.sync(event),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: TAGS_EXT_ID,
-				action: 'suggest',
-				method: 'GET',
-				login: false,
-				input: SuggestInput,
-				output: TagList,
-				handle: async ({ principal, input }) =>
-					Result.ok({ items: await this.suggest(principal, input.q) }),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: TAGS_EXT_ID,
-				action: 'hot',
-				method: 'GET',
-				login: false,
-				input: Type.Object({}),
-				output: TagList,
-				handle: async ({ principal }) => Result.ok({ items: await this.hot(principal) }),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: TAGS_EXT_ID,
-				action: 'threads',
-				method: 'GET',
-				login: false,
-				input: TagPageInput,
-				output: TagPage,
-				handle: ({ principal, input }) =>
-					this.tagPage(principal, input.name, {
-						order: input.order ?? 'active',
-						page: Number.parseInt(input.page ?? '1', 10),
-					}),
-			}),
-		)
-		this.ctx.service(WorkbenchRef)?.publish(TagsWorkbench, {
-			tags: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+	override setup(): void {
+		this.forum.registerUiSlots({ id: TAGS_EXT_ID, slots: ['composer.editor', 'home.sidebar'] })
+		this.forum.registerPostHook({
+			id: TAGS_POST_HOOK_ID,
+			afterWrite: (event) => this.sync(event),
+		})
+		this.api.registerExtAction({
+			extId: TAGS_EXT_ID,
+			action: 'suggest',
+			method: 'GET',
+			login: false,
+			input: SuggestInput,
+			output: TagList,
+			handle: async ({ principal, input }) =>
+				Result.ok({ items: await this.suggest(principal, input.q) }),
+		})
+		this.api.registerExtAction({
+			extId: TAGS_EXT_ID,
+			action: 'hot',
+			method: 'GET',
+			login: false,
+			input: z.object({}),
+			output: TagList,
+			handle: async ({ principal }) => Result.ok({ items: await this.hot(principal) }),
+		})
+		this.api.registerExtAction({
+			extId: TAGS_EXT_ID,
+			action: 'threads',
+			method: 'GET',
+			login: false,
+			input: TagPageInput,
+			output: TagPage,
+			handle: ({ principal, input }) =>
+				this.tagPage(principal, input.name, {
+					order: input.order ?? 'active',
+					page: Number.parseInt(input.page ?? '1', 10),
+				}),
 		})
 	}
 
-	private async workbenchStatus(): Promise<TagsStatus> {
-		const [[all], [threads]] = await this.database.read((db) =>
-			Promise.all([
-				db.select({ value: count() }).from(tags),
-				db.select({ value: countDistinct(threadTags.threadId) }).from(threadTags),
-			]),
-		)
-		return { tags: all?.value ?? 0, threads: threads?.value ?? 0 }
-	}
-
 	private async visibleCategoryIds(principal: Principal): Promise<string[]> {
-		return (await this.core.listCategories(principal)).map((category) => category.id)
+		return (await this.forum.listCategories(principal)).map((category) => category.id)
 	}
 
 	/**
@@ -177,18 +139,14 @@ export class ForumTagsPlugin extends BasePlugin {
 		const visible = await this.visibleCategoryIds(principal)
 		if (visible.length === 0) return []
 		const used = count(threadTags.threadId)
-		const rows = await this.database.read((db) =>
-			db
-				.select({ name: tags.name, key: tags.key, threads: used })
-				.from(tags)
-				.innerJoin(threadTags, eq(threadTags.tagId, tags.id))
-				.where(
-					and(like(tags.key, `%${likeEscaped(key)}%`), inArray(threadTags.categoryId, visible)),
-				)
-				.groupBy(tags.id, tags.name, tags.key)
-				.orderBy(sql`(${tags.key} like ${`${likeEscaped(key)}%`}) desc`, desc(used), asc(tags.key))
-				.limit(SUGGEST_LIMIT),
-		)
+		const rows = await this.ctx.db
+			.select({ name: tags.name, key: tags.key, threads: used })
+			.from(tags)
+			.innerJoin(threadTags, eq(threadTags.tagId, tags.id))
+			.where(and(like(tags.key, `%${likeEscaped(key)}%`), inArray(threadTags.categoryId, visible)))
+			.groupBy(tags.id, tags.name, tags.key)
+			.orderBy(sql`(${tags.key} like ${`${likeEscaped(key)}%`}) desc`, desc(used), asc(tags.key))
+			.limit(SUGGEST_LIMIT)
 		return rows.map(({ name, threads }) => ({ name, threads }))
 	}
 
@@ -204,16 +162,14 @@ export class ForumTagsPlugin extends BasePlugin {
 		if (cached !== undefined && Date.now() - cached.at < HOT_CACHE_MS) return cached.items
 		const since = new Date(Date.now() - HOT_DAYS * 86_400_000)
 		const used = count(threadTags.threadId)
-		const rows = await this.database.read((db) =>
-			db
-				.select({ name: tags.name, threads: used })
-				.from(threadTags)
-				.innerJoin(tags, eq(tags.id, threadTags.tagId))
-				.where(and(inArray(threadTags.categoryId, visible), gte(threadTags.lastPostAt, since)))
-				.groupBy(tags.id, tags.name)
-				.orderBy(desc(used), desc(sql`max(${threadTags.lastPostAt})`))
-				.limit(HOT_LIMIT),
-		)
+		const rows = await this.ctx.db
+			.select({ name: tags.name, threads: used })
+			.from(threadTags)
+			.innerJoin(tags, eq(tags.id, threadTags.tagId))
+			.where(and(inArray(threadTags.categoryId, visible), gte(threadTags.lastPostAt, since)))
+			.groupBy(tags.id, tags.name)
+			.orderBy(desc(used), desc(sql`max(${threadTags.lastPostAt})`))
+			.limit(HOT_LIMIT)
 		// A handful of reader groups at most; old entries are simply replaced.
 		if (this.hotCache.size > 32) this.hotCache.clear()
 		this.hotCache.set(cacheKey, { at: Date.now(), items: rows })
@@ -228,9 +184,10 @@ export class ForumTagsPlugin extends BasePlugin {
 	): Promise<ForumResult<TagPage>> {
 		const key = tagKey(name.trim())
 		const page = Number.isSafeInteger(request.page) && request.page > 0 ? request.page : 1
-		const [tag] = await this.database.read((db) =>
-			db.select({ id: tags.id, name: tags.name }).from(tags).where(eq(tags.key, key)),
-		)
+		const [tag] = await this.ctx.db
+			.select({ id: tags.id, name: tags.name })
+			.from(tags)
+			.where(eq(tags.key, key))
 		if (tag === undefined || key === '') {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'tag' }))
 		}
@@ -243,18 +200,17 @@ export class ForumTagsPlugin extends BasePlugin {
 			request.order === 'new'
 				? [desc(threadTags.threadCreatedAt), desc(threadTags.threadId)]
 				: [desc(threadTags.lastPostAt), desc(threadTags.threadId)]
-		const { total, ids } = await this.database.read(async (db) => {
-			const [counted] = await db.select({ value: count() }).from(threadTags).where(where)
-			const rows = await db
-				.select({ threadId: threadTags.threadId })
-				.from(threadTags)
-				.where(where)
-				.orderBy(...order)
-				.limit(TAG_PAGE_SIZE)
-				.offset((page - 1) * TAG_PAGE_SIZE)
-			return { total: counted?.value ?? 0, ids: rows.map((row) => row.threadId) }
-		})
-		const items = await this.core.getThreadSummaries(principal, ids)
+		const [counted] = await this.ctx.db.select({ value: count() }).from(threadTags).where(where)
+		const rows = await this.ctx.db
+			.select({ threadId: threadTags.threadId })
+			.from(threadTags)
+			.where(where)
+			.orderBy(...order)
+			.limit(TAG_PAGE_SIZE)
+			.offset((page - 1) * TAG_PAGE_SIZE)
+		const total = counted?.value ?? 0
+		const ids = rows.map((row) => row.threadId)
+		const items = await this.forum.getThreadSummaries(principal, ids)
 		return Result.ok({
 			tag: { name: tag.name, threads: total },
 			items,
@@ -276,7 +232,7 @@ export class ForumTagsPlugin extends BasePlugin {
 				return
 			case 'post.updated': {
 				if (!event.opening) return
-				const [summary] = await this.core.getThreadSummaries(event.principal, [event.threadId])
+				const [summary] = await this.forum.getThreadSummaries(event.principal, [event.threadId])
 				await this.file(event.threadId, event.body, {
 					categoryId: event.categoryId,
 					threadCreatedAt: new Date(event.createdAt),
@@ -286,25 +242,19 @@ export class ForumTagsPlugin extends BasePlugin {
 			}
 			case 'thread.updated':
 				if (event.categoryId === event.previousCategoryId) return
-				await this.database.transaction((tx) =>
-					tx
-						.update(threadTags)
-						.set({ categoryId: event.categoryId })
-						.where(eq(threadTags.threadId, event.threadId)),
-				)
+				await this.ctx.db
+					.update(threadTags)
+					.set({ categoryId: event.categoryId })
+					.where(eq(threadTags.threadId, event.threadId))
 				return
 			case 'post.created':
-				await this.database.transaction((tx) =>
-					tx
-						.update(threadTags)
-						.set({ lastPostAt: new Date(event.createdAt) })
-						.where(eq(threadTags.threadId, event.threadId)),
-				)
+				await this.ctx.db
+					.update(threadTags)
+					.set({ lastPostAt: new Date(event.createdAt) })
+					.where(eq(threadTags.threadId, event.threadId))
 				return
 			case 'thread.deleted':
-				await this.database.transaction((tx) =>
-					tx.delete(threadTags).where(eq(threadTags.threadId, event.threadId)),
-				)
+				await this.ctx.db.delete(threadTags).where(eq(threadTags.threadId, event.threadId))
 				return
 			default:
 		}
@@ -318,7 +268,7 @@ export class ForumTagsPlugin extends BasePlugin {
 	): Promise<void> {
 		if (!isEntityId(threadId)) return
 		const names = tagsIn(body)
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			// The names are distinct by key, so one upsert can take them all.
 			const rows =
 				names.length === 0
@@ -348,3 +298,5 @@ export class ForumTagsPlugin extends BasePlugin {
 		this.hotCache.clear()
 	}
 }
+
+export default ForumTagsPlugin
