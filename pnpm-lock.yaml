@@ -502,6 +502,9 @@ importers:
       '@pluxum/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@pluxum/search':
+        specifier: workspace:*
+        version: link:../../plugins/search
       '@pluxum/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -2358,49 +2361,34 @@ importers:
       '@node-rs/jieba':
         specifier: catalog:backend
         version: 2.0.4
-      '@pluxel/core':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+core-36d5274894d9
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+core-36d5274894d9
-      '@pluxel/host':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+host-4b1974a19ccb
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+host-4b1974a19ccb
-      '@pluxel/services':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+services-b68c1e4f313f
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+services-b68c1e4f313f
-      '@pluxel/workbench':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+workbench-feb1640570e2
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+workbench-feb1640570e2
+      '@pluxum/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pluxum/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       drizzle-orm:
         specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
         version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-      valibot:
+      zod:
         specifier: catalog:validation
-        version: 1.5.0(typescript@7.0.2)
-      valibot-form:
-        specifier: link:../../.pluxel/sources/6b76349dc399/valibot-form-d4e1d265acb7
-        version: link:../../.pluxel/sources/6b76349dc399/valibot-form-d4e1d265acb7
+        version: 4.6.7
     devDependencies:
       '@electric-sql/pglite':
         specifier: 0.6.0
         version: 0.6.0
-      '@pluxel/cli':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+cli-19d933e4f28c
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+cli-19d933e4f28c
-      '@pluxel/test':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+test-8a545c96d23f
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+test-8a545c96d23f
       '@pluxum/api':
         specifier: workspace:*
         version: link:../api
       '@pluxum/auth':
         specifier: workspace:*
         version: link:../auth
-      '@pluxum/core':
-        specifier: workspace:*
-        version: link:../core
       '@pluxum/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@pluxum/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
       '@types/node':
         specifier: catalog:tooling
         version: 26.6.6

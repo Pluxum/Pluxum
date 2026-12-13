@@ -11,6 +11,7 @@ import {
 } from '@pluxum/core'
 import { ForumFooterPlugin } from '@pluxum/footer'
 import { ForumPresencePlugin } from '@pluxum/presence'
+import { ForumSearchPlugin, SEARCH_MIGRATIONS_DIR } from '@pluxum/search'
 import { ATTACHMENTS_MIGRATIONS_DIR, ForumAttachmentsPlugin } from '@pluxum/attachments'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import {
@@ -241,6 +242,9 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('presence')) {
 		runtime.registerBuiltIn(ForumPresencePlugin)
+	}
+	if (!runtime.getState('search')) {
+		runtime.registerBuiltIn(ForumSearchPlugin, { migrations: SEARCH_MIGRATIONS_DIR })
 	}
 
 	await runtime.startAll()
