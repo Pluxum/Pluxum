@@ -175,6 +175,7 @@ export type { ContentRendererContribution } from './content'
 export { GHOST_DISPLAY_NAME, GHOST_HANDLE, GHOST_SUBJECT } from './removals'
 export type { UserRemoval, UserRemovalContribution } from './removals'
 export { ForumCoreConfig } from './config'
+export { BRAND_ASSET_RULES } from './brand'
 export {
 	FOOTER_GROUP_MAX,
 	FOOTER_LABEL_MAX,

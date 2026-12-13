@@ -190,14 +190,14 @@ async function bootWebHost(): Promise<HostBootState> {
 
 	const { app: httpApp, ingress } = createPluxumHttpApp({
 		runtime,
-		// Plugin state carries error text; only accounts that may manage roles see it.
+		// Plugin state carries error text; only accounts that may open /admin see it.
 		authorizeAdmin: async (request) => {
 			const auth = runtime.getService('auth')
 			const forum = runtime.getService('forum')
 			if (!auth || !forum) return false
 			const authentication = await auth.authenticate(request)
 			if (authentication.status !== 'authenticated') return false
-			return forum.can(await forum.principalOf(authentication.userId), 'roles.manage')
+			return forum.can(await forum.principalOf(authentication.userId), 'admin.access')
 		},
 	})
 

@@ -461,9 +461,6 @@ export type ThemeId = (typeof THEME_IDS)[number]
 export const BRAND_ASSET_KINDS = ['logo', 'icon', 'social'] as const
 export type BrandAssetKind = (typeof BRAND_ASSET_KINDS)[number]
 
-/** Workbench messages are small, so a brand image goes up in chunks of at most this many bytes. */
-export const BRAND_UPLOAD_CHUNK_BYTES = 48 * 1024
-
 export function isBrandAssetKind(value: unknown): value is BrandAssetKind {
 	return typeof value === 'string' && (BRAND_ASSET_KINDS as readonly string[]).includes(value)
 }

@@ -1,14 +1,10 @@
-import { sValidator } from '@hono/standard-validator'
 import { type AuthFailure, type Logout } from '@pluxum/auth'
-import { ACTIVITY_WAIT_MAX_MS, type ActivityWait, type ForumResult } from '@pluxum/core'
+import { ACTIVITY_WAIT_MAX_MS, type ActivityWait } from '@pluxum/core'
 import {
 	failure as keyed,
 	GUEST,
 	isBrandAssetKind,
 	LIMITS,
-	type ApiError,
-	type ForumError,
-	type ForumErrorCode,
 	type MetaDto,
 	type PageRequest,
 	type Principal,
@@ -24,6 +20,8 @@ import {
 	type ExtActionMethod,
 	type ExtFileContribution,
 } from './ext'
+import { adminRoutes } from './admin'
+import { ApiFailure, errorResponse, noContent, validateJson, validateQuery, valueOf } from './http'
 import * as schema from './schemas'
 
 export { fetchPublicHttp, publicHttpUrl } from '@pluxum/runtime'
@@ -53,16 +51,6 @@ export type RawHandlerContribution = Readonly<{
 /** Public prefix for every forum HTTP route. */
 export const FORUM_API_PREFIX = '/api/forum'
 
-const STATUS: Readonly<Record<ForumErrorCode, number>> = {
-	invalid: 422,
-	unauthenticated: 401,
-	forbidden: 403,
-	not_found: 404,
-	conflict: 409,
-	unavailable: 503,
-	rate_limited: 429,
-}
-
 async function runRawCandidates(
 	candidates: readonly RawHandlerContribution[],
 	request: Request,
@@ -75,27 +63,12 @@ async function runRawCandidates(
 	return runRawCandidates(candidates, request, index + 1)
 }
 
-function errorResponse(status: number, error: ApiError): Response {
-	return Response.json({ error }, { status })
-}
-
 const AUTH_STATUS: Readonly<Record<AuthFailure['code'], number>> = {
 	unavailable: 503,
 	rejected: 400,
 	unauthenticated: 401,
 }
 
-/** Carries an expected failure from a handler to the shared error response. */
-class ApiFailure extends Error {
-	constructor(
-		readonly status: number,
-		readonly failure: ApiError,
-	) {
-		super(failure.message)
-	}
-}
-
-const forumFailure = (failure: ForumError) => new ApiFailure(STATUS[failure.code], failure)
 const authFailure = (failure: AuthFailure) =>
 	new ApiFailure(AUTH_STATUS[failure.code], {
 		code: failure.code === 'rejected' ? 'invalid' : failure.code,
@@ -125,17 +98,6 @@ function testLoginInputOf(body: unknown): { name: string; admin: boolean } | nul
 	if (typeof body !== 'object' || body === null || !('name' in body)) return null
 	if (typeof body.name !== 'string') return null
 	return { name: body.name, admin: 'admin' in body && body.admin === true }
-}
-
-/** The value of a core result; a failure becomes the error response every forum route shares. */
-function valueOf<T>(result: ForumResult<T>): T {
-	if (result.isErr()) throw forumFailure(result.error)
-	return result.value
-}
-
-function noContent(result: ForumResult<void>): Response {
-	valueOf(result)
-	return new Response(null, { status: 204 })
 }
 
 /** A non-negative integer from a query string, or undefined for anything else. */
@@ -172,18 +134,6 @@ function contentDisposition(inline: boolean, filename?: string): string {
 	const ascii = clean.replaceAll(/[^\x20-\x7e]|["\\;]/g, '_')
 	return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(clean)}`
 }
-
-const validateJson = <S extends StandardSchemaV1>(targetSchema: S) =>
-	sValidator('json', targetSchema, (result) => {
-		if (!result.success) return errorResponse(422, keyed('invalid', 'request.invalid'))
-		return undefined
-	})
-
-const validateQuery = <S extends StandardSchemaV1>(targetSchema: S) =>
-	sValidator('query', targetSchema, (result) => {
-		if (!result.success) return errorResponse(422, keyed('invalid', 'request.invalid'))
-		return undefined
-	})
 
 async function readJsonPayload(request: Request, fallbackEmpty: unknown): Promise<unknown> {
 	const text = await request.text()
@@ -292,6 +242,15 @@ export class ForumApiPlugin extends definePlugin({
 		})
 
 		app.notFound(() => errorResponse(404, keyed('not_found', 'route.not_found')))
+
+		app.route(
+			'/admin',
+			adminRoutes({
+				forum: core,
+				viewer: (request) => this.viewer(request),
+				actor: (request) => this.actor(request),
+			}),
+		)
 
 		app.get('/ping', (c) =>
 			c.json({

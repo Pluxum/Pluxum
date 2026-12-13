@@ -630,4 +630,63 @@ describe('ext ingress', () => {
 		expect((await api.call('GET', '/ext/test-echo/nope')).status).toBe(404)
 		expect((await api.call('GET', '/ext/other/whoami')).status).toBe(404)
 	})
+
+	it('opens /admin only to accounts with admin.access, acting as themselves', async () => {
+		await using env = await startAs(['admin'])
+		const { harness, core, apiClient: admin } = env
+		const member = (await core.ensureUser({ subject: 'test:member', displayName: 'M' })).unwrap()
+		const moderator = (await core.ensureUser({ subject: 'test:mod', displayName: 'Mod' })).unwrap()
+		await core.grantRole(moderator.id, 'moderator')
+
+		expect(await client(harness).call('GET', '/admin/roles')).toEqual({
+			status: 401,
+			body: error('unauthenticated', 'auth.required'),
+		})
+		expect(
+			await client(harness, { 'x-test-user': member.id }).call('GET', '/admin/users'),
+		).toMatchObject({ status: 403 })
+
+		// admin.access opens the area; each operation still needs its own node.
+		const adminRoles = await admin.ok<{ roles: { id: string }[] }>('GET', '/admin/roles')
+		const modId = adminRoles.roles.find((role) => role.id === 'moderator')?.id ?? ''
+		await admin.ok('PUT', `/admin/roles/${modId}/grants`, {
+			node: 'admin.access',
+			categoryId: null,
+			value: true,
+		})
+		const mod = client(harness, { 'x-test-user': moderator.id })
+		expect((await mod.call('GET', '/admin/users')).status).toBe(200)
+		expect(await mod.call('GET', '/admin/roles')).toMatchObject({ status: 403 })
+
+		// The built-in admin role cannot lock itself out of /admin.
+		expect(
+			await admin.call('PUT', '/admin/roles/admin/grants', {
+				node: 'admin.access',
+				categoryId: null,
+				value: false,
+			}),
+		).toMatchObject({ status: 422, body: error('invalid', 'role.built_in') })
+
+		// Writes from another site are refused before anything else.
+		expect(
+			await admin.call('POST', '/admin/roles', { name: 'X' }, { origin: 'https://evil.test' }),
+		).toEqual({ status: 403, body: error('forbidden', 'request.cross_site') })
+
+		expect(
+			await admin.call('POST', '/admin/permissions/check', {
+				target: { kind: 'user', userId: moderator.id },
+				node: 'admin.access',
+				categoryId: null,
+			}),
+		).toMatchObject({ status: 200, body: { allowed: true, resolution: { value: true } } })
+
+		const tooBig = await harness.request(
+			new Request('http://pluxum.test/api/forum/admin/brand/icon', {
+				method: 'PUT',
+				headers: { 'x-test-user': (await admin.ok<MetaDto>('GET', '/meta')).viewer.user?.id ?? '' },
+				body: new Uint8Array(300 * 1024),
+			}),
+		)
+		expect(tooBig.status).toBe(413)
+	})
 })
