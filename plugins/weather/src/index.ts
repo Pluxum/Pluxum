@@ -1,18 +1,14 @@
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumCorePlugin, type CategoryActivity } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import type { Workbench } from '@pluxel/workbench'
-import { Type, type Static } from 'typebox'
-import { WeatherWorkbench, type WeatherStatus } from './workbench'
-
-const WorkbenchRef = defineServiceRef<Workbench>()
+import type { ForumApiService } from '@pluxum/api'
+import type { CategoryActivity } from '@pluxum/core'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { z } from 'zod'
 
 /** The extension's ID: its segment of the ext ingress and its key in `/meta`'s slots. */
 export const WEATHER_EXT_ID = 'forum-weather'
 
 /** How often the weather is worked out again. */
-export const REFRESH_MS = 10 * 60_000
+export const REFRESH_EVERY = '10m'
 
 export const WEATHER_LEVELS = ['hot', 'sunny', 'cloudy', 'quiet'] as const
 export type WeatherLevel = (typeof WEATHER_LEVELS)[number]
@@ -52,30 +48,25 @@ export function weatherOf(
 	return 'quiet'
 }
 
-export const CategoryWeather = Type.Object({
-	categoryId: Type.String(),
-	level: Type.Union([
-		Type.Literal('hot'),
-		Type.Literal('sunny'),
-		Type.Literal('cloudy'),
-		Type.Literal('quiet'),
-	]),
-	last24h: Type.Integer({ minimum: 0 }),
+export const CategoryWeather = z.object({
+	categoryId: z.string(),
+	level: z.enum(WEATHER_LEVELS),
+	last24h: z.number().int().min(0),
 	/** Trimmed posts per day over complete baseline days before (up to 14), rounded to one decimal, or null when too new. */
-	dailyAverage: Type.Union([Type.Number({ minimum: 0 }), Type.Null()]),
+	dailyAverage: z.number().min(0).nullable(),
 })
-export type CategoryWeather = Static<typeof CategoryWeather>
+export type CategoryWeather = z.infer<typeof CategoryWeather>
 
-export const WeatherReport = Type.Object({
-	items: Type.Array(CategoryWeather),
-	updatedAt: Type.Union([Type.String(), Type.Null()]),
+export const WeatherReport = z.object({
+	items: z.array(CategoryWeather),
+	updatedAt: z.string().nullable(),
 })
-export type WeatherReport = Static<typeof WeatherReport>
+export type WeatherReport = z.infer<typeof WeatherReport>
 
 type Forecast = Readonly<{ at: Date; byCategory: ReadonlyMap<string, CategoryWeather> }>
 
 /**
- * 版块天气. Every `REFRESH_MS` it reads how busy each category was (the core's
+ * 版块天气. Every `REFRESH_EVERY` it reads how busy each category was (the core's
  * `categoryActivity`) and keeps a weather per category in memory: nothing is stored.
  *
  * Contributes:
@@ -84,64 +75,47 @@ type Forecast = Readonly<{ at: Date; byCategory: ReadonlyMap<string, CategoryWea
  * - `extActions` `GET /api/forum/ext/forum-weather/all`: the weather of every category the reader
  *   may see.
  */
-@Plugin({ displayName: 'Pluxum Weather' })
-export class ForumWeatherPlugin extends BasePlugin {
+export class ForumWeatherPlugin extends definePlugin({
+	id: 'weather',
+	inject: ['forum', 'api'],
+}) {
 	private forecast: Forecast | null = null
 	private pending: Promise<Forecast> | null = null
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-	) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: WEATHER_EXT_ID,
-				slots: ['category.header', 'category.badges', 'home.sidebar'],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: WEATHER_EXT_ID,
-				action: 'all',
-				method: 'GET',
-				login: false,
-				input: Type.Object({}),
-				output: WeatherReport,
-				handle: async ({ principal }) => {
-					const forecast = await this.current()
-					const visible = await this.core.listCategories(principal)
-					const items = visible.filter(isBoard).map(
-						(category) =>
-							forecast.byCategory.get(category.id) ?? {
-								categoryId: category.id,
-								level: 'quiet' as const,
-								last24h: 0,
-								dailyAverage: null,
-							},
-					)
-					return Result.ok({ items, updatedAt: forecast.at.toISOString() })
-				},
-			}),
-		)
-		const timer = setInterval(() => void this.refresh().catch(() => {}), REFRESH_MS)
-		this.ctx.effects.defer(() => clearInterval(timer))
-		this.ctx.service(WorkbenchRef)?.publish(WeatherWorkbench, {
-			weather: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+	override setup(): void {
+		this.forum.registerUiSlots({
+			id: WEATHER_EXT_ID,
+			slots: ['category.header', 'category.badges', 'home.sidebar'],
+		})
+		this.registerActions(this.api)
+		this.ctx.jobs.memoryEvery(REFRESH_EVERY, 'refresh', async () => {
+			await this.refresh()
 		})
 	}
 
-	private async workbenchStatus(): Promise<WeatherStatus> {
-		const forecast = await this.current()
-		const counts = { hot: 0, sunny: 0, cloudy: 0, quiet: 0 }
-		const categories = await this.core.listCategories({ userId: null, roles: ['admin'] })
-		for (const category of categories.filter(isBoard)) {
-			counts[forecast.byCategory.get(category.id)?.level ?? 'quiet'] += 1
-		}
-		return { ...counts, updatedAt: forecast.at.toISOString() }
+	private registerActions(api: ForumApiService): void {
+		api.registerExtAction({
+			extId: WEATHER_EXT_ID,
+			action: 'all',
+			method: 'GET',
+			login: false,
+			input: z.object({}),
+			output: WeatherReport,
+			handle: async ({ principal }) => {
+				const forecast = await this.current()
+				const visible = await this.forum.listCategories(principal)
+				const items = visible.filter(isBoard).map(
+					(category) =>
+						forecast.byCategory.get(category.id) ?? {
+							categoryId: category.id,
+							level: 'quiet' as const,
+							last24h: 0,
+							dailyAverage: null,
+						},
+				)
+				return Result.ok({ items, updatedAt: forecast.at.toISOString() })
+			},
+		})
 	}
 
 	/** The latest forecast, worked out now when there is none yet. */
@@ -154,7 +128,7 @@ export class ForumWeatherPlugin extends BasePlugin {
 		if (this.pending !== null) return this.pending
 		this.pending = (async () => {
 			try {
-				const activity = await this.core.categoryActivity()
+				const activity = await this.forum.categoryActivity()
 				const byCategory = new Map(
 					activity.map((entry) => [
 						entry.categoryId,
@@ -170,7 +144,7 @@ export class ForumWeatherPlugin extends BasePlugin {
 				this.forecast = { at: new Date(), byCategory }
 				return this.forecast
 			} catch (error) {
-				this.ctx.logger.error('could not work out the weather', { error })
+				this.ctx.log.error('could not work out the weather', { error })
 				throw error
 			} finally {
 				this.pending = null
@@ -179,3 +153,5 @@ export class ForumWeatherPlugin extends BasePlugin {
 		return this.pending
 	}
 }
+
+export default ForumWeatherPlugin
