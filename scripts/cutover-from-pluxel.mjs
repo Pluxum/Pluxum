@@ -39,7 +39,8 @@ import {
 	diffieHellman,
 	hkdfSync,
 } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { createWriteStream, existsSync } from 'node:fs'
+import { pipeline } from 'node:stream/promises'
 import { chmod, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -1119,34 +1120,32 @@ async function runBackup(dbUrl, backupFile, pgContainer) {
 	const dbName = parsed.pathname.replace(/^\//, '')
 
 	await mkdir(resolve(backupFile, '..'), { recursive: true })
-	const { createWriteStream } = await import('node:fs')
-
-	await new Promise((resolveDone, rejectDone) => {
-		const hasLocalPgDump = existsSync('/usr/bin/pg_dump') || existsSync('/usr/local/bin/pg_dump')
-		const proc = hasLocalPgDump
-			? spawn('pg_dump', ['--format=custom', '--file', backupFile, dbUrl], {
-					env: { ...process.env, PGPASSWORD: password },
-					stdio: ['ignore', 'inherit', 'inherit'],
-				})
-			: spawn(
-					'docker',
-					['exec', pgContainer, 'pg_dump', '-U', user, '-d', dbName, '--format=custom'],
-					{
-						stdio: ['ignore', 'pipe', 'inherit'],
-					},
-				)
-
-		if (!hasLocalPgDump) {
-			const out = createWriteStream(backupFile)
-			proc.stdout.pipe(out)
-			out.on('error', rejectDone)
-		}
-		proc.on('error', rejectDone)
-		proc.on('exit', (code) => {
-			if (code === 0) resolveDone()
-			else rejectDone(new Error(`pg_dump exited with code ${code}`))
-		})
-	})
+	const hasLocalPgDump = existsSync('/usr/bin/pg_dump') || existsSync('/usr/local/bin/pg_dump')
+	const safeUrl = new URL(parsed)
+	safeUrl.password = ''
+	const out = createWriteStream(backupFile, { flags: 'wx', mode: 0o600 })
+	const proc = hasLocalPgDump
+		? spawn('pg_dump', ['--format=custom', safeUrl.href], {
+				env: { ...process.env, PGPASSWORD: password },
+				stdio: ['ignore', 'pipe', 'inherit'],
+			})
+		: spawn(
+				'docker',
+				['exec', pgContainer, 'pg_dump', '-U', user, '-d', dbName, '--format=custom'],
+				{
+					stdio: ['ignore', 'pipe', 'inherit'],
+				},
+			)
+	await Promise.all([
+		pipeline(proc.stdout, out),
+		new Promise((resolveDone, rejectDone) => {
+			proc.on('error', rejectDone)
+			proc.on('close', (code) => {
+				if (code === 0) resolveDone()
+				else rejectDone(new Error(`pg_dump exited with code ${code}`))
+			})
+		}),
+	])
 }
 
 // ---------------------------------------------------------------------------
@@ -1165,7 +1164,7 @@ Options:
   --pg-container <name>     Docker container for pg_dump fallback (default: PG_CONTAINER or pluxum-postgres)
   --dry-run                 Read-only verification & plan output (writes nothing)
   --i-mean-production       Required when running without --dry-run on database "pluxum"
-  --skip-role-drop          Keep cluster-wide roles (still runs REASSIGN OWNED + DROP OWNED)
+  --skip-role-drop          Required for production rollback; keep roles (still runs REASSIGN OWNED + DROP OWNED)
   --allow-unknown-schemas   Warn instead of failing on unmapped pluxel_package_* schemas
   --help                    Show this help`)
 }
@@ -1268,12 +1267,17 @@ function printSmokeChecksAndRollback(backupPath, dbUrl, pgContainer) {
 	const parsed = new URL(dbUrl)
 	const dbName = parsed.pathname.replace(/^\//, '')
 	const user = decodeURIComponent(parsed.username || 'pluxum')
+	const restoreDb = `${dbName}_restore`
 	const restoreCmd = pgContainer
-		? `docker exec -i ${pgContainer} pg_restore -U ${user} -d ${dbName} --clean --if-exists < ${backupPath}`
-		: `pg_restore --clean --if-exists --dbname="${dbUrl}" ${backupPath}`
-	console.log(`  2. Restore PostgreSQL backup:`)
+		? `docker exec -i ${pgContainer} pg_restore -U ${user} -d ${restoreDb} --exit-on-error < ${backupPath}`
+		: `pg_restore --exit-on-error --dbname=${restoreDb} ${backupPath}`
+	console.log(
+		`  2. Verify the pre-cutover dump and original roles. Create an EMPTY database ${restoreDb} on the same cluster, then restore:`,
+	)
 	console.log(`     ${restoreCmd}`)
-	console.log('  3. Start the previous v1 Pluxel services (`app` and `web-public`).')
+	console.log(
+		'  3. Validate the restored database and point v1 at it before starting the previous Pluxel services (`app` and `web-public`).',
+	)
 	console.log('  4. Keep the backup and old `.pluxel` data directory for at least 7 days.')
 }
 
@@ -1403,6 +1407,14 @@ async function main() {
 			}
 		}
 
+		const liveProduction = currentDb === 'pluxum' && !dryRun
+		if (liveProduction && !values['skip-role-drop']) {
+			throw new Error(
+				'Production requires --skip-role-drop: pg_dump does not back up cluster roles. Retire them after the rollback window.',
+			)
+		}
+		if (liveProduction && !values.backup) throw new Error('Production cutover requires --backup')
+
 		// Backup command & optional execution
 		const backupCmd = formatBackupCommand(
 			dbUrl,
@@ -1439,8 +1451,12 @@ async function main() {
 		)
 		const activeInstances = instancesRes.rows.filter((r) => r.state === 'active')
 
+		// Only touch roles owned by active plugin instances, never arbitrary cluster roles.
 		const rolesRes = await client.query(
-			`SELECT rolname FROM pg_roles WHERE rolname LIKE 'pluxel_%' ORDER BY rolname`,
+			`SELECT r.rolname FROM pg_roles r
+			 JOIN pluxel_system.database_instances i ON i.physical_role = r.rolname
+			 WHERE i.state = 'active' AND starts_with(i.physical_schema, 'pluxel_package_')
+			   AND r.rolname = i.physical_schema || '_r' AND NOT r.rolsuper ORDER BY r.rolname`,
 		)
 		const pluxelRoles = rolesRes.rows.map((r) => String(r.rolname))
 
@@ -1463,8 +1479,10 @@ async function main() {
 		const triggersRes = await client.query(
 			`SELECT DISTINCT event_object_schema AS schema_name, event_object_table AS table_name, trigger_name
 			 FROM information_schema.triggers
-			 WHERE event_object_schema LIKE 'pluxel_package_%'
-			    OR action_statement LIKE '%pluxel_system%'
+			 WHERE starts_with(trigger_name, 'pluxel_outbox_')
+			   AND event_object_schema IN (
+			     SELECT physical_schema FROM pluxel_system.database_instances WHERE state = 'active'
+			   )
 			 ORDER BY event_object_schema, event_object_table, trigger_name`,
 		)
 
@@ -1608,6 +1626,22 @@ async function main() {
 			process.env.PLUXEL_VAULT_DEPLOY_IDENTITY ?? '',
 		)
 
+		if (!dryRun && configWarnings.length) {
+			throw new Error(
+				'Incomplete OIDC configuration; provide FORUM_OIDC_ISSUER and FORUM_OIDC_CLIENT_ID before cutover',
+			)
+		}
+		if (
+			liveProduction &&
+			(!rawConfigs.length ||
+				unknownConfigs.length ||
+				!vaultResult.present ||
+				vaultResult.unknownNamespaces.length)
+		) {
+			throw new Error(
+				'Missing or unmapped production config/vault data; check --pluxel-data and owner mapping',
+			)
+		}
 		const migratedSecrets = []
 		if (!vaultResult.present) {
 			console.log(`  No Pluxel vault found at ${vaultDir}; skipping secret export.`)
