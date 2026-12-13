@@ -472,18 +472,33 @@ importers:
       '@lingui/react':
         specifier: catalog:frontend
         version: 6.12.0(@babel/core@7.29.7(supports-color@10.2.2))(react@19.3.1)
+      '@pluxum/agents':
+        specifier: workspace:*
+        version: link:../../plugins/agents
       '@pluxum/api':
         specifier: workspace:*
         version: link:../../plugins/api
       '@pluxum/auth':
         specifier: workspace:*
         version: link:../../plugins/auth
+      '@pluxum/bounty':
+        specifier: workspace:*
+        version: link:../../plugins/bounty
       '@pluxum/core':
         specifier: workspace:*
         version: link:../../plugins/core
+      '@pluxum/digest':
+        specifier: workspace:*
+        version: link:../../plugins/digest
       '@pluxum/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@pluxum/follows':
+        specifier: workspace:*
+        version: link:../../plugins/follows
+      '@pluxum/forks':
+        specifier: workspace:*
+        version: link:../../plugins/forks
       '@pluxum/posts':
         specifier: workspace:*
         version: link:../../plugins/posts
@@ -493,6 +508,12 @@ importers:
       '@pluxum/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@pluxum/tags':
+        specifier: workspace:*
+        version: link:../../plugins/tags
+      '@pluxum/trust':
+        specifier: workspace:*
+        version: link:../../plugins/trust
       '@pluxum/ui':
         specifier: workspace:*
         version: link:../../packages/ui
