@@ -1,223 +1,180 @@
+import { resolve } from 'node:path'
+import type { ForumApiService } from '@pluxum/api'
+import type { ForumAuthService } from '@pluxum/auth'
+import type { ForumApi, ForumResult } from '@pluxum/core'
 import { failure, GUEST, isEntityId, type Principal } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth } from '@pluxum/auth'
-import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
-import { ForumPostsPlugin } from '@pluxum/posts'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
-import { count, eq } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import * as v from 'valibot'
-import * as f from 'valibot-form'
-import { DigestDatabase, digestState } from './database'
-import { DigestWorkbench, type DigestStatus } from './workbench'
+import type { PostsApi } from '@pluxum/posts'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { eq } from 'drizzle-orm'
+import { z } from 'zod'
+import { digestState, digestTables } from './database.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+type _EnsureServices = [ForumApi, ForumApiService, ForumAuthService, PostsApi]
+
+export { digestSchema, digestState, digestTables, type DigestTables } from './database.ts'
+
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const DIGEST_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 export const DIGEST_EXT_ID = 'forum-digest'
 const HOUR_MS = 3_600_000
 const WEEK_MS = 7 * 86_400_000
 
-export const ForumDigestConfig = v.object({
-	awayThresholdHours: v.optional(
-		v.pipe(
-			v.number(),
-			v.integer(),
-			v.minValue(1),
-			v.maxValue(720),
-			f.formMeta({
-				title: '触发回顾的离开小时数',
-				description: '离线超过这么久再回来时，首页展示「你离开期间」摘要卡片',
-			}),
-		),
-		24,
-	),
-	weeklyEnabled: v.optional(v.pipe(v.boolean(), f.formMeta({ title: '开启每周邮件摘要' })), true),
+export const ForumDigestConfig = z.object({
+	awayThresholdHours: z.number().int().min(1).max(720).default(24).meta({
+		title: '触发回顾的离开小时数',
+		description: '离线超过这么久再回来时，首页展示「你离开期间」摘要卡片',
+	}),
+	weeklyEnabled: z
+		.boolean()
+		.default(true)
+		.meta({ title: '开启每周邮件摘要', 'x-ui': { widget: 'switch' } }),
 })
-export type ForumDigestConfig = v.InferOutput<typeof ForumDigestConfig>
+export type ForumDigestConfig = z.infer<typeof ForumDigestConfig>
 
-const RecapThreadDto = Type.Object({
-	threadId: Type.String(),
-	threadRef: Type.String(),
-	title: Type.String(),
-	categorySlug: Type.String(),
-	replyCount: Type.Integer(),
-	highlightScore: Type.Optional(Type.Integer()),
-})
+export type DigestApi = Readonly<{
+	/** Sends weekly email digest to opted-in members who haven't been emailed in the last 7 days. */
+	runWeeklyDigest(nowMs?: number): Promise<Readonly<{ sent: number; skipped: number }>>
+}>
 
-const RepliedThreadDto = Type.Object({
-	threadId: Type.String(),
-	threadRef: Type.String(),
-	title: Type.String(),
-	categorySlug: Type.String(),
-	newReplies: Type.Integer(),
+declare module '@pluxum/sdk' {
+	interface Services {
+		digest: DigestApi
+	}
+}
+
+const RecapThreadDto = z.object({
+	threadId: z.string(),
+	threadRef: z.string(),
+	title: z.string(),
+	categorySlug: z.string(),
+	replyCount: z.number().int(),
+	highlightScore: z.number().int().optional(),
 })
 
-export const RecapOutput = Type.Object({
-	show: Type.Boolean(),
-	awaySince: Type.Union([Type.String(), Type.Null()]),
-	repliedThreads: Type.Array(RepliedThreadDto),
-	hotThreads: Type.Array(RecapThreadDto),
+const RepliedThreadDto = z.object({
+	threadId: z.string(),
+	threadRef: z.string(),
+	title: z.string(),
+	categorySlug: z.string(),
+	newReplies: z.number().int(),
 })
 
-const PreferencesDto = Type.Object({
-	weeklyEnabled: Type.Boolean(),
-	mailAvailable: Type.Boolean(),
+export const RecapOutput = z.object({
+	show: z.boolean(),
+	awaySince: z.string().nullable(),
+	repliedThreads: z.array(RepliedThreadDto),
+	hotThreads: z.array(RecapThreadDto),
 })
 
-const TouchInput = Type.Object({
-	nowIso: Type.Optional(Type.String({ maxLength: 64 })),
+const PreferencesDto = z.object({
+	weeklyEnabled: z.boolean(),
+	mailAvailable: z.boolean(),
 })
-const TouchOutput = Type.Object({
-	awaySince: Type.Union([Type.String(), Type.Null()]),
+
+const TouchInput = z.object({
+	nowIso: z.string().max(64).optional(),
 })
-const RecapInput = Type.Object({
-	since: Type.Optional(Type.String({ maxLength: 64 })),
+const TouchOutput = z.object({
+	awaySince: z.string().nullable(),
 })
-const EmptyInput = Type.Object({})
-const DismissOutput = Type.Object({ dismissed: Type.Boolean() })
-const SetPreferencesInput = Type.Object({ weeklyEnabled: Type.Boolean() })
+const RecapInput = z.object({
+	since: z.string().max(64).optional(),
+})
+const EmptyInput = z.object({})
+const DismissOutput = z.object({ dismissed: z.boolean() })
+const SetPreferencesInput = z.object({ weeklyEnabled: z.boolean() })
 
 /**
  * "While you were away" home recap card and weekly email digest (`「你离开期间」`).
  * Tracks member last-seen watermarks, summarizes missed replies & hot threads within visible
- * categories, and sends weekly mail via `ForumAuth.mailer()`.
+ * categories, and sends weekly mail via `auth.mailer()`.
  */
-@Plugin({ displayName: 'Pluxum Digest', startTimeoutMs: 30_000 })
-export class ForumDigestPlugin extends BasePlugin {
-	private database!: PluginDatabaseHandle<typeof DigestDatabase>
-	private readonly config = this.configs.use(ForumDigestConfig)
-
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-		private readonly auth: ForumAuth,
-		private readonly reactions: ForumPostsPlugin,
-	) {
-		super()
-	}
-
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(DigestDatabase)
-
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${DIGEST_EXT_ID}.removal`,
-				remove: async ({ userId }) => {
-					await this.database.transaction((tx) =>
-						tx.delete(digestState).where(eq(digestState.userId, userId)),
-					)
-				},
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: DIGEST_EXT_ID,
-				slots: ['home.banner', 'user.profile.tabs'],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: DIGEST_EXT_ID,
-				action: 'touch',
-				method: 'POST',
-				login: true,
-				input: TouchInput,
-				output: TouchOutput,
-				handle: ({ principal, input }) => this.touch(principal, input.nowIso),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: DIGEST_EXT_ID,
-				action: 'recap',
-				method: 'GET',
-				login: true,
-				input: RecapInput,
-				output: RecapOutput,
-				handle: ({ principal, input }) => this.recap(principal, input.since),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: DIGEST_EXT_ID,
-				action: 'dismiss',
-				method: 'POST',
-				login: true,
-				input: EmptyInput,
-				output: DismissOutput,
-				handle: ({ principal }) => this.dismiss(principal),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: DIGEST_EXT_ID,
-				action: 'preferences',
-				method: 'GET',
-				login: true,
-				input: EmptyInput,
-				output: PreferencesDto,
-				handle: ({ principal }) => this.getPreferences(principal),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: DIGEST_EXT_ID,
-				action: 'set-preferences',
-				method: 'POST',
-				login: true,
-				input: SetPreferencesInput,
-				output: PreferencesDto,
-				handle: ({ principal, input }) => this.setPreferences(principal, input.weeklyEnabled),
-			}),
-		)
-
-		const timer = setInterval(() => {
-			void this.runWeeklyDigest().catch((error: unknown) => {
-				this.ctx.logger.error('weekly digest run failed', { error })
-			})
-		}, HOUR_MS)
-		this.ctx.effects.defer(() => clearInterval(timer))
-
-		this.ctx.service(WorkbenchRef)?.publish(DigestWorkbench, {
-			digest: () => ({
-				load: async () => ({ status: await this.workbenchStatus() }),
-				actions: {
-					sendWeekly: async () => {
-						const res = await this.runWeeklyDigest()
-						return { ok: true, message: `已投递 ${res.sent} 封，跳过 ${res.skipped} 人` }
-					},
-				},
-			}),
+export class ForumDigestPlugin extends definePlugin({
+	id: 'digest',
+	inject: ['forum', 'api', 'auth', 'posts'],
+	provides: 'digest',
+	config: ForumDigestConfig,
+	database: digestTables,
+}) {
+	override async setup(): Promise<DigestApi> {
+		this.forum.registerUserRemoval({
+			id: `${DIGEST_EXT_ID}.removal`,
+			remove: async ({ userId }) => {
+				await this.ctx.db.delete(digestState).where(eq(digestState.userId, userId))
+			},
 		})
-	}
+		this.forum.registerUiSlots({
+			id: DIGEST_EXT_ID,
+			slots: ['home.banner', 'user.profile.tabs'],
+		})
+		this.api.registerExtAction({
+			extId: DIGEST_EXT_ID,
+			action: 'touch',
+			method: 'POST',
+			login: true,
+			input: TouchInput,
+			output: TouchOutput,
+			handle: ({ principal, input }) => this.touch(principal, input.nowIso),
+		})
+		this.api.registerExtAction({
+			extId: DIGEST_EXT_ID,
+			action: 'recap',
+			method: 'GET',
+			login: true,
+			input: RecapInput,
+			output: RecapOutput,
+			handle: ({ principal, input }) => this.recap(principal, input.since),
+		})
+		this.api.registerExtAction({
+			extId: DIGEST_EXT_ID,
+			action: 'dismiss',
+			method: 'POST',
+			login: true,
+			input: EmptyInput,
+			output: DismissOutput,
+			handle: ({ principal }) => this.dismiss(principal),
+		})
+		this.api.registerExtAction({
+			extId: DIGEST_EXT_ID,
+			action: 'preferences',
+			method: 'GET',
+			login: true,
+			input: EmptyInput,
+			output: PreferencesDto,
+			handle: ({ principal }) => this.getPreferences(principal),
+		})
+		this.api.registerExtAction({
+			extId: DIGEST_EXT_ID,
+			action: 'set-preferences',
+			method: 'POST',
+			login: true,
+			input: SetPreferencesInput,
+			output: PreferencesDto,
+			handle: ({ principal, input }) => this.setPreferences(principal, input.weeklyEnabled),
+		})
 
-	private async workbenchStatus(): Promise<DigestStatus> {
-		const [[tracked], [subscribed]] = await this.database.read((db) =>
-			Promise.all([
-				db.select({ value: count() }).from(digestState),
-				db.select({ value: count() }).from(digestState).where(eq(digestState.weeklyEnabled, true)),
-			]),
-		)
+		await this.ctx.jobs.every('1h', 'weekly-digest', async () => {
+			await this.runWeeklyDigest()
+		})
+
 		return {
-			trackedUsers: tracked?.value ?? 0,
-			weeklySubscribed: subscribed?.value ?? 0,
+			runWeeklyDigest: (nowMs) => this.runWeeklyDigest(nowMs),
 		}
 	}
 
 	async touch(
 		principal: Principal,
 		nowIso?: string,
-	): Promise<ForumResult<Static<typeof TouchOutput>>> {
+	): Promise<ForumResult<z.infer<typeof TouchOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		const parsedNow = nowIso ? new Date(nowIso) : new Date()
 		const now = Number.isNaN(parsedNow.getTime()) ? new Date() : parsedNow
-		const thresholdMs = this.config.awayThresholdHours * HOUR_MS
+		const thresholdMs = this.ctx.config.awayThresholdHours * HOUR_MS
 
-		const awaySince = await this.database.transaction(async (tx) => {
+		const awaySince = await this.ctx.db.transaction(async (tx) => {
 			const [current] = await tx.select().from(digestState).where(eq(digestState.userId, userId))
 			if (!current) {
 				await tx.insert(digestState).values({ userId, lastSeenAt: now })
@@ -240,26 +197,27 @@ export class ForumDigestPlugin extends BasePlugin {
 	async recap(
 		principal: Principal,
 		sinceOverride?: string,
-	): Promise<ForumResult<Static<typeof RecapOutput>>> {
+	): Promise<ForumResult<z.infer<typeof RecapOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		let sinceIso: string | null = sinceOverride ?? null
 		if (sinceIso === null) {
-			const [row] = await this.database.read((db) =>
-				db.select().from(digestState).where(eq(digestState.userId, userId)),
-			)
+			const [row] = await this.ctx.db
+				.select()
+				.from(digestState)
+				.where(eq(digestState.userId, userId))
 			sinceIso = row?.awaySince ? row.awaySince.toISOString() : null
 		}
 		if (sinceIso === null) {
 			return Result.ok({ show: false, awaySince: null, repliedThreads: [], hotThreads: [] })
 		}
 
-		const activity = await this.core.recentActivityForUser(principal, sinceIso, 5)
+		const activity = await this.forum.recentActivityForUser(principal, sinceIso, 5)
 		const hotOpeningIds = activity.hotThreads
 			.map((t) => t.opening?.id)
 			.filter((id): id is string => typeof id === 'string' && isEntityId(id))
 		const topReacted =
-			hotOpeningIds.length > 0 ? await this.reactions.topReactedPosts(hotOpeningIds, 5) : []
+			hotOpeningIds.length > 0 ? await this.posts.topReactedPosts(hotOpeningIds, 5) : []
 		const scoreByPost = new Map(topReacted.map((entry) => [entry.postId, entry.score]))
 
 		return Result.ok({
@@ -277,67 +235,61 @@ export class ForumDigestPlugin extends BasePlugin {
 		})
 	}
 
-	async dismiss(principal: Principal): Promise<ForumResult<Static<typeof DismissOutput>>> {
+	async dismiss(principal: Principal): Promise<ForumResult<z.infer<typeof DismissOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		const now = new Date()
-		await this.database.transaction((tx) =>
-			tx
-				.insert(digestState)
-				.values({ userId, lastSeenAt: now, awaySince: null, dismissedAt: now })
-				.onConflictDoUpdate({
-					target: digestState.userId,
-					set: { awaySince: null, dismissedAt: now },
-				}),
-		)
+		await this.ctx.db
+			.insert(digestState)
+			.values({ userId, lastSeenAt: now, awaySince: null, dismissedAt: now })
+			.onConflictDoUpdate({
+				target: digestState.userId,
+				set: { awaySince: null, dismissedAt: now },
+			})
 		return Result.ok({ dismissed: true })
 	}
 
-	async getPreferences(principal: Principal): Promise<ForumResult<Static<typeof PreferencesDto>>> {
+	async getPreferences(principal: Principal): Promise<ForumResult<z.infer<typeof PreferencesDto>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const [row] = await this.database.read((db) =>
-			db.select().from(digestState).where(eq(digestState.userId, userId)),
-		)
+		const [row] = await this.ctx.db.select().from(digestState).where(eq(digestState.userId, userId))
 		return Result.ok({
 			weeklyEnabled: row?.weeklyEnabled ?? true,
-			mailAvailable: this.config.weeklyEnabled && Boolean(this.auth.mailer()?.canSend()),
+			mailAvailable: this.ctx.config.weeklyEnabled && Boolean(this.auth.mailer()?.canSend()),
 		})
 	}
 
 	async setPreferences(
 		principal: Principal,
 		weeklyEnabled: boolean,
-	): Promise<ForumResult<Static<typeof PreferencesDto>>> {
+	): Promise<ForumResult<z.infer<typeof PreferencesDto>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		await this.database.transaction((tx) =>
-			tx.insert(digestState).values({ userId, weeklyEnabled }).onConflictDoUpdate({
-				target: digestState.userId,
-				set: { weeklyEnabled },
-			}),
-		)
+		await this.ctx.db.insert(digestState).values({ userId, weeklyEnabled }).onConflictDoUpdate({
+			target: digestState.userId,
+			set: { weeklyEnabled },
+		})
 		return Result.ok({
 			weeklyEnabled,
-			mailAvailable: this.config.weeklyEnabled && Boolean(this.auth.mailer()?.canSend()),
+			mailAvailable: this.ctx.config.weeklyEnabled && Boolean(this.auth.mailer()?.canSend()),
 		})
 	}
 
 	/** Sends weekly email digest to opted-in members who haven't been emailed in the last 7 days. */
 	async runWeeklyDigest(nowMs = Date.now()): Promise<Readonly<{ sent: number; skipped: number }>> {
-		if (!this.config.weeklyEnabled) return { sent: 0, skipped: 0 }
+		if (!this.ctx.config.weeklyEnabled) return { sent: 0, skipped: 0 }
 		const mailer = this.auth.mailer()
 		if (!mailer || !mailer.canSend()) return { sent: 0, skipped: 0 }
 
 		const [users, states, recent] = await Promise.all([
-			this.core.listEmailableUsers(),
-			this.database.read((db) => db.select().from(digestState)),
-			this.core.listRecentThreads(GUEST, { page: 1, pageSize: 5 }, { sort: 'hot' }),
+			this.forum.listEmailableUsers(),
+			this.ctx.db.select().from(digestState),
+			this.forum.listRecentThreads(GUEST, { page: 1, pageSize: 5 }, { sort: 'hot' }),
 		])
 		if (recent.items.length === 0) return { sent: 0, skipped: users.length }
 
 		const stateByUser = new Map(states.map((s) => [s.userId, s]))
-		const site = this.core.site().name
+		const site = this.forum.site().name
 		const origin = this.auth.publicOrigin() ?? ''
 		const lines = recent.items.map(
 			(t, i) =>
@@ -379,7 +331,7 @@ export class ForumDigestPlugin extends BasePlugin {
 
 		if (sentIds.length > 0) {
 			const emailedAt = new Date(nowMs)
-			await this.database.transaction((tx) =>
+			await this.ctx.db.transaction((tx) =>
 				Promise.all(
 					sentIds.map((userId) =>
 						tx
@@ -397,3 +349,5 @@ export class ForumDigestPlugin extends BasePlugin {
 		return { sent, skipped }
 	}
 }
+
+export default ForumDigestPlugin
