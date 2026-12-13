@@ -323,6 +323,7 @@ export const used = [x, t, helper]
 		expect(output).toContain('pluxum(no-cross-plugin-internal-import)')
 		expect(output).toContain('pluxum(no-cross-plugin-database-import)')
 		expect(output).not.toContain('must not import internal module "@pluxum/beta/types"')
-		expect(output).toContain('Found 0 warnings and 3 errors')
+		// The "Found N errors" summary is only printed on some output formats; count the findings.
+		expect(output.match(/error pluxum\(/g)).toHaveLength(3)
 	})
 })

@@ -3,6 +3,8 @@ import {
 	type WebPluginPageSpec,
 	type WebPluginSpec,
 } from '@pluxum/sdk/web'
+import { createRequire } from 'node:module'
+import { resolve as pathResolve } from 'node:path'
 import { matchPath } from 'react-router'
 import type { Plugin as VitePlugin } from 'vite'
 import { PLUGIN_EPOCH_HEADER } from '../http/constants.ts'
@@ -19,73 +21,34 @@ const MODULES_WITH_DEFAULT_EXPORT = new Set<string>([
 	'@tiptap/core',
 ])
 
-const CJS_NAMED_EXPORTS: Readonly<Record<string, readonly string[]>> = {
-	react: [
-		'Activity',
-		'Children',
-		'Component',
-		'Fragment',
-		'Profiler',
-		'PureComponent',
-		'StrictMode',
-		'Suspense',
-		'ViewTransition',
-		'addTransitionType',
-		'cache',
-		'cacheSignal',
-		'cloneElement',
-		'createContext',
-		'createElement',
-		'createRef',
-		'forwardRef',
-		'isValidElement',
-		'lazy',
-		'memo',
-		'startTransition',
-		'unstable_useCacheRefresh',
-		'use',
-		'useActionState',
-		'useCallback',
-		'useContext',
-		'useDebugValue',
-		'useDeferredValue',
-		'useEffect',
-		'useEffectEvent',
-		'useId',
-		'useImperativeHandle',
-		'useInsertionEffect',
-		'useLayoutEffect',
-		'useMemo',
-		'useOptimistic',
-		'useReducer',
-		'useRef',
-		'useState',
-		'useSyncExternalStore',
-		'useTransition',
-		'version',
-	],
-	'react/jsx-runtime': ['Fragment', 'jsx', 'jsxs'],
-	'react/jsx-dev-runtime': ['Fragment', 'jsxDEV'],
-	'react-dom': [
-		'createPortal',
-		'flushSync',
-		'preconnect',
-		'prefetchDNS',
-		'preinit',
-		'preinitModule',
-		'preload',
-		'preloadModule',
-		'requestFormReset',
-		'unstable_batchedUpdates',
-		'useFormState',
-		'useFormStatus',
-		'version',
-	],
+/**
+ * CommonJS packages among the shared modules. Rolldown cannot see their named exports
+ * statically, so the shim re-exports them by name. The names are read from the installed
+ * package at build time, so a React upgrade that adds an export needs no change here.
+ */
+const CJS_SHARED_MODULES = new Set<string>([
+	'react',
+	'react/jsx-runtime',
+	'react/jsx-dev-runtime',
+	'react-dom',
+])
+
+const IDENTIFIER_RE = /^[A-Za-z_$][\w$]*$/
+
+function readCjsExportNames(specifier: string, root: string): readonly string[] {
+	const requireFromRoot = createRequire(pathResolve(root, 'package.json'))
+	const loaded: unknown = requireFromRoot(specifier)
+	if (typeof loaded !== 'object' || loaded === null) {
+		throw new TypeError(`Shared module "${specifier}" did not load as a CommonJS exports object`)
+	}
+	return Object.keys(loaded)
+		.filter((name) => name !== 'default' && name !== '__esModule' && IDENTIFIER_RE.test(name))
+		.toSorted()
 }
 
-function buildVirtualModuleSource(specifier: string): string {
-	const cjsExports = CJS_NAMED_EXPORTS[specifier]
-	if (cjsExports) {
+function buildVirtualModuleSource(specifier: string, root: string): string {
+	if (CJS_SHARED_MODULES.has(specifier)) {
+		const cjsExports = readCjsExportNames(specifier, root)
 		const specLiteral = JSON.stringify(specifier)
 		return [
 			`import * as ns from ${specLiteral};`,
@@ -155,6 +118,7 @@ export function pluxumSharedModulesVite(
 		? (options.devPrefix ?? '/__pluxum_shared/')
 		: `${options.devPrefix}/`
 
+	let root = process.cwd()
 	const slugToSpecifier = new Map<string, string>()
 	for (const specifier of modules) {
 		slugToSpecifier.set(`${slugForSharedModule(specifier)}.js`, specifier)
@@ -163,6 +127,9 @@ export function pluxumSharedModulesVite(
 	const sharedBuildPlugin: VitePlugin = {
 		name: 'pluxum:shared-modules-build',
 		apply: 'build',
+		configResolved(config) {
+			root = config.root
+		},
 		buildStart() {
 			const envName = Reflect.get(this, 'environment')
 			if (
@@ -192,7 +159,7 @@ export function pluxumSharedModulesVite(
 				return null
 			}
 			const specifier = id.slice(VIRTUAL_SHARED_PREFIX.length)
-			return buildVirtualModuleSource(specifier)
+			return buildVirtualModuleSource(specifier, root)
 		},
 		generateBundle(_outputOptions, bundle) {
 			const envName = Reflect.get(this, 'environment')
@@ -222,6 +189,9 @@ export function pluxumSharedModulesVite(
 	const sharedDevPlugin: VitePlugin = {
 		name: 'pluxum:shared-modules-dev',
 		apply: 'serve',
+		configResolved(config) {
+			root = config.root
+		},
 		resolveId(id) {
 			if (id.startsWith(VIRTUAL_SHARED_PREFIX)) {
 				return id
@@ -233,7 +203,7 @@ export function pluxumSharedModulesVite(
 				return null
 			}
 			const specifier = id.slice(VIRTUAL_SHARED_PREFIX.length)
-			return buildVirtualModuleSource(specifier)
+			return buildVirtualModuleSource(specifier, root)
 		},
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {
