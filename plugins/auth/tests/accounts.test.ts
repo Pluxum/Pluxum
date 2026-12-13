@@ -1,4 +1,4 @@
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin, type ForumApi } from '@pluxum/core'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
 	ACCOUNTS_MIGRATIONS_DIR,
 	ForumAccountsPlugin,
+	type ForumAccounts,
 	type AuthResult,
 	type Authentication,
 	type CompletedLogin,
@@ -141,16 +142,16 @@ class FakeAuth extends definePlugin({
 
 async function boot(
 	initialConfig: Record<string, unknown> = {},
-	authSetup?: (auth: FakeAuth, core: ForumCorePlugin) => Promise<void> | void,
+	authSetup?: (auth: FakeAuth, core: ForumApi) => Promise<void> | void,
 ) {
 	let accountsRef: ForumAccountsPlugin | undefined
 	const captureAccounts = (instance: ForumAccountsPlugin) => {
 		accountsRef = instance
 	}
 	class CapturingAccountsPlugin extends ForumAccountsPlugin {
-		override async setup(): Promise<void> {
+		override async setup(): Promise<ForumAccounts> {
 			captureAccounts(this)
-			await super.setup()
+			return super.setup()
 		}
 	}
 
@@ -165,7 +166,7 @@ async function boot(
 	await harness.runtime.start('core')
 	await harness.runtime.start('auth')
 	const core = harness.runtime.getService('forum')
-	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+	if (!core) throw new Error('The forum service is not active')
 	const auth = harness.runtime.getService('auth')
 	if (!(auth instanceof FakeAuth)) throw new Error('FakeAuth service is not active')
 	if (authSetup) {
@@ -182,13 +183,16 @@ async function boot(
 		}
 	}
 
+	const service = harness.runtime.getService('accounts')
+	if (!service) throw new Error('The accounts service is not active')
+
 	const send = async (
 		path: string,
 		payload: unknown,
 		origin: string | null = ORIGIN,
 		cookie: string | null = null,
 	) => {
-		const response = await harness.request(
+		const response = await service.fetch(
 			new Request(`http://pluxum.test/api/forum/accounts${path}`, {
 				method: payload === undefined ? 'GET' : 'POST',
 				headers: {

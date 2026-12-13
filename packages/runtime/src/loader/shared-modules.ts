@@ -1,5 +1,4 @@
-import { createRequire, registerHooks } from 'node:module'
-import { pathToFileURL } from 'node:url'
+import { registerHooks } from 'node:module'
 import { BACKEND_SHARED_MODULES } from '@pluxum/sdk'
 
 export interface SharedModuleHookHandle {
@@ -9,37 +8,6 @@ export interface SharedModuleHookHandle {
 
 export interface RegisterSharedModuleHooksOptions {
 	readonly resolutions?: Readonly<Record<string, string>>
-	readonly extraSpecifiers?: readonly string[]
-}
-
-/**
- * Resolves the host's canonical URLs for every shared backend module using the
- * host runtime's own module resolution context.
- */
-export function resolveHostSharedModules(
-	extraSpecifiers: readonly string[] = [],
-): Readonly<Record<string, string>> {
-	const resolved: Record<string, string> = {}
-	for (const specifier of [...BACKEND_SHARED_MODULES, ...extraSpecifiers]) {
-		resolved[specifier] = import.meta.resolve(specifier)
-	}
-	return Object.freeze(resolved)
-}
-
-/**
- * Resolves shared modules from an arbitrary host package URL (e.g. `import.meta.url` inside an app)
- * so both backend (`@pluxum/sdk`) and frontend/SSR (`react`, `@pluxum/ui`) singletons resolve identically.
- */
-export function resolveSharedModulesFrom(
-	baseUrl: string,
-	specifiers: readonly string[],
-): Readonly<Record<string, string>> {
-	const req = createRequire(baseUrl)
-	const resolved: Record<string, string> = {}
-	for (const specifier of specifiers) {
-		resolved[specifier] = pathToFileURL(req.resolve(specifier)).href
-	}
-	return Object.freeze(resolved)
 }
 
 /**
@@ -65,11 +33,13 @@ export function resolveSharedModulesWith(
 export function registerSharedModuleHooks(
 	options: RegisterSharedModuleHooksOptions = {},
 ): SharedModuleHookHandle {
-	const resolved: Record<string, string> = {
-		...resolveHostSharedModules(options.extraSpecifiers),
+	const frozenResolved: Readonly<Record<string, string>> = Object.freeze({
+		...resolveSharedModulesWith(
+			(specifier) => import.meta.resolve(specifier),
+			BACKEND_SHARED_MODULES,
+		),
 		...options.resolutions,
-	}
-	const frozenResolved = Object.freeze(resolved)
+	})
 
 	const hooks = registerHooks({
 		resolve(specifier, context, nextResolve) {

@@ -1,6 +1,7 @@
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin, ForumMarkdownPlugin } from '@pluxum/core'
+import { ForumCorePlugin, ForumMarkdownPlugin } from '@pluxum/core'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { describe, expect, it } from 'vitest'
+import { registerCore } from './core'
 
 /** A thread whose opening post has the given source; returns a reader of that post. */
 async function openingPost(core: ForumCorePlugin, body: string) {
@@ -18,11 +19,10 @@ async function openingPost(core: ForumCorePlugin, body: string) {
 describe('ForumMarkdownPlugin', () => {
 	it('has its links filtered by the core', async () => {
 		await using harness = await createTestRuntime()
-		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		const running = registerCore(harness)
 		harness.register(ForumMarkdownPlugin)
 		await harness.runtime.startAll()
-		const core = harness.runtime.getService('forum')
-		if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+		const core = running()
 
 		const read = await openingPost(
 			core,

@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
 import type { HttpIngress, PluxumPluginClass } from '@pluxum/sdk'
 import type { Hono } from 'hono'
+import pino from 'pino'
 import { createPgliteRuntimeDatabase, type RuntimeDatabase } from '../db/driver.ts'
 import { createIngressPlugin, createPluxumHttpApp } from '../http/index.ts'
 import type { RedisManagerLike } from '../infra/redis.ts'
@@ -43,6 +44,7 @@ export async function createTestRuntime(
 	const storage = new RuntimeStorageManager({ type: 'local', rootDir: storageDir })
 
 	const runtime = new PluxumRuntime({
+		logger: pino({ level: 'silent' }),
 		db,
 		keyring,
 		redis: options.redis,

@@ -43,6 +43,43 @@ export class MigrationChecksumMismatchError extends Error {
 	}
 }
 
+export class MigrationMissingError extends Error {
+	readonly pluginId: string
+	readonly filenames: readonly string[]
+
+	constructor(pluginId: string, filenames: readonly string[]) {
+		super(
+			`Applied migration(s) of plugin "${pluginId}" are missing from disk: ${filenames.join(', ')}`,
+		)
+		this.name = 'MigrationMissingError'
+		this.pluginId = pluginId
+		this.filenames = filenames
+	}
+}
+
+/**
+ * Throws when applied files have vanished. The one exception, reported instead, is an older release
+ * rolled back to: it lacks only files newer than all it ships and has nothing left to apply.
+ */
+function checkMissingMigrations(
+	pluginId: string,
+	scripts: readonly MigrationScript[],
+	applied: ReadonlyMap<string, string>,
+	warn: (message: string) => void,
+): void {
+	const shipped = new Set(scripts.map((script) => script.filename))
+	const missing = [...applied.keys()].filter((filename) => !shipped.has(filename)).toSorted()
+	if (missing.length === 0) return
+	const newest = scripts.at(-1)?.filename
+	const rolledBack =
+		newest !== undefined &&
+		scripts.every((script) => applied.has(script.filename)) &&
+		missing.every((filename) => filename.localeCompare(newest) > 0)
+	const error = new MigrationMissingError(pluginId, missing)
+	if (!rolledBack) throw error
+	warn(`${error.message}; assuming a rollback to an older release`)
+}
+
 export async function readMigrationsFromDir(migrationsDir: string): Promise<MigrationScript[]> {
 	const dir = resolve(migrationsDir)
 	let files: string[]
@@ -76,13 +113,14 @@ function quoteIdent(ident: string): string {
 /**
  * Applies pending migrations for a plugin inside `plugin_<id>`:
  * - acquires an advisory lock (`pluxum:migrate:<pluginId>`),
- * - verifies SHA-256 hashes of already-applied migrations,
+ * - verifies SHA-256 hashes of already-applied migrations and that none has vanished,
  * - runs each unapplied migration in its own transaction and records it in `pluxum.migrations`.
  */
 export async function runPluginMigrations(
 	db: RuntimeDatabase,
 	pluginId: string,
 	source: MigrationSource,
+	warn: (message: string) => void = console.warn,
 ): Promise<readonly string[]> {
 	const schemaName = pluginSchemaName(pluginId)
 	const scripts =
@@ -90,13 +128,9 @@ export async function runPluginMigrations(
 			? await readMigrationsFromDir(source)
 			: [...source].toSorted((a, b) => a.filename.localeCompare(b.filename))
 
-	if (scripts.length === 0) return []
-
 	await ensureRuntimeSystemSchema(db)
 
 	return db.withAdvisoryLock(`pluxum:migrate:${pluginId}`, async (session) => {
-		await session.execute(`CREATE SCHEMA IF NOT EXISTS ${quoteIdent(schemaName)}`)
-
 		const appliedRes = await session.execute(
 			`SELECT "filename", "sha256" FROM "pluxum"."migrations" WHERE "plugin_id" = $1`,
 			[pluginId],
@@ -107,6 +141,9 @@ export async function runPluginMigrations(
 			const sha256 = typeof row.sha256 === 'string' ? row.sha256 : undefined
 			if (filename && sha256) appliedMap.set(filename, sha256)
 		}
+		checkMissingMigrations(pluginId, scripts, appliedMap, warn)
+		if (scripts.length === 0) return []
+		await session.execute(`CREATE SCHEMA IF NOT EXISTS ${quoteIdent(schemaName)}`)
 
 		const newlyApplied: string[] = []
 

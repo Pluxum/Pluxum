@@ -1,4 +1,4 @@
-import { type AuthFailure, type Logout } from '@pluxum/auth'
+import { type AuthFailure, type ForumAccounts, type Logout } from '@pluxum/auth'
 import { ACTIVITY_WAIT_MAX_MS, type ActivityWait } from '@pluxum/core'
 import {
 	failure as keyed,
@@ -9,7 +9,7 @@ import {
 	type PageRequest,
 	type Principal,
 } from '@pluxum/domain'
-import { definePlugin, type HttpIngress } from '@pluxum/sdk'
+import { definePlugin, type HttpIngress, type RawScope } from '@pluxum/sdk'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
@@ -40,8 +40,11 @@ declare module '@pluxum/sdk' {
 	}
 }
 
-/** Protocol-level raw HTTP handlers mounted on fixed scopes (ActivityPub, WebFinger, MCP). */
-export type RawEndpointScope = 'well-known' | 'ap' | 'mcp'
+/**
+ * Protocol-level raw HTTP handlers on the fixed scopes (ActivityPub, WebFinger, MCP). `/nodeinfo`
+ * is answered by the `well-known` handlers, and MCP lives at `/api/forum/mcp`.
+ */
+export type RawEndpointScope = Exclude<RawScope, 'nodeinfo'>
 export type RawHandlerContribution = Readonly<{
 	id: string
 	scope: RawEndpointScope
@@ -153,6 +156,7 @@ async function readJsonPayload(request: Request, fallbackEmpty: unknown): Promis
 export class ForumApiPlugin extends definePlugin({
 	id: 'api',
 	inject: ['forum', 'auth', 'ingress'],
+	optional: ['accounts'],
 	provides: 'api',
 }) {
 	private readonly extActions = new ExtActionRegistry()
@@ -297,6 +301,14 @@ export class ForumApiPlugin extends definePlugin({
 					}),
 				),
 			)
+		})
+
+		// Email and password accounts own their checks and error bodies; this only owns the URL.
+		app.all('/accounts/*', (c) => {
+			const accounts: ForumAccounts | undefined = this.accounts
+			return accounts
+				? accounts.fetch(c.req.raw)
+				: errorResponse(404, keyed('not_found', 'route.not_found'))
 		})
 
 		// Auth routes
@@ -588,14 +600,14 @@ export class ForumApiPlugin extends definePlugin({
 		// MCP raw protocol endpoint
 		app.all('/mcp', (c) => this.runRaw('mcp', c.req.raw))
 
-		this.ctx.onDispose(this.ingress.mount(FORUM_API_PREFIX, app))
+		this.ctx.onDispose(this.ingress.mount('forum', app))
 		this.ctx.onDispose(
-			this.ingress.mount('/.well-known', { fetch: (req) => this.runRaw('well-known', req) }),
+			this.ingress.mount('well-known', { fetch: (req) => this.runRaw('well-known', req) }),
 		)
 		this.ctx.onDispose(
-			this.ingress.mount('/nodeinfo', { fetch: (req) => this.runRaw('well-known', req) }),
+			this.ingress.mount('nodeinfo', { fetch: (req) => this.runRaw('well-known', req) }),
 		)
-		this.ctx.onDispose(this.ingress.mount('/ap', { fetch: (req) => this.runRaw('ap', req) }))
+		this.ctx.onDispose(this.ingress.mount('ap', { fetch: (req) => this.runRaw('ap', req) }))
 
 		return this
 	}

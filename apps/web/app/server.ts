@@ -215,7 +215,10 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('auth')) {
 		const authBootstrap = readAuthBootstrapConfig()
-		runtime.registerBuiltIn(ForumAuthPlugin, { initialConfig: authBootstrap })
+		runtime.registerBuiltIn(ForumAuthPlugin, {
+			initialConfig: authBootstrap,
+			rawRedisKeys: true,
+		})
 	}
 	if (!runtime.getState('accounts')) {
 		runtime.registerBuiltIn(ForumAccountsPlugin, { migrations: ACCOUNTS_MIGRATIONS_DIR })

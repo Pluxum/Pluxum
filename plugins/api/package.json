@@ -53,6 +53,9 @@
 			"auth",
 			"ingress"
 		],
+		"optional": [
+			"accounts"
+		],
 		"provides": "api"
 	},
 	"publishConfig": {

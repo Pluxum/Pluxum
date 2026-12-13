@@ -1,10 +1,14 @@
 import { readFile, stat } from 'node:fs/promises'
-import { extname, resolve, sep } from 'node:path'
+import { resolve, sep } from 'node:path'
 import { serve } from '@hono/node-server'
-import { sValidator } from '@hono/standard-validator'
-import { definePlugin, type HttpIngress, type PluxumPluginClass } from '@pluxum/sdk'
-import type { StandardSchemaV1 } from '@standard-schema/spec'
-import { Hono, type Context } from 'hono'
+import {
+	definePlugin,
+	type HttpIngress,
+	type IngressScope,
+	type PluxumPluginClass,
+} from '@pluxum/sdk'
+import { Hono, type Context, type MiddlewareHandler } from 'hono'
+import { getMimeType } from 'hono/utils/mime'
 import { createRequestHandler, RouterContextProvider, type ServerBuild } from 'react-router'
 import type { PluxumRuntime, PluginStatus } from '../lifecycle/container.ts'
 import { PLUGIN_EPOCH_HEADER } from './constants.ts'
@@ -28,38 +32,6 @@ export function createIngressPlugin(ingress: HttpIngress): PluxumPluginClass {
 	}
 }
 
-export type RawHandlerScope = 'well-known' | 'nodeinfo' | 'ap' | 'mcp'
-export type ActionMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
-
-export interface RegisteredActionContext<TInput = unknown> {
-	readonly hono: Context
-	readonly input: TInput
-	readonly signal: AbortSignal
-}
-
-export interface PluginActionSpec<
-	TInput extends StandardSchemaV1 | undefined = StandardSchemaV1 | undefined,
-> {
-	readonly method?: ActionMethod
-	readonly input?: TInput
-}
-
-type SchemaInput<T> = T extends StandardSchemaV1 ? StandardSchemaV1.InferInput<T> : undefined
-
-export interface PluginHttpRegistry {
-	registerAction<TInput extends StandardSchemaV1 | undefined = undefined>(
-		pluginId: string,
-		action: string,
-		spec: PluginActionSpec<TInput>,
-		handler: (ctx: RegisteredActionContext<SchemaInput<TInput>>) => unknown,
-	): () => void
-	registerRawHandler(
-		scope: RawHandlerScope,
-		subPath: string,
-		handler: (c: Context) => Response | Promise<Response>,
-	): () => void
-}
-
 export interface SerializedPluginSummary {
 	readonly id: string
 	readonly status: PluginStatus
@@ -68,34 +40,21 @@ export interface SerializedPluginSummary {
 	readonly missingDependencies?: readonly string[]
 }
 
+const INGRESS_PREFIXES: Readonly<Record<IngressScope, string>> = {
+	forum: '/api/forum',
+	'well-known': '/.well-known',
+	nodeinfo: '/nodeinfo',
+	ap: '/ap',
+	mcp: '/mcp',
+}
+
 export interface CreatePluxumHttpAppOptions {
 	readonly runtime: PluxumRuntime
-	readonly apiPrefix?: string
 	readonly pluginAssetDirs?: ReadonlyMap<string, string> | (() => ReadonlyMap<string, string>)
-	readonly configureRoutes?: (app: Hono, registry: PluginHttpRegistry) => void
-	/** Decides who may use `<apiPrefix>/admin/plugins*`. Without it those routes answer 403. */
+	/** Host routes; they answer wherever no plugin has mounted the scope. */
+	readonly configureRoutes?: (app: Hono) => void
+	/** Decides who may use `/api/forum/admin/plugins*`. Without it those routes answer 403. */
 	readonly authorizeAdmin?: (request: Request) => boolean | Promise<boolean>
-}
-
-const MIME_TYPES: Readonly<Record<string, string>> = {
-	'.js': 'application/javascript; charset=utf-8',
-	'.mjs': 'application/javascript; charset=utf-8',
-	'.css': 'text/css; charset=utf-8',
-	'.json': 'application/json; charset=utf-8',
-	'.webmanifest': 'application/manifest+json; charset=utf-8',
-	'.map': 'application/json; charset=utf-8',
-	'.svg': 'image/svg+xml',
-	'.png': 'image/png',
-	'.jpg': 'image/jpeg',
-	'.jpeg': 'image/jpeg',
-	'.webp': 'image/webp',
-	'.woff': 'font/woff',
-	'.woff2': 'font/woff2',
-	'.html': 'text/html; charset=utf-8',
-}
-
-function contentTypeFor(filePath: string): string {
-	return MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream'
 }
 
 /**
@@ -137,7 +96,7 @@ export async function serveSafeFile(
 		return new Response(body, {
 			status: 200,
 			headers: {
-				'content-type': contentTypeFor(filePath),
+				'content-type': getMimeType(filePath) ?? 'application/octet-stream',
 				'cache-control': cacheControl,
 			},
 		})
@@ -237,148 +196,51 @@ export function createInProcessFetch(app: Hono): InProcessFetch {
 	}
 }
 
-interface StoredActionEntry {
-	readonly execute: (c: Context) => Promise<Response>
-}
-
-function rawRouteKey(scope: RawHandlerScope, subPath: string): string {
-	const cleaned = subPath.replace(/^\/+/, '')
-	return `${scope}:${cleaned}`
-}
-
-async function runActionWithValidation<TInput extends StandardSchemaV1 | undefined>(
-	c: Context,
-	method: ActionMethod,
-	spec: PluginActionSpec<TInput>,
-	handler: (ctx: RegisteredActionContext<SchemaInput<TInput>>) => unknown,
-): Promise<Response> {
-	let validatedInput: SchemaInput<TInput>
-	if (spec.input) {
-		const target = method === 'GET' || method === 'DELETE' ? 'query' : 'json'
-		const validator = sValidator(
-			target,
-			spec.input,
-			(result, validatorCtx): Response | undefined => {
-				if (!result.success) {
-					return validatorCtx.json(
-						{ error: { code: 'invalid', message: 'Validation failed', issues: result.error } },
-						400,
-					)
-				}
-				return undefined
-			},
-		)
-		let validationPassed = false
-		const validatorResult = await Promise.resolve(
-			validator(c, async () => {
-				validationPassed = true
-			}),
-		)
-		if (!validationPassed) {
-			if (validatorResult instanceof Response) return validatorResult
-			return c.json({ error: { code: 'invalid', message: 'Validation failed' } }, 400)
+/** Stamps `X-Pluxum-Plugin-Epoch` so clients notice plugin installs and reloads. */
+function stampEpoch(runtime: PluxumRuntime): MiddlewareHandler {
+	return async (c, next) => {
+		await next()
+		if (c.res.headers.has(PLUGIN_EPOCH_HEADER)) return
+		const epoch = String(runtime.getEpoch())
+		try {
+			c.res.headers.set(PLUGIN_EPOCH_HEADER, epoch)
+		} catch (error) {
+			if (!(error instanceof TypeError)) throw error
+			// Immutable headers (a proxied `fetch` response): copy them.
+			c.res = new Response(c.res.body, c.res)
+			c.res.headers.set(PLUGIN_EPOCH_HEADER, epoch)
 		}
-		const validSource = target === 'query' ? c.req.query() : await c.req.json().catch(() => ({}))
-		const checked = await spec.input['~standard'].validate(validSource)
-		if (checked.issues) {
-			return c.json(
-				{ error: { code: 'invalid', message: 'Validation failed', issues: checked.issues } },
-				400,
-			)
-		}
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated by Standard Schema above
-		validatedInput = checked.value as SchemaInput<TInput>
-	} else {
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- no input schema declared
-		validatedInput = undefined as SchemaInput<TInput>
 	}
-
-	const result = await handler({
-		hono: c,
-		input: validatedInput,
-		signal: c.req.raw.signal,
-	})
-	if (result instanceof Response) return result
-	return c.json(result)
 }
 
 /**
- * Creates the core Hono HTTP app for Pluxum plugin actions, protocol endpoints, static plugin assets,
- * and admin plugin state, stamping `X-Pluxum-Plugin-Epoch` on every response.
+ * Creates the Hono HTTP app: the fixed ingress scopes plugins mount, static plugin assets and the
+ * admin plugin state.
  */
 export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 	readonly app: Hono
-	readonly registry: PluginHttpRegistry
 	readonly ingress: HttpIngress
 } {
 	const app = new Hono()
-	const apiPrefix = (options.apiPrefix ?? '/api/forum').replace(/\/+$/, '')
-	const actions = new Map<string, StoredActionEntry>()
-	const rawHandlers = new Map<string, (c: Context) => Response | Promise<Response>>()
-	interface MountedIngress {
-		readonly prefix: string
-		readonly handler: { fetch(request: Request): Response | Promise<Response> }
-	}
-	const mounts: MountedIngress[] = []
+	const mounts = new Map<IngressScope, Parameters<HttpIngress['mount']>[1]>()
 
-	app.use('*', async (c, next) => {
-		await next()
-		const epochValue = String(options.runtime.getEpoch())
-		if (c.res.headers.has(PLUGIN_EPOCH_HEADER)) return
-		try {
-			c.res.headers.set(PLUGIN_EPOCH_HEADER, epochValue)
-		} catch (error) {
-			if (!(error instanceof TypeError)) throw error
-			const headers = new Headers(c.res.headers)
-			headers.set(PLUGIN_EPOCH_HEADER, epochValue)
-			c.res = new Response(c.res.body, {
-				status: c.res.status,
-				statusText: c.res.statusText,
-				headers,
-			})
-		}
-	})
+	app.use('*', stampEpoch(options.runtime))
 
 	const ingress: HttpIngress = {
-		mount(prefix, handler) {
-			const normalized = prefix === '/' ? '/' : prefix.replace(/\/+$/, '')
-			const entry: MountedIngress = { prefix: normalized, handler }
-			mounts.push(entry)
-			mounts.sort((a, b) => b.prefix.length - a.prefix.length)
-			return () => {
-				const idx = mounts.indexOf(entry)
-				if (idx !== -1) mounts.splice(idx, 1)
+		mount(scope, handler) {
+			if (!Object.hasOwn(INGRESS_PREFIXES, scope)) {
+				throw new TypeError(`Unknown ingress scope "${scope}"`)
 			}
-		},
-	}
-
-	const registry: PluginHttpRegistry = {
-		registerAction(pluginId, action, spec, handler) {
-			const method = spec.method ?? 'GET'
-			const key = `${method}:${pluginId}/${action}`
-			const entry: StoredActionEntry = {
-				execute: (c) => runActionWithValidation(c, method, spec, handler),
-			}
-			actions.set(key, entry)
+			if (mounts.has(scope)) throw new Error(`Ingress scope "${scope}" is already mounted`)
+			mounts.set(scope, handler)
 			return () => {
-				if (actions.get(key) === entry) {
-					actions.delete(key)
-				}
-			}
-		},
-		registerRawHandler(scope, subPath, handler) {
-			const key = rawRouteKey(scope, subPath)
-			rawHandlers.set(key, handler)
-			return () => {
-				if (rawHandlers.get(key) === handler) {
-					rawHandlers.delete(key)
-				}
+				if (mounts.get(scope) === handler) mounts.delete(scope)
 			}
 		},
 	}
 
 	// Runtime state (plugins) is served here; the rest of `/admin` belongs to the forum API plugin.
-	const runtimeAdmin = `${apiPrefix}/admin/plugins`
+	const runtimeAdmin = `${INGRESS_PREFIXES.forum}/admin/plugins`
 	app.use(`${runtimeAdmin}/*`, async (c, next) => {
 		const allowed = options.authorizeAdmin ? await options.authorizeAdmin(c.req.raw) : false
 		if (!allowed) {
@@ -387,7 +249,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		return next()
 	})
 
-	app.get(`${apiPrefix}/admin/plugins`, (c) => {
+	app.get(runtimeAdmin, (c) => {
 		const plugins: SerializedPluginSummary[] = options.runtime.list().map((record) => ({
 			id: record.id,
 			status: record.status,
@@ -400,6 +262,8 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 			plugins,
 		})
 	})
+	// Never handed on to a plugin.
+	app.all(`${runtimeAdmin}/*`, (c) => c.notFound())
 
 	app.get('/plugin-assets/:mountId/*', async (c) => {
 		const mountId = c.req.param('mountId')
@@ -436,55 +300,16 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		return fileResponse
 	})
 
-	app.use('*', async (c, next) => {
-		const reqPath = c.req.path
-		if (
-			reqPath === runtimeAdmin ||
-			reqPath.startsWith(`${runtimeAdmin}/`) ||
-			reqPath.startsWith('/plugin-assets/')
-		) {
-			await next()
-			return
-		}
-		const match = mounts.find(
-			(entry) =>
-				entry.prefix === '/' || reqPath === entry.prefix || reqPath.startsWith(`${entry.prefix}/`),
-		)
-		if (match) {
-			c.res = await match.handler.fetch(c.req.raw)
-			return
-		}
-		await next()
-	})
-
-	app.all(`${apiPrefix}/ext/:pluginId/:action`, async (c) => {
-		const pluginId = c.req.param('pluginId')
-		const action = c.req.param('action')
-		const method = c.req.method.toUpperCase()
-		const entry = actions.get(`${method}:${pluginId}/${action}`)
-		if (!entry) {
-			return c.json({ error: { code: 'not_found', message: 'Plugin action not found' } }, 404)
-		}
-		return entry.execute(c)
-	})
-
-	const mountRawScope = (scope: RawHandlerScope, mountPrefix: string) => {
-		app.all(`${mountPrefix}/*`, async (c) => {
-			const subPath = c.req.path.slice(mountPrefix.length).replace(/^\/+/, '')
-			const handler = rawHandlers.get(rawRouteKey(scope, subPath))
-			if (!handler) {
-				return c.notFound()
-			}
-			return handler(c)
+	for (const [scope, prefix] of Object.entries(INGRESS_PREFIXES)) {
+		app.all(`${prefix}/*`, async (c, next) => {
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- keys of INGRESS_PREFIXES
+			const mounted = mounts.get(scope as IngressScope)
+			return mounted ? mounted.fetch(c.req.raw) : next()
 		})
 	}
-	mountRawScope('well-known', '/.well-known')
-	mountRawScope('nodeinfo', '/nodeinfo')
-	mountRawScope('ap', '/ap')
-	mountRawScope('mcp', '/mcp')
 
-	options.configureRoutes?.(app, registry)
-	return { app, registry, ingress }
+	options.configureRoutes?.(app)
+	return { app, ingress }
 }
 
 export interface CreatePluxumSingleProcessServerOptions {
@@ -520,23 +345,7 @@ export async function createPluxumSingleProcessServer(
 	const production = mode === 'production'
 	const rootApp = new Hono({ strict: false })
 
-	rootApp.use('*', async (c, next) => {
-		await next()
-		const epochValue = String(options.runtime.getEpoch())
-		if (c.res.headers.has(PLUGIN_EPOCH_HEADER)) return
-		try {
-			c.res.headers.set(PLUGIN_EPOCH_HEADER, epochValue)
-		} catch (error) {
-			if (!(error instanceof TypeError)) throw error
-			const headers = new Headers(c.res.headers)
-			headers.set(PLUGIN_EPOCH_HEADER, epochValue)
-			c.res = new Response(c.res.body, {
-				status: c.res.status,
-				statusText: c.res.statusText,
-				headers,
-			})
-		}
-	})
+	rootApp.use('*', stampEpoch(options.runtime))
 
 	// 1. In production, serve prebuilt immutable client chunks and public files first.
 	if (production && options.clientAssetsDir) {
@@ -566,12 +375,10 @@ export async function createPluxumSingleProcessServer(
 	}
 
 	// 2. Delegate API, admin, plugin assets, and federation endpoints to the Pluxum HTTP Hono app.
-	rootApp.all('/api/*', (c) => options.httpApp.fetch(c.req.raw))
-	rootApp.all('/plugin-assets/*', (c) => options.httpApp.fetch(c.req.raw))
-	rootApp.all('/.well-known/*', (c) => options.httpApp.fetch(c.req.raw))
-	rootApp.all('/nodeinfo/*', (c) => options.httpApp.fetch(c.req.raw))
-	rootApp.all('/ap/*', (c) => options.httpApp.fetch(c.req.raw))
-	rootApp.all('/mcp/*', (c) => options.httpApp.fetch(c.req.raw))
+	const delegated = ['/api', '/plugin-assets', ...Object.values(INGRESS_PREFIXES)]
+	for (const prefix of delegated) {
+		rootApp.all(`${prefix}/*`, (c) => options.httpApp.fetch(c.req.raw))
+	}
 
 	// 3. Fallback all other routes to React Router 8 SSR with dynamically merged allowedActionOrigins.
 	const cachedProdBuild = production ? await options.getServerBuild() : null

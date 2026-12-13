@@ -181,8 +181,13 @@ export class ForumAuthPlugin
 		if (repaired.length > 0) {
 			this.ctx.log.warn(`replaced base64url-unaware runtime fallbacks: ${repaired.join(', ')}`)
 		}
+		// Live sessions are stored as `forum:*`; a namespaced store would sign everyone out.
+		const redis = this.ctx.rawRedis
+		if (!redis) {
+			throw new Error('Register ForumAuthPlugin with `rawRedisKeys: true`: sessions use `forum:*`')
+		}
 		this.sessions = new SessionStore(
-			this.ctx.redis,
+			redis,
 			() => this.ctx.config.session.connectionId,
 			() => this.ctx.config.session,
 		)

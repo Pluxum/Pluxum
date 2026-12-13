@@ -13,7 +13,6 @@ import {
 	createInProcessFetch,
 	createPluxumHttpApp,
 	createPluxumSingleProcessServer,
-	type PluginHttpRegistry,
 } from '@pluxum/runtime/http'
 import { getOrCreateDevSingleton } from '@pluxum/runtime/vite'
 import { getDevImportMap, type ImportMapData } from '@pluxum/runtime/web'
@@ -23,6 +22,7 @@ import type { Hono } from 'hono'
 import React from 'react'
 import { RouterContextProvider } from 'react-router'
 import HelloBuiltinPlugin from '../plugins/hello-builtin/server'
+import { createActionRegistry, type ActionRegistry } from './action-registry'
 import { helloBuiltinWebPlugin } from '../plugins/hello-builtin/web'
 import { setRegisteredWebPlugins, type ExternalWebAssetDescriptor } from './lib/web-plugins'
 import { pluxumServerContext } from './server-context'
@@ -184,10 +184,13 @@ async function bootP0Host(): Promise<HostBootState> {
 		{ id: 'hello-builtin', spec: helloBuiltinWebPlugin },
 	]
 
-	const { app: httpApp, registry } = createPluxumHttpApp({
+	const registry = createActionRegistry()
+	const { app: httpApp } = createPluxumHttpApp({
 		runtime,
 		pluginAssetDirs,
-		configureRoutes(app, reg) {
+		// A prototype on loopback: the acceptance test reads the plugin state anonymously.
+		authorizeAdmin: () => true,
+		configureRoutes(app) {
 			app.get('/api/forum/auth/demo-cookies', (c) => {
 				c.header('set-cookie', 'pluxum_sid=demo-sid; Path=/; HttpOnly', { append: true })
 				c.header('set-cookie', 'pluxum_csrf=demo-csrf; Path=/', { append: true })
@@ -238,15 +241,14 @@ async function bootP0Host(): Promise<HostBootState> {
 				}),
 			)
 
-			reg.registerRawHandler('well-known', 'webfinger', (c) =>
+			app.get('/.well-known/webfinger', (c) =>
 				c.json({ subject: 'acct:demo@pluxum.example', aliases: [] }),
 			)
-			reg.registerRawHandler('nodeinfo', '2.0', (c) =>
+			app.get('/nodeinfo/2.0', (c) =>
 				c.json({ version: '2.0', software: { name: 'pluxum-p0', version: '0.1.0' } }),
 			)
-			reg.registerRawHandler('ap', 'actors/demo', (c) =>
-				c.json({ type: 'Person', preferredUsername: 'demo' }),
-			)
+			app.get('/ap/actors/demo', (c) => c.json({ type: 'Person', preferredUsername: 'demo' }))
+			registry.mount(app)
 		},
 	})
 
@@ -254,7 +256,7 @@ async function bootP0Host(): Promise<HostBootState> {
 		id: 'host-http-registry',
 		provides: 'httpRegistry',
 	}) {
-		setup(): PluginHttpRegistry {
+		setup(): ActionRegistry {
 			return registry
 		}
 	}

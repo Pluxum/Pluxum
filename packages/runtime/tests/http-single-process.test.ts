@@ -4,11 +4,11 @@ import { resolve } from 'node:path'
 import { definePlugin } from '@pluxum/sdk'
 import { createContext, createRoutesStub, RouterContextProvider } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import { PluxumRuntime } from '../src'
 import {
 	copySetCookies,
 	createInProcessFetch,
+	createIngressPlugin,
 	createPluxumHttpApp,
 	createPluxumSingleProcessServer,
 	mergeAllowedActionOrigins,
@@ -32,7 +32,7 @@ describe('@pluxum/runtime/http single-process semantics (P0.2)', () => {
 		let capturedCookie: string | null = null
 		let capturedOrigin: string | null = null
 
-		const { app: httpApp, registry } = createPluxumHttpApp({
+		const { app: httpApp, ingress } = createPluxumHttpApp({
 			runtime,
 			pluginAssetDirs: new Map([['hello@0.1.0', assetDir]]),
 			configureRoutes(app) {
@@ -60,24 +60,16 @@ describe('@pluxum/runtime/http single-process semantics (P0.2)', () => {
 			},
 		})
 
-		class DemoHttpPlugin extends definePlugin({
-			id: 'demo-http',
-			config: z.object({}),
-		}) {
+		class DemoHttpPlugin extends definePlugin({ id: 'demo-http', inject: ['ingress'] }) {
 			setup() {
-				const disposeAction = registry.registerAction(
-					this.ctx.pluginId,
-					'ping',
-					{ method: 'POST', input: z.object({ msg: z.string().min(1) }) },
-					({ input }) => ({ echo: input.msg }),
+				this.ctx.onDispose(
+					this.ingress.mount('well-known', {
+						fetch: () => Response.json({ subject: 'acct:demo@forum.example' }),
+					}),
 				)
-				const disposeRaw = registry.registerRawHandler('well-known', 'webfinger', (c) =>
-					c.json({ subject: 'acct:demo@forum.example' }),
-				)
-				this.ctx.onDispose(disposeAction)
-				this.ctx.onDispose(disposeRaw)
 			}
 		}
+		runtime.registerBuiltIn(createIngressPlugin(ingress))
 		runtime.registerBuiltIn(DemoHttpPlugin)
 		await runtime.startAll()
 
@@ -106,22 +98,7 @@ describe('@pluxum/runtime/http single-process semantics (P0.2)', () => {
 			'theme=nord; Path=/',
 		])
 
-		// 2. Standard-validator validated plugin action works & protocol endpoint answers natively.
-		const badAction = await apiFetch('/api/forum/ext/demo-http/ping', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ msg: '' }),
-		})
-		expect(badAction.status).toBe(400)
-
-		const okAction = await apiFetch('/api/forum/ext/demo-http/ping', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ msg: 'pong' }),
-		})
-		expect(okAction.status).toBe(200)
-		expect(await okAction.json()).toEqual({ echo: 'pong' })
-
+		// 2. A mounted protocol scope answers.
 		const webfinger = await apiFetch('/.well-known/webfinger')
 		expect(webfinger.status).toBe(200)
 		expect(await webfinger.json()).toEqual({ subject: 'acct:demo@forum.example' })

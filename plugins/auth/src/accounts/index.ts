@@ -9,7 +9,7 @@ import {
 	type ForumErrorCode,
 	type RateBucket,
 } from '@pluxum/domain'
-import { definePlugin, type HttpIngress } from '@pluxum/sdk'
+import { definePlugin } from '@pluxum/sdk'
 import { and, eq, gt, isNull, lt } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -36,13 +36,18 @@ import {
 export { ForumAccountsConfig } from './config'
 export { ACCOUNTS_MIGRATIONS_DIR, accountsSchema, accountsTables, type AccountsTables }
 
+/** What `accounts` provides: the `api` plugin forwards `/api/forum/accounts/*` to it. */
+export type ForumAccounts = Readonly<{
+	fetch(request: Request): Response | Promise<Response>
+}>
+
 declare module '@pluxum/sdk' {
 	interface Services {
-		ingress: HttpIngress
+		accounts: ForumAccounts
 	}
 }
 
-/** Where the routes live on the single-process ingress. */
+/** Where the routes live, under the forum API. */
 export const ACCOUNTS_PREFIX = '/api/forum/accounts'
 /** Subject prefix of these accounts in Pluxum Core; no identity provider issues subjects like it. */
 export const LOCAL_SUBJECT_PREFIX = 'local:'
@@ -158,7 +163,8 @@ async function readJsonBody(request: Request): Promise<unknown> {
  */
 export class ForumAccountsPlugin extends definePlugin({
 	id: 'accounts',
-	inject: ['forum', 'auth', 'ingress'],
+	inject: ['forum', 'auth'],
+	provides: 'accounts',
 	config: ForumAccountsConfig,
 	database: accountsTables,
 }) {
@@ -166,7 +172,7 @@ export class ForumAccountsPlugin extends definePlugin({
 	private unverified = new Set<string>()
 	private forceEnabledFallback = false
 
-	override async setup(): Promise<void> {
+	override async setup(): Promise<ForumAccounts> {
 		if (!this.ctx.config.enabled && process.env.PLUXUM_FORCE_ENABLE_ACCOUNTS !== '1') {
 			const guard = await this.checkCanDisable()
 			if (!guard.ok) {
@@ -279,7 +285,7 @@ export class ForumAccountsPlugin extends definePlugin({
 			)
 			.post('/verify-resend', (c) => this.respond(() => this.resendVerification(c.req.raw)))
 
-		this.ctx.onDispose(this.ingress.mount(ACCOUNTS_PREFIX, app))
+		return { fetch: (request) => app.fetch(request) }
 	}
 
 	/** Whether email/password registration & login are effectively active right now. */

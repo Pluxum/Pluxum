@@ -1,16 +1,16 @@
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin, type ForumResult } from '@pluxum/core'
+import type { ForumCorePlugin, ForumResult } from '@pluxum/core'
 import { GUEST, type Principal } from '@pluxum/domain'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import type { PluxumPluginClass } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
+import { registerCore } from './core'
 
 async function startCore(extra: PluxumPluginClass[] = []) {
 	const harness = await createTestRuntime()
-	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	const running = registerCore(harness)
 	for (const plugin of extra) harness.register(plugin)
 	await harness.runtime.startAll()
-	const core = harness.runtime.getService('forum')
-	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+	const core = running()
 	return { harness, core, [Symbol.asyncDispose]: () => harness.close() }
 }
 

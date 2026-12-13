@@ -1,5 +1,4 @@
 import {
-	CORE_MIGRATIONS_DIR,
 	ForumCorePlugin,
 	trimmedDailyAverage,
 	type ActivityQuery,
@@ -11,29 +10,23 @@ import { GUEST, type ForumNotification, type Principal } from '@pluxum/domain'
 import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
 import { definePlugin, PLUGIN_SPEC, type PluxumPluginClass } from '@pluxum/sdk'
 import { describe, expect, it, vi } from 'vitest'
+import { registerCore } from './core'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
 /** Lets the clock move on, so what follows is strictly later than what came before. */
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
 
-function requireCore(harness: TestRuntimeHarness): ForumCorePlugin {
-	const core = harness.runtime.getService('forum')
-	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
-	return core
-}
-
 async function startCore(extra: PluxumPluginClass[] = []) {
 	const harness = await createTestRuntime()
-	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	const running = registerCore(harness)
 	for (const plugin of extra) harness.register(plugin)
 	await harness.runtime.startAll()
-	return { harness, core: requireCore(harness), [Symbol.asyncDispose]: () => harness.close() }
-}
-
-async function restartCore(harness: TestRuntimeHarness): Promise<ForumCorePlugin> {
-	await harness.runtime.reload('core')
-	return requireCore(harness)
+	const restart = async (): Promise<ForumCorePlugin> => {
+		await harness.runtime.reload('core')
+		return running()
+	}
+	return { harness, core: running(), restart, [Symbol.asyncDispose]: () => harness.close() }
 }
 
 async function expectStartFail(
@@ -1225,7 +1218,7 @@ describe('post hooks registry', () => {
 			(await before.createThread(alice, { categoryId: category.id, title: 'T', body: 'B' })).isOk(),
 		).toBe(true)
 
-		const core = await restartCore(harness)
+		const core = await env.restart()
 		expect(core).not.toBe(before)
 		expect(core.postHookIds().toSorted()).toEqual(['test.broken-hook', 'test.word-filter'])
 
@@ -1319,7 +1312,7 @@ describe('notification channels registry', () => {
 		expect(inboxDeliveries).toEqual([sample])
 		expect(mailDeliveries).toEqual([sample])
 
-		core = await restartCore(harness)
+		core = await env.restart()
 		expect(core.notificationChannelIds().toSorted()).toEqual([
 			'test.broken-channel',
 			'test.inbox',
@@ -1472,7 +1465,7 @@ describe('search providers registry and indexable post scan', () => {
 			author: { id: alice.userId, displayName: 'Alice' },
 		})
 
-		core = await restartCore(harness)
+		core = await env.restart()
 		expect(core.searchProviderId()).toBe('test.search')
 
 		// Refuses a second search provider while the first is installed, then accepts it once free.
@@ -1561,7 +1554,7 @@ describe('category access', () => {
 		])
 
 		// The grants are read again on a cold start.
-		core = await restartCore(harness)
+		core = await env.restart()
 		expect(await codeOf(core.getThread(alice, notice.id))).toBe('not_found')
 		expect((await core.getThread(admin, notice.id)).unwrap().thread.title).toBe('Notice')
 	})
