@@ -1,15 +1,22 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { AGENTS_MIGRATIONS_DIR, ForumAgentsPlugin } from '@pluxum/agents'
 import { ForumApiPlugin } from '@pluxum/api'
 import { ACCOUNTS_MIGRATIONS_DIR, ForumAccountsPlugin, ForumAuthPlugin } from '@pluxum/auth'
+import { BOUNTY_MIGRATIONS_DIR, ForumBountyPlugin } from '@pluxum/bounty'
 import {
 	CORE_MIGRATIONS_DIR,
 	ForumCachePlugin,
 	ForumCorePlugin,
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
+import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '@pluxum/digest'
+import { FOLLOWS_MIGRATIONS_DIR, ForumFollowsPlugin } from '@pluxum/follows'
+import { FORKS_MIGRATIONS_DIR, ForumForksPlugin } from '@pluxum/forks'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
+import { ForumTagsPlugin, TAGS_MIGRATIONS_DIR } from '@pluxum/tags'
+import { ForumTrustPlugin, TRUST_MIGRATIONS_DIR } from '@pluxum/trust'
 import {
 	createPgRuntimeDatabase,
 	createPgliteRuntimeDatabase,
@@ -229,6 +236,27 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('posts')) {
 		runtime.registerBuiltIn(ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('tags')) {
+		runtime.registerBuiltIn(ForumTagsPlugin, { migrations: TAGS_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('follows')) {
+		runtime.registerBuiltIn(ForumFollowsPlugin, { migrations: FOLLOWS_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('forks')) {
+		runtime.registerBuiltIn(ForumForksPlugin, { migrations: FORKS_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('trust')) {
+		runtime.registerBuiltIn(ForumTrustPlugin, { migrations: TRUST_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('bounty')) {
+		runtime.registerBuiltIn(ForumBountyPlugin, { migrations: BOUNTY_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('digest')) {
+		runtime.registerBuiltIn(ForumDigestPlugin, { migrations: DIGEST_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('agents')) {
+		runtime.registerBuiltIn(ForumAgentsPlugin, { migrations: AGENTS_MIGRATIONS_DIR })
 	}
 
 	await runtime.startAll()
