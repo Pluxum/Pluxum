@@ -1,0 +1,283 @@
+import type { AdminRolesDto, AdminUserPermissionsDto } from '@pluxum/domain'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { useState } from 'react'
+
+import type { Route } from './+types/admin-user'
+import { ExpiryPicker, NodeSelect, ScopeSelect, Segmented } from '../components/admin/fields'
+import { PermissionCheck } from '../components/admin/permission-check'
+import { HeldRow, Rows } from '../components/admin/rows'
+import { RoleDot } from '../components/forum/role-manager'
+import { StageLink } from '../components/stage/stage'
+import { Button } from '../components/ui/button'
+import { Crumbs, FormError, MetaItem, MetaList, SectionLabel, Tag } from '../components/ui/display'
+import { NativeSelect } from '../components/ui/field'
+import {
+	expiryIso,
+	IMPLIED_ROLES,
+	NO_EXPIRY,
+	scopeName,
+	useAdminChange,
+	useRoleName,
+} from '../lib/admin'
+import { forumApi, orThrow } from '../lib/forum-api.server'
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+	const [held, view, profile] = await Promise.all([
+		forumApi.adminUserPermissions(request, params.userId),
+		forumApi.adminRoles(request),
+		// The admin API has no single-account read; the public profile carries the name.
+		forumApi.userProfile(request, params.userId),
+	])
+	return { held: orThrow(held), view: orThrow(view), user: orThrow(profile).user }
+}
+
+export default function AdminUserRoute({ loaderData, params }: Route.ComponentProps) {
+	const { t } = useLingui()
+	const { held, view, user } = loaderData
+	return (
+		<div key={params.userId} className="flex flex-col gap-8">
+			<div>
+				<Crumbs items={[{ label: t`用户`, to: '/admin/users' }, { label: user.displayName }]} />
+				<div className="flex flex-wrap items-baseline gap-2">
+					<h2 className="text-ink-strong text-heading font-bold">{user.displayName}</h2>
+					<StageLink to={`/u/${user.handle}`} className="text-accent text-meta hover:underline">
+						@{user.handle}
+					</StageLink>
+				</div>
+			</div>
+			<Roles userId={user.id} held={held} view={view} />
+			<Grants userId={user.id} held={held} view={view} />
+			<section>
+				<SectionLabel>
+					<Trans>权限检查</Trans>
+				</SectionLabel>
+				<PermissionCheck view={view} userId={user.id} />
+			</section>
+		</div>
+	)
+}
+
+type Props = Readonly<{ userId: string; held: AdminUserPermissionsDto; view: AdminRolesDto }>
+
+function useNames(view: AdminRolesDto) {
+	const role = useRoleName()
+	return {
+		role,
+		category: (id: string) => view.categories.find((item) => item.id === id)?.name ?? id,
+	}
+}
+
+function Roles({ userId, held, view }: Props) {
+	const { t, i18n } = useLingui()
+	const names = useNames(view)
+	const change = useAdminChange()
+	const [roleId, setRoleId] = useState('')
+	const [scope, setScope] = useState<string | null>(null)
+	const [expiry, setExpiry] = useState(NO_EXPIRY)
+	const expiresAt = expiryIso(expiry)
+	const path = (id: string) => `/users/${userId}/roles/${encodeURIComponent(id)}`
+
+	const add = async () => {
+		if (roleId === '' || expiresAt === undefined) return
+		const result = await change.send('add', 'PUT', path(roleId), {
+			categoryId: roleId === 'admin' ? null : scope,
+			expiresAt,
+		})
+		if (result.ok) {
+			setRoleId('')
+			setExpiry(NO_EXPIRY)
+		}
+	}
+
+	return (
+		<section>
+			<SectionLabel>
+				<Trans>角色</Trans>
+			</SectionLabel>
+			<div className="flex flex-col gap-3">
+				<Rows empty={t`没有额外角色`}>
+					{held.roles.map((entry) => {
+						const name = names.role(entry.roleId)
+						const query =
+							entry.categoryId === null ? '' : `?categoryId=${encodeURIComponent(entry.categoryId)}`
+						return (
+							<HeldRow
+								key={`${entry.roleId}|${entry.categoryId ?? ''}`}
+								expiresAt={entry.expiresAt}
+								question={t`撤销角色「${name}」？`}
+								removeLabel={t`撤销`}
+								onRemove={() =>
+									change.sendOrThrow('remove', 'DELETE', `${path(entry.roleId)}${query}`)
+								}
+								onExpiry={async (next) => {
+									const result = await change.send('expiry', 'PUT', path(entry.roleId), {
+										categoryId: entry.categoryId,
+										expiresAt: next,
+									})
+									return result.ok
+								}}
+							>
+								<RoleDot role={view.roles.find((role) => role.id === entry.roleId)} />
+								<MetaList as="span">
+									<MetaItem tone="primary">{name}</MetaItem>
+									<MetaItem>{scopeName(i18n, entry.categoryId, names)}</MetaItem>
+								</MetaList>
+							</HeldRow>
+						)
+					})}
+				</Rows>
+				<div className="flex flex-wrap items-center gap-2">
+					<NativeSelect
+						aria-label={t`角色`}
+						className="w-36"
+						value={roleId}
+						onChange={(event) => setRoleId(event.currentTarget.value)}
+					>
+						<option value="">{t`选择角色`}</option>
+						{view.roles
+							.filter((role) => !IMPLIED_ROLES.has(role.id))
+							.map((role) => (
+								<option key={role.id} value={role.id}>
+									{names.role(role.id)}
+								</option>
+							))}
+					</NativeSelect>
+					{roleId !== 'admin' && (
+						<ScopeSelect
+							categories={view.categories}
+							value={scope}
+							onChange={setScope}
+							className="w-36"
+						/>
+					)}
+					<ExpiryPicker value={expiry} onChange={setExpiry} />
+					<Button
+						tone="primary"
+						isPending={change.pending === 'add'}
+						isDisabled={roleId === '' || expiresAt === undefined}
+						onPress={() => void add()}
+					>
+						<Trans>授予</Trans>
+					</Button>
+				</div>
+				<FormError message={change.error} />
+			</div>
+		</section>
+	)
+}
+
+const PATTERN = '*pattern'
+
+function Grants({ userId, held, view }: Props) {
+	const { t, i18n } = useLingui()
+	const names = useNames(view)
+	const change = useAdminChange()
+	const [choice, setChoice] = useState('')
+	const [pattern, setPattern] = useState('')
+	const [scope, setScope] = useState<string | null>(null)
+	const [value, setValue] = useState<'allow' | 'deny'>('allow')
+	const [expiry, setExpiry] = useState(NO_EXPIRY)
+	const expiresAt = expiryIso(expiry)
+	const node = choice === PATTERN ? pattern.trim() : choice
+	const labels = new Map(
+		view.groups.flatMap((group) => group.nodes.map((item) => [item.node, item.label] as const)),
+	)
+	const put = (body: unknown, key: string) =>
+		change.send(key, 'PUT', `/admin/users/${userId}/grants`, body)
+
+	const add = async () => {
+		if (node === '' || expiresAt === undefined) return
+		const result = await put(
+			{ node, categoryId: scope, value: value === 'allow', expiresAt },
+			'add',
+		)
+		if (result.ok) {
+			setChoice('')
+			setPattern('')
+			setExpiry(NO_EXPIRY)
+		}
+	}
+
+	return (
+		<section>
+			<SectionLabel>
+				<Trans>单独授权</Trans>
+			</SectionLabel>
+			<div className="flex flex-col gap-3">
+				<Rows empty={t`没有单独授权`}>
+					{held.grants.map((grant) => {
+						const name = labels.get(grant.node) ?? grant.node
+						return (
+							<HeldRow
+								key={`${grant.node}|${grant.categoryId ?? ''}`}
+								expiresAt={grant.expiresAt}
+								question={t`移除「${name}」的单独授权？`}
+								removeLabel={t`移除`}
+								onRemove={async () => {
+									const result = await put(
+										{ node: grant.node, categoryId: grant.categoryId, value: null },
+										'remove',
+									)
+									if (!result.ok) throw new Error(result.error)
+								}}
+							>
+								<Tag tone={grant.value ? 'success' : 'danger'}>
+									{grant.value ? t`允许` : t`禁止`}
+								</Tag>
+								<MetaList as="span">
+									<MetaItem tone="primary">{name}</MetaItem>
+									<MetaItem>{scopeName(i18n, grant.categoryId, names)}</MetaItem>
+								</MetaList>
+							</HeldRow>
+						)
+					})}
+				</Rows>
+				<div className="flex flex-wrap items-center gap-2">
+					<NodeSelect
+						groups={view.groups}
+						value={choice}
+						onChange={setChoice}
+						categoryId={scope}
+						className="w-48"
+						extra={<option value={PATTERN}>{t`通配符…`}</option>}
+					/>
+					{choice === PATTERN && (
+						<input
+							value={pattern}
+							onChange={(event) => setPattern(event.currentTarget.value)}
+							aria-label={t`通配符`}
+							placeholder="thread.*"
+							className="input w-36 font-mono"
+						/>
+					)}
+					<ScopeSelect
+						categories={view.categories}
+						value={scope}
+						onChange={setScope}
+						className="w-36"
+					/>
+					<Segmented
+						name="user-grant"
+						label={t`结果`}
+						value={value}
+						onChange={setValue}
+						options={[
+							{ id: 'allow', label: t`允许`, tone: 'success' },
+							{ id: 'deny', label: t`禁止`, tone: 'danger' },
+						]}
+					/>
+					<ExpiryPicker value={expiry} onChange={setExpiry} />
+					<Button
+						tone="primary"
+						isPending={change.pending === 'add'}
+						isDisabled={node === '' || expiresAt === undefined}
+						onPress={() => void add()}
+					>
+						<Trans>添加</Trans>
+					</Button>
+				</div>
+				<FormError message={change.error} />
+			</div>
+		</section>
+	)
+}

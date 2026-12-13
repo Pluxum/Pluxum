@@ -93,6 +93,7 @@ export function UserMenu({
 			user={user}
 			role={role}
 			showModeration={isStaff && moderationActive}
+			showAdmin={meta.viewer.permissions.includes('admin.access')}
 			variant={variant}
 			collapsed={collapsed}
 		/>
@@ -106,6 +107,7 @@ function AccountMenu({
 	user,
 	role,
 	showModeration,
+	showAdmin,
 	variant,
 	collapsed,
 }: {
@@ -113,6 +115,7 @@ function AccountMenu({
 	/** The strongest role's name, in the visitor's language. */
 	role: string | undefined
 	showModeration: boolean
+	showAdmin: boolean
 	variant: Variant
 	collapsed: boolean
 }) {
@@ -134,6 +137,7 @@ function AccountMenu({
 		{ id: 'profile', label: t`个人资料`, group: 'nav' },
 		{ id: 'settings', label: t`设置`, group: 'nav' },
 		...(showModeration ? [{ id: 'moderation', label: t`审核`, group: 'nav' as const }] : []),
+		...(showAdmin ? [{ id: 'admin', label: t`管理`, group: 'nav' as const }] : []),
 		{ id: 'logout', label: t`退出`, group: 'signout' },
 		{ id: 'logout-all', label: t`退出所有设备`, group: 'signout', danger: true },
 	]
@@ -142,6 +146,7 @@ function AccountMenu({
 		if (key === 'settings')
 			void navigate(`/u/${user.handle}?tab=settings`, { viewTransition: true })
 		if (key === 'moderation') void navigate('/moderation', { viewTransition: true })
+		if (key === 'admin') void navigate('/admin', { viewTransition: true })
 		if (key === 'logout') logout.current?.requestSubmit()
 		if (key === 'logout-all') setConfirmLogoutAll(true)
 	}

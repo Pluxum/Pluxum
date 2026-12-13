@@ -9,6 +9,7 @@ import {
 	MessageCircle,
 	NotebookPen,
 	PenLine,
+	Settings,
 	ShieldCheck,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -79,6 +80,7 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 		effectiveMeta !== null &&
 		effectiveMeta.viewer.permissions.includes('moderation.reports') &&
 		effectiveMeta.uiSlots.some((slot) => slot.extId === 'forum-moderation')
+	const adminOn = effectiveMeta?.viewer.permissions.includes('admin.access') === true
 	const unreadMessages = useUnreadMessages(messagesOn)
 	const unreadNotifications = root?.unreadNotifications ?? 0
 	const categoryCount = categories.length
@@ -231,6 +233,28 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 											}
 										/>
 										<span className="min-w-0 flex-1 truncate">{t`审核`}</span>
+									</StageLink>
+								</li>
+							)}
+							{adminOn && (
+								<li>
+									<StageLink
+										to="/admin"
+										prefetch="intent"
+										onClick={close}
+										aria-current={location.pathname.startsWith('/admin') ? 'page' : undefined}
+										className={navRowClass(location.pathname.startsWith('/admin'))}
+									>
+										<Settings
+											aria-hidden
+											size={16}
+											className={
+												location.pathname.startsWith('/admin')
+													? 'text-accent shrink-0'
+													: 'text-ink-weak shrink-0'
+											}
+										/>
+										<span className="min-w-0 flex-1 truncate">{t`管理`}</span>
 									</StageLink>
 								</li>
 							)}
