@@ -266,7 +266,8 @@ script ignores them; removing them is the cutover's job.
 ## Register in the web app
 
 1. `apps/web/package.json`: add `"@pluxum/posts": "workspace:*"`, then `vp install`.
-2. `apps/web/vite.config.ts`: add `'@pluxum/posts'` to `WEB_SSR_EXTERNALS`.
+2. `apps/web/vite.config.ts`: add `'@pluxum/posts'` to both `WEB_SSR_EXTERNALS` and `BUILT_IN_PLUGINS`
+   (production loads the packed `dist`; dev lets Vite transform the source).
 3. `apps/web/app/server.ts`, after the plugins it depends on:
 
 ```ts
@@ -315,12 +316,15 @@ vp check --fix <changed files>                           # from the repo root; t
   and after: yours must drop to zero.
 - Plugins that depend on yours and are still on Pluxel gain errors (their `ForumXPlugin` import no longer
   has those methods). Name them in your report.
-- If `vp pack` says "TypeScript is not installed", a global `vp` ran: use `./node_modules/.bin/vp`.
+- Plugins pack with `dts: false` (types come from `src`), so `vp pack` works under TypeScript 7.
 
 ## Other pitfalls
 
 - A boot check needs a valid `https://` `FORUM_PUBLIC_ORIGIN`. With an `http://` one `auth` fails to start,
   everything behind it is missing and every API path answers 404.
-- The web host creates the runtime without a logger, so plugin logs, start failures included, are not
-  printed. `GET /api/forum/admin/plugins` (as an admin) lists each plugin's status and error; a test shows
-  it too.
+- Plugin start failures are logged at `error`; `GET /api/forum/admin/plugins` (as an admin) also lists
+  each plugin's status and error.
+- Relative imports in `src` carry their extension (`'./config.ts'`, `'./features/index.ts'`), as in
+  sdk, runtime, core and posts.
+- Check the dev server too: `cd apps/web && PORT=<free port> npx react-router dev --port <port>` with
+  `DATABASE_URL` unset (PGlite under `apps/web/.pluxum-data`), then `curl` a page your plugin touches.
