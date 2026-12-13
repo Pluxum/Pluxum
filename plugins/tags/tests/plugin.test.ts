@@ -1,101 +1,60 @@
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
+import type { Authentication, ForumAuth } from '@pluxum/auth'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
-import { ForumTagsPlugin, TAGS_EXT_ID } from '../src'
+import { ForumTagsPlugin, TAGS_EXT_ID, TAGS_MIGRATIONS_DIR } from '../src'
 
 /** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-	override allowsOrigin(): boolean {
-		return true
-	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): never {
-		throw new Error('not used')
-	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-	override publicOrigin(): string | null {
-		return 'https://forum.example'
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const userId = request.headers.get('x-test-user')
+				return Promise.resolve(
+					userId === null ? { status: 'guest' } : { status: 'authenticated', userId },
+				)
+			},
+			allowsOrigin: (request: Request) => !request.headers.has('origin'),
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string, init: RequestInit = {}) => {
+		const response = await harness.request(`/api/forum${path}`, init)
 		const text = await response.text()
 		// Parsed JSON stays untyped here; each test states the shape it expects.
 		const body = text ? JSON.parse(text) : undefined
 		return { status: response.status, body }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
 	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
+		get: (path: string) => send(path, { headers: identity }),
 		post: (path: string, payload: unknown) =>
-			send(
-				new Request(url(path), {
-					method: 'POST',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'POST',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 	}
 }
 
 const EXT = `/ext/${TAGS_EXT_ID}`
 
-async function setUp(host: Host) {
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(FakeAuth.nodeAddress())
-		change.start(ForumApiPlugin.nodeAddress())
-		change.start(ForumTagsPlugin.nodeAddress())
-	})
-	const core = host.require(ForumCorePlugin.nodeAddress())
+async function setUp() {
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(FakeAuth)
+	harness.register(ForumApiPlugin)
+	harness.register(ForumTagsPlugin, { migrations: TAGS_MIGRATIONS_DIR })
+	await harness.runtime.startAll()
+	const core = harness.runtime.getService('forum')
+	if (!core) throw new Error('the forum service is not active')
+
 	const adminUser = (
 		await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 	).unwrap()
@@ -124,16 +83,25 @@ async function setUp(host: Host) {
 			},
 		])
 	).unwrap()
-	return { core, admin, adminUser, alice, talk, staff }
+	return {
+		harness,
+		core,
+		admin,
+		adminUser,
+		alice,
+		talk,
+		staff,
+		[Symbol.asyncDispose]: () => harness.close(),
+	}
 }
 
 const titles = (body: { items: Array<{ title: string }> }) => body.items.map((item) => item.title)
 
 describe('ForumTagsPlugin', () => {
 	it('files threads under the topics their opening post names, as each reader may see them', async () => {
-		await using host = await createHost()
-		const { core, admin, adminUser, alice, talk, staff } = await setUp(host)
-		const guest = client(host)
+		await using ctx = await setUp()
+		const { harness, core, admin, adminUser, alice, talk, staff } = ctx
+		const guest = client(harness)
 		const first = (
 			await core.createThread(alice, {
 				categoryId: talk.id,
@@ -165,7 +133,7 @@ describe('ForumTagsPlugin', () => {
 		expect(active.body.items[0].category.slug).toBe('talk')
 		const newest = await guest.get(`${EXT}/threads?name=${encodeURIComponent('天气')}&order=new`)
 		expect(titles(newest.body)).toEqual(['Second', 'First'])
-		const asAdmin = await client(host, adminUser.id).get(
+		const asAdmin = await client(harness, adminUser.id).get(
 			`${EXT}/threads?name=${encodeURIComponent('天气')}`,
 		)
 		expect(asAdmin.body.tag.threads).toBe(3)
@@ -178,7 +146,7 @@ describe('ForumTagsPlugin', () => {
 		])
 		expect((await guest.get(`${EXT}/suggest?q=${encodeURIComponent('内')}`)).body.items).toEqual([])
 		expect(
-			(await client(host, adminUser.id).get(`${EXT}/suggest?q=${encodeURIComponent('内')}`)).body
+			(await client(harness, adminUser.id).get(`${EXT}/suggest?q=${encodeURIComponent('内')}`)).body
 				.items,
 		).toEqual([{ name: '内部', threads: 1 }])
 
