@@ -1,101 +1,59 @@
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { ForumPostsPlugin } from '@pluxum/posts'
-import { Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
+import type { Authentication, ForumAuth } from '@pluxum/auth'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
-import { ForumTrustPlugin, TRUST_EXT_ID } from '../src'
+import { ForumTrustPlugin, TRUST_EXT_ID, TRUST_MIGRATIONS_DIR } from '../src'
 
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-	override allowsOrigin(): boolean {
-		return true
-	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): never {
-		throw new Error('not used')
-	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-	override publicOrigin(): string | null {
-		return 'https://forum.example'
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const user = request.headers.get('x-test-user')
+				return Promise.resolve(
+					user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
+				)
+			},
+			allowsOrigin: (request: Request) => !request.headers.has('origin'),
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string, init: RequestInit = {}) => {
+		const response = await harness.request(`/api/forum${path}`, init)
 		const text = await response.text()
 		return { status: response.status, body: text ? JSON.parse(text) : undefined }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
 	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
+		get: (path: string) => send(path, { headers: identity }),
 		post: (path: string, payload: unknown) =>
-			send(
-				new Request(url(path), {
-					method: 'POST',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'POST',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 	}
 }
 
 describe('ForumTrustPlugin', () => {
 	it('blocks TL0 external links & hourly flood, and unlocks via heartbeat or admin pin', async () => {
 		const delivered: unknown[] = []
-		await using host = await createHost()
-		await host.commit((change) => {
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(FakeAuth.nodeAddress())
-			change.start(ForumApiPlugin.nodeAddress())
-			change.start(ForumPostsPlugin.nodeAddress())
-			change.start(ForumTrustPlugin.nodeAddress())
-		})
-		const core = host.require(ForumCorePlugin.nodeAddress())
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR })
+		harness.register(ForumTrustPlugin, { migrations: TRUST_MIGRATIONS_DIR })
+		await harness.runtime.startAll()
+
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
 		core.registerNotificationChannel({
 			id: 'test.capture',
 			deliver: (n) => {
@@ -145,15 +103,15 @@ describe('ForumTrustPlugin', () => {
 		expect(sixth.isErr()).toBe(true)
 
 		// Bob promotes to TL1 via reading 3 threads and accumulating >= 120s.
-		await client(host, bob.id).post('/ext/forum-trust/heartbeat', {
+		await client(harness, bob.id).post('/ext/forum-trust/heartbeat', {
 			threadId: seed.id,
 			seconds: 60,
 		})
-		await client(host, bob.id).post('/ext/forum-trust/heartbeat', {
+		await client(harness, bob.id).post('/ext/forum-trust/heartbeat', {
 			threadId: t2.id,
 			seconds: 60,
 		})
-		const promoted = await client(host, bob.id).post('/ext/forum-trust/heartbeat', {
+		const promoted = await client(harness, bob.id).post('/ext/forum-trust/heartbeat', {
 			threadId: t3.id,
 			seconds: 10,
 		})
@@ -175,12 +133,12 @@ describe('ForumTrustPlugin', () => {
 		})
 
 		// Non-admin cannot set levels; admin can override Alice to TL3.
-		const forbiddenOverride = await client(host, bob.id).post('/ext/forum-trust/set-level', {
+		const forbiddenOverride = await client(harness, bob.id).post('/ext/forum-trust/set-level', {
 			userId: alice.id,
 			level: 3,
 		})
 		expect(forbiddenOverride.status).toBe(403)
-		const adminOverride = await client(host, adminUser.id).post('/ext/forum-trust/set-level', {
+		const adminOverride = await client(harness, adminUser.id).post('/ext/forum-trust/set-level', {
 			userId: alice.id,
 			level: 3,
 		})
