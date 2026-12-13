@@ -17,6 +17,7 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/auth',
 	'@pluxum/core',
 	'@pluxum/domain',
+	'@pluxum/posts',
 	'@pluxum/runtime',
 	'@pluxum/runtime/http',
 	'@pluxum/runtime/vite',

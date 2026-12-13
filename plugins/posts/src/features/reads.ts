@@ -2,9 +2,9 @@ import { Feature } from './feature'
 import { failure } from '@pluxum/domain'
 import type { Principal } from '@pluxum/domain'
 import { type ForumResult } from '@pluxum/core'
-import { Result } from '@pluxel/core/better-result'
+import { Result } from 'better-result'
 import { and, eq, inArray, sql } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
+import { z } from 'zod'
 import { readerBaselines, threadReads } from '../database'
 
 /** The extension's ID: the key of its data in a thread's `ext` and its segment of the ext ingress. */
@@ -14,12 +14,12 @@ export const READS_EXT_ID = 'forum-reads'
  * What a thread's `ext['forum-reads']` holds: the moment the viewer has read up to. The thread is
  * unread for them when its `lastPostAt` is later. Guests get nothing.
  */
-export const ReadState = Type.Object({
-	readThrough: Type.String({ format: 'date-time' }),
+export const ReadState = z.object({
+	readThrough: z.iso.datetime(),
 })
-export type ReadState = Static<typeof ReadState>
+export type ReadState = z.infer<typeof ReadState>
 
-const MarkInput = Type.Object({ threadId: Type.String({ maxLength: 64 }) })
+const MarkInput = z.object({ threadId: z.string().max(64) })
 
 /**
  * Unread markers on threads, as an extension of the forum: it keeps its own tables, attaches the
@@ -28,27 +28,26 @@ const MarkInput = Type.Object({ threadId: Type.String({ maxLength: 64 }) })
  * ingress. Stopping it removes all three; the positions stay stored and return with it.
  */
 export class ReadsFeature extends Feature {
-	start(): Array<() => void> {
-		const off: Array<() => void> = []
-		off.push(
-			this.core.registerUserRemoval({
+	start(): void {
+		this.onDispose(
+			this.forum.registerUserRemoval({
 				id: `${READS_EXT_ID}.removal`,
 				remove: ({ userId }) =>
-					this.database.transaction(async (tx) => {
+					this.db.transaction(async (tx) => {
 						await tx.delete(threadReads).where(eq(threadReads.userId, userId))
 						await tx.delete(readerBaselines).where(eq(readerBaselines.userId, userId))
 					}),
 			}),
 		)
-		off.push(
-			this.core.registerEntityExtension({
+		this.onDispose(
+			this.forum.registerEntityExtension({
 				id: READS_EXT_ID,
 				entity: 'thread',
 				load: (threadIds, viewer) => this.states(threadIds, viewer),
 			}),
 		)
-		off.push(this.core.registerUiSlots({ id: READS_EXT_ID, slots: ['thread.view'] }))
-		off.push(
+		this.onDispose(this.forum.registerUiSlots({ id: READS_EXT_ID, slots: ['thread.view'] }))
+		this.onDispose(
 			this.api.registerExtAction({
 				extId: READS_EXT_ID,
 				action: 'mark',
@@ -59,7 +58,6 @@ export class ReadsFeature extends Feature {
 				handle: ({ principal, input }) => this.mark(principal, input.threadId),
 			}),
 		)
-		return off
 	}
 
 	/**
@@ -72,12 +70,10 @@ export class ReadsFeature extends Feature {
 		const userId = viewer.userId
 		if (userId === null || threadIds.length === 0) return states
 		const baseline = await this.baselineOf(userId)
-		const rows = await this.database.read((db) =>
-			db
-				.select({ threadId: threadReads.threadId, readAt: threadReads.readAt })
-				.from(threadReads)
-				.where(and(eq(threadReads.userId, userId), inArray(threadReads.threadId, [...threadIds]))),
-		)
+		const rows = await this.db
+			.select({ threadId: threadReads.threadId, readAt: threadReads.readAt })
+			.from(threadReads)
+			.where(and(eq(threadReads.userId, userId), inArray(threadReads.threadId, [...threadIds])))
 		const readAt = new Map(rows.map((row) => [row.threadId, row.readAt]))
 		for (const threadId of threadIds) {
 			const at = readAt.get(threadId)
@@ -89,7 +85,7 @@ export class ReadsFeature extends Feature {
 
 	/** The member's baseline, created on their first look. */
 	private async baselineOf(userId: string): Promise<Date> {
-		return this.database.transaction(async (tx) => {
+		return this.db.transaction(async (tx) => {
 			await tx.insert(readerBaselines).values({ userId }).onConflictDoNothing()
 			const [row] = await tx
 				.select({ since: readerBaselines.since })
@@ -107,18 +103,16 @@ export class ReadsFeature extends Feature {
 	async mark(principal: Principal, threadId: string): Promise<ForumResult<ReadState>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const located = await this.core.locateThread(principal, threadId)
+		const located = await this.forum.locateThread(principal, threadId)
 		if (located.isErr()) return Result.err(located.error)
-		const [row] = await this.database.transaction((tx) =>
-			tx
-				.insert(threadReads)
-				.values({ userId, threadId: located.value.threadId })
-				.onConflictDoUpdate({
-					target: [threadReads.userId, threadReads.threadId],
-					set: { readAt: sql`greatest(${threadReads.readAt}, now())` },
-				})
-				.returning({ readAt: threadReads.readAt }),
-		)
+		const [row] = await this.db
+			.insert(threadReads)
+			.values({ userId, threadId: located.value.threadId })
+			.onConflictDoUpdate({
+				target: [threadReads.userId, threadReads.threadId],
+				set: { readAt: sql`greatest(${threadReads.readAt}, now())` },
+			})
+			.returning({ readAt: threadReads.readAt })
 		return Result.ok({ readThrough: (row?.readAt ?? new Date()).toISOString() })
 	}
 }
