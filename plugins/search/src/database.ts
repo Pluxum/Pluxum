@@ -1,7 +1,6 @@
-// Server-only: the search plugin's own managed database. Rows refer to the forum core's posts,
-// threads, categories and users by their stable IDs only; there are no foreign keys across plugins.
-import { boolean, customType, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// Server-only. Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { boolean, customType, index, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 const tsvector = customType<{ data: string }>({
 	dataType() {
@@ -9,7 +8,9 @@ const tsvector = customType<{ data: string }>({
 	},
 })
 
-export const searchDocuments = pgTable(
+export const searchSchema = pluginSchema('search')
+
+export const searchDocuments = searchSchema.table(
 	'search_documents',
 	{
 		postId: uuid('post_id').primaryKey(),
@@ -31,6 +32,5 @@ export const searchDocuments = pgTable(
 	],
 )
 
-export const SearchDatabase = defineDatabase({
-	schema: { searchDocuments },
-})
+export const searchTables = { searchDocuments }
+export type SearchTables = typeof searchTables

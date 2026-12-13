@@ -1,109 +1,59 @@
-import type { MetaDto, SearchPageDto } from '@pluxum/domain'
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
+import type { Authentication, ForumAuth } from '@pluxum/auth'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import type { MetaDto, SearchPageDto } from '@pluxum/domain'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
+import { describe, expect, it } from 'vitest'
 import {
 	createSearchTokenizer,
 	ForumSearchPlugin,
-	SEARCH_POST_HOOK_ID,
-	SEARCH_PROVIDER_ID,
+	SEARCH_MIGRATIONS_DIR,
 	stripMarkup,
-} from '@pluxum/search'
-import { Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
-import { describe, expect, it } from 'vitest'
+} from '../src'
 
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-
-	override allowsOrigin(): boolean {
-		return true
-	}
-
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-
-	override logout(): never {
-		throw new Error('not used')
-	}
-
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-
-	override publicOrigin(): string | null {
-		return null
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const userId = request.headers.get('x-test-user')
+				return Promise.resolve(
+					userId === null ? { status: 'guest' } : { status: 'authenticated', userId },
+				)
+			},
+			allowsOrigin: (request: Request) => !request.headers.has('origin'),
+			loginAvailable: () => false,
+			passwordLoginAvailable: () => false,
+			providerLabel: () => null,
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string) => {
+		const response = await harness.request(`/api/forum${path}`, { headers: identity })
 		const text = await response.text()
 		const body = text ? JSON.parse(text) : undefined
 		return { status: response.status, body }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
-	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
-	}
+	return { get: send }
 }
 
-async function setUp(host: Host, customWords: string[] = []) {
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(FakeAuth.nodeAddress())
-		change.start(ForumApiPlugin.nodeAddress())
-		change.start(
-			ForumSearchPlugin.nodeAddress(),
-			customWords.length > 0 ? { initialConfig: { customWords } } : undefined,
-		)
+async function setUp(harness: TestRuntimeHarness, customWords: string[] = []) {
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(FakeAuth)
+	harness.register(ForumApiPlugin)
+	harness.register(ForumSearchPlugin, {
+		migrations: SEARCH_MIGRATIONS_DIR,
+		initialConfig: customWords.length > 0 ? { customWords } : undefined,
 	})
-	const core = host.require(ForumCorePlugin.nodeAddress())
+	await harness.runtime.startAll()
+
+	const core = harness.runtime.getService('forum')
+	if (!core) throw new Error('the forum service is not active')
 	const adminUser = (
 		await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 	).unwrap()
@@ -165,8 +115,8 @@ describe('tokenize & snippet helpers', () => {
 
 describe('ForumSearchPlugin', () => {
 	it('indexes Chinese & English posts, ranks title weight A above body weight B, and filters queries', async () => {
-		await using host = await createHost()
-		const { core, alice, bob, aliceUser, bobUser, general, dev } = await setUp(host)
+		await using harness = await createTestRuntime()
+		const { core, alice, bob, aliceUser, bobUser, general, dev } = await setUp(harness)
 
 		// Thread 1: term in body only (weight B)
 		const bodyHitThread = (
@@ -197,7 +147,7 @@ describe('ForumSearchPlugin', () => {
 		// Sub-word recall from `cutForSearch`: "乒乓", "球拍", "乒乓球", "乒乓球拍" all find both threads
 		await Promise.all(
 			['乒乓', '球拍', '乒乓球', '乒乓球拍'].map(async (term) => {
-				const res = await client(host).get(`/search?q=${encodeURIComponent(term)}`)
+				const res = await client(harness).get(`/search?q=${encodeURIComponent(term)}`)
 				expect(res.status).toBe(200)
 				const page: SearchPageDto = res.body
 				expect(page.total).toBe(2)
@@ -208,7 +158,7 @@ describe('ForumSearchPlugin', () => {
 		)
 
 		// Snippet highlights <mark> safely and strips raw HTML tags
-		const pgRes = await client(host).get('/search?q=PostgreSQL')
+		const pgRes = await client(harness).get('/search?q=PostgreSQL')
 		expect(pgRes.status).toBe(200)
 		const pgPage: SearchPageDto = pgRes.body
 		expect(pgPage.total).toBe(1)
@@ -225,28 +175,28 @@ describe('ForumSearchPlugin', () => {
 		expect(pgPage.items[0]?.snippetHtml).not.toContain('onerror')
 
 		// Filter: threadsOnly excludes replies
-		const threadsOnlyRes = await client(host).get('/search?q=PostgreSQL&threadsOnly=true')
+		const threadsOnlyRes = await client(harness).get('/search?q=PostgreSQL&threadsOnly=true')
 		expect(threadsOnlyRes.body.total).toBe(0)
 
 		// Filter: categoryId narrows to one category
-		const catRes = await client(host).get(
+		const catRes = await client(harness).get(
 			`/search?q=${encodeURIComponent('乒乓球拍')}&categoryId=${general.id}`,
 		)
 		expect(catRes.body.total).toBe(1)
 		expect(catRes.body.items[0]?.threadId).toBe(bodyHitThread.id)
 
 		// Filter: authorId narrows to Bob's posts
-		const authorRes = await client(host).get(
+		const authorRes = await client(harness).get(
 			`/search?q=${encodeURIComponent('乒乓球拍')}&authorId=${bobUser.id}`,
 		)
 		expect(authorRes.body.total).toBe(1)
 		expect(authorRes.body.items[0]?.threadId).toBe(titleHitThread.id)
 
 		// Pagination
-		const page1 = await client(host).get(
+		const page1 = await client(harness).get(
 			`/search?q=${encodeURIComponent('乒乓球拍')}&page=1&pageSize=1`,
 		)
-		const page2 = await client(host).get(
+		const page2 = await client(harness).get(
 			`/search?q=${encodeURIComponent('乒乓球拍')}&page=2&pageSize=1`,
 		)
 		expect(page1.body.total).toBe(2)
@@ -256,8 +206,8 @@ describe('ForumSearchPlugin', () => {
 	})
 
 	it('keeps the index synchronized across create, edit, thread rename, and soft delete hooks', async () => {
-		await using host = await createHost()
-		const { core, alice, bob, general } = await setUp(host)
+		await using harness = await createTestRuntime()
+		const { core, alice, bob, general } = await setUp(harness)
 
 		const thread = (
 			await core.createThread(alice, {
@@ -304,8 +254,8 @@ describe('ForumSearchPlugin', () => {
 	})
 
 	it('enforces category view permissions on search results and explicit category filters', async () => {
-		await using host = await createHost()
-		const { core, admin, alice, bob, general } = await setUp(host)
+		await using harness = await createTestRuntime()
+		const { core, admin, alice, bob, general } = await setUp(harness)
 		const staffOnly = (
 			await core.createCategory(admin, { name: '内部版务', slug: 'staff-only' })
 		).unwrap()
@@ -336,20 +286,20 @@ describe('ForumSearchPlugin', () => {
 		})
 
 		// Bob (member) sees only the public hit; explicit staffOnly filter answers 404
-		const bobSearch = await client(host, bob.userId ?? undefined).get(
+		const bobSearch = await client(harness, bob.userId ?? undefined).get(
 			`/search?q=${encodeURIComponent('零信任')}`,
 		)
 		expect(bobSearch.status).toBe(200)
 		expect(bobSearch.body.total).toBe(1)
 		expect(bobSearch.body.items[0]?.categoryId).toBe(general.id)
 
-		const bobForbiddenCat = await client(host, bob.userId ?? undefined).get(
+		const bobForbiddenCat = await client(harness, bob.userId ?? undefined).get(
 			`/search?q=${encodeURIComponent('零信任')}&categoryId=${staffOnly.id}`,
 		)
 		expect(bobForbiddenCat.status).toBe(404)
 
 		// Admin sees both hits
-		const adminSearch = await client(host, admin.userId ?? undefined).get(
+		const adminSearch = await client(harness, admin.userId ?? undefined).get(
 			`/search?q=${encodeURIComponent('零信任')}`,
 		)
 		expect(adminSearch.status).toBe(200)
@@ -359,14 +309,14 @@ describe('ForumSearchPlugin', () => {
 	})
 
 	it('backfills pre-existing posts on mid-flight startup and reconciles changes across stop/restart', async () => {
-		await using host = await createHost()
-		// Start the forum WITHOUT ForumSearchPlugin first
-		await host.commit((change) => {
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(FakeAuth.nodeAddress())
-			change.start(ForumApiPlugin.nodeAddress())
-		})
-		const core = host.require(ForumCorePlugin.nodeAddress())
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		await harness.runtime.startAll()
+
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
 		const adminUser = (
 			await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 		).unwrap()
@@ -380,10 +330,10 @@ describe('ForumSearchPlugin', () => {
 			await core.createCategory(admin, { name: '历史存档', slug: 'archive' })
 		).unwrap()
 
-		// Before ForumSearchPlugin starts: meta reports search unavailable & /search answers 503
-		const metaBefore: MetaDto = (await client(host).get('/meta')).body
+		// Before ForumSearchPlugin is registered: meta reports search unavailable & /search answers 503
+		const metaBefore: MetaDto = (await client(harness).get('/meta')).body
 		expect(metaBefore.search.available).toBe(false)
-		expect((await client(host).get('/search?q=历史')).status).toBe(503)
+		expect((await client(harness).get('/search?q=历史')).status).toBe(503)
 
 		// Pre-existing visible thread + reply, plus a deleted reply that must NOT be indexed
 		const existingThread = (
@@ -408,22 +358,22 @@ describe('ForumSearchPlugin', () => {
 		;(await core.deletePost(alice, deletedBeforeStart.id)).unwrap()
 
 		// Enable ForumSearchPlugin mid-flight -> backfills existing visible posts
-		await host.start(ForumSearchPlugin.nodeAddress())
-		const metaRunning: MetaDto = (await client(host).get('/meta')).body
+		harness.register(ForumSearchPlugin, { migrations: SEARCH_MIGRATIONS_DIR })
+		await harness.runtime.start('search')
+
+		const metaRunning: MetaDto = (await client(harness).get('/meta')).body
 		expect(metaRunning.search.available).toBe(true)
-		expect(core.searchProviderId()).toBe(SEARCH_PROVIDER_ID)
-		expect(core.postHookIds()).toContain(SEARCH_POST_HOOK_ID)
+		expect(core.searchAvailable()).toBe(true)
 
 		expect((await core.search(alice, { query: '分布式事务' })).unwrap().total).toBe(1)
 		expect((await core.search(alice, { query: 'Raft' })).unwrap().total).toBe(1)
 		expect((await core.search(alice, { query: '拜占庭容错' })).unwrap().total).toBe(0)
 
 		// Stop ForumSearchPlugin -> withdraws provider and hooks cleanly
-		await host.stop(ForumSearchPlugin.nodeAddress())
+		await harness.runtime.stop('search')
 		expect(core.searchAvailable()).toBe(false)
-		expect(core.postHookIds()).not.toContain(SEARCH_POST_HOOK_ID)
-		expect((await client(host).get('/meta')).body.search.available).toBe(false)
-		expect((await client(host).get('/search?q=Raft')).status).toBe(503)
+		expect((await client(harness).get('/meta')).body.search.available).toBe(false)
+		expect((await client(harness).get('/search?q=Raft')).status).toBe(503)
 
 		// Mutate posts while ForumSearchPlugin is offline: delete keptReply, add offlineReply
 		;(await core.deletePost(alice, keptReply.id)).unwrap()
@@ -433,14 +383,16 @@ describe('ForumSearchPlugin', () => {
 		})
 
 		// Restart ForumSearchPlugin -> reconciles both offline deletion and offline creation
-		await host.start(ForumSearchPlugin.nodeAddress())
+		await harness.runtime.start('search')
 		expect((await core.search(alice, { query: 'Raft' })).unwrap().total).toBe(0)
 		expect((await core.search(alice, { query: '向量时钟' })).unwrap().total).toBe(1)
 
-		// Restart ForumCorePlugin -> dependent ForumSearchPlugin re-registers automatically
-		const restartedCore = await host.restart(ForumCorePlugin.nodeAddress())
-		expect(host.isRunning(ForumSearchPlugin.nodeAddress())).toBe(true)
-		expect(restartedCore.searchProviderId()).toBe(SEARCH_PROVIDER_ID)
+		// Reload ForumCorePlugin -> dependent ForumSearchPlugin re-registers automatically
+		await harness.runtime.reload('core')
+		const restartedCore = harness.runtime.getService('forum')
+		if (!restartedCore) throw new Error('the forum service is not active')
+		expect(harness.runtime.getState('search')?.status).toBe('running')
+		expect(restartedCore.searchAvailable()).toBe(true)
 		expect((await restartedCore.search(alice, { query: '向量时钟' })).unwrap().total).toBe(1)
 	})
 })

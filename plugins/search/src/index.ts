@@ -1,26 +1,24 @@
-import {
-	ForumCorePlugin,
-	type IndexablePost,
-	type PostAfterWriteEvent,
-	type SearchProviderHit,
-	type SearchProviderQuery,
-	type SearchProviderResult,
+import { resolve } from 'node:path'
+import type {
+	IndexablePost,
+	PostAfterWriteEvent,
+	SearchProviderHit,
+	SearchProviderQuery,
+	SearchProviderResult,
 } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
+import type { ForumApi } from '@pluxum/core/types'
+import { definePlugin, type PluginDatabase } from '@pluxum/sdk'
 import { and, count, desc, eq, gt, inArray, lte, notInArray, sql, type SQL } from 'drizzle-orm'
-import * as v from 'valibot'
-import * as f from 'valibot-form'
-import { SearchDatabase, searchDocuments } from './database'
-import { SearchWorkbench, type SearchIndexStatus } from './workbench'
+import { z } from 'zod'
+import { searchDocuments, searchTables, type SearchTables } from './database.ts'
 import {
 	buildSnippetHtml,
 	createSearchTokenizer,
 	stripMarkup,
 	type SearchTokenizer,
-} from './tokenize'
+} from './tokenize.ts'
 
+export { searchSchema, searchTables, type SearchTables } from './database.ts'
 export {
 	buildSnippetHtml,
 	createSearchTokenizer,
@@ -28,40 +26,40 @@ export {
 	normalizeForSearch,
 	stripMarkup,
 	type SearchTokenizer,
-} from './tokenize'
+} from './tokenize.ts'
+
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const SEARCH_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 export const SEARCH_PROVIDER_ID = 'forum-search.pg'
 export const SEARCH_POST_HOOK_ID = 'forum-search.indexer'
 
 const BACKFILL_BATCH_SIZE = 200
 
-export const ForumSearchConfig = v.object({
+export const ForumSearchConfig = z.object({
 	/** Domain or community words added to Jieba's dictionary; changing them re-indexes every post. */
-	customWords: v.optional(
-		v.pipe(
-			v.array(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(64))),
-			f.formMeta({
-				title: '自定义词',
-				description: '分词时当作一个整体的词，例如产品名。保存后会重建索引',
-			}),
-			f.arrayMeta({ itemLabel: '词', addLabel: '添加词', emptyHint: '未添加自定义词' }),
-		),
-		[],
-	),
+	customWords: z
+		.array(z.string().trim().min(1).max(64))
+		.default([])
+		.meta({
+			title: '自定义词',
+			description: '分词时当作一个整体的词，例如产品名。保存后会重建索引',
+			'x-ui': { itemLabel: '词', addLabel: '添加词' },
+		}),
 	/** Length of the excerpt shown under each search hit, in characters. */
-	snippetChars: v.optional(
-		v.pipe(
-			v.number(),
-			v.integer(),
-			v.minValue(40),
-			v.maxValue(600),
-			f.formMeta({ title: '摘要长度', description: '搜索结果中每条摘要最多显示的字数' }),
-			f.numberMeta({ step: 20 }),
-		),
-		160,
-	),
+	snippetChars: z
+		.number()
+		.int()
+		.min(40)
+		.max(600)
+		.default(160)
+		.meta({
+			title: '摘要长度',
+			description: '搜索结果中每条摘要最多显示的字数',
+			'x-ui': { step: 20 },
+		}),
 })
-export type ForumSearchConfig = v.InferOutput<typeof ForumSearchConfig>
+export type ForumSearchConfig = z.infer<typeof ForumSearchConfig>
 
 type PreparedDocument = Readonly<{
 	postId: string
@@ -90,6 +88,9 @@ function vectorExpression(titleTokens: string, bodyTokens: string): SQL {
 	return sql`setweight(to_tsvector('simple', ${titleTokens}), 'A') || setweight(to_tsvector('simple', ${bodyTokens}), 'B')`
 }
 
+// Keep `@pluxum/core/types` imported as a type so Services['forum'] augmentation stays visible.
+type _RequiredServices = readonly [ForumApi]
+
 /**
  * Full-text search backed by `@node-rs/jieba` segmentation in Node and PostgreSQL's built-in
  * `'simple'` `tsvector` + GIN index (identical behaviour on PGlite and native PostgreSQL).
@@ -97,132 +98,86 @@ function vectorExpression(titleTokens: string, bodyTokens: string): SQL {
  * Stopping this plugin withdraws both the `postHooks` listener and the `searchProviders` backend:
  * `/api/forum/meta` reports `search.available: false` and `/api/forum/search` answers 503.
  */
-const WorkbenchRef = defineServiceRef<Workbench>()
-
-@Plugin({ displayName: 'Pluxum Search', startTimeoutMs: 60_000 })
-export class ForumSearchPlugin extends BasePlugin {
-	private readonly config = this.configs.use(ForumSearchConfig)
-	private database!: PluginDatabaseHandle<typeof SearchDatabase>
+export class ForumSearchPlugin extends definePlugin({
+	id: 'search',
+	inject: ['forum'],
+	config: ForumSearchConfig,
+	database: searchTables,
+}) {
 	private tokenizer!: SearchTokenizer
 	private activeBackfill: ActiveBackfillState | null = null
 	private rebuildInFlight: Promise<number> | null = null
-	private lastRebuild: SearchIndexStatus['lastRebuild'] = null
 
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
+	override async setup(): Promise<void> {
+		this.tokenizer = createSearchTokenizer(this.ctx.config.customWords)
 
-	protected override async init(signal: AbortSignal): Promise<void> {
-		this.tokenizer = createSearchTokenizer(this.config.customWords)
-		this.database = await this.ctx.service(Pg).use(SearchDatabase)
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: 'forum-search.removal',
-				remove: async ({ userId, ghostId }) => {
-					await this.database.transaction((tx) =>
-						tx
-							.update(searchDocuments)
-							.set({ authorId: ghostId })
-							.where(eq(searchDocuments.authorId, userId)),
-					)
-				},
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerPaletteCommands({
-				id: 'forum-search',
-				commands: [{ id: 'page', label: '搜索', keywords: ['查找', 'search'], href: '/search' }],
-			}),
-		)
-
-		// New custom words change how every post is segmented: swap the tokenizer at once, then
-		// re-index in the background so searches keep answering while it runs.
-		this.configs.onUpdate(this.config, ({ applied, desired, signal: updateSignal }) => {
-			if (sameWords(applied.customWords, desired.customWords)) return
-			this.tokenizer = createSearchTokenizer(desired.customWords)
-			// A rebuild already running may have used the old words for some posts: run another after it.
-			const previous = this.rebuildInFlight ?? Promise.resolve(0)
-			void previous
-				.catch(() => 0)
-				.then(() => this.rebuildIndex(updateSignal))
-				.then(
-					(indexed) =>
-						this.ctx.logger.info('search index rebuilt for new custom words', { indexed }),
-					(error: unknown) => {
-						if (!updateSignal.aborted) this.ctx.logger.error('search re-index failed', { error })
-					},
-				)
+		this.forum.registerUserRemoval({
+			id: 'forum-search.removal',
+			remove: async ({ userId, ghostId }) => {
+				await this.ctx.db
+					.update(searchDocuments)
+					.set({ authorId: ghostId })
+					.where(eq(searchDocuments.authorId, userId))
+			},
+		})
+		this.forum.registerPaletteCommands({
+			id: 'forum-search',
+			commands: [{ id: 'page', label: '搜索', keywords: ['查找', 'search'], href: '/search' }],
 		})
 
 		const stopController = new AbortController()
-		const abortFromStartup = () => stopController.abort()
-		signal.addEventListener('abort', abortFromStartup, { once: true })
-		this.ctx.effects.defer(async () => {
+		this.ctx.onDispose(async () => {
 			stopController.abort()
 			if (this.rebuildInFlight !== null) {
 				await this.rebuildInFlight.catch(() => {})
 			}
 		})
 
-		// A rebuild started from Workbench runs to the end even if the tab closes; stopping the plugin aborts it.
-		this.ctx.service(WorkbenchRef)?.publish(SearchWorkbench, {
-			index: () => this.indexContent(stopController.signal),
+		// New custom words change how every post is segmented: swap the tokenizer at once, then
+		// re-index in the background so searches keep answering while it runs.
+		this.ctx.onConfigChange((next, prev) => {
+			if (sameWords(prev.customWords, next.customWords)) return
+			this.tokenizer = createSearchTokenizer(next.customWords)
+			// A rebuild already running may have used the old words for some posts: run another after it.
+			const previous = this.rebuildInFlight ?? Promise.resolve(0)
+			void previous
+				.catch(() => 0)
+				.then(() => this.rebuildIndex(stopController.signal))
+				.then(
+					(indexed) => this.ctx.log.info('search index rebuilt for new custom words', { indexed }),
+					(error: unknown) => {
+						if (!stopController.signal.aborted) {
+							this.ctx.log.error('search re-index failed', { error })
+						}
+					},
+				)
 		})
 
 		// Register the incremental hook before backfilling so concurrent writes are never missed.
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
-				id: SEARCH_POST_HOOK_ID,
-				afterWrite: (event) => this.onPostAfterWrite(event),
-			}),
-		)
+		this.forum.registerPostHook({
+			id: SEARCH_POST_HOOK_ID,
+			afterWrite: (event) => this.onPostAfterWrite(event),
+		})
 
-		try {
-			await this.rebuildIndex(stopController.signal)
-		} finally {
-			signal.removeEventListener('abort', abortFromStartup)
-		}
+		await this.rebuildIndex(stopController.signal)
 
-		this.ctx.effects.defer(
-			this.core.registerSearchProvider({
-				id: SEARCH_PROVIDER_ID,
-				search: (query) => this.searchPosts(query),
-			}),
-		)
+		this.forum.registerSearchProvider({
+			id: SEARCH_PROVIDER_ID,
+			search: (query) => this.searchPosts(query),
+		})
 	}
 
 	/**
-	 * Scans visible posts from `forum-core` in batches, upserting current documents and pruning rows
+	 * Scans visible posts from `forum` in batches, upserting current documents and pruning rows
 	 * that were deleted while this plugin was stopped. Returns the number of indexed posts.
 	 */
 	async rebuildIndex(signal?: AbortSignal): Promise<number> {
 		if (this.rebuildInFlight !== null) return this.rebuildInFlight
-		const run = this.runBackfill(signal).finally(() => {
+		const run = this.backfill(signal).finally(() => {
 			if (this.rebuildInFlight === run) this.rebuildInFlight = null
 		})
 		this.rebuildInFlight = run
 		return run
-	}
-
-	private async runBackfill(signal?: AbortSignal): Promise<number> {
-		const started = Date.now()
-		try {
-			const indexed = await this.backfill(signal)
-			this.recordRebuild(started, 'succeeded', indexed)
-			return indexed
-		} catch (error) {
-			this.recordRebuild(started, 'failed', null)
-			throw error
-		}
-	}
-
-	private recordRebuild(started: number, outcome: 'succeeded' | 'failed', indexed: number | null) {
-		this.lastRebuild = {
-			finishedAt: new Date().toISOString(),
-			outcome,
-			indexed,
-			durationMs: Date.now() - started,
-		}
 	}
 
 	private async backfill(signal?: AbortSignal): Promise<number> {
@@ -245,7 +200,7 @@ export class ForumSearchPlugin extends BasePlugin {
 		signal?: AbortSignal,
 	): Promise<number> {
 		signal?.throwIfAborted()
-		const batch = await this.core.listIndexablePosts({
+		const batch = await this.forum.listIndexablePosts({
 			afterPostId: cursor,
 			limit: BACKFILL_BATCH_SIZE,
 		})
@@ -277,7 +232,7 @@ export class ForumSearchPlugin extends BasePlugin {
 			)
 			.map((item) => this.prepareIndexable(item))
 
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			const staleWhere =
 				keepIds.size > 0
 					? and(...rangeConditions, notInArray(searchDocuments.postId, [...keepIds]))
@@ -297,37 +252,6 @@ export class ForumSearchPlugin extends BasePlugin {
 
 		if (isLastBatch || lastPostId === undefined) return toUpsert.length
 		return toUpsert.length + (await this.backfillBatch(lastPostId, state, signal))
-	}
-
-	/** The Workbench "索引" tab: index status, a rebuild button and a segmentation tester. */
-	private indexContent(stopSignal: AbortSignal) {
-		return {
-			load: () => this.indexStatus(),
-			actions: {
-				rebuild: async () => {
-					const indexed = await this.rebuildIndex(stopSignal)
-					return { ok: true, message: `索引已重建，写入 ${indexed} 条` }
-				},
-				segment: ({ text }: { text: string }) => {
-					const terms = this.tokenizer.tokenizeForQuery(text)
-					return { ok: true, message: terms.length > 0 ? terms.join(' / ') : '没有可搜索的词' }
-				},
-			},
-		}
-	}
-
-	private async indexStatus(): Promise<{ status: SearchIndexStatus }> {
-		const [row] = await this.database.read((db) =>
-			db.select({ value: count() }).from(searchDocuments),
-		)
-		return {
-			status: {
-				documents: row?.value ?? 0,
-				customWords: this.config.customWords.length,
-				rebuild: this.rebuildInFlight === null ? 'idle' : 'running',
-				lastRebuild: this.lastRebuild,
-			},
-		}
 	}
 
 	private prepareDocument(input: {
@@ -372,11 +296,11 @@ export class ForumSearchPlugin extends BasePlugin {
 	}
 
 	private async upsertDocuments(
-		tx: Parameters<Parameters<PluginDatabaseHandle<typeof SearchDatabase>['transaction']>[0]>[0],
+		db: PluginDatabase<SearchTables>,
 		docs: readonly PreparedDocument[],
 	): Promise<void> {
 		if (docs.length === 0) return
-		await tx
+		await db
 			.insert(searchDocuments)
 			.values(
 				docs.map((doc) => ({
@@ -427,7 +351,7 @@ export class ForumSearchPlugin extends BasePlugin {
 					body: event.body,
 					createdAt: event.createdAt,
 				})
-				await this.database.transaction((tx) => this.upsertDocuments(tx, [doc]))
+				await this.upsertDocuments(this.ctx.db, [doc])
 				return
 			}
 			case 'thread.updated': {
@@ -442,7 +366,7 @@ export class ForumSearchPlugin extends BasePlugin {
 					body: event.body,
 					createdAt: event.createdAt,
 				})
-				await this.database.transaction(async (tx) => {
+				await this.ctx.db.transaction(async (tx) => {
 					await this.upsertDocuments(tx, [openingDoc])
 					await tx
 						.update(searchDocuments)
@@ -455,9 +379,9 @@ export class ForumSearchPlugin extends BasePlugin {
 			}
 			case 'thread.deleted': {
 				backfill?.deletedThreads.add(event.threadId)
-				await this.database.transaction((tx) =>
-					tx.delete(searchDocuments).where(eq(searchDocuments.threadId, event.threadId)),
-				)
+				await this.ctx.db
+					.delete(searchDocuments)
+					.where(eq(searchDocuments.threadId, event.threadId))
 				return
 			}
 			case 'post.created': {
@@ -473,7 +397,7 @@ export class ForumSearchPlugin extends BasePlugin {
 					body: event.body,
 					createdAt: event.createdAt,
 				})
-				await this.database.transaction((tx) => this.upsertDocuments(tx, [doc]))
+				await this.upsertDocuments(this.ctx.db, [doc])
 				return
 			}
 			case 'post.updated': {
@@ -488,15 +412,13 @@ export class ForumSearchPlugin extends BasePlugin {
 					body: event.body,
 					createdAt: event.createdAt,
 				})
-				await this.database.transaction((tx) => this.upsertDocuments(tx, [doc]))
+				await this.upsertDocuments(this.ctx.db, [doc])
 				return
 			}
 			case 'post.deleted': {
 				backfill?.deletedPosts.add(event.postId)
 				backfill?.touchedPosts.delete(event.postId)
-				await this.database.transaction((tx) =>
-					tx.delete(searchDocuments).where(eq(searchDocuments.postId, event.postId)),
-				)
+				await this.ctx.db.delete(searchDocuments).where(eq(searchDocuments.postId, event.postId))
 				return
 			}
 		}
@@ -525,34 +447,32 @@ export class ForumSearchPlugin extends BasePlugin {
 		const whereClause = and(...conditions)
 		const rank = sql<number>`ts_rank_cd(${searchDocuments.searchVector}, ${tsquery})`
 
-		const { rows, total } = await this.database.read(async (db) => {
-			const [totalRow] = await db
-				.select({ value: count() })
-				.from(searchDocuments)
-				.where(whereClause)
-			const totalCount = totalRow?.value ?? 0
-			if (totalCount === 0) {
-				return { rows: [], total: 0 }
-			}
-			const matchedRows = await db
-				.select({
-					postId: searchDocuments.postId,
-					threadId: searchDocuments.threadId,
-					categoryId: searchDocuments.categoryId,
-					authorId: searchDocuments.authorId,
-					opening: searchDocuments.opening,
-					title: searchDocuments.title,
-					plainBody: searchDocuments.plainBody,
-					createdAt: searchDocuments.createdAt,
-				})
-				.from(searchDocuments)
-				.where(whereClause)
-				.orderBy(desc(rank), desc(searchDocuments.createdAt), desc(searchDocuments.postId))
-				.limit(query.pageSize)
-				.offset((query.page - 1) * query.pageSize)
-			return { rows: matchedRows, total: totalCount }
-		})
+		const [totalRow] = await this.ctx.db
+			.select({ value: count() })
+			.from(searchDocuments)
+			.where(whereClause)
+		const total = totalRow?.value ?? 0
+		if (total === 0) {
+			return { items: [], total: 0 }
+		}
+		const rows = await this.ctx.db
+			.select({
+				postId: searchDocuments.postId,
+				threadId: searchDocuments.threadId,
+				categoryId: searchDocuments.categoryId,
+				authorId: searchDocuments.authorId,
+				opening: searchDocuments.opening,
+				title: searchDocuments.title,
+				plainBody: searchDocuments.plainBody,
+				createdAt: searchDocuments.createdAt,
+			})
+			.from(searchDocuments)
+			.where(whereClause)
+			.orderBy(desc(rank), desc(searchDocuments.createdAt), desc(searchDocuments.postId))
+			.limit(query.pageSize)
+			.offset((query.page - 1) * query.pageSize)
 
+		const snippetChars = this.ctx.config.snippetChars
 		const items: SearchProviderHit[] = rows.map((row) => ({
 			postId: row.postId,
 			threadId: row.threadId,
@@ -560,9 +480,11 @@ export class ForumSearchPlugin extends BasePlugin {
 			authorId: row.authorId,
 			opening: row.opening,
 			title: row.title,
-			snippetHtml: buildSnippetHtml(row.plainBody, queryTerms, this.config.snippetChars),
+			snippetHtml: buildSnippetHtml(row.plainBody, queryTerms, snippetChars),
 			createdAt: row.createdAt.toISOString(),
 		}))
 		return { items, total }
 	}
 }
+
+export default ForumSearchPlugin
