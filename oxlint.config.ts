@@ -17,7 +17,12 @@ export default {
 		suspicious: 'error',
 		perf: 'error',
 	},
-	ignorePatterns: [...pluxelOxlintIgnorePatterns],
+	ignorePatterns: [
+		...pluxelOxlintIgnorePatterns,
+		'apps/p0-prototype/build/**',
+		'**/.react-router/**',
+		'apps/p0-prototype/fixtures/**/dist/**',
+	],
 	rules: {
 		...(prefixPluxelRuleSet(pluxelRules) as RuleMap),
 		'eslint/no-unused-vars': 'warn',

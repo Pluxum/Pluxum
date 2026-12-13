@@ -25,6 +25,8 @@ hk.local.pkl
 .react-router/
 apps/web/build/
 apps/web/.build-check/
+apps/p0-prototype/build/
+apps/p0-prototype/fixtures/**/*.tgz
 
 # Compiled Lingui catalogs (`lingui compile`); the Vite plugin compiles the .po files itself
 apps/web/app/locales/*.js
