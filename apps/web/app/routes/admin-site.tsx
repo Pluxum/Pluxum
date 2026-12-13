@@ -131,7 +131,7 @@ function Categories({ categories }: { categories: readonly AdminCategoryDto[] })
 	const root = useRouteLoaderData<typeof rootLoader>('root')
 	const can = root?.meta?.viewer.can
 	const manage = can?.manageCategories === true
-	const streamId = root?.meta?.stream?.id
+	const boards = categories.filter((category) => category.kind === 'board')
 	const change = useAdminChange()
 	// A category's id, `new` for the form of a new one, or nothing.
 	const [editing, setEditing] = useState<string | null>(null)
@@ -158,7 +158,8 @@ function Categories({ categories }: { categories: readonly AdminCategoryDto[] })
 				</div>
 			)}
 			<Rows empty={t`暂无版块`}>
-				{categories.map((category, index) => {
+				{categories.map((category) => {
+					const index = boards.indexOf(category)
 					const name = category.name
 					const threads = category.threadCount
 					const posts = category.postCount
@@ -188,7 +189,7 @@ function Categories({ categories }: { categories: readonly AdminCategoryDto[] })
 								</MetaList>
 							</div>
 							<div className="flex items-center gap-1">
-								{manage && (
+								{manage && index !== -1 && (
 									<>
 										<IconButton
 											size="sm"
@@ -205,7 +206,7 @@ function Categories({ categories }: { categories: readonly AdminCategoryDto[] })
 										<IconButton
 											size="sm"
 											label={t`下移 ${name}`}
-											isDisabled={index === categories.length - 1 || change.pending !== null}
+											isDisabled={index === boards.length - 1 || change.pending !== null}
 											onPress={() =>
 												void change.send('move', 'POST', `/admin/categories/${category.id}/move`, {
 													direction: 'down',
@@ -230,7 +231,7 @@ function Categories({ categories }: { categories: readonly AdminCategoryDto[] })
 											<Trans>编辑</Trans>
 										</Button>
 										{/* Only a category that never held a thread can go; the stream never. */}
-										{threads === 0 && category.id !== streamId && (
+										{threads === 0 && category.kind === 'board' && (
 											<Button size="sm" tone="ghost" onPress={() => setRemoving(category)}>
 												<Trans>删除</Trans>
 											</Button>

@@ -182,6 +182,7 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 			slug: category.slug,
 			name: category.name,
 			description: category.description,
+			kind: category.kind,
 			position: category.position,
 			threadCount: category.threadCount,
 			postCount: category.postCount,
@@ -191,13 +192,15 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 		return c.json(dto)
 	})
 
-	/** Swaps a category with its neighbour, then renumbers positions 10, 20, 30, ... */
+	/** Swaps a board with its neighbouring board, then renumbers boards 10, 20, 30, ... */
 	app.post(
 		'/categories/:id/move',
 		validateJson(z.object({ direction: z.enum(['up', 'down']) })),
 		async (c) => {
 			const principal = c.get('principal')
-			const order = [...(await forum.listCategories(principal))]
+			const order = (await forum.listCategories(principal)).filter(
+				(category) => category.kind === 'board',
+			)
 			const index = order.findIndex((category) => category.id === c.req.param('id'))
 			if (index === -1)
 				throw new ApiFailure(404, keyed('not_found', 'entity.not_found', { entity: 'category' }))
