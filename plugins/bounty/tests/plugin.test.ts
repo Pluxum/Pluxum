@@ -1,108 +1,62 @@
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { ForumPostsPlugin } from '@pluxum/posts'
-import { Plugin } from '@pluxel/core'
-import { nodePostgres } from '@pluxel/services/pg/node-postgres'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
+import type { Authentication, ForumAuth } from '@pluxum/auth'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
-import { BOUNTY_EXT_ID, ForumBountyPlugin } from '../src'
+import { BOUNTY_EXT_ID, BOUNTY_MIGRATIONS_DIR, ForumBountyPlugin } from '../src'
 
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-	override allowsOrigin(): boolean {
-		return true
-	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): never {
-		throw new Error('not used')
-	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-	override publicOrigin(): string | null {
-		return 'https://forum.example'
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const user = request.headers.get('x-test-user')
+				return Promise.resolve(
+					user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
+				)
+			},
+			allowsOrigin: (request: Request) => !request.headers.has('origin'),
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-const createHost = () =>
-	createTestHost({
-		services: [
-			elysia(),
-			process.env.FORUM_TEST_BOUNTY_POSTGRES_URL
-				? postgres(nodePostgres({ connectionString: process.env.FORUM_TEST_BOUNTY_POSTGRES_URL }))
-				: postgres(pglite({ dataDir: 'memory://' })),
-		],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string, init: RequestInit = {}) => {
+		const response = await harness.request(`/api/forum${path}`, init)
 		const text = await response.text()
 		return { status: response.status, body: text ? JSON.parse(text) : undefined }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
 	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
+		get: (path: string) => send(path, { headers: identity }),
 		post: (path: string, payload: unknown) =>
-			send(
-				new Request(url(path), {
-					method: 'POST',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'POST',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 	}
 }
 
 describe('ForumBountyPlugin', () => {
 	it('escrows points, pays out automatically when solved, and refunds on expiry', async () => {
 		const delivered: unknown[] = []
-		await using host = await createHost()
-		await host.commit((change) => {
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(FakeAuth.nodeAddress())
-			change.start(ForumApiPlugin.nodeAddress())
-			change.start(ForumPostsPlugin.nodeAddress())
-			change.start(ForumBountyPlugin.nodeAddress())
-		})
-		const core = host.require(ForumCorePlugin.nodeAddress())
-		const bounty = host.require(ForumBountyPlugin.nodeAddress())
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR })
+		harness.register(ForumBountyPlugin, { migrations: BOUNTY_MIGRATIONS_DIR })
+		await harness.runtime.startAll()
+
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
+		const bounty = harness.runtime.getService('bounty')
+		if (!bounty) throw new Error('the bounty service is not active')
+
 		core.registerNotificationChannel({
 			id: 'test.capture',
 			deliver: (n) => {
@@ -128,18 +82,18 @@ describe('ForumBountyPlugin', () => {
 		).unwrap()
 
 		// Bob gets reaction points on his answer.
-		const reacted = await client(host, alice.id).post('/ext/forum-reactions/react', {
+		const reacted = await client(harness, alice.id).post('/ext/forum-reactions/react', {
 			postId: bobAnswer.id,
 			on: true,
 			kind: 'like',
 		})
 		expect(reacted.status).toBe(200)
-		const bobBefore = await client(host, bob.id).get('/ext/forum-bounty/wallet')
+		const bobBefore = await client(harness, bob.id).get('/ext/forum-bounty/wallet')
 		// 100 initial + 2 post + 1 reaction = 103
 		expect(bobBefore.body.balance).toBe(103)
 
 		// Alice creates a 40-point bounty on q1.
-		const created = await client(host, alice.id).post('/ext/forum-bounty/create', {
+		const created = await client(harness, alice.id).post('/ext/forum-bounty/create', {
 			threadId: q1.id,
 			amount: 40,
 			days: 3,
@@ -147,20 +101,20 @@ describe('ForumBountyPlugin', () => {
 		expect(created.status).toBe(200)
 		expect(created.body.status).toBe('open')
 
-		const aliceAfterEscrow = await client(host, alice.id).get('/ext/forum-bounty/wallet')
+		const aliceAfterEscrow = await client(harness, alice.id).get('/ext/forum-bounty/wallet')
 		// 100 initial + 2 thread - 40 escrow = 62
 		expect(aliceAfterEscrow.body.balance).toBe(62)
 
 		// Accepting Bob's reply via ForumSolved automatically awards the 40-point bounty!
-		const solved = await client(host, alice.id).post('/ext/forum-solved/accept', {
+		const solved = await client(harness, alice.id).post('/ext/forum-solved/accept', {
 			postId: bobAnswer.id,
 			on: true,
 		})
 		expect(solved.status).toBe(200)
 
-		const bobAfterWin = await client(host, bob.id).get('/ext/forum-bounty/wallet')
+		const bobAfterWin = await client(harness, bob.id).get('/ext/forum-bounty/wallet')
 		expect(bobAfterWin.body.balance).toBe(143)
-		const q1Detail = await client(host).get(`/threads/${q1.id}`)
+		const q1Detail = await client(harness).get(`/threads/${q1.id}`)
 		expect(q1Detail.body.thread.ext[BOUNTY_EXT_ID].status).toBe('awarded')
 		expect(q1Detail.body.thread.ext[BOUNTY_EXT_ID].winnerPostId).toBeTypeOf('string')
 		expect(q1Detail.body.thread.ext[BOUNTY_EXT_ID]).not.toHaveProperty('winnerUserId')
@@ -172,15 +126,15 @@ describe('ForumBountyPlugin', () => {
 		const q2 = (
 			await core.createThread(aliceP, { categoryId: talk.id, title: 'Help 2', body: 'Unanswered' })
 		).unwrap()
-		await client(host, alice.id).post('/ext/forum-bounty/create', {
+		await client(harness, alice.id).post('/ext/forum-bounty/create', {
 			threadId: q2.id,
 			amount: 30,
 			days: 1,
 		})
-		const aliceBeforeRefund = await client(host, alice.id).get('/ext/forum-bounty/wallet')
+		const aliceBeforeRefund = await client(harness, alice.id).get('/ext/forum-bounty/wallet')
 		const refunded = await bounty.tick(Date.now() + 2 * 86_400_000)
 		expect(refunded).toBe(1)
-		const aliceAfterRefund = await client(host, alice.id).get('/ext/forum-bounty/wallet')
+		const aliceAfterRefund = await client(harness, alice.id).get('/ext/forum-bounty/wallet')
 		expect(aliceAfterRefund.body.balance).toBe(aliceBeforeRefund.body.balance + 30)
 
 		const targets = await Promise.all(
@@ -188,13 +142,16 @@ describe('ForumBountyPlugin', () => {
 				core.createThread(aliceP, { categoryId: talk.id, title, body: 'Concurrent escrow' }),
 			),
 		)
-		const balance = (await bounty.getWallet(aliceP)).unwrap().balance
+		const balance = (await client(harness, alice.id).get('/ext/forum-bounty/wallet')).body.balance
 		const attempts = await Promise.all(
 			targets.map((thread) =>
-				bounty.createBounty(aliceP, { threadId: thread.unwrap().id, amount: balance }),
+				client(harness, alice.id).post('/ext/forum-bounty/create', {
+					threadId: thread.unwrap().id,
+					amount: balance,
+				}),
 			),
 		)
-		expect(attempts.filter((result) => result.isOk())).toHaveLength(1)
-		expect((await bounty.getWallet(aliceP)).unwrap().balance).toBe(0)
+		expect(attempts.filter((result) => result.status === 200)).toHaveLength(1)
+		expect((await client(harness, alice.id).get('/ext/forum-bounty/wallet')).body.balance).toBe(0)
 	})
 })
