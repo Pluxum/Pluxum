@@ -35,8 +35,8 @@ import {
 	type ScopedRole,
 	type UserRoleDto,
 } from '@pluxum/domain'
-import { Result } from '@pluxel/core/better-result'
-import type { PluginDatabaseHandle } from '@pluxel/services/pg'
+import { Result } from 'better-result'
+import type { PluginDatabase } from '@pluxum/sdk'
 import {
 	and,
 	asc,
@@ -54,7 +54,7 @@ import {
 } from 'drizzle-orm'
 import {
 	categories,
-	type ForumDatabase,
+	type CoreTables,
 	roleGrants,
 	roles,
 	userGrants,
@@ -244,7 +244,7 @@ export class RoleStore {
 	private compiled: PermissionModel
 
 	constructor(
-		private readonly database: PluginDatabaseHandle<typeof ForumDatabase>,
+		private readonly db: PluginDatabase<CoreTables>,
 		private readonly nodes: PermissionNodeRegistry,
 		/** The policy chain, so a ban or another policy can still refuse `roles.manage`. */
 		private readonly can: (principal: Principal, action: string) => boolean,
@@ -267,10 +267,8 @@ export class RoleStore {
 	private loading: Promise<void> = Promise.resolve()
 
 	private async read(): Promise<void> {
-		const [roleRows, grantRows] = await this.database.read(async (db) => [
-			await db.select().from(roles),
-			await db.select().from(roleGrants),
-		])
+		const roleRows = await this.db.select().from(roles)
+		const grantRows = await this.db.select().from(roleGrants)
 		this.rows = roleRows
 		const byRole = new Map<RoleId, PermissionGrant[]>()
 		for (const row of grantRows) {
@@ -340,34 +338,30 @@ export class RoleStore {
 	 */
 	async principalOf(userId: string): Promise<Principal | null> {
 		const now = new Date()
-		const read = await this.database.read(async (db) => {
-			const rows = await db
-				.select({ role: userRoles.role, categoryId: userRoles.categoryId })
-				.from(users)
-				.leftJoin(
-					userRoles,
-					and(
-						eq(userRoles.userId, users.id),
-						or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
-					),
-				)
-				.where(eq(users.id, userId))
-			if (rows.length === 0) return null
-			const grants = await db
-				.select()
-				.from(userGrants)
-				.where(
-					and(
-						eq(userGrants.userId, userId),
-						or(isNull(userGrants.expiresAt), gt(userGrants.expiresAt, now)),
-					),
-				)
-			return { rows, grants }
-		})
-		if (read === null) return null
+		const rows = await this.db
+			.select({ role: userRoles.role, categoryId: userRoles.categoryId })
+			.from(users)
+			.leftJoin(
+				userRoles,
+				and(
+					eq(userRoles.userId, users.id),
+					or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
+				),
+			)
+			.where(eq(users.id, userId))
+		if (rows.length === 0) return null
+		const grantRows = await this.db
+			.select()
+			.from(userGrants)
+			.where(
+				and(
+					eq(userGrants.userId, userId),
+					or(isNull(userGrants.expiresAt), gt(userGrants.expiresAt, now)),
+				),
+			)
 		const globalRoles: RoleId[] = []
 		const scopedRoles: ScopedRole[] = []
-		for (const row of read.rows) {
+		for (const row of rows) {
 			if (row.role === null) continue
 			if (row.categoryId === null) globalRoles.push(row.role)
 			else if (this.compiled.roles.has(row.role)) {
@@ -375,7 +369,7 @@ export class RoleStore {
 			}
 		}
 		const held = this.ordered(['member', ...globalRoles])
-		const grants = read.grants.map(toGrant)
+		const grants = grantRows.map(toGrant)
 		return {
 			userId,
 			roles: held,
@@ -389,18 +383,16 @@ export class RoleStore {
 		const result = new Map<string, RoleId[]>()
 		if (userIds.length === 0) return result
 		const now = new Date()
-		const rows = await this.database.read((db) =>
-			db
-				.select({ userId: userRoles.userId, role: userRoles.role })
-				.from(userRoles)
-				.where(
-					and(
-						inArray(userRoles.userId, [...userIds]),
-						isNull(userRoles.categoryId),
-						or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
-					),
+		const rows = await this.db
+			.select({ userId: userRoles.userId, role: userRoles.role })
+			.from(userRoles)
+			.where(
+				and(
+					inArray(userRoles.userId, [...userIds]),
+					isNull(userRoles.categoryId),
+					or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
 				),
-		)
+			)
 		for (const { userId, role } of rows) result.set(userId, [...(result.get(userId) ?? []), role])
 		for (const [userId, list] of result) result.set(userId, this.ordered(list))
 		return result
@@ -411,22 +403,20 @@ export class RoleStore {
 		const result = new Map<string, ScopedRole[]>()
 		if (userIds.length === 0) return result
 		const now = new Date()
-		const rows = await this.database.read((db) =>
-			db
-				.select({
-					userId: userRoles.userId,
-					role: userRoles.role,
-					categoryId: userRoles.categoryId,
-				})
-				.from(userRoles)
-				.where(
-					and(
-						inArray(userRoles.userId, [...userIds]),
-						isNotNull(userRoles.categoryId),
-						or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
-					),
+		const rows = await this.db
+			.select({
+				userId: userRoles.userId,
+				role: userRoles.role,
+				categoryId: userRoles.categoryId,
+			})
+			.from(userRoles)
+			.where(
+				and(
+					inArray(userRoles.userId, [...userIds]),
+					isNotNull(userRoles.categoryId),
+					or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
 				),
-		)
+			)
 		for (const { userId, role, categoryId } of rows) {
 			if (categoryId === null) continue
 			result.set(userId, [...(result.get(userId) ?? []), { roleId: role, categoryId }])
@@ -437,31 +427,27 @@ export class RoleStore {
 	/** Distinct unexpired holders per role (global or scoped). */
 	async memberCounts(): Promise<Map<RoleId, number>> {
 		const now = new Date()
-		const rows = await this.database.read((db) =>
-			db
-				.select({ role: userRoles.role, value: countDistinct(userRoles.userId) })
-				.from(userRoles)
-				.where(or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)))
-				.groupBy(userRoles.role),
-		)
+		const rows = await this.db
+			.select({ role: userRoles.role, value: countDistinct(userRoles.userId) })
+			.from(userRoles)
+			.where(or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)))
+			.groupBy(userRoles.role)
 		return new Map(rows.map((row) => [row.role, row.value]))
 	}
 
 	/** Unexpired scoped role assignments per category. */
 	async categoryScopedMemberCounts(): Promise<Map<string, number>> {
 		const now = new Date()
-		const rows = await this.database.read((db) =>
-			db
-				.select({ categoryId: userRoles.categoryId, value: count() })
-				.from(userRoles)
-				.where(
-					and(
-						isNotNull(userRoles.categoryId),
-						or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
-					),
-				)
-				.groupBy(userRoles.categoryId),
-		)
+		const rows = await this.db
+			.select({ categoryId: userRoles.categoryId, value: count() })
+			.from(userRoles)
+			.where(
+				and(
+					isNotNull(userRoles.categoryId),
+					or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
+				),
+			)
+			.groupBy(userRoles.categoryId)
 		const out = new Map<string, number>()
 		for (const row of rows) {
 			if (row.categoryId !== null) out.set(row.categoryId, row.value)
@@ -546,26 +532,24 @@ export class RoleStore {
 		if (authority.isErr()) return authority
 		if (!this.compiled.roles.has(roleId)) return invalid(errorDetail('role.unknown'))
 		const now = new Date()
-		const rows = await this.database.read((db) =>
-			db
-				.select({
-					userId: users.id,
-					handle: users.handle,
-					displayName: users.displayName,
-					number: users.number,
-					categoryId: userRoles.categoryId,
-					expiresAt: userRoles.expiresAt,
-				})
-				.from(userRoles)
-				.innerJoin(users, eq(users.id, userRoles.userId))
-				.where(
-					and(
-						eq(userRoles.role, roleId),
-						or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
-					),
-				)
-				.orderBy(desc(users.number)),
-		)
+		const rows = await this.db
+			.select({
+				userId: users.id,
+				handle: users.handle,
+				displayName: users.displayName,
+				number: users.number,
+				categoryId: userRoles.categoryId,
+				expiresAt: userRoles.expiresAt,
+			})
+			.from(userRoles)
+			.innerJoin(users, eq(users.id, userRoles.userId))
+			.where(
+				and(
+					eq(userRoles.role, roleId),
+					or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
+				),
+			)
+			.orderBy(desc(users.number))
 		return Result.ok(
 			rows
 				.map((row) => ({
@@ -592,27 +576,25 @@ export class RoleStore {
 		if (authority.isErr()) return authority
 		if (!isEntityId(categoryId)) return notFound('category')
 		const now = new Date()
-		const rows = await this.database.read((db) =>
-			db
-				.select({
-					userId: users.id,
-					handle: users.handle,
-					displayName: users.displayName,
-					number: users.number,
-					roleId: userRoles.role,
-					categoryId: userRoles.categoryId,
-					expiresAt: userRoles.expiresAt,
-				})
-				.from(userRoles)
-				.innerJoin(users, eq(users.id, userRoles.userId))
-				.where(
-					and(
-						eq(userRoles.categoryId, categoryId),
-						or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
-					),
-				)
-				.orderBy(desc(users.number)),
-		)
+		const rows = await this.db
+			.select({
+				userId: users.id,
+				handle: users.handle,
+				displayName: users.displayName,
+				number: users.number,
+				roleId: userRoles.role,
+				categoryId: userRoles.categoryId,
+				expiresAt: userRoles.expiresAt,
+			})
+			.from(userRoles)
+			.innerJoin(users, eq(users.id, userRoles.userId))
+			.where(
+				and(
+					eq(userRoles.categoryId, categoryId),
+					or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
+				),
+			)
+			.orderBy(desc(users.number))
 		return Result.ok(
 			rows.map((row) => ({
 				userId: row.userId,
@@ -645,7 +627,7 @@ export class RoleStore {
 		if (!this.below(authority.value, weight)) return forbidden(errorDetail('role.outranked'))
 		const parentError = this.parentsInvalid(authority.value, roleId, parents, weight)
 		if (parentError) return parentError
-		const inserted = await this.database.transaction(async (tx) => {
+		const inserted = await this.db.transaction(async (tx) => {
 			const [existing] = await tx.select({ id: roles.id }).from(roles).where(eq(roles.id, roleId))
 			if (existing) return false
 			await tx
@@ -718,7 +700,7 @@ export class RoleStore {
 			...(weight === undefined ? {} : { weight }),
 			...(parents === undefined ? {} : { parents: [...parents] }),
 		}
-		await this.database.transaction(async (tx) => {
+		await this.db.transaction(async (tx) => {
 			// A built-in role may have no row yet (a hand-cleaned database): write one.
 			await tx
 				.insert(roles)
@@ -747,7 +729,7 @@ export class RoleStore {
 		) {
 			return forbidden(errorDetail('role.outranked'))
 		}
-		await this.database.transaction(async (tx) => {
+		await this.db.transaction(async (tx) => {
 			// Roles that inherited from it inherit from what it inherited instead.
 			const heirs = (await tx.select().from(roles)).filter((row) => row.parents.includes(roleId))
 			await Promise.all(
@@ -820,9 +802,10 @@ export class RoleStore {
 
 		if (categoryCheckIds.size > 0) {
 			const wanted = [...categoryCheckIds]
-			const found = await this.database.read((db) =>
-				db.select({ id: categories.id }).from(categories).where(inArray(categories.id, wanted)),
-			)
+			const found = await this.db
+				.select({ id: categories.id })
+				.from(categories)
+				.where(inArray(categories.id, wanted))
 			if (found.length !== wanted.length) return notFound('category')
 		}
 
@@ -837,7 +820,7 @@ export class RoleStore {
 			else toUpsert.push({ ...entry, value: entry.value })
 		}
 
-		await this.database.transaction(async (tx) => {
+		await this.db.transaction(async (tx) => {
 			if (toDelete.length > 0) {
 				await tx
 					.delete(roleGrants)
@@ -902,31 +885,28 @@ export class RoleStore {
 		if (authority.isErr()) return authority
 		if (!isEntityId(userId)) return notFound('user')
 		const now = new Date()
-		const read = await this.database.read(async (db) => {
-			const [user] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId))
-			if (!user) return null
-			const roleRows = await db
-				.select()
-				.from(userRoles)
-				.where(
-					and(
-						eq(userRoles.userId, userId),
-						or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
-					),
-				)
-			const grantRows = await db
-				.select()
-				.from(userGrants)
-				.where(
-					and(
-						eq(userGrants.userId, userId),
-						or(isNull(userGrants.expiresAt), gt(userGrants.expiresAt, now)),
-					),
-				)
-				.orderBy(asc(userGrants.node))
-			return { roleRows, grantRows }
-		})
-		if (read === null) return notFound('user')
+		const [user] = await this.db.select({ id: users.id }).from(users).where(eq(users.id, userId))
+		if (!user) return notFound('user')
+		const roleRows = await this.db
+			.select()
+			.from(userRoles)
+			.where(
+				and(
+					eq(userRoles.userId, userId),
+					or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
+				),
+			)
+		const grantRows = await this.db
+			.select()
+			.from(userGrants)
+			.where(
+				and(
+					eq(userGrants.userId, userId),
+					or(isNull(userGrants.expiresAt), gt(userGrants.expiresAt, now)),
+				),
+			)
+			.orderBy(asc(userGrants.node))
+		const read = { roleRows, grantRows }
 		const weightOf = (roleId: string) => this.compiled.roles.get(roleId)?.weight ?? 0
 		const sortedRoles = read.roleRows
 			.map((row) => ({
@@ -998,9 +978,10 @@ export class RoleStore {
 			if (!isEntityId(categoryId)) return notFound('category')
 			const def = this.compiled.nodes.get(node)
 			if (def && !def.contextual) return invalid(errorDetail('permission.node_invalid'))
-			const [found] = await this.database.read((db) =>
-				db.select({ id: categories.id }).from(categories).where(eq(categories.id, categoryId)),
-			)
+			const [found] = await this.db
+				.select({ id: categories.id })
+				.from(categories)
+				.where(eq(categories.id, categoryId))
 			if (!found) return notFound('category')
 		}
 		const existingRow = target.grants?.find((g) => g.node === node && g.categoryId === categoryId)
@@ -1009,7 +990,7 @@ export class RoleStore {
 		}
 		const expiry = parseExpiry(change.expiresAt ?? null)
 		if (expiry === undefined) return invalid(errorDetail('role.expiry_invalid'))
-		await this.database.transaction(async (tx) => {
+		await this.db.transaction(async (tx) => {
 			const key = and(
 				eq(userGrants.userId, userId),
 				eq(userGrants.node, node),
@@ -1046,7 +1027,7 @@ export class RoleStore {
 			if (roleId === 'admin') return invalid(errorDetail('role.built_in'))
 			if (!isEntityId(categoryId)) return notFound('category')
 		}
-		return this.database.transaction(async (tx) => {
+		return this.db.transaction(async (tx) => {
 			const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId))
 			if (!user) return notFound('user')
 			if (categoryId !== null) {
@@ -1112,7 +1093,7 @@ export class RoleStore {
 	): Promise<Outcome<void>> {
 		if (!isEntityId(userId)) return notFound('user')
 		if (categoryId !== null && !isEntityId(categoryId)) return notFound('category')
-		return this.database.transaction(async (tx) => {
+		return this.db.transaction(async (tx) => {
 			if (roleId === 'admin' && categoryId === null) {
 				const now = new Date()
 				const [others] = await tx

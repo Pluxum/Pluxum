@@ -1,5 +1,5 @@
-// Server-only client for the forum API on the Pluxel host. Loaders and actions call it directly on
-// the internal address; the browser never sees that address.
+// In-process client for the forum API (mounted on Hono in the same Node process). Loaders and
+// actions call it directly without an HTTP hop.
 import type {
 	ApiError,
 	CategoryDto,
@@ -35,10 +35,30 @@ import { apiErrorText } from './api-errors'
 import { localizeBody } from './notices'
 import { i18nFromRequest } from './i18n.server'
 
-const DEFAULT_API_INTERNAL = 'http://127.0.0.1:5173'
+const IN_PROCESS_API_FETCH = Symbol.for('pluxum.web.inProcessApiFetch')
 
-export function forumApiUrl(path: string): URL {
-	return new URL(path, process.env.FORUM_API_INTERNAL ?? DEFAULT_API_INTERNAL)
+export type InProcessApiFetch = (request: Request) => Promise<Response>
+
+/** Binds the single-process Hono fetch dispatcher used by SSR loaders and actions. */
+export function setInProcessApiFetch(fn: InProcessApiFetch): void {
+	Reflect.set(globalThis, IN_PROCESS_API_FETCH, fn)
+}
+
+function dispatchApiRequest(targetRequest: Request): Promise<Response> {
+	const bound: unknown = Reflect.get(globalThis, IN_PROCESS_API_FETCH)
+	if (typeof bound === 'function') {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- bound by setInProcessApiFetch at server startup
+		return (bound as InProcessApiFetch)(targetRequest)
+	}
+	return fetch(targetRequest)
+}
+
+function resolveApiUrl(request: Request, path: string): URL {
+	const base =
+		request.url.startsWith('http://') || request.url.startsWith('https://')
+			? request.url
+			: 'http://pluxum.internal'
+	return new URL(path, base)
 }
 
 export type ApiResult<T> =
@@ -115,12 +135,14 @@ async function call<T>(request: Request, path: string, init: CallInit = {}): Pro
 	if (init.body !== undefined) headers.set('content-type', 'application/json')
 	let response: Response
 	try {
-		response = await fetch(forumApiUrl(`/api/forum${path}`), {
-			method: init.method ?? 'GET',
-			headers,
-			body: init.body === undefined ? undefined : JSON.stringify(init.body),
-			signal: request.signal,
-		})
+		response = await dispatchApiRequest(
+			new Request(resolveApiUrl(request, `/api/forum${path}`), {
+				method: init.method ?? 'GET',
+				headers,
+				body: init.body === undefined ? undefined : JSON.stringify(init.body),
+				signal: request.signal,
+			}),
+		)
 	} catch (error) {
 		if (request.signal.aborted) throw error
 		return { ok: false, status: 502, error: await unavailableOf(request) }
@@ -171,12 +193,14 @@ export async function accountsCall<T>(
 	if (body !== undefined) headers.set('content-type', 'application/json')
 	let response: Response
 	try {
-		response = await fetch(forumApiUrl(`/api/forum/accounts${path}`), {
-			method: body === undefined ? 'GET' : 'POST',
-			headers,
-			body: body === undefined ? undefined : JSON.stringify(body),
-			signal: request.signal,
-		})
+		response = await dispatchApiRequest(
+			new Request(resolveApiUrl(request, `/api/forum/accounts${path}`), {
+				method: body === undefined ? 'GET' : 'POST',
+				headers,
+				body: body === undefined ? undefined : JSON.stringify(body),
+				signal: request.signal,
+			}),
+		)
 	} catch (error) {
 		if (request.signal.aborted) throw error
 		return {
@@ -189,10 +213,11 @@ export async function accountsCall<T>(
 		const error = (await apiErrorOf(request, parsed)) ?? (await unavailableOf(request))
 		return { result: { ok: false, status: response.status, error }, setCookie: null }
 	}
+	const setCookies = response.headers.getSetCookie()
 	return {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the accounts plugin answers these shapes; see plugins/auth/src/accounts.
 		result: { ok: true, value: parsed as T },
-		setCookie: response.headers.get('set-cookie'),
+		setCookie: setCookies[0] ?? response.headers.get('set-cookie'),
 	}
 }
 
@@ -202,152 +227,10 @@ export function orThrow<T>(result: ApiResult<T>): T {
 	return result.value
 }
 
-/** How long one visitor's `/meta` answer is reused. Plugin and role changes show within this time. */
-const META_TTL_MS = 5000
-const META_CACHE_MAX = 500
-
-const metaCache = new Map<string, Readonly<{ expires: number; meta: MetaDto }>>()
-const metaInFlight = new Map<string, Promise<ApiResult<MetaDto>>>()
-
-/**
- * What `/meta` depends on in a request: the forum session. Guests share one entry, which is what
- * keeps crawlers and anonymous readers from costing an API call per page.
- */
-function metaCacheKey(request: Request): string {
+function hasForumSessionCookie(request: Request): boolean {
 	return (request.headers.get('cookie') ?? '')
 		.split(';')
-		.map((part) => part.trim())
-		.filter((part) => /^(?:__Host-)?forum_session=/.test(part))
-		.join(';')
-}
-
-/** `/meta`, answered from a short-lived per-session cache. Failures are never cached. */
-async function cachedMeta(request: Request): Promise<ApiResult<MetaDto>> {
-	const key = metaCacheKey(request)
-	const now = Date.now()
-	const hit = metaCache.get(key)
-	if (hit !== undefined && hit.expires > now) return { ok: true, value: hit.meta }
-	const existing = metaInFlight.get(key)
-	if (existing !== undefined) return existing
-	const pending = (async (): Promise<ApiResult<MetaDto>> => {
-		try {
-			const result = await call<MetaDto>(request, '/meta')
-			if (result.ok) {
-				// Re-inserting moves the key to the end, so the oldest entry is always first.
-				metaCache.delete(key)
-				metaCache.set(key, { expires: Date.now() + META_TTL_MS, meta: result.value })
-				if (metaCache.size > META_CACHE_MAX) {
-					const oldest = metaCache.keys().next()
-					if (!oldest.done) metaCache.delete(oldest.value)
-				}
-			}
-			return result
-		} finally {
-			metaInFlight.delete(key)
-		}
-	})()
-	metaInFlight.set(key, pending)
-	return pending
-}
-
-const CATEGORIES_TTL_MS = 3000
-const CATEGORIES_CACHE_MAX = 500
-
-const categoriesCache = new Map<
-	string,
-	Readonly<{ expires: number; categories: { items: ViewerCategoryDto[] } }>
->()
-const categoriesInFlight = new Map<string, Promise<ApiResult<{ items: ViewerCategoryDto[] }>>>()
-
-/** `/categories`, answered from a short-lived per-session cache across nested stage loaders. */
-async function cachedCategories(
-	request: Request,
-): Promise<ApiResult<{ items: ViewerCategoryDto[] }>> {
-	const key = metaCacheKey(request)
-	const now = Date.now()
-	const hit = categoriesCache.get(key)
-	if (hit !== undefined && hit.expires > now) return { ok: true, value: hit.categories }
-	const existing = categoriesInFlight.get(key)
-	if (existing !== undefined) return existing
-	const pending = (async (): Promise<ApiResult<{ items: ViewerCategoryDto[] }>> => {
-		try {
-			const fetched = await call<{ items: ViewerCategoryDto[] }>(request, '/categories')
-			// The stream holds notes and is reached through the home page, not as a category.
-			const result: ApiResult<{ items: ViewerCategoryDto[] }> = fetched.ok
-				? {
-						ok: true,
-						value: { items: fetched.value.items.filter((item) => item.kind !== 'stream') },
-					}
-				: fetched
-			if (result.ok) {
-				categoriesCache.delete(key)
-				categoriesCache.set(key, {
-					expires: Date.now() + CATEGORIES_TTL_MS,
-					categories: result.value,
-				})
-				if (categoriesCache.size > CATEGORIES_CACHE_MAX) {
-					const oldest = categoriesCache.keys().next()
-					if (!oldest.done) categoriesCache.delete(oldest.value)
-				}
-			}
-			return result
-		} finally {
-			categoriesInFlight.delete(key)
-		}
-	})()
-	categoriesInFlight.set(key, pending)
-	return pending
-}
-
-const UNREAD_TTL_MS = 5000
-const UNREAD_CACHE_MAX = 500
-
-const unreadCache = new Map<string, Readonly<{ expires: number; count: number }>>()
-const unreadInFlight = new Map<string, Promise<ApiResult<Readonly<{ count: number }>>>>()
-
-async function cachedUnreadNotifications(
-	request: Request,
-): Promise<ApiResult<Readonly<{ count: number }>>> {
-	const key = metaCacheKey(request)
-	if (key === '') return { ok: true, value: { count: 0 } }
-	const now = Date.now()
-	const hit = unreadCache.get(key)
-	if (hit !== undefined && hit.expires > now) {
-		return { ok: true, value: { count: hit.count } }
-	}
-	const existing = unreadInFlight.get(key)
-	if (existing !== undefined) return existing
-	const pending = (async (): Promise<ApiResult<Readonly<{ count: number }>>> => {
-		try {
-			const result = await call<Readonly<{ count: number }>>(
-				request,
-				'/ext/forum-notifications/unread-count',
-			)
-			if (result.ok) {
-				unreadCache.delete(key)
-				unreadCache.set(key, {
-					expires: Date.now() + UNREAD_TTL_MS,
-					count: result.value.count,
-				})
-				if (unreadCache.size > UNREAD_CACHE_MAX) {
-					const oldest = unreadCache.keys().next()
-					if (!oldest.done) unreadCache.delete(oldest.value)
-				}
-			}
-			return result
-		} finally {
-			unreadInFlight.delete(key)
-		}
-	})()
-	unreadInFlight.set(key, pending)
-	return pending
-}
-
-/** Clears short-lived `/meta`, `/categories` and unread notification caches after mutations. */
-export function invalidateForumCaches(): void {
-	metaCache.clear()
-	categoriesCache.clear()
-	unreadCache.clear()
+		.some((part) => /^(?:__Host-)?forum_session=/.test(part.trim()))
 }
 
 function pageQuery(page: number): string {
@@ -445,52 +328,49 @@ export function buildModerationLogsApiPath(query: ModerationLogsQuery = {}): str
 }
 
 export const forumApi = {
-	meta: cachedMeta,
-	categories: cachedCategories,
+	meta: (request: Request) => call<MetaDto>(request, '/meta'),
+	categories: async (request: Request): Promise<ApiResult<{ items: ViewerCategoryDto[] }>> => {
+		const fetched = await call<{ items: ViewerCategoryDto[] }>(request, '/categories')
+		if (!fetched.ok) return fetched
+		return {
+			ok: true,
+			value: { items: fetched.value.items.filter((item) => item.kind !== 'stream') },
+		}
+	},
 	community: (request: Request) => call<CommunityDto>(request, '/community'),
 	search: (request: Request, query: SearchRequest) =>
 		call<SearchPageDto>(request, buildSearchApiPath(query)),
-	notifications: async (request: Request, query: NotificationsQuery = {}) => {
-		const result = await call<NotificationPageDto>(request, buildNotificationsApiPath(query))
-		if (result.ok) {
-			const key = metaCacheKey(request)
-			if (key !== '') {
-				unreadCache.set(key, {
-					expires: Date.now() + UNREAD_TTL_MS,
-					count: result.value.unreadCount,
-				})
-			}
-		}
-		return result
+	notifications: (request: Request, query: NotificationsQuery = {}) =>
+		call<NotificationPageDto>(request, buildNotificationsApiPath(query)),
+	unreadNotificationsCount: async (
+		request: Request,
+	): Promise<ApiResult<Readonly<{ count: number }>>> => {
+		if (!hasForumSessionCookie(request)) return { ok: true, value: { count: 0 } }
+		return call<Readonly<{ count: number }>>(request, '/ext/forum-notifications/unread-count')
 	},
-	unreadNotificationsCount: cachedUnreadNotifications,
-	markNotificationRead: async (request: Request, id: string) => {
-		const result = await call<
-			Readonly<{ id: string; read: true; readAt: string; unreadCount: number }>
-		>(request, '/ext/forum-notifications/mark-read', {
-			method: 'POST',
-			body: { id },
-		})
-		if (result.ok) unreadCache.clear()
-		return result
-	},
-	markAllNotificationsRead: async (request: Request) => {
-		const result = await call<Readonly<{ marked: number; unreadCount: 0 }>>(
+	markNotificationRead: (request: Request, id: string) =>
+		call<Readonly<{ id: string; read: true; readAt: string; unreadCount: number }>>(
+			request,
+			'/ext/forum-notifications/mark-read',
+			{
+				method: 'POST',
+				body: { id },
+			},
+		),
+	markAllNotificationsRead: (request: Request) =>
+		call<Readonly<{ marked: number; unreadCount: 0 }>>(
 			request,
 			'/ext/forum-notifications/mark-all-read',
 			{
 				method: 'POST',
 				body: {},
 			},
-		)
-		if (result.ok) unreadCache.clear()
-		return result
-	},
+		),
 	moderationQueue: (request: Request, query: ModerationQueueQuery = {}) =>
 		call<ModerationQueuePageDto>(request, buildModerationQueueApiPath(query)),
 	moderationLogs: (request: Request, query: ModerationLogsQuery = {}) =>
 		call<ModerationLogPageDto>(request, buildModerationLogsApiPath(query)),
-	resolveReport: async (
+	resolveReport: (
 		request: Request,
 		body: Readonly<{
 			reportId: string
@@ -498,22 +378,15 @@ export const forumApi = {
 			deleteTarget?: boolean
 			note?: string
 		}>,
-	) => {
-		const result = await call<ModerationReportDto>(request, '/ext/forum-moderation/resolve', {
+	) =>
+		call<ModerationReportDto>(request, '/ext/forum-moderation/resolve', {
 			method: 'POST',
 			body,
-		})
-		if (result.ok) categoriesCache.clear()
-		return result
-	},
-	createCategory: async (
+		}),
+	createCategory: (
 		request: Request,
 		body: Readonly<{ name: string; slug?: string; description?: string }>,
-	) => {
-		const result = await call<CategoryDto>(request, '/categories', { method: 'POST', body })
-		if (result.ok) categoriesCache.clear()
-		return result
-	},
+	) => call<CategoryDto>(request, '/categories', { method: 'POST', body }),
 	recentThreads: (
 		request: Request,
 		page = 1,
@@ -547,43 +420,29 @@ export const forumApi = {
 			request,
 			`/posts/${encodeURIComponent(postId)}/replies?page=${page}&pageSize=${pageSize}`,
 		),
-	createThread: async (
+	createThread: (
 		request: Request,
 		body: Readonly<{ categoryId: string; title: string; body: string; anonymous?: boolean }>,
-	) => {
-		const result = await call<ThreadDto>(request, '/threads', { method: 'POST', body })
-		if (result.ok) categoriesCache.clear()
-		return result
-	},
+	) => call<ThreadDto>(request, '/threads', { method: 'POST', body }),
 	/** `parentId`: the post answered, for a reply inside a floor. */
-	createPost: async (request: Request, threadId: string, body: string, parentId?: string) => {
-		const result = await call<PostDto>(request, `/threads/${encodeURIComponent(threadId)}/posts`, {
+	createPost: (request: Request, threadId: string, body: string, parentId?: string) =>
+		call<PostDto>(request, `/threads/${encodeURIComponent(threadId)}/posts`, {
 			method: 'POST',
 			body: parentId === undefined ? { body } : { body, parentId },
-		})
-		if (result.ok) categoriesCache.clear()
-		return result
-	},
-	updateThread: async (
+		}),
+	updateThread: (
 		request: Request,
 		id: string,
 		body: Readonly<{ title?: string; pinned?: boolean; locked?: boolean; categoryId?: string }>,
-	) => {
-		const result = await call<ThreadDto>(request, `/threads/${encodeURIComponent(id)}`, {
+	) =>
+		call<ThreadDto>(request, `/threads/${encodeURIComponent(id)}`, {
 			method: 'PATCH',
 			body,
-		})
-		// A move changes two categories' counts.
-		if (result.ok && body.categoryId !== undefined) categoriesCache.clear()
-		return result
-	},
-	deleteThread: async (request: Request, id: string) => {
-		const result = await call<null>(request, `/threads/${encodeURIComponent(id)}`, {
+		}),
+	deleteThread: (request: Request, id: string) =>
+		call<null>(request, `/threads/${encodeURIComponent(id)}`, {
 			method: 'DELETE',
-		})
-		if (result.ok) categoriesCache.clear()
-		return result
-	},
+		}),
 	postLocation: (request: Request, id: string) =>
 		call<Readonly<{ threadRef: string; postNumber: number }>>(
 			request,
@@ -594,13 +453,10 @@ export const forumApi = {
 			method: 'PATCH',
 			body: { body },
 		}),
-	deletePost: async (request: Request, id: string) => {
-		const result = await call<null>(request, `/posts/${encodeURIComponent(id)}`, {
+	deletePost: (request: Request, id: string) =>
+		call<null>(request, `/posts/${encodeURIComponent(id)}`, {
 			method: 'DELETE',
-		})
-		if (result.ok) categoriesCache.clear()
-		return result
-	},
+		}),
 	userProfile: (request: Request, id: string, page = 1, kind: ThreadKind = 'topic') => {
 		const query = new URLSearchParams()
 		if (page > 1) query.set('page', String(page))
@@ -608,18 +464,15 @@ export const forumApi = {
 		const search = query.size > 0 ? `?${query}` : ''
 		return call<UserProfileDto>(request, `/users/${encodeURIComponent(id)}${search}`)
 	},
-	updateProfile: async (
+	updateProfile: (
 		request: Request,
 		id: string,
 		body: Readonly<{ displayName?: string; handle?: string }>,
-	) => {
-		const result = await call<UserDto>(request, `/users/${encodeURIComponent(id)}`, {
+	) =>
+		call<UserDto>(request, `/users/${encodeURIComponent(id)}`, {
 			method: 'PATCH',
 			body,
-		})
-		if (result.ok) metaCache.clear()
-		return result
-	},
+		}),
 	/** One page of a collection (Pluxum Collections); 404 while stopped, unknown or private. */
 	collection: (request: Request, id: string, page: number) => {
 		const query = new URLSearchParams({ id })
@@ -633,26 +486,15 @@ export const forumApi = {
 		if (page > 1) query.set('page', String(page))
 		return call<TagPageDto>(request, `/ext/forum-tags/threads?${query}`)
 	},
-	/** A write action of an extension plugin; the answer's shape is the extension's own. */
 	/** The signed-in member's conversations (Pluxum Messages). */
 	conversations: (request: Request) => call<ConversationList>(request, '/ext/forum-messages/list'),
 	conversation: (request: Request, id: string) =>
 		call<ConversationDetail>(request, `/ext/forum-messages/get?id=${encodeURIComponent(id)}`),
-	extAction: async (request: Request, extId: string, action: string, body: unknown) => {
-		const result = await call<unknown>(
-			request,
-			`/ext/${encodeURIComponent(extId)}/${encodeURIComponent(action)}`,
-			{
-				method: 'POST',
-				body,
-			},
-		)
-		if (result.ok) {
-			metaCache.clear()
-			unreadCache.clear()
-		}
-		return result
-	},
+	extAction: (request: Request, extId: string, action: string, body: unknown) =>
+		call<unknown>(request, `/ext/${encodeURIComponent(extId)}/${encodeURIComponent(action)}`, {
+			method: 'POST',
+			body,
+		}),
 }
 
 /** A text form field; a missing or file value reads as empty. */

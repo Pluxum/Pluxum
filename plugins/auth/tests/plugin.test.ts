@@ -1,12 +1,8 @@
-import { ForumAuthPlugin } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { ForumRedisPlugin } from '@pluxum/redis'
-import { Plugin } from '@pluxel/core'
-import { Redis, RedisNotRunningError, type RedisConnection } from '@pluxel/plugin-redis'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { createTestHost } from '@pluxel/test'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { RuntimeRedisManager, type RedisManagerLike } from '@pluxum/runtime'
+import { createTestRuntime } from '@pluxum/runtime/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ForumAuthPlugin } from '../src'
 import { repairBase64Url } from '../src/base64-repair'
 import { sha256Hex } from '../src/crypto'
 import { CLIENT_ID, createMockIssuer, ISSUER, type MockUser } from './mock-issuer'
@@ -14,41 +10,43 @@ import { CLIENT_ID, createMockIssuer, ISSUER, type MockUser } from './mock-issue
 const ORIGIN = 'https://forum.test'
 const COOKIE = '__Host-forum_session'
 
-const createHost = () =>
-	createTestHost({
-		services: [postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
 const configured = (extra: Record<string, unknown> = {}) => ({
 	publicOrigin: ORIGIN,
 	oidc: { issuer: ISSUER, clientId: CLIENT_ID },
 	...extra,
 })
 
-function down(): never {
-	throw new RedisNotRunningError()
+function throwRedisDown(): never {
+	throw new Error('redis down')
 }
 
-/** A Redis whose every command fails, as when the session store is down. */
-@Plugin(Redis)
-class BrokenRedis extends Redis {
-	override connection(): RedisConnection {
-		return {
-			id: 'session',
-			get client() {
-				return down()
-			},
-			get scripts() {
-				return down()
-			},
-		}
+function createBrokenRedis(): RedisManagerLike {
+	return {
+		available: true,
+		connectionIds: () => ['session'],
+		has: (id = 'session') => id === 'session',
+		getClient: () => undefined,
+		ping: async () => throwRedisDown(),
+		evalScript: async () => throwRedisDown(),
+		close: async () => {},
 	}
+}
 
-	override connectionIds(): readonly string[] {
-		return ['session']
-	}
+async function startAuth(
+	options: {
+		redis?: RedisManagerLike
+		config?: Record<string, unknown>
+	} = {},
+) {
+	const harness = await createTestRuntime({ redis: options.redis })
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(ForumAuthPlugin, options.config ? { config: options.config } : undefined)
+	await harness.runtime.startAll()
+	const core = harness.runtime.getService('forum')
+	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+	const auth = harness.runtime.getService('auth')
+	if (!(auth instanceof ForumAuthPlugin)) throw new Error('ForumAuthPlugin service is not active')
+	return { harness, core, auth, [Symbol.asyncDispose]: () => harness.close() }
 }
 
 const withSession = (id: string) =>
@@ -91,13 +89,8 @@ describe('repairBase64Url', () => {
 
 describe('ForumAuthPlugin without a session store', () => {
 	it('treats requests as guests and refuses to start a login when unconfigured', async () => {
-		await using host = await createHost()
-		await host.commit((change) => {
-			change.start(BrokenRedis.nodeAddress())
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(ForumAuthPlugin.nodeAddress())
-		})
-		const auth = host.require(ForumAuthPlugin.nodeAddress())
+		await using env = await startAuth({ redis: createBrokenRedis() })
+		const { auth } = env
 
 		expect(auth.loginAvailable()).toBe(false)
 		expect(await auth.authenticate(new Request(`${ORIGIN}/`))).toEqual({ status: 'guest' })
@@ -110,13 +103,11 @@ describe('ForumAuthPlugin without a session store', () => {
 	})
 
 	it('reports a session it cannot check as unavailable, and guests as guests', async () => {
-		await using host = await createHost()
-		await host.commit((change) => {
-			change.start(BrokenRedis.nodeAddress())
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(ForumAuthPlugin.nodeAddress(), { initialConfig: configured() })
+		await using env = await startAuth({
+			redis: createBrokenRedis(),
+			config: configured(),
 		})
-		const auth = host.require(ForumAuthPlugin.nodeAddress())
+		const { auth } = env
 
 		expect(await auth.authenticate(new Request(`${ORIGIN}/`))).toEqual({ status: 'guest' })
 		// A malformed cookie is not a session and never reaches Redis.
@@ -136,27 +127,21 @@ describe('ForumAuthPlugin without a session store', () => {
 	})
 
 	it('keeps test login off without a token hash and refuses a wrong token', async () => {
-		await using host = await createHost()
 		const hash = await sha256Hex('right-token')
-		await host.commit((change) => {
-			change.start(BrokenRedis.nodeAddress())
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(ForumAuthPlugin.nodeAddress(), { initialConfig: configured() })
+		await using offEnv = await startAuth({
+			redis: createBrokenRedis(),
+			config: configured(),
 		})
-		const off = host.require(ForumAuthPlugin.nodeAddress())
+		const { auth: off } = offEnv
 		expect(off.testLoginAvailable()).toBe(false)
 		const disabled = await off.testLogin('right-token', { name: 'ada' }, null)
 		expect(disabled.isErr() && disabled.error.code).toBe('unavailable')
 
-		await using onHost = await createHost()
-		await onHost.commit((change) => {
-			change.start(BrokenRedis.nodeAddress())
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(ForumAuthPlugin.nodeAddress(), {
-				initialConfig: configured({ testLoginTokenSha256: hash }),
-			})
+		await using onEnv = await startAuth({
+			redis: createBrokenRedis(),
+			config: configured({ testLoginTokenSha256: hash }),
 		})
-		const on = onHost.require(ForumAuthPlugin.nodeAddress())
+		const { auth: on } = onEnv
 		expect(on.testLoginAvailable()).toBe(true)
 		const refused = await Promise.all(
 			[null, 'wrong-token', ''].map((token) => on.testLogin(token, { name: 'ada' }, null)),
@@ -174,43 +159,52 @@ describe('ForumAuthPlugin without a session store', () => {
 		const previous = process.env.NODE_ENV
 		process.env.NODE_ENV = 'production'
 		try {
-			await using host = await createHost()
-			const failure = await host.commitExpectFail((change) => {
-				change.start(BrokenRedis.nodeAddress())
-				change.start(ForumCorePlugin.nodeAddress())
-				change.start(ForumAuthPlugin.nodeAddress(), {
-					initialConfig: configured({ publicOrigin: 'http://forum.test' }),
-				})
+			await using harness = await createTestRuntime({ redis: createBrokenRedis() })
+			harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+			harness.register(ForumAuthPlugin, {
+				config: configured({ publicOrigin: 'http://forum.test' }),
 			})
-			expect(failure.lifecycleReport.issues).toContainEqual(
-				expect.objectContaining({ kind: 'start-failed' }),
-			)
+			await harness.runtime.startAll()
+			const state = harness.runtime.getState('auth')
+			expect(state?.status).toBe('failed')
+			expect(state?.error?.message).toContain('https://')
 		} finally {
 			process.env.NODE_ENV = previous
 		}
 	})
+
+	it('refuses clearing OIDC config when password login is unavailable', async () => {
+		await using env = await startAuth({
+			redis: createBrokenRedis(),
+			config: configured({ adminSubjects: ['sub-admin'] }),
+		})
+		const { harness, auth } = env
+		expect(auth.loginAvailable()).toBe(true)
+		expect(auth.passwordLoginAvailable()).toBe(false)
+		expect(auth.adminSubjects()).toEqual(['sub-admin'])
+
+		await expect(harness.runtime.updateConfig('auth', { publicOrigin: ORIGIN })).rejects.toThrow(
+			/OIDC|password/i,
+		)
+		expect(auth.loginAvailable()).toBe(true)
+	})
 })
 
-// Live checks against the dev valkey (compose.dev.yaml); set FORUM_TEST_REDIS_URL to enable.
+// Live checks against the dev valkey; set FORUM_TEST_REDIS_URL to enable.
 const liveUrl = process.env.FORUM_TEST_REDIS_URL
 
-async function start(host: Host, config: Record<string, unknown> = {}) {
+async function startLive(config: Record<string, unknown> = {}) {
 	const issuer = await createMockIssuer()
 	vi.stubGlobal('fetch', issuer.fetch)
-	await host.commit((change) => {
-		change.start(ForumRedisPlugin.nodeAddress(), {
-			initialConfig: { connections: [{ id: 'session', url: liveUrl ?? '' }] },
-		})
-		change.start(ForumCorePlugin.nodeAddress())
-		// Short-lived, so the sessions these tests leave in the shared dev Redis expire on their own.
-		change.start(ForumAuthPlugin.nodeAddress(), {
-			initialConfig: configured({
-				session: { idleTtlSeconds: 300, absoluteTtlSeconds: 300 },
-				...config,
-			}),
-		})
+	const redis = new RuntimeRedisManager([{ id: 'session', url: liveUrl ?? '' }])
+	await redis.connect()
+	const { harness, core, auth } = await startAuth({
+		redis,
+		config: configured({
+			session: { idleTtlSeconds: 300, absoluteTtlSeconds: 300 },
+			...config,
+		}),
 	})
-	const auth = host.require(ForumAuthPlugin.nodeAddress())
 	const login = async (user: MockUser, returnTo: string | null = '/') => {
 		const started = await auth.beginLogin(returnTo)
 		if (started.isErr()) throw new Error(started.error.message)
@@ -223,7 +217,19 @@ async function start(host: Host, config: Record<string, unknown> = {}) {
 		if (result.isErr()) throw new Error(result.error.message)
 		return sessionIdOf(result.value.setCookie)
 	}
-	return { auth, issuer, login, session, core: host.require(ForumCorePlugin.nodeAddress()) }
+	return {
+		harness,
+		redis,
+		auth,
+		issuer,
+		login,
+		session,
+		core,
+		[Symbol.asyncDispose]: async () => {
+			await harness.close()
+			await redis.close()
+		},
+	}
 }
 
 // Subjects are unique per run so that repeated runs do not see each other's sessions.
@@ -231,9 +237,9 @@ const subject = () => `sub-${crypto.randomUUID()}`
 
 describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 	it('logs a user in through the provider and resolves the session afterwards', async () => {
-		await using host = await createHost()
 		const sub = subject()
-		const { auth, core, login } = await start(host, { adminSubjects: [sub] })
+		await using env = await startLive({ adminSubjects: [sub] })
+		const { auth, core, login } = env
 		expect(auth.loginAvailable()).toBe(true)
 
 		const started = await auth.beginLogin('/t/42?page=2')
@@ -265,8 +271,8 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 	})
 
 	it('opens sessions for other login methods and tracks password login', async () => {
-		await using host = await createHost()
-		const { auth, core } = await start(host)
+		await using env = await startLive()
+		const { auth, core } = env
 		expect(auth.publicOrigin()).toBe(ORIGIN)
 		const user = (
 			await core.ensureUser({ subject: `local:${subject()}`, displayName: 'Ada' })
@@ -285,8 +291,8 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 	})
 
 	it('keeps the address the provider vouches for, from the ID token or UserInfo', async () => {
-		await using host = await createHost()
-		const { auth, core, issuer, login } = await start(host)
+		await using env = await startLive()
+		const { auth, core, issuer, login } = env
 		const sub = subject()
 		const emailAfterLogin = async (user: MockUser) => {
 			const id = sessionIdOf((await login(user)).result.unwrap().setCookie)
@@ -311,8 +317,8 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 	})
 
 	it('rejects login attempts that do not check out', async () => {
-		await using host = await createHost()
-		const { auth, issuer, login } = await start(host)
+		await using env = await startLive()
+		const { auth, issuer, login } = env
 
 		// A return target that would leave the forum falls back to the home page.
 		const escapes = ['//evil.test/', '/\\evil.test', 'https://evil.test/', '/a b', null]
@@ -341,8 +347,8 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 	})
 
 	it('ends sessions by provider session, by account and everywhere', async () => {
-		await using host = await createHost()
-		const { auth, issuer, session } = await start(host)
+		await using env = await startLive()
+		const { auth, issuer, session } = env
 		const sub = subject()
 		const [phone, laptop, tablet] = [
 			await session({ sub, sid: `sid-${crypto.randomUUID()}` }),
@@ -382,10 +388,10 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 	})
 
 	it('expires a session at its absolute end even while it is in use', async () => {
-		await using host = await createHost()
-		const { auth, session } = await start(host, {
+		await using env = await startLive({
 			session: { idleTtlSeconds: 60, absoluteTtlSeconds: 60 },
 		})
+		const { auth, session } = env
 		const id = await session({ sub: subject() })
 		expect((await auth.authenticate(withSession(id))).status).toBe('authenticated')
 

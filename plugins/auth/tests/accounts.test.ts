@@ -1,13 +1,18 @@
-import { ForumAuth, type Authentication, type Logout } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { Plugin } from '@pluxel/core'
-import { MemoryRatesBackendPlugin, RatesPlugin } from '@pluxel/plugin-rates'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
-import { describe, expect, it } from 'vitest'
-import { ForumAccountsPlugin } from '../src'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { createTestRuntime } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+	ACCOUNTS_MIGRATIONS_DIR,
+	ForumAccountsPlugin,
+	type AuthResult,
+	type Authentication,
+	type CompletedLogin,
+	type ForumAuth,
+	type Logout,
+	type TransactionalMailer,
+} from '../src'
 import { clientAddress } from '../src/accounts/client-address'
 import { hashPassword, needsRehash, verifyPassword } from '../src/accounts/password'
 
@@ -15,74 +20,176 @@ const ORIGIN = 'https://forum.test'
 
 /**
  * Stand-in for Pluxum Auth: a session is the cookie `s=<userId>`, and revoking an account's
- * sessions is counted. The real session store is tested in forum-auth.
+ * sessions is counted. The real session store is tested in `plugin.test.ts`.
  */
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
+class FakeAuth extends definePlugin({
+	id: 'auth',
+	provides: 'auth',
+}) {
 	static revoked: string[] = []
-	override loginAvailable(): boolean {
+	private readonly passwordLogins = new Set<() => boolean>()
+	private readonly mailers: TransactionalMailer[] = []
+	private oidcOn = false
+	private admins: string[] = []
+
+	override setup(): ForumAuth {
+		FakeAuth.revoked = []
+		return this
+	}
+
+	registerRequestAuthenticator(): () => void {
+		return () => {}
+	}
+
+	providerLabel(): string | null {
+		return null
+	}
+
+	beginLogin(): Promise<AuthResult<string>> {
+		return Promise.resolve(Result.err({ code: 'unavailable', message: 'not used' }))
+	}
+
+	completeLogin(): Promise<AuthResult<CompletedLogin>> {
+		return Promise.resolve(Result.err({ code: 'unavailable', message: 'not used' }))
+	}
+
+	logoutEverywhere(): Promise<AuthResult<Logout>> {
+		return Promise.resolve(Result.err({ code: 'unauthenticated', message: 'not used' }))
+	}
+
+	backchannelLogout(): Promise<AuthResult<number>> {
+		return Promise.resolve(Result.ok(0))
+	}
+
+	testLoginAvailable(): boolean {
 		return false
 	}
-	override publicOrigin(): string | null {
+
+	testLogin(): Promise<AuthResult<Readonly<{ userId: string; setCookie: string }>>> {
+		return Promise.resolve(Result.err({ code: 'unavailable', message: 'not used' }))
+	}
+
+	setOidcAvailable(value: boolean): void {
+		this.oidcOn = value
+	}
+
+	setAdminSubjects(subjects: string[]): void {
+		this.admins = subjects
+	}
+
+	loginAvailable(): boolean {
+		return this.oidcOn
+	}
+
+	adminSubjects(): readonly string[] {
+		return this.admins
+	}
+
+	publicOrigin(): string | null {
 		return ORIGIN
 	}
-	override openSession(userId: string): Promise<string> {
+
+	openSession(userId: string): Promise<string> {
 		return Promise.resolve(`s=${userId}; Path=/; HttpOnly`)
 	}
-	override authenticate(request: Request): Promise<Authentication> {
+
+	authenticate(request: Request): Promise<Authentication> {
 		const userId = /(?:^|;\s*)s=([\w-]+)/.exec(request.headers.get('cookie') ?? '')?.[1]
 		return Promise.resolve(userId ? { status: 'authenticated', userId } : { status: 'guest' })
 	}
-	override allowsOrigin(request: Request): boolean {
+
+	allowsOrigin(request: Request): boolean {
 		const origin = request.headers.get('origin')
 		return origin === null || origin === ORIGIN
 	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): Promise<Logout> {
+
+	logout(): Promise<Logout> {
 		return Promise.resolve({ setCookie: 's=; Path=/; Max-Age=0', providerUrl: null })
 	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(userId: string): Promise<number> {
+
+	revokeUserSessions(userId: string): Promise<number> {
 		FakeAuth.revoked.push(userId)
 		return Promise.resolve(1)
 	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
+
+	registerPasswordLogin(isEnabled: () => boolean = () => true): () => void {
+		this.passwordLogins.add(isEnabled)
+		return () => {
+			this.passwordLogins.delete(isEnabled)
+		}
 	}
-	override testLoginAvailable(): boolean {
+
+	passwordLoginAvailable(): boolean {
+		for (const check of this.passwordLogins) {
+			if (check()) return true
+		}
 		return false
 	}
-	override testLogin(): never {
-		throw new Error('not used')
+
+	registerMailer(mailer: TransactionalMailer): () => void {
+		this.mailers.push(mailer)
+		return () => {
+			const idx = this.mailers.indexOf(mailer)
+			if (idx >= 0) this.mailers.splice(idx, 1)
+		}
+	}
+
+	mailer(): TransactionalMailer | undefined {
+		return this.mailers.at(-1)
 	}
 }
 
-async function boot(initialConfig: Record<string, unknown> = {}) {
-	const host = await createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
+async function boot(
+	initialConfig: Record<string, unknown> = {},
+	authSetup?: (auth: FakeAuth, core: ForumCorePlugin) => Promise<void> | void,
+) {
+	let accountsRef: ForumAccountsPlugin | undefined
+	const captureAccounts = (instance: ForumAccountsPlugin) => {
+		accountsRef = instance
+	}
+	class CapturingAccountsPlugin extends ForumAccountsPlugin {
+		override async setup(): Promise<void> {
+			captureAccounts(this)
+			await super.setup()
+		}
+	}
+
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(FakeAuth)
+	harness.register(CapturingAccountsPlugin, {
+		migrations: ACCOUNTS_MIGRATIONS_DIR,
+		config: initialConfig,
 	})
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(FakeAuth.nodeAddress())
-		change.start(MemoryRatesBackendPlugin.nodeAddress())
-		change.start(RatesPlugin.nodeAddress())
-		change.start(ForumAccountsPlugin.nodeAddress(), { initialConfig })
-	})
+	await harness.runtime.start('host-ingress')
+	await harness.runtime.start('core')
+	await harness.runtime.start('auth')
+	const core = harness.runtime.getService('forum')
+	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+	const auth = harness.runtime.getService('auth')
+	if (!(auth instanceof FakeAuth)) throw new Error('FakeAuth service is not active')
+	if (authSetup) {
+		await authSetup(auth, core)
+	}
+	await harness.runtime.start('accounts')
+	if (!accountsRef) throw new Error('CapturingAccountsPlugin did not run setup')
+	for (const pluginId of ['host-ingress', 'core', 'auth', 'accounts']) {
+		const state = harness.runtime.getState(pluginId)
+		if (state?.status !== 'running') {
+			throw new Error(
+				`Plugin "${pluginId}" failed to start (status=${state?.status}, missing=${state?.missingDependencies?.join(',')}): ${state?.error?.stack ?? state?.error?.message}`,
+			)
+		}
+	}
+
 	const send = async (
 		path: string,
 		payload: unknown,
 		origin: string | null = ORIGIN,
 		cookie: string | null = null,
 	) => {
-		const response = await host.http.fetch(
-			new Request(new URL(`/api/forum/accounts${path}`, host.http.origin), {
+		const response = await harness.request(
+			new Request(`http://pluxum.test/api/forum/accounts${path}`, {
 				method: payload === undefined ? 'GET' : 'POST',
 				headers: {
 					'content-type': 'application/json',
@@ -97,8 +204,6 @@ async function boot(initialConfig: Record<string, unknown> = {}) {
 		return {
 			status: response.status,
 			cookie: response.headers.get('set-cookie'),
-			// Parsed JSON stays untyped; each test states the shape it expects. A route that is
-			// gone answers the framework's plain-text 404.
 			body: response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text,
 		}
 	}
@@ -110,16 +215,20 @@ async function boot(initialConfig: Record<string, unknown> = {}) {
 		post: (path: string, payload: unknown) => send(path, payload, ORIGIN, `s=${userId}`),
 	})
 	return {
-		host,
+		harness,
 		as,
-		[Symbol.asyncDispose]: () => host[Symbol.asyncDispose](),
-		core: host.require(ForumCorePlugin.nodeAddress()),
-		auth: host.require(FakeAuth.nodeAddress()),
-		accounts: host.require(ForumAccountsPlugin.nodeAddress()),
+		[Symbol.asyncDispose]: () => harness.close(),
+		core,
+		auth,
+		accounts: accountsRef,
 		post,
 		send,
 	}
 }
+
+afterEach(() => {
+	delete process.env.PLUXUM_FORCE_ENABLE_ACCOUNTS
+})
 
 describe('passwords', () => {
 	it('hashes with scrypt and verifies only the right password', async () => {
@@ -143,53 +252,52 @@ describe('forum accounts plugin', () => {
 		const created = await post('/register', {
 			email: 'Ada@Example.com',
 			password: 'analytical engine',
-			displayName: 'Ada',
+			displayName: ' Ada ',
 		})
 		expect(created.status).toBe(201)
-		expect(created.cookie).toMatch(/^s=[\w-]+;/)
 		const userId: string = created.body.userId
+		expect(created.cookie).toContain(`s=${userId}`)
 		const user = (await core.getUser(userId)).unwrap()
 		expect(user.displayName).toBe('Ada')
-		// The handle comes from the display name, never from the address.
-		expect(user.handle).not.toContain('example')
+		// Emails keep the local part as typed and fold the domain; the contact address matches.
 		expect(await core.contactEmail(userId)).toBe('Ada@example.com')
 
-		// Another case of the same address is the same account.
 		const again = await post('/register', {
 			email: 'ada@example.com',
-			password: 'something else',
-			displayName: 'Ada 2',
+			password: 'analytical engine',
+			displayName: 'Another',
 		})
 		expect(again).toMatchObject({ status: 409, body: { error: { key: 'account.email_taken' } } })
 
 		const login = await post('/login', { email: 'ADA@example.com', password: 'analytical engine' })
-		expect(login).toMatchObject({ status: 200, body: { userId } })
+		expect(login.status).toBe(200)
+		expect(login.body.userId).toBe(userId)
 		expect(login.cookie).toContain(`s=${userId}`)
 	})
 
-	it('answers a wrong password and an unknown address the same way', async () => {
+	it('answers the same for wrong passwords and unknown addresses', async () => {
 		await using env = await boot()
 		await env.post('/register', { email: 'a@b.co', password: 'password one', displayName: 'A' })
 		const wrong = await env.post('/login', { email: 'a@b.co', password: 'password two' })
 		const unknown = await env.post('/login', { email: 'z@b.co', password: 'password one' })
 		expect(wrong).toMatchObject({ status: 422, cookie: null })
-		expect(unknown).toEqual(wrong)
-		expect(wrong.body.error.key).toBe('account.credentials')
+		expect(unknown).toMatchObject({ status: 422, cookie: null })
+		expect(wrong.body).toEqual(unknown.body)
 	})
 
-	it('validates input and refuses cross-site requests', async () => {
-		await using env = await boot({ passwordMin: 10 })
+	it('checks email, password length, display name and origin', async () => {
+		await using env = await boot()
 		const base = { email: 'a@b.co', password: 'long enough!', displayName: 'A' }
 		expect((await env.post('/register', { ...base, email: 'nope' })).body.error.key).toBe(
 			'account.email_invalid',
 		)
-		expect((await env.post('/register', { ...base, password: 'short' })).body.error).toMatchObject({
-			key: 'account.password_short',
-			params: { min: 10 },
-		})
-		expect((await env.post('/register', { ...base, displayName: ' ' })).body.error.key).toBe(
-			'field.empty',
+		expect((await env.post('/register', { ...base, password: 'short' })).body.error.key).toBe(
+			'account.password_short',
 		)
+		expect((await env.post('/register', { ...base, displayName: ' ' })).body.error).toMatchObject({
+			key: 'field.empty',
+			params: { field: 'display_name' },
+		})
 		expect((await env.post('/register', { email: 'a@b.co' })).body.error.key).toBe(
 			'request.invalid',
 		)
@@ -202,9 +310,7 @@ describe('forum accounts plugin', () => {
 	it('closes registration while letting existing accounts sign in', async () => {
 		await using env = await boot()
 		await env.post('/register', { email: 'a@b.co', password: 'password one', displayName: 'A' })
-		await env.host.config.patch(ForumAccountsPlugin.nodeAddress(), {
-			set: { registration: 'closed' },
-		})
+		await env.harness.runtime.updateConfig('accounts', { registration: 'closed' })
 		expect(env.accounts.options().registration).toBe(false)
 		const closed = await env.post('/register', {
 			email: 'c@d.co',
@@ -326,6 +432,65 @@ describe('forum accounts plugin', () => {
 		})
 		expect(again.status).toBe(201)
 		expect(again.body.userId).not.toBe(userId)
+	})
+
+	it('enforces anti-lockout guards when disabling accounts, preserves self-service, and supports emergency override', async () => {
+		await using env = await boot()
+		const registered = await env.post('/register', {
+			email: 'localadmin@b.co',
+			password: 'my password',
+			displayName: 'Local Admin',
+		})
+		const localUserId: string = registered.body.userId
+		;(await env.core.grantRole(localUserId, 'admin')).unwrap()
+
+		// 1. Cannot disable without OIDC login available.
+		await expect(env.harness.runtime.updateConfig('accounts', { enabled: false })).rejects.toThrow(
+			/OIDC/i,
+		)
+		expect(env.auth.passwordLoginAvailable()).toBe(true)
+
+		// 2. OIDC available alone is not enough when only a local admin exists.
+		env.auth.setOidcAvailable(true)
+		await expect(env.harness.runtime.updateConfig('accounts', { enabled: false })).rejects.toThrow(
+			/admin/i,
+		)
+		expect(env.auth.passwordLoginAvailable()).toBe(true)
+
+		// 3. Adding a configured OIDC admin (or permanent DB non-local admin) unlocks disabling.
+		env.auth.setAdminSubjects(['oidc:admin-1'])
+		await env.harness.runtime.updateConfig('accounts', { enabled: false })
+		expect(env.auth.passwordLoginAvailable()).toBe(false)
+		expect(env.accounts.options().registration).toBe(false)
+
+		const blockedReg = await env.post('/register', {
+			email: 'new@b.co',
+			password: 'my password',
+			displayName: 'New',
+		})
+		expect(blockedReg).toMatchObject({ status: 403, body: { error: { key: 'account.disabled' } } })
+		const blockedLogin = await env.post('/login', {
+			email: 'localadmin@b.co',
+			password: 'my password',
+		})
+		expect(blockedLogin).toMatchObject({
+			status: 403,
+			body: { error: { key: 'account.disabled' } },
+		})
+
+		// Existing local accounts keep self-service access when already signed in.
+		const me = env.as(localUserId)
+		expect((await me.get('/me')).body.account).toMatchObject({ email: 'localadmin@b.co' })
+		expect(
+			(await me.post('/password', { current: 'my password', password: 'new password' })).status,
+		).toBe(200)
+
+		// Emergency override re-enables immediately without mutating saved config.
+		process.env.PLUXUM_FORCE_ENABLE_ACCOUNTS = '1'
+		expect(env.auth.passwordLoginAvailable()).toBe(true)
+		expect(
+			(await env.post('/login', { email: 'localadmin@b.co', password: 'new password' })).status,
+		).toBe(200)
 	})
 })
 

@@ -1,23 +1,26 @@
 // Server-only: the forum core's managed database. Extension plugins never import these tables;
 // they keep their own and refer to the stable IDs (userId / threadId / postId) published in DTOs.
+import { resolve } from 'node:path'
+import { pluginSchema } from '@pluxum/sdk'
 import {
 	type AnyPgColumn,
 	boolean,
 	index,
 	integer,
 	jsonb,
-	pgTable,
 	text,
 	timestamp,
 	unique,
 	uniqueIndex,
 	uuid,
 } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+
+export const coreSchema = pluginSchema('core')
+export const CORE_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 
-export const users = pgTable('users', {
+export const users = coreSchema.table('users', {
 	id: uuid('id').defaultRandom().primaryKey(),
 	/** Monotonic account number (`1`, `2`, …); drives fallback handles (`u1`, `u2`, …). */
 	number: integer('number').generatedByDefaultAsIdentity().notNull().unique(),
@@ -38,7 +41,7 @@ export const users = pgTable('users', {
  * Every role, the built-in ones included (their weight and parents are fixed in code; the rows
  * hold their name and badge). Multiple custom roles may share a weight tier.
  */
-export const roles = pgTable('roles', {
+export const roles = coreSchema.table('roles', {
 	id: text('id').primaryKey(),
 	name: text('name').notNull(),
 	description: text('description').notNull().default(''),
@@ -53,7 +56,7 @@ export const roles = pgTable('roles', {
 })
 
 /** What a role allows or denies, everywhere (`category_id` null) or in one category. */
-export const roleGrants = pgTable(
+export const roleGrants = coreSchema.table(
 	'role_grants',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -71,7 +74,7 @@ export const roleGrants = pgTable(
 )
 
 /** Roles assigned to accounts (`guest` and `member` are implied and never stored). */
-export const userRoles = pgTable(
+export const userRoles = coreSchema.table(
 	'user_roles',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -93,7 +96,7 @@ export const userRoles = pgTable(
 )
 
 /** An account's own grants, checked before any of its roles'. They may lapse. */
-export const userGrants = pgTable(
+export const userGrants = coreSchema.table(
 	'user_grants',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -110,7 +113,7 @@ export const userGrants = pgTable(
 	],
 )
 
-export const categories = pgTable('categories', {
+export const categories = coreSchema.table('categories', {
 	id: uuid('id').defaultRandom().primaryKey(),
 	slug: text('slug').notNull().unique(),
 	name: text('name').notNull(),
@@ -126,7 +129,7 @@ export const categories = pgTable('categories', {
 	createdAt: createdAt(),
 })
 
-export const threads = pgTable(
+export const threads = coreSchema.table(
 	'threads',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -157,7 +160,7 @@ export const threads = pgTable(
 	(table) => [index('threads_listing_idx').on(table.categoryId, table.pinned, table.lastPostAt)],
 )
 
-export const posts = pgTable(
+export const posts = coreSchema.table(
 	'posts',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -189,7 +192,7 @@ export const posts = pgTable(
 )
 
 /** The body a post had before each edit. */
-export const postRevisions = pgTable(
+export const postRevisions = coreSchema.table(
 	'post_revisions',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -205,16 +208,16 @@ export const postRevisions = pgTable(
 	(table) => [index('post_revisions_post_idx').on(table.postId, table.createdAt)],
 )
 
-export const ForumDatabase = defineDatabase({
-	schema: {
-		users,
-		roles,
-		roleGrants,
-		userRoles,
-		userGrants,
-		categories,
-		threads,
-		posts,
-		postRevisions,
-	},
-})
+export const coreTables = {
+	users,
+	roles,
+	roleGrants,
+	userRoles,
+	userGrants,
+	categories,
+	threads,
+	posts,
+	postRevisions,
+}
+
+export type CoreTables = typeof coreTables

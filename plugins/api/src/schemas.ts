@@ -1,426 +1,422 @@
-// HTTP contract of the forum API. The static types of these schemas must stay assignable from the
-// DTOs in @pluxum/domain; handlers return domain DTOs, so a drift fails type-checking.
+// HTTP contract of the forum API. The static types of these schemas stay aligned with @pluxum/domain.
 import { LIMITS, THEME_IDS } from '@pluxum/domain'
-import { t } from 'elysia'
+import { z } from 'zod'
 
-const paged = { page: t.Number(), pageSize: t.Number(), total: t.Number() }
+const paged = { page: z.number(), pageSize: z.number(), total: z.number() }
 
 // Extension data is opaque to the API: each extension owns the shape under its own ID.
-const ext = t.Record(t.String(), t.Unknown())
+const ext = z.record(z.string(), z.unknown())
 
-export const user = t.Object({
-	id: t.String(),
-	handle: t.String(),
-	displayName: t.String(),
-	ext: t.Optional(ext),
+export const user = z.object({
+	id: z.string(),
+	handle: z.string(),
+	displayName: z.string(),
+	ext: ext.optional(),
 })
 
 /** A role's ID: built-in (`guest`, `member`, `moderator`, `admin`) or custom. */
-const role = t.String()
+const role = z.string()
 
-export const roleDto = t.Object({
-	id: t.String(),
-	name: t.String(),
-	weight: t.Number(),
-	color: t.Union([t.String(), t.Null()]),
-	badge: t.Boolean(),
+export const roleDto = z.object({
+	id: z.string(),
+	name: z.string(),
+	weight: z.number(),
+	color: z.string().nullable(),
+	badge: z.boolean(),
 })
 
-const bodyFormat = t.Union([t.Literal('markdown'), t.Literal('plain')])
-const categoryKind = t.Union([t.Literal('board'), t.Literal('stream')])
-const threadKind = t.Union([t.Literal('topic'), t.Literal('note')])
+const bodyFormat = z.enum(['markdown', 'plain'])
+const categoryKind = z.enum(['board', 'stream'])
+const threadKind = z.enum(['topic', 'note'])
 
 const categoryFields = {
-	id: t.String(),
-	slug: t.String(),
-	name: t.String(),
-	description: t.String(),
-	position: t.Number(),
+	id: z.string(),
+	slug: z.string(),
+	name: z.string(),
+	description: z.string(),
+	position: z.number(),
 	kind: categoryKind,
-	threadCount: t.Number(),
-	postCount: t.Number(),
+	threadCount: z.number(),
+	postCount: z.number(),
 }
 
-export const category = t.Object(categoryFields)
+export const category = z.object(categoryFields)
 
 /** A category in the list: what the viewer may do there besides seeing it. */
-const viewerCategory = t.Object({
+const viewerCategory = z.object({
 	...categoryFields,
-	can: t.Object({ createThread: t.Boolean(), reply: t.Boolean() }),
+	can: z.object({ createThread: z.boolean(), reply: z.boolean() }),
 })
 
-export const categorySummary = t.Object({
-	id: t.String(),
-	slug: t.String(),
-	name: t.String(),
+export const categorySummary = z.object({
+	id: z.string(),
+	slug: z.string(),
+	name: z.string(),
 })
 
 /** A post without the replies inside it: a reply itself, or a note's opening post in a list. */
 const postFields = {
-	id: t.String(),
-	threadId: t.String(),
-	number: t.Number(),
-	parentId: t.Union([t.String(), t.Null()]),
-	replyTo: t.Union([user, t.Null()]),
+	id: z.string(),
+	threadId: z.string(),
+	number: z.number(),
+	parentId: z.string().nullable(),
+	replyTo: user.nullable(),
 	author: user,
-	body: t.String(),
-	bodyHtml: t.String(),
+	body: z.string(),
+	bodyHtml: z.string(),
 	bodyFormat,
-	createdAt: t.String(),
-	editedAt: t.Union([t.String(), t.Null()]),
-	deleted: t.Boolean(),
-	can: t.Object({ edit: t.Boolean(), delete: t.Boolean() }),
+	createdAt: z.string(),
+	editedAt: z.string().nullable(),
+	deleted: z.boolean(),
+	can: z.object({ edit: z.boolean(), delete: z.boolean() }),
 	ext,
 }
-const innerPost = t.Object(postFields)
+const innerPost = z.object(postFields)
 
-export const post = t.Object({
+export const post = z.object({
 	...postFields,
-	replies: t.Optional(t.Object({ items: t.Array(innerPost), total: t.Number() })),
+	replies: z.object({ items: z.array(innerPost), total: z.number() }).optional(),
 })
 
-export const replyPage = t.Object({ items: t.Array(innerPost), ...paged })
+export const replyPage = z.object({ items: z.array(innerPost), ...paged })
 
-export const postHistory = t.Object({
-	postId: t.String(),
-	versions: t.Array(
-		t.Object({ number: t.Number(), body: t.String(), editor: user, createdAt: t.String() }),
+export const postHistory = z.object({
+	postId: z.string(),
+	versions: z.array(
+		z.object({ number: z.number(), body: z.string(), editor: user, createdAt: z.string() }),
 	),
 })
 
-export const floorLocation = t.Object({
-	threadRef: t.String(),
-	floor: t.Number(),
-	page: t.Number(),
-	parentFloor: t.Union([t.Number(), t.Null()]),
+export const floorLocation = z.object({
+	threadRef: z.string(),
+	floor: z.number(),
+	page: z.number(),
+	parentFloor: z.number().nullable(),
 })
 
-export const thread = t.Object({
-	id: t.String(),
-	number: t.Number(),
-	slug: t.String(),
-	ref: t.String(),
-	categoryId: t.String(),
+export const thread = z.object({
+	id: z.string(),
+	number: z.number(),
+	slug: z.string(),
+	ref: z.string(),
+	categoryId: z.string(),
 	kind: threadKind,
-	title: t.String(),
+	title: z.string(),
 	author: user,
-	createdAt: t.String(),
-	lastPostAt: t.String(),
-	replyCount: t.Number(),
-	pinned: t.Boolean(),
-	locked: t.Boolean(),
-	opening: t.Optional(innerPost),
-	latestReply: t.Optional(innerPost),
+	createdAt: z.string(),
+	lastPostAt: z.string(),
+	replyCount: z.number(),
+	pinned: z.boolean(),
+	locked: z.boolean(),
+	opening: innerPost.optional(),
+	latestReply: innerPost.optional(),
 	ext,
 })
 
-export const recentThread = t.Object({
-	...thread.properties,
+export const recentThread = z.object({
+	...thread.shape,
 	category: categorySummary,
 })
 
 /** Where a post lives: its thread's URL segment and its floor number. */
-export const postLocation = t.Object({ threadRef: t.String(), postNumber: t.Number() })
+export const postLocation = z.object({ threadRef: z.string(), postNumber: z.number() })
 
-export const preview = t.Object({ bodyHtml: t.String(), bodyFormat })
+export const preview = z.object({ bodyHtml: z.string(), bodyFormat })
 
-export const searchHit = t.Object({
-	postId: t.String(),
-	postNumber: t.Number(),
-	threadId: t.String(),
-	threadRef: t.String(),
-	categoryId: t.String(),
-	opening: t.Boolean(),
-	title: t.String(),
-	snippetHtml: t.String(),
+export const searchHit = z.object({
+	postId: z.string(),
+	postNumber: z.number(),
+	threadId: z.string(),
+	threadRef: z.string(),
+	categoryId: z.string(),
+	opening: z.boolean(),
+	title: z.string(),
+	snippetHtml: z.string(),
 	author: user,
-	createdAt: t.String(),
+	createdAt: z.string(),
 })
 
-export const searchPage = t.Object({ items: t.Array(searchHit), ...paged })
+export const searchPage = z.object({ items: z.array(searchHit), ...paged })
 
-export const categoryList = t.Object({ items: t.Array(viewerCategory) })
+export const categoryList = z.object({ items: z.array(viewerCategory) })
 
-export const recentThreads = t.Object({
-	items: t.Array(recentThread),
+export const recentThreads = z.object({
+	items: z.array(recentThread),
 	...paged,
 })
 
-export const categoryThreads = t.Object({
+export const categoryThreads = z.object({
 	category,
-	threads: t.Object({ items: t.Array(thread), ...paged }),
-	can: t.Object({ createThread: t.Boolean() }),
+	threads: z.object({ items: z.array(thread), ...paged }),
+	can: z.object({ createThread: z.boolean() }),
 })
 
-export const threadDetail = t.Object({
+export const threadDetail = z.object({
 	thread,
 	category,
-	posts: t.Object({ items: t.Array(post), ...paged }),
-	can: t.Object({
-		reply: t.Boolean(),
-		edit: t.Boolean(),
-		delete: t.Boolean(),
-		moderate: t.Boolean(),
-		move: t.Boolean(),
+	posts: z.object({ items: z.array(post), ...paged }),
+	can: z.object({
+		reply: z.boolean(),
+		edit: z.boolean(),
+		delete: z.boolean(),
+		moderate: z.boolean(),
+		move: z.boolean(),
 	}),
 })
 
-export const userProfile = t.Object({
+export const userProfile = z.object({
 	user,
-	roles: t.Array(role),
-	createdAt: t.String(),
-	threadCount: t.Number(),
-	postCount: t.Number(),
-	threads: t.Object({ items: t.Array(thread), ...paged }),
-	noteCount: t.Number(),
-	can: t.Object({ edit: t.Boolean() }),
+	roles: z.array(role),
+	createdAt: z.string(),
+	threadCount: z.number(),
+	postCount: z.number(),
+	threads: z.object({ items: z.array(thread), ...paged }),
+	noteCount: z.number(),
+	can: z.object({ edit: z.boolean() }),
 	ext,
-	ghost: t.Boolean(),
+	ghost: z.boolean(),
 })
 
-export const meta = t.Object({
-	viewer: t.Object({
-		user: t.Union([user, t.Null()]),
-		roles: t.Array(role),
-		permissions: t.Array(t.String()),
-		can: t.Object({
-			manageCategories: t.Boolean(),
-			manageRoles: t.Boolean(),
-			postNote: t.Boolean(),
+export const meta = z.object({
+	viewer: z.object({
+		user: user.nullable(),
+		roles: z.array(role),
+		permissions: z.array(z.string()),
+		can: z.object({
+			manageCategories: z.boolean(),
+			manageRoles: z.boolean(),
+			postNote: z.boolean(),
 		}),
-		following: t.Object({ available: t.Boolean(), any: t.Boolean() }),
+		following: z.object({ available: z.boolean(), any: z.boolean() }),
 	}),
-	auth: t.Object({
-		loginAvailable: t.Boolean(),
-		provider: t.Boolean(),
-		providerLabel: t.Union([t.String(), t.Null()]),
-		password: t.Boolean(),
+	auth: z.object({
+		loginAvailable: z.boolean(),
+		provider: z.boolean(),
+		providerLabel: z.string().nullable(),
+		password: z.boolean(),
 	}),
-	search: t.Object({ available: t.Boolean() }),
-	limits: t.Object({
-		categoryNameMax: t.Number(),
-		threadTitleMax: t.Number(),
-		postBodyMax: t.Number(),
-		noteBodyMax: t.Number(),
-		displayNameMax: t.Number(),
-		handleMax: t.Number(),
+	search: z.object({ available: z.boolean() }),
+	limits: z.object({
+		categoryNameMax: z.number(),
+		threadTitleMax: z.number(),
+		postBodyMax: z.number(),
+		noteBodyMax: z.number(),
+		displayNameMax: z.number(),
+		handleMax: z.number(),
 	}),
-	content: t.Object({ format: bodyFormat }),
-	stream: t.Union([categorySummary, t.Null()]),
-	roleList: t.Array(roleDto),
-	ghostUserId: t.Union([t.String(), t.Null()]),
-	uiSlots: t.Array(
-		t.Object({
-			// Mirrors UI_SLOTS in @pluxum/domain; a missing name fails type-checking of `/meta`.
-			slot: t.Union([
-				t.Literal('post.footer'),
-				t.Literal('post.actions'),
-				t.Literal('thread.sidebar'),
-				t.Literal('thread.view'),
-				t.Literal('category.header'),
-				t.Literal('post.before'),
-				t.Literal('post.after'),
-				t.Literal('thread.badges'),
-				t.Literal('user.header'),
-				t.Literal('user.profile.tabs'),
-				t.Literal('composer.toolbar'),
-				t.Literal('composer.editor'),
-				t.Literal('shell.actions'),
-				t.Literal('post.embeds'),
-				t.Literal('home.sidebar'),
-				t.Literal('home.banner'),
-				t.Literal('category.badges'),
-				t.Literal('thread.header'),
-				t.Literal('thread.social'),
+	content: z.object({ format: bodyFormat }),
+	stream: categorySummary.nullable(),
+	roleList: z.array(roleDto),
+	ghostUserId: z.string().nullable(),
+	uiSlots: z.array(
+		z.object({
+			slot: z.enum([
+				'post.footer',
+				'post.actions',
+				'thread.sidebar',
+				'thread.view',
+				'category.header',
+				'post.before',
+				'post.after',
+				'thread.badges',
+				'user.header',
+				'user.profile.tabs',
+				'composer.toolbar',
+				'composer.editor',
+				'shell.actions',
+				'post.embeds',
+				'home.sidebar',
+				'home.banner',
+				'category.badges',
+				'thread.header',
+				'thread.social',
 			]),
-			extId: t.String(),
+			extId: z.string(),
 		}),
 	),
-	site: t.Object({
-		name: t.String(),
-		tagline: t.String(),
-		description: t.String(),
-		defaultTheme: t.UnionEnum(THEME_IDS),
-		brand: t.Object({
-			logo: t.Union([t.String(), t.Null()]),
-			icon: t.Union([t.String(), t.Null()]),
-			social: t.Union([t.String(), t.Null()]),
+	site: z.object({
+		name: z.string(),
+		tagline: z.string(),
+		description: z.string(),
+		defaultTheme: z.enum(THEME_IDS),
+		brand: z.object({
+			logo: z.string().nullable(),
+			icon: z.string().nullable(),
+			social: z.string().nullable(),
 		}),
 	}),
-	footer: t.Object({
-		groups: t.Array(
-			t.Object({
-				title: t.String(),
-				links: t.Array(t.Object({ label: t.String(), href: t.String() })),
+	footer: z.object({
+		groups: z.array(
+			z.object({
+				title: z.string(),
+				links: z.array(z.object({ label: z.string(), href: z.string() })),
 			}),
 		),
-		icons: t.Array(
-			t.Object({
-				label: t.String(),
-				href: t.String(),
-				// Mirrors FOOTER_ICONS in @pluxum/domain.
-				icon: t.Union([
-					t.Literal('github'),
-					t.Literal('rss'),
-					t.Literal('mail'),
-					t.Literal('link'),
-				]),
+		icons: z.array(
+			z.object({
+				label: z.string(),
+				href: z.string(),
+				icon: z.enum(['github', 'rss', 'mail', 'link']),
 			}),
 		),
-		notes: t.Array(t.String()),
-		siteLinks: t.Boolean(),
+		notes: z.array(z.string()),
+		siteLinks: z.boolean(),
 	}),
 })
 
-export const ping = t.Object({
-	status: t.Literal('ok'),
-	service: t.Literal('forum-api'),
-	time: t.String(),
+export const ping = z.object({
+	status: z.literal('ok'),
+	service: z.literal('forum-api'),
+	time: z.string(),
 })
 
 // Request bodies only bound sizes here; the forum core owns the actual content rules. The bounds
 // are in UTF-16 units and deliberately looser than the core's code-point limits.
-const text = (max: number) => t.String({ maxLength: max * 2 })
+const text = (max: number) => z.string().max(max * 2)
 
-export const paging = t.Object({
-	page: t.Optional(t.String({ maxLength: 10 })),
-	pageSize: t.Optional(t.String({ maxLength: 10 })),
+export const paging = z.object({
+	page: z.string().max(10).optional(),
+	pageSize: z.string().max(10).optional(),
 })
 
-export const threadQuery = t.Object({
-	page: t.Optional(t.String({ maxLength: 10 })),
-	pageSize: t.Optional(t.String({ maxLength: 10 })),
+export const threadQuery = z.object({
+	page: z.string().max(10).optional(),
+	pageSize: z.string().max(10).optional(),
 	/** A top-level floor on the page whose replies are all wanted. */
-	expand: t.Optional(t.String({ maxLength: 10 })),
+	expand: z.string().max(10).optional(),
 })
 
-export const profileQuery = t.Object({
-	page: t.Optional(t.String({ maxLength: 10 })),
-	pageSize: t.Optional(t.String({ maxLength: 10 })),
-	kind: t.Optional(threadKind),
+export const profileQuery = z.object({
+	page: z.string().max(10).optional(),
+	pageSize: z.string().max(10).optional(),
+	kind: threadKind.optional(),
 })
 
-export const paletteCommands = t.Array(
-	t.Object({
-		id: t.String(),
-		label: t.String(),
-		group: t.String(),
-		keywords: t.Array(t.String()),
-		href: t.String(),
-		external: t.Boolean(),
+export const paletteCommands = z.array(
+	z.object({
+		id: z.string(),
+		label: z.string(),
+		group: z.string(),
+		keywords: z.array(z.string()),
+		href: z.string(),
+		external: z.boolean(),
 	}),
 )
 
-export const community = t.Object({
-	members: t.Number(),
-	newMembers: t.Array(user),
-	activeMembers: t.Array(t.Object({ user, posts: t.Number() })),
-	days: t.Number(),
+export const community = z.object({
+	members: z.number(),
+	newMembers: z.array(user),
+	activeMembers: z.array(z.object({ user, posts: z.number() })),
+	days: z.number(),
 })
 
-export const recentThreadsQuery = t.Object({
-	page: t.Optional(t.String({ maxLength: 10 })),
-	pageSize: t.Optional(t.String({ maxLength: 10 })),
-	sort: t.Optional(t.Union([t.Literal('active'), t.Literal('new'), t.Literal('hot')])),
-	scope: t.Optional(t.Union([t.Literal('all'), t.Literal('following')])),
+export const recentThreadsQuery = z.object({
+	page: z.string().max(10).optional(),
+	pageSize: z.string().max(10).optional(),
+	sort: z.enum(['active', 'new', 'hot']).optional(),
+	scope: z.enum(['all', 'following']).optional(),
 })
 
 // `since`: the ISO instant the reader's page is current to; the core checks its format.
-/**
- * A long poll (`wait`, seconds, at most 25): answer once more than `known` items are new, or
- * when the wait runs out. Without `wait` the count answers at once.
- */
 const longPoll = {
-	wait: t.Optional(t.String({ maxLength: 4, pattern: '^[0-9]+$' })),
-	known: t.Optional(t.String({ maxLength: 4, pattern: '^[0-9]+$' })),
+	wait: z
+		.string()
+		.max(4)
+		.regex(/^[0-9]+$/)
+		.optional(),
+	known: z
+		.string()
+		.max(4)
+		.regex(/^[0-9]+$/)
+		.optional(),
 }
 
-export const activityQuery = t.Object({
-	since: t.String({ maxLength: 40 }),
+export const activityQuery = z.object({
+	since: z.string().max(40),
 	...longPoll,
 	/** A category's slug, for its list; omitted for the overview feed. */
-	category: t.Optional(t.String({ maxLength: 200 })),
-	sort: t.Optional(t.Union([t.Literal('active'), t.Literal('new')])),
-	scope: t.Optional(t.Union([t.Literal('all'), t.Literal('following')])),
+	category: z.string().max(200).optional(),
+	sort: z.enum(['active', 'new']).optional(),
+	scope: z.enum(['all', 'following']).optional(),
 })
 
-export const threadActivityQuery = t.Object({ since: t.String({ maxLength: 40 }), ...longPoll })
+export const threadActivityQuery = z.object({ since: z.string().max(40), ...longPoll })
 
-export const activity = t.Object({ count: t.Number() })
+export const activity = z.object({ count: z.number() })
 
-export const threadActivity = t.Object({
-	count: t.Number(),
-	floor: t.Union([t.Number(), t.Null()]),
+export const threadActivity = z.object({
+	count: z.number(),
+	floor: z.number().nullable(),
 })
 
-export const searchQuery = t.Object({
-	q: t.Optional(text(LIMITS.searchQueryMax)),
-	categoryId: t.Optional(t.String({ maxLength: 64 })),
-	authorId: t.Optional(t.String({ maxLength: 64 })),
-	threadsOnly: t.Optional(t.String({ maxLength: 10 })),
-	page: t.Optional(t.String({ maxLength: 10 })),
-	pageSize: t.Optional(t.String({ maxLength: 10 })),
+export const searchQuery = z.object({
+	q: text(LIMITS.searchQueryMax).optional(),
+	categoryId: z.string().max(64).optional(),
+	authorId: z.string().max(64).optional(),
+	threadsOnly: z.string().max(10).optional(),
+	page: z.string().max(10).optional(),
+	pageSize: z.string().max(10).optional(),
 })
 
-export const createCategoryBody = t.Object({
+export const createCategoryBody = z.object({
 	name: text(LIMITS.categoryNameMax),
-	slug: t.Optional(text(LIMITS.slugMax)),
-	description: t.Optional(text(LIMITS.categoryDescriptionMax)),
-	position: t.Optional(t.Integer()),
+	slug: text(LIMITS.slugMax).optional(),
+	description: text(LIMITS.categoryDescriptionMax).optional(),
+	position: z.number().int().optional(),
 })
 
-export const updateCategoryBody = t.Object({
-	name: t.Optional(text(LIMITS.categoryNameMax)),
-	slug: t.Optional(text(LIMITS.slugMax)),
-	description: t.Optional(text(LIMITS.categoryDescriptionMax)),
-	position: t.Optional(t.Integer()),
+export const updateCategoryBody = z.object({
+	name: text(LIMITS.categoryNameMax).optional(),
+	slug: text(LIMITS.slugMax).optional(),
+	description: text(LIMITS.categoryDescriptionMax).optional(),
+	position: z.number().int().optional(),
 })
 
-export const createThreadBody = t.Object({
-	anonymous: t.Optional(t.Boolean()),
-	categoryId: t.String({ maxLength: 64 }),
+export const createThreadBody = z.object({
+	anonymous: z.boolean().optional(),
+	categoryId: z.string().max(64),
 	title: text(LIMITS.threadTitleMax),
 	body: text(LIMITS.postBodyMax),
 })
 
-export const updateThreadBody = t.Object({
-	title: t.Optional(text(LIMITS.threadTitleMax)),
-	pinned: t.Optional(t.Boolean()),
-	locked: t.Optional(t.Boolean()),
-	categoryId: t.Optional(t.String({ maxLength: 64 })),
+export const updateThreadBody = z.object({
+	title: text(LIMITS.threadTitleMax).optional(),
+	pinned: z.boolean().optional(),
+	locked: z.boolean().optional(),
+	categoryId: z.string().max(64).optional(),
 })
 
-export const postBody = t.Object({ body: text(LIMITS.postBodyMax) })
+export const postBody = z.object({ body: text(LIMITS.postBodyMax) })
 
-export const createPostBody = t.Object({
+export const createPostBody = z.object({
 	body: text(LIMITS.postBodyMax),
-	parentId: t.Optional(t.String({ maxLength: 64 })),
+	parentId: z.string().max(64).optional(),
 })
 
-export const userRoles = t.Object({
-	roles: t.Array(
-		t.Object({
-			roleId: t.String(),
-			categoryId: t.Union([t.String(), t.Null()]),
-			expiresAt: t.Union([t.String(), t.Null()]),
+export const userRoles = z.object({
+	roles: z.array(
+		z.object({
+			roleId: z.string(),
+			categoryId: z.string().nullable(),
+			expiresAt: z.string().nullable(),
 		}),
 	),
-	assignable: t.Array(roleDto),
-	canManage: t.Boolean(),
+	assignable: z.array(roleDto),
+	canManage: z.boolean(),
 })
 
-export const assignRoleBody = t.Object({
+export const assignRoleBody = z.object({
 	/** ISO time the role lapses; absent or null for a lasting one. */
-	expiresAt: t.Optional(t.Union([t.String({ maxLength: 40 }), t.Null()])),
+	expiresAt: z.string().max(40).nullable().optional(),
 	/** Category ID for a scoped role; absent or null globally. */
-	categoryId: t.Optional(t.Union([t.String({ maxLength: 64 }), t.Null()])),
+	categoryId: z.string().max(64).nullable().optional(),
 })
 
-export const unassignRoleQuery = t.Object({
-	categoryId: t.Optional(t.String({ maxLength: 64 })),
+export const unassignRoleQuery = z.object({
+	categoryId: z.string().max(64).optional(),
 })
 
-export const updateUserBody = t.Object({
-	displayName: t.Optional(text(LIMITS.displayNameMax)),
-	handle: t.Optional(text(LIMITS.handleMax)),
+export const updateUserBody = z.object({
+	displayName: text(LIMITS.displayNameMax).optional(),
+	handle: text(LIMITS.handleMax).optional(),
 })

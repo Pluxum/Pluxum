@@ -1,12 +1,18 @@
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin, type ForumResult } from '@pluxum/core'
 import { GUEST, type Principal } from '@pluxum/domain'
-import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { createTestHost } from '@pluxel/test'
+import { createTestRuntime } from '@pluxum/runtime/testing'
+import { definePlugin, type PluxumPluginClass } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
 
-const createHost = () => createTestHost({ services: [postgres(pglite({ dataDir: 'memory://' }))] })
+async function startCore(extra: PluxumPluginClass[] = []) {
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	for (const plugin of extra) harness.register(plugin)
+	await harness.runtime.startAll()
+	const core = harness.runtime.getService('forum')
+	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+	return { harness, core, [Symbol.asyncDispose]: () => harness.close() }
+}
 
 async function codeOf(pending: Promise<ForumResult<unknown>> | ForumResult<unknown>) {
 	const result = await pending
@@ -37,15 +43,13 @@ async function seed(core: ForumCorePlugin) {
 }
 
 /** A plugin with nodes of its own and a palette command behind one. */
-@Plugin()
-class PollsPermissionsPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerPermissions({
+class PollsPermissionsPlugin extends definePlugin({
+	id: 'test-polls',
+	inject: ['forum'],
+}) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerPermissions({
 				id: 'test-polls',
 				label: '投票',
 				nodes: [
@@ -59,8 +63,8 @@ class PollsPermissionsPlugin extends BasePlugin {
 				],
 			}),
 		)
-		this.ctx.effects.defer(
-			this.core.registerPaletteCommands({
+		this.ctx.onDispose(
+			this.forum.registerPaletteCommands({
 				id: 'test-polls',
 				commands: [
 					{ id: 'export', label: '导出投票', href: '/polls/export', permission: 'polls.export' },
@@ -73,8 +77,8 @@ class PollsPermissionsPlugin extends BasePlugin {
 
 describe('roles and permission nodes', () => {
 	it('creates custom roles that inherit, and lets them override per category', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, category } = await seed(core)
 
 		expect(await codeOf(core.createRole(admin, { id: 'Bad id', name: 'x', weight: 300 }))).toBe(
@@ -154,8 +158,8 @@ describe('roles and permission nodes', () => {
 	})
 
 	it('lets accounts hold roles and grants that lapse', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, category } = await seed(core)
 
 		expect(
@@ -198,8 +202,8 @@ describe('roles and permission nodes', () => {
 	})
 
 	it('keeps managers below themselves and the forum with an admin', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob } = await seed(core)
 
 		expect(await codeOf(core.createRole(alice, { id: 'x', name: 'x', weight: 50 }))).toBe(
@@ -265,8 +269,8 @@ describe('roles and permission nodes', () => {
 	})
 
 	it('enforces parent weight invariants, privilege escalation guards, restrictive roles, and guest boundaries', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob, category } = await seed(core)
 
 		// Grant roles.manage to moderator, and make Alice a moderator.
@@ -391,8 +395,8 @@ describe('roles and permission nodes', () => {
 	})
 
 	it('supports category-scoped roles, batch grant updates, queries, cascade deletion, and trace', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, alice, bob, category } = await seed(core)
 		const other = (await core.createCategory(admin, { name: 'Other' })).unwrap()
 
@@ -467,10 +471,11 @@ describe('roles and permission nodes', () => {
 	})
 
 	it('takes nodes from running plugins, by their defaults, and forgets them when they stop', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { harness, core } = env
 		const { admin, alice, category } = await seed(core)
-		await host.start(PollsPermissionsPlugin.nodeAddress())
+		harness.register(PollsPermissionsPlugin)
+		await harness.runtime.start('test-polls')
 		;(await core.grantRole(idOf(alice), 'moderator')).unwrap()
 		const mod = await core.principalOf(idOf(alice))
 
@@ -491,7 +496,7 @@ describe('roles and permission nodes', () => {
 		])
 
 		// Unregistered nodes are refused, whatever a wildcard says; the grant stays for later.
-		await host.stop(PollsPermissionsPlugin.nodeAddress())
+		await harness.runtime.stop('test-polls')
 		expect(core.can(admin, 'polls.export')).toBe(false)
 		expect(
 			core
@@ -502,8 +507,8 @@ describe('roles and permission nodes', () => {
 	})
 
 	it('drops a category’s grants with it', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin } = await seed(core)
 		const empty = (await core.createCategory(admin, { name: 'Empty' })).unwrap()
 		;(
@@ -523,8 +528,8 @@ describe('roles and permission nodes', () => {
 	})
 
 	it('prevents denying critical admin lockout nodes on the built-in admin role', async () => {
-		await using host = await createHost()
-		const core = await host.start(ForumCorePlugin.nodeAddress())
+		await using env = await startCore()
+		const { core } = env
 		const { admin, category } = await seed(core)
 
 		expect(

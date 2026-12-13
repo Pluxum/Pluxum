@@ -6,7 +6,7 @@ export default defineConfig({
 	pack: packConfig,
 	run: {
 		tasks: {
-			compile: buildTask('pluxel build'),
+			compile: buildTask('vp pack'),
 			'check-tests': {
 				command: 'vp test run',
 				dependsOn: ['compile'],

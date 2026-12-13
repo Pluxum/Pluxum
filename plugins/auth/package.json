@@ -11,19 +11,17 @@
 	"type": "module",
 	"files": [
 		"dist",
+		"migrations",
 		"!**/*.map"
 	],
 	"exports": {
 		".": {
-			"@pluxel/hmr": "./src/index.ts",
+			"development": "./src/index.ts",
+			"types": "./src/index.ts",
 			"default": "./dist/index.mjs"
 		},
-		"./package.json": "./package.json",
-		"./control": {
-			"types": "./dist/control/index.d.mts",
-			"import": "./dist/control/index.mjs",
-			"default": "./dist/control/index.mjs"
-		}
+		"./migrations": "./migrations",
+		"./package.json": "./package.json"
 	},
 	"scripts": {
 		"build": "vp run compile",
@@ -31,63 +29,39 @@
 		"typecheck": "vp run check-types"
 	},
 	"dependencies": {
+		"@pluxum/core": "workspace:*",
 		"@pluxum/domain": "workspace:*",
+		"@pluxum/sdk": "workspace:*",
+		"better-result": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
+		"hono": "catalog:backend",
 		"jose": "catalog:prod",
-		"valibot": "catalog:validation",
-		"valibot-form": "catalog:validation"
+		"zod": "catalog:validation"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
-		"@pluxel/cli": "catalog:pluxel",
-		"@pluxel/core": "catalog:pluxel",
-		"@pluxel/host": "catalog:pluxel",
-		"@pluxel/plugin-rates": "catalog:pluxel",
-		"@pluxel/plugin-redis": "catalog:pluxel",
-		"@pluxel/services": "catalog:pluxel",
-		"@pluxel/test": "catalog:pluxel",
-		"@pluxel/workbench": "catalog:pluxel",
-		"@pluxum/core": "workspace:*",
-		"@pluxum/redis": "workspace:*",
+		"@pluxum/runtime": "workspace:*",
 		"@types/node": "catalog:tooling",
 		"typescript": "catalog:tooling",
 		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"
 	},
-	"peerDependencies": {
-		"@pluxel/core": "catalog:pluxel",
-		"@pluxel/host": "catalog:pluxel",
-		"@pluxel/plugin-rates": "catalog:pluxel",
-		"@pluxel/plugin-redis": "catalog:pluxel",
-		"@pluxel/services": "catalog:pluxel",
-		"@pluxel/workbench": "catalog:pluxel",
-		"@pluxum/core": "workspace:^"
-	},
-	"peerDependenciesMeta": {
-		"@pluxel/host": {
-			"optional": true
-		}
-	},
-	"pluxel": {
-		"artifactRoot": "dist",
-		"nodeArtifacts": true,
-		"workbenchArtifacts": true,
-		"pluginPackages": {
-			"@pluxum/core": "required",
-			"@pluxel/plugin-rates": "required",
-			"@pluxel/plugin-redis": "required"
-		},
-		"control": "./dist/control/manifest.json"
+	"pluxum": {
+		"id": "auth",
+		"engine": "^1.0.0",
+		"inject": [
+			"forum"
+		],
+		"provides": "auth"
 	},
 	"publishConfig": {
 		"exports": {
-			".": "./dist/index.mjs",
-			"./package.json": "./package.json",
-			"./control": {
-				"types": "./dist/control/index.d.mts",
-				"import": "./dist/control/index.mjs",
-				"default": "./dist/control/index.mjs"
-			}
+			".": {
+				"types": "./dist/index.d.mts",
+				"default": "./dist/index.mjs"
+			},
+			"./migrations": "./migrations",
+			"./package.json": "./package.json"
 		},
 		"access": "public"
 	}

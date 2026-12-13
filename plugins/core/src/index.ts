@@ -72,10 +72,8 @@ import {
 	type UserDto,
 	type UserProfileDto,
 } from '@pluxum/domain'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseClient, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
+import { definePlugin, type PluginDatabase } from '@pluxum/sdk'
+import { Result } from 'better-result'
 import {
 	and,
 	asc,
@@ -98,7 +96,8 @@ import {
 import { alias } from 'drizzle-orm/pg-core'
 import {
 	categories,
-	ForumDatabase,
+	coreTables,
+	type CoreTables,
 	postRevisions,
 	posts,
 	threads,
@@ -139,7 +138,6 @@ import {
 	type RecentListing,
 	type ReplySource,
 } from './listings'
-import { ForumAdminTarget } from './admin-target'
 import {
 	PermissionNodeRegistry,
 	RoleStore,
@@ -158,7 +156,6 @@ import { BrandAssetStore, type BrandAsset, type BrandAssetMeta } from './brand'
 import { ForumCoreConfig } from './config'
 import { FooterLinkRegistry, type FooterLinkContribution } from './footer'
 import { PaletteCommandRegistry, type PaletteCommandContribution } from './palette'
-import { ForumCoreWorkbench } from './workbench'
 import { NotificationChannelRegistry, type NotificationChannelContribution } from './notifications'
 import { PolicyRegistry, type PermissionPolicyContribution } from './policies'
 import {
@@ -419,7 +416,13 @@ export type IndexablePost = Readonly<{
 }>
 
 // The query surface shared by read callbacks and transactions.
-type Db = Pick<PluginDatabaseClient<typeof ForumDatabase>, 'select' | 'selectDistinctOn'>
+type Db = Pick<PluginDatabase<CoreTables>, 'select' | 'selectDistinct' | 'selectDistinctOn'>
+
+declare module '@pluxum/sdk' {
+	interface Services {
+		forum: ForumCorePlugin
+	}
+}
 
 const BUILT_IN_POLICY_ID = 'forum-core.roles'
 
@@ -509,14 +512,17 @@ function toThreadDto(row: ThreadRow, by: UserDto, category: CategoryKind): Threa
  * through which extension plugins contribute behaviour. It owns no HTTP routes; forum-api is the
  * ingress. Every operation takes the acting principal and enforces permissions itself.
  */
-// PGlite compiles its WASM module on first use, which can exceed the default start timeout.
-const WorkbenchRef = defineServiceRef<Workbench>()
-
-@Plugin({ displayName: 'Pluxum Core', startTimeoutMs: 30_000 })
-export class ForumCorePlugin extends BasePlugin {
-	private readonly config = this.configs.use(ForumCoreConfig)
-	private database!: PluginDatabaseHandle<typeof ForumDatabase>
+export class ForumCorePlugin extends definePlugin({
+	id: 'core',
+	provides: 'forum',
+	config: ForumCoreConfig,
+	database: coreTables,
+}) {
 	private brand?: BrandAssetStore
+
+	private read<T>(fn: (db: Db) => Promise<T>): Promise<T> {
+		return fn(this.ctx.db)
+	}
 	private readonly permissionPolicies = new PolicyRegistry()
 	private readonly contentRenderers = new ContentRendererRegistry()
 	private readonly entityExtensions = new EntityExtensionRegistry()
@@ -535,7 +541,7 @@ export class ForumCorePlugin extends BasePlugin {
 		categorySlugs: readonly string[] = [],
 	): Promise<void> {
 		if (!ids.length && !categorySlugs.length) return
-		await this.database.transaction((tx) =>
+		await this.ctx.db.transaction((tx) =>
 			tx
 				.update(threads)
 				.set({ anonymous: true })
@@ -559,7 +565,7 @@ export class ForumCorePlugin extends BasePlugin {
 
 	async anonymousThreadIds(ids: readonly string[]): Promise<Set<string>> {
 		if (!ids.length) return new Set()
-		const rows = await this.database.read((db) =>
+		const rows = await this.read((db) =>
 			db
 				.select({ id: threads.id })
 				.from(threads)
@@ -573,7 +579,7 @@ export class ForumCorePlugin extends BasePlugin {
 		id: string,
 		kind: string,
 	): Promise<{ threadId: string; postId: string } | null> {
-		const [row] = await this.database.read((db) =>
+		const [row] = await this.read((db) =>
 			db
 				.select({ threadId: posts.threadId, postId: posts.id })
 				.from(posts)
@@ -607,14 +613,13 @@ export class ForumCorePlugin extends BasePlugin {
 	/** Writes wake the long polls of the pages that show them; see `bus.ts`. */
 	private readonly bus = new ActivityBus(ACTIVITY_WAITERS_MAX)
 
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(ForumDatabase)
-		// Uploaded brand images need durable files; a host without them keeps the built-in brand.
+	override async setup(): Promise<ForumCorePlugin> {
+		// Uploaded brand images need durable files; a runtime without it keeps the built-in brand.
 		try {
-			this.brand = await BrandAssetStore.open(await this.ctx.fs({ durable: true, writable: true }))
+			this.brand = await BrandAssetStore.open(this.ctx.storage)
 		} catch (error) {
 			this.brand = undefined
-			this.ctx.logger.warn('brand uploads are unavailable: no durable file storage', { error })
+			this.ctx.log.warn('brand uploads are unavailable: no durable file storage', { error })
 		}
 		this.permissionPolicies.register({ id: BUILT_IN_POLICY_ID, evaluate: corePermissionPolicy })
 		this.permissionNodes.register({
@@ -622,20 +627,17 @@ export class ForumCorePlugin extends BasePlugin {
 			label: '论坛核心',
 			nodes: CORE_PERMISSION_NODES,
 		})
-		const store = new RoleStore(this.database, this.permissionNodes, (principal, action) =>
+		const store = new RoleStore(this.ctx.db, this.permissionNodes, (principal, action) =>
 			this.can(principal, action),
 		)
 		// Before the first request: a check before the roles are read would know only defaults.
 		await store.load()
 		this.roleStore = store
 		// A stopping core answers its long polls rather than leaving them to time out.
-		this.ctx.effects.defer(() => this.bus.close())
+		this.ctx.onDispose(() => this.bus.close())
 		// Site and footer settings are read per request; a saved change applies as is.
-		this.configs.onUpdate(this.config, () => {})
-		// Workbench "论坛管理": categories and account roles, acting as a forum admin.
-		this.ctx
-			.service(WorkbenchRef)
-			?.publish(ForumCoreWorkbench, { admin: () => new ForumAdminTarget(this) })
+		this.ctx.onConfigChange(() => {})
+		return this
 	}
 
 	// ── Permissions ─────────────────────────────────────────────────────────────────────────
@@ -684,7 +686,7 @@ export class ForumCorePlugin extends BasePlugin {
 		if (!isForumAction(action) && !this.permissionNodes.has(action)) {
 			if (!this.unknownActions.has(action)) {
 				this.unknownActions.add(action)
-				this.ctx.logger.warn('permission check on an unregistered node', { action })
+				this.ctx.log.warn('permission check on an unregistered node', { action })
 			}
 			return false
 		}
@@ -868,7 +870,7 @@ export class ForumCorePlugin extends BasePlugin {
 	private rendererChanged(): void {
 		this.renderGeneration += 1
 		this.cache.clearRendered((error, cacheId) =>
-			this.ctx.logger.error('cache failed to drop rendered posts', { error, cacheId }),
+			this.ctx.log.error('cache failed to drop rendered posts', { error, cacheId }),
 		)
 	}
 
@@ -928,7 +930,7 @@ export class ForumCorePlugin extends BasePlugin {
 
 	private followedBy(userId: string) {
 		return this.followGraph.following(userId, (error, graphId) =>
-			this.ctx.logger.error('follow graph failed; the following feed is empty', {
+			this.ctx.log.error('follow graph failed; the following feed is empty', {
 				error,
 				graphId,
 			}),
@@ -938,7 +940,7 @@ export class ForumCorePlugin extends BasePlugin {
 	/** Drops every cached listing. Called after each write that changes what a listing shows. */
 	private async listingsChanged(): Promise<void> {
 		await this.cache.clearListings((error, cacheId) =>
-			this.ctx.logger.error('cache failed to drop listings; they may be stale until they expire', {
+			this.ctx.log.error('cache failed to drop listings; they may be stale until they expire', {
 				error,
 				cacheId,
 			}),
@@ -951,7 +953,7 @@ export class ForumCorePlugin extends BasePlugin {
 		parse: (value: unknown) => value is V,
 	): Promise<V> {
 		return this.cache.listing(key, load, parse, (error, cacheId) =>
-			this.ctx.logger.error('cache failed; reading the listing fresh', { error, cacheId, key }),
+			this.ctx.log.error('cache failed; reading the listing fresh', { error, cacheId, key }),
 		)
 	}
 
@@ -970,7 +972,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const body = validatePostBody(source)
 		if (!body.ok) return invalid(body.error)
 		const rendered = this.contentRenderers.render(body.value, (error, rendererId) =>
-			this.ctx.logger.error('content renderer failed; previewing as plain text', {
+			this.ctx.log.error('content renderer failed; previewing as plain text', {
 				error,
 				rendererId,
 			}),
@@ -1060,7 +1062,7 @@ export class ForumCorePlugin extends BasePlugin {
 	site(): SiteDto {
 		const brand = this.brand
 		return {
-			...this.config.site,
+			...this.ctx.config.site,
 			brand: {
 				logo: brand?.url('logo') ?? null,
 				icon: brand?.url('icon') ?? null,
@@ -1101,7 +1103,7 @@ export class ForumCorePlugin extends BasePlugin {
 
 	/** How long a note's body may be (code points), from config. */
 	noteBodyMax(): number {
-		return this.config.social.noteBodyMax
+		return this.ctx.config.social.noteBodyMax
 	}
 
 	/**
@@ -1111,7 +1113,7 @@ export class ForumCorePlugin extends BasePlugin {
 	async streamFor(
 		principal: Principal,
 	): Promise<Readonly<{ category: CategorySummaryDto; canPost: boolean }> | null> {
-		const [row] = await this.database.read((db) =>
+		const [row] = await this.read((db) =>
 			db
 				.select({ id: categories.id, slug: categories.slug, name: categories.name })
 				.from(categories)
@@ -1133,7 +1135,7 @@ export class ForumCorePlugin extends BasePlugin {
 	 */
 	async adjustEngagement(threadId: string, delta: number): Promise<void> {
 		if (!isEntityId(threadId) || !Number.isSafeInteger(delta) || delta === 0) return
-		await this.database.transaction((tx) =>
+		await this.ctx.db.transaction((tx) =>
 			tx
 				.update(threads)
 				.set({ engagement: sql`greatest(0, ${threads.engagement} + ${delta})` })
@@ -1191,7 +1193,7 @@ export class ForumCorePlugin extends BasePlugin {
 		if (typeof threadId === 'string' && isEntityId(threadId)) {
 			const [reader, found] = await Promise.all([
 				this.principalOf(notification.recipientId),
-				this.database.read((db) => this.findThread(db, threadId)),
+				this.read((db) => this.findThread(db, threadId)),
 			])
 			if (!found || !this.can(reader, 'thread.view', this.threadResource(found.thread))) return []
 			// Channels persist and forward the title separately from the actor DTO.
@@ -1212,7 +1214,7 @@ export class ForumCorePlugin extends BasePlugin {
 			}
 		}
 		return this.notificationChannels.deliver(delivery, (error, channelId) =>
-			this.ctx.logger.error('notification channel failed', {
+			this.ctx.log.error('notification channel failed', {
 				error,
 				channelId,
 				notificationId: notification.id,
@@ -1257,7 +1259,7 @@ export class ForumCorePlugin extends BasePlugin {
 			if (parsedAuthor.kind === 'id') {
 				resolvedAuthorId = parsedAuthor.id
 			} else {
-				const [foundAuthor] = await this.database.read((db) =>
+				const [foundAuthor] = await this.read((db) =>
 					db.select({ id: users.id }).from(users).where(eq(users.handle, parsedAuthor.handle)),
 				)
 				if (!foundAuthor) return notFound('user')
@@ -1286,7 +1288,7 @@ export class ForumCorePlugin extends BasePlugin {
 				page,
 				pageSize,
 			},
-			(error, providerId) => this.ctx.logger.error('search provider failed', { error, providerId }),
+			(error, providerId) => this.ctx.log.error('search provider failed', { error, providerId }),
 		)
 		if (!raw) return fail('unavailable', 'search.unavailable')
 		const anonymous = await this.anonymousThreadIds(
@@ -1298,7 +1300,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const authorIds = [...new Set(hits.map((hit) => hit.authorId).filter(isEntityId))]
 		const threadIds = [...new Set(hits.map((hit) => hit.threadId).filter(isEntityId))]
 		const postIds = [...new Set(hits.map((hit) => hit.postId).filter(isEntityId))]
-		const { authorRows, threadRows, postRows } = await this.database.read(async (db) => {
+		const { authorRows, threadRows, postRows } = await this.read(async (db) => {
 			const [authors, threadMeta, postMeta] = await Promise.all([
 				authorIds.length === 0
 					? []
@@ -1353,7 +1355,7 @@ export class ForumCorePlugin extends BasePlugin {
 			options.afterPostId !== undefined && isEntityId(options.afterPostId)
 				? options.afterPostId
 				: undefined
-		const rows = await this.database.read((db) =>
+		const rows = await this.read((db) =>
 			db
 				.select({
 					postId: posts.id,
@@ -1389,7 +1391,7 @@ export class ForumCorePlugin extends BasePlugin {
 	 */
 	async locatePost(principal: Principal, postId: string): Promise<ForumResult<PostLocation>> {
 		if (!isEntityId(postId)) return notFound('post')
-		const found = await this.database.read((db) => this.findPost(db, principal, postId))
+		const found = await this.read((db) => this.findPost(db, principal, postId))
 		if (!found) return notFound('post')
 		return Result.ok({
 			postId: found.post.id,
@@ -1411,7 +1413,7 @@ export class ForumCorePlugin extends BasePlugin {
 	 */
 	async locateThread(principal: Principal, threadId: string): Promise<ForumResult<ThreadLocation>> {
 		if (!isEntityId(threadId)) return notFound('thread')
-		const found = await this.database.read((db) => this.findThread(db, threadId))
+		const found = await this.read((db) => this.findThread(db, threadId))
 		if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
 			return notFound('thread')
 		}
@@ -1433,7 +1435,7 @@ export class ForumCorePlugin extends BasePlugin {
 	): Promise<ForumResult<PostLocation>> {
 		if (!parseThreadRef(threadRef)) return notFound('thread')
 		if (!Number.isSafeInteger(floor) || floor < 1) return notFound('floor')
-		const postId = await this.database.read(async (db) => {
+		const postId = await this.read(async (db) => {
 			const found = await this.findThread(db, threadRef)
 			if (!found) return null
 			const [row] = await db
@@ -1454,7 +1456,7 @@ export class ForumCorePlugin extends BasePlugin {
 	async threadCategorySlugs(threadIds: readonly string[]): Promise<Map<string, string>> {
 		const ids = threadIds.filter((id) => isEntityId(id))
 		if (ids.length === 0) return new Map()
-		const rows = await this.database.read((db) =>
+		const rows = await this.read((db) =>
 			db
 				.select({ threadId: threads.id, slug: categories.slug })
 				.from(threads)
@@ -1490,7 +1492,7 @@ export class ForumCorePlugin extends BasePlugin {
 		handleHint: string | undefined,
 	): Promise<ForumResult<UserDto>> {
 		let created = false
-		const found = await this.database.transaction(async (tx) => {
+		const found = await this.ctx.db.transaction(async (tx) => {
 			const [existing] = await tx.select(author).from(users).where(eq(users.subject, subject))
 			if (existing) return Result.ok(existing)
 
@@ -1536,10 +1538,28 @@ export class ForumCorePlugin extends BasePlugin {
 
 	/** The account of an identity-provider subject, or null when it has never logged in. */
 	async findUserBySubject(subject: string): Promise<UserDto | null> {
-		const [user] = await this.database.read((db) =>
+		const [user] = await this.read((db) =>
 			db.select(author).from(users).where(eq(users.subject, subject)),
 		)
 		return user ?? null
+	}
+
+	/** Subjects holding a permanent global `admin` role (for accounts anti-lockout checks). */
+	async listGlobalAdminSubjects(): Promise<string[]> {
+		const rows = await this.read((db) =>
+			db
+				.selectDistinct({ subject: users.subject })
+				.from(userRoles)
+				.innerJoin(users, eq(users.id, userRoles.userId))
+				.where(
+					and(
+						eq(userRoles.role, 'admin'),
+						isNull(userRoles.categoryId),
+						isNull(userRoles.expiresAt),
+					),
+				),
+		)
+		return rows.map((row) => row.subject)
 	}
 
 	/**
@@ -1549,7 +1569,7 @@ export class ForumCorePlugin extends BasePlugin {
 	async setContactEmail(userId: string, email: string | null): Promise<void> {
 		if (!isEntityId(userId)) return
 		const value = email === null ? null : email.trim().slice(0, 254) || null
-		await this.database.transaction((tx) =>
+		await this.ctx.db.transaction((tx) =>
 			tx
 				.update(users)
 				.set({ email: value })
@@ -1560,7 +1580,7 @@ export class ForumCorePlugin extends BasePlugin {
 	/** Privileged: the account's contact address from its identity provider, if any. */
 	async contactEmail(userId: string): Promise<string | null> {
 		if (!isEntityId(userId)) return null
-		const [row] = await this.database.read((db) =>
+		const [row] = await this.read((db) =>
 			db.select({ email: users.email }).from(users).where(eq(users.id, userId)),
 		)
 		return row?.email ?? null
@@ -1571,7 +1591,7 @@ export class ForumCorePlugin extends BasePlugin {
 		if (!isEntityId(userId)) return notFound('user')
 		const name = validateDisplayName(displayName)
 		if (!name.ok) return invalid(name.error)
-		const [user] = await this.database.transaction((tx) =>
+		const [user] = await this.ctx.db.transaction((tx) =>
 			tx
 				.update(users)
 				.set({ displayName: name.value })
@@ -1592,14 +1612,14 @@ export class ForumCorePlugin extends BasePlugin {
 		if (!isEntityId(userId)) return notFound('user')
 		const ghostId = await this.ensureGhost()
 		if (userId === ghostId) return fail('forbidden', 'permission.denied')
-		const [exists] = await this.database.read((db) =>
+		const [exists] = await this.read((db) =>
 			db.select({ id: users.id }).from(users).where(eq(users.id, userId)),
 		)
 		if (!exists) return notFound('user')
 		await this.userRemovals.run({ userId, ghostId }, (error, contributionId) =>
-			this.ctx.logger.error('user removal handler failed', { error, contributionId, userId }),
+			this.ctx.log.error('user removal handler failed', { error, contributionId, userId }),
 		)
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx.update(threads).set({ authorId: ghostId }).where(eq(threads.authorId, userId))
 			await tx.update(posts).set({ authorId: ghostId }).where(eq(posts.authorId, userId))
 			await tx.update(posts).set({ replyToId: ghostId }).where(eq(posts.replyToId, userId))
@@ -1616,7 +1636,7 @@ export class ForumCorePlugin extends BasePlugin {
 	/** Ghost's user ID, or null until the first account was removed. */
 	async findGhostId(): Promise<string | null> {
 		if (this.ghostId !== undefined) return this.ghostId
-		const [row] = await this.database.read((db) =>
+		const [row] = await this.read((db) =>
 			db.select({ id: users.id }).from(users).where(eq(users.subject, GHOST_SUBJECT)),
 		)
 		if (row) this.ghostId = row.id
@@ -1627,7 +1647,7 @@ export class ForumCorePlugin extends BasePlugin {
 	private async ensureGhost(): Promise<string> {
 		const found = await this.findGhostId()
 		if (found !== null) return found
-		const id = await this.database.transaction(async (tx) => {
+		const id = await this.ctx.db.transaction(async (tx) => {
 			const [taken] = await tx
 				.select({ id: users.id })
 				.from(users)
@@ -1657,7 +1677,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const parsed = parseUserRef(userRef)
 		if (!parsed) return notFound('user')
 		const match = parsed.kind === 'id' ? eq(users.id, parsed.id) : eq(users.handle, parsed.handle)
-		const [user] = await this.database.read((db) => db.select(author).from(users).where(match))
+		const [user] = await this.read((db) => db.select(author).from(users).where(match))
 		if (!user) return notFound('user')
 		const enriched = await this.extendedUsers(viewer, [user])
 		return Result.ok(enriched.get(user.id) ?? user)
@@ -1666,7 +1686,7 @@ export class ForumCorePlugin extends BasePlugin {
 	/** Look up a user by exact lowercase handle; null when missing. */
 	async findUserByHandle(handle: string): Promise<UserDto | null> {
 		if (!handle) return null
-		const [row] = await this.database.read((db) =>
+		const [row] = await this.read((db) =>
 			db.select(author).from(users).where(eq(users.handle, handle.toLowerCase())),
 		)
 		return row ?? null
@@ -1677,7 +1697,7 @@ export class ForumCorePlugin extends BasePlugin {
 		userId: string,
 	): Promise<Readonly<{ postCount: number; threadCount: number; createdAt: string }> | null> {
 		if (!isEntityId(userId)) return null
-		return this.database.read(async (db) => {
+		return this.read(async (db) => {
 			const [account] = await db
 				.select({ id: users.id, createdAt: users.createdAt })
 				.from(users)
@@ -1704,7 +1724,7 @@ export class ForumCorePlugin extends BasePlugin {
 	async listEmailableUsers(): Promise<
 		Array<Readonly<{ id: string; handle: string; displayName: string; email: string }>>
 	> {
-		const rows = await this.database.read((db) =>
+		const rows = await this.read((db) =>
 			db
 				.select({
 					id: users.id,
@@ -1739,7 +1759,7 @@ export class ForumCorePlugin extends BasePlugin {
 	): Promise<ForumResult<PostDto[]>> {
 		if (!parseThreadRef(threadRef)) return notFound('thread')
 		const capped = Math.min(Math.max(1, Math.trunc(limit)), 100)
-		const read = await this.database.read(async (db) => {
+		const read = await this.read(async (db) => {
 			const found = await this.findThread(db, threadRef)
 			if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
 				return null
@@ -1798,7 +1818,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const visibleIds = visible.map((c) => c.id)
 		const slugs = new Map(visible.map((c) => [c.id, c.slug]))
 		const capped = Math.min(Math.max(1, limit), 20)
-		const repliedRows = await this.database.read((db) =>
+		const repliedRows = await this.read((db) =>
 			db
 				.select({
 					threadId: threads.id,
@@ -1873,7 +1893,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const publicCats = (await this.visibleCategories(GUEST)).map((c) => c.id)
 		if (publicCats.length === 0) return []
 		const capped = Math.min(Math.max(1, limit), 50)
-		const rows = await this.database.read((db) =>
+		const rows = await this.read((db) =>
 			db
 				.select({
 					postId: posts.id,
@@ -1921,7 +1941,7 @@ export class ForumCorePlugin extends BasePlugin {
 		opening: boolean
 	}> | null> {
 		if (!isEntityId(postId)) return null
-		const [row] = await this.database.read((db) =>
+		const [row] = await this.read((db) =>
 			db
 				.select({
 					postId: posts.id,
@@ -1954,7 +1974,7 @@ export class ForumCorePlugin extends BasePlugin {
 	/** Internal thread opening post lookup by threadId. */
 	async openingPostIdOf(threadId: string): Promise<string | null> {
 		if (!isEntityId(threadId)) return null
-		const [row] = await this.database.read((db) =>
+		const [row] = await this.read((db) =>
 			db
 				.select({ id: posts.id })
 				.from(posts)
@@ -1966,7 +1986,7 @@ export class ForumCorePlugin extends BasePlugin {
 	/** Post IDs authored by `userId` in non-deleted threads (for reaction / digest metrics). */
 	async postIdsByAuthor(userId: string): Promise<string[]> {
 		if (!isEntityId(userId)) return []
-		const rows = await this.database.read((db) =>
+		const rows = await this.read((db) =>
 			db
 				.select({ id: posts.id })
 				.from(posts)
@@ -1998,7 +2018,7 @@ export class ForumCorePlugin extends BasePlugin {
 
 		// Read before the transaction: a read inside it would wait on the transaction's connection.
 		const ghostId = await this.findGhostId()
-		const updated = await this.database
+		const updated = await this.ctx.db
 			.transaction(async (tx): Promise<ForumResult<UserDto>> => {
 				const match =
 					parsed.kind === 'id' ? eq(users.id, parsed.id) : eq(users.handle, parsed.handle)
@@ -2054,7 +2074,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const boardIds = kindIds('board')
 		const streamIds = kindIds('stream')
 
-		const read = await this.database.read(async (db) => {
+		const read = await this.read(async (db) => {
 			const match = parsed.kind === 'id' ? eq(users.id, parsed.id) : eq(users.handle, parsed.handle)
 			const [account] = await db
 				.select({
@@ -2209,7 +2229,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const roleId = input.roleId?.trim() ?? ''
 		const pattern = `%${query.replaceAll(/[\\%_]/g, (char) => `\\${char}`)}%`
 		const now = new Date()
-		const read = await this.database.read(async (db) => {
+		const read = await this.read(async (db) => {
 			const where = and(
 				ne(users.subject, GHOST_SUBJECT),
 				query === ''
@@ -2291,7 +2311,7 @@ export class ForumCorePlugin extends BasePlugin {
 
 	/** Every category the principal may see, in display order, with what they may do there. */
 	async listCategories(principal: Principal): Promise<ViewerCategoryDto[]> {
-		const rows = await this.database.read((db) =>
+		const rows = await this.read((db) =>
 			db.select().from(categories).orderBy(asc(categories.position), asc(categories.name)),
 		)
 		return rows
@@ -2321,7 +2341,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const position = input.position ?? 0
 		if (!Number.isSafeInteger(position)) return invalid(errorDetail('position.not_integer'))
 
-		const [row] = await this.database.transaction((tx) =>
+		const [row] = await this.ctx.db.transaction((tx) =>
 			tx
 				.insert(categories)
 				.values({
@@ -2366,7 +2386,7 @@ export class ForumCorePlugin extends BasePlugin {
 			patch.position = input.position
 		}
 
-		const updated = await this.database.transaction(async (tx) => {
+		const updated = await this.ctx.db.transaction(async (tx) => {
 			const [current] = await tx.select().from(categories).where(eq(categories.id, categoryId))
 			if (!current) return notFound('category')
 			if (Object.keys(patch).length === 0) return Result.ok(toCategoryDto(current))
@@ -2392,7 +2412,7 @@ export class ForumCorePlugin extends BasePlugin {
 	async deleteCategory(principal: Principal, categoryId: string): Promise<ForumResult<void>> {
 		if (!this.can(principal, 'category.manage', { categoryId })) return denied(principal)
 		if (!isEntityId(categoryId)) return notFound('category')
-		const outcome = await this.database.transaction(async (tx) => {
+		const outcome = await this.ctx.db.transaction(async (tx) => {
 			const [current] = await tx
 				.select({ kind: categories.kind })
 				.from(categories)
@@ -2447,10 +2467,10 @@ export class ForumCorePlugin extends BasePlugin {
 		const categoriesById = new Map<string, CategorySummaryDto>(
 			visibleCategories.map(({ id, slug, name }) => [id, { id, slug, name }]),
 		)
-		const gravity = this.config.social.hotGravity
+		const gravity = this.ctx.config.social.hotGravity
 		const hotScore = sql`(${threads.replyCount} + ${threads.engagement})::float8 / power(extract(epoch from (now() - ${threads.createdAt})) / 3600 + 2, ${gravity}::float8)`
 		const load = () =>
-			this.database.read(async (db): Promise<RecentListing> => {
+			this.read(async (db): Promise<RecentListing> => {
 				const visible = and(
 					inArray(threads.categoryId, visibleIds),
 					isNull(threads.deletedAt),
@@ -2528,7 +2548,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const dayAgo = new Date(dayAgoMs)
 		const since = new Date(dayAgoMs - ACTIVITY_BASELINE_DAYS * DAY_MS)
 		const sinceSec = since.getTime() / 1000
-		const [allCategories, recentRows, bucketRows] = await this.database.read((db) => {
+		const [allCategories, recentRows, bucketRows] = await this.read((db) => {
 			const bucketed = db
 				.select({
 					categoryId: threads.categoryId,
@@ -2623,7 +2643,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const categoriesById = new Map<string, CategorySummaryDto>(
 			visibleCategories.map(({ id, slug, name }) => [id, { id, slug, name }]),
 		)
-		const read = await this.database.read(async (db) => {
+		const read = await this.read(async (db) => {
 			const rows = await db
 				.select({ thread: threads, author, kind: categories.kind })
 				.from(threads)
@@ -2713,7 +2733,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const scoped = await this.scopeFilter(principal, categoryIds, query.scope)
 		if (scoped === null) return Result.ok({ count: 0 })
 		const viewerId = principal.userId
-		const value = await this.database.read(async (db) => {
+		const value = await this.read(async (db) => {
 			const listed = and(
 				inArray(threads.categoryId, categoryIds),
 				isNull(threads.deletedAt),
@@ -2769,7 +2789,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const since = parseInstant(sinceValue)
 		if (since === null) return fail('invalid', 'request.invalid')
 		const viewerId = principal.userId
-		return this.database.read(async (db): Promise<ForumResult<ThreadActivity>> => {
+		return this.read(async (db): Promise<ForumResult<ThreadActivity>> => {
 			const found = await this.findThread(db, threadRef)
 			if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
 				return notFound('thread')
@@ -2824,7 +2844,7 @@ export class ForumCorePlugin extends BasePlugin {
 		wait: ActivityWait,
 	): Promise<ForumResult<ThreadActivity>> {
 		const found = parseThreadRef(threadRef)
-			? await this.database.read((db) => this.findThread(db, threadRef))
+			? await this.read((db) => this.findThread(db, threadRef))
 			: undefined
 		const countNow = () => this.threadActivitySince(principal, threadRef, since)
 		// An unknown or hidden thread answers its 404 at once.
@@ -2876,7 +2896,7 @@ export class ForumCorePlugin extends BasePlugin {
 
 	/** Every category the viewer may see, in display order. */
 	private async visibleCategories(principal: Principal) {
-		const all = await this.database.read((db) =>
+		const all = await this.read((db) =>
 			db
 				.select({
 					id: categories.id,
@@ -2900,7 +2920,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const read = await this.cachedListing(
 			`community:${digest(visibleIds.join(','))}`,
 			() =>
-				this.database.read(async (db): Promise<CommunityListing> => {
+				this.read(async (db): Promise<CommunityListing> => {
 					const member = ne(users.subject, GHOST_SUBJECT)
 					const [members] = await db.select({ value: count() }).from(users).where(member)
 					const newest = await db
@@ -2964,7 +2984,7 @@ export class ForumCorePlugin extends BasePlugin {
 	): Promise<ForumResult<CategoryThreadsDto>> {
 		const { page, pageSize } = normalizePage(paging)
 		const load = () =>
-			this.database.read(async (db): Promise<CategoryListing | null> => {
+			this.read(async (db): Promise<CategoryListing | null> => {
 				const [category] = await db
 					.select()
 					.from(categories)
@@ -3030,7 +3050,7 @@ export class ForumCorePlugin extends BasePlugin {
 	): Promise<ForumResult<ThreadDetailDto>> {
 		if (!parseThreadRef(threadRef)) return notFound('thread')
 		const { page, pageSize } = normalizePage(paging)
-		const detail = await this.database.read(async (db): Promise<ForumResult<ThreadDetailDto>> => {
+		const detail = await this.read(async (db): Promise<ForumResult<ThreadDetailDto>> => {
 			const found = await this.findThread(db, threadRef)
 			if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
 				return notFound('thread')
@@ -3180,7 +3200,7 @@ export class ForumCorePlugin extends BasePlugin {
 	): Promise<ForumResult<PageDto<PostDto>>> {
 		if (!isEntityId(postId)) return notFound('floor')
 		const { page, pageSize } = normalizePage(paging)
-		const read = await this.database.read(async (db) => {
+		const read = await this.read(async (db) => {
 			const [row] = await db
 				.select({ post: posts, thread: threads })
 				.from(posts)
@@ -3228,7 +3248,7 @@ export class ForumCorePlugin extends BasePlugin {
 	 */
 	async getPostHistory(principal: Principal, postId: string): Promise<ForumResult<PostHistoryDto>> {
 		if (!isEntityId(postId)) return notFound('post')
-		const read = await this.database.read(async (db) => {
+		const read = await this.read(async (db) => {
 			const found = await this.findPost(db, principal, postId)
 			if (!found) return null
 			// Each row holds the body as it was before an edit, made by `editor` at `createdAt`.
@@ -3278,7 +3298,7 @@ export class ForumCorePlugin extends BasePlugin {
 		if (!parseThreadRef(threadRef)) return notFound('thread')
 		if (!Number.isSafeInteger(floor) || floor < 1) return notFound('floor')
 		const { pageSize } = normalizePage(paging)
-		const located = await this.database.read(async (db) => {
+		const located = await this.read(async (db) => {
 			const found = await this.findThread(db, threadRef)
 			if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
 				return notFound('thread')
@@ -3328,7 +3348,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const { categoryId } = input
 		if (principal.userId === null) return denied(principal)
 		if (!isEntityId(categoryId)) return notFound('category')
-		const [target] = await this.database.read((db) =>
+		const [target] = await this.read((db) =>
 			db.select({ kind: categories.kind }).from(categories).where(eq(categories.id, categoryId)),
 		)
 		if (!target || !this.can(principal, 'category.view', { categoryId }))
@@ -3356,7 +3376,7 @@ export class ForumCorePlugin extends BasePlugin {
 		const refused = await this.admit({ kind: 'thread.create', principal })
 		if (refused) return Result.err(refused)
 
-		const written = await this.database.transaction(
+		const written = await this.ctx.db.transaction(
 			async (
 				tx,
 			): Promise<ForumResult<Readonly<{ dto: ThreadDto; event: PostAfterWriteEvent }>>> => {
@@ -3464,7 +3484,7 @@ export class ForumCorePlugin extends BasePlugin {
 			if (refused) return Result.err(refused)
 		}
 
-		const written = await this.database.transaction(
+		const written = await this.ctx.db.transaction(
 			async (
 				tx,
 			): Promise<ForumResult<Readonly<{ dto: ThreadDto; event: PostAfterWriteEvent | null }>>> => {
@@ -3583,7 +3603,7 @@ export class ForumCorePlugin extends BasePlugin {
 	/** Hides a thread and all of its posts. The rows stay for moderation history. */
 	async deleteThread(principal: Principal, threadRef: string): Promise<ForumResult<void>> {
 		if (!parseThreadRef(threadRef)) return notFound('thread')
-		const deleted = await this.database.transaction(
+		const deleted = await this.ctx.db.transaction(
 			async (tx): Promise<ForumResult<PostAfterWriteEvent>> => {
 				const found = await this.findThread(tx, threadRef)
 				if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
@@ -3636,7 +3656,7 @@ export class ForumCorePlugin extends BasePlugin {
 			if (refused) return Result.err(refused)
 		}
 
-		const written = await this.database.transaction(
+		const written = await this.ctx.db.transaction(
 			async (tx): Promise<ForumResult<Readonly<{ dto: PostDto; event: PostAfterWriteEvent }>>> => {
 				const found = await this.findThread(tx, input.threadId)
 				if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
@@ -3754,7 +3774,7 @@ export class ForumCorePlugin extends BasePlugin {
 			if (refused) return Result.err(refused)
 		}
 
-		const written = await this.database.transaction(
+		const written = await this.ctx.db.transaction(
 			async (
 				tx,
 			): Promise<ForumResult<Readonly<{ dto: PostDto; event: PostAfterWriteEvent | null }>>> => {
@@ -3827,7 +3847,7 @@ export class ForumCorePlugin extends BasePlugin {
 	/** Hides a reply. The opening post goes away only with its thread. */
 	async deletePost(principal: Principal, postId: string): Promise<ForumResult<void>> {
 		if (!isEntityId(postId)) return notFound('post')
-		const deleted = await this.database.transaction(
+		const deleted = await this.ctx.db.transaction(
 			async (tx): Promise<ForumResult<PostAfterWriteEvent>> => {
 				const found = await this.findPost(tx, principal, postId)
 				if (!found) return notFound('post')
@@ -4040,7 +4060,7 @@ export class ForumCorePlugin extends BasePlugin {
 
 	private admit(event: PostAdmitEvent): Promise<ForumError | null> {
 		return this.postHooks.admit(event, (error, hookId) =>
-			this.ctx.logger.error('post admit hook failed; continuing without it', {
+			this.ctx.log.error('post admit hook failed; continuing without it', {
 				error,
 				hookId,
 				kind: event.kind,
@@ -4050,7 +4070,7 @@ export class ForumCorePlugin extends BasePlugin {
 
 	private beforeWrite(event: PostBeforeWriteEvent): ForumError | null {
 		return this.postHooks.beforeWrite(event, (error, hookId) =>
-			this.ctx.logger.error('post beforeWrite hook failed; continuing without it', {
+			this.ctx.log.error('post beforeWrite hook failed; continuing without it', {
 				error,
 				hookId,
 				kind: event.kind,
@@ -4065,7 +4085,7 @@ export class ForumCorePlugin extends BasePlugin {
 			this.bus.publish(channelsOf(event.categoryId, event.threadId))
 		}
 		await this.postHooks.afterWrite(event, (error, hookId) =>
-			this.ctx.logger.error('post afterWrite hook failed', {
+			this.ctx.log.error('post afterWrite hook failed', {
 				error,
 				hookId,
 				kind: event.kind,
@@ -4087,7 +4107,7 @@ export class ForumCorePlugin extends BasePlugin {
 			uniqueIds,
 			principal,
 			(error, extensionId) =>
-				this.ctx.logger.error('entity extension failed; serving the page without it', {
+				this.ctx.log.error('entity extension failed; serving the page without it', {
 					error,
 					extensionId,
 					entity: 'user',
@@ -4123,7 +4143,7 @@ export class ForumCorePlugin extends BasePlugin {
 				items.map((item) => item.id),
 				principal,
 				(error, extensionId) =>
-					this.ctx.logger.error('entity extension failed; serving the page without it', {
+					this.ctx.log.error('entity extension failed; serving the page without it', {
 						error,
 						extensionId,
 						entity,
@@ -4149,7 +4169,7 @@ export class ForumCorePlugin extends BasePlugin {
 		)
 			throw new Error('Anonymous author masking unavailable')
 		const onFailure = (error: unknown, transformId: string) =>
-			this.ctx.logger.error('dto transform failed', {
+			this.ctx.log.error('dto transform failed', {
 				error,
 				transformId,
 				entity,
@@ -4218,7 +4238,7 @@ export class ForumCorePlugin extends BasePlugin {
 			let failed = false
 			const body = this.contentRenderers.render(source, (error, rendererId) => {
 				failed = true
-				this.ctx.logger.error('content renderer failed; showing the post as plain text', {
+				this.ctx.log.error('content renderer failed; showing the post as plain text', {
 					error,
 					rendererId,
 					postId,
@@ -4231,7 +4251,7 @@ export class ForumCorePlugin extends BasePlugin {
 			`${this.renderGeneration}:${digest(source)}`,
 			render,
 			(error, cacheId) =>
-				this.ctx.logger.error('cache failed; rendering the post again', { error, cacheId }),
+				this.ctx.log.error('cache failed; rendering the post again', { error, cacheId }),
 		)
 	}
 
@@ -4265,6 +4285,10 @@ export class ForumCorePlugin extends BasePlugin {
 		return row
 	}
 }
+
+// Database schema, tables and migrations for the core plugin.
+export { CORE_MIGRATIONS_DIR, coreSchema, coreTables, type CoreTables } from './database'
+export type ForumCoreService = ForumCorePlugin
 
 // Plugins shipped in this package beside the core, each still started and stopped on its own.
 export { ForumMarkdownPlugin, MARKDOWN_RENDERER_ID, renderMarkdown } from './plugins/markdown'

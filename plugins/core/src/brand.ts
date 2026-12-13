@@ -1,10 +1,7 @@
 import { createHash } from 'node:crypto'
-import * as v from 'valibot'
-import { writeFileAtomic, type FsPromises } from '@pluxel/core/fs'
 import { BRAND_ASSET_KINDS, type BrandAssetKind } from '@pluxum/domain'
-
-/** The plugin's file handle, as `ctx.fs({ durable: true, writable: true })` returns it. */
-type BrandFiles = FsPromises
+import type { PluginStorage } from '@pluxum/sdk'
+import { z } from 'zod'
 
 export type BrandImageType =
 	| 'image/png'
@@ -16,7 +13,10 @@ export type BrandImageType =
 
 /** Which image types each kind accepts and how large it may be. */
 export const BRAND_ASSET_RULES: Readonly<
-	Record<BrandAssetKind, Readonly<{ types: readonly BrandImageType[]; maxBytes: number }>>
+	Record<
+		BrandAssetKind,
+		Readonly<{ types: readonly [BrandImageType, ...BrandImageType[]]; maxBytes: number }>
+	>
 > = {
 	logo: {
 		types: ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'],
@@ -58,17 +58,17 @@ export function sniffBrandImage(bytes: Uint8Array): BrandImageType | null {
 }
 
 /**
- * Brand images uploaded in Workbench, kept in Pluxum Core's own durable files: `brand/<kind>`
- * holds the bytes and `brand/<kind>.json` the sniffed type and a content version for cache
- * busting. Metadata is held in memory so building `SiteDto` never touches the disk.
+ * Brand images uploaded by operators, kept via `ctx.storage`: `brand/<kind>` holds the bytes and
+ * `brand/<kind>.json` the sniffed type and content version for cache busting. Metadata is cached
+ * in memory so building `SiteDto` never touches storage on every request.
  */
 export class BrandAssetStore {
 	private readonly meta = new Map<BrandAssetKind, BrandAssetMeta>()
 
-	private constructor(private readonly files: BrandFiles) {}
+	private constructor(private readonly storage: PluginStorage) {}
 
-	static async open(files: BrandFiles): Promise<BrandAssetStore> {
-		const store = new BrandAssetStore(files)
+	static async open(storage: PluginStorage): Promise<BrandAssetStore> {
+		const store = new BrandAssetStore(storage)
 		const metas = await Promise.all(BRAND_ASSET_KINDS.map((kind) => store.readMeta(kind)))
 		BRAND_ASSET_KINDS.forEach((kind, index) => {
 			const meta = metas[index]
@@ -90,13 +90,9 @@ export class BrandAssetStore {
 	async read(kind: BrandAssetKind): Promise<BrandAsset | null> {
 		const meta = this.meta.get(kind)
 		if (!meta) return null
-		try {
-			const bytes = await this.files.readFile(`brand/${kind}`)
-			return { ...meta, bytes: new Uint8Array(bytes) }
-		} catch (error) {
-			if (isNotFound(error)) return null
-			throw error
-		}
+		const obj = await this.storage.get(`brand/${kind}`)
+		if (!obj) return null
+		return { ...meta, bytes: new Uint8Array(obj.body) }
 	}
 
 	/** Stores an image, or says in plain words why it was refused. */
@@ -110,46 +106,38 @@ export class BrandAssetStore {
 			return `不支持这种文件，可以用 ${describeTypes(rules.types)}。`
 		const version = createHash('sha256').update(bytes).digest('hex').slice(0, 12)
 		const meta: BrandAssetMeta = { type, version, size: bytes.byteLength }
-		await writeFileAtomic(this.files, `brand/${kind}`, bytes)
-		await writeFileAtomic(this.files, `brand/${kind}.json`, JSON.stringify(meta))
+		await this.storage.put(`brand/${kind}`, bytes, { contentType: type })
+		await this.storage.put(`brand/${kind}.json`, JSON.stringify(meta), {
+			contentType: 'application/json',
+		})
 		this.meta.set(kind, meta)
 		return null
 	}
 
 	async remove(kind: BrandAssetKind): Promise<void> {
 		this.meta.delete(kind)
-		await this.files.rm(`brand/${kind}.json`, { force: true })
-		await this.files.rm(`brand/${kind}`, { force: true })
+		await this.storage.delete(`brand/${kind}.json`)
+		await this.storage.delete(`brand/${kind}`)
 	}
 
 	private async readMeta(kind: BrandAssetKind): Promise<BrandAssetMeta | null> {
-		let text: string
-		try {
-			text = await this.files.readFile(`brand/${kind}.json`, 'utf8')
-		} catch (error) {
-			if (isNotFound(error)) return null
-			throw error
-		}
+		const stored = await this.storage.get(`brand/${kind}.json`)
+		if (!stored) return null
 		let parsed: unknown
 		try {
-			parsed = JSON.parse(text)
+			parsed = JSON.parse(new TextDecoder().decode(stored.body))
 		} catch {
 			return null
 		}
-		const meta = v.safeParse(
-			v.object({
-				type: v.picklist(BRAND_ASSET_RULES[kind].types),
-				version: v.pipe(v.string(), v.regex(/^[0-9a-f]{12}$/)),
-				size: v.pipe(v.number(), v.integer(), v.minValue(1)),
-			}),
-			parsed,
-		)
-		return meta.success ? meta.output : null
+		const allowedTypes = BRAND_ASSET_RULES[kind].types
+		const schema = z.object({
+			type: z.enum(allowedTypes),
+			version: z.string().regex(/^[0-9a-f]{12}$/),
+			size: z.number().int().min(1),
+		})
+		const meta = schema.safeParse(parsed)
+		return meta.success ? meta.data : null
 	}
-}
-
-function isNotFound(error: unknown): boolean {
-	return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
 const TYPE_NAMES: Readonly<Record<BrandImageType, string>> = {

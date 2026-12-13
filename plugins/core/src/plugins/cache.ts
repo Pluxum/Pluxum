@@ -1,146 +1,81 @@
-import type { ForumCacheContribution } from '../cache'
-import { ForumCorePlugin } from '../index'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Cache, type CacheNamespace, type LocalCache } from '@pluxel/plugin-cache'
-import type { Workbench } from '@pluxel/workbench'
-import * as v from 'valibot'
-import * as f from 'valibot-form'
-import { CacheWorkbench, type CacheStatus } from './cache-workbench'
-
-const WorkbenchRef = defineServiceRef<Workbench>()
+import { definePlugin } from '@pluxum/sdk'
+import { LRUCache } from 'lru-cache'
+import { z } from 'zod'
+import type { ForumCacheContribution } from '../cache.ts'
+import type { RenderedBody } from '../content.ts'
 
 export const CACHE_CONTRIBUTION_ID = 'forum-cache.cache'
 
-export const ForumCacheConfig = v.object({
-	listingTtlSeconds: v.optional(
-		v.pipe(
-			v.number(),
-			v.integer(),
-			v.minValue(1),
-			v.maxValue(3600),
-			f.formMeta({
-				title: '列表缓存时间（秒）',
-				description: '首页、版块列表和社区面板的缓存时间。内容变动时会立即失效',
-			}),
-		),
-		60,
-	),
-	renderedEntries: v.optional(
-		v.pipe(
-			v.number(),
-			v.integer(),
-			v.minValue(100),
-			v.maxValue(100_000),
-			f.formMeta({
-				title: '渲染结果条数',
-				description: '在本进程内存里保留多少条已渲染的帖子正文',
-			}),
-			f.numberMeta({ step: 100 }),
-		),
-		2000,
-	),
+export const ForumCacheConfig = z.object({
+	listingTtlSeconds: z.number().int().min(1).max(3600).default(60).meta({
+		title: '列表缓存时间（秒）',
+		description: '首页、版块列表和社区面板的缓存时间。内容变动时会立即失效',
+	}),
+	renderedEntries: z
+		.number()
+		.int()
+		.min(100)
+		.max(100_000)
+		.default(2000)
+		.meta({
+			title: '渲染结果条数',
+			description: '在本进程内存里保留多少条已渲染的帖子正文',
+			'x-ui': { step: 100 },
+		}),
 })
-export type ForumCacheConfig = v.InferOutput<typeof ForumCacheConfig>
+export type ForumCacheConfig = z.infer<typeof ForumCacheConfig>
 
 /**
- * Lends Pluxum Core a cache: rendered post bodies in this process's memory, and the overview
- * feed, category pages and community panel in the `Cache` capability (Redis-backed in this host,
- * so they survive restarts and could be shared). Pluxum Core drops the listings after every write;
- * stopping this plugin makes the core read everything fresh again.
+ * Lends Pluxum Core a cache: rendered post bodies in this process's memory (`lru-cache`), and the
+ * overview feed, category pages and community panel in `ctx.cache`. Pluxum Core drops the listings
+ * after every write; stopping this plugin makes the core read everything fresh again.
  */
-@Plugin({ displayName: 'Pluxum Cache' })
-export class ForumCachePlugin extends BasePlugin {
-	private readonly config = this.configs.use(ForumCacheConfig)
-	private current: Readonly<ForumCacheConfig> = {
-		listingTtlSeconds: 60,
-		renderedEntries: 2000,
-	}
-	private readonly changes = new EventTarget()
-	private rendered: LocalCache | undefined
-	private listings: CacheNamespace | undefined
+export class ForumCachePlugin extends definePlugin({
+	id: 'cache',
+	inject: ['forum'],
+	config: ForumCacheConfig,
+}) {
+	private current: ForumCacheConfig = { listingTtlSeconds: 60, renderedEntries: 2000 }
+	private rendered: LRUCache<string, RenderedBody> | undefined
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly cache: Cache,
-	) {
-		super()
-	}
-
-	protected override async init(): Promise<void> {
-		const listings = this.open(this.config)
-		this.configs.onUpdate(this.config, ({ desired }) => {
-			this.open(v.parse(ForumCacheConfig, desired))
+	override async setup(): Promise<void> {
+		this.open(this.ctx.config)
+		this.ctx.onConfigChange((next, prev) => {
+			const ttlChanged = next.listingTtlSeconds !== prev.listingTtlSeconds
+			this.open(next)
+			if (ttlChanged) {
+				void this.ctx.cache.clear().catch((error: unknown) => {
+					this.ctx.log.warn('could not drop the previous listing cache', { error })
+				})
+			}
 		})
 		// Writes made while this plugin was stopped did not clear what the backend still holds.
-		await listings.clear()
+		await this.ctx.cache.clear()
 		const contribution: ForumCacheContribution = {
 			id: CACHE_CONTRIBUTION_ID,
 			rendered: {
 				get: (key) => this.rendered?.get(key),
-				set: (key, value) => this.rendered?.set(key, value),
-				clear: () => this.rendered?.clear(),
+				set: (key, value) => {
+					this.rendered?.set(key, value)
+				},
+				clear: () => {
+					this.rendered?.clear()
+				},
 			},
 			listings: {
-				get: async (key) => this.listings?.get(key),
-				set: async (key, value) => this.listings?.set(key, value),
-				clear: async () => {
-					await this.listings?.clear()
-				},
+				get: (key) => this.ctx.cache.get(key),
+				set: (key, value) => this.ctx.cache.set(key, value, this.current.listingTtlSeconds * 1000),
+				clear: () => this.ctx.cache.clear(),
 			},
 		}
-		this.ctx.effects.defer(this.core.registerCache(contribution))
-		this.ctx.service(WorkbenchRef)?.publish(CacheWorkbench, {
-			cache: () => this.workbenchContent(),
-		})
+		this.ctx.onDispose(this.forum.registerCache(contribution))
 	}
 
-	private workbenchContent() {
-		return {
-			load: () => ({ status: this.status() }),
-			subscribe: (changed: () => void): Disposable => {
-				this.changes.addEventListener('change', changed)
-				return { [Symbol.dispose]: () => this.changes.removeEventListener('change', changed) }
-			},
-			actions: {
-				clear: async () => {
-					this.rendered?.clear()
-					await this.listings?.clear()
-					return { ok: true as const, message: '已清空列表与渲染缓存' }
-				},
-			},
-		}
-	}
-
-	private status(): CacheStatus {
-		return {
-			listingTtlSeconds: this.current.listingTtlSeconds,
-			renderedEntries: this.current.renderedEntries,
-		}
-	}
-
-	/**
-	 * Opens the scopes for `config`. A scope's policy is fixed once open, so the policy is part of
-	 * its name: a changed setting starts an empty scope, and the old one is dropped.
-	 */
-	private open(next: Readonly<ForumCacheConfig>): CacheNamespace {
-		const { listingTtlSeconds, renderedEntries } = next
+	private open(next: ForumCacheConfig): void {
 		this.current = next
-		const previous = this.listings
 		this.rendered?.clear()
-		this.rendered = this.cache.scope(`rendered-${renderedEntries}`, {
-			maxEntries: renderedEntries,
-			ttlMs: 0,
-		}).local
-		this.listings = this.cache.scope(`listings-${listingTtlSeconds}s`, {
-			ttlMs: listingTtlSeconds * 1000,
-			backendFailure: 'bypass',
+		this.rendered = new LRUCache<string, RenderedBody>({
+			max: Math.max(1, next.renderedEntries),
 		})
-		if (previous !== undefined && previous !== this.listings) {
-			previous.clear().catch((error: unknown) => {
-				this.ctx.logger.warn('could not drop the previous listing cache', { error })
-			})
-		}
-		this.changes.dispatchEvent(new Event('change'))
-		return this.listings
 	}
 }

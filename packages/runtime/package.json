@@ -33,6 +33,11 @@
 			"development": "./src/web/index.ts",
 			"types": "./src/web/index.ts",
 			"default": "./dist/web/index.mjs"
+		},
+		"./testing": {
+			"development": "./src/testing/index.ts",
+			"types": "./src/testing/index.ts",
+			"default": "./dist/testing/index.mjs"
 		}
 	},
 	"scripts": {
@@ -46,19 +51,26 @@
 		"@pluxum/sdk": "workspace:*",
 		"@standard-schema/spec": "catalog:backend",
 		"better-result": "catalog:backend",
+		"croner": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
 		"hono": "catalog:backend",
 		"jose": "catalog:prod",
+		"keyv": "catalog:backend",
+		"lru-cache": "catalog:backend",
+		"pg": "catalog:backend",
+		"pg-boss": "catalog:backend",
 		"pino": "catalog:backend",
 		"react-router": "catalog:frontend",
-		"react-router-hono-server": "catalog:backend"
+		"react-router-hono-server": "catalog:backend",
+		"redis": "catalog:backend",
+		"s3mini": "catalog:backend",
+		"tinypool": "catalog:backend"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
 		"@electric-sql/pglite-tools": "catalog:tooling",
 		"@types/node": "catalog:tooling",
 		"@types/pg": "catalog:tooling",
-		"pg": "catalog:backend",
 		"typescript": "catalog:tooling",
 		"vite": "catalog:tooling",
 		"vite-plus": "catalog:tooling",
@@ -90,6 +102,10 @@
 			"./web": {
 				"types": "./dist/web/index.d.mts",
 				"default": "./dist/web/index.mjs"
+			},
+			"./testing": {
+				"types": "./dist/testing/index.d.mts",
+				"default": "./dist/testing/index.mjs"
 			}
 		},
 		"access": "public"

@@ -145,10 +145,16 @@ export interface PluginSecrets {
 	delete(key: string): Promise<void>
 }
 
+export interface PluginJobEnqueueOptions {
+	readonly startAfter?: Date | number | string
+	readonly retryLimit?: number
+}
+
 export interface PluginJobs {
 	every(interval: string, name: string, handler: () => void | Promise<void>): Promise<void>
 	at(when: Date | string, name: string, handler: () => void | Promise<void>): Promise<void>
-	enqueue(name: string, payload?: unknown): Promise<void>
+	enqueue(name: string, payload?: unknown, options?: PluginJobEnqueueOptions): Promise<void>
+	work(name: string, handler: (payload: unknown) => void | Promise<void>): Promise<void>
 	memoryEvery(interval: string, name: string, handler: () => void | Promise<void>): () => void
 }
 
@@ -163,6 +169,7 @@ export interface RateConsumeResult {
 	readonly allowed: boolean
 	readonly remaining: number
 	readonly resetAt: number
+	readonly retryAfterMs: number
 }
 
 export interface PluginRates {
@@ -194,6 +201,28 @@ export interface PluginHttp {
 	fetch(url: string, init?: RequestInit): Promise<Response>
 }
 
+export interface RedisScriptDefinition<TResult = unknown> {
+	readonly name: string
+	readonly source: string
+	readonly numberOfKeys: number
+	readonly readOnly?: boolean
+	readonly decode?: (reply: unknown) => TResult
+}
+
+export interface PluginRedis {
+	readonly available: boolean
+	ping(connectionId?: string): Promise<number>
+	evalScript<TResult = unknown>(
+		script: RedisScriptDefinition<TResult>,
+		input: Readonly<{ keys: readonly string[]; args: readonly string[] }>,
+		connectionId?: string,
+	): Promise<TResult>
+}
+
+export interface HttpIngress {
+	mount(prefix: string, app: { fetch(request: Request): Response | Promise<Response> }): () => void
+}
+
 export interface PluginContext<
 	TConfig = Record<string, never>,
 	TDatabase extends Record<string, unknown> | undefined = undefined,
@@ -210,6 +239,7 @@ export interface PluginContext<
 	readonly storage: PluginStorage
 	readonly workers: PluginWorkers
 	readonly http: PluginHttp
+	readonly redis: PluginRedis
 	onDispose(fn: () => void | Promise<void>): void
 }
 

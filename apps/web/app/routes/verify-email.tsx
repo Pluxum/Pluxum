@@ -7,7 +7,7 @@ import type { Route } from './+types/verify-email'
 import { Button } from '../components/ui/button'
 import { FormError, Notice, PageHeader } from '../components/ui/display'
 import { apiErrorTextOfBody } from '../lib/api-errors'
-import { accountsCall, invalidateForumCaches, textField } from '../lib/forum-api.server'
+import { accountsCall, textField } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { defineStage } from '../lib/stage'
 import { pageTitle } from '../lib/site'
@@ -40,7 +40,6 @@ export async function action({ request }: Route.ActionArgs) {
 		const failure: ActionResponse = { error: result.error.message }
 		return data(failure, { status: result.status })
 	}
-	invalidateForumCaches()
 	const response: ActionResponse = { verified: true }
 	return response
 }

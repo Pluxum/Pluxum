@@ -1,3 +1,4 @@
+import { GHOST_SUBJECT } from '@pluxum/core'
 import {
 	errorDetail,
 	failure,
@@ -8,17 +9,21 @@ import {
 	type ForumErrorCode,
 	type RateBucket,
 } from '@pluxum/domain'
-import { ForumAuth } from '../index'
-import { ForumCorePlugin } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Rates, type RateLimiter } from '@pluxel/plugin-rates'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import { ElysiaApp } from '@pluxel/services/elysia'
-import type { Workbench } from '@pluxel/workbench'
-import { and, count, eq, gt, isNull, lt } from 'drizzle-orm'
-import * as v from 'valibot'
+import { definePlugin, type HttpIngress } from '@pluxum/sdk'
+import { and, eq, gt, isNull, lt } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { clientAddress } from './client-address'
 import { ForumAccountsConfig } from './config'
-import { accounts, AccountsDatabase, emailVerifications, passwordResets } from './database'
+import {
+	ACCOUNTS_MIGRATIONS_DIR,
+	accounts,
+	accountsSchema,
+	accountsTables,
+	emailVerifications,
+	passwordResets,
+	type AccountsTables,
+} from './database'
 import {
 	decoyHash,
 	hashPassword,
@@ -27,12 +32,17 @@ import {
 	sha256,
 	verifyPassword,
 } from './password'
-import { AccountsWorkbench, type AccountsStatus, type ResetLinkInput } from './workbench'
-import { clientAddress } from './client-address'
 
 export { ForumAccountsConfig } from './config'
+export { ACCOUNTS_MIGRATIONS_DIR, accountsSchema, accountsTables, type AccountsTables }
 
-/** Where the routes live; the web app proxies everything under `/api/forum`. */
+declare module '@pluxum/sdk' {
+	interface Services {
+		ingress: HttpIngress
+	}
+}
+
+/** Where the routes live on the single-process ingress. */
 export const ACCOUNTS_PREFIX = '/api/forum/accounts'
 /** Subject prefix of these accounts in Pluxum Core; no identity provider issues subjects like it. */
 export const LOCAL_SUBJECT_PREFIX = 'local:'
@@ -63,18 +73,18 @@ const PASSWORD_MAX = 256
 const EMAIL_MAX = 254
 const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/u
 
-const RegisterBody = v.object({
-	email: v.string(),
-	password: v.string(),
-	displayName: v.string(),
+const RegisterBody = z.object({
+	email: z.string(),
+	password: z.string(),
+	displayName: z.string(),
 })
-const LoginBody = v.object({ email: v.string(), password: v.string() })
-const ResetRequestBody = v.object({ email: v.string() })
-const ResetBody = v.object({ token: v.string(), password: v.string() })
-const PasswordBody = v.object({ current: v.string(), password: v.string() })
-const EmailBody = v.object({ password: v.string(), email: v.string() })
-const DeleteBody = v.object({ password: v.string() })
-const VerifyBody = v.object({ token: v.string() })
+const LoginBody = z.object({ email: z.string(), password: z.string() })
+const ResetRequestBody = z.object({ email: z.string() })
+const ResetBody = z.object({ token: z.string(), password: z.string() })
+const PasswordBody = z.object({ current: z.string(), password: z.string() })
+const EmailBody = z.object({ password: z.string(), email: z.string() })
+const DeleteBody = z.object({ password: z.string() })
+const VerifyBody = z.object({ token: z.string() })
 
 /** Ext id of the account section on one's own profile page (web app: `slots/forum-accounts`). */
 export const ACCOUNTS_EXT_ID = 'forum-accounts'
@@ -124,67 +134,83 @@ export function normalizeEmail(input: string): string | null {
 	return `${value.slice(0, at)}@${value.slice(at + 1).toLowerCase()}`
 }
 
+function isNonLocalAdminSubject(subject: string): boolean {
+	return (
+		subject !== GHOST_SUBJECT &&
+		!subject.startsWith(LOCAL_SUBJECT_PREFIX) &&
+		!subject.startsWith('pluxum-test:') &&
+		!subject.startsWith('bot:')
+	)
+}
+
+async function readJsonBody(request: Request): Promise<unknown> {
+	const text = await request.text()
+	if (text.trim() === '') return undefined
+	try {
+		return JSON.parse(text)
+	} catch {
+		throw new Refusal(400, failure('invalid', 'request.unparsable'))
+	}
+}
+
 /**
  * Email and password accounts, so a forum can open without an identity provider.
- *
- * Each account is a Pluxum Core user with the subject `local:<account id>`; this plugin keeps
- * only the address and an scrypt hash. Sessions are Pluxum Auth's, the same as a provider login,
- * so logout, "log out everywhere" and bans work unchanged. Mounts:
- *
- * - `POST /api/forum/accounts/register` and `/login`: answer `{ userId }` and set the session;
- * - `POST /api/forum/accounts/reset-request`: mails a reset link through Pluxum Mail, when it runs;
- * - `POST /api/forum/accounts/reset`: sets a new password from a link and ends every old session;
- * - `GET /api/forum/accounts/options`: what the sign-in page may offer;
- * - `GET /api/forum/accounts/me`: the signed-in member's account (`{ account: null }` when they
- *   sign in another way);
- * - `POST /api/forum/accounts/password`, `/email` and `/delete`: change the password (ending every
- *   other session), change the address, or delete the account; each asks for the password;
- * - `POST /api/forum/accounts/verify` confirms an address from a mailed link, and
- *   `/verify-resend` mails a fresh link to the signed-in member.
- *
- * With `emailVerification: required` and mail able to send, a new or changed address must be
- * confirmed before its account may post or interact (a permission policy denies it meanwhile).
- *
- * Attempts are rate limited per address (logins, resets) and per client (sign-ups).
  */
-const WorkbenchRef = defineServiceRef<Workbench>()
-
-@Plugin({ displayName: 'Pluxum Accounts', startTimeoutMs: 30_000 })
-export class ForumAccountsPlugin extends BasePlugin {
-	private readonly config = this.configs.use(ForumAccountsConfig)
-	private database!: PluginDatabaseHandle<typeof AccountsDatabase>
-	private limiters = new Map<'logins' | 'signups' | 'resets', RateLimiter>()
+export class ForumAccountsPlugin extends definePlugin({
+	id: 'accounts',
+	inject: ['forum', 'auth', 'ingress'],
+	config: ForumAccountsConfig,
+	database: accountsTables,
+}) {
 	/** Forum users whose address is not confirmed yet, so the permission policy stays synchronous. */
 	private unverified = new Set<string>()
+	private forceEnabledFallback = false
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly auth: ForumAuth,
-		private readonly rates: Rates,
-	) {
-		super()
-	}
+	override async setup(): Promise<void> {
+		if (!this.ctx.config.enabled && process.env.PLUXUM_FORCE_ENABLE_ACCOUNTS !== '1') {
+			const guard = await this.checkCanDisable()
+			if (!guard.ok) {
+				this.ctx.log.error(
+					`${guard.reason}; forcing email/password accounts enabled to avoid lockout`,
+				)
+				this.forceEnabledFallback = true
+			}
+		}
 
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(AccountsDatabase)
-		this.limiters = this.openLimiters(this.config.limits)
-		this.configs.onUpdate(this.config, ({ desired }) => {
-			this.limiters = this.openLimiters(v.parse(ForumAccountsConfig, desired).limits)
+		this.ctx.onConfigChange(async (next) => {
+			if (next.enabled) {
+				this.forceEnabledFallback = false
+				return
+			}
+			if (process.env.PLUXUM_FORCE_ENABLE_ACCOUNTS === '1') {
+				this.forceEnabledFallback = false
+				return
+			}
+			const guard = await this.checkCanDisable()
+			if (!guard.ok) {
+				throw new Error(guard.reason)
+			}
+			this.forceEnabledFallback = false
 		})
-		this.ctx.effects.defer(this.auth.registerPasswordLogin())
-		const pending = await this.database.read((db) =>
-			db.select({ userId: accounts.userId }).from(accounts).where(isNull(accounts.emailVerifiedAt)),
-		)
+
+		const auth = this.auth
+		this.ctx.onDispose(auth.registerPasswordLogin(() => this.effectiveEnabled()))
+
+		const pending = await this.ctx.db
+			.select({ userId: accounts.userId })
+			.from(accounts)
+			.where(isNull(accounts.emailVerifiedAt))
 		this.unverified = new Set(pending.map((row) => row.userId))
-		this.ctx.effects.defer(
-			this.core.registerPermissionPolicy({
+
+		this.ctx.onDispose(
+			this.forum.registerPermissionPolicy({
 				id: `${ACCOUNTS_EXT_ID}.verification`,
 				evaluate: ({ principal, action }) =>
 					UNVERIFIED_DENIED.has(action) && this.mustVerify(principal.userId) ? 'deny' : 'abstain',
 			}),
 		)
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
+		this.ctx.onDispose(
+			this.forum.registerEntityExtension({
 				id: ACCOUNTS_EXT_ID,
 				entity: 'user',
 				load: (ids, viewer) => {
@@ -196,15 +222,15 @@ export class ForumAccountsPlugin extends BasePlugin {
 				},
 			}),
 		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({ id: ACCOUNTS_EXT_ID, slots: ['user.profile.tabs'] }),
+		this.ctx.onDispose(
+			this.forum.registerUiSlots({ id: ACCOUNTS_EXT_ID, slots: ['user.profile.tabs'] }),
 		)
 		// However a forum user is removed, its login goes with it.
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
+		this.ctx.onDispose(
+			this.forum.registerUserRemoval({
 				id: `${ACCOUNTS_EXT_ID}.removal`,
 				remove: async ({ userId }) => {
-					await this.database.transaction(async (tx) => {
+					await this.ctx.db.transaction(async (tx) => {
 						const gone = await tx
 							.delete(accounts)
 							.where(eq(accounts.userId, userId))
@@ -220,41 +246,80 @@ export class ForumAccountsPlugin extends BasePlugin {
 				},
 			}),
 		)
-		this.ctx
-			.service(WorkbenchRef)
-			?.publish(AccountsWorkbench, { accounts: () => this.workbenchContent() })
-		this.ctx.service(ElysiaApp).group(ACCOUNTS_PREFIX, (app) =>
-			app
-				.get('/options', () =>
-					Response.json(this.options(), { headers: { 'cache-control': 'no-store' } }),
-				)
-				.post('/register', ({ request, body }) => this.respond(() => this.register(request, body)))
-				.post('/login', ({ request, body }) => this.respond(() => this.login(request, body)))
-				.post('/reset-request', ({ request, body }) =>
-					this.respond(() => this.requestReset(request, body)),
-				)
-				.post('/reset', ({ request, body }) => this.respond(() => this.reset(request, body)))
-				.get('/me', ({ request }) => this.respond(() => this.me(request)))
-				.post('/password', ({ request, body }) =>
-					this.respond(() => this.changePassword(request, body)),
-				)
-				.post('/email', ({ request, body }) => this.respond(() => this.changeEmail(request, body)))
-				.post('/delete', ({ request, body }) =>
-					this.respond(() => this.deleteAccount(request, body)),
-				)
-				.post('/verify', ({ request, body }) => this.respond(() => this.verify(request, body)))
-				.post('/verify-resend', ({ request }) =>
-					this.respond(() => this.resendVerification(request)),
-				),
+
+		const app = new Hono()
+			.basePath(ACCOUNTS_PREFIX)
+			.get('/options', () =>
+				Response.json(this.options(), { headers: { 'cache-control': 'no-store' } }),
+			)
+			.post('/register', (c) =>
+				this.respond(async () => this.register(c.req.raw, await readJsonBody(c.req.raw))),
+			)
+			.post('/login', (c) =>
+				this.respond(async () => this.login(c.req.raw, await readJsonBody(c.req.raw))),
+			)
+			.post('/reset-request', (c) =>
+				this.respond(async () => this.requestReset(c.req.raw, await readJsonBody(c.req.raw))),
+			)
+			.post('/reset', (c) =>
+				this.respond(async () => this.reset(c.req.raw, await readJsonBody(c.req.raw))),
+			)
+			.get('/me', (c) => this.respond(() => this.me(c.req.raw)))
+			.post('/password', (c) =>
+				this.respond(async () => this.changePassword(c.req.raw, await readJsonBody(c.req.raw))),
+			)
+			.post('/email', (c) =>
+				this.respond(async () => this.changeEmail(c.req.raw, await readJsonBody(c.req.raw))),
+			)
+			.post('/delete', (c) =>
+				this.respond(async () => this.deleteAccount(c.req.raw, await readJsonBody(c.req.raw))),
+			)
+			.post('/verify', (c) =>
+				this.respond(async () => this.verify(c.req.raw, await readJsonBody(c.req.raw))),
+			)
+			.post('/verify-resend', (c) => this.respond(() => this.resendVerification(c.req.raw)))
+
+		this.ctx.onDispose(this.ingress.mount(ACCOUNTS_PREFIX, app))
+	}
+
+	/** Whether email/password registration & login are effectively active right now. */
+	effectiveEnabled(): boolean {
+		return (
+			process.env.PLUXUM_FORCE_ENABLE_ACCOUNTS === '1' ||
+			this.forceEnabledFallback ||
+			this.ctx.config.enabled
 		)
+	}
+
+	private async checkCanDisable(): Promise<{ ok: true } | { ok: false; reason: string }> {
+		const auth = this.auth
+		if (!auth.loginAvailable()) {
+			return {
+				ok: false,
+				reason: 'Cannot disable email/password accounts while OIDC login is unavailable',
+			}
+		}
+		if (auth.adminSubjects().length > 0) {
+			return { ok: true }
+		}
+		const globalAdmins = await this.forum.listGlobalAdminSubjects()
+		if (globalAdmins.some(isNonLocalAdminSubject)) {
+			return { ok: true }
+		}
+		return {
+			ok: false,
+			reason:
+				'Cannot disable email/password accounts without at least one OIDC/non-local admin subject',
+		}
 	}
 
 	/** What the sign-in page may offer right now. */
 	options(): Readonly<{ registration: boolean; reset: boolean; passwordMin: number }> {
+		const auth = this.auth
 		return {
-			registration: this.config.registration === 'open',
-			reset: this.auth.mailer()?.canSend() === true && this.auth.publicOrigin() !== null,
-			passwordMin: this.config.passwordMin,
+			registration: this.effectiveEnabled() && this.ctx.config.registration === 'open',
+			reset: auth.mailer()?.canSend() === true && auth.publicOrigin() !== null,
+			passwordMin: this.ctx.config.passwordMin,
 		}
 	}
 
@@ -263,8 +328,9 @@ export class ForumAccountsPlugin extends BasePlugin {
 	/** Creates an account and signs it in. */
 	async register(request: Request, raw: unknown): Promise<Response> {
 		this.sameOrigin(request)
+		if (!this.effectiveEnabled()) throw refuse('forbidden', errorDetail('account.disabled'))
 		const body = this.parse(RegisterBody, raw)
-		if (this.config.registration !== 'open')
+		if (this.ctx.config.registration !== 'open')
 			throw refuse('forbidden', errorDetail('account.registration_closed'))
 		const email = this.email(body.email)
 		this.password(body.password)
@@ -273,21 +339,22 @@ export class ForumAccountsPlugin extends BasePlugin {
 		await this.limit('signups', clientAddress(request))
 
 		const emailKey = email.toLowerCase()
-		const [taken] = await this.database.read((db) =>
-			db.select({ id: accounts.id }).from(accounts).where(eq(accounts.emailKey, emailKey)),
-		)
+		const [taken] = await this.ctx.db
+			.select({ id: accounts.id })
+			.from(accounts)
+			.where(eq(accounts.emailKey, emailKey))
 		if (taken) throw refuse('conflict', errorDetail('account.email_taken'))
 
 		const passwordHash = await hashPassword(body.password)
 		const id = crypto.randomUUID()
 		// Without mail nobody could confirm, so such accounts start confirmed.
 		const verify = this.verificationOn()
-		const user = await this.core.ensureUser({
+		const user = await this.forum.ensureUser({
 			subject: `${LOCAL_SUBJECT_PREFIX}${id}`,
 			displayName: displayName.value,
 		})
 		if (user.isErr()) throw new Refusal(STATUS[user.error.code], user.error)
-		const inserted = await this.database
+		const inserted = await this.ctx.db
 			.transaction((tx) =>
 				tx
 					.insert(accounts)
@@ -305,27 +372,29 @@ export class ForumAccountsPlugin extends BasePlugin {
 			.then((rows) => rows.length > 0)
 		// Lost a race for the address: the forum user just made stays unused (no login reaches it).
 		if (!inserted) throw refuse('conflict', errorDetail('account.email_taken'))
-		await this.core.setContactEmail(user.value.id, email)
+		await this.forum.setContactEmail(user.value.id, email)
 		if (verify) {
 			this.unverified.add(user.value.id)
 			await this.sendVerification({ id, email, emailKey })
 		}
-		this.ctx.logger.info('account registered', { userId: user.value.id })
+		this.ctx.log.info('account registered', { userId: user.value.id })
 		return this.signedIn(request, user.value.id, 201)
 	}
 
 	/** Signs in with email and password. Unknown address and wrong password answer the same. */
 	async login(request: Request, raw: unknown): Promise<Response> {
 		this.sameOrigin(request)
+		if (!this.effectiveEnabled()) throw refuse('forbidden', errorDetail('account.disabled'))
 		const body = this.parse(LoginBody, raw)
 		const email = normalizeEmail(body.email)
 		if (email === null || body.password.length === 0 || body.password.length > PASSWORD_MAX)
 			throw refuse('invalid', errorDetail('account.credentials'))
 		await this.limit('logins', email.toLowerCase())
 
-		const [account] = await this.database.read((db) =>
-			db.select().from(accounts).where(eq(accounts.emailKey, email.toLowerCase())),
-		)
+		const [account] = await this.ctx.db
+			.select()
+			.from(accounts)
+			.where(eq(accounts.emailKey, email.toLowerCase()))
 		const matches = await verifyPassword(
 			body.password,
 			account?.passwordHash ?? (await decoyHash()),
@@ -333,7 +402,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 		if (!account || !matches) throw refuse('invalid', errorDetail('account.credentials'))
 		if (needsRehash(account.passwordHash)) {
 			const passwordHash = await hashPassword(body.password)
-			await this.database.transaction((tx) =>
+			await this.ctx.db.transaction((tx) =>
 				tx.update(accounts).set({ passwordHash }).where(eq(accounts.id, account.id)),
 			)
 		}
@@ -345,15 +414,16 @@ export class ForumAccountsPlugin extends BasePlugin {
 		this.sameOrigin(request)
 		const body = this.parse(ResetRequestBody, raw)
 		const email = this.email(body.email)
-		const mail = this.auth.mailer()
-		const origin = this.auth.publicOrigin()
+		const auth = this.auth
+		const mail = auth.mailer()
+		const origin = auth.publicOrigin()
 		if (!mail?.canSend() || origin === null)
 			throw refuse('unavailable', errorDetail('account.reset_unavailable'))
 		await this.limit('resets', email.toLowerCase())
 		const link = await this.resetLinkFor(email)
 		if (link !== null) {
-			const site = this.core.site().name
-			const minutes = this.config.resetMinutes
+			const site = this.forum.site().name
+			const minutes = this.ctx.config.resetMinutes
 			const sent = mail.sendTransactional({
 				to: email,
 				subject: `${site} 重设密码 / Reset your password`,
@@ -366,7 +436,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 					'如果不是你申请的，忽略这封邮件即可。 / If it was not you, ignore this mail.',
 				].join('\n'),
 			})
-			if (!sent) this.ctx.logger.warn('password reset mail was not queued')
+			if (!sent) this.ctx.log.warn('password reset mail was not queued')
 		}
 		return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
 	}
@@ -379,7 +449,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 		if (!/^[\w-]{43}$/.test(body.token))
 			throw refuse('invalid', errorDetail('account.reset_invalid'))
 		const passwordHash = await hashPassword(body.password)
-		const userId = await this.database.transaction(async (tx) => {
+		const userId = await this.ctx.db.transaction(async (tx) => {
 			// Taken in the same step as it is checked: a link works once.
 			const [taken] = await tx
 				.delete(passwordResets)
@@ -411,7 +481,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 		if (userId === null) throw refuse('invalid', errorDetail('account.reset_invalid'))
 		this.unverified.delete(userId)
 		await this.auth.revokeUserSessions(userId)
-		this.ctx.logger.info('password reset', { userId })
+		this.ctx.log.info('password reset', { userId })
 		return this.signedIn(request, userId, 200)
 	}
 
@@ -423,11 +493,9 @@ export class ForumAccountsPlugin extends BasePlugin {
 	 */
 	async me(request: Request): Promise<Response> {
 		const userId = await this.viewerOf(request)
-		const [account] = await this.database.read((db) =>
-			db.select().from(accounts).where(eq(accounts.userId, userId)),
-		)
+		const [account] = await this.ctx.db.select().from(accounts).where(eq(accounts.userId, userId))
 		return Response.json(
-			{ account: account ? accountDto(account) : null, passwordMin: this.config.passwordMin },
+			{ account: account ? accountDto(account) : null, passwordMin: this.ctx.config.passwordMin },
 			{ headers: { 'cache-control': 'no-store' } },
 		)
 	}
@@ -439,7 +507,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 		this.password(body.password)
 		const account = await this.confirmed(request, body.current)
 		const passwordHash = await hashPassword(body.password)
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx
 				.update(accounts)
 				.set({ passwordHash, passwordChangedAt: new Date() })
@@ -451,7 +519,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 			'你的账号密码刚刚修改过，其他设备都已退出登录。',
 			'The password of your account was just changed; every other device was signed out.',
 		])
-		this.ctx.logger.info('password changed', { userId: account.userId })
+		this.ctx.log.info('password changed', { userId: account.userId })
 		return this.signedIn(request, account.userId, 200)
 	}
 
@@ -464,7 +532,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 		const emailKey = email.toLowerCase()
 		const moved = emailKey !== account.emailKey
 		const verify = moved && this.verificationOn()
-		const [updated] = await this.database
+		const [updated] = await this.ctx.db
 			.transaction(async (tx) => {
 				if (emailKey !== account.emailKey) {
 					const [taken] = await tx
@@ -486,12 +554,12 @@ export class ForumAccountsPlugin extends BasePlugin {
 				throw error
 			})
 		if (!updated) throw refuse('conflict', errorDetail('account.email_taken'))
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx.delete(passwordResets).where(eq(passwordResets.accountId, account.id))
 			if (moved)
 				await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, account.id))
 		})
-		await this.core.setContactEmail(account.userId, email)
+		await this.forum.setContactEmail(account.userId, email)
 		if (moved) {
 			if (updated.emailVerifiedAt === null) {
 				this.unverified.add(account.userId)
@@ -504,7 +572,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 				`The email address of your account is now ${email}; mail goes there from now on.`,
 			])
 		}
-		this.ctx.logger.info('account email changed', { userId: account.userId })
+		this.ctx.log.info('account email changed', { userId: account.userId })
 		return Response.json(
 			{ account: accountDto(updated) },
 			{ headers: { 'cache-control': 'no-store' } },
@@ -519,22 +587,23 @@ export class ForumAccountsPlugin extends BasePlugin {
 		this.sameOrigin(request)
 		const body = this.parse(DeleteBody, raw)
 		const account = await this.confirmed(request, body.password)
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx.delete(passwordResets).where(eq(passwordResets.accountId, account.id))
 			await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, account.id))
 			await tx.delete(accounts).where(eq(accounts.id, account.id))
 		})
 		this.unverified.delete(account.userId)
-		const removed = await this.core.removeUser(account.userId)
+		const removed = await this.forum.removeUser(account.userId)
 		if (removed.isErr())
-			this.ctx.logger.warn('deleted account had no forum user', { userId: account.userId })
-		const { setCookie } = await this.auth.logout(request)
-		await this.auth.revokeUserSessions(account.userId)
+			this.ctx.log.warn('deleted account had no forum user', { userId: account.userId })
+		const auth = this.auth
+		const { setCookie } = await auth.logout(request)
+		await auth.revokeUserSessions(account.userId)
 		this.notice(account.email, '账号已注销 / Your account was deleted', [
 			'你的账号已经注销，这个邮箱可以重新注册。',
 			'Your account was deleted; this address can sign up again.',
 		])
-		this.ctx.logger.info('account deleted', { userId: account.userId })
+		this.ctx.log.info('account deleted', { userId: account.userId })
 		return Response.json(
 			{ ok: true },
 			{ headers: { 'cache-control': 'no-store', 'set-cookie': setCookie } },
@@ -547,7 +616,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 		const body = this.parse(VerifyBody, raw)
 		if (!/^[\w-]{43}$/.test(body.token))
 			throw refuse('invalid', errorDetail('account.verify_invalid'))
-		const userId = await this.database.transaction(async (tx) => {
+		const userId = await this.ctx.db.transaction(async (tx) => {
 			const [taken] = await tx
 				.delete(emailVerifications)
 				.where(
@@ -573,7 +642,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 		})
 		if (userId === null) throw refuse('invalid', errorDetail('account.verify_invalid'))
 		this.unverified.delete(userId)
-		this.ctx.logger.info('account email verified', { userId })
+		this.ctx.log.info('account email verified', { userId })
 		return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
 	}
 
@@ -581,9 +650,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 	async resendVerification(request: Request): Promise<Response> {
 		this.sameOrigin(request)
 		const userId = await this.viewerOf(request)
-		const [account] = await this.database.read((db) =>
-			db.select().from(accounts).where(eq(accounts.userId, userId)),
-		)
+		const [account] = await this.ctx.db.select().from(accounts).where(eq(accounts.userId, userId))
 		if (!account) throw refuse('not_found', errorDetail('entity.not_found', { entity: 'user' }))
 		if (account.emailVerifiedAt === null) {
 			if (!this.verificationOn())
@@ -594,11 +661,11 @@ export class ForumAccountsPlugin extends BasePlugin {
 		return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
 	}
 
-	/** Marks an address confirmed by hand (Workbench). False when no account has it. */
+	/** Marks an address confirmed by hand. False when no account has it. */
 	async markVerified(email: string): Promise<boolean> {
 		const normalized = normalizeEmail(email)
 		if (normalized === null) return false
-		const [account] = await this.database.transaction(async (tx) => {
+		const [account] = await this.ctx.db.transaction(async (tx) => {
 			const rows = await tx
 				.update(accounts)
 				.set({ emailVerifiedAt: new Date() })
@@ -613,12 +680,10 @@ export class ForumAccountsPlugin extends BasePlugin {
 			return rows
 		})
 		if (account) this.unverified.delete(account.userId)
-		const [exists] = await this.database.read((db) =>
-			db
-				.select({ id: accounts.id })
-				.from(accounts)
-				.where(eq(accounts.emailKey, normalized.toLowerCase())),
-		)
+		const [exists] = await this.ctx.db
+			.select({ id: accounts.id })
+			.from(accounts)
+			.where(eq(accounts.emailKey, normalized.toLowerCase()))
 		return exists !== undefined
 	}
 
@@ -629,16 +694,14 @@ export class ForumAccountsPlugin extends BasePlugin {
 	async resetLinkFor(email: string): Promise<string | null> {
 		const origin = this.auth.publicOrigin()
 		if (origin === null) return null
-		const [account] = await this.database.read((db) =>
-			db
-				.select({ id: accounts.id })
-				.from(accounts)
-				.where(eq(accounts.emailKey, email.toLowerCase())),
-		)
+		const [account] = await this.ctx.db
+			.select({ id: accounts.id })
+			.from(accounts)
+			.where(eq(accounts.emailKey, email.toLowerCase()))
 		if (!account) return null
 		const token = randomToken()
-		const expiresAt = new Date(Date.now() + this.config.resetMinutes * 60_000)
-		await this.database.transaction(async (tx) => {
+		const expiresAt = new Date(Date.now() + this.ctx.config.resetMinutes * 60_000)
+		await this.ctx.db.transaction(async (tx) => {
 			await tx.delete(passwordResets).where(lt(passwordResets.expiresAt, new Date()))
 			await tx
 				.insert(passwordResets)
@@ -662,9 +725,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 	 */
 	private async confirmed(request: Request, password: string) {
 		const userId = await this.viewerOf(request)
-		const [account] = await this.database.read((db) =>
-			db.select().from(accounts).where(eq(accounts.userId, userId)),
-		)
+		const [account] = await this.ctx.db.select().from(accounts).where(eq(accounts.userId, userId))
 		if (!account) throw refuse('not_found', errorDetail('entity.not_found', { entity: 'user' }))
 		if (password.length === 0 || password.length > PASSWORD_MAX)
 			throw refuse('invalid', errorDetail('account.password_wrong'))
@@ -676,10 +737,11 @@ export class ForumAccountsPlugin extends BasePlugin {
 
 	/** Whether new and changed addresses have to be confirmed right now. */
 	private verificationOn(): boolean {
+		const auth = this.auth
 		return (
-			this.config.emailVerification === 'required' &&
-			this.auth.mailer()?.canSend() === true &&
-			this.auth.publicOrigin() !== null
+			this.ctx.config.emailVerification === 'required' &&
+			auth.mailer()?.canSend() === true &&
+			auth.publicOrigin() !== null
 		)
 	}
 
@@ -692,12 +754,13 @@ export class ForumAccountsPlugin extends BasePlugin {
 	private async sendVerification(
 		account: Readonly<{ id: string; email: string; emailKey: string }>,
 	): Promise<void> {
-		const mail = this.auth.mailer()
-		const origin = this.auth.publicOrigin()
+		const auth = this.auth
+		const mail = auth.mailer()
+		const origin = auth.publicOrigin()
 		if (!mail?.canSend() || origin === null) return
 		const token = randomToken()
 		const expiresAt = new Date(Date.now() + VERIFY_HOURS * 3_600_000)
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx.delete(emailVerifications).where(lt(emailVerifications.expiresAt, new Date()))
 			await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, account.id))
 			await tx.insert(emailVerifications).values({
@@ -707,7 +770,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 				expiresAt,
 			})
 		})
-		const site = this.core.site().name
+		const site = this.forum.site().name
 		const link = `${origin}${VERIFY_PAGE_PATH}?token=${token}`
 		const sent = mail.sendTransactional({
 			to: account.email,
@@ -721,14 +784,14 @@ export class ForumAccountsPlugin extends BasePlugin {
 				'如果你没有注册过，忽略这封邮件即可。 / If you did not sign up, ignore this mail.',
 			].join('\n'),
 		})
-		if (!sent) this.ctx.logger.warn('verification mail was not queued')
+		if (!sent) this.ctx.log.warn('verification mail was not queued')
 	}
 
 	/** Tells the owner about a change to their account, when Pluxum Mail can send. */
 	private notice(to: string, subject: string, lines: readonly string[]): void {
 		const mail = this.auth.mailer()
 		if (!mail?.canSend()) return
-		const site = this.core.site().name
+		const site = this.forum.site().name
 		const sent = mail.sendTransactional({
 			to,
 			subject: `${site} ${subject}`,
@@ -738,7 +801,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 				'如果不是你本人操作，请尽快联系管理员。 / If it was not you, contact an administrator.',
 			].join('\n'),
 		})
-		if (!sent) this.ctx.logger.warn('account notice mail was not queued')
+		if (!sent) this.ctx.log.warn('account notice mail was not queued')
 	}
 
 	private async signedIn(request: Request, userId: string, status: number): Promise<Response> {
@@ -760,7 +823,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 					{ status: error.status, headers: { 'cache-control': 'no-store' } },
 				)
 			}
-			this.ctx.logger.error('account request failed', { error })
+			this.ctx.log.error('account request failed', { error })
 			return Response.json(
 				{ error: failure('internal', 'server.internal') },
 				{ status: 500, headers: { 'cache-control': 'no-store' } },
@@ -773,10 +836,10 @@ export class ForumAccountsPlugin extends BasePlugin {
 			throw refuse('forbidden', errorDetail('request.cross_site'))
 	}
 
-	private parse<T extends v.GenericSchema>(schema: T, raw: unknown): v.InferOutput<T> {
-		const parsed = v.safeParse(schema, raw)
+	private parse<T extends z.ZodType>(schema: T, raw: unknown): z.infer<T> {
+		const parsed = schema.safeParse(raw)
 		if (!parsed.success) throw refuse('invalid', errorDetail('request.invalid'))
-		return parsed.output
+		return parsed.data
 	}
 
 	private email(input: string): string {
@@ -786,7 +849,7 @@ export class ForumAccountsPlugin extends BasePlugin {
 	}
 
 	private password(input: string): void {
-		const min = this.config.passwordMin
+		const min = this.ctx.config.passwordMin
 		if (Array.from(input).length < min)
 			throw refuse('invalid', errorDetail('account.password_short', { min }))
 		if (input.length > PASSWORD_MAX)
@@ -794,69 +857,24 @@ export class ForumAccountsPlugin extends BasePlugin {
 	}
 
 	private async limit(bucket: 'logins' | 'signups' | 'resets', key: string): Promise<void> {
-		const limiter = this.limiters.get(bucket)
-		if (!limiter) return
-		const decision = await limiter.consume(key)
-		if (!decision.denied) return
+		const limits = this.ctx.config.limits
+		const spec =
+			bucket === 'logins'
+				? { limit: limits.loginsPerEmail, windowMs: 15 * 60_000 }
+				: bucket === 'signups'
+					? { limit: limits.signupsPerAddress, windowMs: 60 * 60_000 }
+					: { limit: limits.resetsPerEmail, windowMs: 60 * 60_000 }
+		const decision = await this.ctx.rates.consume(
+			`${bucket}-${spec.limit}-per-${spec.windowMs}:${key}`,
+			spec.limit,
+			spec.windowMs,
+		)
+		if (decision.allowed) return
 		const seconds = Math.max(1, Math.ceil(decision.retryAfterMs / 1000))
 		throw refuse(
 			'rate_limited',
 			errorDetail('rate.limited', { bucket: bucket satisfies RateBucket, seconds }),
 		)
-	}
-
-	/** One limiter per bucket; the policy is in the name so a changed limit starts a fresh count. */
-	private openLimiters(limits: ForumAccountsConfig['limits']) {
-		const open = (name: string, limit: number, windowMs: number) =>
-			this.rates.use(`${name}-${limit}-per-${windowMs}`, {
-				algorithm: 'sliding-window-counter',
-				limit,
-				windowMs,
-			})
-		return new Map([
-			['logins', open('logins', limits.loginsPerEmail, 15 * 60_000)],
-			['signups', open('signups', limits.signupsPerAddress, 60 * 60_000)],
-			['resets', open('resets', limits.resetsPerEmail, 60 * 60_000)],
-		] as const)
-	}
-
-	private workbenchContent() {
-		return {
-			load: async (): Promise<{ status: AccountsStatus }> => {
-				const [row] = await this.database.read((db) => db.select({ total: count() }).from(accounts))
-				return {
-					status: {
-						registration: this.config.registration,
-						accounts: row?.total ?? 0,
-						unverified: this.unverified.size,
-						verification: this.verificationOn()
-							? 'on'
-							: this.config.emailVerification === 'required'
-								? 'no-mail'
-								: 'off',
-						mail: this.auth.mailer()?.canSend() === true ? 'available' : 'off',
-						publicOrigin: this.auth.publicOrigin(),
-					},
-				}
-			},
-			actions: {
-				markVerified: async ({ email }: ResetLinkInput) =>
-					(await this.markVerified(email))
-						? { ok: true, message: '已标记为验证' }
-						: { ok: false, message: '没有用这个邮箱注册的账号' },
-				resetLink: async ({ email }: ResetLinkInput) => {
-					if (this.auth.publicOrigin() === null)
-						return { ok: false, message: '先在 Pluxum Auth 的配置里填写论坛公开地址' }
-					const normalized = normalizeEmail(email)
-					const link = normalized === null ? null : await this.resetLinkFor(normalized)
-					if (link === null) return { ok: false, message: '没有用这个邮箱注册的账号' }
-					return {
-						ok: true,
-						message: `${this.config.resetMinutes} 分钟内有效，只能用一次：${link}`,
-					}
-				},
-			},
-		}
 	}
 }
 

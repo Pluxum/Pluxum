@@ -310,7 +310,7 @@ export const used = [x, t, helper]
 		try {
 			const res = await execFileAsync(VP_BIN, ['lint', 'plugins/alpha/src/index.ts'], {
 				cwd: lintDir,
-				env: { ...process.env, TMPDIR: TMP_BASE },
+				env: { ...process.env, TMPDIR: TMP_BASE, NO_COLOR: '1' },
 			})
 			output = `${res.stdout}\n${res.stderr}`
 		} catch (error: unknown) {
@@ -323,7 +323,7 @@ export const used = [x, t, helper]
 		expect(output).toContain('pluxum(no-cross-plugin-internal-import)')
 		expect(output).toContain('pluxum(no-cross-plugin-database-import)')
 		expect(output).not.toContain('must not import internal module "@pluxum/beta/types"')
-		// The "Found N errors" summary is only printed on some output formats; count the findings.
-		expect(output.match(/error pluxum\(/g)).toHaveLength(3)
+		// Match rule diagnostic headers across oxlint output versions (`x` / `×` / `error`).
+		expect(output.match(/pluxum\(no-cross-plugin-(?:internal|database)-import\):/g)).toHaveLength(3)
 	})
 })

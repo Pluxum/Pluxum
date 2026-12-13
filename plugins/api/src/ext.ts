@@ -1,6 +1,6 @@
-import type { Principal } from '@pluxum/domain'
 import type { ForumResult } from '@pluxum/core'
-import type { Static, TSchema } from 'typebox'
+import type { Principal } from '@pluxum/domain'
+import type { StandardSchemaV1 } from '@standard-schema/spec'
 
 /** How the fixed ingress reaches an action: `GET` reads, `POST` changes something. */
 export type ExtActionMethod = 'GET' | 'POST'
@@ -11,8 +11,8 @@ export type ExtActionMethod = 'GET' | 'POST'
  * hand the ingress a handler together with the contract it must enforce for them.
  */
 export type ExtActionContribution<
-	Input extends TSchema = TSchema,
-	Output extends TSchema = TSchema,
+	Input extends StandardSchemaV1 = StandardSchemaV1,
+	Output extends StandardSchemaV1 = StandardSchemaV1,
 > = Readonly<{
 	/** The extension's ID and the first path segment, e.g. `forum-reactions`. */
 	extId: string
@@ -36,9 +36,9 @@ export type ExtActionContribution<
 	 */
 	handle: (request: {
 		principal: Principal
-		input: Static<Input>
+		input: StandardSchemaV1.InferOutput<Input>
 		signal: AbortSignal
-	}) => Promise<ForumResult<Static<Output>>>
+	}) => Promise<ForumResult<StandardSchemaV1.InferOutput<Output>>>
 }>
 
 type AnyContribution = ExtActionContribution
@@ -53,7 +53,7 @@ const SEGMENT = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 export class ExtActionRegistry {
 	private readonly entries = new Map<string, AnyContribution>()
 
-	register<Input extends TSchema, Output extends TSchema>(
+	register<Input extends StandardSchemaV1, Output extends StandardSchemaV1>(
 		contribution: ExtActionContribution<Input, Output>,
 	): () => void {
 		const { extId, action, method, handle } = contribution

@@ -1,13 +1,22 @@
 // Server-only: the accounts plugin's own managed database. Rows refer to Pluxum Core's users by
 // their stable IDs only; there are no foreign keys across plugins.
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pluginSchema } from '@pluxum/sdk'
+import { index, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+export const accountsSchema = pluginSchema('accounts')
+const devMigrationsDir = resolve(import.meta.dirname, '../../migrations')
+const distMigrationsDir = resolve(import.meta.dirname, '../migrations')
+export const ACCOUNTS_MIGRATIONS_DIR = existsSync(distMigrationsDir)
+	? distMigrationsDir
+	: devMigrationsDir
 
 /**
  * One email-and-password login per forum user. `id` names the account in the user's subject
  * (`local:<id>`), so the forum account exists before any login method knows its user ID.
  */
-export const accounts = pgTable('accounts', {
+export const accounts = accountsSchema.table('accounts', {
 	id: uuid('id').primaryKey(),
 	userId: uuid('user_id').notNull().unique(),
 	/** As typed with the domain lower-cased; matched case-insensitively through `emailKey`. */
@@ -25,7 +34,7 @@ export const accounts = pgTable('accounts', {
 })
 
 /** Outstanding password resets; only the SHA-256 of the token is kept. */
-export const passwordResets = pgTable(
+export const passwordResets = accountsSchema.table(
 	'password_resets',
 	{
 		tokenHash: text('token_hash').primaryKey(),
@@ -37,7 +46,7 @@ export const passwordResets = pgTable(
 )
 
 /** Outstanding email confirmations; a link only confirms the address it was sent to. */
-export const emailVerifications = pgTable(
+export const emailVerifications = accountsSchema.table(
 	'email_verifications',
 	{
 		tokenHash: text('token_hash').primaryKey(),
@@ -49,6 +58,5 @@ export const emailVerifications = pgTable(
 	(table) => [index('email_verifications_account_idx').on(table.accountId)],
 )
 
-export const AccountsDatabase = defineDatabase({
-	schema: { accounts, passwordResets, emailVerifications },
-})
+export const accountsTables = { accounts, passwordResets, emailVerifications }
+export type AccountsTables = typeof accountsTables

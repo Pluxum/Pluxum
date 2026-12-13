@@ -1,25 +1,19 @@
+import { CORE_MIGRATIONS_DIR, ForumCachePlugin, ForumCorePlugin } from '@pluxum/core'
 import { GUEST } from '@pluxum/domain'
-import { ForumCorePlugin } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
-import { CachePlugin, MemoryCacheBackendPlugin } from '@pluxel/plugin-cache'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { createTestHost } from '@pluxel/test'
+import { createTestRuntime } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
-import { ForumCachePlugin } from '../src'
 
 /** Counts how often the core asks for a body to be rendered. */
 const renders: string[] = []
 
-@Plugin()
-class CountingRendererPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerContentRenderer({
+class CountingRendererPlugin extends definePlugin({
+	id: 'counting-renderer',
+	inject: ['forum'],
+}) {
+	override setup(): void {
+		this.ctx.onDispose(
+			this.forum.registerContentRenderer({
 				id: 'test.counting',
 				format: 'markdown',
 				render: (source) => {
@@ -32,29 +26,26 @@ class CountingRendererPlugin extends BasePlugin {
 }
 
 async function boot() {
-	const host = await createTestHost({
-		services: [postgres(pglite({ dataDir: 'memory://' }))],
-	})
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(CountingRendererPlugin.nodeAddress())
-		change.start(MemoryCacheBackendPlugin.nodeAddress())
-		change.start(CachePlugin.nodeAddress())
-		change.start(ForumCachePlugin.nodeAddress())
-	})
-	const core = host.require(ForumCorePlugin.nodeAddress())
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(CountingRendererPlugin)
+	harness.register(ForumCachePlugin)
+	await harness.runtime.startAll()
+	const core = harness.runtime.getService('forum')
+	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
 	const adminUser = (
 		await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 	).unwrap()
 	;(await core.grantRole(adminUser.id, 'admin')).unwrap()
 	const admin = await core.principalOf(adminUser.id)
 	const category = (await core.createCategory(admin, { name: 'General', description: '' })).unwrap()
-	return { host, core, admin, category }
+	return { harness, core, admin, category, [Symbol.asyncDispose]: () => harness.close() }
 }
 
 describe('forum cache plugin', () => {
 	it('renders a post body once and serves the same HTML afterwards', async () => {
-		const { core, admin, category } = await boot()
+		await using env = await boot()
+		const { core, admin, category } = env
 		expect(core.cacheId()).toBe('forum-cache.cache')
 		const thread = (
 			await core.createThread(admin, { categoryId: category.id, title: '缓存', body: '只渲染一次' })
@@ -75,7 +66,8 @@ describe('forum cache plugin', () => {
 	})
 
 	it('keeps listings until a write changes them', async () => {
-		const { host, core, admin, category } = await boot()
+		await using env = await boot()
+		const { harness, core, admin, category } = env
 		const post = (title: string) =>
 			core.createThread(admin, { categoryId: category.id, title, body: '正文' })
 		;(await post('第一个')).unwrap()
@@ -100,7 +92,7 @@ describe('forum cache plugin', () => {
 		expect((await core.listThreads(GUEST, 'missing')).isErr()).toBe(true)
 
 		// Without the plugin the core reads fresh, and keeps working.
-		await host.stop(ForumCachePlugin.nodeAddress())
+		await harness.runtime.stop('cache')
 		expect(core.cacheId()).toBeNull()
 		;(await post('第三个')).unwrap()
 		expect((await core.listRecentThreads(GUEST)).total).toBe(3)

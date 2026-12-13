@@ -1,4 +1,4 @@
-import { defineRedisScript, type RedisConnection } from '@pluxel/plugin-redis'
+import type { PluginRedis, RedisScriptDefinition } from '@pluxum/sdk'
 import { randomToken, sha256Hex } from './crypto'
 
 // Key layout (one forum per Redis database):
@@ -13,8 +13,6 @@ const USER_SESSIONS = 'forum:user-sess:'
 const SID_SESSIONS = 'forum:sid-sess:'
 const LOGIN_STATE = 'forum:oidc-state:'
 
-// The revoke scripts derive member keys from stored data, which is fine on the single-node
-// deployments the forum targets and would need hash tags before moving to Redis Cluster.
 const REVOKE_ONE = `
 local function revoke(hash)
 	local key = ARGV[1] .. hash
@@ -27,19 +25,7 @@ local function revoke(hash)
 end
 `
 
-const Create = defineRedisScript<
-	readonly [session: string, userSessions: string, sidSessions: string],
-	readonly [
-		hash: string,
-		userId: string,
-		sidHash: string,
-		now: string,
-		expiresAt: string,
-		idleTtlMs: string,
-		userAgent: string,
-	],
-	void
->({
+const Create: RedisScriptDefinition<void> = {
 	name: 'forum.session.create',
 	numberOfKeys: 3,
 	source: `
@@ -55,14 +41,10 @@ if ARGV[3] ~= '' then
 end
 return 1`,
 	decode: () => undefined,
-})
+}
 
 /** Reads a session and slides its idle expiry, never past its absolute end. */
-const Touch = defineRedisScript<
-	readonly [session: string],
-	readonly [now: string, idleTtlMs: string],
-	string | null
->({
+const Touch: RedisScriptDefinition<string | null> = {
 	name: 'forum.session.touch',
 	numberOfKeys: 1,
 	source: `
@@ -74,21 +56,20 @@ redis.call('HSET', KEYS[1], 'seenAt', ARGV[1])
 redis.call('PEXPIRE', KEYS[1], math.min(tonumber(ARGV[2]), remaining))
 return session[1]`,
 	decode: (reply) => (typeof reply === 'string' ? reply : null),
-})
+}
 
 const prefixes = [SESSION, USER_SESSIONS, SID_SESSIONS] as const
-type Prefixes = readonly [session: string, userSessions: string, sidSessions: string]
 
-const Revoke = defineRedisScript<readonly [], readonly [...Prefixes, hash: string], number>({
+const Revoke: RedisScriptDefinition<number> = {
 	name: 'forum.session.revoke',
 	numberOfKeys: 0,
 	source: `${REVOKE_ONE}
 return revoke(ARGV[4])`,
 	decode: Number,
-})
+}
 
 /** Revokes every session listed in an index set (per account or per provider session). */
-const RevokeIndexed = defineRedisScript<readonly [index: string], Prefixes, number>({
+const RevokeIndexed: RedisScriptDefinition<number> = {
 	name: 'forum.session.revoke-indexed',
 	numberOfKeys: 1,
 	source: `${REVOKE_ONE}
@@ -97,20 +78,16 @@ for _, hash in ipairs(redis.call('SMEMBERS', KEYS[1])) do revoked = revoked + re
 redis.call('DEL', KEYS[1])
 return revoked`,
 	decode: Number,
-})
+}
 
-const PutLoginState = defineRedisScript<
-	readonly [state: string],
-	readonly [value: string, ttlMs: string],
-	void
->({
+const PutLoginState: RedisScriptDefinition<void> = {
 	name: 'forum.login-state.put',
 	numberOfKeys: 1,
 	source: `return redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])`,
 	decode: () => undefined,
-})
+}
 
-const TakeLoginState = defineRedisScript<readonly [state: string], readonly [], string | null>({
+const TakeLoginState: RedisScriptDefinition<string | null> = {
 	name: 'forum.login-state.take',
 	numberOfKeys: 1,
 	source: `
@@ -118,7 +95,7 @@ local value = redis.call('GET', KEYS[1])
 if value then redis.call('DEL', KEYS[1]) end
 return value`,
 	decode: (reply) => (typeof reply === 'string' ? reply : null),
-})
+}
 
 export type SessionTtl = Readonly<{ idleTtlSeconds: number; absoluteTtlSeconds: number }>
 
@@ -135,7 +112,8 @@ export type NewSession = Readonly<{
  */
 export class SessionStore {
 	constructor(
-		private readonly connection: () => RedisConnection,
+		private readonly redis: PluginRedis,
+		private readonly connectionId: () => string,
 		private readonly ttl: () => SessionTtl,
 	) {}
 
@@ -146,65 +124,94 @@ export class SessionStore {
 		const sidHash = session.sid === undefined ? '' : await sha256Hex(session.sid)
 		const now = Date.now()
 		const { idleTtlSeconds, absoluteTtlSeconds } = this.ttl()
-		await this.connection().scripts.run(Create, {
-			keys: [SESSION + hash, USER_SESSIONS + session.userId, SID_SESSIONS + sidHash],
-			arguments: [
-				hash,
-				session.userId,
-				sidHash,
-				String(now),
-				String(now + absoluteTtlSeconds * 1000),
-				String(idleTtlSeconds * 1000),
-				// A digest is enough to tell devices apart later without storing the raw header.
-				session.userAgent ? (await sha256Hex(session.userAgent)).slice(0, 16) : '',
-			],
-		})
+		await this.redis.evalScript(
+			Create,
+			{
+				keys: [SESSION + hash, USER_SESSIONS + session.userId, SID_SESSIONS + sidHash],
+				args: [
+					hash,
+					session.userId,
+					sidHash,
+					String(now),
+					String(now + absoluteTtlSeconds * 1000),
+					String(idleTtlSeconds * 1000),
+					// A digest is enough to tell devices apart later without storing the raw header.
+					session.userAgent ? (await sha256Hex(session.userAgent)).slice(0, 16) : '',
+				],
+			},
+			this.connectionId(),
+		)
 		return id
 	}
 
 	/** The account a live session belongs to, renewing its idle expiry; null when it is gone. */
 	async touch(id: string): Promise<string | null> {
-		return this.connection().scripts.run(Touch, {
-			keys: [SESSION + (await sha256Hex(id))],
-			arguments: [String(Date.now()), String(this.ttl().idleTtlSeconds * 1000)],
-		})
+		return this.redis.evalScript(
+			Touch,
+			{
+				keys: [SESSION + (await sha256Hex(id))],
+				args: [String(Date.now()), String(this.ttl().idleTtlSeconds * 1000)],
+			},
+			this.connectionId(),
+		)
 	}
 
 	async revoke(id: string): Promise<boolean> {
-		const revoked = await this.connection().scripts.run(Revoke, {
-			keys: [],
-			arguments: [...prefixes, await sha256Hex(id)],
-		})
+		const revoked = await this.redis.evalScript(
+			Revoke,
+			{
+				keys: [],
+				args: [...prefixes, await sha256Hex(id)],
+			},
+			this.connectionId(),
+		)
 		return revoked > 0
 	}
 
 	/** Ends every session of an account; returns how many were live. */
 	revokeUser(userId: string): Promise<number> {
-		return this.connection().scripts.run(RevokeIndexed, {
-			keys: [USER_SESSIONS + userId],
-			arguments: prefixes,
-		})
+		return this.redis.evalScript(
+			RevokeIndexed,
+			{
+				keys: [USER_SESSIONS + userId],
+				args: [...prefixes],
+			},
+			this.connectionId(),
+		)
 	}
 
 	/** Ends the sessions that grew out of one provider session. */
 	async revokeProviderSession(sid: string): Promise<number> {
-		return this.connection().scripts.run(RevokeIndexed, {
-			keys: [SID_SESSIONS + (await sha256Hex(sid))],
-			arguments: prefixes,
-		})
+		return this.redis.evalScript(
+			RevokeIndexed,
+			{
+				keys: [SID_SESSIONS + (await sha256Hex(sid))],
+				args: [...prefixes],
+			},
+			this.connectionId(),
+		)
 	}
 
 	async putLoginState(state: string, value: string, ttlSeconds: number): Promise<void> {
-		await this.connection().scripts.run(PutLoginState, {
-			keys: [LOGIN_STATE + (await sha256Hex(state))],
-			arguments: [value, String(ttlSeconds * 1000)],
-		})
+		await this.redis.evalScript(
+			PutLoginState,
+			{
+				keys: [LOGIN_STATE + (await sha256Hex(state))],
+				args: [value, String(ttlSeconds * 1000)],
+			},
+			this.connectionId(),
+		)
 	}
 
 	/** Returns a pending login exactly once. */
 	async takeLoginState(state: string): Promise<string | null> {
-		return this.connection().scripts.run(TakeLoginState, {
-			keys: [LOGIN_STATE + (await sha256Hex(state))],
-		})
+		return this.redis.evalScript(
+			TakeLoginState,
+			{
+				keys: [LOGIN_STATE + (await sha256Hex(state))],
+				args: [],
+			},
+			this.connectionId(),
+		)
 	}
 }
