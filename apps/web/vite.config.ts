@@ -18,6 +18,7 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/core',
 	'@pluxum/domain',
 	'@pluxum/posts',
+	'@pluxum/footer',
 	'@pluxum/attachments',
 	'@pluxum/runtime',
 	'@pluxum/runtime/http',
@@ -60,6 +61,7 @@ const BUILT_IN_PLUGINS = new Set([
 	'@pluxum/core',
 	'@pluxum/posts',
 	'@pluxum/attachments',
+	'@pluxum/footer',
 ])
 
 export default defineConfig({
