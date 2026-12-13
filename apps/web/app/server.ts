@@ -9,6 +9,7 @@ import {
 	ForumCorePlugin,
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
+import { ForumFooterPlugin } from '@pluxum/footer'
 import { ATTACHMENTS_MIGRATIONS_DIR, ForumAttachmentsPlugin } from '@pluxum/attachments'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import {
@@ -233,6 +234,9 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('attachments')) {
 		runtime.registerBuiltIn(ForumAttachmentsPlugin, { migrations: ATTACHMENTS_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('footer')) {
+		runtime.registerBuiltIn(ForumFooterPlugin)
 	}
 
 	await runtime.startAll()
