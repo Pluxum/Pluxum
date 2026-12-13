@@ -10,6 +10,15 @@ import {
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
+import { ANNOTATIONS_MIGRATIONS_DIR, ForumAnnotationsPlugin } from '@pluxum/annotations'
+import { COLLECTIONS_MIGRATIONS_DIR, ForumCollectionsPlugin } from '@pluxum/collections'
+import { ForumMessagesPlugin, MESSAGES_MIGRATIONS_DIR } from '@pluxum/messages'
+import {
+	ForumModerationPlugin,
+	ForumRatesPlugin,
+	MODERATION_MIGRATIONS_DIR,
+} from '@pluxum/moderation'
+import { ForumQuotesPlugin, QUOTES_MIGRATIONS_DIR } from '@pluxum/quotes'
 import {
 	createPgRuntimeDatabase,
 	createPgliteRuntimeDatabase,
@@ -229,6 +238,24 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('posts')) {
 		runtime.registerBuiltIn(ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('moderation')) {
+		runtime.registerBuiltIn(ForumModerationPlugin, { migrations: MODERATION_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('rates')) {
+		runtime.registerBuiltIn(ForumRatesPlugin)
+	}
+	if (!runtime.getState('messages')) {
+		runtime.registerBuiltIn(ForumMessagesPlugin, { migrations: MESSAGES_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('collections')) {
+		runtime.registerBuiltIn(ForumCollectionsPlugin, { migrations: COLLECTIONS_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('annotations')) {
+		runtime.registerBuiltIn(ForumAnnotationsPlugin, { migrations: ANNOTATIONS_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('quotes')) {
+		runtime.registerBuiltIn(ForumQuotesPlugin, { migrations: QUOTES_MIGRATIONS_DIR })
 	}
 
 	await runtime.startAll()

@@ -1,27 +1,28 @@
 import { createHash } from 'node:crypto'
+import { resolve } from 'node:path'
+import type { ForumApiService } from '@pluxum/api'
+import type { ForumAuth } from '@pluxum/auth'
+import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
+import type { ForumApi } from '@pluxum/core/types'
 import {
+	hideSpoilersInSource,
 	isEntityId,
 	noticeDetail,
 	type Principal,
 	type ThreadKind,
-	hideSpoilersInSource,
 } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth } from '@pluxum/auth'
-import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
-import { and, count, countDistinct, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import { quotes, QuotesDatabase } from './database'
-import { quotedTargets } from './parse'
-import { QuotesWorkbench, type QuotesStatus } from './workbench'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { and, countDistinct, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm'
+import { z } from 'zod'
+import { quotes, quotesTables } from './database.ts'
+import { quotedTargets } from './parse.ts'
 
-export { quotedTargets, QUOTE_LIMIT, type QuoteTarget } from './parse'
+export { quotesSchema, quotesTables, type QuotesTables } from './database.ts'
+export { quotedTargets, QUOTE_LIMIT, type QuoteTarget } from './parse.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const QUOTES_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 /** The extension's ID: the key of its data in `ext` and its segment of the ext ingress. */
 export const QUOTES_EXT_ID = 'forum-quotes'
@@ -34,30 +35,30 @@ const EXCERPT_CHARS = 80
 /** What a quoted thread's `ext['forum-quotes']` holds; threads nobody quotes have none. */
 export type ThreadQuotes = Readonly<{ quotedBy: number }>
 
-const Author = Type.Object({ id: Type.String(), handle: Type.String(), displayName: Type.String() })
+const Author = z.object({ id: z.string(), handle: z.string(), displayName: z.string() })
 
 /** One post that quotes a thread, as the sidebar lists it. */
-export const QuotingPost = Type.Object({
-	postId: Type.String(),
-	threadRef: Type.String(),
-	threadKind: Type.Union([Type.Literal('topic'), Type.Literal('note')]),
+export const QuotingPost = z.object({
+	postId: z.string(),
+	threadRef: z.string(),
+	threadKind: z.enum(['topic', 'note']),
 	/** Empty for a note. */
-	threadTitle: Type.String(),
-	floor: Type.Integer({ minimum: 1 }),
-	author: Type.Union([Author, Type.Null()]),
+	threadTitle: z.string(),
+	floor: z.number().int().min(1),
+	author: Author.nullable(),
 	/** Its opening words, as plain text. */
-	excerpt: Type.String(),
+	excerpt: z.string(),
 	/** The floor of the quoted thread it links to; 1 for the thread itself. */
-	targetFloor: Type.Integer({ minimum: 1 }),
-	quotedAt: Type.String(),
+	targetFloor: z.number().int().min(1),
+	quotedAt: z.string(),
 })
-export type QuotingPost = Static<typeof QuotingPost>
+export type QuotingPost = z.infer<typeof QuotingPost>
 
-export const QuotedBy = Type.Object({ items: Type.Array(QuotingPost) })
-export type QuotedBy = Static<typeof QuotedBy>
+export const QuotedBy = z.object({ items: z.array(QuotingPost) })
+export type QuotedBy = z.infer<typeof QuotedBy>
 
 // GET inputs arrive as query strings.
-const QuotedByInput = Type.Object({ threadId: Type.String({ maxLength: 64 }) })
+const QuotedByInput = z.object({ threadId: z.string().max(64) })
 
 /** A UUID (version 8, name-based) for the notice that one post quoted another. */
 export function quoteNoticeId(sourcePostId: string, targetPostId: string): string {
@@ -106,149 +107,111 @@ type SourcePost = Readonly<{
  *
  * Stopping it removes all of that; the rows stay stored, and posts written meanwhile are not read.
  */
-// PGlite compiles its WASM module on first use, which can exceed the default start timeout.
-@Plugin({ displayName: 'Pluxum Quotes', startTimeoutMs: 30_000 })
-export class ForumQuotesPlugin extends BasePlugin {
-	private database!: PluginDatabaseHandle<typeof QuotesDatabase>
+export class ForumQuotesPlugin extends definePlugin({
+	id: 'quotes',
+	inject: ['forum', 'api', 'auth'],
+	database: quotesTables,
+}) {
+	override setup(): void {
+		const forum: ForumApi = this.forum
+		const api: ForumApiService = this.api
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-		private readonly auth: ForumAuth,
-	) {
-		super()
-	}
-
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(QuotesDatabase)
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${QUOTES_EXT_ID}.removal`,
-				remove: async ({ userId, ghostId }) => {
-					await this.database.transaction((tx) =>
-						tx
-							.update(quotes)
-							.set({ sourceAuthorId: ghostId })
-							.where(eq(quotes.sourceAuthorId, userId)),
-					)
-				},
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
-				id: QUOTES_EXT_ID,
-				entity: 'thread',
-				load: (threadIds) => this.threadQuotes(threadIds),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: QUOTES_EXT_ID,
-				slots: ['post.actions', 'thread.sidebar', 'post.embeds'],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
-				id: QUOTES_POST_HOOK_ID,
-				afterWrite: (event) => this.sync(event),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: QUOTES_EXT_ID,
-				action: 'quoted-by',
-				method: 'GET',
-				login: false,
-				input: QuotedByInput,
-				output: QuotedBy,
-				handle: ({ principal, input }) => this.quotedBy(principal, input.threadId),
-			}),
-		)
-		this.ctx.service(WorkbenchRef)?.publish(QuotesWorkbench, {
-			quotes: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+		forum.registerUserRemoval({
+			id: `${QUOTES_EXT_ID}.removal`,
+			remove: async ({ userId, ghostId }) => {
+				await this.ctx.db
+					.update(quotes)
+					.set({ sourceAuthorId: ghostId })
+					.where(eq(quotes.sourceAuthorId, userId))
+			},
+		})
+		forum.registerEntityExtension({
+			id: QUOTES_EXT_ID,
+			entity: 'thread',
+			load: (threadIds) => this.threadQuotes(threadIds),
+		})
+		forum.registerUiSlots({
+			id: QUOTES_EXT_ID,
+			slots: ['post.actions', 'thread.sidebar', 'post.embeds'],
+		})
+		forum.registerPostHook({
+			id: QUOTES_POST_HOOK_ID,
+			afterWrite: (event) => this.sync(event),
+		})
+		api.registerExtAction({
+			extId: QUOTES_EXT_ID,
+			action: 'quoted-by',
+			method: 'GET',
+			login: false,
+			input: QuotedByInput,
+			output: QuotedBy,
+			handle: ({ principal, input }) => this.quotedBy(principal, input.threadId),
 		})
 	}
 
-	private async workbenchStatus(): Promise<QuotesStatus> {
-		const [[all], [threads]] = await this.database.read((db) =>
-			Promise.all([
-				db.select({ value: count() }).from(quotes),
-				db.select({ value: countDistinct(quotes.targetThreadId) }).from(quotes),
-			]),
-		)
-		return { quotes: all?.value ?? 0, quotedThreads: threads?.value ?? 0 }
-	}
-
-	/** Aggregated thread-to-thread quote edges (used by the thread relation graph plugin). */
+	/** Aggregated thread-to-thread quote edges. */
 	async listEdges(
 		options: Readonly<{ threadIds?: readonly string[]; limit?: number }> = {},
 	): Promise<Array<Readonly<{ sourceThreadId: string; targetThreadId: string; count: number }>>> {
 		const ids = options.threadIds?.filter(isEntityId)
 		if (ids !== undefined && ids.length === 0) return []
 		const limit = Math.min(Math.max(1, options.limit ?? 200), 500)
-		const rows = await this.database.read((db) =>
-			db
-				.select({
-					sourceThreadId: quotes.sourceThreadId,
-					targetThreadId: quotes.targetThreadId,
-					count: sql<number>`count(*)::int`,
-				})
-				.from(quotes)
-				.where(
-					ids === undefined
-						? undefined
-						: or(inArray(quotes.sourceThreadId, ids), inArray(quotes.targetThreadId, ids)),
-				)
-				.groupBy(quotes.sourceThreadId, quotes.targetThreadId)
-				.orderBy(desc(sql`count(*)`))
-				.limit(limit),
-		)
-		return rows
+		return this.ctx.db
+			.select({
+				sourceThreadId: quotes.sourceThreadId,
+				targetThreadId: quotes.targetThreadId,
+				count: sql<number>`count(*)::int`,
+			})
+			.from(quotes)
+			.where(
+				ids === undefined
+					? undefined
+					: or(inArray(quotes.sourceThreadId, ids), inArray(quotes.targetThreadId, ids)),
+			)
+			.groupBy(quotes.sourceThreadId, quotes.targetThreadId)
+			.orderBy(desc(sql`count(*)`))
+			.limit(limit)
 	}
 
 	/** How many posts quote each of the given threads, for those quoted at all. */
 	async threadQuotes(threadIds: readonly string[]): Promise<Map<string, ThreadQuotes>> {
 		const ids = threadIds.filter(isEntityId)
 		if (ids.length === 0) return new Map()
-		const rows = await this.database.read((db) =>
-			db
-				.select({ threadId: quotes.targetThreadId, value: countDistinct(quotes.sourcePostId) })
-				.from(quotes)
-				.where(inArray(quotes.targetThreadId, ids))
-				.groupBy(quotes.targetThreadId),
-		)
+		const rows = await this.ctx.db
+			.select({ threadId: quotes.targetThreadId, value: countDistinct(quotes.sourcePostId) })
+			.from(quotes)
+			.where(inArray(quotes.targetThreadId, ids))
+			.groupBy(quotes.targetThreadId)
 		return new Map(rows.map((row) => [row.threadId, { quotedBy: row.value }]))
 	}
 
 	/** The newest posts quoting a thread that the principal may see. */
 	async quotedBy(principal: Principal, threadId: string): Promise<ForumResult<QuotedBy>> {
-		const thread = await this.core.locateThread(principal, threadId)
+		const thread = await this.forum.locateThread(principal, threadId)
 		if (thread.isErr()) return Result.err(thread.error)
-		const rows = await this.database.read((db) =>
-			db
-				.select()
-				.from(quotes)
-				.where(eq(quotes.targetThreadId, thread.value.threadId))
-				.orderBy(desc(quotes.createdAt))
-				// Some may be hidden from this reader, and one post can quote several floors.
-				.limit(QUOTED_BY_PAGE * 3),
-		)
+		const rows = await this.ctx.db
+			.select()
+			.from(quotes)
+			.where(eq(quotes.targetThreadId, thread.value.threadId))
+			.orderBy(desc(quotes.createdAt))
+			// Some may be hidden from this reader, and one post can quote several floors.
+			.limit(QUOTED_BY_PAGE * 3)
 		// One post can quote several floors of the thread; it is listed once, at its newest row.
 		const firsts = [
 			...new Map(rows.toReversed().map((row) => [row.sourcePostId, row])).values(),
 		].toReversed()
 		// An anonymous thread's posts must not name who wrote them.
-		const anonymous = await this.core.anonymousThreadIds(firsts.map((row) => row.sourceThreadId))
+		const anonymous = await this.forum.anonymousThreadIds(firsts.map((row) => row.sourceThreadId))
 		const located = await Promise.all(
 			firsts.map(async (row) => {
 				const [source, target] = await Promise.all([
-					this.core.locatePost(principal, row.sourcePostId),
-					this.core.locatePost(principal, row.targetPostId),
+					this.forum.locatePost(principal, row.sourcePostId),
+					this.forum.locatePost(principal, row.targetPostId),
 				])
 				if (source.isErr()) return null
 				const author = anonymous.has(row.sourceThreadId)
 					? null
-					: await this.core.getUser(source.value.authorId)
+					: await this.forum.getUser(source.value.authorId)
 				const item: QuotingPost = {
 					postId: source.value.postId,
 					threadRef: source.value.threadRef,
@@ -302,7 +265,7 @@ export class ForumQuotesPlugin extends BasePlugin {
 				return
 			case 'post.updated': {
 				// The edit event has no kind; the post's own location does.
-				const located = await this.core.locatePost(event.principal, event.postId)
+				const located = await this.forum.locatePost(event.principal, event.postId)
 				if (located.isErr()) return
 				await this.record({
 					postId: event.postId,
@@ -317,25 +280,19 @@ export class ForumQuotesPlugin extends BasePlugin {
 				return
 			}
 			case 'post.deleted':
-				await this.database.transaction((tx) =>
-					tx
-						.delete(quotes)
-						.where(
-							or(eq(quotes.sourcePostId, event.postId), eq(quotes.targetPostId, event.postId)),
-						),
-				)
+				await this.ctx.db
+					.delete(quotes)
+					.where(or(eq(quotes.sourcePostId, event.postId), eq(quotes.targetPostId, event.postId)))
 				return
 			case 'thread.deleted':
-				await this.database.transaction((tx) =>
-					tx
-						.delete(quotes)
-						.where(
-							or(
-								eq(quotes.sourceThreadId, event.threadId),
-								eq(quotes.targetThreadId, event.threadId),
-							),
+				await this.ctx.db
+					.delete(quotes)
+					.where(
+						or(
+							eq(quotes.sourceThreadId, event.threadId),
+							eq(quotes.targetThreadId, event.threadId),
 						),
-				)
+					)
 				return
 			default:
 		}
@@ -346,7 +303,7 @@ export class ForumQuotesPlugin extends BasePlugin {
 		// Only what the writer could see counts, so a link cannot reveal a hidden thread.
 		const located = await Promise.all(
 			quotedTargets(source.body, this.ownHost()).map((target) =>
-				this.core.locateFloorPost(source.principal, target.ref, target.floor),
+				this.forum.locateFloorPost(source.principal, target.ref, target.floor),
 			),
 		)
 		const targets = located
@@ -354,7 +311,7 @@ export class ForumQuotesPlugin extends BasePlugin {
 			.map((result) => result.value)
 			.filter((target) => target.threadId !== source.threadId)
 		const ids = targets.map((target) => target.postId)
-		const added = await this.database.transaction(async (tx) => {
+		const added = await this.ctx.db.transaction(async (tx) => {
 			await tx
 				.delete(quotes)
 				.where(
@@ -386,7 +343,8 @@ export class ForumQuotesPlugin extends BasePlugin {
 	}
 
 	private ownHost(): string | null {
-		const origin = this.auth.publicOrigin()
+		const auth: ForumAuth = this.auth
+		const origin = auth.publicOrigin()
 		if (origin === null) return null
 		try {
 			return new URL(origin).host
@@ -402,13 +360,13 @@ export class ForumQuotesPlugin extends BasePlugin {
 	): Promise<void> {
 		try {
 			// Someone who cannot see the quoting post is not told about it.
-			const viewer = await this.core.principalOf(recipientId)
-			if ((await this.core.locatePost(viewer, source.postId)).isErr()) return
-			const actor = await this.core.getUser(source.authorId)
+			const viewer = await this.forum.principalOf(recipientId)
+			if ((await this.forum.locatePost(viewer, source.postId)).isErr()) return
+			const actor = await this.forum.getUser(source.authorId)
 			if (actor.isErr()) return
 			const detail = noticeDetail('notice.quoted', { actor: actor.value.displayName })
 			const excerpt = excerptOf(source.body, 120)
-			await this.core.deliverNotification({
+			await this.forum.deliverNotification({
 				// One notice per quoting post and quoted floor, however often the post is edited.
 				id: quoteNoticeId(source.postId, targetPostId),
 				recipientId,
@@ -425,7 +383,9 @@ export class ForumQuotesPlugin extends BasePlugin {
 			})
 		} catch (error) {
 			// The quote is saved; a notice that cannot go out is not worth failing it for.
-			this.ctx.logger.error('could not send the quoted notice', { error, postId: source.postId })
+			this.ctx.log.error('could not send the quoted notice', { error, postId: source.postId })
 		}
 	}
 }
+
+export default ForumQuotesPlugin
