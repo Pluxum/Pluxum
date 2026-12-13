@@ -9,6 +9,7 @@ import {
 	ForumCorePlugin,
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
+import { ForumMailPlugin, MAIL_MIGRATIONS_DIR } from '@pluxum/mail'
 import { ForumNotificationsPlugin, NOTIFICATIONS_MIGRATIONS_DIR } from '@pluxum/notifications'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import { ForumPushPlugin, PUSH_MIGRATIONS_DIR } from '@pluxum/push'
@@ -243,6 +244,9 @@ async function bootWebHost(): Promise<HostBootState> {
 		runtime.registerBuiltIn(ForumNotificationsPlugin, {
 			migrations: NOTIFICATIONS_MIGRATIONS_DIR,
 		})
+	}
+	if (!runtime.getState('mail')) {
+		runtime.registerBuiltIn(ForumMailPlugin, { migrations: MAIL_MIGRATIONS_DIR })
 	}
 
 	await runtime.startAll()
