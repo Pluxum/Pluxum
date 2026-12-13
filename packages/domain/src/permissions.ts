@@ -569,6 +569,9 @@ export const FORUM_ACTIONS = [
 	'user.edit',
 	// Managing roles, their grants and who holds them.
 	'roles.manage',
+	// Opening /admin and its site settings (brand, user list). Each operation there still checks
+	// its own node, such as `category.manage` or `roles.manage`.
+	'admin.access',
 ] as const
 export type ForumAction = (typeof FORUM_ACTIONS)[number]
 
@@ -699,10 +702,18 @@ export const CORE_PERMISSION_NODES: readonly PermissionNodeDef[] = Object.freeze
 		default: 'admin',
 		contextual: false,
 	},
+	{
+		node: 'admin.access',
+		label: '进入管理后台',
+		description: '打开 /admin，查看用户列表并修改品牌图片',
+		default: 'admin',
+		contextual: false,
+	},
 ] satisfies PermissionNodeDef[])
 
 /** Actions that need an account: a guest never writes or moderates, whatever a grant says. */
 const ACCOUNT_ACTIONS: ReadonlySet<string> = new Set([
+	'admin.access',
 	'category.manage',
 	'roles.manage',
 	'thread.moderate',
@@ -731,7 +742,8 @@ export const corePermissionPolicy: PermissionPolicy = ({
 	guestAllowed,
 }) => {
 	if (ACCOUNT_ACTIONS.has(action) && !isSignedIn(principal)) return 'abstain'
-	if (action === 'category.manage' || action === 'roles.manage') return decide(has(action))
+	if (action === 'category.manage' || action === 'roles.manage' || action === 'admin.access')
+		return decide(has(action))
 	if (action === 'user.edit') {
 		const self = principal.userId !== null && resource.userId === principal.userId
 		return decide(has('user.edit.any') || (self && has('user.edit.own')))

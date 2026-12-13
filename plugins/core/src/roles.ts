@@ -67,6 +67,8 @@ type Outcome<T> = Result<T, ForumError>
 
 const ADMIN_PROTECTED_NODES = new Set([
 	'*',
+	'admin.access',
+	'admin.*',
 	'roles.manage',
 	'roles.*',
 	'category.view',

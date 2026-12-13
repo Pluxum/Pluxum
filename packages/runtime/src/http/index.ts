@@ -73,7 +73,7 @@ export interface CreatePluxumHttpAppOptions {
 	readonly apiPrefix?: string
 	readonly pluginAssetDirs?: ReadonlyMap<string, string> | (() => ReadonlyMap<string, string>)
 	readonly configureRoutes?: (app: Hono, registry: PluginHttpRegistry) => void
-	/** Decides who may read `<apiPrefix>/admin/*`. Without it those routes answer 403. */
+	/** Decides who may use `<apiPrefix>/admin/plugins*`. Without it those routes answer 403. */
 	readonly authorizeAdmin?: (request: Request) => boolean | Promise<boolean>
 }
 
@@ -377,7 +377,9 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		},
 	}
 
-	app.use(`${apiPrefix}/admin/*`, async (c, next) => {
+	// Runtime state (plugins) is served here; the rest of `/admin` belongs to the forum API plugin.
+	const runtimeAdmin = `${apiPrefix}/admin/plugins`
+	app.use(`${runtimeAdmin}/*`, async (c, next) => {
 		const allowed = options.authorizeAdmin ? await options.authorizeAdmin(c.req.raw) : false
 		if (!allowed) {
 			return c.json({ error: { code: 'forbidden', message: 'Admin only' } }, 403)
@@ -437,8 +439,8 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 	app.use('*', async (c, next) => {
 		const reqPath = c.req.path
 		if (
-			reqPath === `${apiPrefix}/admin` ||
-			reqPath.startsWith(`${apiPrefix}/admin/`) ||
+			reqPath === runtimeAdmin ||
+			reqPath.startsWith(`${runtimeAdmin}/`) ||
 			reqPath.startsWith('/plugin-assets/')
 		) {
 			await next()
