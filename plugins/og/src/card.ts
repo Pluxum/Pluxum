@@ -1,5 +1,5 @@
 import { hideSpoilersInHtml } from '@pluxum/domain'
-import type { Node } from '@pluxel/plugin-takumi'
+import type { ContainerNode, Node } from '@takumi-rs/core'
 
 /** What one thread's social card shows. */
 export type ThreadCard = Readonly<{
@@ -65,7 +65,11 @@ function textNode(value: string, style: Style): Node {
 
 /** The card as a Takumi node tree: text is taken literally, nothing is parsed as markup. */
 /** `markSrc` is the forum's uploaded logo as a data URL; without one the Pluxum mark is drawn. */
-export function threadCardNode(card: ThreadCard, fontFamily: string, markSrc = MARK_SRC): Node {
+export function threadCardNode(
+	card: ThreadCard,
+	fontFamily: string,
+	markSrc = MARK_SRC,
+): ContainerNode {
 	const meta = [card.date, ...(card.replyCount > 0 ? [`${card.replyCount} 回复`] : [])]
 	return {
 		type: 'container',
