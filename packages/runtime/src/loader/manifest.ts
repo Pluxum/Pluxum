@@ -1,6 +1,8 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { isAbsolute, relative, resolve } from 'node:path'
-import { PLUGIN_ID_RE, type PluxumPackageManifest, type PluxumPackageMetadata } from '@pluxum/sdk'
+import { PLUGIN_ID_RE, type PluxumPackageManifest } from '@pluxum/sdk'
+import { z } from 'zod'
+import { readMigrationsFromDir } from '../migrate/runner.ts'
 import { scanDestructiveSql, sha256Hex, type DestructiveSqlFinding } from '../migrate/sql-safety.ts'
 
 export interface MigrationFileReview {
@@ -37,53 +39,41 @@ export interface TopoSortResult {
 	readonly duplicateProviders: Readonly<Record<string, readonly string[]>>
 }
 
-function toPlainObject(value: unknown): Record<string, unknown> | undefined {
-	if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-	return Object.fromEntries(Object.entries(value))
-}
+const strings = z.array(z.string())
+const flag = z.boolean().optional()
 
-function asStringRecord(value: unknown): Readonly<Record<string, string>> | undefined {
-	const obj = toPlainObject(value)
-	if (!obj) return undefined
-	const out: Record<string, string> = {}
-	for (const [key, entry] of Object.entries(obj)) {
-		if (typeof entry === 'string') out[key] = entry
-	}
-	return out
-}
+const Capabilities = z.object({
+	database: flag,
+	secrets: flag,
+	network: strings.optional(),
+	storage: flag,
+	slots: strings.optional(),
+	pages: strings.optional(),
+	permissions: strings.optional(),
+	hooks: strings.optional(),
+})
 
-function asCapabilities(value: unknown): PluxumPackageMetadata['capabilities'] | undefined {
-	const obj = toPlainObject(value)
-	if (!obj) return undefined
-	return {
-		database: typeof obj.database === 'boolean' ? obj.database : undefined,
-		secrets: typeof obj.secrets === 'boolean' ? obj.secrets : undefined,
-		network: Array.isArray(obj.network)
-			? obj.network.filter((x): x is string => typeof x === 'string')
-			: undefined,
-		storage: typeof obj.storage === 'boolean' ? obj.storage : undefined,
-		slots: Array.isArray(obj.slots)
-			? obj.slots.filter((x): x is string => typeof x === 'string')
-			: undefined,
-		pages: Array.isArray(obj.pages)
-			? obj.pages.filter((x): x is string => typeof x === 'string')
-			: undefined,
-		permissions: Array.isArray(obj.permissions)
-			? obj.permissions.filter((x): x is string => typeof x === 'string')
-			: undefined,
-		hooks: Array.isArray(obj.hooks)
-			? obj.hooks.filter((x): x is string => typeof x === 'string')
-			: undefined,
-	}
-}
+const PackageJson = z.object({
+	name: z.string(),
+	version: z.string(),
+	main: z.string().optional(),
+	module: z.string().optional(),
+	exports: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+	pluxum: z.object({
+		id: z.string().regex(PLUGIN_ID_RE, 'must be a valid plugin id'),
+		engine: z.string().optional(),
+		title: z.record(z.string(), z.string()).optional(),
+		category: z.string().optional(),
+		inject: strings.default([]),
+		optional: strings.default([]),
+		provides: z.string().nullable().default(null),
+		capabilities: Capabilities.optional(),
+		legacyExtId: z.string().optional(),
+		entry: z.string().optional(),
+	}),
+})
 
-function asStringArray(value: unknown, label: string): string[] {
-	if (value === undefined) return []
-	if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
-		throw new TypeError(`Invalid ${label}: expected array of strings`)
-	}
-	return [...value]
-}
+const Conditions = z.object({ import: z.string().optional(), default: z.string().optional() })
 
 function resolveSafePath(baseDir: string, target: string): string {
 	const resolvedBase = resolve(baseDir)
@@ -95,19 +85,11 @@ function resolveSafePath(baseDir: string, target: string): string {
 	return resolvedTarget
 }
 
-function pickEntrySpecifier(pkg: Record<string, unknown>, meta: PluxumPackageMetadata): string {
-	if (typeof meta.entry === 'string' && meta.entry.length > 0) return meta.entry
-	const exportsField = toPlainObject(pkg.exports)
-	const dotExport = exportsField ? exportsField['.'] : undefined
-	if (typeof dotExport === 'string') return dotExport
-	const dotObj = toPlainObject(dotExport)
-	if (dotObj) {
-		if (typeof dotObj.import === 'string') return dotObj.import
-		if (typeof dotObj.default === 'string') return dotObj.default
-	}
-	if (typeof pkg.module === 'string') return pkg.module
-	if (typeof pkg.main === 'string') return pkg.main
-	return 'dist/server.mjs'
+function pickEntrySpecifier(pkg: z.infer<typeof PackageJson>): string {
+	const dot = typeof pkg.exports === 'object' ? pkg.exports['.'] : pkg.exports
+	const conditions = Conditions.safeParse(dot).data
+	const exported = typeof dot === 'string' ? dot : (conditions?.import ?? conditions?.default)
+	return pkg.pluxum.entry || exported || pkg.module || pkg.main || 'dist/server.mjs'
 }
 
 /**
@@ -116,86 +98,35 @@ function pickEntrySpecifier(pkg: Record<string, unknown>, meta: PluxumPackageMet
  */
 export async function readPluginManifest(pluginDir: string): Promise<StaticPluginReview> {
 	const resolvedDir = resolve(pluginDir)
-	const pkgRaw = await readFile(resolve(resolvedDir, 'package.json'), 'utf8')
-	const pkgJson: unknown = JSON.parse(pkgRaw)
-	const pkg = toPlainObject(pkgJson)
-	if (!pkg) throw new TypeError(`Invalid package.json in "${resolvedDir}"`)
-
-	const name = pkg.name
-	const version = pkg.version
-	if (typeof name !== 'string' || typeof version !== 'string') {
-		throw new TypeError(`package.json in "${resolvedDir}" must declare string name and version`)
+	const pkgJson: unknown = JSON.parse(await readFile(resolve(resolvedDir, 'package.json'), 'utf8'))
+	const parsed = PackageJson.safeParse(pkgJson)
+	if (!parsed.success) {
+		throw new TypeError(
+			`Invalid package.json in "${resolvedDir}": ${z.prettifyError(parsed.error)}`,
+		)
 	}
-
-	const rawPluxum = toPlainObject(pkg.pluxum)
-	if (!rawPluxum || typeof rawPluxum.id !== 'string' || !PLUGIN_ID_RE.test(rawPluxum.id)) {
-		throw new TypeError(`package.json#pluxum in "${resolvedDir}" must declare a valid plugin id`)
-	}
-
-	const inject = asStringArray(rawPluxum.inject, 'pluxum.inject')
-	const optional = asStringArray(rawPluxum.optional, 'pluxum.optional')
-	const provides =
-		rawPluxum.provides === undefined || rawPluxum.provides === null
-			? null
-			: typeof rawPluxum.provides === 'string'
-				? rawPluxum.provides
-				: (() => {
-						throw new TypeError(`Invalid pluxum.provides in "${resolvedDir}"`)
-					})()
-
-	const metadata: PluxumPackageMetadata = {
-		id: rawPluxum.id,
-		engine: typeof rawPluxum.engine === 'string' ? rawPluxum.engine : undefined,
-		title: asStringRecord(rawPluxum.title),
-		category: typeof rawPluxum.category === 'string' ? rawPluxum.category : undefined,
-		inject,
-		optional,
-		provides,
-		capabilities: asCapabilities(rawPluxum.capabilities),
-		legacyExtId: typeof rawPluxum.legacyExtId === 'string' ? rawPluxum.legacyExtId : undefined,
-		entry: typeof rawPluxum.entry === 'string' ? rawPluxum.entry : undefined,
-	}
-
-	const manifest: PluxumPackageManifest = {
-		name,
-		version,
-		main: typeof pkg.main === 'string' ? pkg.main : undefined,
-		module: typeof pkg.module === 'string' ? pkg.module : undefined,
-		exports: toPlainObject(pkg.exports),
-		pluxum: metadata,
-	}
-
-	const entryPath = resolveSafePath(resolvedDir, pickEntrySpecifier(pkg, metadata))
-
+	const pkg = parsed.data
 	const migrationsDir = resolve(resolvedDir, 'migrations')
-	let entries: string[] = []
-	try {
-		entries = (await readdir(migrationsDir)).filter((file) => file.endsWith('.sql')).toSorted()
-	} catch (error) {
-		const code =
-			typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
-		if (code !== 'ENOENT') throw error
-	}
-
-	const migrations: MigrationFileReview[] = await Promise.all(
-		entries.map(async (filename) => {
-			const filePath = resolveSafePath(migrationsDir, filename)
-			const sql = await readFile(filePath, 'utf8')
-			return {
-				filename,
-				path: filePath,
-				sha256: sha256Hex(sql),
-				sql,
-				destructiveFindings: scanDestructiveSql(sql),
-			}
-		}),
-	)
+	const scripts = await readMigrationsFromDir(migrationsDir)
 
 	return {
 		pluginDir: resolvedDir,
-		entryPath,
-		manifest,
-		migrations,
+		entryPath: resolveSafePath(resolvedDir, pickEntrySpecifier(pkg)),
+		manifest: {
+			name: pkg.name,
+			version: pkg.version,
+			main: pkg.main,
+			module: pkg.module,
+			exports: typeof pkg.exports === 'object' ? pkg.exports : undefined,
+			pluxum: pkg.pluxum,
+		},
+		migrations: scripts.map(({ filename, sql }) => ({
+			filename,
+			path: resolve(migrationsDir, filename),
+			sha256: sha256Hex(sql),
+			sql,
+			destructiveFindings: scanDestructiveSql(sql),
+		})),
 	}
 }
 
@@ -277,15 +208,7 @@ export function topoSortPlugins(descriptors: readonly PluginTopologyDescriptor[]
 		for (const service of deps) {
 			const providerId = providerByService.get(service)
 			if (!providerId || blocked.has(providerId)) continue
-			if (providerId === id) {
-				// Self-dependency counts as a cycle edge.
-				const edges = adjacency.get(providerId)
-				if (edges && !edges.has(id)) {
-					edges.add(id)
-					inDegree.set(id, (inDegree.get(id) ?? 0) + 1)
-				}
-				continue
-			}
+			// A self-dependency is an edge like any other and so shows up as a cycle.
 			const edges = adjacency.get(providerId)
 			if (edges && !edges.has(id)) {
 				edges.add(id)

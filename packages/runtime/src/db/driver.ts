@@ -1,4 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
 import type { PGlite } from '@electric-sql/pglite'
 import type { PluginDatabase } from '@pluxum/sdk'
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres'
@@ -64,7 +63,6 @@ export function createPgRuntimeDatabase(
 	const ownsPool = options.ownsPool ?? typeof poolOrConnectionString === 'string'
 	const connectionString =
 		typeof poolOrConnectionString === 'string' ? poolOrConnectionString : undefined
-	const lockDepth = new AsyncLocalStorage<number>()
 
 	return {
 		kind: 'pg',
@@ -82,21 +80,11 @@ export function createPgRuntimeDatabase(
 			}
 		},
 		async withAdvisoryLock(lockName, fn) {
-			const depth = lockDepth.getStore() ?? 0
-			if (depth > 0) {
-				// Re-entrant advisory lock on the same call chain: run with a single connection.
-				const client = await pool.connect()
-				try {
-					return await fn(execOn(client))
-				} finally {
-					client.release()
-				}
-			}
 			const client = await pool.connect()
 			try {
 				await client.query(`SELECT pg_advisory_lock(hashtext($1))`, [lockName])
 				try {
-					return await lockDepth.run(depth + 1, () => fn(execOn(client)))
+					return await fn(execOn(client))
 				} finally {
 					await client.query(`SELECT pg_advisory_unlock(hashtext($1))`, [lockName]).catch(() => {})
 				}
