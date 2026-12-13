@@ -1,66 +1,40 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
-import { describe, expect, it } from 'vitest'
-import { ForumActivityPubPlugin } from '../src'
-import { signRequestHeaders } from '../src/signatures'
+import type { Authentication, ForumAuth } from '@pluxum/auth'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { createTestRuntime } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+	ACTIVITYPUB_MIGRATIONS_DIR,
+	ForumActivityPubPlugin,
+	setActivityPubFetchForTest,
+} from '../src'
+import { signRequestHeaders } from '../src/signatures.ts'
 
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-	override allowsOrigin(): boolean {
-		return true
-	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): never {
-		throw new Error('not used')
-	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-	override publicOrigin(): string | null {
-		return 'https://forum.example'
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const userId = request.headers.get('x-test-user')
+				return Promise.resolve(
+					userId === null ? { status: 'guest' } : { status: 'authenticated', userId },
+				)
+			},
+			allowsOrigin: (request: Request) => !request.headers.has('origin'),
+			publicOrigin: () => 'https://forum.example',
+			loginAvailable: () => false,
+			passwordLoginAvailable: () => false,
+			providerLabel: () => null,
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
+afterEach(() => {
+	setActivityPubFetchForTest(undefined)
+})
 
 describe('ForumActivityPubPlugin', () => {
 	it('serves WebFinger, NodeInfo, Actor/Outbox, verifies signed Follow -> Accept, and blocks private notes', async () => {
@@ -78,18 +52,7 @@ describe('ForumActivityPubPlugin', () => {
 		const remoteActor = 'https://remote.example/users/carol'
 		const remoteInbox = 'https://remote.example/users/carol/inbox'
 
-		await using host = await createHost()
-		await host.commit((change) => {
-			change.start(ForumCorePlugin.nodeAddress())
-			change.start(FakeAuth.nodeAddress())
-			change.start(ForumApiPlugin.nodeAddress())
-			change.start(ForumActivityPubPlugin.nodeAddress())
-		})
-		const core = host.require(ForumCorePlugin.nodeAddress())
-		const ap = host.require(ForumActivityPubPlugin.nodeAddress())
-
-		ap.setFetchForTest((input, init) => {
-			const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+		setActivityPubFetchForTest((url, init) => {
 			if (url === remoteActor) {
 				return Promise.resolve(
 					new Response(
@@ -108,7 +71,7 @@ describe('ForumActivityPubPlugin', () => {
 				)
 			}
 			const headers: Record<string, string> = {}
-			if (init?.headers && typeof init.headers === 'object') {
+			if (init?.headers && typeof init.headers === 'object' && !(init.headers instanceof Headers)) {
 				for (const [k, v] of Object.entries(init.headers)) {
 					if (typeof v === 'string') headers[k] = v
 				}
@@ -121,6 +84,16 @@ describe('ForumActivityPubPlugin', () => {
 			})
 			return Promise.resolve(new Response('Accepted', { status: 202 }))
 		})
+
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumActivityPubPlugin, { migrations: ACTIVITYPUB_MIGRATIONS_DIR })
+		await harness.runtime.startAll()
+
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
 
 		const adminUser = (
 			await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
@@ -166,32 +139,22 @@ describe('ForumActivityPubPlugin', () => {
 		const privOpenId = await core.openingPostIdOf(privPost.id)
 
 		// WebFinger + NodeInfo + Actor + Notes privacy
-		const wf = await host.http.fetch(
-			new Request(
-				new URL('/.well-known/webfinger?resource=acct:alice@forum.example', host.http.origin),
-			),
-		)
+		const wf = await harness.request('/.well-known/webfinger?resource=acct:alice@forum.example')
 		expect(wf.status).toBe(200)
 		const wfJson = await wf.json()
 		expect(wfJson.links[0].href).toBe('https://forum.example/ap/users/alice')
 
-		const ni = await host.http.fetch(new Request(new URL('/nodeinfo/2.0', host.http.origin)))
+		const ni = await harness.request('/nodeinfo/2.0')
 		expect(ni.status).toBe(200)
 		expect((await ni.json()).protocols).toContain('activitypub')
 
-		const actorRes = await host.http.fetch(
-			new Request(new URL('/ap/users/alice', host.http.origin)),
-		)
+		const actorRes = await harness.request('/ap/users/alice')
 		expect(actorRes.status).toBe(200)
 		expect((await actorRes.json()).publicKey.publicKeyPem).toContain('BEGIN PUBLIC KEY')
 
-		const privRes = await host.http.fetch(
-			new Request(new URL(`/ap/notes/${privOpenId}`, host.http.origin)),
-		)
+		const privRes = await harness.request(`/ap/notes/${privOpenId}`)
 		expect(privRes.status).toBe(404)
-		const pubRes = await host.http.fetch(
-			new Request(new URL(`/ap/notes/${pubOpenId}`, host.http.origin)),
-		)
+		const pubRes = await harness.request(`/ap/notes/${pubOpenId}`)
 		expect(pubRes.status).toBe(200)
 
 		// Unsigned inbox delivery is rejected 401.
@@ -201,17 +164,15 @@ describe('ForumActivityPubPlugin', () => {
 			actor: remoteActor,
 			object: 'https://forum.example/ap/users/alice',
 		})
-		const unsignedInbox = await host.http.fetch(
-			new Request(new URL('/ap/users/alice/inbox', host.http.origin), {
-				method: 'POST',
-				headers: { 'content-type': 'application/activity+json' },
-				body: followBody,
-			}),
-		)
+		const unsignedInbox = await harness.request('/ap/users/alice/inbox', {
+			method: 'POST',
+			headers: { 'content-type': 'application/activity+json' },
+			body: followBody,
+		})
 		expect(unsignedInbox.status).toBe(401)
 
 		// Signed Follow succeeds and triggers signed Accept(Follow) outbound delivery.
-		const inboxUrl = new URL('/ap/users/alice/inbox', host.http.origin)
+		const inboxUrl = new URL('/ap/users/alice/inbox', 'http://pluxum.test')
 		const sigHeaders = signRequestHeaders(
 			new URL(inboxUrl.pathname, 'https://forum.example'),
 			'POST',
@@ -219,17 +180,15 @@ describe('ForumActivityPubPlugin', () => {
 			`${remoteActor}#main-key`,
 			remotePair.privateKey,
 		)
-		const signedInbox = await host.http.fetch(
-			new Request(inboxUrl, {
-				method: 'POST',
-				headers: {
-					...sigHeaders,
-					host: inboxUrl.host,
-					'content-type': 'application/activity+json',
-				},
-				body: followBody,
-			}),
-		)
+		const signedInbox = await harness.request('/ap/users/alice/inbox', {
+			method: 'POST',
+			headers: {
+				...sigHeaders,
+				host: inboxUrl.host,
+				'content-type': 'application/activity+json',
+			},
+			body: followBody,
+		})
 		expect(signedInbox.status).toBe(202)
 		expect(deliveries.some((d) => d.url === remoteInbox && d.body.includes('"Accept"'))).toBe(true)
 

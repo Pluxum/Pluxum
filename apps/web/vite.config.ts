@@ -24,6 +24,7 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/presence',
 	'@pluxum/search',
 	'@pluxum/og',
+	'@pluxum/activitypub',
 	'@pluxum/runtime',
 	'@pluxum/runtime/http',
 	'@pluxum/runtime/vite',
@@ -70,6 +71,7 @@ const BUILT_IN_PLUGINS = new Set([
 	'@pluxum/presence',
 	'@pluxum/search',
 	'@pluxum/og',
+	'@pluxum/activitypub',
 ])
 
 export default defineConfig({
