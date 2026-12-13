@@ -13,6 +13,7 @@ import { ForumFooterPlugin } from '@pluxum/footer'
 import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumSearchPlugin, SEARCH_MIGRATIONS_DIR } from '@pluxum/search'
 import { ForumOgPlugin, OG_WORKER_FILE } from '@pluxum/og'
+import { ACTIVITYPUB_MIGRATIONS_DIR, ForumActivityPubPlugin } from '@pluxum/activitypub'
 import { ATTACHMENTS_MIGRATIONS_DIR, ForumAttachmentsPlugin } from '@pluxum/attachments'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import {
@@ -254,6 +255,9 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('og')) {
 		runtime.registerBuiltIn(ForumOgPlugin)
+	}
+	if (!runtime.getState('activitypub')) {
+		runtime.registerBuiltIn(ForumActivityPubPlugin, { migrations: ACTIVITYPUB_MIGRATIONS_DIR })
 	}
 
 	await runtime.startAll()

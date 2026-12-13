@@ -1,71 +1,74 @@
 import { randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
+import { publicHttpUrl, type ForumApiService } from '@pluxum/api'
+import type { ForumAuth } from '@pluxum/auth'
+import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
+import type { ForumApi } from '@pluxum/core/types'
 import { errorDetail, failure, GUEST, isEntityId, type Principal } from '@pluxum/domain'
-import { ForumApiPlugin, fetchPublicHttp, publicHttpUrl } from '@pluxum/api'
-import { ForumAuth } from '@pluxum/auth'
-import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
-import { and, count, eq, isNull, or } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import * as v from 'valibot'
-import * as f from 'valibot-form'
+import { definePlugin, type PluginHttpRequestInit } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { and, eq, isNull, or } from 'drizzle-orm'
+import { z } from 'zod'
 import {
-	ActivityPubDatabase,
+	activitypubTables,
 	apDeliveries,
 	apFollowers,
 	apFollowing,
 	apKeys,
 	apObjects,
-} from './database'
-import { generateActorKeyPair, signRequestHeaders, verifyRequestSignature } from './signatures'
-import { ActivityPubWorkbench, type ActivityPubStatus } from './workbench'
+} from './database.ts'
+import { generateActorKeyPair, signRequestHeaders, verifyRequestSignature } from './signatures.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+export {
+	activitypubSchema,
+	activitypubTables,
+	apDeliveries,
+	apFollowers,
+	apFollowing,
+	apKeys,
+	apObjects,
+	type ActivityPubTables,
+} from './database.ts'
+
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const ACTIVITYPUB_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 export const ACTIVITYPUB_EXT_ID = 'forum-activitypub'
 export const ACTIVITYPUB_HOOK_ID = 'forum-activitypub.federate'
 
-export const ForumActivityPubConfig = v.object({
-	enabled: v.optional(v.pipe(v.boolean(), f.formMeta({ title: '启用 ActivityPub 联邦' })), true),
-	publicOrigin: v.optional(
-		v.pipe(
-			v.string(),
-			f.formMeta({
-				title: '对外公网 Origin（可选）',
-				description: '留空时自动沿用 Pluxum Auth 的公网地址',
-			}),
-		),
-		'',
-	),
-	blockedDomains: v.optional(
-		v.pipe(v.string(), f.formMeta({ title: '屏蔽的远程实例域名（逗号分隔）' })),
-		'',
-	),
+export const ForumActivityPubConfig = z.object({
+	enabled: z.boolean().default(true).meta({ title: '启用 ActivityPub 联邦' }),
+	publicOrigin: z.string().default('').meta({
+		title: '对外公网 Origin（可选）',
+		description: '留空时自动沿用 Pluxum Auth 的公网地址',
+	}),
+	blockedDomains: z.string().default('').meta({ title: '屏蔽的远程实例域名（逗号分隔）' }),
 })
-export type ForumActivityPubConfig = v.InferOutput<typeof ForumActivityPubConfig>
+export type ForumActivityPubConfig = z.infer<typeof ForumActivityPubConfig>
 
-const ActorSummaryDto = Type.Object({
-	actorUri: Type.String(),
-	inboxUri: Type.String(),
-	status: Type.Optional(Type.String()),
+const ActorSummaryDto = z.object({
+	actorUri: z.string(),
+	inboxUri: z.string(),
+	status: z.string().optional(),
 })
+type ActorSummaryDto = z.infer<typeof ActorSummaryDto>
 
-const StatusDto = Type.Object({
-	enabled: Type.Boolean(),
-	fediverseHandle: Type.String(),
-	actorUri: Type.String(),
-	followersCount: Type.Integer(),
-	followingCount: Type.Integer(),
-	followers: Type.Array(ActorSummaryDto),
-	following: Type.Array(ActorSummaryDto),
+const StatusDto = z.object({
+	enabled: z.boolean(),
+	fediverseHandle: z.string(),
+	actorUri: z.string(),
+	followersCount: z.number().int(),
+	followingCount: z.number().int(),
+	followers: z.array(ActorSummaryDto),
+	following: z.array(ActorSummaryDto),
 })
+type StatusDto = z.infer<typeof StatusDto>
 
-const StatusInput = Type.Object({ handle: Type.String({ minLength: 1, maxLength: 64 }) })
-const FollowInput = Type.Object({ acct: Type.String({ minLength: 3, maxLength: 200 }) })
-const UnfollowInput = Type.Object({ actorUri: Type.String({ minLength: 8, maxLength: 500 }) })
-const UnfollowOutput = Type.Object({ actorUri: Type.String(), unfollowed: Type.Boolean() })
+const StatusInput = z.object({ handle: z.string().min(1).max(64) })
+const FollowInput = z.object({ acct: z.string().min(3).max(200) })
+const UnfollowInput = z.object({ actorUri: z.string().min(8).max(500) })
+const UnfollowOutput = z.object({ actorUri: z.string(), unfollowed: z.boolean() })
+type UnfollowOutput = z.infer<typeof UnfollowOutput>
 
 function record(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null
@@ -79,124 +82,94 @@ function escapeHtml(text: string): string {
 		.replaceAll('"', '&quot;')
 }
 
-type FetchLike = (
-	input: Parameters<typeof fetch>[0],
-	init?: Parameters<typeof fetch>[1],
-) => Promise<Response>
+type FetchLike = (url: string, init?: PluginHttpRequestInit) => Promise<Response>
 
-const fetchOverrides = new WeakMap<ForumActivityPubPlugin, FetchLike>()
+let testFetchOverride: FetchLike | undefined
+
+/** Test hook for intercepting outbound ActivityPub HTTP requests offline. */
+export function setActivityPubFetchForTest(fn: FetchLike | undefined): void {
+	testFetchOverride = fn
+}
+
+// Keep service type imports active so `@pluxum/sdk` `Services` augmentation stays visible.
+type _RequiredServices = readonly [ForumApi, ForumApiService, ForumAuth]
 
 /**
  * ActivityPub / Fediverse federation (`@pluxum/activitypub`).
  * Exposes WebFinger, NodeInfo 2.0, ActivityStreams Actor/Outbox/Notes, RSA-2048 signed
  * inbox & outbound deliveries, and keeps non-public category content strictly isolated.
  */
-@Plugin({ displayName: 'Pluxum ActivityPub', startTimeoutMs: 30_000 })
-export class ForumActivityPubPlugin extends BasePlugin {
-	private database!: PluginDatabaseHandle<typeof ActivityPubDatabase>
-	private readonly config = this.configs.use(ForumActivityPubConfig)
-
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-		private readonly auth: ForumAuth,
-	) {
-		super()
+export class ForumActivityPubPlugin extends definePlugin({
+	id: 'activitypub',
+	inject: ['forum', 'api', 'auth'],
+	config: ForumActivityPubConfig,
+	database: activitypubTables,
+}) {
+	private doFetch(url: string, init?: PluginHttpRequestInit): Promise<Response> {
+		return testFetchOverride ? testFetchOverride(url, init) : this.ctx.http.fetch(url, init)
 	}
 
-	/** Injects a custom `fetch` implementation for offline/unit testing. */
-	setFetchForTest(fn: FetchLike): void {
-		fetchOverrides.set(this, fn)
-	}
-
-	private doFetch(input: string, init?: Parameters<typeof fetch>[1]): Promise<Response> {
-		const impl = fetchOverrides.get(this)
-		return impl ? impl(input, init) : fetchPublicHttp(input, init)
-	}
-
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(ActivityPubDatabase)
-
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${ACTIVITYPUB_EXT_ID}.removal`,
-				remove: async ({ userId }) => {
-					await this.database.transaction(async (tx) => {
-						await tx.delete(apKeys).where(eq(apKeys.userId, userId))
-						await tx.delete(apFollowers).where(eq(apFollowers.userId, userId))
-						await tx.delete(apFollowing).where(eq(apFollowing.userId, userId))
-					})
-				},
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: ACTIVITYPUB_EXT_ID,
-				slots: ['user.header', 'user.profile.tabs'],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
-				id: ACTIVITYPUB_HOOK_ID,
-				afterWrite: (event) => this.onPostWritten(event),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerRawHandler({
-				id: `${ACTIVITYPUB_EXT_ID}.well-known`,
-				scope: 'well-known',
-				handle: (req) => this.handleWellKnown(req),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerRawHandler({
-				id: `${ACTIVITYPUB_EXT_ID}.ap`,
-				scope: 'ap',
-				handle: (req) => this.handleAp(req),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: ACTIVITYPUB_EXT_ID,
-				action: 'status',
-				method: 'GET',
-				login: false,
-				input: StatusInput,
-				output: StatusDto,
-				handle: ({ input }) => this.getStatus(input.handle),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: ACTIVITYPUB_EXT_ID,
-				action: 'follow',
-				method: 'POST',
-				login: true,
-				input: FollowInput,
-				output: ActorSummaryDto,
-				handle: ({ principal, input }) => this.followRemote(principal, input.acct),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: ACTIVITYPUB_EXT_ID,
-				action: 'unfollow',
-				method: 'POST',
-				login: true,
-				input: UnfollowInput,
-				output: UnfollowOutput,
-				handle: ({ principal, input }) => this.unfollowRemote(principal, input.actorUri),
-			}),
-		)
-
-		this.ctx.service(WorkbenchRef)?.publish(ActivityPubWorkbench, {
-			activitypub: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+	override setup(): void {
+		this.forum.registerUserRemoval({
+			id: `${ACTIVITYPUB_EXT_ID}.removal`,
+			remove: async ({ userId }) => {
+				await this.ctx.db.transaction(async (tx) => {
+					await tx.delete(apKeys).where(eq(apKeys.userId, userId))
+					await tx.delete(apFollowers).where(eq(apFollowers.userId, userId))
+					await tx.delete(apFollowing).where(eq(apFollowing.userId, userId))
+				})
+			},
+		})
+		this.forum.registerUiSlots({
+			id: ACTIVITYPUB_EXT_ID,
+			slots: ['user.header', 'user.profile.tabs'],
+		})
+		this.forum.registerPostHook({
+			id: ACTIVITYPUB_HOOK_ID,
+			afterWrite: (event) => this.onPostWritten(event),
+		})
+		this.api.registerRawHandler({
+			id: `${ACTIVITYPUB_EXT_ID}.well-known`,
+			scope: 'well-known',
+			handle: (req) => this.handleWellKnown(req),
+		})
+		this.api.registerRawHandler({
+			id: `${ACTIVITYPUB_EXT_ID}.ap`,
+			scope: 'ap',
+			handle: (req) => this.handleAp(req),
+		})
+		this.api.registerExtAction({
+			extId: ACTIVITYPUB_EXT_ID,
+			action: 'status',
+			method: 'GET',
+			login: false,
+			input: StatusInput,
+			output: StatusDto,
+			handle: ({ input }) => this.getStatus(input.handle),
+		})
+		this.api.registerExtAction({
+			extId: ACTIVITYPUB_EXT_ID,
+			action: 'follow',
+			method: 'POST',
+			login: true,
+			input: FollowInput,
+			output: ActorSummaryDto,
+			handle: ({ principal, input }) => this.followRemote(principal, input.acct),
+		})
+		this.api.registerExtAction({
+			extId: ACTIVITYPUB_EXT_ID,
+			action: 'unfollow',
+			method: 'POST',
+			login: true,
+			input: UnfollowInput,
+			output: UnfollowOutput,
+			handle: ({ principal, input }) => this.unfollowRemote(principal, input.actorUri),
 		})
 	}
 
 	private origin(): string {
 		const raw =
-			this.config.publicOrigin.trim() || this.auth.publicOrigin() || 'https://pluxum.example'
+			this.ctx.config.publicOrigin.trim() || this.auth.publicOrigin() || 'https://pluxum.example'
 		return raw.endsWith('/') ? raw.slice(0, -1) : raw
 	}
 
@@ -210,46 +183,24 @@ export class ForumActivityPubPlugin extends BasePlugin {
 
 	private blockedSet(): Set<string> {
 		return new Set(
-			this.config.blockedDomains
+			this.ctx.config.blockedDomains
 				.split(',')
 				.map((s) => s.trim().toLowerCase())
 				.filter(Boolean),
 		)
 	}
 
-	private async workbenchStatus(): Promise<ActivityPubStatus> {
-		const [[f1], [f2], [deliv]] = await this.database.read((db) =>
-			Promise.all([
-				db.select({ value: count() }).from(apFollowers),
-				db.select({ value: count() }).from(apFollowing),
-				db.select({ value: count() }).from(apDeliveries),
-			]),
-		)
-		return {
-			enabled: this.config.enabled,
-			followers: f1?.value ?? 0,
-			following: f2?.value ?? 0,
-			deliveries: deliv?.value ?? 0,
-		}
-	}
-
 	private async ensureKeys(
 		userId: string,
 	): Promise<Readonly<{ publicKeyPem: string; privateKeyPem: string }>> {
-		const [existing] = await this.database.read((db) =>
-			db.select().from(apKeys).where(eq(apKeys.userId, userId)),
-		)
+		const [existing] = await this.ctx.db.select().from(apKeys).where(eq(apKeys.userId, userId))
 		if (existing) return existing
 		const pair = generateActorKeyPair()
-		await this.database.transaction((tx) =>
-			tx
-				.insert(apKeys)
-				.values({ userId, publicKeyPem: pair.publicKeyPem, privateKeyPem: pair.privateKeyPem })
-				.onConflictDoNothing(),
-		)
-		const [stored] = await this.database.read((db) =>
-			db.select().from(apKeys).where(eq(apKeys.userId, userId)),
-		)
+		await this.ctx.db
+			.insert(apKeys)
+			.values({ userId, publicKeyPem: pair.publicKeyPem, privateKeyPem: pair.privateKeyPem })
+			.onConflictDoNothing()
+		const [stored] = await this.ctx.db.select().from(apKeys).where(eq(apKeys.userId, userId))
 		return stored ?? pair
 	}
 
@@ -269,8 +220,9 @@ export class ForumActivityPubPlugin extends BasePlugin {
 	}
 
 	private async handleWellKnown(request: Request): Promise<Response | null> {
-		if (!this.config.enabled)
+		if (!this.ctx.config.enabled) {
 			return Response.json(errorDetail('activitypub.disabled'), { status: 404 })
+		}
 		const url = new URL(request.url)
 		if (url.pathname === '/.well-known/webfinger' && request.method === 'GET') {
 			const resource = url.searchParams.get('resource') ?? ''
@@ -279,7 +231,7 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			if (!handle || (host && host.toLowerCase() !== this.domain().toLowerCase())) {
 				return new Response('Not found', { status: 404 })
 			}
-			const user = await this.core.findUserByHandle(handle)
+			const user = await this.forum.findUserByHandle(handle)
 			if (!user) return new Response('Not found', { status: 404 })
 			const actorUri = this.actorIdFor(user.handle)
 			return this.asJson(
@@ -313,7 +265,7 @@ export class ForumActivityPubPlugin extends BasePlugin {
 					software: { name: 'pluxum', version: '0.1.0' },
 					protocols: ['activitypub'],
 					openRegistrations: true,
-					metadata: { nodeName: this.core.site().name },
+					metadata: { nodeName: this.forum.site().name },
 				},
 				200,
 				'application/json; charset=utf-8',
@@ -323,8 +275,9 @@ export class ForumActivityPubPlugin extends BasePlugin {
 	}
 
 	private async handleAp(request: Request): Promise<Response | null> {
-		if (!this.config.enabled)
+		if (!this.ctx.config.enabled) {
 			return Response.json(errorDetail('activitypub.disabled'), { status: 404 })
+		}
 		const url = new URL(request.url)
 		const path = url.pathname
 
@@ -343,7 +296,7 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		const userMatch = /^\/ap\/users\/([^/]+)$/u.exec(path)
 		if (userMatch?.[1]) {
 			const handle = decodeURIComponent(userMatch[1])
-			const user = await this.core.findUserByHandle(handle)
+			const user = await this.forum.findUserByHandle(handle)
 			if (!user) return new Response('Not found', { status: 404 })
 			const keys = await this.ensureKeys(user.id)
 			const id = this.actorIdFor(user.handle)
@@ -370,10 +323,10 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		const outboxMatch = /^\/ap\/users\/([^/]+)\/outbox$/u.exec(path)
 		if (outboxMatch?.[1]) {
 			const handle = decodeURIComponent(outboxMatch[1])
-			const user = await this.core.findUserByHandle(handle)
+			const user = await this.forum.findUserByHandle(handle)
 			if (!user) return new Response('Not found', { status: 404 })
 			const actorUri = this.actorIdFor(user.handle)
-			const posts = await this.core.listRecentPublicPostsByUser(user.id, 20)
+			const posts = await this.forum.listRecentPublicPostsByUser(user.id, 20)
 			const items = posts.map((p) => {
 				const noteId = `${this.origin()}/ap/notes/${p.postId}`
 				return {
@@ -406,20 +359,19 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		if (listMatch?.[1] && listMatch[2]) {
 			const handle = decodeURIComponent(listMatch[1])
 			const kind = listMatch[2]
-			const user = await this.core.findUserByHandle(handle)
+			const user = await this.forum.findUserByHandle(handle)
 			if (!user) return new Response('Not found', { status: 404 })
 			const actorUri = this.actorIdFor(user.handle)
-			const rows = await this.database.read((db) =>
+			const rows =
 				kind === 'followers'
-					? db
+					? await this.ctx.db
 							.select({ actorUri: apFollowers.actorUri })
 							.from(apFollowers)
 							.where(eq(apFollowers.userId, user.id))
-					: db
+					: await this.ctx.db
 							.select({ actorUri: apFollowing.actorUri })
 							.from(apFollowing)
-							.where(and(eq(apFollowing.userId, user.id), eq(apFollowing.status, 'accepted'))),
-			)
+							.where(and(eq(apFollowing.userId, user.id), eq(apFollowing.status, 'accepted')))
 			return this.asJson({
 				'@context': 'https://www.w3.org/ns/activitystreams',
 				id: `${actorUri}/${kind}`,
@@ -432,12 +384,13 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		const noteMatch = /^\/ap\/notes\/([^/]+)$/u.exec(path)
 		if (noteMatch?.[1]) {
 			const postId = noteMatch[1]
-			const publicCheck = await this.core.locatePost(GUEST, postId)
+			const publicCheck = await this.forum.locatePost(GUEST, postId)
 			if (publicCheck.isErr()) return new Response('Not found', { status: 404 })
-			const snap = await this.core.postSnapshot(postId)
-			if (!snap || (await this.core.anonymousThreadIds([snap.threadId])).size)
+			const snap = await this.forum.postSnapshot(postId)
+			if (!snap || (await this.forum.anonymousThreadIds([snap.threadId])).size) {
 				return new Response('Not found', { status: 404 })
-			const author = await this.core.getUser(snap.authorId)
+			}
+			const author = await this.forum.getUser(snap.authorId)
 			if (author.isErr()) return new Response('Not found', { status: 404 })
 			const actorUri = this.actorIdFor(author.value.handle)
 			return this.asJson({
@@ -459,7 +412,10 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			const res = await this.doFetch(actorUrl, {
 				headers: { accept: 'application/activity+json, application/ld+json, application/json' },
 			})
-			if (!res.ok) return null
+			if (!res.ok) {
+				await res.body?.cancel()
+				return null
+			}
 			const json: unknown = await res.json()
 			if (!record(json) || json.id !== actorUrl) return null
 			const pk = json.publicKey
@@ -468,8 +424,9 @@ export class ForumActivityPubPlugin extends BasePlugin {
 				pk.id === keyId &&
 				pk.owner === actorUrl &&
 				typeof pk.publicKeyPem === 'string'
-			)
+			) {
 				return pk.publicKeyPem
+			}
 			return null
 		} catch {
 			return null
@@ -483,15 +440,19 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			const res = await this.doFetch(actorUri, {
 				headers: { accept: 'application/activity+json, application/ld+json, application/json' },
 			})
-			if (!res.ok) return null
+			if (!res.ok) {
+				await res.body?.cancel()
+				return null
+			}
 			const json: unknown = await res.json()
 			if (
 				!record(json) ||
 				json.id !== actorUri ||
 				typeof json.inbox !== 'string' ||
 				!publicHttpUrl(json.inbox)
-			)
+			) {
 				return null
+			}
 			const endpoints = record(json.endpoints) ? json.endpoints : null
 			const sharedInboxUri =
 				endpoints && typeof endpoints.sharedInbox === 'string' ? endpoints.sharedInbox : null
@@ -520,14 +481,16 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		const actorUri = activity.actor
 		try {
 			const host = new URL(actorUri).host.toLowerCase()
-			if (this.blockedSet().has(host))
+			if (this.blockedSet().has(host)) {
 				return Response.json({ error: 'blocked domain' }, { status: 403 })
+			}
 		} catch {
 			return Response.json({ error: 'invalid actor URI' }, { status: 400 })
 		}
 
-		if (!publicHttpUrl(actorUri) || new URL(actorUri).origin === new URL(this.origin()).origin)
+		if (!publicHttpUrl(actorUri) || new URL(actorUri).origin === new URL(this.origin()).origin) {
 			return new Response('Invalid remote actor', { status: 403 })
+		}
 		const verified = await verifyRequestSignature(
 			request,
 			rawBody,
@@ -553,28 +516,26 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		if (activity.type === 'Follow') {
 			const handle = targetHandleFromObj(activity.object)
 			if (!handle) return new Response('Accepted', { status: 202 })
-			const user = await this.core.findUserByHandle(handle)
+			const user = await this.forum.findUserByHandle(handle)
 			if (!user) return new Response('Not found', { status: 404 })
 			const remote = await this.fetchRemoteActor(actorUri)
 			const inboxUri = remote?.inboxUri ?? `${actorUri}/inbox`
-			await this.database.transaction((tx) =>
-				tx
-					.insert(apFollowers)
-					.values({
-						userId: user.id,
-						actorUri,
+			await this.ctx.db
+				.insert(apFollowers)
+				.values({
+					userId: user.id,
+					actorUri,
+					inboxUri,
+					sharedInboxUri: remote?.sharedInboxUri ?? null,
+				})
+				.onConflictDoUpdate({
+					target: [apFollowers.userId, apFollowers.actorUri],
+					set: {
 						inboxUri,
 						sharedInboxUri: remote?.sharedInboxUri ?? null,
-					})
-					.onConflictDoUpdate({
-						target: [apFollowers.userId, apFollowers.actorUri],
-						set: {
-							inboxUri,
-							sharedInboxUri: remote?.sharedInboxUri ?? null,
-							acceptedAt: new Date(),
-						},
-					}),
-			)
+						acceptedAt: new Date(),
+					},
+				})
 			const localActor = this.actorIdFor(user.handle)
 			await this.deliverSigned(user.id, `${localActor}#main-key`, inboxUri, {
 				'@context': 'https://www.w3.org/ns/activitystreams',
@@ -590,13 +551,11 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			if (activity.object.actor !== actorUri) return new Response('Actor mismatch', { status: 403 })
 			const handle = targetHandleFromObj(activity.object.object)
 			if (handle) {
-				const user = await this.core.findUserByHandle(handle)
+				const user = await this.forum.findUserByHandle(handle)
 				if (user) {
-					await this.database.transaction((tx) =>
-						tx
-							.delete(apFollowers)
-							.where(and(eq(apFollowers.userId, user.id), eq(apFollowers.actorUri, actorUri))),
-					)
+					await this.ctx.db
+						.delete(apFollowers)
+						.where(and(eq(apFollowers.userId, user.id), eq(apFollowers.actorUri, actorUri)))
 				}
 			}
 			return new Response('Accepted', { status: 202 })
@@ -617,27 +576,25 @@ export class ForumActivityPubPlugin extends BasePlugin {
 				activity.object.object === actorUri
 					? targetHandleFromObj(activity.object.actor)
 					: undefined
-			const legacyUser = embedded ? await this.core.findUserByHandle(embedded) : null
-			const recipient = targetHandle ? await this.core.findUserByHandle(targetHandle) : null
+			const legacyUser = embedded ? await this.forum.findUserByHandle(embedded) : null
+			const recipient = targetHandle ? await this.forum.findUserByHandle(targetHandle) : null
 			if (targetHandle && !recipient) return new Response('Not found', { status: 404 })
-			await this.database.transaction((tx) =>
-				tx
-					.update(apFollowing)
-					.set({ status: 'accepted' })
-					.where(
-						and(
-							or(
-								eq(apFollowing.followId, followId),
-								legacyUser
-									? and(isNull(apFollowing.followId), eq(apFollowing.userId, legacyUser.id))
-									: undefined,
-							),
-							eq(apFollowing.status, 'pending'),
-							eq(apFollowing.actorUri, actorUri),
-							recipient ? eq(apFollowing.userId, recipient.id) : undefined,
+			await this.ctx.db
+				.update(apFollowing)
+				.set({ status: 'accepted' })
+				.where(
+					and(
+						or(
+							eq(apFollowing.followId, followId),
+							legacyUser
+								? and(isNull(apFollowing.followId), eq(apFollowing.userId, legacyUser.id))
+								: undefined,
 						),
+						eq(apFollowing.status, 'pending'),
+						eq(apFollowing.actorUri, actorUri),
+						recipient ? eq(apFollowing.userId, recipient.id) : undefined,
 					),
-			)
+				)
 			return new Response('Accepted', { status: 202 })
 		}
 
@@ -648,8 +605,9 @@ export class ForumActivityPubPlugin extends BasePlugin {
 				!publicHttpUrl(objId) ||
 				new URL(objId).origin !== new URL(actorUri).origin ||
 				activity.object.attributedTo !== actorUri
-			)
+			) {
 				return new Response('Invalid note ownership', { status: 403 })
+			}
 			const inReplyTo =
 				typeof activity.object.inReplyTo === 'string' ? activity.object.inReplyTo : null
 			let postId: string | null = null
@@ -657,25 +615,23 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			if (inReplyTo) {
 				const m = /\/ap\/notes\/([^/]+)$/u.exec(inReplyTo)
 				if (m?.[1] && isEntityId(m[1])) {
-					const snap = await this.core.postSnapshot(m[1])
+					const snap = await this.forum.postSnapshot(m[1])
 					if (snap) {
 						postId = snap.postId
 						threadId = snap.threadId
 					}
 				}
 			}
-			await this.database.transaction((tx) =>
-				tx
-					.insert(apObjects)
-					.values({
-						objectUri: objId,
-						postId,
-						threadId,
-						direction: 'inbound',
-						actorUri,
-					})
-					.onConflictDoNothing(),
-			)
+			await this.ctx.db
+				.insert(apObjects)
+				.values({
+					objectUri: objId,
+					postId,
+					threadId,
+					direction: 'inbound',
+					actorUri,
+				})
+				.onConflictDoNothing()
 			return new Response('Accepted', { status: 202 })
 		}
 
@@ -687,17 +643,15 @@ export class ForumActivityPubPlugin extends BasePlugin {
 						? activity.object.id
 						: null
 			if (objId) {
-				await this.database.transaction((tx) =>
-					tx
-						.delete(apObjects)
-						.where(
-							and(
-								eq(apObjects.objectUri, objId),
-								eq(apObjects.actorUri, actorUri),
-								eq(apObjects.direction, 'inbound'),
-							),
+				await this.ctx.db
+					.delete(apObjects)
+					.where(
+						and(
+							eq(apObjects.objectUri, objId),
+							eq(apObjects.actorUri, actorUri),
+							eq(apObjects.direction, 'inbound'),
 						),
-				)
+					)
 			}
 			return new Response('Accepted', { status: 202 })
 		}
@@ -725,48 +679,46 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			})
 			ok = res.ok
 			if (!ok) errText = `HTTP ${res.status}`
+			await res.body?.cancel()
 		} catch (error) {
 			errText = error instanceof Error ? error.message : String(error)
 		}
 
-		await this.database.transaction((tx) =>
-			tx.insert(apDeliveries).values({
-				inboxUri,
-				activityJson: payload,
-				attempts: 1,
-				status: ok ? 'delivered' : 'failed',
-				lastError: errText,
-			}),
-		)
+		await this.ctx.db.insert(apDeliveries).values({
+			inboxUri,
+			activityJson: payload,
+			attempts: 1,
+			status: ok ? 'delivered' : 'failed',
+			lastError: errText,
+		})
 		return ok
 	}
 
 	private async onPostWritten(event: PostAfterWriteEvent): Promise<void> {
-		if (!this.config.enabled) return
+		if (!this.ctx.config.enabled) return
 		if (event.kind !== 'thread.created' && event.kind !== 'post.created') return
-		const publicOk = await this.core.locatePost(GUEST, event.postId)
-		if (publicOk.isErr() || (await this.core.anonymousThreadIds([event.threadId])).size) return
-		const author = await this.core.getUser(event.authorId)
+		const publicOk = await this.forum.locatePost(GUEST, event.postId)
+		if (publicOk.isErr() || (await this.forum.anonymousThreadIds([event.threadId])).size) return
+		const author = await this.forum.getUser(event.authorId)
 		if (author.isErr()) return
 
 		const actorUri = this.actorIdFor(author.value.handle)
 		const noteId = `${this.origin()}/ap/notes/${event.postId}`
-		await this.database.transaction((tx) =>
-			tx
-				.insert(apObjects)
-				.values({
-					objectUri: noteId,
-					postId: event.postId,
-					threadId: event.threadId,
-					direction: 'outbound',
-					actorUri,
-				})
-				.onConflictDoNothing(),
-		)
+		await this.ctx.db
+			.insert(apObjects)
+			.values({
+				objectUri: noteId,
+				postId: event.postId,
+				threadId: event.threadId,
+				direction: 'outbound',
+				actorUri,
+			})
+			.onConflictDoNothing()
 
-		const followers = await this.database.read((db) =>
-			db.select().from(apFollowers).where(eq(apFollowers.userId, event.authorId)),
-		)
+		const followers = await this.ctx.db
+			.select()
+			.from(apFollowers)
+			.where(eq(apFollowers.userId, event.authorId))
 		if (followers.length === 0) return
 		const inboxes = [
 			...new Set(followers.map((follower) => follower.sharedInboxUri ?? follower.inboxUri)),
@@ -795,17 +747,15 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		)
 	}
 
-	async getStatus(handle: string): Promise<ForumResult<Static<typeof StatusDto>>> {
-		const user = await this.core.findUserByHandle(handle)
+	private async getStatus(handle: string): Promise<ForumResult<StatusDto>> {
+		const user = await this.forum.findUserByHandle(handle)
 		if (!user) return Result.err(failure('not_found', 'entity.not_found', { entity: 'user' }))
-		const [followers, following] = await this.database.read((db) =>
-			Promise.all([
-				db.select().from(apFollowers).where(eq(apFollowers.userId, user.id)),
-				db.select().from(apFollowing).where(eq(apFollowing.userId, user.id)),
-			]),
-		)
+		const [followers, following] = await Promise.all([
+			this.ctx.db.select().from(apFollowers).where(eq(apFollowers.userId, user.id)),
+			this.ctx.db.select().from(apFollowing).where(eq(apFollowing.userId, user.id)),
+		])
 		return Result.ok({
-			enabled: this.config.enabled,
+			enabled: this.ctx.config.enabled,
 			fediverseHandle: `@${user.handle}@${this.domain()}`,
 			actorUri: this.actorIdFor(user.handle),
 			followersCount: followers.length,
@@ -822,13 +772,13 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		})
 	}
 
-	async followRemote(
+	private async followRemote(
 		principal: Principal,
 		rawAcct: string,
-	): Promise<ForumResult<Static<typeof ActorSummaryDto>>> {
+	): Promise<ForumResult<ActorSummaryDto>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		if (!this.config.enabled) return Result.err(failure('forbidden', 'activitypub.disabled'))
+		if (!this.ctx.config.enabled) return Result.err(failure('forbidden', 'activitypub.disabled'))
 		const cleaned = rawAcct.trim().replace(/^@/u, '')
 		const parts = cleaned.split('@')
 		const remoteHost = parts[1]?.toLowerCase()
@@ -842,7 +792,10 @@ export class ForumActivityPubPlugin extends BasePlugin {
 				`https://${remoteHost}/.well-known/webfinger?resource=${encodeURIComponent(`acct:${cleaned}`)}`,
 				{ headers: { accept: 'application/jrd+json, application/json' } },
 			)
-			if (!wfRes.ok) return Result.err(failure('unavailable', 'activitypub.remote_error'))
+			if (!wfRes.ok) {
+				await wfRes.body?.cancel()
+				return Result.err(failure('unavailable', 'activitypub.remote_error'))
+			}
 			const wf: unknown = await wfRes.json()
 			const links = record(wf) && Array.isArray(wf.links) ? wf.links : []
 			const selfLink = links.find(
@@ -854,19 +807,17 @@ export class ForumActivityPubPlugin extends BasePlugin {
 			const actor = await this.fetchRemoteActor(actorUri)
 			if (!actor) return Result.err(failure('unavailable', 'activitypub.remote_error'))
 
-			const me = await this.core.getUser(userId)
+			const me = await this.forum.getUser(userId)
 			if (me.isErr()) return Result.err(me.error)
 			const localActor = this.actorIdFor(me.value.handle)
 			const followId = `${localActor}#follow-${randomUUID()}`
-			await this.database.transaction((tx) =>
-				tx
-					.insert(apFollowing)
-					.values({ userId, actorUri, followId, inboxUri: actor.inboxUri, status: 'pending' })
-					.onConflictDoUpdate({
-						target: [apFollowing.userId, apFollowing.actorUri],
-						set: { followId, inboxUri: actor.inboxUri, status: 'pending' },
-					}),
-			)
+			await this.ctx.db
+				.insert(apFollowing)
+				.values({ userId, actorUri, followId, inboxUri: actor.inboxUri, status: 'pending' })
+				.onConflictDoUpdate({
+					target: [apFollowing.userId, apFollowing.actorUri],
+					set: { followId, inboxUri: actor.inboxUri, status: 'pending' },
+				})
 			await this.deliverSigned(userId, `${localActor}#main-key`, actor.inboxUri, {
 				'@context': 'https://www.w3.org/ns/activitystreams',
 				id: followId,
@@ -880,17 +831,17 @@ export class ForumActivityPubPlugin extends BasePlugin {
 		}
 	}
 
-	async unfollowRemote(
+	private async unfollowRemote(
 		principal: Principal,
 		actorUri: string,
-	): Promise<ForumResult<Static<typeof UnfollowOutput>>> {
+	): Promise<ForumResult<UnfollowOutput>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		await this.database.transaction((tx) =>
-			tx
-				.delete(apFollowing)
-				.where(and(eq(apFollowing.userId, userId), eq(apFollowing.actorUri, actorUri))),
-		)
+		await this.ctx.db
+			.delete(apFollowing)
+			.where(and(eq(apFollowing.userId, userId), eq(apFollowing.actorUri, actorUri)))
 		return Result.ok({ actorUri, unfollowed: true })
 	}
 }
+
+export default ForumActivityPubPlugin
