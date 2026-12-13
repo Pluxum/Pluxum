@@ -10,9 +10,9 @@ import {
 	type UserDto,
 } from '@pluxum/domain'
 import { type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { Result } from '@pluxel/core/better-result'
+import { Result } from 'better-result'
 import { and, count, eq, inArray } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
+import { z } from 'zod'
 import { solutions } from '../database'
 import { excerptOf } from './solved-excerpt'
 
@@ -22,34 +22,34 @@ export { excerptOf, EXCERPT_CHARS } from './solved-excerpt'
 export const SOLVED_EXT_ID = 'forum-solved'
 export const SOLVED_POST_HOOK_ID = 'forum-solved.sync'
 
-const Author = Type.Object({ id: Type.String(), handle: Type.String(), displayName: Type.String() })
+const Author = z.object({ id: z.string(), handle: z.string(), displayName: z.string() })
 
 /** What a solved thread's `ext['forum-solved']` holds; unsolved threads have none. */
-export const ThreadSolution = Type.Object({
-	postId: Type.String(),
+export const ThreadSolution = z.object({
+	postId: z.string(),
 	/** The answer's floor number. */
-	floor: Type.Integer({ minimum: 2 }),
+	floor: z.number().int().min(2),
 	/** Its opening words, as plain text. */
-	excerpt: Type.String(),
-	author: Type.Union([Author, Type.Null()]),
-	acceptedAt: Type.String(),
+	excerpt: z.string(),
+	author: Author.nullable(),
+	acceptedAt: z.string(),
 })
-export type ThreadSolution = Static<typeof ThreadSolution>
+export type ThreadSolution = z.infer<typeof ThreadSolution>
 
 /** What the accepted post's `ext['forum-solved']` holds; other posts have none. */
 export type PostSolution = Readonly<{ accepted: true }>
 
 /** What `accept` answers: the thread's answer after the call, or null for none. */
-export const AcceptResult = Type.Object({
-	threadId: Type.String(),
-	postId: Type.Union([Type.String(), Type.Null()]),
+export const AcceptResult = z.object({
+	threadId: z.string(),
+	postId: z.string().nullable(),
 })
-export type AcceptResult = Static<typeof AcceptResult>
+export type AcceptResult = z.infer<typeof AcceptResult>
 
-const AcceptInput = Type.Object({
-	postId: Type.String({ maxLength: 64 }),
+const AcceptInput = z.object({
+	postId: z.string().max(64),
 	/** The state to end in, not a toggle: repeating the call changes nothing. */
-	on: Type.Boolean(),
+	on: z.boolean(),
 })
 
 /** A UUID (version 8, name-based) for the notice that one post was accepted. */
@@ -96,9 +96,10 @@ export class SolvedFeature extends Feature {
 	/** How many accepted answers `userId` has authored across the forum. */
 	async acceptedCountByUser(userId: string): Promise<number> {
 		if (!isEntityId(userId)) return 0
-		const [row] = await this.database.read((db) =>
-			db.select({ value: count() }).from(solutions).where(eq(solutions.answerAuthorId, userId)),
-		)
+		const [row] = await this.db
+			.select({ value: count() })
+			.from(solutions)
+			.where(eq(solutions.answerAuthorId, userId))
 		return row?.value ?? 0
 	}
 
@@ -108,19 +109,18 @@ export class SolvedFeature extends Feature {
 				try {
 					await listener(event)
 				} catch (error) {
-					this.logger.error('solution listener failed', { error, threadId: event.threadId })
+					this.log.error('solution listener failed', { error, threadId: event.threadId })
 				}
 			}),
 		)
 	}
 
-	start(): Array<() => void> {
-		const off: Array<() => void> = []
-		off.push(
-			this.core.registerUserRemoval({
+	start(): void {
+		this.onDispose(
+			this.forum.registerUserRemoval({
 				id: `${SOLVED_EXT_ID}.removal`,
 				remove: ({ userId, ghostId }) =>
-					this.database.transaction(async (tx) => {
+					this.db.transaction(async (tx) => {
 						await tx
 							.update(solutions)
 							.set({ answerAuthorId: ghostId })
@@ -132,33 +132,33 @@ export class SolvedFeature extends Feature {
 					}),
 			}),
 		)
-		off.push(
-			this.core.registerEntityExtension({
+		this.onDispose(
+			this.forum.registerEntityExtension({
 				id: SOLVED_EXT_ID,
 				entity: 'thread',
 				load: (threadIds) => this.threadSolutions(threadIds),
 			}),
 		)
-		off.push(
-			this.core.registerEntityExtension({
+		this.onDispose(
+			this.forum.registerEntityExtension({
 				id: SOLVED_EXT_ID,
 				entity: 'post',
 				load: (postIds) => this.acceptedPosts(postIds),
 			}),
 		)
-		off.push(
-			this.core.registerUiSlots({
+		this.onDispose(
+			this.forum.registerUiSlots({
 				id: SOLVED_EXT_ID,
 				slots: ['post.actions', 'post.footer', 'post.after', 'thread.badges'],
 			}),
 		)
-		off.push(
-			this.core.registerPostHook({
+		this.onDispose(
+			this.forum.registerPostHook({
 				id: SOLVED_POST_HOOK_ID,
 				afterWrite: (event) => this.sync(event),
 			}),
 		)
-		off.push(
+		this.onDispose(
 			this.api.registerExtAction({
 				extId: SOLVED_EXT_ID,
 				action: 'accept',
@@ -169,7 +169,6 @@ export class SolvedFeature extends Feature {
 				handle: ({ principal, input }) => this.accept(principal, input.postId, input.on),
 			}),
 		)
-		return off
 	}
 
 	/** The answer of every given thread that has one, in one query plus one lookup per author. */
@@ -177,16 +176,14 @@ export class SolvedFeature extends Feature {
 		const ids = threadIds.filter(isEntityId)
 		const found = new Map<string, ThreadSolution>()
 		if (ids.length === 0) return found
-		const rows = await this.database.read((db) =>
-			db.select().from(solutions).where(inArray(solutions.threadId, ids)),
-		)
+		const rows = await this.db.select().from(solutions).where(inArray(solutions.threadId, ids))
 		// An anonymous thread's answer must not name who wrote it.
-		const anonymous = await this.core.anonymousThreadIds(rows.map((row) => row.threadId))
+		const anonymous = await this.forum.anonymousThreadIds(rows.map((row) => row.threadId))
 		const named = rows.filter((row) => !anonymous.has(row.threadId))
 		const authors = new Map<string, UserDto | null>()
 		await Promise.all(
 			[...new Set(named.map((row) => row.answerAuthorId))].map(async (id) => {
-				const user = await this.core.getUser(id)
+				const user = await this.forum.getUser(id)
 				authors.set(
 					id,
 					user.isOk()
@@ -211,9 +208,10 @@ export class SolvedFeature extends Feature {
 	async acceptedPosts(postIds: readonly string[]): Promise<Map<string, PostSolution>> {
 		const ids = postIds.filter(isEntityId)
 		if (ids.length === 0) return new Map()
-		const rows = await this.database.read((db) =>
-			db.select({ postId: solutions.postId }).from(solutions).where(inArray(solutions.postId, ids)),
-		)
+		const rows = await this.db
+			.select({ postId: solutions.postId })
+			.from(solutions)
+			.where(inArray(solutions.postId, ids))
 		return new Map(rows.map((row) => [row.postId, { accepted: true }]))
 	}
 
@@ -228,14 +226,14 @@ export class SolvedFeature extends Feature {
 	): Promise<ForumResult<AcceptResult>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const located = await this.core.locatePost(principal, postId)
+		const located = await this.forum.locatePost(principal, postId)
 		if (located.isErr()) return Result.err(located.error)
 		const post = located.value
-		const thread = await this.core.locateThread(principal, post.threadId)
+		const thread = await this.forum.locateThread(principal, post.threadId)
 		if (thread.isErr()) return Result.err(thread.error)
 		const mayAccept =
 			post.threadAuthorId === userId ||
-			this.core.can(principal, 'thread.moderate', thread.value.resource)
+			this.forum.can(principal, 'thread.moderate', thread.value.resource)
 		if (!mayAccept) {
 			return Result.err(failure('forbidden', 'solved.not_allowed'))
 		}
@@ -246,12 +244,10 @@ export class SolvedFeature extends Feature {
 			return Result.err(failure('invalid', 'solved.opening'))
 		}
 		if (!on) {
-			const [current] = await this.database.transaction((tx) =>
-				tx
-					.delete(solutions)
-					.where(and(eq(solutions.threadId, post.threadId), eq(solutions.postId, post.postId)))
-					.returning({ postId: solutions.postId, answerAuthorId: solutions.answerAuthorId }),
-			)
+			const [current] = await this.db
+				.delete(solutions)
+				.where(and(eq(solutions.threadId, post.threadId), eq(solutions.postId, post.postId)))
+				.returning({ postId: solutions.postId, answerAuthorId: solutions.answerAuthorId })
 			if (current) {
 				await this.notifyListeners({
 					threadId: post.threadId,
@@ -274,7 +270,7 @@ export class SolvedFeature extends Feature {
 			acceptedBy: userId,
 			acceptedAt: new Date(),
 		}
-		const [previous] = await this.database.transaction(async (tx) => {
+		const [previous] = await this.db.transaction(async (tx) => {
 			const before = await tx
 				.select({ postId: solutions.postId })
 				.from(solutions)
@@ -304,12 +300,10 @@ export class SolvedFeature extends Feature {
 	}
 
 	private async answerOf(threadId: string): Promise<string | null> {
-		const [row] = await this.database.read((db) =>
-			db
-				.select({ postId: solutions.postId })
-				.from(solutions)
-				.where(eq(solutions.threadId, threadId)),
-		)
+		const [row] = await this.db
+			.select({ postId: solutions.postId })
+			.from(solutions)
+			.where(eq(solutions.threadId, threadId))
 		return row?.postId ?? null
 	}
 
@@ -317,22 +311,16 @@ export class SolvedFeature extends Feature {
 	private async sync(event: PostAfterWriteEvent): Promise<void> {
 		switch (event.kind) {
 			case 'post.updated':
-				await this.database.transaction((tx) =>
-					tx
-						.update(solutions)
-						.set({ excerpt: excerptOf(event.body) })
-						.where(eq(solutions.postId, event.postId)),
-				)
+				await this.db
+					.update(solutions)
+					.set({ excerpt: excerptOf(event.body) })
+					.where(eq(solutions.postId, event.postId))
 				return
 			case 'post.deleted':
-				await this.database.transaction((tx) =>
-					tx.delete(solutions).where(eq(solutions.postId, event.postId)),
-				)
+				await this.db.delete(solutions).where(eq(solutions.postId, event.postId))
 				return
 			case 'thread.deleted':
-				await this.database.transaction((tx) =>
-					tx.delete(solutions).where(eq(solutions.threadId, event.threadId)),
-				)
+				await this.db.delete(solutions).where(eq(solutions.threadId, event.threadId))
 				return
 			default:
 		}
@@ -346,9 +334,9 @@ export class SolvedFeature extends Feature {
 		place: Readonly<{ threadRef: string; floor: number; excerpt: string }>,
 	): Promise<void> {
 		try {
-			const actor = await this.core.getUser(actorId)
+			const actor = await this.forum.getUser(actorId)
 			if (actor.isErr()) return
-			await this.core.deliverNotification({
+			await this.forum.deliverNotification({
 				// One notice per answer, so withdrawing and accepting again does not repeat it.
 				id: acceptNoticeId(postId),
 				recipientId,
@@ -363,7 +351,7 @@ export class SolvedFeature extends Feature {
 			})
 		} catch (error) {
 			// The answer is saved; a notice that cannot go out is not worth failing it for.
-			this.logger.error('could not send the accepted notice', { error, postId })
+			this.log.error('could not send the accepted notice', { error, postId })
 		}
 	}
 }

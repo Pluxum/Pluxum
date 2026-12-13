@@ -9,6 +9,7 @@ import {
 	ForumCorePlugin,
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
+import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import {
 	createPgRuntimeDatabase,
 	createPgliteRuntimeDatabase,
@@ -225,6 +226,9 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('api')) {
 		runtime.registerBuiltIn(ForumApiPlugin)
+	}
+	if (!runtime.getState('posts')) {
+		runtime.registerBuiltIn(ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR })
 	}
 
 	await runtime.startAll()
