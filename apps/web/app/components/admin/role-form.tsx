@@ -1,0 +1,254 @@
+import type { AdminRoleDto, AdminRolesDto } from '@pluxum/domain'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { useState } from 'react'
+
+import { IMPLIED_ROLES, useAdminChange, useRoleName } from '../../lib/admin'
+import { Button } from '../ui/button'
+import { FormError } from '../ui/display'
+import { ConfirmDialog } from '../ui/overlay'
+import { Check } from './fields'
+
+const COLORS = [
+	'#e03131',
+	'#e8590c',
+	'#f08c00',
+	'#2f9e44',
+	'#0c8599',
+	'#1971c2',
+	'#6741d9',
+	'#868e96',
+] as const
+
+/** The role and every role that inherits it, none of which it may inherit. */
+function descendantsOf(roles: AdminRolesDto['roles'], rootId: string): Set<string> {
+	const found = new Set([rootId])
+	for (let grew = true; grew;) {
+		grew = false
+		for (const role of roles) {
+			if (!found.has(role.id) && role.parents.some((parent) => found.has(parent))) {
+				found.add(role.id)
+				grew = true
+			}
+		}
+	}
+	return found
+}
+
+/**
+ * A role's name and looks, and for a custom role its weight and parents. Without `role` it makes
+ * a new one.
+ */
+export function RoleForm({
+	view,
+	role,
+	onSaved,
+	onCancel,
+	onDeleted,
+}: {
+	view: AdminRolesDto
+	role?: AdminRoleDto
+	onSaved?: (roleId: string) => void
+	onCancel?: () => void
+	onDeleted?: () => void | Promise<void>
+}) {
+	const { t } = useLingui()
+	const roleName = useRoleName()
+	const change = useAdminChange()
+	const [name, setName] = useState(role?.name ?? '')
+	const [id, setId] = useState('')
+	const [weight, setWeight] = useState(String(role?.weight ?? 100))
+	const [parents, setParents] = useState<readonly string[]>(role?.parents ?? [])
+	const [color, setColor] = useState<string | null>(role?.color ?? null)
+	const [badge, setBadge] = useState(role?.badge ?? true)
+	const [description, setDescription] = useState(role?.description ?? '')
+	const [removing, setRemoving] = useState(false)
+	const builtIn = role?.builtIn === true
+	const { min, max } = view.weightRange
+	const roleLabel = role === undefined ? '' : roleName(role.id)
+
+	const excluded = role === undefined ? new Set<string>() : descendantsOf(view.roles, role.id)
+	const eligible = view.roles.filter(
+		(candidate) =>
+			!IMPLIED_ROLES.has(candidate.id) &&
+			!excluded.has(candidate.id) &&
+			candidate.weight <= Number(weight),
+	)
+
+	const save = async (event: React.FormEvent) => {
+		event.preventDefault()
+		const fields = {
+			name,
+			description,
+			color,
+			badge,
+			...(builtIn
+				? {}
+				: {
+						weight: Number(weight),
+						parents: parents.filter((parent) => eligible.some((item) => item.id === parent)),
+					}),
+		}
+		const result =
+			role === undefined
+				? await change.send('save', 'POST', '/admin/roles', {
+						...fields,
+						...(id.trim() === '' ? {} : { id: id.trim() }),
+					})
+				: await change.send('save', 'PATCH', `/admin/roles/${encodeURIComponent(role.id)}`, fields)
+		if (!result.ok) return
+		// The API answers with the role it saved.
+		const saved = result.value
+		if (typeof saved === 'object' && saved !== null && 'id' in saved) {
+			onSaved?.(String(saved.id))
+		}
+	}
+
+	return (
+		<form onSubmit={(event) => void save(event)} className="flex max-w-xl flex-col gap-3">
+			<label className="flex flex-col gap-1">
+				<span className="label">
+					<Trans>名称</Trans>
+				</span>
+				<input
+					required
+					autoFocus={role === undefined}
+					maxLength={64}
+					value={name}
+					onChange={(event) => setName(event.currentTarget.value)}
+					className="input w-full"
+				/>
+			</label>
+			{role === undefined && (
+				<label className="flex flex-col gap-1">
+					<span className="label">
+						<Trans>标识（留空自动生成）</Trans>
+					</span>
+					<input
+						maxLength={32}
+						pattern="[a-z][a-z0-9\-]{1,31}"
+						title={t`小写字母开头，只含小写字母、数字和连字符`}
+						value={id}
+						onChange={(event) => setId(event.currentTarget.value)}
+						className="input w-full font-mono"
+					/>
+				</label>
+			)}
+			{!builtIn && (
+				<>
+					<label className="flex flex-col gap-1">
+						<span className="label">
+							<Trans>权重（成员 100，版主 500，管理员 1000）</Trans>
+						</span>
+						<input
+							type="number"
+							required
+							min={min}
+							max={max}
+							value={weight}
+							onChange={(event) => setWeight(event.currentTarget.value)}
+							className="input w-32"
+						/>
+					</label>
+					{eligible.length > 0 && (
+						<fieldset>
+							<legend className="label">
+								<Trans>继承自</Trans>
+							</legend>
+							<div className="flex flex-wrap gap-x-4">
+								{eligible.map((candidate) => (
+									<Check
+										key={candidate.id}
+										label={roleName(candidate.id)}
+										checked={parents.includes(candidate.id)}
+										onChange={(checked) =>
+											setParents(
+												checked
+													? [...parents, candidate.id]
+													: parents.filter((parent) => parent !== candidate.id),
+											)
+										}
+									/>
+								))}
+							</div>
+						</fieldset>
+					)}
+				</>
+			)}
+			<fieldset>
+				<legend className="label mb-1">
+					<Trans>颜色</Trans>
+				</legend>
+				<div className="flex flex-wrap items-center gap-1.5">
+					<Button
+						size="sm"
+						type="button"
+						tone={color === null ? 'secondary' : 'ghost'}
+						aria-pressed={color === null}
+						onPress={() => setColor(null)}
+					>
+						<Trans>默认</Trans>
+					</Button>
+					{[...new Set([...COLORS, ...(color === null ? [] : [color])])].map((swatch) => (
+						<button
+							key={swatch}
+							type="button"
+							aria-label={swatch}
+							aria-pressed={color === swatch}
+							onClick={() => setColor(swatch)}
+							className={`size-6 cursor-pointer rounded-[2px] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--c-accent)] ${
+								color === swatch ? 'ring-ink-strong ring-2' : ''
+							}`}
+							style={{ backgroundColor: swatch }}
+						/>
+					))}
+				</div>
+			</fieldset>
+			<Check label={t`在用户名旁显示徽章`} checked={badge} onChange={setBadge} />
+			<label className="flex flex-col gap-1">
+				<span className="label">
+					<Trans>说明</Trans>
+				</span>
+				<input
+					maxLength={400}
+					value={description}
+					onChange={(event) => setDescription(event.currentTarget.value)}
+					className="input w-full"
+				/>
+			</label>
+			<FormError message={change.error} />
+			<div className="flex items-center justify-end gap-2">
+				{role !== undefined && !builtIn && (
+					<Button type="button" tone="ghost" className="mr-auto" onPress={() => setRemoving(true)}>
+						<Trans>删除角色</Trans>
+					</Button>
+				)}
+				{onCancel !== undefined && (
+					<Button type="button" tone="ghost" onPress={onCancel}>
+						<Trans>取消</Trans>
+					</Button>
+				)}
+				<Button type="submit" tone="primary" isPending={change.pending === 'save'}>
+					{role === undefined ? t`创建` : t`保存`}
+				</Button>
+			</div>
+			{role !== undefined && (
+				<ConfirmDialog
+					isOpen={removing}
+					onOpenChange={setRemoving}
+					title={t`删除角色「${roleLabel}」？`}
+					body={t`持有它的账号会失去这个角色。`}
+					confirmLabel={t`删除`}
+					onConfirm={() =>
+						change.sendOrThrow(
+							'delete',
+							'DELETE',
+							`/admin/roles/${encodeURIComponent(role.id)}`,
+							undefined,
+							onDeleted,
+						)
+					}
+				/>
+			)}
+		</form>
+	)
+}
