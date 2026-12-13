@@ -1,125 +1,73 @@
+import type { Authentication, ForumAuth } from '@pluxum/auth'
 import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
-import { describe, expect, it } from 'vitest'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type { ForumNotification } from '@pluxum/domain'
-import { COLLECTIONS_EXT_ID, ForumCollectionsPlugin } from '../src'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
+import { describe, expect, it } from 'vitest'
+import {
+	COLLECTIONS_EXT_ID,
+	COLLECTIONS_MIGRATIONS_DIR,
+	ForumCollectionsPlugin,
+} from '../src/index.ts'
 
 /** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-	override allowsOrigin(): boolean {
-		return true
-	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): never {
-		throw new Error('not used')
-	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-	override publicOrigin(): string | null {
-		return 'https://forum.example'
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const user = request.headers.get('x-test-user')
+				return Promise.resolve(
+					user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
+				)
+			},
+			allowsOrigin: () => true,
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-const delivered: ForumNotification[] = []
-
-/** Collects what the core delivers, standing in for the inbox. */
-@Plugin()
-class CollectingChannelPlugin extends BasePlugin {
-	constructor(private readonly core: ForumCorePlugin) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.core.registerNotificationChannel({
-				id: 'test.collect',
-				deliver: (notification) => {
-					delivered.push(notification)
-				},
-			}),
-		)
-	}
-}
-
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string, init?: RequestInit) => {
+		const response = await harness.request(`/api/forum${path}`, init)
 		const text = await response.text()
 		// Parsed JSON stays untyped here; each test states the shape it expects.
 		const body = text ? JSON.parse(text) : undefined
 		return { status: response.status, body }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
 	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
+		get: (path: string) => send(path, { headers: identity }),
 		post: (path: string, payload: unknown) =>
-			send(
-				new Request(url(path), {
-					method: 'POST',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'POST',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 	}
 }
 
 const EXT = `/ext/${COLLECTIONS_EXT_ID}`
 
-async function setUp(host: Host) {
-	delivered.length = 0
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(FakeAuth.nodeAddress())
-		change.start(ForumApiPlugin.nodeAddress())
-		change.start(CollectingChannelPlugin.nodeAddress())
-		change.start(ForumCollectionsPlugin.nodeAddress())
+async function setUp() {
+	const delivered: ForumNotification[] = []
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(FakeAuth)
+	harness.register(ForumApiPlugin)
+	harness.register(ForumCollectionsPlugin, { migrations: COLLECTIONS_MIGRATIONS_DIR })
+	await harness.runtime.startAll()
+
+	const core = harness.runtime.getService('forum')
+	if (!core) throw new Error('the forum service is not active')
+	core.registerNotificationChannel({
+		id: 'test.collect',
+		deliver: (notification) => {
+			delivered.push(notification)
+		},
 	})
-	const core = host.require(ForumCorePlugin.nodeAddress())
+
 	const adminUser = (
 		await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 	).unwrap()
@@ -148,16 +96,28 @@ async function setUp(host: Host) {
 	).unwrap()
 	const thread = async (title: string, categoryId = talk.id) =>
 		(await core.createThread(admin, { categoryId, title, body: 'x' })).unwrap()
-	return { core, admin, adminUser, alice, bob, talk, staff, thread }
+	return {
+		harness,
+		core,
+		delivered,
+		admin,
+		adminUser,
+		alice,
+		bob,
+		talk,
+		staff,
+		thread,
+		[Symbol.asyncDispose]: () => harness.close(),
+	}
 }
 
 describe('ForumCollectionsPlugin', () => {
 	it('keeps public and private collections, shows each reader what they may see, and tells followers', async () => {
-		await using host = await createHost()
-		const { core, admin, adminUser, alice, bob, staff, thread } = await setUp(host)
-		const asAlice = client(host, alice.id)
-		const asBob = client(host, bob.id)
-		const guest = client(host)
+		await using env = await setUp()
+		const { harness, core, delivered, admin, adminUser, alice, bob, staff, thread } = env
+		const asAlice = client(harness, alice.id)
+		const asBob = client(harness, bob.id)
+		const guest = client(harness)
 		const one = await thread('One')
 		const two = await thread('Two')
 		const secret = await thread('Secret', staff.id)
@@ -222,7 +182,7 @@ describe('ForumCollectionsPlugin', () => {
 		// A thread moved where only staff look leaves the page; a deleted one leaves the collection.
 		;(await core.updateThread(admin, two.ref, { categoryId: staff.id })).unwrap()
 		expect((await guest.get(`${EXT}/get?id=${id}`)).body.total).toBe(1)
-		expect((await client(host, adminUser.id).get(`${EXT}/get?id=${id}`)).body.total).toBe(2)
+		expect((await client(harness, adminUser.id).get(`${EXT}/get?id=${id}`)).body.total).toBe(2)
 		;(await core.deleteThread(admin, one.ref)).unwrap()
 		expect((await guest.get(`${EXT}/get?id=${id}`)).body.collection.items).toBe(1)
 
@@ -232,8 +192,8 @@ describe('ForumCollectionsPlugin', () => {
 	})
 
 	it('denies collection creation when collections.create is revoked', async () => {
-		await using host = await createHost()
-		const { core, admin, alice, thread } = await setUp(host)
+		await using env = await setUp()
+		const { harness, core, admin, alice, thread } = env
 		const one = await thread('One')
 		;(
 			await core.setRoleGrant(admin, 'member', {
@@ -242,7 +202,7 @@ describe('ForumCollectionsPlugin', () => {
 				value: false,
 			})
 		).unwrap()
-		const denied = await client(host, alice.id).post(`${EXT}/create`, {
+		const denied = await client(harness, alice.id).post(`${EXT}/create`, {
 			name: 'Blocked',
 			threadId: one.id,
 		})
