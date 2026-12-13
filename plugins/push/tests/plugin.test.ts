@@ -1,89 +1,47 @@
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
-import { Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
-import { describe, expect, it } from 'vitest'
 import { createDecipheriv, createECDH, createHmac } from 'node:crypto'
-import { ForumPushPlugin, PUSH_EXT_ID, pushMessage } from '../src'
+import { ForumApiPlugin } from '@pluxum/api'
+import type { Authentication, ForumAuth } from '@pluxum/auth'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { ForumPushPlugin, PUSH_EXT_ID, PUSH_MIGRATIONS_DIR, pushMessage } from '../src'
 
 /** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	override loginAvailable(): boolean {
-		return true
-	}
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-	override allowsOrigin(): boolean {
-		return true
-	}
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-	override logout(): never {
-		throw new Error('not used')
-	}
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-	override revokeUserSessions(): Promise<number> {
-		return Promise.resolve(0)
-	}
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-	override publicOrigin(): string | null {
-		return 'https://forum.example'
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-	override testLogin(): never {
-		throw new Error('not used')
+class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+	override setup(): ForumAuth {
+		const fake = {
+			authenticate: (request: Request): Promise<Authentication> => {
+				const user = request.headers.get('x-test-user')
+				return Promise.resolve(
+					user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
+				)
+			},
+			allowsOrigin: () => true,
+			publicOrigin: () => 'https://forum.example',
+		}
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+		return fake as unknown as ForumAuth
 	}
 }
 
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string, init?: RequestInit) => {
+		const response = await harness.request(`/api/forum${path}`, init)
 		const text = await response.text()
 		// Parsed JSON stays untyped here; each test states the shape it expects.
 		const body = text ? JSON.parse(text) : undefined
 		return { status: response.status, body }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
 	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
+		get: (path: string) => send(path, { headers: identity }),
 		post: (path: string, payload: unknown) =>
-			send(
-				new Request(url(path), {
-					method: 'POST',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'POST',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 	}
 }
 
@@ -131,18 +89,10 @@ function browser(endpoint: string) {
 
 type Sent = Readonly<{ url: string; headers: Headers; body: Buffer }>
 
-async function setUp(host: Host) {
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(FakeAuth.nodeAddress())
-		change.start(ForumApiPlugin.nodeAddress())
-		change.start(ForumPushPlugin.nodeAddress())
-	})
-	const core = host.require(ForumCorePlugin.nodeAddress())
-	const push = host.require(ForumPushPlugin.nodeAddress())
+async function setUp() {
 	const sent: Sent[] = []
 	let status = 201
-	push.useTransport((url, init) => {
+	const spy = vi.spyOn(ForumPushPlugin.prototype, 'sendHttp').mockImplementation((url, init) => {
 		sent.push({
 			url,
 			headers: new Headers(init.headers),
@@ -150,9 +100,27 @@ async function setUp(host: Host) {
 		})
 		return Promise.resolve(new Response(null, { status }))
 	})
+	onTestFinished(() => spy.mockRestore())
+
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(FakeAuth)
+	harness.register(ForumApiPlugin)
+	harness.register(ForumPushPlugin, { migrations: PUSH_MIGRATIONS_DIR })
+	await harness.runtime.startAll()
+	const core = harness.runtime.getService('forum')
+	if (!core) throw new Error('the forum service is not active')
 	const alice = (await core.ensureUser({ subject: 'test:alice', displayName: 'Alice' })).unwrap()
 	const bob = (await core.ensureUser({ subject: 'test:bob', displayName: 'Bob' })).unwrap()
-	return { core, push, sent, alice, bob, answer: (next: number) => (status = next) }
+	return {
+		harness,
+		core,
+		sent,
+		alice,
+		bob,
+		answer: (next: number) => (status = next),
+		[Symbol.asyncDispose]: () => harness.close(),
+	}
 }
 
 const notice = (recipientId: string, id = '0b8e5d8e-4f3e-4a3c-9a0f-000000000001') => ({
@@ -168,14 +136,14 @@ const notice = (recipientId: string, id = '0b8e5d8e-4f3e-4a3c-9a0f-000000000001'
 
 describe('ForumPushPlugin', () => {
 	it('hands out its key, and keeps a browser subscribed for its member', async () => {
-		await using host = await createHost()
-		const { alice } = await setUp(host)
-		const guest = await client(host).get(`${EXT}/state`)
+		await using env = await setUp()
+		const { harness, alice } = env
+		const guest = await client(harness).get(`${EXT}/state`)
 		expect(guest.status).toBe(200)
 		expect(guest.body.publicKey).toMatch(/^[A-Za-z0-9_-]{87}$/)
 		expect(guest.body.subscribed).toBe(false)
 
-		const asAlice = client(host, alice.id)
+		const asAlice = client(harness, alice.id)
 		const phone = browser('https://fcm.googleapis.com/fcm/send/phone')
 		const subscribed = await asAlice.post(`${EXT}/subscribe`, {
 			...phone.subscription,
@@ -189,7 +157,8 @@ describe('ForumPushPlugin', () => {
 		const elsewhere = { ...phone.subscription, endpoint: 'https://127.0.0.1/hook', locale: 'zh-CN' }
 		expect((await asAlice.post(`${EXT}/subscribe`, elsewhere)).status).not.toBe(200)
 		expect(
-			(await client(host).post(`${EXT}/subscribe`, { ...phone.subscription, locale: 'en' })).status,
+			(await client(harness).post(`${EXT}/subscribe`, { ...phone.subscription, locale: 'en' }))
+				.status,
 		).toBe(401)
 
 		await asAlice.post(`${EXT}/unsubscribe`, { endpoint: phone.subscription.endpoint })
@@ -197,9 +166,9 @@ describe('ForumPushPlugin', () => {
 	})
 
 	it("pushes each notification, encrypted, in the browser's language", async () => {
-		await using host = await createHost()
-		const { core, push, sent, alice, bob } = await setUp(host)
-		const asAlice = client(host, alice.id)
+		await using env = await setUp()
+		const { harness, core, sent, alice, bob } = env
+		const asAlice = client(harness, alice.id)
 		const phone = browser('https://fcm.googleapis.com/fcm/send/phone')
 		const laptop = browser('https://updates.push.services.mozilla.com/wpush/v2/laptop')
 		await asAlice.post(`${EXT}/subscribe`, { ...phone.subscription, locale: 'zh-CN' })
@@ -207,7 +176,9 @@ describe('ForumPushPlugin', () => {
 
 		await core.deliverNotification(notice(alice.id))
 		await core.deliverNotification(notice(bob.id))
-		await push.idle()
+		await vi.waitFor(() => {
+			expect(sent).toHaveLength(2)
+		})
 		expect(sent.map((item) => item.url).toSorted()).toEqual(
 			[phone.subscription.endpoint, laptop.subscription.endpoint].toSorted(),
 		)
@@ -227,9 +198,9 @@ describe('ForumPushPlugin', () => {
 	})
 
 	it('forgets a browser the push service no longer knows', async () => {
-		await using host = await createHost()
-		const { core, push, alice, answer } = await setUp(host)
-		const asAlice = client(host, alice.id)
+		await using env = await setUp()
+		const { harness, core, alice, answer } = env
+		const asAlice = client(harness, alice.id)
 		const phone = browser('https://fcm.googleapis.com/fcm/send/phone')
 		await asAlice.post(`${EXT}/subscribe`, { ...phone.subscription, locale: 'zh-CN' })
 		expect(
@@ -239,9 +210,10 @@ describe('ForumPushPlugin', () => {
 		})
 		answer(410)
 		await core.deliverNotification(notice(alice.id))
-		await push.idle()
 		const endpoint = encodeURIComponent(phone.subscription.endpoint)
-		expect((await asAlice.get(`${EXT}/state?endpoint=${endpoint}`)).body.subscribed).toBe(false)
+		await vi.waitFor(async () => {
+			expect((await asAlice.get(`${EXT}/state?endpoint=${endpoint}`)).body.subscribed).toBe(false)
+		})
 	})
 
 	it('words a message for the browser and keeps links inside the forum', () => {

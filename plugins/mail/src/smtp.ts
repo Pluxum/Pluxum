@@ -1,6 +1,6 @@
 import { createTransport, type Transporter } from 'nodemailer'
-import type { ForumMailConfig } from './config'
-import type { MailMessage } from './compose'
+import type { ForumMailConfig } from './config.ts'
+import type { MailMessage } from './compose.ts'
 
 /** Sends one message; rejects when the server refuses it or cannot be reached. */
 export type MailSender = (message: MailMessage) => Promise<void>

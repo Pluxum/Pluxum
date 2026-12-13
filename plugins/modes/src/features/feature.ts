@@ -1,57 +1,49 @@
-import type { ForumApiPlugin } from '@pluxum/api'
-import type { ForumCorePlugin } from '@pluxum/core'
-import type { PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { ForumModesConfig } from '../config'
-import type { ModesDatabase } from '../database'
-
-type DeepReadonly<T> = T extends readonly (infer U)[]
-	? readonly DeepReadonly<U>[]
-	: T extends object
-		? { readonly [K in keyof T]: DeepReadonly<T[K]> }
-		: T
-
-/** The settings features read, as the plugin's live config holds them. */
-export type FeatureSettings = DeepReadonly<ForumModesConfig>
+import type { ForumApiService } from '@pluxum/api'
+import type { PluginContext, PluginDatabase, PluginJobs, PluginLogger, Services } from '@pluxum/sdk'
+import type { ForumModesConfig } from '../config.ts'
+import type { ModesTables } from '../database.ts'
 
 /** What a feature of Pluxum Thread Modes borrows from the plugin that runs it. */
 export type FeatureHost = Readonly<{
-	core: ForumCorePlugin
-	api: ForumApiPlugin
-	database: () => PluginDatabaseHandle<typeof ModesDatabase>
-	logger: Readonly<{
-		error: (message: string, properties?: Record<string, unknown>) => void
-		warn: (message: string, properties?: Record<string, unknown>) => void
-	}>
-	config: () => FeatureSettings
+	forum: Services['forum']
+	api: ForumApiService
+	db: PluginDatabase<ModesTables>
+	jobs: PluginJobs
+	log: PluginLogger
+	config: ForumModesConfig
+	onDispose: PluginContext['onDispose']
 }>
 
 /**
  * One feature of Pluxum Thread Modes (polls, wiki floors, …). `start` registers what it contributes
- * to the forum and returns the disposers, so each can be switched on and off alone.
+ * to the forum and hands any non-`register*` cleanup to `onDispose`.
  */
 export abstract class Feature {
 	constructor(protected readonly host: FeatureHost) {}
 
-	protected get core(): ForumCorePlugin {
-		return this.host.core
+	protected get forum(): Services['forum'] {
+		return this.host.forum
 	}
 
-	protected get api(): ForumApiPlugin {
+	protected get api(): ForumApiService {
 		return this.host.api
 	}
 
-	protected get database(): PluginDatabaseHandle<typeof ModesDatabase> {
-		return this.host.database()
+	protected get db(): PluginDatabase<ModesTables> {
+		return this.host.db
 	}
 
-	protected get logger(): FeatureHost['logger'] {
-		return this.host.logger
+	protected get jobs(): PluginJobs {
+		return this.host.jobs
 	}
 
-	abstract start(): Promise<Array<() => void>>
-
-	/** Called after a saved config change while the feature runs. */
-	configChanged(): Promise<void> {
-		return Promise.resolve()
+	protected get log(): PluginLogger {
+		return this.host.log
 	}
+
+	protected onDispose(dispose: () => void | Promise<void>): void {
+		this.host.onDispose(dispose)
+	}
+
+	abstract start(): void | Promise<void>
 }

@@ -26,6 +26,11 @@ import {
 import { ForumQuotesPlugin, QUOTES_MIGRATIONS_DIR } from '@pluxum/quotes'
 import { ForumTagsPlugin, TAGS_MIGRATIONS_DIR } from '@pluxum/tags'
 import { ForumTrustPlugin, TRUST_MIGRATIONS_DIR } from '@pluxum/trust'
+import { ForumMailPlugin, MAIL_MIGRATIONS_DIR } from '@pluxum/mail'
+import { ForumModesPlugin, MODES_MIGRATIONS_DIR } from '@pluxum/modes'
+import { ForumNotificationsPlugin, NOTIFICATIONS_MIGRATIONS_DIR } from '@pluxum/notifications'
+import { ForumPushPlugin, PUSH_MIGRATIONS_DIR } from '@pluxum/push'
+import { ForumWeatherPlugin } from '@pluxum/weather'
 import {
 	createPgRuntimeDatabase,
 	createPgliteRuntimeDatabase,
@@ -284,6 +289,23 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('agents')) {
 		runtime.registerBuiltIn(ForumAgentsPlugin, { migrations: AGENTS_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('weather')) {
+		runtime.registerBuiltIn(ForumWeatherPlugin)
+	}
+	if (!runtime.getState('push')) {
+		runtime.registerBuiltIn(ForumPushPlugin, { migrations: PUSH_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('notifications')) {
+		runtime.registerBuiltIn(ForumNotificationsPlugin, {
+			migrations: NOTIFICATIONS_MIGRATIONS_DIR,
+		})
+	}
+	if (!runtime.getState('mail')) {
+		runtime.registerBuiltIn(ForumMailPlugin, { migrations: MAIL_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('modes')) {
+		runtime.registerBuiltIn(ForumModesPlugin, { migrations: MODES_MIGRATIONS_DIR })
 	}
 
 	await runtime.startAll()
