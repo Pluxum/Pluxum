@@ -1,4 +1,8 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
+import { publicHttpUrl, type ForumApiService } from '@pluxum/api'
+import type { Authentication, ForumAuthService } from '@pluxum/auth'
+import type { ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import {
 	errorDetail,
 	failure,
@@ -7,21 +11,26 @@ import {
 	type ErrorDetail,
 	type Principal,
 } from '@pluxum/domain'
-import { ForumApiPlugin, fetchPublicHttp, publicHttpUrl } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
-import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import * as v from 'valibot'
-import * as f from 'valibot-form'
-import { accessTokens, AgentsDatabase, aiCache, botAccounts, webhooks } from './database'
-import { AgentsWorkbench, type AgentsStatus } from './workbench'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { z } from 'zod'
+import { accessTokens, agentsTables, aiCache, botAccounts, webhooks } from './database.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+type _EnsureServices = [ForumApi, ForumApiService, ForumAuthService]
+
+export {
+	accessTokens,
+	agentsSchema,
+	agentsTables,
+	aiCache,
+	botAccounts,
+	webhooks,
+	type AgentsTables,
+} from './database.ts'
+
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const AGENTS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 export const AGENTS_EXT_ID = 'forum-agents'
 export const LLM_API_KEY_SECRET = 'llm-api-key'
@@ -31,143 +40,137 @@ const DEFAULT_WEBHOOK_EVENTS = ['thread.created', 'post.created'] as const
 const WEBHOOK_TIMEOUT_MS = 5_000
 const LLM_TIMEOUT_MS = 20_000
 
-export const ForumAgentsConfig = v.object({
-	llmBaseUrl: v.optional(
-		v.pipe(
-			v.string(),
-			f.formMeta({
-				title: 'OpenAI 兼容 API Base URL',
-				description: '用于 AI 总结与翻译，默认为 OpenAI 官方接口地址',
-			}),
-		),
-		'https://api.openai.com/v1',
-	),
-	llmModel: v.optional(v.pipe(v.string(), f.formMeta({ title: 'LLM 模型名称' })), 'gpt-4o-mini'),
-	enableAiAssist: v.optional(
-		v.pipe(v.boolean(), f.formMeta({ title: '启用 AI 总结与翻译' })),
-		true,
-	),
+export const ForumAgentsConfig = z.object({
+	llmBaseUrl: z.string().default('https://api.openai.com/v1').meta({
+		title: 'OpenAI 兼容 API Base URL',
+		description: '用于 AI 总结与翻译，默认为 OpenAI 官方接口地址',
+	}),
+	llmModel: z.string().default('gpt-4o-mini').meta({ title: 'LLM 模型名称' }),
+	enableAiAssist: z
+		.boolean()
+		.default(true)
+		.meta({ title: '启用 AI 总结与翻译', 'x-ui': { widget: 'switch' } }),
 })
-export type ForumAgentsConfig = v.InferOutput<typeof ForumAgentsConfig>
+export type ForumAgentsConfig = z.infer<typeof ForumAgentsConfig>
 
-const EmptyInput = Type.Object({})
+const EmptyInput = z.object({})
 
-const BotDto = Type.Object({
-	userId: Type.String(),
-	ownerId: Type.String(),
-	handle: Type.String(),
-	displayName: Type.String(),
-	description: Type.String(),
-	modelLabel: Type.String(),
-	createdAt: Type.String(),
+const BotDto = z.object({
+	userId: z.string(),
+	ownerId: z.string(),
+	handle: z.string(),
+	displayName: z.string(),
+	description: z.string(),
+	modelLabel: z.string(),
+	createdAt: z.string(),
 })
 
-const BotListOutput = Type.Object({ items: Type.Array(BotDto) })
+const BotListOutput = z.object({ items: z.array(BotDto) })
 
-const CreateBotInput = Type.Object({
-	displayName: Type.String({ minLength: 1, maxLength: LIMITS.displayNameMax }),
-	handleHint: Type.Optional(Type.String({ maxLength: LIMITS.handleMax })),
-	description: Type.Optional(Type.String({ maxLength: 300 })),
-	modelLabel: Type.Optional(Type.String({ maxLength: 80 })),
+const CreateBotInput = z.object({
+	displayName: z.string().min(1).max(LIMITS.displayNameMax),
+	handleHint: z.string().max(LIMITS.handleMax).optional(),
+	description: z.string().max(300).optional(),
+	modelLabel: z.string().max(80).optional(),
 })
 
-const CreateBotOutput = Type.Object({
+const CreateBotOutput = z.object({
 	bot: BotDto,
-	token: Type.String(),
-	tokenId: Type.String(),
-	tokenPrefix: Type.String(),
+	token: z.string(),
+	tokenId: z.string(),
+	tokenPrefix: z.string(),
 })
 
-const TokenDto = Type.Object({
-	id: Type.String(),
-	userId: Type.String(),
-	name: Type.String(),
-	tokenPrefix: Type.String(),
-	scopes: Type.Array(Type.String()),
-	lastUsedAt: Type.Union([Type.String(), Type.Null()]),
-	revokedAt: Type.Union([Type.String(), Type.Null()]),
-	createdAt: Type.String(),
+const TokenDto = z.object({
+	id: z.string(),
+	userId: z.string(),
+	name: z.string(),
+	tokenPrefix: z.string(),
+	scopes: z.array(z.string()),
+	lastUsedAt: z.string().nullable(),
+	revokedAt: z.string().nullable(),
+	createdAt: z.string(),
 })
 
-const TokenListOutput = Type.Object({ items: Type.Array(TokenDto) })
+const TokenListOutput = z.object({ items: z.array(TokenDto) })
 
-const CreateTokenInput = Type.Object({
-	name: Type.String({ minLength: 1, maxLength: 80 }),
-	botUserId: Type.Optional(Type.String({ maxLength: 64 })),
-	scopes: Type.Optional(Type.Array(Type.String())),
+const CreateTokenInput = z.object({
+	name: z.string().min(1).max(80),
+	botUserId: z.string().max(64).optional(),
+	scopes: z.array(z.string()).optional(),
 })
 
-const CreateTokenOutput = Type.Object({
+const CreateTokenOutput = z.object({
 	item: TokenDto,
-	token: Type.String(),
+	token: z.string(),
 })
 
-const RevokeTokenInput = Type.Object({ id: Type.String({ minLength: 1, maxLength: 64 }) })
-const RevokeTokenOutput = Type.Object({ id: Type.String(), revoked: Type.Boolean() })
+const RevokeTokenInput = z.object({ id: z.string().min(1).max(64) })
+const RevokeTokenOutput = z.object({ id: z.string(), revoked: z.boolean() })
 
-const WebhookDto = Type.Object({
-	id: Type.String(),
-	url: Type.String(),
-	events: Type.Array(Type.String()),
-	enabled: Type.Boolean(),
-	createdAt: Type.String(),
+const WebhookDto = z.object({
+	id: z.string(),
+	url: z.string(),
+	events: z.array(z.string()),
+	enabled: z.boolean(),
+	createdAt: z.string(),
 })
 
-const WebhookListOutput = Type.Object({ items: Type.Array(WebhookDto) })
+const WebhookListOutput = z.object({ items: z.array(WebhookDto) })
 
-const CreateWebhookInput = Type.Object({
-	url: Type.String({ minLength: 8, maxLength: 500 }),
-	events: Type.Optional(Type.Array(Type.String())),
-	secret: Type.Optional(Type.String({ minLength: 8, maxLength: 128 })),
+const CreateWebhookInput = z.object({
+	url: z.string().min(8).max(500),
+	events: z.array(z.string()).optional(),
+	secret: z.string().min(8).max(128).optional(),
 })
 
-const CreateWebhookOutput = Type.Object({
+const CreateWebhookOutput = z.object({
 	item: WebhookDto,
-	secret: Type.String(),
+	secret: z.string(),
 })
 
-const DeleteWebhookInput = Type.Object({ id: Type.String({ minLength: 1, maxLength: 64 }) })
-const DeleteWebhookOutput = Type.Object({ id: Type.String(), deleted: Type.Boolean() })
+const DeleteWebhookInput = z.object({ id: z.string().min(1).max(64) })
+const DeleteWebhookOutput = z.object({ id: z.string(), deleted: z.boolean() })
 
-const SimilarInput = Type.Object({
-	query: Type.String({ minLength: 1, maxLength: 200 }),
-	limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 15 })),
+const SimilarInput = z.object({
+	query: z.string().min(1).max(200),
+	limit: z.number().int().min(1).max(15).optional(),
 })
 
-const SimilarItemDto = Type.Object({
-	id: Type.String(),
-	ref: Type.String(),
-	title: Type.String(),
-	categoryName: Type.String(),
-	categorySlug: Type.String(),
-	replyCount: Type.Integer(),
-	solved: Type.Boolean(),
-	createdAt: Type.String(),
+const SimilarItemDto = z.object({
+	id: z.string(),
+	ref: z.string(),
+	title: z.string(),
+	categoryName: z.string(),
+	categorySlug: z.string(),
+	replyCount: z.number().int(),
+	solved: z.boolean(),
+	createdAt: z.string(),
 })
 
-const SimilarOutput = Type.Object({ items: Type.Array(SimilarItemDto) })
+const SimilarOutput = z.object({ items: z.array(SimilarItemDto) })
 
-const SummarizeInput = Type.Object({
-	threadId: Type.String({ minLength: 1, maxLength: 128 }),
+const SummarizeInput = z.object({
+	threadId: z.string().min(1).max(128),
 })
 
-const SummarizeOutput = Type.Object({
-	threadId: Type.String(),
-	summary: Type.String(),
-	source: Type.Union([Type.Literal('llm'), Type.Literal('extractive')]),
-	cached: Type.Boolean(),
+const SummarizeOutput = z.object({
+	threadId: z.string(),
+	summary: z.string(),
+	source: z.enum(['llm', 'extractive']),
+	cached: z.boolean(),
 })
 
-const TranslateInput = Type.Object({
-	postId: Type.String({ minLength: 1, maxLength: 64 }),
-	targetLang: Type.String({ minLength: 2, maxLength: 24 }),
+const TranslateInput = z.object({
+	postId: z.string().min(1).max(64),
+	targetLang: z.string().min(2).max(24),
 })
 
-const TranslateOutput = Type.Object({
-	postId: Type.String(),
-	targetLang: Type.String(),
-	translatedText: Type.String(),
-	cached: Type.Boolean(),
+const TranslateOutput = z.object({
+	postId: z.string(),
+	targetLang: z.string(),
+	translatedText: z.string(),
+	cached: z.boolean(),
 })
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -282,307 +285,195 @@ function errorMessageOf(error: ErrorDetail | Readonly<{ message: string }>): str
 	return error.message
 }
 
-type FetchLike = (
-	input: Parameters<typeof fetch>[0],
-	init?: Parameters<typeof fetch>[1],
-) => Promise<Response>
-
-const fetchOverrides = new WeakMap<ForumAgentsPlugin, FetchLike>()
-
 /**
  * AI Bot accounts, Personal Access Tokens (`plx_...`), signed outgoing webhooks, Streamable HTTP
  * MCP server (`/api/forum/mcp`), and AI thread/post helpers (`@pluxum/agents`).
  */
-@Plugin({ displayName: 'Pluxum Agents', startTimeoutMs: 30_000 })
-export class ForumAgentsPlugin extends BasePlugin {
-	private database!: PluginDatabaseHandle<typeof AgentsDatabase>
-	private readonly config = this.configs.use(ForumAgentsConfig)
-	/** Why the last LLM call failed, or null after one succeeded. */
-	private lastLlmError: string | null = null
+export class ForumAgentsPlugin extends definePlugin({
+	id: 'agents',
+	inject: ['forum', 'api', 'auth'],
+	config: ForumAgentsConfig,
+	database: agentsTables,
+}) {
+	override setup(): void {
+		this.auth.registerRequestAuthenticator({
+			id: `${AGENTS_EXT_ID}.pat`,
+			authenticate: (request) => this.authenticatePat(request),
+		})
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-		private readonly auth: ForumAuth,
-	) {
-		super()
-	}
+		this.forum.registerUserRemoval({
+			id: `${AGENTS_EXT_ID}.removal`,
+			remove: async ({ userId, ghostId }) => {
+				await this.ctx.db.transaction(async (tx) => {
+					await tx.delete(accessTokens).where(eq(accessTokens.userId, userId))
+					await tx.delete(webhooks).where(eq(webhooks.ownerId, userId))
+					await tx.delete(botAccounts).where(eq(botAccounts.userId, userId))
+					await tx
+						.update(botAccounts)
+						.set({ ownerId: ghostId })
+						.where(eq(botAccounts.ownerId, userId))
+				})
+			},
+		})
 
-	/** Injects a custom `fetch` implementation for offline/unit testing. */
-	setFetchForTest(fn: FetchLike): void {
-		fetchOverrides.set(this, fn)
-	}
-
-	private doFetch(
-		input: Parameters<typeof fetch>[0],
-		init?: Parameters<typeof fetch>[1],
-	): Promise<Response> {
-		const impl = fetchOverrides.get(this)
-		return impl ? impl(input, init) : globalThis.fetch(input, init)
-	}
-
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(AgentsDatabase)
-
-		this.ctx.effects.defer(
-			this.auth.registerRequestAuthenticator({
-				id: `${AGENTS_EXT_ID}.pat`,
-				authenticate: (request) => this.authenticatePat(request),
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${AGENTS_EXT_ID}.removal`,
-				remove: async ({ userId, ghostId }) => {
-					await this.database.transaction(async (tx) => {
-						await tx.delete(accessTokens).where(eq(accessTokens.userId, userId))
-						await tx.delete(webhooks).where(eq(webhooks.ownerId, userId))
-						await tx.delete(botAccounts).where(eq(botAccounts.userId, userId))
-						await tx
-							.update(botAccounts)
-							.set({ ownerId: ghostId })
-							.where(eq(botAccounts.ownerId, userId))
+		this.forum.registerEntityExtension({
+			id: AGENTS_EXT_ID,
+			entity: 'user',
+			load: async (ids) => {
+				const userIds = ids.filter(isEntityId)
+				if (userIds.length === 0) return new Map()
+				const rows = await this.ctx.db
+					.select({
+						userId: botAccounts.userId,
+						modelLabel: botAccounts.modelLabel,
+						description: botAccounts.description,
 					})
-				},
-			}),
-		)
+					.from(botAccounts)
+					.where(inArray(botAccounts.userId, userIds))
+				return new Map(
+					rows.map((row) => [
+						row.userId,
+						{ bot: true, modelLabel: row.modelLabel, description: row.description },
+					]),
+				)
+			},
+		})
 
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
-				id: AGENTS_EXT_ID,
-				entity: 'user',
-				load: async (ids) => {
-					const userIds = ids.filter(isEntityId)
-					if (userIds.length === 0) return new Map()
-					const rows = await this.database.read((db) =>
-						db
-							.select({
-								userId: botAccounts.userId,
-								modelLabel: botAccounts.modelLabel,
-								description: botAccounts.description,
-							})
-							.from(botAccounts)
-							.where(inArray(botAccounts.userId, userIds)),
-					)
-					return new Map(
-						rows.map((row) => [
-							row.userId,
-							{ bot: true, modelLabel: row.modelLabel, description: row.description },
-						]),
-					)
-				},
-			}),
-		)
+		this.forum.registerUiSlots({
+			id: AGENTS_EXT_ID,
+			slots: [
+				'user.header',
+				'user.profile.tabs',
+				'thread.sidebar',
+				'post.actions',
+				'composer.toolbar',
+			],
+		})
 
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: AGENTS_EXT_ID,
-				slots: [
-					'user.header',
-					'user.profile.tabs',
-					'thread.sidebar',
-					'post.actions',
-					'composer.toolbar',
-				],
-			}),
-		)
+		this.forum.registerPostHook({
+			id: `${AGENTS_EXT_ID}.webhooks`,
+			afterWrite: (event) => this.dispatchWebhooks(event),
+		})
 
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
-				id: `${AGENTS_EXT_ID}.webhooks`,
-				afterWrite: (event) => this.dispatchWebhooks(event),
-			}),
-		)
-
-		this.ctx.effects.defer(
-			this.api.registerRawHandler({
-				id: `${AGENTS_EXT_ID}.mcp`,
-				scope: 'mcp',
-				handle: (request) => this.handleMcp(request),
-			}),
-		)
+		this.api.registerRawHandler({
+			id: `${AGENTS_EXT_ID}.mcp`,
+			scope: 'mcp',
+			handle: (request) => this.handleMcp(request),
+		})
 
 		this.registerActions()
-
-		this.ctx.service(WorkbenchRef)?.publish(AgentsWorkbench, {
-			agents: () => ({
-				load: async () => ({ status: await this.workbenchStatus() }),
-				actions: {
-					setApiKey: async ({ apiKey }: { apiKey: string }) => {
-						const kv = this.ctx.vault.kv()
-						const current = await kv.get(LLM_API_KEY_SECRET)
-						if (current.exists && !current.writable) {
-							return { ok: false, message: 'API Key 由部署环境提供，不能在这里修改' }
-						}
-						await kv.set(LLM_API_KEY_SECRET, apiKey.trim())
-						return { ok: true, message: 'LLM API Key 已安全写入 Vault' }
-					},
-					clearApiKey: async () => {
-						const kv = this.ctx.vault.kv()
-						const current = await kv.get(LLM_API_KEY_SECRET)
-						if (!current.exists) return { ok: true, message: '当前没有保存 LLM API Key' }
-						if (!current.writable) {
-							return { ok: false, message: 'API Key 由部署环境提供，不能在这里清除' }
-						}
-						await kv.delete(LLM_API_KEY_SECRET)
-						return { ok: true, message: 'LLM API Key 已清除' }
-					},
-				},
-			}),
-		})
 	}
 
 	private registerActions(): void {
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'list-bots',
-				method: 'GET',
-				login: true,
-				input: EmptyInput,
-				output: BotListOutput,
-				handle: ({ principal }) => this.listBots(principal),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'create-bot',
-				scopes: ALL_TOKEN_SCOPES,
-				method: 'POST',
-				login: true,
-				input: CreateBotInput,
-				output: CreateBotOutput,
-				handle: ({ principal, input }) => this.createBot(principal, input),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'list-tokens',
-				method: 'GET',
-				login: true,
-				input: EmptyInput,
-				output: TokenListOutput,
-				handle: ({ principal }) => this.listTokens(principal),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'create-token',
-				scopes: ALL_TOKEN_SCOPES,
-				method: 'POST',
-				login: true,
-				input: CreateTokenInput,
-				output: CreateTokenOutput,
-				handle: ({ principal, input }) => this.createToken(principal, input),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'revoke-token',
-				method: 'POST',
-				login: true,
-				input: RevokeTokenInput,
-				output: RevokeTokenOutput,
-				handle: ({ principal, input }) => this.revokeToken(principal, input.id),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'list-webhooks',
-				method: 'GET',
-				login: true,
-				input: EmptyInput,
-				output: WebhookListOutput,
-				handle: ({ principal }) => this.listWebhooks(principal),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'create-webhook',
-				method: 'POST',
-				login: true,
-				input: CreateWebhookInput,
-				output: CreateWebhookOutput,
-				handle: ({ principal, input }) => this.createWebhook(principal, input),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'delete-webhook',
-				method: 'POST',
-				login: true,
-				input: DeleteWebhookInput,
-				output: DeleteWebhookOutput,
-				handle: ({ principal, input }) => this.deleteWebhook(principal, input.id),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'similar',
-				method: 'GET',
-				login: false,
-				input: SimilarInput,
-				output: SimilarOutput,
-				handle: ({ principal, input }) => this.findSimilarThreads(principal, input),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'summarize',
-				method: 'POST',
-				login: false,
-				input: SummarizeInput,
-				output: SummarizeOutput,
-				handle: ({ principal, input }) => this.summarizeThread(principal, input.threadId),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: AGENTS_EXT_ID,
-				action: 'translate',
-				method: 'POST',
-				login: false,
-				input: TranslateInput,
-				output: TranslateOutput,
-				handle: ({ principal, input }) =>
-					this.translatePost(principal, input.postId, input.targetLang),
-			}),
-		)
-	}
-
-	private async workbenchStatus(): Promise<AgentsStatus> {
-		const [[bots], [tokens], [hooks], secret] = await Promise.all([
-			this.database.read((db) => db.select({ value: count() }).from(botAccounts)),
-			this.database.read((db) =>
-				db.select({ value: count() }).from(accessTokens).where(isNull(accessTokens.revokedAt)),
-			),
-			this.database.read((db) => db.select({ value: count() }).from(webhooks)),
-			this.ctx.vault.kv().get(LLM_API_KEY_SECRET),
-		])
-		return {
-			bots: bots?.value ?? 0,
-			activeTokens: tokens?.value ?? 0,
-			webhooks: hooks?.value ?? 0,
-			hasLlmKey: secret.exists && typeof secret.value === 'string' && secret.value.trim() !== '',
-			lastLlmError: this.lastLlmError ?? '无',
-		}
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'list-bots',
+			method: 'GET',
+			login: true,
+			input: EmptyInput,
+			output: BotListOutput,
+			handle: ({ principal }) => this.listBots(principal),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'create-bot',
+			scopes: ALL_TOKEN_SCOPES,
+			method: 'POST',
+			login: true,
+			input: CreateBotInput,
+			output: CreateBotOutput,
+			handle: ({ principal, input }) => this.createBot(principal, input),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'list-tokens',
+			method: 'GET',
+			login: true,
+			input: EmptyInput,
+			output: TokenListOutput,
+			handle: ({ principal }) => this.listTokens(principal),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'create-token',
+			scopes: ALL_TOKEN_SCOPES,
+			method: 'POST',
+			login: true,
+			input: CreateTokenInput,
+			output: CreateTokenOutput,
+			handle: ({ principal, input }) => this.createToken(principal, input),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'revoke-token',
+			method: 'POST',
+			login: true,
+			input: RevokeTokenInput,
+			output: RevokeTokenOutput,
+			handle: ({ principal, input }) => this.revokeToken(principal, input.id),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'list-webhooks',
+			method: 'GET',
+			login: true,
+			input: EmptyInput,
+			output: WebhookListOutput,
+			handle: ({ principal }) => this.listWebhooks(principal),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'create-webhook',
+			method: 'POST',
+			login: true,
+			input: CreateWebhookInput,
+			output: CreateWebhookOutput,
+			handle: ({ principal, input }) => this.createWebhook(principal, input),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'delete-webhook',
+			method: 'POST',
+			login: true,
+			input: DeleteWebhookInput,
+			output: DeleteWebhookOutput,
+			handle: ({ principal, input }) => this.deleteWebhook(principal, input.id),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'similar',
+			method: 'GET',
+			login: false,
+			input: SimilarInput,
+			output: SimilarOutput,
+			handle: ({ principal, input }) => this.findSimilarThreads(principal, input),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'summarize',
+			method: 'POST',
+			login: false,
+			input: SummarizeInput,
+			output: SummarizeOutput,
+			handle: ({ principal, input }) => this.summarizeThread(principal, input.threadId),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'translate',
+			method: 'POST',
+			login: false,
+			input: TranslateInput,
+			output: TranslateOutput,
+			handle: ({ principal, input }) =>
+				this.translatePost(principal, input.postId, input.targetLang),
+		})
 	}
 
 	private async readLlmApiKey(): Promise<string | null> {
-		if (!this.config.enableAiAssist) return null
-		const entry = await this.ctx.vault.kv().get(LLM_API_KEY_SECRET)
-		if (!entry.exists || typeof entry.value !== 'string') return null
-		const trimmed = entry.value.trim()
+		if (!this.ctx.config.enableAiAssist) return null
+		const value = await this.ctx.secrets.get(LLM_API_KEY_SECRET)
+		if (value === null) return null
+		const trimmed = value.trim()
 		return trimmed === '' ? null : trimmed
 	}
 
@@ -594,12 +485,10 @@ export class ForumAgentsPlugin extends BasePlugin {
 		if (!rawToken?.startsWith('plx_')) return null
 
 		const tokenHash = sha256Hex(rawToken)
-		const [row] = await this.database.read((db) =>
-			db
-				.select({ id: accessTokens.id, userId: accessTokens.userId, scopes: accessTokens.scopes })
-				.from(accessTokens)
-				.where(and(eq(accessTokens.tokenHash, tokenHash), isNull(accessTokens.revokedAt))),
-		)
+		const [row] = await this.ctx.db
+			.select({ id: accessTokens.id, userId: accessTokens.userId, scopes: accessTokens.scopes })
+			.from(accessTokens)
+			.where(and(eq(accessTokens.tokenHash, tokenHash), isNull(accessTokens.revokedAt)))
 		if (!row) return null
 		const scope = new URL(request.url).pathname.endsWith('/mcp')
 			? 'mcp'
@@ -614,21 +503,20 @@ export class ForumAgentsPlugin extends BasePlugin {
 		)
 			return { status: 'forbidden' }
 
-		await this.database.transaction((tx) =>
-			tx.update(accessTokens).set({ lastUsedAt: new Date() }).where(eq(accessTokens.id, row.id)),
-		)
+		await this.ctx.db
+			.update(accessTokens)
+			.set({ lastUsedAt: new Date() })
+			.where(eq(accessTokens.id, row.id))
 		return { status: 'authenticated', userId: row.userId, scopes: row.scopes }
 	}
 
 	private async dispatchWebhooks(event: PostAfterWriteEvent): Promise<void> {
-		const rows = await this.database.read((db) =>
-			db.select().from(webhooks).where(eq(webhooks.enabled, true)),
-		)
+		const rows = await this.ctx.db.select().from(webhooks).where(eq(webhooks.enabled, true))
 		const targets = rows.filter((hook) => {
 			if (invalidHttpUrl(hook.url)) return false
 			return hook.events.includes('*') || hook.events.includes(event.kind)
 		})
-		if (targets.length === 0 || (await this.core.anonymousThreadIds([event.threadId])).size) return
+		if (targets.length === 0 || (await this.forum.anonymousThreadIds([event.threadId])).size) return
 
 		const payload = JSON.stringify({
 			event: event.kind,
@@ -642,20 +530,20 @@ export class ForumAgentsPlugin extends BasePlugin {
 
 		await Promise.allSettled(
 			targets.map(async (hook) => {
-				const owner = await this.core.principalOf(hook.ownerId)
+				const owner = await this.forum.principalOf(hook.ownerId)
 				if (
 					!owner.userId ||
-					!this.core.can(owner, 'category.view', { categoryId: event.categoryId })
+					!this.forum.can(owner, 'category.view', { categoryId: event.categoryId })
 				)
 					return
 				if (
 					event.kind !== 'thread.deleted' &&
-					(await this.core.locateThread(owner, event.threadId)).isErr()
+					(await this.forum.locateThread(owner, event.threadId)).isErr()
 				)
 					return
 				if (
 					event.kind === 'thread.deleted' &&
-					!this.core.can(owner, 'thread.view', {
+					!this.forum.can(owner, 'thread.view', {
 						categoryId: event.categoryId,
 						threadId: event.threadId,
 						authorId: event.authorId,
@@ -663,8 +551,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 				)
 					return
 				const signature = createHmac('sha256', hook.secret).update(payload).digest('hex')
-				const send = fetchOverrides.get(this) ?? fetchPublicHttp
-				await send(hook.url, {
+				await this.ctx.http.fetch(hook.url, {
 					method: 'POST',
 					headers: {
 						'content-type': 'application/json; charset=utf-8',
@@ -672,7 +559,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 						'x-pluxum-signature': `sha256=${signature}`,
 					},
 					body: payload,
-					signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
+					timeoutMs: WEBHOOK_TIMEOUT_MS,
 				})
 			}),
 		)
@@ -681,30 +568,26 @@ export class ForumAgentsPlugin extends BasePlugin {
 	// ── Bots & Tokens ───────────────────────────────────────────────────────────────────────
 
 	private async ownedBotIds(ownerId: string): Promise<string[]> {
-		const rows = await this.database.read((db) =>
-			db
-				.select({ userId: botAccounts.userId })
-				.from(botAccounts)
-				.where(eq(botAccounts.ownerId, ownerId)),
-		)
+		const rows = await this.ctx.db
+			.select({ userId: botAccounts.userId })
+			.from(botAccounts)
+			.where(eq(botAccounts.ownerId, ownerId))
 		return rows.map((row) => row.userId)
 	}
 
-	async listBots(principal: Principal): Promise<ForumResult<Static<typeof BotListOutput>>> {
+	async listBots(principal: Principal): Promise<ForumResult<z.infer<typeof BotListOutput>>> {
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 
-		const rows = await this.database.read((db) =>
-			db
-				.select()
-				.from(botAccounts)
-				.where(eq(botAccounts.ownerId, ownerId))
-				.orderBy(desc(botAccounts.createdAt)),
-		)
+		const rows = await this.ctx.db
+			.select()
+			.from(botAccounts)
+			.where(eq(botAccounts.ownerId, ownerId))
+			.orderBy(desc(botAccounts.createdAt))
 		const items = (
 			await Promise.all(
 				rows.map(async (row) => {
-					const user = await this.core.getUser(row.userId, principal)
+					const user = await this.forum.getUser(row.userId, principal)
 					if (user.isErr()) return null
 					return {
 						userId: row.userId,
@@ -717,15 +600,15 @@ export class ForumAgentsPlugin extends BasePlugin {
 					}
 				}),
 			)
-		).filter((entry): entry is Static<typeof BotDto> => entry !== null)
+		).filter((entry): entry is z.infer<typeof BotDto> => entry !== null)
 
 		return Result.ok({ items })
 	}
 
 	async createBot(
 		principal: Principal,
-		input: Static<typeof CreateBotInput>,
-	): Promise<ForumResult<Static<typeof CreateBotOutput>>> {
+		input: z.infer<typeof CreateBotInput>,
+	): Promise<ForumResult<z.infer<typeof CreateBotOutput>>> {
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 
@@ -734,7 +617,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 			return Result.err(failure('invalid', 'field.empty', { field: 'display_name' }))
 		}
 		const handleHint = input.handleHint?.trim() || undefined
-		const createdUser = await this.core.ensureUser({
+		const createdUser = await this.forum.ensureUser({
 			subject: `bot:${randomUUID()}`,
 			displayName,
 			handleHint: handleHint ?? `bot-${randomUUID().slice(0, 8)}`,
@@ -748,7 +631,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 		const tokenId = randomUUID()
 		const now = new Date()
 
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx.insert(botAccounts).values({
 				userId: botUser.id,
 				ownerId,
@@ -783,19 +666,17 @@ export class ForumAgentsPlugin extends BasePlugin {
 		})
 	}
 
-	async listTokens(principal: Principal): Promise<ForumResult<Static<typeof TokenListOutput>>> {
+	async listTokens(principal: Principal): Promise<ForumResult<z.infer<typeof TokenListOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 
 		const botIds = await this.ownedBotIds(userId)
 		const userIds = [userId, ...botIds]
-		const rows = await this.database.read((db) =>
-			db
-				.select()
-				.from(accessTokens)
-				.where(inArray(accessTokens.userId, userIds))
-				.orderBy(desc(accessTokens.createdAt)),
-		)
+		const rows = await this.ctx.db
+			.select()
+			.from(accessTokens)
+			.where(inArray(accessTokens.userId, userIds))
+			.orderBy(desc(accessTokens.createdAt))
 		return Result.ok({
 			items: rows.map((row) => ({
 				id: row.id,
@@ -812,8 +693,8 @@ export class ForumAgentsPlugin extends BasePlugin {
 
 	async createToken(
 		principal: Principal,
-		input: Static<typeof CreateTokenInput>,
-	): Promise<ForumResult<Static<typeof CreateTokenOutput>>> {
+		input: z.infer<typeof CreateTokenInput>,
+	): Promise<ForumResult<z.infer<typeof CreateTokenOutput>>> {
 		const callerId = principal.userId
 		if (callerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 
@@ -845,17 +726,15 @@ export class ForumAgentsPlugin extends BasePlugin {
 		const id = randomUUID()
 		const now = new Date()
 
-		await this.database.transaction((tx) =>
-			tx.insert(accessTokens).values({
-				id,
-				userId: targetUserId,
-				name,
-				tokenPrefix: pat.prefix,
-				tokenHash: pat.hash,
-				scopes,
-				createdAt: now,
-			}),
-		)
+		await this.ctx.db.insert(accessTokens).values({
+			id,
+			userId: targetUserId,
+			name,
+			tokenPrefix: pat.prefix,
+			tokenHash: pat.hash,
+			scopes,
+			createdAt: now,
+		})
 
 		return Result.ok({
 			item: {
@@ -875,7 +754,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 	async revokeToken(
 		principal: Principal,
 		tokenId: string,
-	): Promise<ForumResult<Static<typeof RevokeTokenOutput>>> {
+	): Promise<ForumResult<z.infer<typeof RevokeTokenOutput>>> {
 		const callerId = principal.userId
 		if (callerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		if (!isEntityId(tokenId)) {
@@ -883,40 +762,42 @@ export class ForumAgentsPlugin extends BasePlugin {
 		}
 
 		const allowedUsers = [callerId, ...(await this.ownedBotIds(callerId))]
-		const [existing] = await this.database.read((db) =>
-			db.select().from(accessTokens).where(eq(accessTokens.id, tokenId)),
-		)
+		const [existing] = await this.ctx.db
+			.select()
+			.from(accessTokens)
+			.where(eq(accessTokens.id, tokenId))
 		if (!existing || !allowedUsers.includes(existing.userId)) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'token' }))
 		}
 
 		if (existing.revokedAt === null) {
-			await this.database.transaction((tx) =>
-				tx.update(accessTokens).set({ revokedAt: new Date() }).where(eq(accessTokens.id, tokenId)),
-			)
+			await this.ctx.db
+				.update(accessTokens)
+				.set({ revokedAt: new Date() })
+				.where(eq(accessTokens.id, tokenId))
 		}
 		return Result.ok({ id: tokenId, revoked: true })
 	}
 
 	// ── Webhooks ────────────────────────────────────────────────────────────────────────────
 
-	async listWebhooks(principal: Principal): Promise<ForumResult<Static<typeof WebhookListOutput>>> {
+	async listWebhooks(
+		principal: Principal,
+	): Promise<ForumResult<z.infer<typeof WebhookListOutput>>> {
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 
-		const rows = await this.database.read((db) =>
-			db
-				.select({
-					id: webhooks.id,
-					url: webhooks.url,
-					events: webhooks.events,
-					enabled: webhooks.enabled,
-					createdAt: webhooks.createdAt,
-				})
-				.from(webhooks)
-				.where(eq(webhooks.ownerId, ownerId))
-				.orderBy(desc(webhooks.createdAt)),
-		)
+		const rows = await this.ctx.db
+			.select({
+				id: webhooks.id,
+				url: webhooks.url,
+				events: webhooks.events,
+				enabled: webhooks.enabled,
+				createdAt: webhooks.createdAt,
+			})
+			.from(webhooks)
+			.where(eq(webhooks.ownerId, ownerId))
+			.orderBy(desc(webhooks.createdAt))
 		return Result.ok({
 			items: rows.map((row) => ({
 				id: row.id,
@@ -930,8 +811,8 @@ export class ForumAgentsPlugin extends BasePlugin {
 
 	async createWebhook(
 		principal: Principal,
-		input: Static<typeof CreateWebhookInput>,
-	): Promise<ForumResult<Static<typeof CreateWebhookOutput>>> {
+		input: z.infer<typeof CreateWebhookInput>,
+	): Promise<ForumResult<z.infer<typeof CreateWebhookOutput>>> {
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 
@@ -947,17 +828,15 @@ export class ForumAgentsPlugin extends BasePlugin {
 		const id = randomUUID()
 		const now = new Date()
 
-		await this.database.transaction((tx) =>
-			tx.insert(webhooks).values({
-				id,
-				ownerId,
-				url,
-				secret,
-				events,
-				enabled: true,
-				createdAt: now,
-			}),
-		)
+		await this.ctx.db.insert(webhooks).values({
+			id,
+			ownerId,
+			url,
+			secret,
+			events,
+			enabled: true,
+			createdAt: now,
+		})
 		return Result.ok({
 			item: { id, url, events, enabled: true, createdAt: now.toISOString() },
 			secret,
@@ -967,23 +846,21 @@ export class ForumAgentsPlugin extends BasePlugin {
 	async deleteWebhook(
 		principal: Principal,
 		webhookId: string,
-	): Promise<ForumResult<Static<typeof DeleteWebhookOutput>>> {
+	): Promise<ForumResult<z.infer<typeof DeleteWebhookOutput>>> {
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		if (!isEntityId(webhookId)) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'webhook' }))
 		}
 
-		const [existing] = await this.database.read((db) =>
-			db
-				.select({ id: webhooks.id })
-				.from(webhooks)
-				.where(and(eq(webhooks.id, webhookId), eq(webhooks.ownerId, ownerId))),
-		)
+		const [existing] = await this.ctx.db
+			.select({ id: webhooks.id })
+			.from(webhooks)
+			.where(and(eq(webhooks.id, webhookId), eq(webhooks.ownerId, ownerId)))
 		if (!existing) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'webhook' }))
 		}
-		await this.database.transaction((tx) => tx.delete(webhooks).where(eq(webhooks.id, webhookId)))
+		await this.ctx.db.delete(webhooks).where(eq(webhooks.id, webhookId))
 		return Result.ok({ id: webhookId, deleted: true })
 	}
 
@@ -1114,7 +991,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 
 		switch (params.name) {
 			case 'list_categories': {
-				const categories = await this.core.listCategories(principal)
+				const categories = await this.forum.listCategories(principal)
 				return respondOk({ categories })
 			}
 			case 'search_threads': {
@@ -1133,21 +1010,21 @@ export class ForumAgentsPlugin extends BasePlugin {
 							: ''
 				const page = typeof args.page === 'number' ? args.page : 1
 				if (threadRef.trim() === '') return mcpJsonRpcError(id, -32602, 'threadRef is required')
-				const res = await this.core.getThread(principal, threadRef, { page })
+				const res = await this.forum.getThread(principal, threadRef, { page })
 				return res.isOk() ? respondOk(res.value) : respondErr(res.error)
 			}
 			case 'create_thread': {
 				const categoryId = typeof args.categoryId === 'string' ? args.categoryId : ''
 				const title = typeof args.title === 'string' ? args.title : ''
 				const body = typeof args.body === 'string' ? args.body : ''
-				const res = await this.core.createThread(principal, { categoryId, title, body })
+				const res = await this.forum.createThread(principal, { categoryId, title, body })
 				return res.isOk() ? respondOk(res.value) : respondErr(res.error)
 			}
 			case 'create_reply': {
 				const threadId = typeof args.threadId === 'string' ? args.threadId : ''
 				const body = typeof args.body === 'string' ? args.body : ''
 				const parentId = typeof args.parentId === 'string' ? args.parentId : undefined
-				const res = await this.core.createPost(principal, { threadId, body, parentId })
+				const res = await this.forum.createPost(principal, { threadId, body, parentId })
 				return res.isOk() ? respondOk(res.value) : respondErr(res.error)
 			}
 			default:
@@ -1159,13 +1036,13 @@ export class ForumAgentsPlugin extends BasePlugin {
 
 	async findSimilarThreads(
 		principal: Principal,
-		input: Static<typeof SimilarInput>,
-	): Promise<ForumResult<Static<typeof SimilarOutput>>> {
+		input: z.infer<typeof SimilarInput>,
+	): Promise<ForumResult<z.infer<typeof SimilarOutput>>> {
 		const query = input.query.trim()
 		if (query === '') return Result.ok({ items: [] })
 		const limit = Math.min(Math.max(input.limit ?? 5, 1), 15)
 
-		const searchRes = await this.core.search(principal, {
+		const searchRes = await this.forum.search(principal, {
 			query,
 			threadsOnly: true,
 			page: 1,
@@ -1174,13 +1051,13 @@ export class ForumAgentsPlugin extends BasePlugin {
 
 		let summaries =
 			searchRes.isOk() && searchRes.value.items.length > 0
-				? await this.core.getThreadSummaries(principal, [
+				? await this.forum.getThreadSummaries(principal, [
 						...new Set(searchRes.value.items.map((hit) => hit.threadId)),
 					])
 				: []
 
 		if (summaries.length === 0) {
-			const recent = await this.core.listRecentThreads(
+			const recent = await this.forum.listRecentThreads(
 				principal,
 				{ page: 1, pageSize: 30 },
 				{ sort: 'active' },
@@ -1222,23 +1099,24 @@ export class ForumAgentsPlugin extends BasePlugin {
 		systemPrompt: string,
 		userContent: string,
 	): Promise<string | null> {
-		const base = this.config.llmBaseUrl.trim().replace(/\/+$/u, '') || 'https://api.openai.com/v1'
+		const base =
+			this.ctx.config.llmBaseUrl.trim().replace(/\/+$/u, '') || 'https://api.openai.com/v1'
 		try {
-			const response = await this.doFetch(`${base}/chat/completions`, {
+			const response = await this.ctx.http.fetch(`${base}/chat/completions`, {
 				method: 'POST',
 				headers: {
 					'content-type': 'application/json',
 					authorization: `Bearer ${apiKey}`,
 				},
 				body: JSON.stringify({
-					model: this.config.llmModel.trim() || 'gpt-4o-mini',
+					model: this.ctx.config.llmModel.trim() || 'gpt-4o-mini',
 					messages: [
 						{ role: 'system', content: systemPrompt },
 						{ role: 'user', content: userContent },
 					],
 					temperature: 0.2,
 				}),
-				signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
+				timeoutMs: LLM_TIMEOUT_MS,
 			})
 			if (!response.ok) {
 				const detail = (await response.text().catch(() => '')).slice(0, 300)
@@ -1248,7 +1126,6 @@ export class ForumAgentsPlugin extends BasePlugin {
 			const data: unknown = await response.json()
 			const text = extractChatChoiceText(data)
 			if (text === null) this.llmFailure('回复里没有内容')
-			else this.lastLlmError = null
 			return text
 		} catch (error) {
 			this.llmFailure(error instanceof Error ? error.message : String(error))
@@ -1256,17 +1133,16 @@ export class ForumAgentsPlugin extends BasePlugin {
 		}
 	}
 
-	/** Remembers why the last LLM call failed, for the Workbench page and the log (never the key). */
+	/** Logs why the last LLM call failed (never the key). */
 	private llmFailure(reason: string): void {
-		this.lastLlmError = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} ${reason}`
-		this.ctx.logger.warn('LLM request failed', { reason })
+		this.ctx.log.warn('LLM request failed', { reason })
 	}
 
 	async summarizeThread(
 		principal: Principal,
 		threadId: string,
-	): Promise<ForumResult<Static<typeof SummarizeOutput>>> {
-		const detail = await this.core.getThread(principal, threadId, { page: 1, pageSize: 20 })
+	): Promise<ForumResult<z.infer<typeof SummarizeOutput>>> {
+		const detail = await this.forum.getThread(principal, threadId, { page: 1, pageSize: 20 })
 		if (detail.isErr()) return Result.err(detail.error)
 
 		const { thread, posts } = detail.value
@@ -1284,9 +1160,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 		)
 		const cacheKey = `summary:v3:${thread.id}:${thread.replyCount}:${thread.lastPostAt}:${contentDigest}`
 
-		const [cached] = await this.database.read((db) =>
-			db.select().from(aiCache).where(eq(aiCache.cacheKey, cacheKey)),
-		)
+		const [cached] = await this.ctx.db.select().from(aiCache).where(eq(aiCache.cacheKey, cacheKey))
 		const apiKey = await this.readLlmApiKey()
 		// With a key, a summary extracted before the key worked is not served; the LLM gets a go.
 		if (cached && (cached.kind === 'summary:llm' || apiKey === null)) {
@@ -1325,15 +1199,13 @@ export class ForumAgentsPlugin extends BasePlugin {
 		// A fallback after a failed LLM call is not kept, so the next request tries the LLM again.
 		if (source === 'extractive' && apiKey !== null)
 			return Result.ok({ threadId: thread.id, summary, source, cached: false })
-		await this.database.transaction((tx) =>
-			tx
-				.insert(aiCache)
-				.values({ cacheKey, kind: `summary:${source}`, resultText: summary })
-				.onConflictDoUpdate({
-					target: aiCache.cacheKey,
-					set: { kind: `summary:${source}`, resultText: summary },
-				}),
-		)
+		await this.ctx.db
+			.insert(aiCache)
+			.values({ cacheKey, kind: `summary:${source}`, resultText: summary })
+			.onConflictDoUpdate({
+				target: aiCache.cacheKey,
+				set: { kind: `summary:${source}`, resultText: summary },
+			})
 
 		return Result.ok({ threadId: thread.id, summary, source, cached: false })
 	}
@@ -1342,22 +1214,20 @@ export class ForumAgentsPlugin extends BasePlugin {
 		principal: Principal,
 		postId: string,
 		targetLang: string,
-	): Promise<ForumResult<Static<typeof TranslateOutput>>> {
+	): Promise<ForumResult<z.infer<typeof TranslateOutput>>> {
 		const lang = targetLang.trim()
 		if (lang === '') return Result.err(failure('invalid', 'request.invalid'))
 
-		const located = await this.core.locatePost(principal, postId)
+		const located = await this.forum.locatePost(principal, postId)
 		if (located.isErr()) return Result.err(located.error)
-		if (!this.config.enableAiAssist) {
+		if (!this.ctx.config.enableAiAssist) {
 			return Result.err(failure('unavailable', 'ai.unavailable'))
 		}
 
 		const bodyHash = sha256Hex(located.value.body).slice(0, 16)
 		const cacheKey = `translate:${located.value.postId}:${bodyHash}:${lang}`
 
-		const [cached] = await this.database.read((db) =>
-			db.select().from(aiCache).where(eq(aiCache.cacheKey, cacheKey)),
-		)
+		const [cached] = await this.ctx.db.select().from(aiCache).where(eq(aiCache.cacheKey, cacheKey))
 		if (cached) {
 			return Result.ok({
 				postId: located.value.postId,
@@ -1381,15 +1251,13 @@ export class ForumAgentsPlugin extends BasePlugin {
 			return Result.err(failure('unavailable', 'ai.unavailable'))
 		}
 
-		await this.database.transaction((tx) =>
-			tx
-				.insert(aiCache)
-				.values({ cacheKey, kind: 'translate', resultText: translated })
-				.onConflictDoUpdate({
-					target: aiCache.cacheKey,
-					set: { resultText: translated },
-				}),
-		)
+		await this.ctx.db
+			.insert(aiCache)
+			.values({ cacheKey, kind: 'translate', resultText: translated })
+			.onConflictDoUpdate({
+				target: aiCache.cacheKey,
+				set: { resultText: translated },
+			})
 
 		return Result.ok({
 			postId: located.value.postId,
@@ -1399,5 +1267,7 @@ export class ForumAgentsPlugin extends BasePlugin {
 		})
 	}
 }
+
 export type { ErrorDetail }
 export { errorDetail, errorMessageOf }
+export default ForumAgentsPlugin
