@@ -53,6 +53,11 @@ export interface RegisterPluginOptions {
 	readonly initialConfig?: unknown
 	readonly db?: PluginDatabase<Record<string, unknown>>
 	readonly migrations?: MigrationSource
+	/**
+	 * Grants `ctx.rawRedis`, for a built-in whose keys predate per-plugin namespaces (live
+	 * sessions under `forum:*`).
+	 */
+	readonly rawRedisKeys?: boolean
 }
 
 export interface UpdateConfigOptions {
@@ -84,6 +89,7 @@ interface InternalPluginEntry {
 	parsedConfig: unknown
 	db?: PluginDatabase<Record<string, unknown>>
 	migrations?: MigrationSource
+	rawRedisKeys: boolean
 	manifest?: StaticPluginReview
 	error?: Error
 	missingDependencies?: string[]
@@ -93,32 +99,21 @@ interface InternalPluginEntry {
 		setup(): unknown
 	}
 	disposers: Array<() => void | Promise<void>>
-	configListeners: Array<(next: unknown, prev: unknown) => void | Promise<void>>
-	providedValue?: unknown
+	configListeners: ConfigListener[]
+	/** Tail of this plugin's pending config changes. */
+	configQueue: Promise<unknown>
 	liveConfigRef?: { current: unknown }
 }
 
+type ConfigListener = (next: unknown, prev: unknown) => void | Promise<void>
+
 function createPinoPluginLogger(logger: pino.Logger): PluginLogger {
 	return {
-		debug(message, context) {
-			if (context) logger.debug(context, message)
-			else logger.debug(message)
-		},
-		info(message, context) {
-			if (context) logger.info(context, message)
-			else logger.info(message)
-		},
-		warn(message, context) {
-			if (context) logger.warn(context, message)
-			else logger.warn(message)
-		},
-		error(message, context) {
-			if (context) logger.error(context, message)
-			else logger.error(message)
-		},
-		child(bindings) {
-			return createPinoPluginLogger(logger.child(bindings))
-		},
+		debug: (message, context) => logger.debug(context ?? {}, message),
+		info: (message, context) => logger.info(context ?? {}, message),
+		warn: (message, context) => logger.warn(context ?? {}, message),
+		error: (message, context) => logger.error(context ?? {}, message),
+		child: (bindings) => createPinoPluginLogger(logger.child(bindings)),
 	}
 }
 
@@ -177,6 +172,11 @@ function createServiceProxy(serviceName: string, getActive: () => unknown): unkn
 	})
 }
 
+function toRecord(entry: InternalPluginEntry): RegisteredPluginRecord {
+	const { id, status, spec, error, missingDependencies, manifest } = entry
+	return { id, status, spec, error, missingDependencies, manifest }
+}
+
 async function validatePluginConfig(
 	schema: ConfigSchema | undefined,
 	raw: unknown,
@@ -208,7 +208,8 @@ export class PluxumRuntime {
 	private epoch = 1
 
 	constructor(options: PluxumRuntimeOptions = {}) {
-		this.rootLogger = options.logger ?? pino({ level: 'silent' })
+		this.rootLogger =
+			options.logger ?? pino({ level: 'info', serializers: { error: pino.stdSerializers.err } })
 		this.db = options.db
 		this.configStore =
 			options.configStore ?? (this.db ? new PgConfigStore(this.db) : new MemoryConfigStore())
@@ -239,11 +240,6 @@ export class PluxumRuntime {
 		return this.epoch
 	}
 
-	/** Pure static preview of an unpacked external plugin directory (never imports JS). */
-	async previewExternal(pluginDir: string): Promise<StaticPluginReview> {
-		return readPluginManifest(pluginDir)
-	}
-
 	registerBuiltIn(ctor: PluxumPluginClass, options: RegisterPluginOptions = {}): void {
 		if (!isPluxumPluginClass(ctor)) {
 			throw new TypeError('Expected a plugin class created with definePlugin(...)')
@@ -255,7 +251,7 @@ export class PluxumRuntime {
 
 	/**
 	 * Reads manifest statically first, then dynamically imports the external plugin module
-	 * and registers it. Call `previewExternal` for user review before invoking `loadExternal`.
+	 * and registers it. Call `readPluginManifest` for user review before invoking `loadExternal`.
 	 */
 	async loadExternal(
 		pluginDir: string,
@@ -312,34 +308,21 @@ export class PluxumRuntime {
 			parsedConfig: undefined,
 			db: options.db,
 			migrations: options.migrations,
+			rawRedisKeys: options.rawRedisKeys ?? false,
 			manifest,
 			disposers: [],
 			configListeners: [],
+			configQueue: Promise.resolve(),
 		})
 	}
 
 	getState(id: string): RegisteredPluginRecord | undefined {
 		const entry = this.plugins.get(id)
-		if (!entry) return undefined
-		return {
-			id: entry.id,
-			status: entry.status,
-			spec: entry.spec,
-			error: entry.error,
-			missingDependencies: entry.missingDependencies,
-			manifest: entry.manifest,
-		}
+		return entry && toRecord(entry)
 	}
 
 	list(): readonly RegisteredPluginRecord[] {
-		return [...this.plugins.values()].map((entry) => ({
-			id: entry.id,
-			status: entry.status,
-			spec: entry.spec,
-			error: entry.error,
-			missingDependencies: entry.missingDependencies,
-			manifest: entry.manifest,
-		}))
+		return [...this.plugins.values()].map(toRecord)
 	}
 
 	getService<K extends keyof Services>(serviceName: K): Services[K] | undefined
@@ -524,52 +507,63 @@ export class PluxumRuntime {
 		this.bumpEpoch()
 	}
 
+	/**
+	 * Persists first (the revision check is atomic), then applies: `onConfigChange` listeners get the
+	 * new value, or without any the plugin hot-restarts. A listener that throws puts the old one back.
+	 */
 	async updateConfig(id: string, rawConfig: unknown, options?: UpdateConfigOptions): Promise<void> {
 		const entry = this.requireEntry(id)
-		const nextParsed = await validatePluginConfig(entry.spec.config, rawConfig)
-		const prevRaw = entry.rawConfig
-		const prevExplicit = entry.hasExplicitConfig
-		const prevParsed = entry.parsedConfig
+		// One change at a time per plugin, so listeners see changes in the order they were stored.
+		const run = entry.configQueue.then(() =>
+			this.applyConfig(entry, rawConfig, options?.expectedRevision),
+		)
+		entry.configQueue = run.catch(() => {})
+		return run
+	}
 
-		if (entry.status !== 'running') {
-			await this.configStore.set(id, nextParsed, options?.expectedRevision)
-			entry.rawConfig = rawConfig
-			entry.hasExplicitConfig = true
-			entry.parsedConfig = nextParsed
-			return
-		}
-
-		if (entry.configListeners.length > 0 && entry.liveConfigRef) {
-			if (options?.expectedRevision !== undefined) {
-				const existing = await this.configStore.get(id)
-				const actual = existing?.revision ?? null
-				if (actual !== options.expectedRevision) {
-					await this.configStore.set(id, prevParsed, options.expectedRevision)
-				}
-			}
-			entry.rawConfig = rawConfig
-			entry.hasExplicitConfig = true
-			entry.parsedConfig = nextParsed
-			entry.liveConfigRef.current = nextParsed
-			try {
-				await runSequential(entry.configListeners, (listener) => listener(nextParsed, prevParsed))
-				await this.configStore.set(id, nextParsed, options?.expectedRevision)
-			} catch (error) {
-				entry.rawConfig = prevRaw
-				entry.hasExplicitConfig = prevExplicit
-				entry.parsedConfig = prevParsed
-				entry.liveConfigRef.current = prevParsed
-				throw error
-			}
-			return
-		}
-
-		await this.configStore.set(id, nextParsed, options?.expectedRevision)
+	private async applyConfig(
+		entry: InternalPluginEntry,
+		rawConfig: unknown,
+		expectedRevision: number | undefined,
+	): Promise<void> {
+		const next = await validatePluginConfig(entry.spec.config, rawConfig)
+		const { rawConfig: prevRaw, hasExplicitConfig: prevExplicit, parsedConfig: prev } = entry
+		const saved = await this.configStore.set(entry.id, next, expectedRevision)
 		entry.rawConfig = rawConfig
 		entry.hasExplicitConfig = true
-		entry.parsedConfig = nextParsed
-		// No onChange listener registered: automatically hot-restart this plugin and dependents.
-		await this.reload(id)
+		entry.parsedConfig = next
+		if (entry.status !== 'running') return
+
+		const live = entry.liveConfigRef
+		if (!live || entry.configListeners.length === 0) {
+			await this.reload(entry.id)
+			return
+		}
+		live.current = next
+		const applied: ConfigListener[] = []
+		try {
+			await runSequential(entry.configListeners, async (listener) => {
+				await listener(next, prev)
+				applied.push(listener)
+			})
+		} catch (error) {
+			entry.rawConfig = prevRaw
+			entry.hasExplicitConfig = prevExplicit
+			entry.parsedConfig = prev
+			live.current = prev
+			const report = (failure: unknown) =>
+				this.rootLogger.error({ plugin: entry.id, error: failure }, 'Config rollback failed')
+			// A newer write from elsewhere wins over the rollback.
+			await this.configStore.set(entry.id, prev, saved.revision).catch(report)
+			await runSequential(applied.toReversed(), async (listener) => {
+				try {
+					await listener(prev, next)
+				} catch (failure) {
+					report(failure)
+				}
+			})
+			throw error
+		}
 	}
 
 	async close(): Promise<void> {
@@ -702,7 +696,8 @@ export class PluxumRuntime {
 				entry.manifest?.manifest.pluxum.capabilities?.network,
 				pluginLogger,
 			),
-			redis: createPluginRedisView(this.redisManager),
+			redis: createPluginRedisView(this.redisManager, `pluxum:plugin:${pluginId}:`),
+			rawRedis: entry.rawRedisKeys ? createPluginRedisView(this.redisManager, '') : undefined,
 			onDispose(fn) {
 				entry.disposers.push(fn)
 			},
@@ -727,7 +722,9 @@ export class PluxumRuntime {
 			}
 
 			if (entry.migrations && this.db) {
-				await runPluginMigrations(this.db, entry.id, entry.migrations)
+				await runPluginMigrations(this.db, entry.id, entry.migrations, (message) =>
+					this.rootLogger.warn({ plugin: entry.id }, message),
+				)
 			}
 
 			let sourceConfig = entry.rawConfig
@@ -775,13 +772,13 @@ export class PluxumRuntime {
 
 			const provided = await instance.setup()
 			if (entry.spec.provides) {
-				entry.providedValue = provided
 				this.activeServices.set(entry.spec.provides, provided)
 			}
 			entry.status = 'running'
 		} catch (error) {
 			entry.status = 'failed'
 			entry.error = error instanceof Error ? error : new Error(String(error))
+			this.rootLogger.error({ plugin: entry.id, error: entry.error }, 'Plugin failed to start')
 			await this.runDisposers(entry)
 			await this.jobsManager.disposePlugin(entry.id)
 			this.secretStore.clearPluginCache(entry.id)
@@ -789,7 +786,6 @@ export class PluxumRuntime {
 				this.activeServices.delete(entry.spec.provides)
 			}
 			entry.instance = undefined
-			entry.providedValue = undefined
 		}
 	}
 
@@ -802,7 +798,6 @@ export class PluxumRuntime {
 		this.secretStore.clearPluginCache(entry.id)
 		entry.configListeners = []
 		entry.liveConfigRef = undefined
-		entry.providedValue = undefined
 		entry.instance = undefined
 		entry.status = 'stopped'
 	}

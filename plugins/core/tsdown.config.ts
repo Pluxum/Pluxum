@@ -4,7 +4,7 @@ import { defineConfig } from 'vite-plus/pack'
 
 export default defineConfig({
 	tsconfig: './tsconfig.json',
-	entry: { index: 'src/index.ts' },
+	entry: { index: 'src/index.ts', types: 'src/types.ts' },
 	deps: {
 		neverBundle: [
 			...BACKEND_SHARED_MODULES,

@@ -40,10 +40,10 @@ async function startAuth(
 ) {
 	const harness = await createTestRuntime({ redis: options.redis })
 	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
-	harness.register(ForumAuthPlugin, options.config ? { config: options.config } : undefined)
+	harness.register(ForumAuthPlugin, { config: options.config, rawRedisKeys: true })
 	await harness.runtime.startAll()
 	const core = harness.runtime.getService('forum')
-	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+	if (!core) throw new Error('The forum service is not active')
 	const auth = harness.runtime.getService('auth')
 	if (!(auth instanceof ForumAuthPlugin)) throw new Error('ForumAuthPlugin service is not active')
 	return { harness, core, auth, [Symbol.asyncDispose]: () => harness.close() }
@@ -148,6 +148,7 @@ describe('ForumAuthPlugin without a session store', () => {
 			await using harness = await createTestRuntime({ redis: createBrokenRedis() })
 			harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
 			harness.register(ForumAuthPlugin, {
+				rawRedisKeys: true,
 				config: configured({ publicOrigin: 'http://forum.test' }),
 			})
 			await harness.runtime.startAll()

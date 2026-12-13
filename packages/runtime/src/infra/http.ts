@@ -2,7 +2,8 @@ import { lookup } from 'node:dns/promises'
 import http from 'node:http'
 import https from 'node:https'
 import { BlockList, isIP } from 'node:net'
-import type { PluginHttp, PluginLogger } from '@pluxum/sdk'
+import { Readable } from 'node:stream'
+import type { PluginHttp, PluginHttpRequestInit, PluginLogger } from '@pluxum/sdk'
 
 const reserved = new BlockList()
 reserved.addSubnet('0.0.0.0', 8, 'ipv4')
@@ -55,20 +56,45 @@ const MAX_REDIRECTS = 3
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
 
-async function requestBodyBytes(body: RequestInit['body']): Promise<Uint8Array | undefined> {
-	if (body === undefined || body === null) return undefined
-	if (typeof body === 'string') return new TextEncoder().encode(body)
-	if (body instanceof ArrayBuffer) return new Uint8Array(body)
-	if (ArrayBuffer.isView(body)) {
-		return new Uint8Array(body.buffer, body.byteOffset, body.byteLength)
-	}
-	if (body instanceof Blob) {
-		return new Uint8Array(await body.arrayBuffer())
-	}
-	throw new TypeError('publicHttp: unsupported request body type')
+/** The response body as it arrives, erroring (and dropping the socket) past `limit` bytes. */
+function limitedBody(res: http.IncomingMessage, limit: number): ReadableStream<Uint8Array> {
+	let bytes = 0
+	const meter = new TransformStream<Uint8Array, Uint8Array>({
+		transform(chunk, controller) {
+			bytes += chunk.byteLength
+			if (bytes > limit) controller.error(new TypeError('Response too large'))
+			else controller.enqueue(chunk)
+		},
+	})
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an HTTP response yields bytes
+	return (Readable.toWeb(res) as ReadableStream<Uint8Array>).pipeThrough(meter)
 }
 
-async function hop(url: URL, init: RequestInit, signal: AbortSignal): Promise<Response> {
+function toResponse(res: http.IncomingMessage, method: string, limit: number): Response {
+	const status = res.statusCode ?? 500
+	const headers = new Headers()
+	for (const [name, value] of Object.entries(res.headers)) {
+		for (const item of [value ?? []].flat()) headers.append(name, item)
+	}
+	const empty = method === 'HEAD' || status === 204 || status === 205 || status === 304
+	if (empty) res.resume()
+	else if (Number(headers.get('content-length')) > limit) {
+		res.destroy()
+		throw new TypeError('Response too large')
+	}
+	return new Response(empty ? null : limitedBody(res, limit), {
+		status,
+		statusText: res.statusMessage,
+		headers,
+	})
+}
+
+async function hop(
+	url: URL,
+	init: PluginHttpRequestInit,
+	method: string,
+	signal: AbortSignal,
+): Promise<Response> {
 	const host = url.hostname.replace(/^\[|\]$/g, '')
 	const peers =
 		isIP(host) !== 0 ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true })
@@ -80,85 +106,67 @@ async function hop(url: URL, init: RequestInit, signal: AbortSignal): Promise<Re
 
 	const headers = new Headers(init.headers)
 	headers.set('host', url.host)
-	const body = await requestBodyBytes(init.body)
+	let body: Uint8Array | undefined
+	if (init.body !== undefined && init.body !== null) {
+		// Encodes any `BodyInit` the way `fetch` would, content type included.
+		const encoded = new Response(init.body)
+		body = new Uint8Array(await encoded.arrayBuffer())
+		const type = encoded.headers.get('content-type')
+		if (type && !headers.has('content-type')) headers.set('content-type', type)
+	}
 
 	const transport = url.protocol === 'https:' ? https : http
 	const port = url.port === '' ? (url.protocol === 'https:' ? 443 : 80) : Number(url.port)
 
-	return new Promise<Response>((resolveResponse, rejectResponse) => {
+	const res = await new Promise<http.IncomingMessage>((resolveResponse, rejectResponse) => {
 		const req = transport.request(
 			{
 				hostname: peer.address,
 				port,
 				path: `${url.pathname}${url.search}`,
-				method: init.method ?? 'GET',
+				method,
 				headers: Object.fromEntries(headers.entries()),
 				servername: isIP(host) !== 0 ? undefined : host,
 				agent: false,
 				signal,
 			},
-			(res) => {
-				const status = res.statusCode ?? 500
-				const chunks: Buffer[] = []
-				let bytes = 0
-				res.on('data', (chunk: Buffer) => {
-					bytes += chunk.length
-					if (bytes > MAX_RESPONSE_BYTES) {
-						res.destroy(new TypeError('Response too large'))
-						return
-					}
-					chunks.push(chunk)
-				})
-				res.on('end', () => {
-					const out = new Headers()
-					for (const [k, v] of Object.entries(res.headers)) {
-						if (v === undefined) continue
-						if (Array.isArray(v)) {
-							for (const item of v) out.append(k, item)
-						} else {
-							out.set(k, v)
-						}
-					}
-					const empty = status === 204 || status === 205 || status === 304
-					resolveResponse(
-						new Response(empty ? null : new Uint8Array(Buffer.concat(chunks)), {
-							status,
-							statusText: res.statusMessage,
-							headers: out,
-						}),
-					)
-				})
-				res.on('error', rejectResponse)
-			},
+			resolveResponse,
 		)
 		req.on('error', rejectResponse)
 		if (body !== undefined) req.write(body)
 		req.end()
 	})
+	return toResponse(res, method, init.maxResponseBytes ?? MAX_RESPONSE_BYTES)
 }
 
 async function followRedirects(
 	url: URL,
-	init: RequestInit,
+	init: PluginHttpRequestInit,
 	method: string,
 	signal: AbortSignal,
 	hops: number,
 ): Promise<Response> {
-	const res = await hop(url, { ...init, method }, signal)
+	const res = await hop(url, init, method, signal)
 	if (method !== 'GET' || !REDIRECT_STATUSES.has(res.status)) return res
 	const location = res.headers.get('location')
 	if (!location) return res
+	await res.body?.cancel()
 	if (hops >= MAX_REDIRECTS) throw new TypeError('Too many redirects')
 	const nextUrl = new URL(location, url)
 	if (!publicHttpUrl(nextUrl.href)) throw new TypeError('Refused redirect to non-public URL')
 	return followRedirects(nextUrl, init, method, signal, hops + 1)
 }
 
-/** Outbound HTTP fetch with SSRF protection, DNS pinning, redirect cap, and 2 MiB response limit. */
-export async function fetchPublicHttp(raw: string, init: RequestInit = {}): Promise<Response> {
-	const signal = init.signal
-		? AbortSignal.any([init.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
-		: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+/**
+ * Outbound HTTP fetch with SSRF protection, DNS pinning and a redirect cap. The body streams,
+ * bounded by `maxResponseBytes` and `timeoutMs`.
+ */
+export async function fetchPublicHttp(
+	raw: string,
+	init: PluginHttpRequestInit = {},
+): Promise<Response> {
+	const deadline = AbortSignal.timeout(init.timeoutMs ?? REQUEST_TIMEOUT_MS)
+	const signal = init.signal ? AbortSignal.any([init.signal, deadline]) : deadline
 
 	const url = new URL(raw)
 	if (!publicHttpUrl(url.href)) throw new TypeError('Refused non-public HTTP URL')

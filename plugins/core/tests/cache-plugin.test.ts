@@ -1,8 +1,9 @@
-import { CORE_MIGRATIONS_DIR, ForumCachePlugin, ForumCorePlugin } from '@pluxum/core'
+import { ForumCachePlugin } from '@pluxum/core'
 import { GUEST } from '@pluxum/domain'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { definePlugin } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
+import { registerCore } from './core'
 
 /** Counts how often the core asks for a body to be rendered. */
 const renders: string[] = []
@@ -27,12 +28,11 @@ class CountingRendererPlugin extends definePlugin({
 
 async function boot() {
 	const harness = await createTestRuntime()
-	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	const running = registerCore(harness)
 	harness.register(CountingRendererPlugin)
 	harness.register(ForumCachePlugin)
 	await harness.runtime.startAll()
-	const core = harness.runtime.getService('forum')
-	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+	const core = running()
 	const adminUser = (
 		await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 	).unwrap()

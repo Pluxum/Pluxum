@@ -1,7 +1,5 @@
 export {
 	registerSharedModuleHooks,
-	resolveHostSharedModules,
-	resolveSharedModulesFrom,
 	resolveSharedModulesWith,
 	type RegisterSharedModuleHooksOptions,
 	type SharedModuleHookHandle,
@@ -60,6 +58,7 @@ export {
 } from './db/driver.ts'
 export {
 	MigrationChecksumMismatchError,
+	MigrationMissingError,
 	readMigrationsFromDir,
 	runPluginMigrations,
 	type MigrationScript,
@@ -81,12 +80,7 @@ export {
 	type RedisConnectionConfig,
 	type RedisManagerLike,
 } from './infra/redis.ts'
-export {
-	createLocalLruCache,
-	RuntimeCacheManager,
-	type RuntimeCacheOptions,
-	type SyncLocalCache,
-} from './infra/cache.ts'
+export { RuntimeCacheManager, type RuntimeCacheOptions } from './infra/cache.ts'
 export { RuntimeRatesManager, type RuntimeRatesOptions } from './infra/rates.ts'
 export { RuntimeStorageManager, type RuntimeStorageDriverConfig } from './infra/storage.ts'
 export { RuntimeJobsManager, type RuntimeJobsOptions } from './infra/jobs.ts'

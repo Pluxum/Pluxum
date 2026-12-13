@@ -3,34 +3,6 @@ import { Keyv, KeyvBridgeAdapter, type KeyvBridgeStore } from 'keyv'
 import { LRUCache } from 'lru-cache'
 import type { RedisClient, RedisManagerLike } from './redis.ts'
 
-export interface SyncLocalCache<T extends object> {
-	get(key: string): T | undefined
-	set(key: string, value: T): void
-	delete(key: string): void
-	clear(): void
-	readonly size: number
-}
-
-/** Synchronous bounded LRU cache backed by `lru-cache` for hot in-process data. */
-export function createLocalLruCache<T extends object>(maxEntries: number): SyncLocalCache<T> {
-	const lru = new LRUCache<string, T>({ max: Math.max(1, maxEntries) })
-	return {
-		get: (key) => lru.get(key),
-		set: (key, value) => {
-			lru.set(key, value)
-		},
-		delete: (key) => {
-			lru.delete(key)
-		},
-		clear: () => {
-			lru.clear()
-		},
-		get size() {
-			return lru.size
-		},
-	}
-}
-
 function createMemoryBridge(maxEntries: number): KeyvBridgeStore {
 	const lru = new LRUCache<string, string>({ max: Math.max(1, maxEntries) })
 	return {

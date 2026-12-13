@@ -204,7 +204,7 @@ async function start(extra: PluxumPluginClass[] = []) {
 	for (const plugin of extra) harness.register(plugin)
 	await harness.runtime.startAll()
 	const core = harness.runtime.getService('forum')
-	if (!(core instanceof ForumCorePlugin)) throw new Error('ForumCorePlugin service is not active')
+	if (!core) throw new Error('The forum service is not active')
 	const api = harness.runtime.getService('api')
 	if (!(api instanceof ForumApiPlugin)) throw new Error('ForumApiPlugin service is not active')
 	return { harness, core, api, [Symbol.asyncDispose]: () => harness.close() }

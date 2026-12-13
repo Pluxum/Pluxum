@@ -207,13 +207,18 @@ export class RuntimeRedisManager implements RedisManagerLike {
 	}
 }
 
-export function createPluginRedisView(manager: RedisManagerLike): PluginRedis {
+export function createPluginRedisView(manager: RedisManagerLike, keyPrefix: string): PluginRedis {
 	return {
 		get available() {
 			return manager.available
 		},
 		ping: (connectionId) => manager.ping(connectionId),
-		evalScript: (script, input, connectionId) => manager.evalScript(script, input, connectionId),
+		evalScript: (script, input, connectionId) =>
+			manager.evalScript(
+				script,
+				{ keys: input.keys.map((key) => `${keyPrefix}${key}`), args: input.args },
+				connectionId,
+			),
 	}
 }
 

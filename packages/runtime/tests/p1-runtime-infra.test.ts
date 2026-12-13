@@ -1,24 +1,26 @@
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { definePlugin, pluginSchema, type PluginLogger } from '@pluxum/sdk'
+import { definePlugin, pluginSchema, type PluginLogger, type PluginRedis } from '@pluxum/sdk'
 import { text } from 'drizzle-orm/pg-core'
 import { Hono } from 'hono'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
 	ConfigRevisionConflictError,
-	createLocalLruCache,
 	createPgliteRuntimeDatabase,
 	createPluginOutboundHttp,
 	fetchPublicHttp,
 	loadOrCreateKeyringFile,
+	NOOP_REDIS_MANAGER,
 	MigrationChecksumMismatchError,
+	MigrationMissingError,
 	parseRedisConnectionsEnv,
 	PgConfigStore,
 	PgSecretStore,
 	PluxumRuntime,
 	publicHttpUrl,
+	type RedisManagerLike,
 	runPluginMigrations,
 	RuntimeCacheManager,
 	RuntimeRatesManager,
@@ -41,7 +43,7 @@ afterEach(async () => {
 })
 
 describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
-	it('runs schema-qualified plugin migrations and detects checksum tampering', async () => {
+	it('runs schema-qualified plugin migrations and detects tampered or vanished files', async () => {
 		const db = await createPgliteRuntimeDatabase()
 		try {
 			const sql1 = `CREATE TABLE "items" ("id" text PRIMARY KEY NOT NULL);`
@@ -60,6 +62,20 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 					{ filename: '0000_init.sql', sql: `${sql1} -- tampered` },
 				]),
 			).rejects.toThrow(MigrationChecksumMismatchError)
+
+			const init = { filename: '0000_init.sql', sql: sql1 }
+			const next = { filename: '0001_next.sql', sql: `ALTER TABLE "items" ADD "body" text;` }
+			await runPluginMigrations(db, 'alpha', [init, next])
+			// A hole in the history, a renamed file and an empty directory all fail.
+			await expect(runPluginMigrations(db, 'alpha', [next])).rejects.toThrow(MigrationMissingError)
+			await expect(
+				runPluginMigrations(db, 'alpha', [init, { ...next, filename: '0001_renamed.sql' }]),
+			).rejects.toThrow(MigrationMissingError)
+			await expect(runPluginMigrations(db, 'alpha', [])).rejects.toThrow(MigrationMissingError)
+			// Rolling back to the release before `0001` only warns.
+			const warnings: string[] = []
+			await runPluginMigrations(db, 'alpha', [init], (message) => warnings.push(message))
+			expect(warnings).toEqual([expect.stringContaining('0001_next.sql')])
 
 			const check = await db.execute(
 				`SELECT table_schema, table_name FROM information_schema.tables WHERE table_schema = 'plugin_alpha'`,
@@ -81,9 +97,13 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 			const r2 = await store.set('demo', { limit: 20 }, 1)
 			expect(r2.revision).toBe(2)
 
-			const Cfg = z.object({ mode: z.enum(['ok', 'bad']).default('ok') })
+			const Cfg = z.object({ mode: z.enum(['ok', 'fine', 'bad']).default('ok') })
+			const seen: unknown[] = []
 			class RollbackPlugin extends definePlugin({ id: 'rb', config: Cfg }) {
 				setup(): void {
+					this.ctx.onConfigChange(async (next) => {
+						seen.push([next.mode, (await store.get('rb'))?.value])
+					})
 					this.ctx.onConfigChange((next) => {
 						if (next.mode === 'bad') {
 							throw new Error('cannot switch to bad mode')
@@ -96,14 +116,23 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 			runtime.registerBuiltIn(RollbackPlugin, { config: { mode: 'ok' } })
 			await runtime.startAll()
 
+			await runtime.updateConfig('rb', { mode: 'fine' })
 			await expect(runtime.updateConfig('rb', { mode: 'bad' })).rejects.toThrow(
 				'cannot switch to bad mode',
 			)
-			expect(await store.get('rb')).toBeNull()
+			// Listeners run on a stored value; the failed one is undone in the store and in them.
+			expect(seen).toEqual([
+				['fine', { mode: 'fine' }],
+				['bad', { mode: 'bad' }],
+				['fine', { mode: 'fine' }],
+			])
+			expect(await store.get('rb')).toEqual({ value: { mode: 'fine' }, revision: 3 })
 
-			await runtime.updateConfig('rb', { mode: 'ok' })
-			const persisted = await store.get('rb')
-			expect(persisted?.value).toEqual({ mode: 'ok' })
+			// A stale revision conflicts before any listener runs.
+			await expect(
+				runtime.updateConfig('rb', { mode: 'ok' }, { expectedRevision: 1 }),
+			).rejects.toThrow(ConfigRevisionConflictError)
+			expect(seen).toHaveLength(3)
 			await runtime.close()
 		} finally {
 			await db.close()
@@ -153,7 +182,7 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 		}
 	})
 
-	it('isolates plugin cache namespaces and provides bounded sync LRU cache', async () => {
+	it('isolates plugin cache namespaces and expires entries', async () => {
 		const cacheMgr = new RuntimeCacheManager()
 		const a = cacheMgr.forPlugin('alpha')
 		const b = cacheMgr.forPlugin('beta')
@@ -168,15 +197,6 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 		expect(await a.get('exp')).toBe('soon')
 		await new Promise((r) => setTimeout(r, 60))
 		expect(await a.get('exp')).toBeUndefined()
-
-		const lru = createLocalLruCache<{ html: string }>(2)
-		lru.set('1', { html: 'a' })
-		lru.set('2', { html: 'b' })
-		lru.get('1')
-		lru.set('3', { html: 'c' })
-		expect(lru.get('2')).toBeUndefined()
-		expect(lru.get('1')).toEqual({ html: 'a' })
-		expect(lru.get('3')).toEqual({ html: 'c' })
 	})
 
 	it('enforces sliding-window-counter rate limits and window rollover', async () => {
@@ -286,7 +306,7 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 		expect(warnings).toHaveLength(1)
 	})
 
-	it('dispatches longest-prefix ingress mounts and runs createTestRuntime end-to-end', async () => {
+	it('mounts fixed ingress scopes only, one owner each, and runs createTestRuntime end-to-end', async () => {
 		const notesSchema = pluginSchema('notes')
 		const notes = notesSchema.table('notes', {
 			id: text('id').primaryKey(),
@@ -302,21 +322,9 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 			async setup(): Promise<void> {
 				await this.ctx.db.insert(notes).values({ id: 'n1', body: 'hello p1' })
 
-				const rootApi = new Hono().basePath('/api/forum')
-				rootApi.get('/ping', (c) => c.json({ scope: 'forum' }))
-
-				const subApi = new Hono().basePath('/api/forum/accounts')
-				subApi.get('/ping', async (c) => {
-					const rows = await this.ctx.db.select().from(notes)
-					return c.json({ scope: 'accounts', count: rows.length })
-				})
-
-				const d1 = this.ingress.mount('/api/forum', rootApi)
-				const d2 = this.ingress.mount('/api/forum/accounts', subApi)
-				this.ctx.onDispose(() => {
-					d2()
-					d1()
-				})
+				const forum = new Hono().basePath('/api/forum')
+				forum.get('/notes', async (c) => c.json(await this.ctx.db.select().from(notes)))
+				this.ctx.onDispose(this.ingress.mount('forum', forum))
 			}
 		}
 
@@ -331,13 +339,48 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 		})
 		await harness.runtime.startAll()
 
-		const r1 = await harness.request('/api/forum/ping')
-		expect(r1.status).toBe(200)
-		expect(await r1.json()).toEqual({ scope: 'forum' })
+		const other = { fetch: () => new Response('hijacked') }
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what an untyped plugin could pass
+		const root = '/' as 'forum'
+		expect(() => harness.ingress.mount(root, other)).toThrow('Unknown ingress scope')
+		expect(() => harness.ingress.mount('forum', other)).toThrow('already mounted')
+		const response = await harness.request('/api/forum/notes')
+		expect(await response.json()).toEqual([{ id: 'n1', body: 'hello p1' }])
+		expect((await harness.request('/anything')).status).toBe(404)
+	})
 
-		const r2 = await harness.request('/api/forum/accounts/ping')
-		expect(r2.status).toBe(200)
-		expect(await r2.json()).toEqual({ scope: 'accounts', count: 1 })
+	it('namespaces Redis keys per plugin unless the host grants raw keys', async () => {
+		const keys: string[] = []
+		const redis: RedisManagerLike = {
+			...NOOP_REDIS_MANAGER,
+			evalScript: async (script, input) => {
+				keys.push(...input.keys)
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the reply is unused
+				return script.decode?.(null) as never
+			},
+		}
+		const script = { name: 't', source: 'return 1', numberOfKeys: 1 }
+		const touch = async (handle: PluginRedis | undefined) =>
+			handle?.evalScript(script, { keys: ['forum:sess:x'], args: [] })
+
+		class Plain extends definePlugin({ id: 'plain' }) {
+			async setup(): Promise<void> {
+				expect(this.ctx.rawRedis).toBeUndefined()
+				await touch(this.ctx.redis)
+			}
+		}
+		class Legacy extends definePlugin({ id: 'legacy' }) {
+			async setup(): Promise<void> {
+				await touch(this.ctx.rawRedis)
+			}
+		}
+		await using harness = await createTestRuntime({ redis })
+		harness.register(Plain)
+		harness.register(Legacy, { rawRedisKeys: true })
+		await harness.runtime.startAll()
+
+		expect(harness.runtime.getState('plain')?.error).toBeUndefined()
+		expect(keys).toEqual(['pluxum:plugin:plain:forum:sess:x', 'forum:sess:x'])
 	})
 
 	const liveRedisUrl = process.env.FORUM_TEST_REDIS_URL

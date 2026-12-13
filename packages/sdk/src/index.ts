@@ -197,8 +197,16 @@ export interface PluginWorkers {
 	run<TResult = unknown>(taskName: string, ...args: readonly unknown[]): Promise<TResult>
 }
 
+export interface PluginHttpRequestInit extends RequestInit {
+	/** Errors the response body past this many bytes (default 2 MiB). */
+	readonly maxResponseBytes?: number
+	/** Deadline for the whole exchange, body included (default 10 s). */
+	readonly timeoutMs?: number
+}
+
 export interface PluginHttp {
-	fetch(url: string, init?: RequestInit): Promise<Response>
+	/** The body streams; read or cancel it. */
+	fetch(url: string, init?: PluginHttpRequestInit): Promise<Response>
 }
 
 export interface RedisScriptDefinition<TResult = unknown> {
@@ -219,8 +227,17 @@ export interface PluginRedis {
 	): Promise<TResult>
 }
 
+/** Protocol scopes a raw handler may answer: `/.well-known`, `/nodeinfo`, `/ap` and `/mcp`. */
+export type RawScope = 'well-known' | 'nodeinfo' | 'ap' | 'mcp'
+/** The fixed parts of the URL space plugins can serve; `forum` is `/api/forum`, owned by `api`. */
+export type IngressScope = 'forum' | RawScope
+
 export interface HttpIngress {
-	mount(prefix: string, app: { fetch(request: Request): Response | Promise<Response> }): () => void
+	/** Takes over one scope; throws for an unknown scope or one that is already taken. */
+	mount(
+		scope: IngressScope,
+		app: { fetch(request: Request): Response | Promise<Response> },
+	): () => void
 }
 
 export interface PluginContext<
@@ -239,7 +256,10 @@ export interface PluginContext<
 	readonly storage: PluginStorage
 	readonly workers: PluginWorkers
 	readonly http: PluginHttp
+	/** Redis scripts whose keys are prefixed `pluxum:plugin:<id>:`; derive other keys from `KEYS`. */
 	readonly redis: PluginRedis
+	/** Un-prefixed keys, only when the host registers the plugin with `rawRedisKeys`. */
+	readonly rawRedis?: PluginRedis
 	onDispose(fn: () => void | Promise<void>): void
 }
 

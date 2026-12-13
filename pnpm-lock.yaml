@@ -916,15 +916,9 @@ importers:
       '@hono/node-server':
         specifier: catalog:backend
         version: 1.19.19(hono@4.13.26)
-      '@hono/standard-validator':
-        specifier: catalog:backend
-        version: 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.26)
       '@pluxum/sdk':
         specifier: workspace:*
         version: link:../sdk
-      '@standard-schema/spec':
-        specifier: catalog:backend
-        version: 1.1.0
       better-result:
         specifier: catalog:backend
         version: 3.0.1
@@ -970,6 +964,9 @@ importers:
       tinypool:
         specifier: catalog:backend
         version: 2.2.0
+      zod:
+        specifier: catalog:validation
+        version: 4.6.7
     devDependencies:
       '@electric-sql/pglite':
         specifier: 0.6.0
@@ -995,9 +992,6 @@ importers:
       vitest:
         specifier: catalog:test
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5)(@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1))(@vue/language-core@3.3.14)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1)
-      zod:
-        specifier: catalog:validation
-        version: 4.6.7
 
   packages/sdk:
     dependencies:

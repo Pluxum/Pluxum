@@ -47,9 +47,7 @@
 	},
 	"dependencies": {
 		"@hono/node-server": "catalog:backend",
-		"@hono/standard-validator": "catalog:backend",
 		"@pluxum/sdk": "workspace:*",
-		"@standard-schema/spec": "catalog:backend",
 		"better-result": "catalog:backend",
 		"croner": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
@@ -64,7 +62,8 @@
 		"react-router-hono-server": "catalog:backend",
 		"redis": "catalog:backend",
 		"s3mini": "catalog:backend",
-		"tinypool": "catalog:backend"
+		"tinypool": "catalog:backend",
+		"zod": "catalog:validation"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
@@ -74,8 +73,7 @@
 		"typescript": "catalog:tooling",
 		"vite": "catalog:tooling",
 		"vite-plus": "catalog:tooling",
-		"vitest": "catalog:test",
-		"zod": "catalog:validation"
+		"vitest": "catalog:test"
 	},
 	"peerDependencies": {
 		"vite": "catalog:tooling"

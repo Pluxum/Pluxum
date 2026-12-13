@@ -128,6 +128,7 @@ import {
 import { ActivityBus, channelsOf, type BusChannel, type WaitOutcome } from './bus'
 import { digest, ForumCacheRegistry, type ForumCacheContribution } from './cache'
 import { FollowGraphRegistry, type FollowGraphContribution } from './follow-graph'
+import { forumApi, type ForumApi } from './forum-api'
 import {
 	isCategoryListing,
 	isCommunityListing,
@@ -419,12 +420,6 @@ export type IndexablePost = Readonly<{
 // The query surface shared by read callbacks and transactions.
 type Db = Pick<PluginDatabase<CoreTables>, 'select' | 'selectDistinct' | 'selectDistinctOn'>
 
-declare module '@pluxum/sdk' {
-	interface Services {
-		forum: ForumCorePlugin
-	}
-}
-
 const BUILT_IN_POLICY_ID = 'forum-core.roles'
 
 const fail = <K extends ErrorKey>(
@@ -614,7 +609,7 @@ export class ForumCorePlugin extends definePlugin({
 	/** Writes wake the long polls of the pages that show them; see `bus.ts`. */
 	private readonly bus = new ActivityBus(ACTIVITY_WAITERS_MAX)
 
-	override async setup(): Promise<ForumCorePlugin> {
+	override async setup(): Promise<ForumApi> {
 		// Uploaded brand images need durable files; a runtime without it keeps the built-in brand.
 		try {
 			this.brand = await BrandAssetStore.open(this.ctx.storage)
@@ -638,7 +633,7 @@ export class ForumCorePlugin extends definePlugin({
 		this.ctx.onDispose(() => this.bus.close())
 		// Site and footer settings are read per request; a saved change applies as is.
 		this.ctx.onConfigChange(() => {})
-		return this
+		return forumApi(this)
 	}
 
 	// ── Permissions ─────────────────────────────────────────────────────────────────────────
@@ -4289,7 +4284,7 @@ export class ForumCorePlugin extends definePlugin({
 
 // Database schema, tables and migrations for the core plugin.
 export { CORE_MIGRATIONS_DIR, coreSchema, coreTables, type CoreTables } from './database'
-export type ForumCoreService = ForumCorePlugin
+export type { ForumApi } from './forum-api'
 
 // Plugins shipped in this package beside the core, each still started and stopped on its own.
 export { ForumMarkdownPlugin, MARKDOWN_RENDERER_ID, renderMarkdown } from './plugins/markdown'
