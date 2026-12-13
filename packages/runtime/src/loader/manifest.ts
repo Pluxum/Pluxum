@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { PLUGIN_ID_RE, type PluxumPackageManifest, type PluxumPackageMetadata } from '@pluxum/sdk'
-import { scanDestructiveSql, sha256Hex, type DestructiveSqlFinding } from '../migrate/sql-safety'
+import { scanDestructiveSql, sha256Hex, type DestructiveSqlFinding } from '../migrate/sql-safety.ts'
 
 export interface MigrationFileReview {
 	readonly filename: string

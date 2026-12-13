@@ -46,6 +46,14 @@
 		"drizzle-orm": "catalog:backend",
 		"oxc-parser": "catalog:tooling"
 	},
+	"peerDependencies": {
+		"react": "catalog:frontend"
+	},
+	"peerDependenciesMeta": {
+		"react": {
+			"optional": true
+		}
+	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
 		"@heroui/react": "catalog:frontend",

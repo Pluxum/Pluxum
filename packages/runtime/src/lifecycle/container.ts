@@ -12,8 +12,8 @@ import {
 	type PluxumPluginClass,
 } from '@pluxum/sdk'
 import pino from 'pino'
-import { readPluginManifest, topoSortPlugins, type StaticPluginReview } from '../loader/manifest'
-import { decryptSecret, encryptSecret, type SecretKeyring } from '../secrets/jwe'
+import { readPluginManifest, topoSortPlugins, type StaticPluginReview } from '../loader/manifest.ts'
+import { decryptSecret, encryptSecret, type SecretKeyring } from '../secrets/jwe.ts'
 
 export type PluginStatus = 'registered' | 'running' | 'stopped' | 'failed' | 'missing-deps'
 
@@ -158,10 +158,20 @@ export class PluxumRuntime {
 	private readonly secretStore = new Map<string, string>()
 	private readonly rootLogger: pino.Logger
 	private readonly keyring?: SecretKeyring
+	private epoch = 1
 
 	constructor(options: PluxumRuntimeOptions = {}) {
 		this.rootLogger = options.logger ?? pino({ level: 'silent' })
 		this.keyring = options.keyring
+	}
+
+	getEpoch(): number {
+		return this.epoch
+	}
+
+	bumpEpoch(): number {
+		this.epoch += 1
+		return this.epoch
 	}
 
 	/** Pure static preview of an unpacked external plugin directory (never imports JS). */
@@ -315,6 +325,9 @@ export class PluxumRuntime {
 			}
 			await this.startSingle(entry)
 		})
+		if (topo.order.length > 0) {
+			this.bumpEpoch()
+		}
 	}
 
 	async start(id: string): Promise<void> {
@@ -340,6 +353,7 @@ export class PluxumRuntime {
 				}
 			})
 		}
+		this.bumpEpoch()
 	}
 
 	async stop(id: string): Promise<void> {
@@ -371,6 +385,35 @@ export class PluxumRuntime {
 			const dep = this.plugins.get(depId)
 			if (dep) await this.startSingle(dep)
 		})
+		this.bumpEpoch()
+	}
+
+	/**
+	 * Marks a plugin as failed (e.g., when a dev-mode migration fails) without crashing the host.
+	 * Stops the plugin and cascades to dependents cleanly.
+	 */
+	async setPluginFailed(id: string, error: Error): Promise<void> {
+		const entry = this.requireEntry(id)
+		if (entry.status === 'running') {
+			await this.stop(id)
+		} else {
+			this.bumpEpoch()
+		}
+		entry.status = 'failed'
+		entry.error = error
+	}
+
+	async reloadModule(id: string, moduleExports: unknown): Promise<void> {
+		const candidate =
+			typeof moduleExports === 'object' && moduleExports !== null && 'default' in moduleExports
+				? Reflect.get(moduleExports, 'default')
+				: moduleExports
+		if (!isPluxumPluginClass(candidate)) {
+			throw new TypeError(
+				`Reloaded module for plugin "${id}" must default-export a definePlugin(...) class`,
+			)
+		}
+		await this.reload(id, candidate)
 	}
 
 	async reload(id: string, nextCtor?: PluxumPluginClass): Promise<void> {
@@ -407,6 +450,7 @@ export class PluxumRuntime {
 				if (dep) await this.startSingle(dep)
 			})
 		}
+		this.bumpEpoch()
 	}
 
 	async updateConfig(id: string, rawConfig: unknown): Promise<void> {
