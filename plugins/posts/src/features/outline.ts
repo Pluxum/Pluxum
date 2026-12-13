@@ -1,4 +1,4 @@
-import { Feature } from './feature'
+import { Feature } from './feature.ts'
 
 /** The extension's ID: the key the frontend looks its component up under. */
 export const OUTLINE_EXT_ID = 'forum-outline'

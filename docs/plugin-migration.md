@@ -74,7 +74,7 @@ export class ForumTrustPlugin extends definePlugin({
 }) {
 	override setup(): TrustApi {
 		// this.forum, this.posts, this.ctx.config, this.ctx.db, this.ctx.log
-		this.ctx.onDispose(this.posts.registerReactionListener((event) => this.onReaction(event)))
+		this.posts.registerReactionListener((event) => this.onReaction(event)) // withdrawn on stop
 		return { score: (userId) => this.score(userId) }
 	}
 }
@@ -91,9 +91,12 @@ declare module '@pluxum/sdk' {
 - Service names: `forum` (core), `auth`, `api`, `posts`. `optional: [...]` leaves the property unset when
   nothing provides it. A plugin that provides nothing has `setup(): void` and no `provides`.
 - `setup()` returns a plain object of exactly what others may call, not `this`.
-- **Disposal is manual.** `forum.register*`, `api.register*` and `ingress.mount` return a disposer that
-  you must pass to `this.ctx.onDispose(...)`. Only `ctx.jobs` cleans up by itself. Disposers run in
-  reverse order on stop.
+- **Registrations are withdrawn for you.** Any injected service method named `register*` that returns
+  a disposer is bound to your plugin and runs when it stops (at most once, so an extra
+  `ctx.onDispose(...)` is harmless). `ctx.jobs` also cleans up by itself. Everything else you start
+  (timers, sockets, `ingress.mount`) goes through `this.ctx.onDispose(...)`. Disposers run in reverse
+  order on stop. A service you provide should name its subscribe methods `register*` and return a
+  disposer, so consumers get this behaviour.
 - TypeScript only sees `Services['x']` if the providing package is part of the compilation. In a
   dependent, write `import type { PostsApi } from '@pluxum/posts'` somewhere you use the type. A bare
   `import type {} from '...'` is deleted by `vp check --fix`.

@@ -1,4 +1,4 @@
-import { CONTRIBUTION_ID } from './policies'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 /** Subject of the Ghost account: no login method issues it, so nobody signs in as Ghost. */
 export const GHOST_SUBJECT = 'forum:ghost'

@@ -1,5 +1,5 @@
-import type { ExtensionData } from './dto'
-import type { ErrorParams } from './errors'
+import type { ExtensionData } from './dto.ts'
+import type { ErrorParams } from './errors.ts'
 
 // Texts the backend writes about people and events, as data. A notification stores a `key` and
 // its `params` beside the finished Chinese `title`, and a user the backend cannot look up is a

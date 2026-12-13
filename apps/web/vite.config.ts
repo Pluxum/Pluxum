@@ -49,6 +49,12 @@ const WEB_SSR_EXTERNALS = [
 	'zod',
 ]
 
+/**
+ * Built-in plugins: Vite transforms their TypeScript source in dev (Node's type stripping can't load
+ * parameter properties and the like), while the production server loads their packed `dist`.
+ */
+const BUILT_IN_PLUGINS = new Set(['@pluxum/api', '@pluxum/auth', '@pluxum/core', '@pluxum/posts'])
+
 export default defineConfig({
 	// Lingui's `t`/`<Trans>` macros are compiled by its Babel plugin (run through rolldown); the
 	// `lingui()` plugin makes `import('./x.po')` return the compiled catalog.
@@ -65,7 +71,7 @@ export default defineConfig({
 		}),
 	],
 	ssr: {
-		external: WEB_SSR_EXTERNALS,
+		external: WEB_SSR_EXTERNALS.filter((id) => !BUILT_IN_PLUGINS.has(id)),
 	},
 	environments: {
 		client: {

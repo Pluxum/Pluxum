@@ -1,12 +1,12 @@
-import { Feature } from './feature'
+import { Feature } from './feature.ts'
 import { failure, isEntityId } from '@pluxum/domain'
 import type { Principal } from '@pluxum/domain'
 import { type ForumResult } from '@pluxum/core'
 import { Result } from 'better-result'
 import { and, count, desc, eq, gte, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import type { ForumPostsConfig } from '../config'
-import { reactions } from '../database'
+import type { ForumPostsConfig } from '../config.ts'
+import { reactions } from '../database.ts'
 
 /** The extension's ID: the key of its data in a post's `ext` and its segment of the ext ingress. */
 export const REACTIONS_EXT_ID = 'forum-reactions'

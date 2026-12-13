@@ -1,11 +1,11 @@
-import { Feature } from './feature'
+import { Feature } from './feature.ts'
 import { failure } from '@pluxum/domain'
 import type { Principal } from '@pluxum/domain'
 import { type ForumResult } from '@pluxum/core'
 import { Result } from 'better-result'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { readerBaselines, threadReads } from '../database'
+import { readerBaselines, threadReads } from '../database.ts'
 
 /** The extension's ID: the key of its data in a thread's `ext` and its segment of the ext ingress. */
 export const READS_EXT_ID = 'forum-reads'

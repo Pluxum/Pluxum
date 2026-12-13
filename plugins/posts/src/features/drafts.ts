@@ -1,10 +1,10 @@
-import { Feature } from './feature'
+import { Feature } from './feature.ts'
 import { failure, isEntityId, type Principal } from '@pluxum/domain'
 import { type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
 import { Result } from 'better-result'
 import { and, desc, eq, inArray, notInArray } from 'drizzle-orm'
 import { z } from 'zod'
-import { drafts } from '../database'
+import { drafts } from '../database.ts'
 
 /** The extension's ID: its segment of the ext ingress. */
 export const DRAFTS_EXT_ID = 'forum-drafts'

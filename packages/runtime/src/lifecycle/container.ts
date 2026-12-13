@@ -128,7 +128,33 @@ function runSequential<T>(
 	return items.reduce<Promise<void>>((chain, item) => chain.then(() => fn(item)), Promise.resolve())
 }
 
-function createServiceProxy(serviceName: string, getActive: () => unknown): unknown {
+/**
+ * A `register*` method that returns a disposer has its disposer bound to the calling plugin, so a
+ * stopped plugin withdraws what it registered with another one (plan §3). The returned function
+ * runs at most once, so callers that also hand it to `ctx.onDispose` stay correct.
+ */
+function bindRegistration(
+	prop: PropertyKey,
+	result: unknown,
+	onRegister: ((dispose: () => unknown) => void) | undefined,
+): unknown {
+	if (!onRegister || typeof prop !== 'string' || !prop.startsWith('register')) return result
+	if (typeof result !== 'function') return result
+	let done = false
+	const once = (): unknown => {
+		if (done) return undefined
+		done = true
+		return Reflect.apply(result, undefined, [])
+	}
+	onRegister(once)
+	return once
+}
+
+function createServiceProxy(
+	serviceName: string,
+	getActive: () => unknown,
+	onRegister?: (dispose: () => unknown) => void,
+): unknown {
 	const fnCache = new Map<PropertyKey, (...args: unknown[]) => unknown>()
 	const proxyTarget: object = {}
 
@@ -152,7 +178,7 @@ function createServiceProxy(serviceName: string, getActive: () => unknown): unkn
 					if (typeof method !== 'function') {
 						throw new ServiceUnavailableError(serviceName)
 					}
-					return Reflect.apply(method, current, args)
+					return bindRegistration(prop, Reflect.apply(method, current, args), onRegister)
 				}
 				fnCache.set(prop, bound)
 				return bound
@@ -193,7 +219,6 @@ async function validatePluginConfig(
 export class PluxumRuntime {
 	private readonly plugins = new Map<string, InternalPluginEntry>()
 	private readonly serviceProviders = new Map<string, string>()
-	private readonly serviceProxies = new Map<string, unknown>()
 	private readonly activeServices = new Map<string, unknown>()
 	private readonly rootLogger: pino.Logger
 	private readonly db?: RuntimeDatabase
@@ -329,15 +354,6 @@ export class PluxumRuntime {
 	getService(serviceName: string): unknown
 	getService(serviceName: string): unknown {
 		return this.activeServices.get(serviceName)
-	}
-
-	private getOrCreateServiceProxy(serviceName: string): unknown {
-		let proxy = this.serviceProxies.get(serviceName)
-		if (!proxy) {
-			proxy = createServiceProxy(serviceName, () => this.activeServices.get(serviceName))
-			this.serviceProxies.set(serviceName, proxy)
-		}
-		return proxy
 	}
 
 	async startAll(): Promise<void> {
@@ -756,13 +772,21 @@ export class PluxumRuntime {
 				entry.db ??
 				(this.db && entry.spec.database ? this.db.drizzle(entry.spec.database) : undefined)
 
+			// Each consumer gets its own proxies so its registrations are withdrawn when it stops.
+			const onRegister = (dispose: () => unknown): void => {
+				entry.disposers.push(async () => {
+					await dispose()
+				})
+			}
+			const consumerProxy = (name: string): unknown =>
+				createServiceProxy(name, () => this.activeServices.get(name), onRegister)
 			const services: Record<string, unknown> = {}
 			for (const name of entry.spec.inject ?? []) {
-				services[name] = this.getOrCreateServiceProxy(name)
+				services[name] = consumerProxy(name)
 			}
 			for (const name of entry.spec.optional ?? []) {
 				if (this.activeServices.has(name)) {
-					services[name] = this.getOrCreateServiceProxy(name)
+					services[name] = consumerProxy(name)
 				}
 			}
 

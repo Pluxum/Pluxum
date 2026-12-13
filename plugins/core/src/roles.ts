@@ -60,8 +60,8 @@ import {
 	userGrants,
 	userRoles,
 	users,
-} from './database'
-import { CONTRIBUTION_ID } from './policies'
+} from './database.ts'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 type Outcome<T> = Result<T, ForumError>
 

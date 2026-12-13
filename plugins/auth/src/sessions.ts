@@ -1,5 +1,5 @@
 import type { PluginRedis, RedisScriptDefinition } from '@pluxum/sdk'
-import { randomToken, sha256Hex } from './crypto'
+import { randomToken, sha256Hex } from './crypto.ts'
 
 // Key layout (one forum per Redis database):
 //   forum:sess:<sha256(session id)>   hash  userId, sid, createdAt, seenAt, expiresAt, ua

@@ -13,8 +13,8 @@ import { definePlugin } from '@pluxum/sdk'
 import { and, eq, gt, isNull, lt } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { clientAddress } from './client-address'
-import { ForumAccountsConfig } from './config'
+import { clientAddress } from './client-address.ts'
+import { ForumAccountsConfig } from './config.ts'
 import {
 	ACCOUNTS_MIGRATIONS_DIR,
 	accounts,
@@ -23,7 +23,7 @@ import {
 	emailVerifications,
 	passwordResets,
 	type AccountsTables,
-} from './database'
+} from './database.ts'
 import {
 	decoyHash,
 	hashPassword,
@@ -31,9 +31,9 @@ import {
 	randomToken,
 	sha256,
 	verifyPassword,
-} from './password'
+} from './password.ts'
 
-export { ForumAccountsConfig } from './config'
+export { ForumAccountsConfig } from './config.ts'
 export { ACCOUNTS_MIGRATIONS_DIR, accountsSchema, accountsTables, type AccountsTables }
 
 /** What `accounts` provides: the `api` plugin forwards `/api/forum/accounts/*` to it. */

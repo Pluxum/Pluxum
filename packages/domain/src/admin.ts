@@ -1,7 +1,7 @@
 // Wire contract of `/api/forum/admin/*`: site settings, categories, accounts, roles and grants.
 // Every route needs `admin.access`; each change also checks its own node in the core.
-import type { BrandAssetKind } from './dto'
-import type { PermissionResolution } from './permissions'
+import type { BrandAssetKind } from './dto.ts'
+import type { PermissionResolution } from './permissions.ts'
 
 /** A category as the admin page lists it. */
 export type AdminCategoryDto = Readonly<{

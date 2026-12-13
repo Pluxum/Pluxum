@@ -1,15 +1,15 @@
 import { resolve } from 'node:path'
 import { definePlugin } from '@pluxum/sdk'
-import { FEATURE_IDS, ForumPostsConfig, type FeatureId } from './config'
-import { postsTables } from './database'
-import { DraftsFeature } from './features/drafts'
-import type { Feature, FeatureHost } from './features/feature'
-import { MentionsFeature } from './features/mentions'
-import { OutlineFeature } from './features/outline'
-import { ReactionsFeature, type ReactionChangeEvent } from './features/reactions'
-import { ReadsFeature } from './features/reads'
-import { ReviveFeature } from './features/revive'
-import { SolvedFeature, type SolutionChangeEvent } from './features/solved'
+import { FEATURE_IDS, ForumPostsConfig, type FeatureId } from './config.ts'
+import { postsTables } from './database.ts'
+import { DraftsFeature } from './features/drafts.ts'
+import type { Feature, FeatureHost } from './features/feature.ts'
+import { MentionsFeature } from './features/mentions.ts'
+import { OutlineFeature } from './features/outline.ts'
+import { ReactionsFeature, type ReactionChangeEvent } from './features/reactions.ts'
+import { ReadsFeature } from './features/reads.ts'
+import { ReviveFeature } from './features/revive.ts'
+import { SolvedFeature, type SolutionChangeEvent } from './features/solved.ts'
 
 export {
 	FEATURE_IDS,
@@ -17,15 +17,15 @@ export {
 	ForumReactionsConfig,
 	ForumReviveConfig,
 	type FeatureId,
-} from './config'
-export { postsSchema, postsTables, type PostsTables } from './database'
-export * from './features/drafts'
-export * from './features/mentions'
-export * from './features/outline'
-export * from './features/reactions'
-export * from './features/reads'
-export * from './features/revive'
-export * from './features/solved'
+} from './config.ts'
+export { postsSchema, postsTables, type PostsTables } from './database.ts'
+export * from './features/drafts.ts'
+export * from './features/mentions.ts'
+export * from './features/outline.ts'
+export * from './features/reactions.ts'
+export * from './features/reads.ts'
+export * from './features/revive.ts'
+export * from './features/solved.ts'
 
 /** `src/` and `dist/` sit at the same depth, so one path serves both. */
 export const POSTS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')

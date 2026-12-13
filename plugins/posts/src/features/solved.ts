@@ -1,4 +1,4 @@
-import { Feature } from './feature'
+import { Feature } from './feature.ts'
 import { createHash } from 'node:crypto'
 import {
 	failure,
@@ -13,10 +13,10 @@ import { type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
 import { Result } from 'better-result'
 import { and, count, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
-import { solutions } from '../database'
-import { excerptOf } from './solved-excerpt'
+import { solutions } from '../database.ts'
+import { excerptOf } from './solved-excerpt.ts'
 
-export { excerptOf, EXCERPT_CHARS } from './solved-excerpt'
+export { excerptOf, EXCERPT_CHARS } from './solved-excerpt.ts'
 
 /** The extension's ID: the key of its data in `ext` and its segment of the ext ingress. */
 export const SOLVED_EXT_ID = 'forum-solved'

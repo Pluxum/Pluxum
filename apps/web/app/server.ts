@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ForumApiPlugin } from '@pluxum/api'
@@ -171,9 +171,9 @@ async function bootWebHost(): Promise<HostBootState> {
 			throw new Error('DATABASE_URL is required in production')
 		}
 		const { PGlite } = await import('@electric-sql/pglite')
-		return createPgliteRuntimeDatabase(
-			new PGlite(process.env.PLUXUM_PGLITE_DIR?.trim() || resolve(dataDir, 'pgdata')),
-		)
+		const pgliteDir = process.env.PLUXUM_PGLITE_DIR?.trim() || resolve(dataDir, 'pgdata')
+		mkdirSync(pgliteDir, { recursive: true })
+		return createPgliteRuntimeDatabase(new PGlite(pgliteDir))
 	})
 	const redis = getOrCreateDevSingleton('pluxum-web:redis', () => resolveRedisManager())
 	if (redis) {

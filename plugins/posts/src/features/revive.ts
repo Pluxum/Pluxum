@@ -1,9 +1,9 @@
-import { Feature } from './feature'
+import { Feature } from './feature.ts'
 import { isEntityId } from '@pluxum/domain'
 import { type PostAfterWriteEvent } from '@pluxum/core'
 import { and, desc, eq, gte, inArray } from 'drizzle-orm'
-import type { ForumPostsConfig } from '../config'
-import { revivals } from '../database'
+import type { ForumPostsConfig } from '../config.ts'
+import { revivals } from '../database.ts'
 
 /** The extension's ID: the key of its data in `ext` and its key in `/meta`'s slots. */
 export const REVIVE_EXT_ID = 'forum-revive'

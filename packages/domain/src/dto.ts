@@ -1,6 +1,6 @@
-import type { RoleId } from './permissions'
-import type { ErrorKey, ErrorParams } from './errors'
-import type { NoticeKey, NoticeParams } from './notices'
+import type { RoleId } from './permissions.ts'
+import type { ErrorKey, ErrorParams } from './errors.ts'
+import type { NoticeKey, NoticeParams } from './notices.ts'
 
 // Wire shapes shared by forum-api and the frontend. Timestamps are ISO 8601 strings.
 

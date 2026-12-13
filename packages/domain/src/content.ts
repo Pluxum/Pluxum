@@ -1,4 +1,4 @@
-import { errorDetail, type ErrorDetail, type FieldName } from './errors'
+import { errorDetail, type ErrorDetail, type FieldName } from './errors.ts'
 
 export const LIMITS = Object.freeze({
 	categoryNameMax: 40,

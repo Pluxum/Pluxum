@@ -22,7 +22,8 @@ export default defineConfig({
 			writePackageJson: false,
 		}),
 	],
-	dts: { eager: true, sourcemap: true },
+	// Types come from `src` (package.json `types`); tsdown's dts step needs TypeScript < 7.
+	dts: false,
 	format: ['esm'],
 	sourcemap: true,
 	clean: true,

@@ -8,7 +8,7 @@ import {
 	type UiSlot,
 	type UiSlotDto,
 } from '@pluxum/domain'
-import { CONTRIBUTION_ID } from './policies'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 /** The entities whose DTOs carry extension data. */
 export type ExtendableEntity = 'thread' | 'post' | 'user'

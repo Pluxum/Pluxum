@@ -103,12 +103,12 @@ import {
 	threads,
 	userRoles,
 	users,
-} from './database'
+} from './database.ts'
 import {
 	ContentRendererRegistry,
 	type ContentRendererContribution,
 	type RenderedBody,
-} from './content'
+} from './content.ts'
 import {
 	DtoTransformRegistry,
 	EntityExtensionRegistry,
@@ -117,18 +117,18 @@ import {
 	type EntityExtensionContribution,
 	type ExtendableEntity,
 	type UiSlotContribution,
-} from './extensions'
+} from './extensions.ts'
 import {
 	PostHookRegistry,
 	type PostAdmitEvent,
 	type PostAfterWriteEvent,
 	type PostBeforeWriteEvent,
 	type PostHookContribution,
-} from './hooks'
-import { ActivityBus, channelsOf, type BusChannel, type WaitOutcome } from './bus'
-import { digest, ForumCacheRegistry, type ForumCacheContribution } from './cache'
-import { FollowGraphRegistry, type FollowGraphContribution } from './follow-graph'
-import { forumApi, type ForumApi } from './forum-api'
+} from './hooks.ts'
+import { ActivityBus, channelsOf, type BusChannel, type WaitOutcome } from './bus.ts'
+import { digest, ForumCacheRegistry, type ForumCacheContribution } from './cache.ts'
+import { FollowGraphRegistry, type FollowGraphContribution } from './follow-graph.ts'
+import { forumApi, type ForumApi } from './forum-api.ts'
 import {
 	isCategoryListing,
 	isCommunityListing,
@@ -138,7 +138,7 @@ import {
 	type OpeningSource,
 	type RecentListing,
 	type ReplySource,
-} from './listings'
+} from './listings.ts'
 import {
 	PermissionNodeRegistry,
 	RoleStore,
@@ -152,31 +152,34 @@ import {
 	type RoleMemberDto,
 	type RolePatch,
 	type UserPermissionsDto,
-} from './roles'
-import { BrandAssetStore, type BrandAsset, type BrandAssetMeta } from './brand'
-import { ForumCoreConfig } from './config'
-import { FooterLinkRegistry, type FooterLinkContribution } from './footer'
-import { PaletteCommandRegistry, type PaletteCommandContribution } from './palette'
-import { NotificationChannelRegistry, type NotificationChannelContribution } from './notifications'
-import { PolicyRegistry, type PermissionPolicyContribution } from './policies'
+} from './roles.ts'
+import { BrandAssetStore, type BrandAsset, type BrandAssetMeta } from './brand.ts'
+import { ForumCoreConfig } from './config.ts'
+import { FooterLinkRegistry, type FooterLinkContribution } from './footer.ts'
+import { PaletteCommandRegistry, type PaletteCommandContribution } from './palette.ts'
+import {
+	NotificationChannelRegistry,
+	type NotificationChannelContribution,
+} from './notifications.ts'
+import { PolicyRegistry, type PermissionPolicyContribution } from './policies.ts'
 import {
 	sanitizeSearchSnippet,
 	SearchProviderRegistry,
 	type SearchProviderContribution,
-} from './search'
+} from './search.ts'
 import {
 	GHOST_DISPLAY_NAME,
 	GHOST_HANDLE,
 	GHOST_SUBJECT,
 	UserRemovalRegistry,
 	type UserRemovalContribution,
-} from './removals'
+} from './removals.ts'
 
-export type { ContentRendererContribution } from './content'
-export { GHOST_DISPLAY_NAME, GHOST_HANDLE, GHOST_SUBJECT } from './removals'
-export type { UserRemoval, UserRemovalContribution } from './removals'
-export { ForumCoreConfig } from './config'
-export { BRAND_ASSET_RULES } from './brand'
+export type { ContentRendererContribution } from './content.ts'
+export { GHOST_DISPLAY_NAME, GHOST_HANDLE, GHOST_SUBJECT } from './removals.ts'
+export type { UserRemoval, UserRemovalContribution } from './removals.ts'
+export { ForumCoreConfig } from './config.ts'
+export { BRAND_ASSET_RULES } from './brand.ts'
 export {
 	FOOTER_GROUP_MAX,
 	FOOTER_LABEL_MAX,
@@ -184,7 +187,7 @@ export {
 	FOOTER_NOTE_MAX,
 	FOOTER_NOTES_MAX,
 	isFooterHref,
-} from './footer'
+} from './footer.ts'
 
 /** A page of accounts for admin tooling (`listUsers`). */
 export type UserListDto = Readonly<{
@@ -203,16 +206,16 @@ export type UserListDto = Readonly<{
 	page: number
 	pageSize: number
 }>
-export type { FooterLinkContribution } from './footer'
-export type { PaletteCommandContribution, PaletteCommandInput } from './palette'
+export type { FooterLinkContribution } from './footer.ts'
+export type { PaletteCommandContribution, PaletteCommandInput } from './palette.ts'
 export type {
 	DtoTransformContribution,
 	EntityExtensionContribution,
 	ExtendableEntity,
 	UiSlotContribution,
-} from './extensions'
-export type { BusChannel, WaitOutcome } from './bus'
-export { answeredAuthorOf, threadPlace } from './hooks'
+} from './extensions.ts'
+export type { BusChannel, WaitOutcome } from './bus.ts'
+export { answeredAuthorOf, threadPlace } from './hooks.ts'
 export type {
 	PostAdmitEvent,
 	PostAdmitRejection,
@@ -221,17 +224,17 @@ export type {
 	PostHookContribution,
 	PostHookRejection,
 	PostHookRejectionCode,
-} from './hooks'
-export type { ForumCacheContribution } from './cache'
-export type { FollowGraphContribution, Followed } from './follow-graph'
-export type { NotificationChannelContribution } from './notifications'
-export type { PermissionPolicyContribution } from './policies'
+} from './hooks.ts'
+export type { ForumCacheContribution } from './cache.ts'
+export type { FollowGraphContribution, Followed } from './follow-graph.ts'
+export type { NotificationChannelContribution } from './notifications.ts'
+export type { PermissionPolicyContribution } from './policies.ts'
 export type {
 	SearchProviderContribution,
 	SearchProviderHit,
 	SearchProviderQuery,
 	SearchProviderResult,
-} from './search'
+} from './search.ts'
 
 /** Every forum operation resolves to its value or an expected, user-presentable failure. */
 export type ForumResult<T> = Result<T, ForumError>
@@ -4283,9 +4286,9 @@ export class ForumCorePlugin extends definePlugin({
 }
 
 // Database schema, tables and migrations for the core plugin.
-export { CORE_MIGRATIONS_DIR, coreSchema, coreTables, type CoreTables } from './database'
-export type { ForumApi } from './forum-api'
+export { CORE_MIGRATIONS_DIR, coreSchema, coreTables, type CoreTables } from './database.ts'
+export type { ForumApi } from './forum-api.ts'
 
 // Plugins shipped in this package beside the core, each still started and stopped on its own.
-export { ForumMarkdownPlugin, MARKDOWN_RENDERER_ID, renderMarkdown } from './plugins/markdown'
-export { CACHE_CONTRIBUTION_ID, ForumCacheConfig, ForumCachePlugin } from './plugins/cache'
+export { ForumMarkdownPlugin, MARKDOWN_RENDERER_ID, renderMarkdown } from './plugins/markdown.ts'
+export { CACHE_CONTRIBUTION_ID, ForumCacheConfig, ForumCachePlugin } from './plugins/cache.ts'

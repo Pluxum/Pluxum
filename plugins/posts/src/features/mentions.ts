@@ -1,4 +1,4 @@
-import { Feature } from './feature'
+import { Feature } from './feature.ts'
 import { createHash } from 'node:crypto'
 import {
 	noticeDetail,
@@ -11,9 +11,9 @@ import {
 import { answeredAuthorOf, type PostAfterWriteEvent } from '@pluxum/core'
 import { Result } from 'better-result'
 import { z } from 'zod'
-import { mentionedRefs } from './mentions-parse'
+import { mentionedRefs } from './mentions-parse.ts'
 
-export { mentionedRefs, MENTION_LIMIT } from './mentions-parse'
+export { mentionedRefs, MENTION_LIMIT } from './mentions-parse.ts'
 
 /** The extension's ID: UI slot contributor ID and `/api/forum/ext/:extId` segment. */
 export const MENTIONS_EXT_ID = 'forum-mentions'

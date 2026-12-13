@@ -1,7 +1,7 @@
 import type { ForumApiService } from '@pluxum/api'
 import type { PluginContext, PluginDatabase, PluginLogger, Services } from '@pluxum/sdk'
-import type { ForumPostsConfig } from '../config'
-import type { PostsTables } from '../database'
+import type { ForumPostsConfig } from '../config.ts'
+import type { PostsTables } from '../database.ts'
 
 /** What a feature of Pluxum Interactions borrows from the plugin that runs it. */
 export type FeatureHost = Readonly<{

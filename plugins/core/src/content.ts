@@ -1,6 +1,6 @@
 import type { BodyFormat } from '@pluxum/domain'
 import sanitizeHtml from 'sanitize-html'
-import { CONTRIBUTION_ID } from './policies'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 /** A renderer of post source text, contributed by a plugin. */
 export type ContentRendererContribution = Readonly<{

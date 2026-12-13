@@ -4,8 +4,8 @@ import {
 	type PaletteCommandDto,
 	type Principal,
 } from '@pluxum/domain'
-import { isFooterHref } from './footer'
-import { CONTRIBUTION_ID } from './policies'
+import { isFooterHref } from './footer.ts'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 /** One entry a plugin puts in the command palette: a place to go. */
 export type PaletteCommandInput = Readonly<{
