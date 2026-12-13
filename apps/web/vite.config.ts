@@ -18,6 +18,7 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/core',
 	'@pluxum/domain',
 	'@pluxum/posts',
+	'@pluxum/attachments',
 	'@pluxum/runtime',
 	'@pluxum/runtime/http',
 	'@pluxum/runtime/vite',
@@ -53,7 +54,13 @@ const WEB_SSR_EXTERNALS = [
  * Built-in plugins: Vite transforms their TypeScript source in dev (Node's type stripping can't load
  * parameter properties and the like), while the production server loads their packed `dist`.
  */
-const BUILT_IN_PLUGINS = new Set(['@pluxum/api', '@pluxum/auth', '@pluxum/core', '@pluxum/posts'])
+const BUILT_IN_PLUGINS = new Set([
+	'@pluxum/api',
+	'@pluxum/auth',
+	'@pluxum/core',
+	'@pluxum/posts',
+	'@pluxum/attachments',
+])
 
 export default defineConfig({
 	// Lingui's `t`/`<Trans>` macros are compiled by its Babel plugin (run through rolldown); the
