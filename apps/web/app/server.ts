@@ -10,6 +10,7 @@ import {
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
 import { ForumFooterPlugin } from '@pluxum/footer'
+import { ForumPresencePlugin } from '@pluxum/presence'
 import { ATTACHMENTS_MIGRATIONS_DIR, ForumAttachmentsPlugin } from '@pluxum/attachments'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import {
@@ -237,6 +238,9 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('footer')) {
 		runtime.registerBuiltIn(ForumFooterPlugin)
+	}
+	if (!runtime.getState('presence')) {
+		runtime.registerBuiltIn(ForumPresencePlugin)
 	}
 
 	await runtime.startAll()

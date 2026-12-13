@@ -33,6 +33,7 @@
 		"@pluxum/posts": "workspace:*",
 		"@pluxum/footer": "workspace:*",
 		"@pluxum/attachments": "workspace:*",
+		"@pluxum/presence": "workspace:*",
 		"@pluxum/runtime": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
 		"@pluxum/ui": "workspace:*",
