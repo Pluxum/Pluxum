@@ -31,6 +31,7 @@
 		"@pluxum/core": "workspace:*",
 		"@pluxum/domain": "workspace:*",
 		"@pluxum/mail": "workspace:*",
+		"@pluxum/modes": "workspace:*",
 		"@pluxum/notifications": "workspace:*",
 		"@pluxum/posts": "workspace:*",
 		"@pluxum/push": "workspace:*",

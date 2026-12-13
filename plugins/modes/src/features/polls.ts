@@ -1,11 +1,10 @@
-import { Feature } from './feature'
+import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import { failure, isEntityId, type Principal } from '@pluxum/domain'
-import { type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { Result } from '@pluxel/core/better-result'
+import { Result } from 'better-result'
 import { and, asc, count, countDistinct, desc, eq, inArray } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import { pollOptions, polls, pollVotes } from '../database'
-import { type PollsStatus } from '../workbench'
+import { z } from 'zod'
+import { pollOptions, polls, pollVotes } from '../database.ts'
+import { Feature } from './feature.ts'
 
 /** The extension's ID: the key of its data in `ext` and its segment of the ext ingress. */
 export const POLLS_EXT_ID = 'forum-polls'
@@ -23,43 +22,46 @@ export const DEADLINE_MAX_DAYS = 30
 export const VOTERS_PAGE = 100
 
 /** A poll as a post's `ext['forum-polls']` holds it, for the reader. */
-export const PollDto = Type.Object({
-	question: Type.String(),
-	multiple: Type.Boolean(),
-	publicVoters: Type.Boolean(),
-	closesAt: Type.Union([Type.String(), Type.Null()]),
-	closed: Type.Boolean(),
-	options: Type.Array(Type.Object({ text: Type.String(), votes: Type.Integer({ minimum: 0 }) })),
+export const PollDto = z.object({
+	question: z.string(),
+	multiple: z.boolean(),
+	publicVoters: z.boolean(),
+	closesAt: z.string().nullable(),
+	closed: z.boolean(),
+	options: z.array(z.object({ text: z.string(), votes: z.number().int().min(0) })),
 	/** How many people voted. */
-	voters: Type.Integer({ minimum: 0 }),
+	voters: z.number().int().min(0),
 	/** The options the reader chose, by position. */
-	mine: Type.Array(Type.Integer({ minimum: 0 })),
+	mine: z.array(z.number().int().min(0)),
 })
-export type PollDto = Static<typeof PollDto>
+export type PollDto = z.infer<typeof PollDto>
 
 /** What a thread's `ext['forum-polls']` holds, for lists: whether its poll still takes votes. */
 export type ThreadPoll = Readonly<{ open: boolean }>
 
-const Id = Type.String({ maxLength: 64 })
-const CreateInput = Type.Object({
+const Id = z.string().max(64)
+const CreateInput = z.object({
 	threadId: Id,
-	question: Type.Optional(Type.String({ maxLength: QUESTION_MAX * 4 })),
-	options: Type.Array(Type.String({ maxLength: OPTION_MAX * 4 }), { maxItems: OPTIONS_MAX * 2 }),
-	multiple: Type.Optional(Type.Boolean()),
-	publicVoters: Type.Optional(Type.Boolean()),
+	question: z
+		.string()
+		.max(QUESTION_MAX * 4)
+		.optional(),
+	options: z.array(z.string().max(OPTION_MAX * 4)).max(OPTIONS_MAX * 2),
+	multiple: z.boolean().optional(),
+	publicVoters: z.boolean().optional(),
 	/** An ISO instant, or left out for a poll that never closes. */
-	closesAt: Type.Optional(Type.String({ maxLength: 40 })),
+	closesAt: z.string().max(40).optional(),
 })
-export type CreatePollInput = Static<typeof CreateInput>
-const VoteInput = Type.Object({
+export type CreatePollInput = z.infer<typeof CreateInput>
+const VoteInput = z.object({
 	threadId: Id,
 	/** The positions chosen; empty takes the vote back. */
-	choices: Type.Array(Type.Integer({ minimum: 0 }), { maxItems: OPTIONS_MAX }),
+	choices: z.array(z.number().int().min(0)).max(OPTIONS_MAX),
 })
 // GET inputs arrive as query strings.
-const VotersInput = Type.Object({ threadId: Id, option: Type.String({ maxLength: 3 }) })
-const Voter = Type.Object({ id: Type.String(), handle: Type.String(), displayName: Type.String() })
-const Voters = Type.Object({ items: Type.Array(Voter), total: Type.Integer({ minimum: 0 }) })
+const VotersInput = z.object({ threadId: Id, option: z.string().max(3) })
+const Voter = z.object({ id: z.string(), handle: z.string(), displayName: z.string() })
+const Voters = z.object({ items: z.array(Voter), total: z.number().int().min(0) })
 
 type PollRow = typeof polls.$inferSelect
 
@@ -85,113 +87,82 @@ const length = (text: string) => Array.from(text).length
  * - `postHooks` (`forum-polls.sync`): a deleted thread takes its poll with it.
  */
 export class PollsFeature extends Feature {
-	async start(): Promise<Array<() => void>> {
-		const off: Array<() => void> = []
-		off.push(
-			this.core.registerUserRemoval({
-				id: `${POLLS_EXT_ID}.removal`,
-				remove: async ({ userId, ghostId }) => {
-					await this.database.transaction(async (tx) => {
-						await tx.delete(pollVotes).where(eq(pollVotes.userId, userId))
-						await tx.update(polls).set({ authorId: ghostId }).where(eq(polls.authorId, userId))
-					})
+	override start(): void {
+		this.forum.registerUserRemoval({
+			id: `${POLLS_EXT_ID}.removal`,
+			remove: async ({ userId, ghostId }) => {
+				await this.db.transaction(async (tx) => {
+					await tx.delete(pollVotes).where(eq(pollVotes.userId, userId))
+					await tx.update(polls).set({ authorId: ghostId }).where(eq(polls.authorId, userId))
+				})
+			},
+		})
+		this.forum.registerPermissions({
+			id: POLLS_EXT_ID,
+			label: '投票',
+			nodes: [
+				{
+					node: 'polls.create',
+					label: '发起投票',
+					description: '在自己发布的主题或动态上附加投票',
+					default: 'member',
+					contextual: true,
 				},
-			}),
-		)
-		off.push(
-			this.core.registerPermissions({
-				id: POLLS_EXT_ID,
-				label: '投票',
-				nodes: [
-					{
-						node: 'polls.create',
-						label: '发起投票',
-						description: '在自己发布的主题或动态上附加投票',
-						default: 'member',
-						contextual: true,
-					},
-					{
-						node: 'polls.vote',
-						label: '参与投票',
-						description: '在投票帖中选择或修改选项',
-						default: 'member',
-						contextual: true,
-					},
-				],
-			}),
-		)
-		off.push(
-			this.core.registerEntityExtension({
-				id: POLLS_EXT_ID,
-				entity: 'post',
-				load: (postIds, viewer) => this.pollsOfPosts(postIds, viewer),
-			}),
-		)
-		off.push(
-			this.core.registerEntityExtension({
-				id: POLLS_EXT_ID,
-				entity: 'thread',
-				load: (threadIds) => this.threadPolls(threadIds),
-			}),
-		)
-		off.push(
-			this.core.registerUiSlots({
-				id: POLLS_EXT_ID,
-				slots: ['post.footer', 'composer.toolbar', 'post.actions', 'thread.badges'],
-			}),
-		)
-		off.push(
-			this.core.registerPostHook({
-				id: POLLS_POST_HOOK_ID,
-				afterWrite: (event) => this.sync(event),
-			}),
-		)
-		off.push(
-			this.api.registerExtAction({
-				extId: POLLS_EXT_ID,
-				action: 'create',
-				method: 'POST',
-				login: true,
-				input: CreateInput,
-				output: PollDto,
-				handle: ({ principal, input }) => this.create(principal, input),
-			}),
-		)
-		off.push(
-			this.api.registerExtAction({
-				extId: POLLS_EXT_ID,
-				action: 'vote',
-				method: 'POST',
-				login: true,
-				input: VoteInput,
-				output: PollDto,
-				handle: ({ principal, input }) => this.vote(principal, input.threadId, input.choices),
-			}),
-		)
-		off.push(
-			this.api.registerExtAction({
-				extId: POLLS_EXT_ID,
-				action: 'voters',
-				method: 'GET',
-				login: false,
-				input: VotersInput,
-				output: Voters,
-				handle: ({ principal, input }) =>
-					this.voters(principal, input.threadId, Number.parseInt(input.option, 10)),
-			}),
-		)
-		return off
-	}
-
-	/** Totals for the Workbench page. */
-	async status(): Promise<PollsStatus> {
-		const [[all], [votes]] = await this.database.read((db) =>
-			Promise.all([
-				db.select({ value: count() }).from(polls),
-				db.select({ value: count() }).from(pollVotes),
-			]),
-		)
-		return { polls: all?.value ?? 0, votes: votes?.value ?? 0 }
+				{
+					node: 'polls.vote',
+					label: '参与投票',
+					description: '在投票帖中选择或修改选项',
+					default: 'member',
+					contextual: true,
+				},
+			],
+		})
+		this.forum.registerEntityExtension({
+			id: POLLS_EXT_ID,
+			entity: 'post',
+			load: (postIds, viewer) => this.pollsOfPosts(postIds, viewer),
+		})
+		this.forum.registerEntityExtension({
+			id: POLLS_EXT_ID,
+			entity: 'thread',
+			load: (threadIds) => this.threadPolls(threadIds),
+		})
+		this.forum.registerUiSlots({
+			id: POLLS_EXT_ID,
+			slots: ['post.footer', 'composer.toolbar', 'post.actions', 'thread.badges'],
+		})
+		this.forum.registerPostHook({
+			id: POLLS_POST_HOOK_ID,
+			afterWrite: (event) => this.sync(event),
+		})
+		this.api.registerExtAction({
+			extId: POLLS_EXT_ID,
+			action: 'create',
+			method: 'POST',
+			login: true,
+			input: CreateInput,
+			output: PollDto,
+			handle: ({ principal, input }) => this.create(principal, input),
+		})
+		this.api.registerExtAction({
+			extId: POLLS_EXT_ID,
+			action: 'vote',
+			method: 'POST',
+			login: true,
+			input: VoteInput,
+			output: PollDto,
+			handle: ({ principal, input }) => this.vote(principal, input.threadId, input.choices),
+		})
+		this.api.registerExtAction({
+			extId: POLLS_EXT_ID,
+			action: 'voters',
+			method: 'GET',
+			login: false,
+			input: VotersInput,
+			output: Voters,
+			handle: ({ principal, input }) =>
+				this.voters(principal, input.threadId, Number.parseInt(input.option, 10)),
+		})
 	}
 
 	/** Each poll as `viewer` sees it: counts per option, how many voted, what they chose. */
@@ -199,33 +170,32 @@ export class PollsFeature extends Feature {
 		if (rows.length === 0) return new Map()
 		const threadIds = rows.map((row) => row.threadId)
 		// Voters of a poll in an anonymous thread stay hidden: the author may be among them.
-		const anonymous = await this.core.anonymousThreadIds(threadIds)
-		const { options, tallies, voters, mine } = await this.database.read(async (db) => ({
-			options: await db
+		const anonymous = await this.forum.anonymousThreadIds(threadIds)
+		const [options, tallies, voters, mine] = await Promise.all([
+			this.db
 				.select()
 				.from(pollOptions)
 				.where(inArray(pollOptions.threadId, threadIds))
 				.orderBy(asc(pollOptions.position)),
-			tallies: await db
+			this.db
 				.select({ threadId: pollVotes.threadId, position: pollVotes.position, value: count() })
 				.from(pollVotes)
 				.where(inArray(pollVotes.threadId, threadIds))
 				.groupBy(pollVotes.threadId, pollVotes.position),
-			voters: await db
+			this.db
 				.select({ threadId: pollVotes.threadId, value: countDistinct(pollVotes.userId) })
 				.from(pollVotes)
 				.where(inArray(pollVotes.threadId, threadIds))
 				.groupBy(pollVotes.threadId),
-			mine:
-				viewer.userId === null
-					? []
-					: await db
-							.select({ threadId: pollVotes.threadId, position: pollVotes.position })
-							.from(pollVotes)
-							.where(
-								and(inArray(pollVotes.threadId, threadIds), eq(pollVotes.userId, viewer.userId)),
-							),
-		}))
+			viewer.userId === null
+				? Promise.resolve([])
+				: this.db
+						.select({ threadId: pollVotes.threadId, position: pollVotes.position })
+						.from(pollVotes)
+						.where(
+							and(inArray(pollVotes.threadId, threadIds), eq(pollVotes.userId, viewer.userId)),
+						),
+		])
 		const now = Date.now()
 		return new Map(
 			rows.map((row) => {
@@ -253,12 +223,13 @@ export class PollsFeature extends Feature {
 	}
 
 	/** The polls on the given posts, keyed by post ID. */
-	async pollsOfPosts(postIds: readonly string[], viewer: Principal): Promise<Map<string, PollDto>> {
+	private async pollsOfPosts(
+		postIds: readonly string[],
+		viewer: Principal,
+	): Promise<Map<string, PollDto>> {
 		const ids = postIds.filter(isEntityId)
 		if (ids.length === 0) return new Map()
-		const rows = await this.database.read((db) =>
-			db.select().from(polls).where(inArray(polls.postId, ids)),
-		)
+		const rows = await this.db.select().from(polls).where(inArray(polls.postId, ids))
 		const byThread = await this.dtosOf(rows, viewer)
 		return new Map(
 			rows.flatMap((row) => {
@@ -269,15 +240,13 @@ export class PollsFeature extends Feature {
 	}
 
 	/** Which of the given threads have a poll, and whether it is open. */
-	async threadPolls(threadIds: readonly string[]): Promise<Map<string, ThreadPoll>> {
+	private async threadPolls(threadIds: readonly string[]): Promise<Map<string, ThreadPoll>> {
 		const ids = threadIds.filter(isEntityId)
 		if (ids.length === 0) return new Map()
-		const rows = await this.database.read((db) =>
-			db
-				.select({ threadId: polls.threadId, closesAt: polls.closesAt })
-				.from(polls)
-				.where(inArray(polls.threadId, ids)),
-		)
+		const rows = await this.db
+			.select({ threadId: polls.threadId, closesAt: polls.closesAt })
+			.from(polls)
+			.where(inArray(polls.threadId, ids))
 		const now = Date.now()
 		return new Map(
 			rows.map((row) => [
@@ -289,9 +258,7 @@ export class PollsFeature extends Feature {
 
 	private async pollOf(threadId: string): Promise<PollRow | null> {
 		if (!isEntityId(threadId)) return null
-		const [row] = await this.database.read((db) =>
-			db.select().from(polls).where(eq(polls.threadId, threadId)),
-		)
+		const [row] = await this.db.select().from(polls).where(eq(polls.threadId, threadId))
 		return row ?? null
 	}
 
@@ -301,14 +268,18 @@ export class PollsFeature extends Feature {
 	}
 
 	/** Adds a poll to a thread its author started less than `CREATE_WINDOW_MINUTES` ago. */
-	async create(principal: Principal, input: CreatePollInput): Promise<ForumResult<PollDto>> {
-		const [thread] = await this.core.getThreadSummaries(principal, [input.threadId])
+	private async create(
+		principal: Principal,
+		input: CreatePollInput,
+	): Promise<ForumResult<PollDto>> {
+		const [thread] = await this.forum.getThreadSummaries(principal, [input.threadId])
 		if (thread === undefined) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'thread' }))
 		}
-		if (thread.author.id !== principal.userId)
+		if (thread.author.id !== principal.userId) {
 			return Result.err(failure('forbidden', 'polls.not_author'))
-		if (!this.core.can(principal, 'polls.create', { categoryId: thread.categoryId })) {
+		}
+		if (!this.forum.can(principal, 'polls.create', { categoryId: thread.categoryId })) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
 		if (Date.now() - Date.parse(thread.createdAt) > CREATE_WINDOW_MINUTES * 60_000) {
@@ -344,9 +315,9 @@ export class PollsFeature extends Feature {
 			}
 			closesAt = new Date(at)
 		}
-		const opening = await this.core.locateFloorPost(principal, thread.ref, 1)
+		const opening = await this.forum.locateFloorPost(principal, thread.ref, 1)
 		if (opening.isErr()) return Result.err(opening.error)
-		const created = await this.database.transaction(async (tx) => {
+		const created = await this.db.transaction(async (tx) => {
 			const [row] = await tx
 				.insert(polls)
 				.values({
@@ -371,7 +342,7 @@ export class PollsFeature extends Feature {
 	}
 
 	/** Replaces the principal's vote with `choices` (none takes it back) while the poll is open. */
-	async vote(
+	private async vote(
 		principal: Principal,
 		threadId: string,
 		choices: readonly number[],
@@ -381,17 +352,20 @@ export class PollsFeature extends Feature {
 		const row = await this.pollOf(threadId)
 		if (row === null) return notFound()
 		// The thread must still be there for this reader.
-		const thread = await this.core.locateThread(principal, row.threadId)
+		const thread = await this.forum.locateThread(principal, row.threadId)
 		if (thread.isErr()) return notFound()
-		if (!this.core.can(principal, 'polls.vote', { categoryId: thread.value.resource.categoryId })) {
+		if (
+			!this.forum.can(principal, 'polls.vote', { categoryId: thread.value.resource.categoryId })
+		) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
 		if (row.closesAt !== null && row.closesAt.getTime() <= Date.now()) {
 			return Result.err(failure('invalid', 'polls.closed'))
 		}
-		const [options] = await this.database.read((db) =>
-			db.select({ value: count() }).from(pollOptions).where(eq(pollOptions.threadId, row.threadId)),
-		)
+		const [options] = await this.db
+			.select({ value: count() })
+			.from(pollOptions)
+			.where(eq(pollOptions.threadId, row.threadId))
 		const optionCount = options?.value ?? 0
 		const chosen = [...new Set(choices)]
 		if (
@@ -401,7 +375,7 @@ export class PollsFeature extends Feature {
 		) {
 			return Result.err(failure('invalid', 'polls.choices'))
 		}
-		await this.database.transaction(async (tx) => {
+		await this.db.transaction(async (tx) => {
 			await tx
 				.delete(pollVotes)
 				.where(and(eq(pollVotes.threadId, row.threadId), eq(pollVotes.userId, userId)))
@@ -414,30 +388,31 @@ export class PollsFeature extends Feature {
 	}
 
 	/** Who chose an option of a poll whose voters are public, newest first. */
-	async voters(
+	private async voters(
 		principal: Principal,
 		threadId: string,
 		position: number,
-	): Promise<ForumResult<Static<typeof Voters>>> {
+	): Promise<ForumResult<z.infer<typeof Voters>>> {
 		const row = await this.pollOf(threadId)
-		if (row === null || (await this.core.locateThread(principal, row.threadId)).isErr()) {
+		if (row === null || (await this.forum.locateThread(principal, row.threadId)).isErr()) {
 			return notFound()
 		}
-		if (!row.publicVoters || (await this.core.anonymousThreadIds([row.threadId])).size > 0)
+		if (!row.publicVoters || (await this.forum.anonymousThreadIds([row.threadId])).size > 0) {
 			return Result.err(failure('forbidden', 'polls.voters_hidden'))
+		}
 		if (!Number.isSafeInteger(position) || position < 0) return notFound()
 		const where = and(eq(pollVotes.threadId, row.threadId), eq(pollVotes.position, position))
-		const { total, ids } = await this.database.read(async (db) => {
-			const [counted] = await db.select({ value: count() }).from(pollVotes).where(where)
-			const found = await db
+		const [[counted], found] = await Promise.all([
+			this.db.select({ value: count() }).from(pollVotes).where(where),
+			this.db
 				.select({ userId: pollVotes.userId })
 				.from(pollVotes)
 				.where(where)
 				.orderBy(desc(pollVotes.votedAt))
-				.limit(VOTERS_PAGE)
-			return { total: counted?.value ?? 0, ids: found.map((vote) => vote.userId) }
-		})
-		const users = await Promise.all(ids.map((id) => this.core.getUser(id, principal)))
+				.limit(VOTERS_PAGE),
+		])
+		const total = counted?.value ?? 0
+		const users = await Promise.all(found.map((vote) => this.forum.getUser(vote.userId, principal)))
 		const items = users
 			.filter((user) => user.isOk())
 			.map(({ value }) => ({ id: value.id, handle: value.handle, displayName: value.displayName }))
@@ -446,7 +421,7 @@ export class PollsFeature extends Feature {
 
 	private async sync(event: PostAfterWriteEvent): Promise<void> {
 		if (event.kind !== 'thread.deleted') return
-		await this.database.transaction(async (tx) => {
+		await this.db.transaction(async (tx) => {
 			await tx.delete(pollVotes).where(eq(pollVotes.threadId, event.threadId))
 			await tx.delete(pollOptions).where(eq(pollOptions.threadId, event.threadId))
 			await tx.delete(polls).where(eq(polls.threadId, event.threadId))
