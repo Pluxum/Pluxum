@@ -153,59 +153,26 @@ export function pluxumRuntimeVite(options: PluxumRuntimeViteOptions): VitePlugin
 
 		enqueue(plugin.id, async () => {
 			const runtime = resolveRuntime()
-			if (isMigration && plugin.migrationsDir) {
-				try {
-					if (options.runMigrations) {
-						await options.runMigrations(plugin.id, plugin.migrationsDir)
-					}
-					invalidateDirInSsrGraph(server, plugin.rootDir)
-					const nextMod = await loadPluginModuleViaVite(server, plugin.entryFile)
-					await runtime.reloadModule(plugin.id, nextMod)
-					const state = runtime.getState(plugin.id)
-					options.onReload?.({
-						pluginId: plugin.id,
-						kind: 'migration',
-						status: state?.status ?? 'running',
-						epoch: runtime.getEpoch(),
-						error: state?.error,
-					})
-				} catch (error) {
-					const err = error instanceof Error ? error : new Error(String(error))
-					await runtime.setPluginFailed(plugin.id, err)
-					options.onReload?.({
-						pluginId: plugin.id,
-						kind: 'migration',
-						status: 'failed',
-						epoch: runtime.getEpoch(),
-						error: err,
-					})
-				}
-				return
-			}
-
+			let failure: Error | undefined
 			try {
+				if (isMigration && plugin.migrationsDir) {
+					await options.runMigrations?.(plugin.id, plugin.migrationsDir)
+				}
 				invalidateDirInSsrGraph(server, plugin.rootDir)
 				const nextMod = await loadPluginModuleViaVite(server, plugin.entryFile)
 				await runtime.reloadModule(plugin.id, nextMod)
-				const state = runtime.getState(plugin.id)
-				options.onReload?.({
-					pluginId: plugin.id,
-					kind: 'source',
-					status: state?.status ?? 'running',
-					epoch: runtime.getEpoch(),
-					error: state?.error,
-				})
 			} catch (error) {
-				const err = error instanceof Error ? error : new Error(String(error))
-				await runtime.setPluginFailed(plugin.id, err)
-				options.onReload?.({
-					pluginId: plugin.id,
-					kind: 'source',
-					status: 'failed',
-					epoch: runtime.getEpoch(),
-					error: err,
-				})
+				failure = error instanceof Error ? error : new Error(String(error))
+				await runtime.setPluginFailed(plugin.id, failure)
 			}
+			const state = runtime.getState(plugin.id)
+			options.onReload?.({
+				pluginId: plugin.id,
+				kind: isMigration ? 'migration' : 'source',
+				status: state?.status ?? 'running',
+				epoch: runtime.getEpoch(),
+				error: state?.error ?? failure,
+			})
 		})
 	}
 
