@@ -9,8 +9,8 @@ import {
 	hideSpoilersInSource,
 } from '@pluxum/domain'
 import { answeredAuthorOf, type PostAfterWriteEvent } from '@pluxum/core'
-import { Result } from '@pluxel/core/better-result'
-import { Type, type Static } from 'typebox'
+import { Result } from 'better-result'
+import { z } from 'zod'
 import { mentionedRefs } from './mentions-parse'
 
 export { mentionedRefs, MENTION_LIMIT } from './mentions-parse'
@@ -21,15 +21,15 @@ export const MENTIONS_POST_HOOK_ID = 'forum-mentions.notify'
 
 const SUGGESTIONS = 8
 
-export const MentionSuggestion = Type.Object({
-	id: Type.String(),
-	handle: Type.String(),
-	displayName: Type.String(),
+export const MentionSuggestion = z.object({
+	id: z.string(),
+	handle: z.string(),
+	displayName: z.string(),
 })
-export const MentionSuggestions = Type.Object({ items: Type.Array(MentionSuggestion) })
-export type MentionSuggestions = Static<typeof MentionSuggestions>
+export const MentionSuggestions = z.object({ items: z.array(MentionSuggestion) })
+export type MentionSuggestions = z.infer<typeof MentionSuggestions>
 
-const SuggestInput = Type.Object({ q: Type.Optional(Type.String({ maxLength: 64 })) })
+const SuggestInput = z.object({ q: z.string().max(64).optional() })
 
 const EXCERPT_CHARS = 120
 
@@ -59,16 +59,15 @@ function excerptOf(body: string): string | undefined {
  *   and who may see it (not the author, and not a thread's author, whom the reply notice covers).
  */
 export class MentionsFeature extends Feature {
-	start(): Array<() => void> {
-		const off: Array<() => void> = []
-		off.push(this.core.registerUiSlots({ id: MENTIONS_EXT_ID, slots: ['composer.editor'] }))
-		off.push(
-			this.core.registerPostHook({
+	start(): void {
+		this.onDispose(this.forum.registerUiSlots({ id: MENTIONS_EXT_ID, slots: ['composer.editor'] }))
+		this.onDispose(
+			this.forum.registerPostHook({
 				id: MENTIONS_POST_HOOK_ID,
 				afterWrite: (event) => this.onAfterWrite(event),
 			}),
 		)
-		off.push(
+		this.onDispose(
 			this.api.registerExtAction({
 				extId: MENTIONS_EXT_ID,
 				action: 'suggest',
@@ -79,12 +78,11 @@ export class MentionsFeature extends Feature {
 				handle: async ({ input }) => Result.ok(await this.suggest(input.q ?? '')),
 			}),
 		)
-		return off
 	}
 
 	/** People whose handle or name contains `query`, newest accounts first. */
 	async suggest(query: string): Promise<MentionSuggestions> {
-		const list = await this.core.listUsers({ query: query.trim(), pageSize: SUGGESTIONS })
+		const list = await this.forum.listUsers({ query: query.trim(), pageSize: SUGGESTIONS })
 		return {
 			items: list.items.map(({ id, handle, displayName }) => ({ id, handle, displayName })),
 		}
@@ -105,14 +103,14 @@ export class MentionsFeature extends Feature {
 		const excerpt = excerptOf(event.body)
 
 		const recipients = new Map<string, UserDto>()
-		for (const found of await Promise.all(refs.map((ref) => this.core.getUser(ref)))) {
+		for (const found of await Promise.all(refs.map((ref) => this.forum.getUser(ref)))) {
 			if (found.isOk() && !covered.has(found.value.id)) recipients.set(found.value.id, found.value)
 		}
 		await Promise.all(
 			[...recipients.values()].map(async (recipient) => {
 				// Someone who cannot see the post is not told about it.
-				const viewer = await this.core.principalOf(recipient.id)
-				if ((await this.core.locatePost(viewer, event.postId)).isErr()) return
+				const viewer = await this.forum.principalOf(recipient.id)
+				if ((await this.forum.locatePost(viewer, event.postId)).isErr()) return
 				const notification: ForumNotification = {
 					// One notice per post and person, so a repeated delivery stays a single row.
 					id: mentionNoticeId(event.postId, recipient.id),
@@ -126,13 +124,13 @@ export class MentionsFeature extends Feature {
 					actor,
 					createdAt: event.createdAt,
 				}
-				await this.core.deliverNotification(notification)
+				await this.forum.deliverNotification(notification)
 			}),
 		)
 	}
 
 	private async userOr(userId: string): Promise<UserDto> {
-		const found = await this.core.getUser(userId)
+		const found = await this.forum.getUser(userId)
 		return found.isOk() ? found.value : placeholderUser(userId, 'member')
 	}
 }

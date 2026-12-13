@@ -10,9 +10,7 @@ export const OUTLINE_EXT_ID = 'forum-outline'
  * column folds away. Stopping the plugin removes the timeline; nothing is stored.
  */
 export class OutlineFeature extends Feature {
-	start(): Array<() => void> {
-		const off: Array<() => void> = []
-		off.push(this.core.registerUiSlots({ id: OUTLINE_EXT_ID, slots: ['thread.sidebar'] }))
-		return off
+	start(): void {
+		this.onDispose(this.forum.registerUiSlots({ id: OUTLINE_EXT_ID, slots: ['thread.sidebar'] }))
 	}
 }

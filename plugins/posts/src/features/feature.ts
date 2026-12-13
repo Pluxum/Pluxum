@@ -1,49 +1,45 @@
-import type { ForumApiPlugin } from '@pluxum/api'
-import type { ForumCorePlugin } from '@pluxum/core'
-import type { PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { PostsDatabase } from '../database'
-
-/** The settings features read, as the plugin's live config holds them. */
-export type FeatureSettings = Readonly<{
-	reactions: Readonly<{
-		likeWeight: number
-		usefulWeight: number
-		usefulCategories: readonly string[]
-	}>
-	revive: Readonly<{ dormantDays: number }>
-}>
+import type { ForumApiService } from '@pluxum/api'
+import type { PluginContext, PluginDatabase, PluginLogger, Services } from '@pluxum/sdk'
+import type { ForumPostsConfig } from '../config'
+import type { PostsTables } from '../database'
 
 /** What a feature of Pluxum Interactions borrows from the plugin that runs it. */
 export type FeatureHost = Readonly<{
-	core: ForumCorePlugin
-	api: ForumApiPlugin
-	database: () => PluginDatabaseHandle<typeof PostsDatabase>
-	logger: Readonly<{ error: (message: string, properties?: Record<string, unknown>) => void }>
-	config: () => FeatureSettings
+	forum: Services['forum']
+	api: ForumApiService
+	db: PluginDatabase<PostsTables>
+	log: PluginLogger
+	config: ForumPostsConfig
+	onDispose: PluginContext['onDispose']
 }>
 
 /**
  * One feature of Pluxum Interactions (reactions, accepted answers, …). `start` registers what it
- * contributes to the forum and returns the disposers, so each can be switched on and off alone.
+ * contributes to the forum and hands each disposer to `onDispose`; a feature that is switched off
+ * is never started, but its data can still be read through the plugin's service.
  */
 export abstract class Feature {
 	constructor(protected readonly host: FeatureHost) {}
 
-	protected get core(): ForumCorePlugin {
-		return this.host.core
+	protected get forum(): Services['forum'] {
+		return this.host.forum
 	}
 
-	protected get api(): ForumApiPlugin {
+	protected get api(): ForumApiService {
 		return this.host.api
 	}
 
-	protected get database(): PluginDatabaseHandle<typeof PostsDatabase> {
-		return this.host.database()
+	protected get db(): PluginDatabase<PostsTables> {
+		return this.host.db
 	}
 
-	protected get logger(): FeatureHost['logger'] {
-		return this.host.logger
+	protected get log(): PluginLogger {
+		return this.host.log
 	}
 
-	abstract start(): Array<() => void>
+	protected onDispose(dispose: () => void): void {
+		this.host.onDispose(dispose)
+	}
+
+	abstract start(): void
 }
