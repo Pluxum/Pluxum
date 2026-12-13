@@ -30,6 +30,7 @@
 		"@pluxum/auth": "workspace:*",
 		"@pluxum/core": "workspace:*",
 		"@pluxum/domain": "workspace:*",
+		"@pluxum/notifications": "workspace:*",
 		"@pluxum/posts": "workspace:*",
 		"@pluxum/push": "workspace:*",
 		"@pluxum/runtime": "workspace:*",
