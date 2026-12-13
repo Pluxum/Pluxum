@@ -1,45 +1,49 @@
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type { Principal } from '@pluxum/domain'
-import { ForumCorePlugin } from '@pluxum/core'
-import { MemoryRatesBackendPlugin, RatesPlugin } from '@pluxel/plugin-rates'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { createTestHost } from '@pluxel/test'
+import { createTestRuntime } from '@pluxum/runtime/testing'
 import { describe, expect, it } from 'vitest'
-import { ForumRatesPlugin } from '../src'
-
-async function signUp(core: ForumCorePlugin, name: string): Promise<Principal> {
-	const user = (await core.ensureUser({ subject: `test:${name}`, displayName: name })).unwrap()
-	return core.principalOf(user.id)
-}
+import { ForumRatesPlugin } from '../src/index.ts'
 
 async function boot(initialConfig: Record<string, unknown>) {
-	const host = await createTestHost({
-		services: [postgres(pglite({ dataDir: 'memory://' }))],
-	})
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(MemoryRatesBackendPlugin.nodeAddress())
-		change.start(RatesPlugin.nodeAddress())
-		change.start(ForumRatesPlugin.nodeAddress(), { initialConfig })
-	})
-	const core = host.require(ForumCorePlugin.nodeAddress())
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(ForumRatesPlugin, { initialConfig })
+	await harness.runtime.startAll()
+
+	const core = harness.runtime.getService('forum')
+	if (!core) throw new Error('the forum service is not active')
+
+	const signUp = async (name: string): Promise<Principal> => {
+		const user = (await core.ensureUser({ subject: `test:${name}`, displayName: name })).unwrap()
+		return core.principalOf(user.id)
+	}
+
 	const adminUser = (
 		await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 	).unwrap()
 	;(await core.grantRole(adminUser.id, 'admin')).unwrap()
 	const admin = await core.principalOf(adminUser.id)
 	const category = (await core.createCategory(admin, { name: 'General', description: '' })).unwrap()
-	return { host, core, admin, category }
+
+	return {
+		harness,
+		core,
+		admin,
+		category,
+		signUp,
+		[Symbol.asyncDispose]: () => harness.close(),
+	}
 }
 
 describe('forum rates plugin', () => {
 	it('refuses writes over the limit with rate_limited, per account and per kind', async () => {
-		const { host, core, category } = await boot({
+		await using env = await boot({
 			threads: { limit: 2, minutes: 10 },
 			replies: { limit: 1, minutes: 10 },
 		})
-		const alice = await signUp(core, 'Alice')
-		const bob = await signUp(core, 'Bob')
+		const { harness, core, category, signUp } = env
+		const alice = await signUp('Alice')
+		const bob = await signUp('Bob')
 		const thread = async (who: Principal, title: string) =>
 			core.createThread(who, { categoryId: category.id, title, body: '正文内容' })
 
@@ -56,21 +60,23 @@ describe('forum rates plugin', () => {
 		expect(reply.isErr() && reply.error.code).toBe('rate_limited')
 
 		// Stopping the plugin lifts every limit.
-		await host.stop(ForumRatesPlugin.nodeAddress())
+		await harness.runtime.stop('rates')
 		expect((await thread(alice, '第四个主题')).isOk()).toBe(true)
 	})
 
 	it('lets staff through unless told otherwise, and applies a saved limit at once', async () => {
-		const { host, core, admin, category } = await boot({ threads: { limit: 1, minutes: 10 } })
+		await using env = await boot({ threads: { limit: 1, minutes: 10 } })
+		const { harness, core, admin, category } = env
 		const staff = await Promise.all(
 			['管理员一', '管理员二', '管理员三'].map((title) =>
 				core.createThread(admin, { categoryId: category.id, title, body: '正文' }),
 			),
 		)
 		expect(staff.every((result) => result.isOk())).toBe(true)
-		await host.config.patch(ForumRatesPlugin.nodeAddress(), { set: { exemptStaff: false } })
-		await host.config.patch(ForumRatesPlugin.nodeAddress(), {
-			set: { threads: { limit: 1, minutes: 5 } },
+
+		await harness.runtime.updateConfig('rates', {
+			exemptStaff: false,
+			threads: { limit: 1, minutes: 5 },
 		})
 		expect(
 			(
@@ -85,8 +91,9 @@ describe('forum rates plugin', () => {
 		expect(refused.isErr() && refused.error.code).toBe('rate_limited')
 
 		// A limit of 0 switches that kind off.
-		await host.config.patch(ForumRatesPlugin.nodeAddress(), {
-			set: { threads: { limit: 0, minutes: 5 } },
+		await harness.runtime.updateConfig('rates', {
+			exemptStaff: false,
+			threads: { limit: 0, minutes: 5 },
 		})
 		expect(
 			(

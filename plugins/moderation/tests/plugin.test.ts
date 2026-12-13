@@ -1,3 +1,6 @@
+import type { Authentication, ForumAuth } from '@pluxum/auth'
+import { ForumApiPlugin } from '@pluxum/api'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type {
 	MetaDto,
 	ModerationLogPageDto,
@@ -5,132 +8,82 @@ import type {
 	ModerationReportDto,
 	UserProfileDto,
 } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumAuth, type Authentication } from '@pluxum/auth'
-import { ForumCorePlugin } from '@pluxum/core'
+import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { definePlugin } from '@pluxum/sdk'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
 	ForumModerationPlugin,
 	MODERATION_EXT_ID,
-	MODERATION_POLICY_ID,
-	MODERATION_POST_HOOK_ID,
-} from '@pluxum/moderation'
-import { Plugin } from '@pluxel/core'
-import { postgres } from '@pluxel/services/pg'
-import { pglite } from '@pluxel/services/pg/pglite'
-import { elysia } from '@pluxel/services/elysia'
-import { createTestHost } from '@pluxel/test'
-import { describe, expect, it } from 'vitest'
+	MODERATION_MIGRATIONS_DIR,
+} from '../src/index.ts'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
-const createHost = () =>
-	createTestHost({
-		services: [elysia(), postgres(pglite({ dataDir: 'memory://' }))],
-	})
-
-type Host = Awaited<ReturnType<typeof createHost>>
-
-@Plugin(ForumAuth)
-class FakeAuth extends ForumAuth {
-	readonly revokedUsers: string[] = []
-
-	override loginAvailable(): boolean {
-		return true
-	}
-
-	override authenticate(request: Request): Promise<Authentication> {
-		const user = request.headers.get('x-test-user')
-		return Promise.resolve(
-			user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-		)
-	}
-
-	override allowsOrigin(): boolean {
-		return true
-	}
-
-	override beginLogin(): never {
-		throw new Error('not used')
-	}
-
-	override completeLogin(): never {
-		throw new Error('not used')
-	}
-
-	override logout(): never {
-		throw new Error('not used')
-	}
-
-	override logoutEverywhere(): never {
-		throw new Error('not used')
-	}
-
-	override revokeUserSessions(userId: string): Promise<number> {
-		this.revokedUsers.push(userId)
-		return Promise.resolve(2)
-	}
-
-	override backchannelLogout(): never {
-		throw new Error('not used')
-	}
-
-	override publicOrigin(): string | null {
-		return null
-	}
-	override openSession(): never {
-		throw new Error('not used')
-	}
-	override testLoginAvailable(): boolean {
-		return false
-	}
-
-	override testLogin(): never {
-		throw new Error('not used')
+function makeFakeAuth(revokedUsers: string[]) {
+	return class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
+		override setup(): ForumAuth {
+			const fake = {
+				authenticate: (request: Request): Promise<Authentication> => {
+					const user = request.headers.get('x-test-user')
+					return Promise.resolve(
+						user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
+					)
+				},
+				allowsOrigin: () => true,
+				loginAvailable: () => false,
+				providerLabel: () => null,
+				passwordLoginAvailable: () => false,
+				revokeUserSessions: (userId: string): Promise<number> => {
+					revokedUsers.push(userId)
+					return Promise.resolve(2)
+				},
+			}
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
+			return fake as unknown as ForumAuth
+		}
 	}
 }
 
-function client(host: Host, userId?: string) {
+function client(harness: TestRuntimeHarness, userId?: string) {
 	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (request: Request) => {
-		const response = await host.http.fetch(request)
+	const send = async (path: string, init?: RequestInit) => {
+		const response = await harness.request(`/api/forum${path}`, init)
 		const text = await response.text()
 		const body = text ? JSON.parse(text) : undefined
 		return { status: response.status, body }
 	}
-	const url = (path: string) => new URL(`/api/forum${path}`, host.http.origin)
 	return {
-		get: (path: string) => send(new Request(url(path), { headers: identity })),
+		get: (path: string) => send(path, { headers: identity }),
 		post: (path: string, payload: unknown) =>
-			send(
-				new Request(url(path), {
-					method: 'POST',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'POST',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 		patch: (path: string, payload: unknown) =>
-			send(
-				new Request(url(path), {
-					method: 'PATCH',
-					headers: { ...identity, 'content-type': 'application/json' },
-					body: JSON.stringify(payload),
-				}),
-			),
+			send(path, {
+				method: 'PATCH',
+				headers: { ...identity, 'content-type': 'application/json' },
+				body: JSON.stringify(payload),
+			}),
 	}
 }
 
-async function setUp(host: Host, blockedWords: string[] = []) {
-	await host.commit((change) => {
-		change.start(ForumCorePlugin.nodeAddress())
-		change.start(FakeAuth.nodeAddress())
-		change.start(ForumApiPlugin.nodeAddress())
-		change.start(
-			ForumModerationPlugin.nodeAddress(),
-			blockedWords.length > 0 ? { initialConfig: { blockedWords } } : undefined,
-		)
+async function setUp(blockedWords: string[] = []) {
+	const revokedUsers: string[] = []
+	const harness = await createTestRuntime()
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(makeFakeAuth(revokedUsers))
+	harness.register(ForumApiPlugin)
+	harness.register(ForumModerationPlugin, {
+		migrations: MODERATION_MIGRATIONS_DIR,
+		...(blockedWords.length > 0 ? { initialConfig: { blockedWords } } : {}),
 	})
-	const core = host.require(ForumCorePlugin.nodeAddress())
-	const auth = host.require(FakeAuth.nodeAddress())
+	await harness.runtime.startAll()
+
+	const core = harness.runtime.getService('forum')
+	if (!core) throw new Error('the forum service is not active')
+
 	const adminUser = (
 		await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
 	).unwrap()
@@ -164,8 +117,9 @@ async function setUp(host: Host, blockedWords: string[] = []) {
 	).unwrap()
 
 	return {
+		harness,
 		core,
-		auth,
+		revokedUsers,
 		adminUser,
 		modUser,
 		aliceUser,
@@ -177,18 +131,23 @@ async function setUp(host: Host, blockedWords: string[] = []) {
 		category,
 		thread,
 		reply,
+		[Symbol.asyncDispose]: () => harness.close(),
 	}
 }
 
+afterEach(() => {
+	vi.useRealTimers()
+})
+
 describe('ForumModerationPlugin', () => {
 	it('submits reports, prevents duplicate open reports on the same target, and lists queue', async () => {
-		await using host = await createHost()
-		const { aliceUser, bobUser, modUser, thread, reply } = await setUp(host)
+		await using env = await setUp()
+		const { harness, aliceUser, bobUser, modUser, thread, reply } = env
 
 		// Guests cannot submit reports
 		expect(
 			(
-				await client(host).post(`/ext/${MODERATION_EXT_ID}/report`, {
+				await client(harness).post(`/ext/${MODERATION_EXT_ID}/report`, {
 					postId: reply.id,
 					reason: '垃圾信息',
 				})
@@ -198,7 +157,7 @@ describe('ForumModerationPlugin', () => {
 		// Missing post returns 404; blank reason returns 422
 		expect(
 			(
-				await client(host, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
+				await client(harness, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
 					postId: MISSING_ID,
 					reason: '不存在的帖子',
 				})
@@ -206,7 +165,7 @@ describe('ForumModerationPlugin', () => {
 		).toBe(404)
 		expect(
 			(
-				await client(host, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
+				await client(harness, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
 					postId: reply.id,
 					reason: '   ',
 				})
@@ -214,7 +173,7 @@ describe('ForumModerationPlugin', () => {
 		).toBe(422)
 
 		// Alice submits a valid report
-		const created = await client(host, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
+		const created = await client(harness, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
 			postId: reply.id,
 			reason: '疑似垃圾广告',
 		})
@@ -228,14 +187,14 @@ describe('ForumModerationPlugin', () => {
 		})
 
 		// Duplicate open report from the same reporter on the same target is rejected (409)
-		const duplicate = await client(host, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
+		const duplicate = await client(harness, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
 			postId: reply.id,
 			reason: '再次重复举报',
 		})
 		expect(duplicate.status).toBe(409)
 
 		// Moderator views the open queue
-		const queueRes = await client(host, modUser.id).get(
+		const queueRes = await client(harness, modUser.id).get(
 			`/ext/${MODERATION_EXT_ID}/queue?status=open`,
 		)
 		expect(queueRes.status).toBe(200)
@@ -254,17 +213,20 @@ describe('ForumModerationPlugin', () => {
 	})
 
 	it('resolves or dismisses reports, deletes reported posts or threads when requested, and writes logs', async () => {
-		await using host = await createHost()
-		const { core, aliceUser, bob, modUser, category, thread, reply } = await setUp(host)
+		await using env = await setUp()
+		const { harness, core, aliceUser, bob, modUser, category, thread, reply } = env
 
 		// First report: dismissed without deleting
-		const firstReport = await client(host, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
-			postId: reply.id,
-			reason: '误报测试',
-		})
+		const firstReport = await client(harness, aliceUser.id).post(
+			`/ext/${MODERATION_EXT_ID}/report`,
+			{
+				postId: reply.id,
+				reason: '误报测试',
+			},
+		)
 		expect(firstReport.status).toBe(200)
 
-		const dismissed = await client(host, modUser.id).post(`/ext/${MODERATION_EXT_ID}/resolve`, {
+		const dismissed = await client(harness, modUser.id).post(`/ext/${MODERATION_EXT_ID}/resolve`, {
 			reportId: firstReport.body.id,
 			decision: 'dismissed',
 			note: '内容正常，无需处理',
@@ -276,13 +238,16 @@ describe('ForumModerationPlugin', () => {
 		expect(dismissedDto.resolvedBy?.id).toBe(modUser.id)
 
 		// Once dismissed, Alice can report the post again, and moderator resolves + deletes target
-		const secondReport = await client(host, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
-			postId: reply.id,
-			reason: '修改后包含违规内容',
-		})
+		const secondReport = await client(harness, aliceUser.id).post(
+			`/ext/${MODERATION_EXT_ID}/report`,
+			{
+				postId: reply.id,
+				reason: '修改后包含违规内容',
+			},
+		)
 		expect(secondReport.status).toBe(200)
 
-		const resolved = await client(host, modUser.id).post(`/ext/${MODERATION_EXT_ID}/resolve`, {
+		const resolved = await client(harness, modUser.id).post(`/ext/${MODERATION_EXT_ID}/resolve`, {
 			reportId: secondReport.body.id,
 			decision: 'resolved',
 			deleteTarget: true,
@@ -306,16 +271,19 @@ describe('ForumModerationPlugin', () => {
 		const openingPost = spamDetail.posts.items[0]
 		if (!openingPost) throw new Error('Expected opening post')
 
-		const threadReport = await client(host, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
-			postId: openingPost.id,
-			targetType: 'thread',
-			reason: '整帖违规',
-		})
+		const threadReport = await client(harness, aliceUser.id).post(
+			`/ext/${MODERATION_EXT_ID}/report`,
+			{
+				postId: openingPost.id,
+				targetType: 'thread',
+				reason: '整帖违规',
+			},
+		)
 		expect(threadReport.status).toBe(200)
 		expect(threadReport.body.targetType).toBe('thread')
 		expect(threadReport.body.targetId).toBe(spamThread.id)
 
-		const resolvedThread = await client(host, modUser.id).post(
+		const resolvedThread = await client(harness, modUser.id).post(
 			`/ext/${MODERATION_EXT_ID}/resolve`,
 			{
 				reportId: threadReport.body.id,
@@ -324,11 +292,11 @@ describe('ForumModerationPlugin', () => {
 			},
 		)
 		expect(resolvedThread.status).toBe(200)
-		expect((await client(host).get(`/threads/${spamThread.id}`)).status).toBe(404)
-		expect((await client(host).get(`/threads/${thread.id}`)).status).toBe(200)
+		expect((await client(harness).get(`/threads/${spamThread.id}`)).status).toBe(404)
+		expect((await client(harness).get(`/threads/${thread.id}`)).status).toBe(200)
 
 		// Audit logs capture report creation, dismissal and deletion resolutions
-		const logsRes = await client(host, modUser.id).get(`/ext/${MODERATION_EXT_ID}/logs`)
+		const logsRes = await client(harness, modUser.id).get(`/ext/${MODERATION_EXT_ID}/logs`)
 		expect(logsRes.status).toBe(200)
 		const logs: ModerationLogPageDto = logsRes.body
 		expect(logs.total).toBe(6)
@@ -338,13 +306,13 @@ describe('ForumModerationPlugin', () => {
 	})
 
 	it('bans users (denying writes, revoking sessions, attaching user.ext, preloading on restart) and restores writes on unban', async () => {
-		await using host = await createHost()
-		const { core, auth, adminUser, modUser, bobUser, bob, category, thread } = await setUp(host)
+		await using env = await setUp()
+		const { harness, core, revokedUsers, adminUser, modUser, bobUser, bob, category, thread } = env
 
 		// Staff cannot ban themselves or admins
 		expect(
 			(
-				await client(host, modUser.id).post(`/ext/${MODERATION_EXT_ID}/ban`, {
+				await client(harness, modUser.id).post(`/ext/${MODERATION_EXT_ID}/ban`, {
 					userId: modUser.id,
 					reason: '自封测试',
 				})
@@ -352,7 +320,7 @@ describe('ForumModerationPlugin', () => {
 		).toBe(403)
 		expect(
 			(
-				await client(host, modUser.id).post(`/ext/${MODERATION_EXT_ID}/ban`, {
+				await client(harness, modUser.id).post(`/ext/${MODERATION_EXT_ID}/ban`, {
 					userId: adminUser.id,
 					reason: '封禁管理员测试',
 				})
@@ -360,7 +328,7 @@ describe('ForumModerationPlugin', () => {
 		).toBe(403)
 
 		// Moderator bans Bob
-		const banRes = await client(host, modUser.id).post(`/ext/${MODERATION_EXT_ID}/ban`, {
+		const banRes = await client(harness, modUser.id).post(`/ext/${MODERATION_EXT_ID}/ban`, {
 			userId: bobUser.id,
 			reason: '恶意刷屏',
 		})
@@ -372,10 +340,10 @@ describe('ForumModerationPlugin', () => {
 			expiresAt: null,
 			revokedSessions: 2,
 		})
-		expect(auth.revokedUsers).toEqual([bobUser.id])
+		expect(revokedUsers).toEqual([bobUser.id])
 
 		// User profile exposes `ext['forum-moderation']` while banned
-		const bannedProfileRes = await client(host, modUser.id).get(`/users/${bobUser.id}`)
+		const bannedProfileRes = await client(harness, modUser.id).get(`/users/${bobUser.id}`)
 		expect(bannedProfileRes.status).toBe(200)
 		const bannedProfile: UserProfileDto = bannedProfileRes.body
 		expect(bannedProfile.ext[MODERATION_EXT_ID]).toEqual({
@@ -420,50 +388,55 @@ describe('ForumModerationPlugin', () => {
 		expect(core.can(bob, 'messages.send')).toBe(false)
 
 		expect(
-			(await client(host, bobUser.id).post(`/threads/${thread.id}/posts`, { body: '被封禁后回复' }))
-				.status,
+			(
+				await client(harness, bobUser.id).post(`/threads/${thread.id}/posts`, {
+					body: '被封禁后回复',
+				})
+			).status,
 		).toBe(403)
 		expect(
-			(await client(host, bobUser.id).patch(`/users/${bobUser.id}`, { displayName: 'NewBob' }))
+			(await client(harness, bobUser.id).patch(`/users/${bobUser.id}`, { displayName: 'NewBob' }))
 				.status,
 		).toBe(403)
-		expect((await client(host, bobUser.id).get(`/threads/${thread.id}`)).status).toBe(200)
+		expect((await client(harness, bobUser.id).get(`/threads/${thread.id}`)).status).toBe(200)
 
 		// Stopping withdraws slots, policy, hooks and ext actions; restarting preloads active bans
-		await host.commit((change) => {
-			change.stop(ForumModerationPlugin.nodeAddress())
-		})
-		const stoppedMeta: MetaDto = (await client(host).get('/meta')).body
+		await harness.runtime.stop('moderation')
+		const stoppedMeta: MetaDto = (await client(harness).get('/meta')).body
 		expect(stoppedMeta.uiSlots.some((slot) => slot.extId === MODERATION_EXT_ID)).toBe(false)
-		expect(core.permissionPolicyIds()).not.toContain(MODERATION_POLICY_ID)
-		expect(core.postHookIds()).not.toContain(MODERATION_POST_HOOK_ID)
-		expect((await client(host, modUser.id).get(`/ext/${MODERATION_EXT_ID}/queue`)).status).toBe(404)
+		expect(core.can(bob, 'post.create', { categoryId: category.id, threadId: thread.id })).toBe(
+			true,
+		)
+		expect((await client(harness, modUser.id).get(`/ext/${MODERATION_EXT_ID}/queue`)).status).toBe(
+			404,
+		)
 
-		await host.commit((change) => {
-			change.start(ForumModerationPlugin.nodeAddress())
-		})
-		const restartedMeta: MetaDto = (await client(host).get('/meta')).body
+		await harness.runtime.start('moderation')
+		const restartedMeta: MetaDto = (await client(harness).get('/meta')).body
 		expect(restartedMeta.uiSlots).toEqual(
 			expect.arrayContaining([
 				{ slot: 'post.actions', extId: MODERATION_EXT_ID },
 				{ slot: 'user.profile.tabs', extId: MODERATION_EXT_ID },
 			]),
 		)
-		// Active ban was preloaded from the database at init()
+		// Active ban was preloaded from the database at setup()
 		expect(
-			(await client(host, bobUser.id).post(`/threads/${thread.id}/posts`, { body: '重启后仍被封' }))
-				.status,
+			(
+				await client(harness, bobUser.id).post(`/threads/${thread.id}/posts`, {
+					body: '重启后仍被封',
+				})
+			).status,
 		).toBe(403)
 
 		// Unbanning Bob restores write permissions and clears `user.ext`
-		const unbanRes = await client(host, modUser.id).post(`/ext/${MODERATION_EXT_ID}/unban`, {
+		const unbanRes = await client(harness, modUser.id).post(`/ext/${MODERATION_EXT_ID}/unban`, {
 			userId: bobUser.id,
 			reason: '申诉通过',
 		})
 		expect(unbanRes.status).toBe(200)
 		expect(unbanRes.body).toEqual({ userId: bobUser.id, banned: false })
 
-		const restoredPost = await client(host, bobUser.id).post(`/threads/${thread.id}/posts`, {
+		const restoredPost = await client(harness, bobUser.id).post(`/threads/${thread.id}/posts`, {
 			body: '解封后正常发言',
 		})
 		expect(restoredPost.status).toBe(201)
@@ -473,19 +446,19 @@ describe('ForumModerationPlugin', () => {
 		expect(core.can(bobUnbanned, 'messages.send')).toBe(true)
 		disposeWriteNodes()
 
-		const unbannedProfile: UserProfileDto = (await client(host).get(`/users/${bobUser.id}`)).body
+		const unbannedProfile: UserProfileDto = (await client(harness).get(`/users/${bobUser.id}`)).body
 		expect(unbannedProfile.ext[MODERATION_EXT_ID]).toBeUndefined()
 	})
 
 	it('automatically lifts temporary bans once expiresAt has passed', async () => {
-		await using host = await createHost()
-		const { core, modUser, bobUser, bob, category, thread } = await setUp(host)
+		vi.useFakeTimers({ toFake: ['Date'] })
+		await using env = await setUp()
+		const { harness, core, modUser, bobUser, bob, category, thread } = env
 
-		// ~40ms temporary ban (0.000011 hours)
-		const banRes = await client(host, modUser.id).post(`/ext/${MODERATION_EXT_ID}/ban`, {
+		const banRes = await client(harness, modUser.id).post(`/ext/${MODERATION_EXT_ID}/ban`, {
 			userId: bobUser.id,
 			reason: '短暂冷却',
-			durationHours: 0.000_011,
+			durationHours: 1,
 		})
 		expect(banRes.status).toBe(200)
 		expect(banRes.body.expiresAt).toEqual(expect.any(String))
@@ -493,29 +466,26 @@ describe('ForumModerationPlugin', () => {
 			false,
 		)
 
-		await new Promise((resolve) => setTimeout(resolve, 70))
+		vi.setSystemTime(Date.now() + 3_700_000)
 
 		expect(core.can(bob, 'post.create', { categoryId: category.id, threadId: thread.id })).toBe(
 			true,
 		)
-		const replyRes = await client(host, bobUser.id).post(`/threads/${thread.id}/posts`, {
+		const replyRes = await client(harness, bobUser.id).post(`/threads/${thread.id}/posts`, {
 			body: '冷却期结束后恢复发言',
 		})
 		expect(replyRes.status).toBe(201)
 
-		const profile: UserProfileDto = (await client(host).get(`/users/${bobUser.id}`)).body
+		const profile: UserProfileDto = (await client(harness).get(`/users/${bobUser.id}`)).body
 		expect(profile.ext[MODERATION_EXT_ID]).toBeUndefined()
 	})
 
 	it('rejects blocked words in thread titles and post bodies via beforeWrite hook', async () => {
-		await using host = await createHost()
-		const { aliceUser, category, thread, reply, bobUser } = await setUp(host, [
-			'违禁外链',
-			'SpamCasino',
-		])
+		await using env = await setUp(['违禁外链', 'SpamCasino'])
+		const { harness, aliceUser, category, thread, reply, bobUser } = env
 
 		// Blocked word in thread title
-		const badTitle = await client(host, aliceUser.id).post('/threads', {
+		const badTitle = await client(harness, aliceUser.id).post('/threads', {
 			categoryId: category.id,
 			title: '推荐一个违禁外链网站',
 			body: '正文没有问题',
@@ -524,30 +494,37 @@ describe('ForumModerationPlugin', () => {
 		expect(badTitle.body.error.code).toBe('invalid')
 
 		// Blocked word in reply body (case-insensitive + NFKC)
-		const badReply = await client(host, aliceUser.id).post(`/threads/${thread.id}/posts`, {
+		const badReply = await client(harness, aliceUser.id).post(`/threads/${thread.id}/posts`, {
 			body: 'Visit ｓｐａｍｃａｓｉｎｏ now!',
 		})
 		expect(badReply.status).toBe(422)
 		expect(badReply.body.error.code).toBe('invalid')
 
 		// Blocked word when editing an existing post
-		const badEdit = await client(host, bobUser.id).patch(`/posts/${reply.id}`, {
+		const badEdit = await client(harness, bobUser.id).patch(`/posts/${reply.id}`, {
 			body: '编辑加入违禁外链内容',
 		})
 		expect(badEdit.status).toBe(422)
 
 		// Clean post succeeds
-		const cleanReply = await client(host, aliceUser.id).post(`/threads/${thread.id}/posts`, {
+		const cleanReply = await client(harness, aliceUser.id).post(`/threads/${thread.id}/posts`, {
 			body: '完全合规的技术讨论内容',
 		})
 		expect(cleanReply.status).toBe(201)
+
+		// Updated blocked word list takes effect immediately
+		await harness.runtime.updateConfig('moderation', { blockedWords: ['新增违禁词'] })
+		const updatedReject = await client(harness, aliceUser.id).post(`/threads/${thread.id}/posts`, {
+			body: '这里包含新增违禁词',
+		})
+		expect(updatedReject.status).toBe(422)
 	})
 
 	it('rejects non-staff members with 403 and guests with 401 on staff moderation endpoints', async () => {
-		await using host = await createHost()
-		const { aliceUser, bobUser } = await setUp(host)
-		const asAlice = client(host, aliceUser.id)
-		const asGuest = client(host)
+		await using env = await setUp()
+		const { harness, aliceUser, bobUser } = env
+		const asAlice = client(harness, aliceUser.id)
+		const asGuest = client(harness)
 
 		expect((await asGuest.get(`/ext/${MODERATION_EXT_ID}/queue`)).status).toBe(401)
 		expect((await asAlice.get(`/ext/${MODERATION_EXT_ID}/queue`)).status).toBe(403)
