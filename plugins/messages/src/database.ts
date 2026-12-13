@@ -1,19 +1,13 @@
-// Server-only: the messages plugin's own managed database. Rows refer to the forum core's users by
-// their stable IDs only; there are no foreign keys across plugins.
-import {
-	bigint,
-	index,
-	pgTable,
-	primaryKey,
-	text,
-	timestamp,
-	uniqueIndex,
-	uuid,
-} from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// Server-only: the messages plugin's own managed database in `plugin_messages`. Rows refer to
+// the forum core's users by their stable IDs only; there are no foreign keys across plugins.
+// Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { bigint, index, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+
+export const messagesSchema = pluginSchema('messages')
 
 /** A private conversation: two people (`direct`) or a small group with a name and an owner. */
-export const conversations = pgTable(
+export const conversations = messagesSchema.table(
 	'conversations',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -31,7 +25,7 @@ export const conversations = pgTable(
 	(table) => [uniqueIndex('conversations_direct_key_idx').on(table.directKey)],
 )
 
-export const members = pgTable(
+export const members = messagesSchema.table(
 	'conversation_members',
 	{
 		conversationId: uuid('conversation_id').notNull(),
@@ -46,7 +40,7 @@ export const members = pgTable(
 	],
 )
 
-export const messages = pgTable(
+export const messages = messagesSchema.table(
 	'messages',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -61,12 +55,11 @@ export const messages = pgTable(
 )
 
 /** Who may start a conversation with a member. No row means the default: everyone. */
-export const messageSettings = pgTable('message_settings', {
+export const messageSettings = messagesSchema.table('message_settings', {
 	userId: uuid('user_id').primaryKey(),
 	allow: text('allow', { enum: ['everyone', 'following', 'nobody'] }).notNull(),
 	updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-export const MessagesDatabase = defineDatabase({
-	schema: { conversations, members, messages, messageSettings },
-})
+export const messagesTables = { conversations, members, messages, messageSettings }
+export type MessagesTables = typeof messagesTables
