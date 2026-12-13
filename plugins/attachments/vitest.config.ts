@@ -1,14 +1,9 @@
-import { definePluxelVitestConfig } from '@pluxel/test/vitest'
+import { defineConfig } from 'vitest/config'
 
-export default definePluxelVitestConfig({
-	// tsconfig `paths` only redirect type-checking to built declarations.
-	resolve: { tsconfigPaths: false },
+export default defineConfig({
 	test: {
 		passWithNoTests: false,
-		// Each test boots a real Pluxel host; cold `vp run verify` runs many builds in parallel.
 		testTimeout: 20_000,
-	},
-	pluxel: {
-		include: ['src/**/*.ts', 'tests/**/*.ts'],
+		include: ['tests/**/*.test.ts'],
 	},
 })

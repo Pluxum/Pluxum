@@ -1,22 +1,18 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { resolve } from 'node:path'
 import { failure, isEntityId, type Principal } from '@pluxum/domain'
-import { ForumApiPlugin, type ExtFileObject } from '@pluxum/api'
-import { ForumCorePlugin, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { S3 } from '@pluxel/plugin-storage'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
-import type { Workbench } from '@pluxel/workbench'
-import { and, asc, count, eq, inArray } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import * as v from 'valibot'
-import * as f from 'valibot-form'
-import { attachments, AttachmentsDatabase, postAttachments, userAvatars } from './database'
-import { AttachmentsWorkbench, type AttachmentsStatus } from './workbench'
+import type { ExtFileObject } from '@pluxum/api'
+import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { and, asc, eq, inArray } from 'drizzle-orm'
+import { z } from 'zod'
+import { attachments, attachmentsTables, postAttachments, userAvatars } from './database.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+export { attachmentsSchema, attachmentsTables, type AttachmentsTables } from './database.ts'
 
-export { ForumStorageConfig, ForumStoragePlugin, type ForumStorageBucketConfig } from './storage'
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const ATTACHMENTS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 /** The extension's ID: key in `ext`, UI slot contributor ID and `/api/forum/ext/:extId` segment. */
 export const ATTACHMENTS_EXT_ID = 'forum-attachments'
@@ -47,59 +43,51 @@ const DOCUMENT_LABELS: Readonly<Record<DocumentType, string>> = {
 const ATTACHMENT_CEILING_MIB = 20
 const AVATAR_CEILING_MIB = 5
 
-const mebibytes = (fallback: number, ceiling: number, meta: Parameters<typeof f.formMeta>[0]) =>
-	v.optional(
-		v.pipe(
-			v.number(),
-			v.minValue(0.1),
-			v.maxValue(ceiling),
-			f.formMeta(meta),
-			f.numberMeta({ step: 0.5 }),
-		),
-		fallback,
-	)
+const mebibytes = (fallback: number, ceiling: number, title: string, description: string) =>
+	z
+		.number()
+		.min(0.1)
+		.max(ceiling)
+		.default(fallback)
+		.meta({ title, description, 'x-ui': { step: 0.5 } })
 
-export const ForumAttachmentsConfig = v.object({
-	bucketId: v.optional(
-		v.pipe(
-			v.string(),
-			v.regex(/^[a-z][a-z0-9._-]{0,63}$/),
-			f.formMeta({
-				title: '存储桶',
-				description: '附件和头像存放的桶 ID，须在 Pluxum Storage 中声明。修改后需重启本插件',
-			}),
-		),
-		'default',
+export const ForumAttachmentsConfig = z.object({
+	// Stored configs carry it; where objects live is now decided by the runtime's storage.
+	bucketId: z
+		.string()
+		.regex(/^[a-z][a-z0-9._-]{0,63}$/)
+		.default('default')
+		.meta({ title: '存储桶', description: '已停用：文件存放位置由运行时的对象存储决定' }),
+	attachmentMaxMiB: mebibytes(
+		5,
+		ATTACHMENT_CEILING_MIB,
+		'附件大小上限（MiB）',
+		`帖子中单个附件的最大体积，最多 ${ATTACHMENT_CEILING_MIB} MiB`,
 	),
-	attachmentMaxMiB: mebibytes(5, ATTACHMENT_CEILING_MIB, {
-		title: '附件大小上限（MiB）',
-		description: `帖子中单个附件的最大体积，最多 ${ATTACHMENT_CEILING_MIB} MiB`,
-	}),
-	avatarMaxMiB: mebibytes(2, AVATAR_CEILING_MIB, {
-		title: '头像大小上限（MiB）',
-		description: `头像图片的最大体积，最多 ${AVATAR_CEILING_MIB} MiB`,
-	}),
-	documentTypes: v.optional(
-		v.pipe(
-			v.array(v.pipe(v.picklist(DOCUMENT_TYPES), f.picklistMeta({ labels: DOCUMENT_LABELS }))),
-			f.formMeta({
-				title: '允许的文档类型',
-				description: '图片始终允许，这里选择额外允许的文档类型',
-			}),
-			f.arrayMeta({ layout: 'picker', itemLabel: '类型', addLabel: '添加类型' }),
-		),
-		[...DOCUMENT_TYPES],
+	avatarMaxMiB: mebibytes(
+		2,
+		AVATAR_CEILING_MIB,
+		'头像大小上限（MiB）',
+		`头像图片的最大体积，最多 ${AVATAR_CEILING_MIB} MiB`,
 	),
+	documentTypes: z
+		.array(z.enum(DOCUMENT_TYPES))
+		.default([...DOCUMENT_TYPES])
+		.meta({
+			title: '允许的文档类型',
+			description: '图片始终允许，这里选择额外允许的文档类型',
+			'x-ui': { enumLabels: DOCUMENT_LABELS, itemLabel: '类型', addLabel: '添加类型' },
+		}),
 })
-export type ForumAttachmentsConfig = v.InferOutput<typeof ForumAttachmentsConfig>
+export type ForumAttachmentsConfig = z.infer<typeof ForumAttachmentsConfig>
 
 /** What the upload UI checks before sending a file; the actions enforce the same values. */
-export const AttachmentLimits = Type.Object({
-	attachmentMaxBytes: Type.Integer({ minimum: 1 }),
-	avatarMaxBytes: Type.Integer({ minimum: 1 }),
-	documentTypes: Type.Array(Type.String()),
+export const AttachmentLimits = z.object({
+	attachmentMaxBytes: z.number().int().min(1),
+	avatarMaxBytes: z.number().int().min(1),
+	documentTypes: z.array(z.string()),
 })
-export type AttachmentLimits = Static<typeof AttachmentLimits>
+export type AttachmentLimits = z.infer<typeof AttachmentLimits>
 
 function formatMebibytes(bytes: number): string {
 	return `${Number((bytes / MEBIBYTE).toFixed(1))} MB`
@@ -109,49 +97,47 @@ export function attachmentFilePath(id: string): string {
 	return `/api/forum/ext/${ATTACHMENTS_EXT_ID}/files/${id}`
 }
 
-export const UserAvatarSummary = Type.Object({
-	avatarUrl: Type.String(),
+export const UserAvatarSummary = z.object({
+	avatarUrl: z.string(),
 })
-export type UserAvatarSummary = Static<typeof UserAvatarSummary>
+export type UserAvatarSummary = z.infer<typeof UserAvatarSummary>
 
-export const AvatarActionResult = Type.Object({
-	avatarUrl: Type.Union([Type.String(), Type.Null()]),
+export const AvatarActionResult = z.object({
+	avatarUrl: z.string().nullable(),
 })
-export type AvatarActionResult = Static<typeof AvatarActionResult>
+export type AvatarActionResult = z.infer<typeof AvatarActionResult>
 
-export const AttachmentItem = Type.Object({
-	id: Type.String(),
-	url: Type.String(),
-	filename: Type.String(),
-	contentType: Type.String(),
-	size: Type.Integer({ minimum: 1 }),
-	isImage: Type.Boolean(),
+export const AttachmentItem = z.object({
+	id: z.string(),
+	url: z.string(),
+	filename: z.string(),
+	contentType: z.string(),
+	size: z.number().int().min(1),
+	isImage: z.boolean(),
 })
-export type AttachmentItem = Static<typeof AttachmentItem>
+export type AttachmentItem = z.infer<typeof AttachmentItem>
 
-export const PostAttachmentsSummary = Type.Object({
-	items: Type.Array(AttachmentItem),
+export const PostAttachmentsSummary = z.object({
+	items: z.array(AttachmentItem),
 })
-export type PostAttachmentsSummary = Static<typeof PostAttachmentsSummary>
+export type PostAttachmentsSummary = z.infer<typeof PostAttachmentsSummary>
 
 // Base64 of 5 MiB is ~6.99M chars; cap at 8M chars in schema before byte-level validation.
-const UploadAvatarInput = Type.Object({
-	userId: Type.Optional(Type.String({ maxLength: 64 })),
-	filename: Type.Optional(Type.String({ maxLength: 120 })),
-	contentType: Type.Optional(Type.String({ maxLength: 64 })),
-	dataBase64: Type.String({ maxLength: Math.ceil((AVATAR_CEILING_MIB * MEBIBYTE * 4) / 3) + 4 }),
+const UploadAvatarInput = z.object({
+	userId: z.string().max(64).optional(),
+	filename: z.string().max(120).optional(),
+	contentType: z.string().max(64).optional(),
+	dataBase64: z.string().max(Math.ceil((AVATAR_CEILING_MIB * MEBIBYTE * 4) / 3) + 4),
 })
 
-const DeleteAvatarInput = Type.Object({
-	userId: Type.Optional(Type.String({ maxLength: 64 })),
+const DeleteAvatarInput = z.object({
+	userId: z.string().max(64).optional(),
 })
 
-const UploadAttachmentInput = Type.Object({
-	filename: Type.String({ maxLength: 120 }),
-	contentType: Type.String({ maxLength: 64 }),
-	dataBase64: Type.String({
-		maxLength: Math.ceil((ATTACHMENT_CEILING_MIB * MEBIBYTE * 4) / 3) + 4,
-	}),
+const UploadAttachmentInput = z.object({
+	filename: z.string().max(120),
+	contentType: z.string().max(64),
+	dataBase64: z.string().max(Math.ceil((ATTACHMENT_CEILING_MIB * MEBIBYTE * 4) / 3) + 4),
 })
 
 const RASTER_IMAGES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
@@ -235,7 +221,7 @@ function sanitizeFilename(input: string, fallback: string): string {
 	return Array.from(cleaned).slice(0, 100).join('')
 }
 
-function safeS3Segment(filename: string): string {
+function safeKeySegment(filename: string): string {
 	const safe = filename.replaceAll(/[^A-Za-z0-9._-]/g, '_').slice(0, 64)
 	return safe || 'file'
 }
@@ -257,190 +243,125 @@ export function extractAttachmentIds(body: string): string[] {
 }
 
 /**
- * Avatars and post attachments backed by the official `S3` capability (`@pluxel/plugin-storage`).
+ * Avatars and post attachments, stored in `ctx.storage`.
  *
- * Stopping this plugin in Workbench withdraws:
+ * Stopping this plugin withdraws:
  * - the `user` and `post` entity extensions (avatars revert to monograms, post attachment cards disappear);
  * - the `user.profile.tabs`, `composer.toolbar` and `post.footer` UI slots;
  * - the `/api/forum/ext/forum-attachments/*` upload actions and file serving endpoint.
  */
-@Plugin({ displayName: 'Pluxum Attachments', startTimeoutMs: 30_000 })
-export class ForumAttachmentsPlugin extends BasePlugin {
-	private readonly config = this.configs.use(ForumAttachmentsConfig)
-	private database!: PluginDatabaseHandle<typeof AttachmentsDatabase>
-
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-		private readonly s3: S3,
-	) {
-		super()
-	}
-
-	protected override async init(): Promise<void> {
-		// Fail fast if the configured bucket is not present in the active S3 catalog.
-		this.s3.bucket(this.config.bucketId)
-		this.database = await this.ctx.service(Pg).use(AttachmentsDatabase)
+export class ForumAttachmentsPlugin extends definePlugin({
+	id: 'attachments',
+	inject: ['forum', 'api'],
+	config: ForumAttachmentsConfig,
+	database: attachmentsTables,
+}) {
+	override setup(): void {
 		// A removed account's avatar goes; its uploads stay in the posts, as Ghost's.
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${ATTACHMENTS_EXT_ID}.removal`,
-				remove: async ({ userId, ghostId }) => {
-					await this.dropAvatar(userId)
-					await this.database.transaction((tx) =>
-						tx
-							.update(attachments)
-							.set({ uploaderId: ghostId })
-							.where(eq(attachments.uploaderId, userId)),
-					)
+		this.forum.registerUserRemoval({
+			id: `${ATTACHMENTS_EXT_ID}.removal`,
+			remove: async ({ userId, ghostId }) => {
+				await this.dropAvatar(userId)
+				await this.ctx.db
+					.update(attachments)
+					.set({ uploaderId: ghostId })
+					.where(eq(attachments.uploaderId, userId))
+			},
+		})
+		this.forum.registerPermissions({
+			id: ATTACHMENTS_EXT_ID,
+			label: '附件',
+			nodes: [
+				{
+					node: 'attachments.upload',
+					label: '上传帖子附件',
+					description: '在帖子中上传图片和文件',
+					default: 'member',
+					contextual: false,
 				},
-			}),
-		)
-		// Limits are read on every upload; a new bucket only takes effect on restart.
-		this.configs.onUpdate(this.config, ({ applied, desired }) => {
-			if (desired.bucketId !== applied.bucketId) {
-				throw new Error('bucketId changes apply on restart')
-			}
+			],
 		})
-
-		this.ctx.effects.defer(
-			this.core.registerPermissions({
-				id: ATTACHMENTS_EXT_ID,
-				label: '附件',
-				nodes: [
-					{
-						node: 'attachments.upload',
-						label: '上传帖子附件',
-						description: '在帖子中上传图片和文件',
-						default: 'member',
-						contextual: false,
-					},
-				],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
-				id: ATTACHMENTS_EXT_ID,
-				entity: 'user',
-				load: (userIds) => this.userAvatarsOf(userIds),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerEntityExtension({
-				id: ATTACHMENTS_EXT_ID,
-				entity: 'post',
-				load: (postIds) => this.postAttachmentsOf(postIds),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: ATTACHMENTS_EXT_ID,
-				slots: ['user.profile.tabs', 'composer.toolbar', 'post.footer'],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerPostHook({
-				id: `${ATTACHMENTS_EXT_ID}.posts`,
-				afterWrite: (event) => this.onPostAfterWrite(event),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtFile({
-				extId: ATTACHMENTS_EXT_ID,
-				read: ({ fileId, ifNoneMatch }) => this.readFile(fileId, ifNoneMatch),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: ATTACHMENTS_EXT_ID,
-				action: 'upload-avatar',
-				method: 'POST',
-				login: true,
-				input: UploadAvatarInput,
-				output: AvatarActionResult,
-				handle: ({ principal, input }) => this.uploadAvatar(principal, input),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: ATTACHMENTS_EXT_ID,
-				action: 'delete-avatar',
-				method: 'POST',
-				login: true,
-				input: DeleteAvatarInput,
-				output: AvatarActionResult,
-				handle: ({ principal, input }) => this.deleteAvatar(principal, input.userId),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: ATTACHMENTS_EXT_ID,
-				action: 'limits',
-				method: 'GET',
-				login: false,
-				input: Type.Object({}),
-				output: AttachmentLimits,
-				handle: async () => Result.ok(this.limits()),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.api.registerExtAction({
-				extId: ATTACHMENTS_EXT_ID,
-				action: 'upload',
-				method: 'POST',
-				login: true,
-				input: UploadAttachmentInput,
-				output: AttachmentItem,
-				handle: ({ principal, input }) => this.uploadAttachment(principal, input),
-			}),
-		)
-		this.ctx.service(WorkbenchRef)?.publish(AttachmentsWorkbench, {
-			attachments: () => ({ load: async () => ({ status: await this.workbenchStatus() }) }),
+		this.forum.registerEntityExtension({
+			id: ATTACHMENTS_EXT_ID,
+			entity: 'user',
+			load: (userIds) => this.userAvatarsOf(userIds),
 		})
-	}
-
-	private async workbenchStatus(): Promise<AttachmentsStatus> {
-		const [[attachmentRow], [avatarRow]] = await this.database.read((db) =>
-			Promise.all([
-				db
-					.select({ value: count() })
-					.from(attachments)
-					.where(eq(attachments.purpose, 'attachment')),
-				db.select({ value: count() }).from(userAvatars),
-			]),
-		)
-		return {
-			bucketId: this.config.bucketId,
-			attachmentMaxMiB: this.config.attachmentMaxMiB,
-			avatarMaxMiB: this.config.avatarMaxMiB,
-			documentTypes: this.config.documentTypes.map((type) => DOCUMENT_LABELS[type] ?? type),
-			attachments: attachmentRow?.value ?? 0,
-			avatars: avatarRow?.value ?? 0,
-		}
+		this.forum.registerEntityExtension({
+			id: ATTACHMENTS_EXT_ID,
+			entity: 'post',
+			load: (postIds) => this.postAttachmentsOf(postIds),
+		})
+		this.forum.registerUiSlots({
+			id: ATTACHMENTS_EXT_ID,
+			slots: ['user.profile.tabs', 'composer.toolbar', 'post.footer'],
+		})
+		this.forum.registerPostHook({
+			id: `${ATTACHMENTS_EXT_ID}.posts`,
+			afterWrite: (event) => this.onPostAfterWrite(event),
+		})
+		this.api.registerExtFile({
+			extId: ATTACHMENTS_EXT_ID,
+			read: ({ fileId, ifNoneMatch }) => this.readFile(fileId, ifNoneMatch),
+		})
+		this.api.registerExtAction({
+			extId: ATTACHMENTS_EXT_ID,
+			action: 'upload-avatar',
+			method: 'POST',
+			login: true,
+			input: UploadAvatarInput,
+			output: AvatarActionResult,
+			handle: ({ principal, input }) => this.uploadAvatar(principal, input),
+		})
+		this.api.registerExtAction({
+			extId: ATTACHMENTS_EXT_ID,
+			action: 'delete-avatar',
+			method: 'POST',
+			login: true,
+			input: DeleteAvatarInput,
+			output: AvatarActionResult,
+			handle: ({ principal, input }) => this.deleteAvatar(principal, input.userId),
+		})
+		this.api.registerExtAction({
+			extId: ATTACHMENTS_EXT_ID,
+			action: 'limits',
+			method: 'GET',
+			login: false,
+			input: z.object({}),
+			output: AttachmentLimits,
+			handle: async () => Result.ok(this.limits()),
+		})
+		this.api.registerExtAction({
+			extId: ATTACHMENTS_EXT_ID,
+			action: 'upload',
+			method: 'POST',
+			login: true,
+			input: UploadAttachmentInput,
+			output: AttachmentItem,
+			handle: ({ principal, input }) => this.uploadAttachment(principal, input),
+		})
 	}
 
 	/** Current upload limits, in bytes. */
-	limits(): AttachmentLimits {
+	private limits(): AttachmentLimits {
+		const config = this.ctx.config
 		return {
-			attachmentMaxBytes: Math.floor(this.config.attachmentMaxMiB * MEBIBYTE),
-			avatarMaxBytes: Math.floor(this.config.avatarMaxMiB * MEBIBYTE),
-			documentTypes: [...this.config.documentTypes],
+			attachmentMaxBytes: Math.floor(config.attachmentMaxMiB * MEBIBYTE),
+			avatarMaxBytes: Math.floor(config.avatarMaxMiB * MEBIBYTE),
+			documentTypes: [...config.documentTypes],
 		}
 	}
 
 	/** Batch-loads avatar URLs for the given user IDs in a single query. */
-	async userAvatarsOf(userIds: readonly string[]): Promise<Map<string, UserAvatarSummary>> {
+	private async userAvatarsOf(userIds: readonly string[]): Promise<Map<string, UserAvatarSummary>> {
 		const out = new Map<string, UserAvatarSummary>()
 		if (userIds.length === 0) return out
-		const rows = await this.database.read((db) =>
-			db
-				.select({
-					userId: userAvatars.userId,
-					attachmentId: userAvatars.attachmentId,
-				})
-				.from(userAvatars)
-				.where(inArray(userAvatars.userId, [...userIds])),
-		)
+		const rows = await this.ctx.db
+			.select({
+				userId: userAvatars.userId,
+				attachmentId: userAvatars.attachmentId,
+			})
+			.from(userAvatars)
+			.where(inArray(userAvatars.userId, [...userIds]))
 		for (const row of rows) {
 			out.set(row.userId, { avatarUrl: attachmentFilePath(row.attachmentId) })
 		}
@@ -448,25 +369,23 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 	}
 
 	/** Batch-loads linked attachments for the given post IDs in a single query. */
-	async postAttachmentsOf(
+	private async postAttachmentsOf(
 		postIds: readonly string[],
 	): Promise<Map<string, PostAttachmentsSummary>> {
 		const out = new Map<string, PostAttachmentsSummary>()
 		if (postIds.length === 0) return out
-		const rows = await this.database.read((db) =>
-			db
-				.select({
-					postId: postAttachments.postId,
-					id: attachments.id,
-					filename: attachments.filename,
-					contentType: attachments.contentType,
-					size: attachments.size,
-				})
-				.from(postAttachments)
-				.innerJoin(attachments, eq(attachments.id, postAttachments.attachmentId))
-				.where(inArray(postAttachments.postId, [...postIds]))
-				.orderBy(asc(postAttachments.position), asc(attachments.createdAt)),
-		)
+		const rows = await this.ctx.db
+			.select({
+				postId: postAttachments.postId,
+				id: attachments.id,
+				filename: attachments.filename,
+				contentType: attachments.contentType,
+				size: attachments.size,
+			})
+			.from(postAttachments)
+			.innerJoin(attachments, eq(attachments.id, postAttachments.attachmentId))
+			.where(inArray(postAttachments.postId, [...postIds]))
+			.orderBy(asc(postAttachments.position), asc(attachments.createdAt))
 		for (const row of rows) {
 			const group = out.get(row.postId) ?? { items: [] }
 			group.items.push({
@@ -483,19 +402,19 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 	}
 
 	/** Sets a user's avatar, replacing and cleaning up any previous avatar. */
-	async uploadAvatar(
+	private async uploadAvatar(
 		principal: Principal,
-		input: Static<typeof UploadAvatarInput>,
+		input: z.infer<typeof UploadAvatarInput>,
 	): Promise<ForumResult<AvatarActionResult>> {
 		const actorId = principal.userId
 		if (actorId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		const targetUserId = input.userId ?? actorId
 		if (!isEntityId(targetUserId))
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'user' }))
-		if (!this.core.can(principal, 'user.edit', { userId: targetUserId })) {
+		if (!this.forum.can(principal, 'user.edit', { userId: targetUserId })) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
-		const targetUser = await this.core.getUser(targetUserId, principal)
+		const targetUser = await this.forum.getUser(targetUserId, principal)
 		if (targetUser.isErr()) return Result.err(targetUser.error)
 
 		const bytes = decodeBase64Payload(input.dataBase64)
@@ -517,11 +436,11 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 		const objectKey = `avatars/${targetUserId}/${id}.${ext}`
 		const sha256 = createHash('sha256').update(bytes).digest('hex')
 
-		await this.s3.bucket(this.config.bucketId).client.putAnyObject(objectKey, bytes, sniffed)
+		await this.ctx.storage.put(objectKey, bytes, { contentType: sniffed })
 
 		let previousObjectKey: string | undefined
 		try {
-			previousObjectKey = await this.database.transaction(async (tx) => {
+			previousObjectKey = await this.ctx.db.transaction(async (tx) => {
 				const [existing] = await tx
 					.select({
 						attachmentId: userAvatars.attachmentId,
@@ -555,25 +474,19 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 				return existing?.objectKey
 			})
 		} catch (error) {
-			await this.s3
-				.bucket(this.config.bucketId)
-				.client.deleteObject(objectKey)
-				.catch(() => {})
+			await this.ctx.storage.delete(objectKey).catch(() => {})
 			throw error
 		}
 
 		if (previousObjectKey) {
-			await this.s3
-				.bucket(this.config.bucketId)
-				.client.deleteObject(previousObjectKey)
-				.catch(() => {})
+			await this.ctx.storage.delete(previousObjectKey).catch(() => {})
 		}
 
 		return Result.ok({ avatarUrl: attachmentFilePath(id) })
 	}
 
 	/** Removes a user's custom avatar so their profile reverts to the monogram. */
-	async deleteAvatar(
+	private async deleteAvatar(
 		principal: Principal,
 		requestedUserId?: string,
 	): Promise<ForumResult<AvatarActionResult>> {
@@ -582,7 +495,7 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 		const targetUserId = requestedUserId ?? actorId
 		if (!isEntityId(targetUserId))
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'user' }))
-		if (!this.core.can(principal, 'user.edit', { userId: targetUserId })) {
+		if (!this.forum.can(principal, 'user.edit', { userId: targetUserId })) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
 
@@ -592,7 +505,7 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 
 	/** Deletes a user's avatar row, its attachment and the stored image, if there is one. */
 	private async dropAvatar(userId: string): Promise<void> {
-		const removed = await this.database.transaction(async (tx) => {
+		const removed = await this.ctx.db.transaction(async (tx) => {
 			const [existing] = await tx
 				.select({
 					attachmentId: userAvatars.attachmentId,
@@ -607,21 +520,18 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 			return existing.objectKey
 		})
 		if (removed) {
-			await this.s3
-				.bucket(this.config.bucketId)
-				.client.deleteObject(removed)
-				.catch(() => {})
+			await this.ctx.storage.delete(removed).catch(() => {})
 		}
 	}
 
 	/** Uploads a post attachment (image or allowed document) and returns its reference DTO. */
-	async uploadAttachment(
+	private async uploadAttachment(
 		principal: Principal,
-		input: Static<typeof UploadAttachmentInput>,
+		input: z.infer<typeof UploadAttachmentInput>,
 	): Promise<ForumResult<AttachmentItem>> {
 		const uploaderId = principal.userId
 		if (uploaderId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		if (!this.core.can(principal, 'attachments.upload')) {
+		if (!this.forum.can(principal, 'attachments.upload')) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
 
@@ -654,36 +564,31 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 		} else {
 			const allowed = [
 				'PNG/JPEG/WebP/GIF',
-				...this.config.documentTypes.map((type) => DOCUMENT_LABELS[type]),
+				...this.ctx.config.documentTypes.map((type) => DOCUMENT_LABELS[type]),
 			]
 			return Result.err(failure('invalid', 'upload.type_unsupported', { types: allowed.join(',') }))
 		}
 
 		const id = randomUUID()
 		const filename = sanitizeFilename(input.filename, `attachment-${id.slice(0, 8)}`)
-		const objectKey = `attachments/${id}/${safeS3Segment(filename)}`
+		const objectKey = `attachments/${id}/${safeKeySegment(filename)}`
 		const sha256 = createHash('sha256').update(bytes).digest('hex')
 
-		await this.s3.bucket(this.config.bucketId).client.putAnyObject(objectKey, bytes, contentType)
+		await this.ctx.storage.put(objectKey, bytes, { contentType })
 
 		try {
-			await this.database.transaction((tx) =>
-				tx.insert(attachments).values({
-					id,
-					uploaderId,
-					purpose: 'attachment',
-					objectKey,
-					filename,
-					contentType,
-					size: bytes.byteLength,
-					sha256,
-				}),
-			)
+			await this.ctx.db.insert(attachments).values({
+				id,
+				uploaderId,
+				purpose: 'attachment',
+				objectKey,
+				filename,
+				contentType,
+				size: bytes.byteLength,
+				sha256,
+			})
 		} catch (error) {
-			await this.s3
-				.bucket(this.config.bucketId)
-				.client.deleteObject(objectKey)
-				.catch(() => {})
+			await this.ctx.storage.delete(objectKey).catch(() => {})
 			throw error
 		}
 
@@ -697,16 +602,14 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 		})
 	}
 
-	/** Reads an attachment or avatar from S3 for `GET /api/forum/ext/forum-attachments/files/:id`. */
-	async readFile(
+	/** Reads an attachment or avatar from storage for `GET /api/forum/ext/forum-attachments/files/:id`. */
+	private async readFile(
 		fileId: string,
 		ifNoneMatch?: string | null,
 	): Promise<ForumResult<ExtFileObject | 'not_modified'>> {
 		if (!isEntityId(fileId))
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'file' }))
-		const [row] = await this.database.read((db) =>
-			db.select().from(attachments).where(eq(attachments.id, fileId)),
-		)
+		const [row] = await this.ctx.db.select().from(attachments).where(eq(attachments.id, fileId))
 		if (!row) return Result.err(failure('not_found', 'entity.not_found', { entity: 'file' }))
 
 		const etag = `"${row.sha256}"`
@@ -720,13 +623,12 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 			return Result.ok('not_modified')
 		}
 
-		const data = await this.s3
-			.bucket(this.config.bucketId)
-			.client.getObjectArrayBuffer(row.objectKey)
-		if (!data) return Result.err(failure('not_found', 'entity.not_found', { entity: 'file' }))
+		const stored = await this.ctx.storage.get(row.objectKey)
+		if (!stored) return Result.err(failure('not_found', 'entity.not_found', { entity: 'file' }))
 
 		return Result.ok({
-			body: data,
+			// A copy: the file response wants bytes on a plain `ArrayBuffer`.
+			body: new Uint8Array(stored.body),
 			contentType: row.contentType,
 			size: row.size,
 			filename: row.filename,
@@ -746,9 +648,7 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 			return
 		}
 		if (event.kind === 'post.deleted') {
-			await this.database.transaction((tx) =>
-				tx.delete(postAttachments).where(eq(postAttachments.postId, event.postId)),
-			)
+			await this.ctx.db.delete(postAttachments).where(eq(postAttachments.postId, event.postId))
 		}
 	}
 
@@ -756,7 +656,7 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 		postId: string,
 		attachmentIds: readonly string[],
 	): Promise<void> {
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx.delete(postAttachments).where(eq(postAttachments.postId, postId))
 			if (attachmentIds.length === 0) return
 			const existing = await tx
@@ -778,3 +678,5 @@ export class ForumAttachmentsPlugin extends BasePlugin {
 		})
 	}
 }
+
+export default ForumAttachmentsPlugin

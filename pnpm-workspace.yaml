@@ -15,6 +15,7 @@ catalogs:
     '@node-rs/jieba': ^2.0.4
     '@sinclair/typebox': ^0.34.52
     '@standard-schema/spec': ^1.1.0
+    '@takumi-rs/core': 2.19.0
     better-result: ^3.0.1
     croner: ^11.1.0
     exact-mirror: ^1.2.8
