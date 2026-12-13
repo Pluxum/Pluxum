@@ -13,6 +13,7 @@ const WEB_SSR_EXTERNALS = [
 	'@heroui/react',
 	'@hono/node-server',
 	'@hono/standard-validator',
+	'@node-rs/jieba',
 	'@pluxum/api',
 	'@pluxum/auth',
 	'@pluxum/core',
@@ -21,6 +22,7 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/footer',
 	'@pluxum/attachments',
 	'@pluxum/presence',
+	'@pluxum/search',
 	'@pluxum/runtime',
 	'@pluxum/runtime/http',
 	'@pluxum/runtime/vite',
@@ -64,6 +66,7 @@ const BUILT_IN_PLUGINS = new Set([
 	'@pluxum/attachments',
 	'@pluxum/footer',
 	'@pluxum/presence',
+	'@pluxum/search',
 ])
 
 export default defineConfig({
