@@ -193,4 +193,19 @@ describe('@pluxum/runtime/http single-process semantics (P0.2)', () => {
 
 		void createPluxumSingleProcessServer
 	})
+
+	it('keeps admin routes closed unless the host authorizes the request', async () => {
+		const runtime = new PluxumRuntime()
+		const closed = createPluxumHttpApp({ runtime })
+		expect((await closed.app.request('/api/forum/admin/plugins')).status).toBe(403)
+		const open = createPluxumHttpApp({
+			runtime,
+			authorizeAdmin: (request) => request.headers.get('x-admin') === '1',
+		})
+		expect((await open.app.request('/api/forum/admin/plugins')).status).toBe(403)
+		const allowed = await open.app.request('/api/forum/admin/plugins', {
+			headers: { 'x-admin': '1' },
+		})
+		expect(allowed.status).toBe(200)
+	})
 })

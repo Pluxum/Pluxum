@@ -39,7 +39,8 @@ export class MemoryConfigStore implements ConfigStore {
 		expectedRevision?: number,
 	): Promise<StoredConfigRecord> {
 		const existing = this.store.get(pluginId)
-		if (expectedRevision !== undefined && (existing?.revision ?? null) !== expectedRevision) {
+		// Revision 0 means "no row yet", as in PgConfigStore.
+		if (expectedRevision !== undefined && (existing?.revision ?? 0) !== expectedRevision) {
 			throw new ConfigRevisionConflictError(pluginId, expectedRevision, existing?.revision ?? null)
 		}
 		const next: StoredConfigRecord = { value, revision: existing ? existing.revision + 1 : 1 }

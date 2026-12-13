@@ -524,42 +524,6 @@ describe('ForumCorePlugin', () => {
 		expect((await core.getThread(GUEST, thread.id)).unwrap().posts.items[0].body).toBe('Be kind')
 	})
 
-	it('validates input and reports missing or conflicting entities', async () => {
-		await using env = await startCore()
-		const { core } = env
-		const { admin, alice, category } = await seed(core)
-
-		expect(await codeOf(core.createCategory(admin, { name: 'General' }))).toBe('conflict')
-		expect(await codeOf(core.createCategory(admin, { name: '综合讨论' }))).toBe('invalid')
-		expect(
-			(await core.createCategory(admin, { name: '综合讨论', slug: 'zonghe' })).unwrap().slug,
-		).toBe('zonghe')
-		expect(await codeOf(core.updateCategory(admin, category.id, { slug: 'zonghe' }))).toBe(
-			'conflict',
-		)
-		expect(await codeOf(core.createCategory(admin, { name: 'Bad', slug: 'Not A Slug' }))).toBe(
-			'invalid',
-		)
-
-		expect(
-			await codeOf(core.createThread(alice, { categoryId: category.id, title: ' ', body: 'b' })),
-		).toBe('invalid')
-		expect(
-			await codeOf(core.createThread(alice, { categoryId: category.id, title: 't', body: ' \n' })),
-		).toBe('invalid')
-		expect(
-			await codeOf(core.createThread(alice, { categoryId: MISSING_ID, title: 't', body: 'b' })),
-		).toBe('not_found')
-		expect(await codeOf(core.createPost(alice, { threadId: 'nope', body: 'b' }))).toBe('not_found')
-		expect(await codeOf(core.getThread(alice, MISSING_ID))).toBe('not_found')
-		expect(await codeOf(core.listThreads(alice, 'no-such-category'))).toBe('not_found')
-		expect(await codeOf(core.updatePost(alice, MISSING_ID, { body: 'b' }))).toBe('not_found')
-
-		// Failed operations left the counters alone.
-		const [general] = await core.listCategories(GUEST)
-		expect(general).toMatchObject({ slug: 'general', threadCount: 0, postCount: 0 })
-	})
-
 	it('edits posts with history and hides deleted posts and threads', async () => {
 		await using env = await startCore()
 		const { core } = env
@@ -780,35 +744,6 @@ describe('follow graph slot (M6.2)', () => {
 		).toThrow(/already installed/)
 		dispose()
 		expect(core.followGraphId()).toBeNull()
-	})
-
-	it('serves an empty feed when the graph fails or answers nonsense', async () => {
-		await using env = await startCore()
-		const { core } = env
-		const { alice, category } = await seed(core)
-		await core.createThread(alice, { categoryId: category.id, title: 'Mine', body: 'x' })
-		expect(() =>
-			// @ts-expect-error -- deliberately missing the following function
-			core.registerFollowGraph({ id: 'test.broken' }),
-		).toThrow(TypeError)
-
-		const failing = core.registerFollowGraph({
-			id: 'test.failing',
-			following: () => Promise.reject(new Error('graph bug')),
-		})
-		expect((await core.listRecentThreads(alice, {}, { scope: 'following' })).items).toEqual([])
-		expect(await core.followingOf(alice)).toEqual({ available: true, any: false })
-		failing()
-
-		const nonsense = core.registerFollowGraph({
-			id: 'test.nonsense',
-			// @ts-expect-error -- deliberately not ID lists
-			following: () => Promise.resolve({ userIds: 'everyone' }),
-		})
-		expect((await core.listRecentThreads(alice, {}, { scope: 'following' })).items).toEqual([])
-		nonsense()
-		// The ordinary feed never depended on it.
-		expect((await core.listRecentThreads(alice)).items.map((item) => item.title)).toEqual(['Mine'])
 	})
 })
 

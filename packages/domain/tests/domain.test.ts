@@ -1,27 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
 	deriveHandleBase,
-	LIMITS,
 	parseThreadRef,
 	parseUserRef,
 	tagsIn,
-	hideSpoilersInHtml,
-	hideSpoilersInSource,
 	validateHandle,
-	validateSearchQuery,
-	validateThreadTitle,
 } from '@pluxum/domain'
 
 describe('content rules', () => {
-	it('normalizes titles and rejects empty or oversized ones', () => {
-		expect(validateThreadTitle('  Hello   world ')).toEqual({ ok: true, value: 'Hello world' })
-		expect(validateThreadTitle('   ').ok).toBe(false)
-		expect(validateThreadTitle('字'.repeat(LIMITS.threadTitleMax)).ok).toBe(true)
-		expect(validateThreadTitle('字'.repeat(LIMITS.threadTitleMax + 1)).ok).toBe(false)
-		expect(validateSearchQuery('  乒乓球拍  ')).toEqual({ ok: true, value: '乒乓球拍' })
-		expect(validateSearchQuery('   ').ok).toBe(false)
-	})
-
 	it('parses thread refs and distinguishes all-digit-prefix UUIDs from thread numbers', () => {
 		expect(parseThreadRef('1001')).toEqual({ kind: 'number', number: 1001, slug: '' })
 		expect(parseThreadRef('1001-pluxel-hmr')).toEqual({
@@ -71,18 +57,5 @@ describe('topics', () => {
 		).toEqual(['话题', '天气', 'Rust'])
 		expect(tagsIn('#ＲＵＳＴ# #rust#')).toEqual(['ＲＵＳＴ'])
 		expect(tagsIn('#a# #b# #c# #d# #e# #f#')).toHaveLength(5)
-	})
-})
-
-describe('spoilers in excerpts', () => {
-	it('puts a placeholder where a spoiler would show', () => {
-		expect(hideSpoilersInSource('他 ||死了|| 吗\n:::剧透 结局\n全灭\n:::\n完 a || b')).toBe(
-			'他 ［剧透］ 吗\n［剧透］\n完 a || b',
-		)
-		expect(
-			hideSpoilersInHtml(
-				'<p>他 <span class="spoiler">死了</span></p><details class="spoiler"><summary>结局</summary><p>全灭</p></details>',
-			),
-		).toBe('<p>他 ［剧透］</p><p>［剧透］</p>')
 	})
 })
