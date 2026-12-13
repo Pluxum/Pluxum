@@ -4,7 +4,7 @@ import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type { ForumNotification, PostDto, ThreadDetailDto, ThreadDto } from '@pluxum/domain'
 import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
 import { definePlugin } from '@pluxum/sdk'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
 	DRAFTS_EXT_ID,
 	DRAFTS_PER_USER,
@@ -145,9 +145,11 @@ afterEach(() => {
 
 describe('ForumPostsPlugin', () => {
 	it('sets reactions idempotently and counts each one into the thread heat once', async () => {
+		// The forum service is a frozen set of bound methods, so spy before it is built.
+		const heat = vi.spyOn(ForumCorePlugin.prototype, 'adjustEngagement')
+		onTestFinished(() => heat.mockRestore())
 		await using env = await start()
-		const { harness, core, alice, carol, thread, bobReply } = env
-		const heat = vi.spyOn(core, 'adjustEngagement')
+		const { harness, alice, carol, thread, bobReply } = env
 		const asAlice = client(harness, alice.id)
 		const useful = { postId: bobReply.id, kind: 'useful', on: true }
 

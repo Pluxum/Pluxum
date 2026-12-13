@@ -1,6 +1,6 @@
 import sanitizeHtml from 'sanitize-html'
-import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions'
-import { CONTRIBUTION_ID } from './policies'
+import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions.ts'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 /** A validated search request narrowed to the categories the viewer may see. */
 export type SearchProviderQuery = Readonly<{

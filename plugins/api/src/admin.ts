@@ -22,7 +22,7 @@ import {
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
-import { ApiFailure, noContent, validateJson, validateQuery, valueOf } from './http'
+import { ApiFailure, noContent, validateJson, validateQuery, valueOf } from './http.ts'
 
 export type AdminRouteDeps = Readonly<{
 	forum: ForumApi

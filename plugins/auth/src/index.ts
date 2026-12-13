@@ -10,13 +10,13 @@ import '@pluxum/core'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { z } from 'zod'
-import { repairBase64Url } from './base64-repair'
-import { ForumAuthConfig } from './config'
-import { matchesSha256, pkceChallenge, randomToken } from './crypto'
-import { OidcClient, OidcRejectedError, OidcUnavailableError, type OidcSettings } from './oidc'
-import { SessionStore } from './sessions'
+import { repairBase64Url } from './base64-repair.ts'
+import { ForumAuthConfig } from './config.ts'
+import { matchesSha256, pkceChallenge, randomToken } from './crypto.ts'
+import { OidcClient, OidcRejectedError, OidcUnavailableError, type OidcSettings } from './oidc.ts'
+import { SessionStore } from './sessions.ts'
 
-export { ForumAuthConfig } from './config'
+export { ForumAuthConfig } from './config.ts'
 
 /** Path of the OIDC redirect URI on the forum's public origin; registered with the provider. */
 export const LOGIN_CALLBACK_PATH = '/api/forum/auth/callback'
@@ -554,4 +554,4 @@ export class ForumAuthPlugin
 }
 
 // Email and password sign-in, shipped beside the core auth; still started and stopped on its own.
-export * from './accounts'
+export * from './accounts/index.ts'

@@ -1,5 +1,5 @@
-import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions'
-import { CONTRIBUTION_ID } from './policies'
+import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions.ts'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 /** Who and what one person follows, as stable IDs. */
 export type Followed = Readonly<{

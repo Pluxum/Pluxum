@@ -19,10 +19,17 @@ import {
 	type ExtActionContribution,
 	type ExtActionMethod,
 	type ExtFileContribution,
-} from './ext'
-import { adminRoutes } from './admin'
-import { ApiFailure, errorResponse, noContent, validateJson, validateQuery, valueOf } from './http'
-import * as schema from './schemas'
+} from './ext.ts'
+import { adminRoutes } from './admin.ts'
+import {
+	ApiFailure,
+	errorResponse,
+	noContent,
+	validateJson,
+	validateQuery,
+	valueOf,
+} from './http.ts'
+import * as schema from './schemas.ts'
 
 export { fetchPublicHttp, publicHttpUrl } from '@pluxum/runtime'
 
@@ -31,7 +38,7 @@ export type {
 	ExtActionMethod,
 	ExtFileContribution,
 	ExtFileObject,
-} from './ext'
+} from './ext.ts'
 
 declare module '@pluxum/sdk' {
 	interface Services {

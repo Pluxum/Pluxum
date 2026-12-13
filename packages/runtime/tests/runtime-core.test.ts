@@ -22,6 +22,11 @@ interface FollowsSvc {
 	following(id: string): boolean
 }
 
+interface HubSvc {
+	registerThing(name: string): () => void
+	things(): string[]
+}
+
 interface LeafSvc {
 	read(): string
 }
@@ -31,6 +36,7 @@ declare module '@pluxum/sdk' {
 		'rt.core': CoreSvc
 		'rt.follows': FollowsSvc
 		'rt.leaf': LeafSvc
+		'rt.hub': HubSvc
 	}
 }
 
@@ -165,6 +171,44 @@ describe('@pluxum/runtime core mechanics', () => {
 
 		await runtime.stop('core')
 		expect(() => capturedProxy?.version()).toThrow(ServiceUnavailableError)
+	})
+
+	it('withdraws what a stopped plugin registered with another, once', async () => {
+		class HubPlugin extends definePlugin({ id: 'hub', provides: 'rt.hub' }) {
+			setup(): HubSvc {
+				const things = new Set<string>()
+				return {
+					registerThing(name) {
+						if (things.has(name)) throw new Error(`duplicate ${name}`)
+						things.add(name)
+						return () => {
+							if (!things.delete(name)) throw new Error(`withdrawn twice: ${name}`)
+						}
+					},
+					things: () => [...things],
+				}
+			}
+		}
+		class UserPlugin extends definePlugin({ id: 'user', inject: ['rt.hub'] }) {
+			setup() {
+				this['rt.hub'].registerThing('auto')
+				// Handing the disposer over by hand as well must not withdraw twice.
+				this.ctx.onDispose(this['rt.hub'].registerThing('manual'))
+			}
+		}
+		const runtime = new PluxumRuntime()
+		runtime.registerBuiltIn(HubPlugin)
+		runtime.registerBuiltIn(UserPlugin)
+		await runtime.startAll()
+		const hub = runtime.getService('rt.hub')
+		expect(hub?.things()).toEqual(['auto', 'manual'])
+
+		await runtime.stop('user')
+		expect(runtime.getState('user')?.status).toBe('stopped')
+		expect(hub?.things()).toEqual([])
+		// Registering again after a restart works: nothing was left behind.
+		await runtime.start('user')
+		expect(hub?.things()).toEqual(['auto', 'manual'])
 	})
 
 	it('updates config via onConfigChange when registered, or auto hot-restarts otherwise', async () => {

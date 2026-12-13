@@ -6,8 +6,8 @@ import type {
 	Principal,
 	ThreadKind,
 } from '@pluxum/domain'
-import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions'
-import { CONTRIBUTION_ID } from './policies'
+import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions.ts'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 /** A write that is about to happen, handed to synchronous `beforeWrite` hooks for inspection. */
 export type PostBeforeWriteEvent =

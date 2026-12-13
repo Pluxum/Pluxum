@@ -1,4 +1,4 @@
-import type { ForumCorePlugin } from './index'
+import type { ForumCorePlugin } from './index.ts'
 
 /**
  * The methods plugins call on the `forum` service. The class keeps the rest (introspection, its

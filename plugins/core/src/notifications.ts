@@ -1,6 +1,6 @@
 import type { ForumNotification } from '@pluxum/domain'
-import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions'
-import { CONTRIBUTION_ID } from './policies'
+import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions.ts'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 /** A delivery channel for forum notifications, contributed by an extension or bridge plugin. */
 export type NotificationChannelContribution = Readonly<{

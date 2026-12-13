@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
-import type { RenderedBody } from './content'
-import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions'
-import { CONTRIBUTION_ID } from './policies'
+import type { RenderedBody } from './content.ts'
+import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions.ts'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 /**
  * Caching the core may use, contributed by a bridge plugin (forum-cache) that owns the actual

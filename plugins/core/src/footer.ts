@@ -4,7 +4,7 @@ import {
 	type FooterLinkDto,
 	type FooterLinksDto,
 } from '@pluxum/domain'
-import { CONTRIBUTION_ID } from './policies'
+import { CONTRIBUTION_ID } from './policies.ts'
 
 /**
  * Links a plugin puts in the site footer while it runs. Plain data: the frontend draws them, so
