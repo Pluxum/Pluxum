@@ -1,4 +1,8 @@
 import { createHash } from 'node:crypto'
+import { resolve } from 'node:path'
+import type { ForumApiService } from '@pluxum/api'
+import type { ForumResult } from '@pluxum/core'
+import type { ForumApi } from '@pluxum/core/types'
 import {
 	errorDetail,
 	failure,
@@ -8,17 +12,25 @@ import {
 	type Principal,
 	type UserDto,
 } from '@pluxum/domain'
-import { ForumApiPlugin } from '@pluxum/api'
-import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
-import { BasePlugin, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { Pg, type PluginDatabaseHandle } from '@pluxel/services/pg'
+import { definePlugin, type PluginDatabase } from '@pluxum/sdk'
+import { Result } from 'better-result'
 import { and, asc, count, desc, eq, gt, inArray, lt, max, ne, sql } from 'drizzle-orm'
-import { Type, type Static } from 'typebox'
-import { conversations, members, messages, MessagesDatabase, messageSettings } from './database'
-import { MessageHub, Presence, RateWindow } from './hub'
+import { z } from 'zod'
+import {
+	conversations,
+	members,
+	messages,
+	messageSettings,
+	messagesTables,
+	type MessagesTables,
+} from './database.ts'
+import { MessageHub, Presence, RateWindow } from './hub.ts'
 
-export { MessageHub, Presence, RateWindow } from './hub'
+export { messagesSchema, messagesTables, type MessagesTables } from './database.ts'
+export { MessageHub, Presence, RateWindow } from './hub.ts'
+
+/** `src/` and `dist/` sit at the same depth, so one path serves both. */
+export const MESSAGES_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
 
 /** The extension's ID: its segment of the ext ingress and its UI slot key. */
 export const MESSAGES_EXT_ID = 'forum-messages'
@@ -33,73 +45,69 @@ export const CONVERSATION_LIST_MAX = 100
 /** The longest a poll waits for the next message, in seconds. */
 export const POLL_WAIT_MAX = 25
 
-const UserRef = Type.Object({
-	id: Type.String(),
-	handle: Type.String(),
-	displayName: Type.String(),
-	ext: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+const UserRef = z.object({
+	id: z.string(),
+	handle: z.string(),
+	displayName: z.string(),
+	ext: z.record(z.string(), z.unknown()).optional(),
 })
-type UserRef = Static<typeof UserRef>
+type UserRef = z.infer<typeof UserRef>
 
-export const MessageDto = Type.Object({
-	id: Type.String(),
-	seq: Type.Integer(),
-	conversationId: Type.String(),
+export const MessageDto = z.object({
+	id: z.string(),
+	seq: z.number().int(),
+	conversationId: z.string(),
 	author: UserRef,
-	body: Type.String(),
-	createdAt: Type.String(),
+	body: z.string(),
+	createdAt: z.string(),
 })
-export type MessageDto = Static<typeof MessageDto>
+export type MessageDto = z.infer<typeof MessageDto>
 
-export const ConversationDto = Type.Object({
-	id: Type.String(),
-	kind: Type.Union([Type.Literal('direct'), Type.Literal('group')]),
+export const ConversationDto = z.object({
+	id: z.string(),
+	kind: z.enum(['direct', 'group']),
 	/** A group's name; empty for a direct conversation (clients show the other person). */
-	title: Type.String(),
-	ownerId: Type.String(),
-	members: Type.Array(UserRef),
-	lastMessage: Type.Union([MessageDto, Type.Null()]),
+	title: z.string(),
+	ownerId: z.string(),
+	members: z.array(UserRef),
+	lastMessage: MessageDto.nullable(),
 	/** Messages from others the viewer has not seen. */
-	unread: Type.Integer({ minimum: 0 }),
+	unread: z.number().int().min(0),
 	/** The newest message's time, or when the conversation started. */
-	updatedAt: Type.String(),
+	updatedAt: z.string(),
 })
-export type ConversationDto = Static<typeof ConversationDto>
+export type ConversationDto = z.infer<typeof ConversationDto>
 
-const ConversationList = Type.Object({
-	items: Type.Array(ConversationDto),
-	unread: Type.Integer({ minimum: 0 }),
+const ConversationList = z.object({
+	items: z.array(ConversationDto),
+	unread: z.number().int().min(0),
 })
-const ConversationDetail = Type.Object({
+const ConversationDetail = z.object({
 	conversation: ConversationDto,
 	/** Oldest first. */
-	messages: Type.Array(MessageDto),
-	hasMore: Type.Boolean(),
+	messages: z.array(MessageDto),
+	hasMore: z.boolean(),
 })
-const PollResult = Type.Object({
+const PollResult = z.object({
 	/** The newest `seq` the viewer can see: the next poll's `since`. */
-	seq: Type.Integer(),
+	seq: z.number().int(),
 	/** New messages of the conversation the viewer has open, oldest first. */
-	messages: Type.Array(MessageDto),
+	messages: z.array(MessageDto),
 	/** Whether anything arrived in any conversation since `since`. */
-	changed: Type.Boolean(),
-	unread: Type.Integer({ minimum: 0 }),
+	changed: z.boolean(),
+	unread: z.number().int().min(0),
 })
-type PollResult = Static<typeof PollResult>
+type PollResult = z.infer<typeof PollResult>
 
-const Allow = Type.Union([
-	Type.Literal('everyone'),
-	Type.Literal('following'),
-	Type.Literal('nobody'),
-])
-export type Allow = Static<typeof Allow>
-const MessageSettings = Type.Object({ allow: Allow })
+const Allow = z.enum(['everyone', 'following', 'nobody'])
+export type Allow = z.infer<typeof Allow>
+const MessageSettings = z.object({ allow: Allow })
 
-const Id = Type.String({ maxLength: 64 })
-const Seq = Type.Integer({ minimum: 0 })
+const Id = z.string().max(64)
+const Seq = z.number().int().min(0)
 /** A sequence number in a query string. */
-const SeqQuery = Type.String({ pattern: '^[0-9]{1,15}$' })
-const Started = Type.Object({ id: Type.String() })
+const SeqQuery = z.string().regex(/^[0-9]{1,15}$/)
+const Started = z.object({ id: z.string() })
 
 /** A UUID (version 8, name-based) for the notice of one unread streak in one conversation. */
 export function messageNoticeId(
@@ -162,236 +170,203 @@ const messageColumns = {
  *
  * Stopping it hides messaging; the conversations stay stored and return with it.
  */
-// PGlite compiles its WASM module on first use, which can exceed the default start timeout.
-@Plugin({ displayName: 'Pluxum Messages', startTimeoutMs: 30_000 })
-export class ForumMessagesPlugin extends BasePlugin {
-	private database!: PluginDatabaseHandle<typeof MessagesDatabase>
+export class ForumMessagesPlugin extends definePlugin({
+	id: 'messages',
+	inject: ['forum', 'api'],
+	database: messagesTables,
+}) {
 	private readonly hub = new MessageHub(5000)
 	private readonly presence = new Presence()
 	private readonly sendRate = new RateWindow(30, 60_000)
 	private readonly startRate = new RateWindow(20, 3600_000)
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-	) {
-		super()
-	}
+	override setup(): void {
+		const forum: ForumApi = this.forum
+		const api: ForumApiService = this.api
 
-	protected override async init(): Promise<void> {
-		this.database = await this.ctx.service(Pg).use(MessagesDatabase)
-		this.ctx.effects.defer(() => this.hub.close())
-		this.ctx.effects.defer(
-			this.core.registerPermissions({
-				id: MESSAGES_EXT_ID,
-				label: '私信',
-				nodes: [
-					{
-						node: SEND_NODE,
-						label: '发送私信',
-						description: '发起会话和发送私信消息',
-						default: 'member',
-						contextual: false,
-					},
-					{
-						node: CONTACT_ANYONE,
-						label: '私信任何人',
-						description: '不受对方「谁能私信我」设置的限制',
-						default: 'moderator',
-					},
-				],
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerUserRemoval({
-				id: `${MESSAGES_EXT_ID}.removal`,
-				remove: ({ userId, ghostId }) => this.removeUser(userId, ghostId),
-			}),
-		)
-		this.ctx.effects.defer(
-			this.core.registerUiSlots({
-				id: MESSAGES_EXT_ID,
-				slots: ['shell.actions', 'user.header', 'user.profile.tabs'],
-			}),
-		)
-		const action = this.api.registerExtAction.bind(this.api)
+		this.ctx.onDispose(() => this.hub.close())
+		forum.registerPermissions({
+			id: MESSAGES_EXT_ID,
+			label: '私信',
+			nodes: [
+				{
+					node: SEND_NODE,
+					label: '发送私信',
+					description: '发起会话和发送私信消息',
+					default: 'member',
+					contextual: false,
+				},
+				{
+					node: CONTACT_ANYONE,
+					label: '私信任何人',
+					description: '不受对方「谁能私信我」设置的限制',
+					default: 'moderator',
+				},
+			],
+		})
+		forum.registerUserRemoval({
+			id: `${MESSAGES_EXT_ID}.removal`,
+			remove: ({ userId, ghostId }) => this.removeUser(userId, ghostId),
+		})
+		forum.registerUiSlots({
+			id: MESSAGES_EXT_ID,
+			slots: ['shell.actions', 'user.header', 'user.profile.tabs'],
+		})
+
 		const extId = MESSAGES_EXT_ID
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'list',
-				method: 'GET',
-				login: true,
-				input: Type.Object({}),
-				output: ConversationList,
-				handle: ({ principal }) => this.list(principal),
+		api.registerExtAction({
+			extId,
+			action: 'list',
+			method: 'GET',
+			login: true,
+			input: z.object({}),
+			output: ConversationList,
+			handle: ({ principal }) => this.list(principal),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'get',
+			method: 'GET',
+			login: true,
+			input: z.object({ id: Id, before: SeqQuery.optional() }),
+			output: ConversationDetail,
+			handle: ({ principal, input }) =>
+				this.get(
+					principal,
+					input.id,
+					input.before === undefined ? undefined : Number(input.before),
+				),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'poll',
+			method: 'GET',
+			login: true,
+			input: z.object({
+				since: SeqQuery,
+				conversation: Id.optional(),
+				wait: z
+					.string()
+					.regex(/^[0-9]{1,2}$/)
+					.optional(),
 			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'get',
-				method: 'GET',
-				login: true,
-				input: Type.Object({ id: Id, before: Type.Optional(SeqQuery) }),
-				output: ConversationDetail,
-				handle: ({ principal, input }) =>
-					this.get(
-						principal,
-						input.id,
-						input.before === undefined ? undefined : Number(input.before),
-					),
+			output: PollResult,
+			handle: ({ principal, input }) =>
+				this.poll(
+					principal,
+					Number(input.since),
+					input.conversation,
+					Math.min(POLL_WAIT_MAX, Number(input.wait ?? 0)),
+				),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'start',
+			method: 'POST',
+			login: true,
+			input: z.object({ userId: Id }),
+			output: Started,
+			handle: ({ principal, input }) => this.start(principal, input.userId),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'group',
+			method: 'POST',
+			login: true,
+			input: z.object({
+				title: z.string().max(200),
+				memberIds: z.array(Id).max(GROUP_MEMBERS_MAX * 2),
 			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'poll',
-				method: 'GET',
-				login: true,
-				input: Type.Object({
-					since: SeqQuery,
-					conversation: Type.Optional(Id),
-					wait: Type.Optional(Type.String({ pattern: '^[0-9]{1,2}$' })),
-				}),
-				output: PollResult,
-				handle: ({ principal, input }) =>
-					this.poll(
-						principal,
-						Number(input.since),
-						input.conversation,
-						Math.min(POLL_WAIT_MAX, Number(input.wait ?? 0)),
-					),
+			output: Started,
+			handle: ({ principal, input }) => this.group(principal, input.title, input.memberIds),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'send',
+			method: 'POST',
+			login: true,
+			input: z.object({
+				conversationId: Id,
+				body: z.string().max(MESSAGE_BODY_MAX * 2),
 			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'start',
-				method: 'POST',
-				login: true,
-				input: Type.Object({ userId: Id }),
-				output: Started,
-				handle: ({ principal, input }) => this.start(principal, input.userId),
+			output: MessageDto,
+			handle: ({ principal, input }) => this.send(principal, input.conversationId, input.body),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'read',
+			method: 'POST',
+			login: true,
+			input: z.object({ conversationId: Id, seq: Seq }),
+			output: z.object({ unread: z.number().int().min(0) }),
+			handle: ({ principal, input }) => this.read(principal, input.conversationId, input.seq),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'leave',
+			method: 'POST',
+			login: true,
+			input: z.object({ conversationId: Id }),
+			output: z.object({ left: z.boolean() }),
+			handle: ({ principal, input }) => this.leave(principal, input.conversationId),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'members',
+			method: 'POST',
+			login: true,
+			input: z.object({
+				conversationId: Id,
+				add: z.array(Id).max(GROUP_MEMBERS_MAX).optional(),
+				remove: z.array(Id).max(GROUP_MEMBERS_MAX).optional(),
 			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'group',
-				method: 'POST',
-				login: true,
-				input: Type.Object({
-					title: Type.String({ maxLength: 200 }),
-					memberIds: Type.Array(Id, { maxItems: GROUP_MEMBERS_MAX * 2 }),
-				}),
-				output: Started,
-				handle: ({ principal, input }) => this.group(principal, input.title, input.memberIds),
-			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'send',
-				method: 'POST',
-				login: true,
-				input: Type.Object({
-					conversationId: Id,
-					body: Type.String({ maxLength: MESSAGE_BODY_MAX * 2 }),
-				}),
-				output: MessageDto,
-				handle: ({ principal, input }) => this.send(principal, input.conversationId, input.body),
-			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'read',
-				method: 'POST',
-				login: true,
-				input: Type.Object({ conversationId: Id, seq: Seq }),
-				output: Type.Object({ unread: Type.Integer({ minimum: 0 }) }),
-				handle: ({ principal, input }) => this.read(principal, input.conversationId, input.seq),
-			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'leave',
-				method: 'POST',
-				login: true,
-				input: Type.Object({ conversationId: Id }),
-				output: Type.Object({ left: Type.Boolean() }),
-				handle: ({ principal, input }) => this.leave(principal, input.conversationId),
-			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'members',
-				method: 'POST',
-				login: true,
-				input: Type.Object({
-					conversationId: Id,
-					add: Type.Optional(Type.Array(Id, { maxItems: GROUP_MEMBERS_MAX })),
-					remove: Type.Optional(Type.Array(Id, { maxItems: GROUP_MEMBERS_MAX })),
-				}),
-				output: ConversationDto,
-				handle: ({ principal, input }) =>
-					this.changeMembers(principal, input.conversationId, input.add ?? [], input.remove ?? []),
-			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'rename',
-				method: 'POST',
-				login: true,
-				input: Type.Object({ conversationId: Id, title: Type.String({ maxLength: 200 }) }),
-				output: ConversationDto,
-				handle: ({ principal, input }) => this.rename(principal, input.conversationId, input.title),
-			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'settings',
-				method: 'GET',
-				login: true,
-				input: Type.Object({}),
-				output: MessageSettings,
-				handle: async ({ principal }) =>
-					Result.ok({ allow: await this.allowOf(principal.userId ?? '') }),
-			}),
-		)
-		this.ctx.effects.defer(
-			action({
-				extId,
-				action: 'preference',
-				method: 'POST',
-				login: true,
-				input: MessageSettings,
-				output: MessageSettings,
-				handle: ({ principal, input }) => this.setAllow(principal, input.allow),
-			}),
-		)
+			output: ConversationDto,
+			handle: ({ principal, input }) =>
+				this.changeMembers(principal, input.conversationId, input.add ?? [], input.remove ?? []),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'rename',
+			method: 'POST',
+			login: true,
+			input: z.object({ conversationId: Id, title: z.string().max(200) }),
+			output: ConversationDto,
+			handle: ({ principal, input }) => this.rename(principal, input.conversationId, input.title),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'settings',
+			method: 'GET',
+			login: true,
+			input: z.object({}),
+			output: MessageSettings,
+			handle: async ({ principal }) =>
+				Result.ok({ allow: await this.allowOf(principal.userId ?? '') }),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'preference',
+			method: 'POST',
+			login: true,
+			input: MessageSettings,
+			output: MessageSettings,
+			handle: ({ principal, input }) => this.setAllow(principal, input.allow),
+		})
 	}
 
 	// ── Reading ────────────────────────────────────────────────────────────
 
 	/** The viewer's conversations, newest activity first, and their unread total. */
-	async list(principal: Principal): Promise<ForumResult<Static<typeof ConversationList>>> {
+	async list(principal: Principal): Promise<ForumResult<z.infer<typeof ConversationList>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const rows = await this.database.read((db) =>
-			db
-				.select({ conversation: conversations })
-				.from(members)
-				.innerJoin(conversations, eq(conversations.id, members.conversationId))
-				.where(eq(members.userId, userId))
-				.orderBy(desc(conversations.lastSeq), desc(conversations.createdAt))
-				.limit(CONVERSATION_LIST_MAX),
-		)
+		const rows = await this.ctx.db
+			.select({ conversation: conversations })
+			.from(members)
+			.innerJoin(conversations, eq(conversations.id, members.conversationId))
+			.where(eq(members.userId, userId))
+			.orderBy(desc(conversations.lastSeq), desc(conversations.createdAt))
+			.limit(CONVERSATION_LIST_MAX)
 		const items = await this.describe(
 			userId,
 			rows.map((row) => row.conversation),
@@ -404,28 +379,27 @@ export class ForumMessagesPlugin extends BasePlugin {
 		principal: Principal,
 		conversationId: string,
 		before?: number,
-	): Promise<ForumResult<Static<typeof ConversationDetail>>> {
+	): Promise<ForumResult<z.infer<typeof ConversationDetail>>> {
 		const found = await this.membership(principal, conversationId)
 		if (found.isErr()) return Result.err(found.error)
 		const { userId, conversation } = found.value
-		const page = await this.database.read((db) =>
-			db
-				.select(messageColumns)
-				.from(messages)
-				.where(
-					and(
-						eq(messages.conversationId, conversation.id),
-						before === undefined ? undefined : lt(messages.seq, before),
-					),
-				)
-				.orderBy(desc(messages.seq))
-				.limit(MESSAGE_PAGE + 1),
-		)
+		const page = await this.ctx.db
+			.select(messageColumns)
+			.from(messages)
+			.where(
+				and(
+					eq(messages.conversationId, conversation.id),
+					before === undefined ? undefined : lt(messages.seq, before),
+				),
+			)
+			.orderBy(desc(messages.seq))
+			.limit(MESSAGE_PAGE + 1)
 		const hasMore = page.length > MESSAGE_PAGE
 		const shown = page.slice(0, MESSAGE_PAGE).toReversed()
 		const [described] = await this.describe(userId, [conversation])
-		if (described === undefined)
+		if (described === undefined) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'conversation' }))
+		}
 		return Result.ok({
 			conversation: described,
 			messages: await this.messageDtos(shown),
@@ -465,14 +439,12 @@ export class ForumMessagesPlugin extends BasePlugin {
 		const fresh =
 			open === undefined || latest <= since
 				? []
-				: await this.database.read((db) =>
-						db
-							.select(messageColumns)
-							.from(messages)
-							.where(and(eq(messages.conversationId, open), gt(messages.seq, since)))
-							.orderBy(asc(messages.seq))
-							.limit(MESSAGE_PAGE * 2),
-					)
+				: await this.ctx.db
+						.select(messageColumns)
+						.from(messages)
+						.where(and(eq(messages.conversationId, open), gt(messages.seq, since)))
+						.orderBy(asc(messages.seq))
+						.limit(MESSAGE_PAGE * 2)
 		return Result.ok({
 			seq: Math.max(latest, since),
 			messages: await this.messageDtos(fresh),
@@ -487,26 +459,24 @@ export class ForumMessagesPlugin extends BasePlugin {
 	async start(
 		principal: Principal,
 		targetRef: string,
-	): Promise<ForumResult<Static<typeof Started>>> {
+	): Promise<ForumResult<z.infer<typeof Started>>> {
 		const writer = this.writer(principal)
 		if (writer.isErr()) return Result.err(writer.error)
 		const userId = writer.value
-		const target = await this.core.getUser(targetRef, principal)
+		const target = await this.forum.getUser(targetRef, principal)
 		if (target.isErr()) return Result.err(target.error)
 		const targetId = target.value.id
 		const key = directKeyOf(userId, targetId)
-		const [existing] = await this.database.read((db) =>
-			db
-				.select({ id: conversations.id })
-				.from(conversations)
-				.where(eq(conversations.directKey, key)),
-		)
+		const [existing] = await this.ctx.db
+			.select({ id: conversations.id })
+			.from(conversations)
+			.where(eq(conversations.directKey, key))
 		if (existing !== undefined) return Result.ok({ id: existing.id })
 		const allowed = await this.mayReach(principal, targetId)
 		if (allowed.isErr()) return Result.err(allowed.error)
 		const limited = this.limited(this.startRate, userId)
 		if (limited) return Result.err(limited)
-		const id = await this.database.transaction(async (tx) => {
+		const id = await this.ctx.db.transaction(async (tx) => {
 			const [made] = await tx
 				.insert(conversations)
 				.values({ kind: 'direct', ownerId: userId, directKey: key })
@@ -534,7 +504,7 @@ export class ForumMessagesPlugin extends BasePlugin {
 		principal: Principal,
 		rawTitle: string,
 		memberRefs: readonly string[],
-	): Promise<ForumResult<Static<typeof Started>>> {
+	): Promise<ForumResult<z.infer<typeof Started>>> {
 		const writer = this.writer(principal)
 		if (writer.isErr()) return Result.err(writer.error)
 		const userId = writer.value
@@ -552,7 +522,7 @@ export class ForumMessagesPlugin extends BasePlugin {
 		}
 		const limited = this.limited(this.startRate, userId)
 		if (limited) return Result.err(limited)
-		const id = await this.database.transaction(async (tx) => {
+		const id = await this.ctx.db.transaction(async (tx) => {
 			const [made] = await tx
 				.insert(conversations)
 				.values({ kind: 'group', title, ownerId: userId })
@@ -586,12 +556,10 @@ export class ForumMessagesPlugin extends BasePlugin {
 		const found = await this.membership(principal, conversationId)
 		if (found.isErr()) return Result.err(found.error)
 		const { userId, conversation } = found.value
-		const memberRows = await this.database.read((db) =>
-			db
-				.select({ userId: members.userId, lastReadSeq: members.lastReadSeq })
-				.from(members)
-				.where(eq(members.conversationId, conversation.id)),
-		)
+		const memberRows = await this.ctx.db
+			.select({ userId: members.userId, lastReadSeq: members.lastReadSeq })
+			.from(members)
+			.where(eq(members.conversationId, conversation.id))
 		// Someone who closed their messages is not written to, even in a conversation from before.
 		if (conversation.kind === 'direct') {
 			const other = memberRows.find((row) => row.userId !== userId)
@@ -602,7 +570,7 @@ export class ForumMessagesPlugin extends BasePlugin {
 		}
 		const limited = this.limited(this.sendRate, userId)
 		if (limited) return Result.err(limited)
-		const row = await this.database.transaction(async (tx) => {
+		const row = await this.ctx.db.transaction(async (tx) => {
 			const [written] = await tx
 				.insert(messages)
 				.values({ conversationId: conversation.id, authorId: userId, body })
@@ -635,12 +603,10 @@ export class ForumMessagesPlugin extends BasePlugin {
 		if (found.isErr()) return Result.err(found.error)
 		const { userId, conversation } = found.value
 		const upTo = Math.min(seq, conversation.lastSeq)
-		await this.database.transaction((tx) =>
-			tx
-				.update(members)
-				.set({ lastReadSeq: sql`greatest(${members.lastReadSeq}, ${upTo})` })
-				.where(and(eq(members.conversationId, conversation.id), eq(members.userId, userId))),
-		)
+		await this.ctx.db
+			.update(members)
+			.set({ lastReadSeq: sql`greatest(${members.lastReadSeq}, ${upTo})` })
+			.where(and(eq(members.conversationId, conversation.id), eq(members.userId, userId)))
 		return Result.ok({ unread: await this.unreadTotal(userId) })
 	}
 
@@ -655,7 +621,7 @@ export class ForumMessagesPlugin extends BasePlugin {
 		if (found.isErr()) return Result.err(found.error)
 		const { userId, conversation } = found.value
 		if (conversation.kind !== 'group') return Result.err(failure('invalid', 'request.invalid'))
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			await tx
 				.delete(members)
 				.where(and(eq(members.conversationId, conversation.id), eq(members.userId, userId)))
@@ -682,7 +648,7 @@ export class ForumMessagesPlugin extends BasePlugin {
 		if (current.length - leaving.length + joining.length > GROUP_MEMBERS_MAX) {
 			return Result.err(failure('invalid', 'messages.members_max', { max: GROUP_MEMBERS_MAX }))
 		}
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			if (leaving.length > 0) {
 				await tx
 					.delete(members)
@@ -718,9 +684,10 @@ export class ForumMessagesPlugin extends BasePlugin {
 				failure('invalid', 'field.too_long', { field: 'title', max: GROUP_TITLE_MAX }),
 			)
 		}
-		await this.database.transaction((tx) =>
-			tx.update(conversations).set({ title }).where(eq(conversations.id, conversation.id)),
-		)
+		await this.ctx.db
+			.update(conversations)
+			.set({ title })
+			.where(eq(conversations.id, conversation.id))
 		const [described] = await this.describe(userId, [{ ...conversation, title }])
 		if (described === undefined) throw new Error('Group vanished while renaming')
 		return Result.ok(described)
@@ -730,30 +697,26 @@ export class ForumMessagesPlugin extends BasePlugin {
 
 	async allowOf(userId: string): Promise<Allow> {
 		if (!isEntityId(userId)) return 'everyone'
-		const [row] = await this.database.read((db) =>
-			db
-				.select({ allow: messageSettings.allow })
-				.from(messageSettings)
-				.where(eq(messageSettings.userId, userId)),
-		)
+		const [row] = await this.ctx.db
+			.select({ allow: messageSettings.allow })
+			.from(messageSettings)
+			.where(eq(messageSettings.userId, userId))
 		return row?.allow ?? 'everyone'
 	}
 
 	async setAllow(
 		principal: Principal,
 		allow: Allow,
-	): Promise<ForumResult<Static<typeof MessageSettings>>> {
+	): Promise<ForumResult<z.infer<typeof MessageSettings>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		await this.database.transaction((tx) =>
-			tx
-				.insert(messageSettings)
-				.values({ userId, allow })
-				.onConflictDoUpdate({
-					target: messageSettings.userId,
-					set: { allow, updatedAt: new Date() },
-				}),
-		)
+		await this.ctx.db
+			.insert(messageSettings)
+			.values({ userId, allow })
+			.onConflictDoUpdate({
+				target: messageSettings.userId,
+				set: { allow, updatedAt: new Date() },
+			})
 		return Result.ok({ allow })
 	}
 
@@ -762,8 +725,9 @@ export class ForumMessagesPlugin extends BasePlugin {
 	/** The signed-in member, when they may write at all (a ban stops messages too). */
 	private writer(principal: Principal): ForumResult<string> {
 		if (principal.userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		if (!this.core.can(principal, SEND_NODE))
+		if (!this.forum.can(principal, SEND_NODE)) {
 			return Result.err(failure('forbidden', 'permission.denied'))
+		}
 		return Result.ok(principal.userId)
 	}
 
@@ -782,13 +746,14 @@ export class ForumMessagesPlugin extends BasePlugin {
 	/** Whether the viewer may start talking to `targetId`, as the target's setting says. */
 	private async mayReach(principal: Principal, targetId: string): Promise<ForumResult<void>> {
 		if (targetId === principal.userId) return Result.err(failure('invalid', 'messages.self'))
-		if (targetId === (await this.core.findGhostId()))
+		if (targetId === (await this.forum.findGhostId())) {
 			return Result.err(failure('forbidden', 'permission.denied'))
-		if (this.core.can(principal, CONTACT_ANYONE)) return Result.ok(undefined)
+		}
+		if (this.forum.can(principal, CONTACT_ANYONE)) return Result.ok(undefined)
 		const allow = await this.allowOf(targetId)
 		if (allow === 'nobody') return Result.err(failure('forbidden', 'messages.closed'))
 		if (allow === 'following') {
-			const follows = await this.core.followsUser(targetId, principal.userId ?? '')
+			const follows = await this.forum.followsUser(targetId, principal.userId ?? '')
 			// Without a follow plugin there is no one to follow: the setting cannot be met, so it lapses.
 			if (follows === false) return Result.err(failure('forbidden', 'messages.closed'))
 		}
@@ -803,7 +768,7 @@ export class ForumMessagesPlugin extends BasePlugin {
 		const ids: string[] = []
 		for (const ref of new Set(refs)) {
 			// oxlint-disable-next-line no-await-in-loop -- a group is at most twenty people.
-			const user = await this.core.getUser(ref, principal)
+			const user = await this.forum.getUser(ref, principal)
 			if (user.isErr()) return Result.err(user.error)
 			if (user.value.id === principal.userId || ids.includes(user.value.id)) continue
 			// oxlint-disable-next-line no-await-in-loop -- see above.
@@ -815,12 +780,10 @@ export class ForumMessagesPlugin extends BasePlugin {
 	}
 
 	private async isMember(userId: string, conversationId: string): Promise<boolean> {
-		const [row] = await this.database.read((db) =>
-			db
-				.select({ id: members.userId })
-				.from(members)
-				.where(and(eq(members.conversationId, conversationId), eq(members.userId, userId))),
-		)
+		const [row] = await this.ctx.db
+			.select({ id: members.userId })
+			.from(members)
+			.where(and(eq(members.conversationId, conversationId), eq(members.userId, userId)))
 		return row !== undefined
 	}
 
@@ -829,13 +792,11 @@ export class ForumMessagesPlugin extends BasePlugin {
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		const missing = Result.err(failure('not_found', 'entity.not_found', { entity: 'conversation' }))
 		if (!isEntityId(conversationId)) return missing
-		const [row] = await this.database.read((db) =>
-			db
-				.select({ conversation: conversations })
-				.from(members)
-				.innerJoin(conversations, eq(conversations.id, members.conversationId))
-				.where(and(eq(members.conversationId, conversationId), eq(members.userId, userId))),
-		)
+		const [row] = await this.ctx.db
+			.select({ conversation: conversations })
+			.from(members)
+			.innerJoin(conversations, eq(conversations.id, members.conversationId))
+			.where(and(eq(members.conversationId, conversationId), eq(members.userId, userId)))
 		return row === undefined ? missing : Result.ok({ userId, conversation: row.conversation })
 	}
 
@@ -850,18 +811,16 @@ export class ForumMessagesPlugin extends BasePlugin {
 	}
 
 	private async memberIds(conversationId: string): Promise<string[]> {
-		const rows = await this.database.read((db) =>
-			db
-				.select({ userId: members.userId })
-				.from(members)
-				.where(eq(members.conversationId, conversationId)),
-		)
+		const rows = await this.ctx.db
+			.select({ userId: members.userId })
+			.from(members)
+			.where(eq(members.conversationId, conversationId))
 		return rows.map((row) => row.userId)
 	}
 
 	/** After someone left a group: hand ownership on, or remove the group once it is empty. */
 	private async settleGroup(
-		tx: Parameters<Parameters<PluginDatabaseHandle<typeof MessagesDatabase>['transaction']>[0]>[0],
+		tx: Parameters<Parameters<PluginDatabase<MessagesTables>['transaction']>[0]>[0],
 		conversationId: string,
 		leftId: string,
 	): Promise<void> {
@@ -883,13 +842,11 @@ export class ForumMessagesPlugin extends BasePlugin {
 	}
 
 	private async latestSeq(userId: string): Promise<number> {
-		const [row] = await this.database.read((db) =>
-			db
-				.select({ value: max(conversations.lastSeq) })
-				.from(members)
-				.innerJoin(conversations, eq(conversations.id, members.conversationId))
-				.where(eq(members.userId, userId)),
-		)
+		const [row] = await this.ctx.db
+			.select({ value: max(conversations.lastSeq) })
+			.from(members)
+			.innerJoin(conversations, eq(conversations.id, members.conversationId))
+			.where(eq(members.userId, userId))
 		return row?.value ?? 0
 	}
 
@@ -897,23 +854,21 @@ export class ForumMessagesPlugin extends BasePlugin {
 		userId: string,
 		ids?: readonly string[],
 	): Promise<Map<string, number>> {
-		const rows = await this.database.read((db) =>
-			db
-				.select({ id: messages.conversationId, value: count() })
-				.from(messages)
-				.innerJoin(
-					members,
-					and(eq(members.conversationId, messages.conversationId), eq(members.userId, userId)),
-				)
-				.where(
-					and(
-						gt(messages.seq, members.lastReadSeq),
-						ne(messages.authorId, userId),
-						ids === undefined ? undefined : inArray(messages.conversationId, [...ids]),
-					),
-				)
-				.groupBy(messages.conversationId),
-		)
+		const rows = await this.ctx.db
+			.select({ id: messages.conversationId, value: count() })
+			.from(messages)
+			.innerJoin(
+				members,
+				and(eq(members.conversationId, messages.conversationId), eq(members.userId, userId)),
+			)
+			.where(
+				and(
+					gt(messages.seq, members.lastReadSeq),
+					ne(messages.authorId, userId),
+					ids === undefined ? undefined : inArray(messages.conversationId, [...ids]),
+				),
+			)
+			.groupBy(messages.conversationId)
 		return new Map(rows.map((row) => [row.id, row.value]))
 	}
 
@@ -926,7 +881,7 @@ export class ForumMessagesPlugin extends BasePlugin {
 	/** Users by ID; one the core cannot find shows as a stand-in. */
 	private async users(ids: Iterable<string>): Promise<Map<string, UserRef>> {
 		const unique = [...new Set(ids)]
-		const found = await Promise.all(unique.map((id) => this.core.getUser(id)))
+		const found = await Promise.all(unique.map((id) => this.forum.getUser(id)))
 		return new Map(
 			unique.map((id, index) => {
 				const user = found[index]
@@ -956,18 +911,14 @@ export class ForumMessagesPlugin extends BasePlugin {
 		const ids = list.map((conversation) => conversation.id)
 		const lastSeqs = list.map((conversation) => conversation.lastSeq).filter((seq) => seq > 0)
 		const [memberRows, lastRows, unread] = await Promise.all([
-			this.database.read((db) =>
-				db
-					.select({ conversationId: members.conversationId, userId: members.userId })
-					.from(members)
-					.where(inArray(members.conversationId, ids))
-					.orderBy(asc(members.joinedAt)),
-			),
+			this.ctx.db
+				.select({ conversationId: members.conversationId, userId: members.userId })
+				.from(members)
+				.where(inArray(members.conversationId, ids))
+				.orderBy(asc(members.joinedAt)),
 			lastSeqs.length === 0
 				? Promise.resolve([])
-				: this.database.read((db) =>
-						db.select(messageColumns).from(messages).where(inArray(messages.seq, lastSeqs)),
-					),
+				: this.ctx.db.select(messageColumns).from(messages).where(inArray(messages.seq, lastSeqs)),
 			this.unreadByConversation(userId, ids),
 		])
 		const people = await this.users([
@@ -1016,23 +967,21 @@ export class ForumMessagesPlugin extends BasePlugin {
 			if (this.presence.isLooking(member.userId, message.conversationId)) continue
 			try {
 				// oxlint-disable-next-line no-await-in-loop -- a conversation is at most twenty people.
-				const [before] = await this.database.read((db) =>
-					db
-						.select({ value: count() })
-						.from(messages)
-						.where(
-							and(
-								eq(messages.conversationId, message.conversationId),
-								gt(messages.seq, member.lastReadSeq),
-								lt(messages.seq, message.seq),
-								ne(messages.authorId, member.userId),
-							),
+				const [before] = await this.ctx.db
+					.select({ value: count() })
+					.from(messages)
+					.where(
+						and(
+							eq(messages.conversationId, message.conversationId),
+							gt(messages.seq, member.lastReadSeq),
+							lt(messages.seq, message.seq),
+							ne(messages.authorId, member.userId),
 						),
-				)
+					)
 				if ((before?.value ?? 0) > 0) continue
 				const detail = noticeDetail('notice.message', { actor: author.displayName })
 				// oxlint-disable-next-line no-await-in-loop -- see above.
-				await this.core.deliverNotification({
+				await this.forum.deliverNotification({
 					id: messageNoticeId(message.conversationId, member.userId, member.lastReadSeq),
 					recipientId: member.userId,
 					kind: 'message.received',
@@ -1046,7 +995,7 @@ export class ForumMessagesPlugin extends BasePlugin {
 				})
 			} catch (error) {
 				// The message is saved; a notice that cannot go out is not worth failing it for.
-				this.ctx.logger.error('could not send the message notice', {
+				this.ctx.log.error('could not send the message notice', {
 					error,
 					recipientId: member.userId,
 				})
@@ -1055,7 +1004,7 @@ export class ForumMessagesPlugin extends BasePlugin {
 	}
 
 	private async removeUser(userId: string, ghostId: string): Promise<void> {
-		await this.database.transaction(async (tx) => {
+		await this.ctx.db.transaction(async (tx) => {
 			const groups = await tx
 				.select({ id: members.conversationId })
 				.from(members)
@@ -1072,3 +1021,5 @@ export class ForumMessagesPlugin extends BasePlugin {
 		})
 	}
 }
+
+export default ForumMessagesPlugin

@@ -1,9 +1,13 @@
-// Server-only: the moderation plugin's own managed database. Rows refer to the forum core's
-// users, threads and posts by their stable IDs only; there are no foreign keys across plugins.
-import { defineDatabase } from '@pluxel/services/pg'
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+// Server-only: the moderation plugin's own managed database in `plugin_moderation`. Rows refer to
+// the forum core's users, threads and posts by their stable IDs only; there are no foreign keys
+// across plugins.
+// Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { index, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
-export const reports = pgTable(
+export const moderationSchema = pluginSchema('moderation')
+
+export const reports = moderationSchema.table(
 	'reports',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -26,7 +30,7 @@ export const reports = pgTable(
 	],
 )
 
-export const bans = pgTable('bans', {
+export const bans = moderationSchema.table('bans', {
 	userId: uuid('user_id').primaryKey(),
 	reason: text('reason').notNull(),
 	bannedBy: uuid('banned_by').notNull(),
@@ -36,7 +40,7 @@ export const bans = pgTable('bans', {
 	revokedBy: uuid('revoked_by'),
 })
 
-export const moderationLogs = pgTable(
+export const moderationLogs = moderationSchema.table(
 	'moderation_logs',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -50,6 +54,5 @@ export const moderationLogs = pgTable(
 	(table) => [index('moderation_logs_created_idx').on(table.createdAt)],
 )
 
-export const ModerationDatabase = defineDatabase({
-	schema: { reports, bans, moderationLogs },
-})
+export const moderationTables = { reports, bans, moderationLogs }
+export type ModerationTables = typeof moderationTables

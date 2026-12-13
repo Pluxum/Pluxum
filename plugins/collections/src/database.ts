@@ -1,10 +1,14 @@
-// Server-only: the collections plugin's own managed database. Rows refer to the forum core's users,
-// threads and categories by their stable IDs only; there are no foreign keys across plugins.
-import { boolean, index, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// Server-only: the collections plugin's own managed database in `plugin_collections`. Rows refer
+// to the forum core's users, threads and categories by their stable IDs only; there are no foreign
+// keys across plugins.
+// Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { boolean, index, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+export const collectionsSchema = pluginSchema('collections')
 
 /** A member's named list of threads; anyone may see a public one, only its owner a private one. */
-export const collections = pgTable(
+export const collections = collectionsSchema.table(
 	'collections',
 	{
 		id: uuid('id').primaryKey().defaultRandom(),
@@ -23,7 +27,7 @@ export const collections = pgTable(
  * A thread in a collection. Its category is copied here, so a page shows only what the reader may
  * see and pages exactly; moves keep it current.
  */
-export const collectionItems = pgTable(
+export const collectionItems = collectionsSchema.table(
 	'collection_items',
 	{
 		collectionId: uuid('collection_id').notNull(),
@@ -39,7 +43,7 @@ export const collectionItems = pgTable(
 )
 
 /** Someone following a public collection, told when a thread is added to it. */
-export const collectionFollows = pgTable(
+export const collectionFollows = collectionsSchema.table(
 	'collection_follows',
 	{
 		collectionId: uuid('collection_id').notNull(),
@@ -52,6 +56,5 @@ export const collectionFollows = pgTable(
 	],
 )
 
-export const CollectionsDatabase = defineDatabase({
-	schema: { collections, collectionItems, collectionFollows },
-})
+export const collectionsTables = { collections, collectionItems, collectionFollows }
+export type CollectionsTables = typeof collectionsTables
