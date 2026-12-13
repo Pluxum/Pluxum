@@ -1,16 +1,19 @@
 // Server-only: the attachments plugin's own managed database. Rows refer to the forum core's
 // users and posts by their stable IDs only; there are no foreign keys across plugins.
-import { index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+// drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+import { pluginSchema } from '@pluxum/sdk'
+import { index, integer, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+export const attachmentsSchema = pluginSchema('attachments')
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 
-export const attachments = pgTable('attachments', {
+export const attachments = attachmentsSchema.table('attachments', {
 	id: uuid('id').defaultRandom().primaryKey(),
 	uploaderId: uuid('uploader_id').notNull(),
 	/** `'avatar'` or `'attachment'`. */
 	purpose: text('purpose').notNull(),
-	/** Object key inside the configured S3 bucket. */
+	/** Object key in `ctx.storage`. */
 	objectKey: text('object_key').notNull().unique(),
 	filename: text('filename').notNull(),
 	contentType: text('content_type').notNull(),
@@ -19,7 +22,7 @@ export const attachments = pgTable('attachments', {
 	createdAt: createdAt(),
 })
 
-export const userAvatars = pgTable('user_avatars', {
+export const userAvatars = attachmentsSchema.table('user_avatars', {
 	userId: uuid('user_id').primaryKey(),
 	attachmentId: uuid('attachment_id')
 		.notNull()
@@ -27,7 +30,7 @@ export const userAvatars = pgTable('user_avatars', {
 	updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-export const postAttachments = pgTable(
+export const postAttachments = attachmentsSchema.table(
 	'post_attachments',
 	{
 		postId: uuid('post_id').notNull(),
@@ -42,6 +45,5 @@ export const postAttachments = pgTable(
 	],
 )
 
-export const AttachmentsDatabase = defineDatabase({
-	schema: { attachments, userAvatars, postAttachments },
-})
+export const attachmentsTables = { attachments, userAvatars, postAttachments }
+export type AttachmentsTables = typeof attachmentsTables
