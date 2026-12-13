@@ -35,6 +35,7 @@
 		"@pluxum/attachments": "workspace:*",
 		"@pluxum/presence": "workspace:*",
 		"@pluxum/search": "workspace:*",
+		"@pluxum/og": "workspace:*",
 		"@pluxum/runtime": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
 		"@pluxum/ui": "workspace:*",

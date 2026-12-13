@@ -21,6 +21,9 @@ catalogs:
     '@standard-schema/spec':
       specifier: ^1.1.0
       version: 1.1.0
+    '@takumi-rs/core':
+      specifier: 2.19.0
+      version: 2.19.0
     better-result:
       specifier: ^3.0.1
       version: 3.0.1
@@ -490,6 +493,9 @@ importers:
       '@pluxum/footer':
         specifier: workspace:*
         version: link:../../plugins/footer
+      '@pluxum/og':
+        specifier: workspace:*
+        version: link:../../plugins/og
       '@pluxum/posts':
         specifier: workspace:*
         version: link:../../plugins/posts
@@ -2098,49 +2104,40 @@ importers:
 
   plugins/og:
     dependencies:
-      '@pluxel/core':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+core-36d5274894d9
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+core-36d5274894d9
-      '@pluxel/host':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+host-4b1974a19ccb
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+host-4b1974a19ccb
-      '@pluxel/plugin-fonts':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+plugin-fonts-0ca726e1368f
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+plugin-fonts-0ca726e1368f
-      '@pluxel/plugin-takumi':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+plugin-takumi-fc7b4730f12a
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+plugin-takumi-fc7b4730f12a
-      '@pluxel/workbench':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+workbench-feb1640570e2
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+workbench-feb1640570e2
-      '@pluxum/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
-      valibot:
-        specifier: catalog:validation
-        version: 1.5.0(typescript@7.0.2)
-      valibot-form:
-        specifier: link:../../.pluxel/sources/6b76349dc399/valibot-form-d4e1d265acb7
-        version: link:../../.pluxel/sources/6b76349dc399/valibot-form-d4e1d265acb7
-    devDependencies:
-      '@pluxel/cli':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+cli-19d933e4f28c
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+cli-19d933e4f28c
-      '@pluxel/services':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+services-b68c1e4f313f
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+services-b68c1e4f313f
-      '@pluxel/test':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+test-8a545c96d23f
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+test-8a545c96d23f
       '@pluxum/api':
         specifier: workspace:*
         version: link:../api
-      '@pluxum/auth':
-        specifier: workspace:*
-        version: link:../auth
       '@pluxum/core':
         specifier: workspace:*
         version: link:../core
+      '@pluxum/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@pluxum/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@takumi-rs/core':
+        specifier: catalog:backend
+        version: 2.19.0(csstype@3.2.3)(react@19.3.1)
+      better-result:
+        specifier: catalog:backend
+        version: 3.0.1
+      zod:
+        specifier: catalog:validation
+        version: 4.6.7
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.6.0
+        version: 0.6.0
+      '@pluxum/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@pluxum/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+      '@types/node':
+        specifier: catalog:tooling
+        version: 26.6.6
       typescript:
         specifier: catalog:tooling
         version: 7.0.2
@@ -4167,6 +4164,79 @@ packages:
     resolution: {integrity: sha512-BCNiY0a1ZjdOHVqw7kyb7U72BwfMF3dfUuN+tQsLWky/J5JOI/r7abibglXfygrZhVO/3u3V+E25kkKTeMkXaQ==}
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
+
+  '@takumi-rs/core-darwin-arm64@2.19.0':
+    resolution: {integrity: sha512-W/SI7Zrxo70dIaKNo+/kOLVr97S3ezkqsi7OM0RWz2CtP+cFgdBTPHXNsrB561gJFPHsuWN/LZ0u8oZxeAYtGw==}
+    engines: {node: '>=18'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@takumi-rs/core-darwin-x64@2.19.0':
+    resolution: {integrity: sha512-xO/eTwPLrfUZRybMnG4lb6fDa7BjFryFi1TSkRF5KjPhkv21Lr5ovFEYz1y2P5k/4psrk66FJbU2EJDOEjdXiw==}
+    engines: {node: '>=18'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@takumi-rs/core-linux-arm64-gnu@2.19.0':
+    resolution: {integrity: sha512-0PvL5bNTZTkLExjKveI3pOz3mtfjJtECqK49f/KGnp7J0bBmdoi2muszCh/dQQEEFKXcWNe27yfK1tzsO5fm0g==}
+    engines: {node: '>=18'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@takumi-rs/core-linux-arm64-musl@2.19.0':
+    resolution: {integrity: sha512-nwKZMGcNVdmCP+U7+uINtXpgOeyk5m7g5D9EAtttpWc6ImjJm7MaqNK4Q2YBkOFeAIbRkY5dDL8Xcu19ATSj0w==}
+    engines: {node: '>=18'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@takumi-rs/core-linux-x64-gnu@2.19.0':
+    resolution: {integrity: sha512-gf/U6qxWZk6uX5MFnl5/PTOzxBbISj89UQwbliHa1sflcq2d+SeITDqnGtkUueF/4TlgPVV7JvrPuhAbINy2Gg==}
+    engines: {node: '>=18'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@takumi-rs/core-linux-x64-musl@2.19.0':
+    resolution: {integrity: sha512-zHD0EdIA2ZMCnKV/KtMgEerUcdvjYU4hGiru9I/x96u+BJXaQGMtHCxXt9Srhj+dlqhPyWdQTMAE3wpflN+0nw==}
+    engines: {node: '>=18'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@takumi-rs/core-win32-arm64-msvc@2.19.0':
+    resolution: {integrity: sha512-v1CrPsmzhIe0+v+kIAdaSwrNMqiOpUXgMxHLUo0xDQdPMNML0EefDsL9ADtKDpT1pjhY/r9tvwVl3RhKsdottw==}
+    engines: {node: '>=18'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@takumi-rs/core-win32-x64-msvc@2.19.0':
+    resolution: {integrity: sha512-9HJb2LTDSlehFrGfPw+uKgxM3XCnpy/PYnwtyzcgAiSFJVjwv0zCLl3IvJREakj5Y9rJCg0mMtPje9hlPbJL/A==}
+    engines: {node: '>=18'}
+    cpu: [x64]
+    os: [win32]
+
+  '@takumi-rs/core@2.19.0':
+    resolution: {integrity: sha512-cYxOTb4pOu25Y8GBm3JTyIwenHNAZF11pxEmTxA3Q7VabC0pqeWDo/nOjTc2slTHORaglkvwK4SMmnpzab5BjQ==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      csstype: '*'
+    peerDependenciesMeta:
+      csstype:
+        optional: true
+
+  '@takumi-rs/helpers@2.19.0':
+    resolution: {integrity: sha512-3ycCjYCP31HACXBvlpv4fMLw9vneCVGuttFBfZr4jpL0nHNCt2wlXvt0XFt05FscLMUY2s+5PGKPE6EatXI/mg==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      preact: ^10.0.0 || ^11.0.0
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      preact:
+        optional: true
+      react:
+        optional: true
 
   '@tanstack/devtools-event-client@0.5.1':
     resolution: {integrity: sha512-MiBx6Ybr65MFatCnk8IJzhGxd4hvsvEap4aT0gXOC274rV4hm0UPNHxznB5KGYtu84aXrIAsJEBElqzdPe+eeg==}
@@ -7770,6 +7840,51 @@ snapshots:
       '@tailwindcss/oxide': 4.3.5
       tailwindcss: 4.3.5
       vite: '@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1)'
+
+  '@takumi-rs/core-darwin-arm64@2.19.0':
+    optional: true
+
+  '@takumi-rs/core-darwin-x64@2.19.0':
+    optional: true
+
+  '@takumi-rs/core-linux-arm64-gnu@2.19.0':
+    optional: true
+
+  '@takumi-rs/core-linux-arm64-musl@2.19.0':
+    optional: true
+
+  '@takumi-rs/core-linux-x64-gnu@2.19.0':
+    optional: true
+
+  '@takumi-rs/core-linux-x64-musl@2.19.0':
+    optional: true
+
+  '@takumi-rs/core-win32-arm64-msvc@2.19.0':
+    optional: true
+
+  '@takumi-rs/core-win32-x64-msvc@2.19.0':
+    optional: true
+
+  '@takumi-rs/core@2.19.0(csstype@3.2.3)(react@19.3.1)':
+    dependencies:
+      '@takumi-rs/helpers': 2.19.0(react@19.3.1)
+    optionalDependencies:
+      '@takumi-rs/core-darwin-arm64': 2.19.0
+      '@takumi-rs/core-darwin-x64': 2.19.0
+      '@takumi-rs/core-linux-arm64-gnu': 2.19.0
+      '@takumi-rs/core-linux-arm64-musl': 2.19.0
+      '@takumi-rs/core-linux-x64-gnu': 2.19.0
+      '@takumi-rs/core-linux-x64-musl': 2.19.0
+      '@takumi-rs/core-win32-arm64-msvc': 2.19.0
+      '@takumi-rs/core-win32-x64-msvc': 2.19.0
+      csstype: 3.2.3
+    transitivePeerDependencies:
+      - preact
+      - react
+
+  '@takumi-rs/helpers@2.19.0(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
 
   '@tanstack/devtools-event-client@0.5.1': {}
 

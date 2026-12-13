@@ -23,6 +23,7 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/attachments',
 	'@pluxum/presence',
 	'@pluxum/search',
+	'@pluxum/og',
 	'@pluxum/runtime',
 	'@pluxum/runtime/http',
 	'@pluxum/runtime/vite',
@@ -30,6 +31,7 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/sdk',
 	'@pluxum/sdk/web',
 	'@pluxum/ui',
+	'@takumi-rs/core',
 	'better-result',
 	'croner',
 	'drizzle-orm',
@@ -67,6 +69,7 @@ const BUILT_IN_PLUGINS = new Set([
 	'@pluxum/footer',
 	'@pluxum/presence',
 	'@pluxum/search',
+	'@pluxum/og',
 ])
 
 export default defineConfig({

@@ -12,6 +12,7 @@ import {
 import { ForumFooterPlugin } from '@pluxum/footer'
 import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumSearchPlugin, SEARCH_MIGRATIONS_DIR } from '@pluxum/search'
+import { ForumOgPlugin, OG_WORKER_FILE } from '@pluxum/og'
 import { ATTACHMENTS_MIGRATIONS_DIR, ForumAttachmentsPlugin } from '@pluxum/attachments'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import {
@@ -24,6 +25,7 @@ import {
 	resolveSharedModulesWith,
 	RuntimeRedisManager,
 	RuntimeStorageManager,
+	RuntimeWorkersManager,
 	type RuntimeDatabase,
 	type RuntimeStorageDriverConfig,
 } from '@pluxum/runtime'
@@ -187,10 +189,14 @@ async function bootWebHost(): Promise<HostBootState> {
 		process.env.PLUXUM_SECRET_KEY_FILE?.trim() || resolve(dataDir, 'secret-keyring.json'),
 	)
 	const storage = resolveStorageManager(dataDir)
+	const workers = getOrCreateDevSingleton(
+		'pluxum-web:workers',
+		() => new RuntimeWorkersManager({ filename: OG_WORKER_FILE }),
+	)
 
 	const runtime = getOrCreateDevSingleton(
 		'pluxum-web:runtime',
-		() => new PluxumRuntime({ db, keyring, redis, storage }),
+		() => new PluxumRuntime({ db, keyring, redis, storage, workers }),
 	)
 
 	const { app: httpApp, ingress } = createPluxumHttpApp({
@@ -245,6 +251,9 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	if (!runtime.getState('search')) {
 		runtime.registerBuiltIn(ForumSearchPlugin, { migrations: SEARCH_MIGRATIONS_DIR })
+	}
+	if (!runtime.getState('og')) {
+		runtime.registerBuiltIn(ForumOgPlugin)
 	}
 
 	await runtime.startAll()

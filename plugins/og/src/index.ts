@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto'
+import { stat } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import type { ExtFileObject, ForumApiService } from '@pluxum/api'
+import type { ForumResult } from '@pluxum/core'
+import type { ForumApi } from '@pluxum/core/types'
 import { failure, GUEST } from '@pluxum/domain'
-import { ForumApiPlugin, type ExtFileObject } from '@pluxum/api'
-import { ForumCorePlugin, type ForumResult } from '@pluxum/core'
-import { BasePlugin, defineServiceRef, Plugin } from '@pluxel/core'
-import { Result } from '@pluxel/core/better-result'
-import { FontsPlugin } from '@pluxel/plugin-fonts'
-import { TakumiPlugin, type Font } from '@pluxel/plugin-takumi'
-import type { Workbench } from '@pluxel/workbench'
+import { definePlugin } from '@pluxum/sdk'
+import { Result } from 'better-result'
+import { z } from 'zod'
 import {
 	CARD_HEIGHT,
 	CARD_WIDTH,
@@ -15,12 +16,14 @@ import {
 	plainText,
 	threadCardNode,
 	type ThreadCard,
-} from './card'
-import { OgWorkbench, type OgStatus } from './workbench'
+} from './card.ts'
+import type { OgRenderRequest } from './worker.ts'
 
-const WorkbenchRef = defineServiceRef<Workbench>()
+export * from './card.ts'
 
-export * from './card'
+const WORKER_EXT = import.meta.filename.endsWith('.ts') ? '.ts' : '.mjs'
+/** Path to the Takumi Tinypool worker entrypoint for `RuntimeWorkersManager`. */
+export const OG_WORKER_FILE = resolve(import.meta.dirname, `worker${WORKER_EXT}`)
 
 /** The extension's ID: its segment of `/api/forum/ext/:extId/files/:fileId`. */
 export const OG_EXT_ID = 'forum-og'
@@ -30,6 +33,18 @@ export function threadCardPath(threadRef: string): string {
 	return `/api/forum/ext/${OG_EXT_ID}/files/${encodeURIComponent(threadRef)}.png`
 }
 
+export const ForumOgConfig = z.object({
+	fontFiles: z
+		.array(z.string().trim().min(1))
+		.default([])
+		.meta({
+			title: '字体文件',
+			description: '服务器上的字体文件路径（如中文字体）；同时会加载环境变量 FONT_FILES 中的字体',
+			'x-ui': { itemLabel: '字体路径', addLabel: '添加字体' },
+		}),
+})
+export type ForumOgConfig = z.infer<typeof ForumOgConfig>
+
 const threadNotFound = () =>
 	Result.err(failure('not_found', 'entity.not_found', { entity: 'thread' }))
 
@@ -37,91 +52,69 @@ const threadNotFound = () =>
 const CACHE_ENTRIES = 256
 
 type CachedCard = Readonly<{ etag: string; png: Uint8Array<ArrayBuffer> }>
-type LoadedFonts = Readonly<{ revision: number; fonts: Font[]; family: string }>
+type FontSignature = Readonly<{ files: readonly string[]; key: string }>
+
+function parseEnvFontFiles(raw: string | undefined): string[] {
+	const trimmed = raw?.trim()
+	if (!trimmed) return []
+	const parsed: unknown = JSON.parse(trimmed)
+	if (
+		!Array.isArray(parsed) ||
+		parsed.some((entry) => typeof entry !== 'string' || !entry.trim())
+	) {
+		throw new TypeError('FONT_FILES must be a JSON array of non-empty font file paths')
+	}
+	return parsed.map((entry: string) => entry.trim())
+}
+
+// Keep `@pluxum/core/types` and `@pluxum/api` imported as types so Services augmentation stays visible.
+type _RequiredServices = readonly [ForumApi, ForumApiService]
 
 /**
  * Social cards (Open Graph images) for threads, drawn with Takumi in the shared Worker pool.
  * `GET /api/forum/ext/forum-og/files/<thread ref>.png` answers a 1200×630 PNG of what a guest
  * sees: the thread's title (a note's opening words), category, author, date and reply count.
  *
- * Fonts come from FontsPlugin: every font it holds bytes for (configured files, fonts uploaded
- * in Workbench), in that order as the fallback chain. Without a CJK font Chinese text cannot be
- * drawn, so configure one (e.g. `FONT_FILES`).
+ * Fonts come from `config.fontFiles` and the `FONT_FILES` environment variable. Without a CJK font
+ * Chinese text cannot be drawn, so configure one (e.g. `FONT_FILES`).
  *
  * It fills the `thread.social` slot, which tells the frontend to point `og:image` here; stopped,
  * thread pages fall back to the site-wide image.
  */
-@Plugin({ displayName: 'Pluxum OG Images' })
-export class ForumOgPlugin extends BasePlugin {
+export class ForumOgPlugin extends definePlugin({
+	id: 'og',
+	inject: ['forum', 'api'],
+	config: ForumOgConfig,
+}) {
 	private readonly cards = new Map<string, CachedCard>()
 	private readonly pending = new Map<string, Promise<CachedCard>>()
 	private mark?: Readonly<{ url: string; version: string; src: string }>
-	private fonts: Promise<LoadedFonts> | undefined
+	private envFontFiles: readonly string[] = []
 	private warnedNoFonts = false
 
-	constructor(
-		private readonly core: ForumCorePlugin,
-		private readonly api: ForumApiPlugin,
-		private readonly takumi: TakumiPlugin,
-		private readonly fontsProvider: FontsPlugin,
-	) {
-		super()
-	}
-
-	protected override init(): void {
-		this.ctx.effects.defer(
-			this.api.registerExtFile({
-				extId: OG_EXT_ID,
-				read: ({ fileId, ifNoneMatch }) => this.readCard(fileId, ifNoneMatch),
-			}),
-		)
-		this.ctx.effects.defer(this.core.registerUiSlots({ id: OG_EXT_ID, slots: ['thread.social'] }))
-		this.ctx.service(WorkbenchRef)?.publish(OgWorkbench, {
-			og: () => this.workbenchContent(),
+	override setup(): void {
+		this.envFontFiles = parseEnvFontFiles(process.env.FONT_FILES)
+		this.api.registerExtFile({
+			extId: OG_EXT_ID,
+			read: ({ fileId, ifNoneMatch }) => this.readCard(fileId, ifNoneMatch),
+		})
+		this.forum.registerUiSlots({ id: OG_EXT_ID, slots: ['thread.social'] })
+		this.ctx.onDispose(() => {
+			this.cards.clear()
+			this.pending.clear()
+			this.mark = undefined
 		})
 	}
 
-	private workbenchContent() {
-		return {
-			load: () => ({ status: this.status() }),
-			actions: {
-				clearCache: () => {
-					const cleared = this.cards.size
-					this.cards.clear()
-					this.mark = undefined
-					this.fonts = undefined
-					this.warnedNoFonts = false
-					return {
-						ok: true as const,
-						message: cleared === 0 ? '缓存本来就是空的' : `已清空 ${cleared} 张缓存卡片`,
-					}
-				},
-			},
-		}
-	}
-
-	private status(): OgStatus {
-		const snapshot = this.fontsProvider.portableFonts
-		const fontFamilies = [
-			...new Set(snapshot.fonts.map((font) => font.family ?? font.resolvedFamilies[0] ?? font.id)),
-		]
-		return {
-			fonts: snapshot.fonts.length,
-			fontFamilies,
-			cachedCards: this.cards.size,
-			brandLogo: this.core.site().brand.logo !== null ? 'custom' : 'default',
-		}
-	}
-
 	/**
-	 * The logo uploaded in Workbench (Pluxum Core › 品牌) as a data URL, kept until the upload
-	 * changes; undefined draws the Pluxum mark.
+	 * The logo uploaded in admin (`brand.logo`) as a data URL, kept until the upload changes;
+	 * undefined draws the Pluxum mark.
 	 */
 	private async loadMark(): Promise<Readonly<{ version: string; src: string }> | undefined> {
-		const url = this.core.site().brand.logo
+		const url = this.forum.site().brand.logo
 		if (url === null) return undefined
 		if (this.mark?.url === url) return this.mark
-		const asset = await this.core.brandAsset('logo')
+		const asset = await this.forum.brandAsset('logo')
 		if (!asset) return undefined
 		const mark = {
 			url,
@@ -132,21 +125,55 @@ export class ForumOgPlugin extends BasePlugin {
 		return mark
 	}
 
+	private async resolveFonts(): Promise<FontSignature> {
+		const configured = [...new Set([...this.ctx.config.fontFiles, ...this.envFontFiles])]
+		const checked = await Promise.all(
+			configured.map(async (filePath) => {
+				try {
+					const info = await stat(filePath)
+					if (!info.isFile()) {
+						this.ctx.log.warn('Configured font path is not a file', { filePath })
+						return null
+					}
+					return { filePath, stamp: [filePath, info.size, info.mtimeMs] as const }
+				} catch (error) {
+					this.ctx.log.warn('Configured font file is unreadable', { filePath, error })
+					return null
+				}
+			}),
+		)
+		const valid: string[] = []
+		const stamps: Array<readonly [string, number, number]> = []
+		for (const item of checked) {
+			if (!item) continue
+			valid.push(item.filePath)
+			stamps.push(item.stamp)
+		}
+		if (valid.length === 0 && !this.warnedNoFonts) {
+			this.warnedNoFonts = true
+			this.ctx.log.warn(
+				'No font files loaded: social cards cannot draw CJK text. Configure FONT_FILES.',
+			)
+		}
+		const key = createHash('sha256').update(JSON.stringify(stamps)).digest('hex').slice(0, 16)
+		return { files: valid, key }
+	}
+
 	/** The card of the thread `<ref>.png`, as a guest sees it. */
-	async readCard(
+	private async readCard(
 		fileId: string,
 		ifNoneMatch?: string | null,
 	): Promise<ForumResult<ExtFileObject | 'not_modified'>> {
 		const ref = /^(.+)\.png$/.exec(fileId)?.[1]
 		if (!ref) return threadNotFound()
 		// Always as a guest: the image is public and cached, so it must never show a restricted thread.
-		const detail = await this.core.getThread(GUEST, ref, { pageSize: 1 })
+		const detail = await this.forum.getThread(GUEST, ref, { pageSize: 1 })
 		if (detail.isErr()) return detail
 		const { thread, category, posts } = detail.value
 		const opening = posts.items.find((post) => post.number === 1)
 		const note = thread.kind === 'note' || thread.title === ''
 		const card: ThreadCard = {
-			site: this.core.site().name,
+			site: this.forum.site().name,
 			category: category.name,
 			heading: note
 				? clip(opening && !opening.deleted ? plainText(opening.bodyHtml) : '', NOTE_CHARS)
@@ -156,10 +183,10 @@ export class ForumOgPlugin extends BasePlugin {
 			date: thread.createdAt.slice(0, 10),
 			replyCount: thread.replyCount,
 		}
-		const fonts = await this.loadFonts()
+		const fonts = await this.resolveFonts()
 		const mark = await this.loadMark()
 		const etag = `"${createHash('sha256')
-			.update(JSON.stringify([card, fonts.revision, mark?.version ?? null]))
+			.update(JSON.stringify([card, fonts.key, mark?.version ?? null]))
 			.digest('base64url')
 			.slice(0, 27)}"`
 		if (
@@ -183,7 +210,7 @@ export class ForumOgPlugin extends BasePlugin {
 		key: string,
 		etag: string,
 		card: ThreadCard,
-		fonts: LoadedFonts,
+		fonts: FontSignature,
 		markSrc?: string,
 	): Promise<CachedCard> {
 		const cached = this.cards.get(key)
@@ -197,13 +224,14 @@ export class ForumOgPlugin extends BasePlugin {
 		const inFlight = this.pending.get(pendingKey)
 		if (inFlight) return inFlight
 		const job = (async () => {
-			const bytes = await this.takumi.renderInWorker(threadCardNode(card, fonts.family, markSrc), {
+			const request: OgRenderRequest = {
+				node: threadCardNode(card, 'sans-serif', markSrc),
 				width: CARD_WIDTH,
 				height: CARD_HEIGHT,
-				format: 'png',
-				fonts: fonts.fonts,
-				images: { allowRemote: false },
-			})
+				fontFiles: fonts.files,
+				fontKey: fonts.key,
+			}
+			const bytes = await this.ctx.workers.run<Uint8Array>('renderOgCard', request)
 			const png = new Uint8Array(bytes)
 			const entry = { etag, png }
 			this.cards.delete(key)
@@ -222,35 +250,6 @@ export class ForumOgPlugin extends BasePlugin {
 			this.pending.delete(pendingKey)
 		}
 	}
-
-	/** FontsPlugin's portable fonts, read again only when that set changes. */
-	private async loadFonts(): Promise<LoadedFonts> {
-		const snapshot = this.fontsProvider.portableFonts
-		const current = this.fonts
-		if (current) {
-			const loaded = await current.catch(() => undefined)
-			if (loaded?.revision === snapshot.revision) return loaded
-		}
-		const next = (async (): Promise<LoadedFonts> => {
-			const names = snapshot.fonts.map((font) => font.family ?? font.resolvedFamilies[0] ?? font.id)
-			const fonts: Font[] = await Promise.all(
-				snapshot.fonts.map(async (font, index) => ({
-					name: names[index],
-					data: await this.fontsProvider.readPortableFont(font.id),
-				})),
-			)
-			if (fonts.length === 0 && !this.warnedNoFonts) {
-				this.warnedNoFonts = true
-				this.ctx.logger.warn(
-					'FontsPlugin holds no font bytes: social cards cannot draw CJK text. Configure FONT_FILES or upload a font in Workbench.',
-				)
-			}
-			const family = [...new Set(names.map((name) => `"${name.replaceAll('"', '')}"`))]
-				.concat('sans-serif')
-				.join(', ')
-			return { revision: snapshot.revision, fonts, family }
-		})()
-		this.fonts = next
-		return next
-	}
 }
+
+export default ForumOgPlugin
