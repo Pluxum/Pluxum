@@ -1,22 +1,23 @@
-// Server-only: Pluxum Thread Modes' managed database. Rows refer to the forum core's threads,
-// posts and users by their stable IDs only; there are no foreign keys across plugins.
+// Server-only. Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
+// Rows refer to the forum core's threads, posts and users by their stable IDs only; no foreign keys across plugins.
+import { pluginSchema } from '@pluxum/sdk'
 import {
 	boolean,
 	index,
 	integer,
-	pgTable,
 	primaryKey,
 	text,
 	timestamp,
 	unique,
 	uuid,
 } from 'drizzle-orm/pg-core'
-import { defineDatabase } from '@pluxel/services/pg'
+
+export const modesSchema = pluginSchema('modes') // PostgreSQL schema `plugin_modes`
 
 // ── polls ──
 
 /** A poll on a thread's opening post; a thread has at most one. */
-export const polls = pgTable('polls', {
+export const polls = modesSchema.table('polls', {
 	threadId: uuid('thread_id').primaryKey(),
 	/** The opening post it shows under. */
 	postId: uuid('post_id').notNull().unique(),
@@ -31,7 +32,7 @@ export const polls = pgTable('polls', {
 })
 
 /** The choices of a poll, in the order they were written (`position` from 0). */
-export const pollOptions = pgTable(
+export const pollOptions = modesSchema.table(
 	'poll_options',
 	{
 		threadId: uuid('thread_id').notNull(),
@@ -42,7 +43,7 @@ export const pollOptions = pgTable(
 )
 
 /** One member's choice; a multiple-choice poll has one row per option chosen. */
-export const pollVotes = pgTable(
+export const pollVotes = modesSchema.table(
 	'poll_votes',
 	{
 		threadId: uuid('thread_id').notNull(),
@@ -60,7 +61,7 @@ export const pollVotes = pgTable(
 // ── wiki ──
 
 /** Opening posts marked as collaborative Wiki pages. */
-export const wikiPosts = pgTable('wiki_posts', {
+export const wikiPosts = modesSchema.table('wiki_posts', {
 	postId: uuid('post_id').primaryKey(),
 	threadId: uuid('thread_id').notNull().unique(),
 	enabledBy: uuid('enabled_by').notNull(),
@@ -70,7 +71,7 @@ export const wikiPosts = pgTable('wiki_posts', {
 // ── live ──
 
 /** Active and ended live threads with automatic end-of-session recap post link. */
-export const liveThreads = pgTable('live_threads', {
+export const liveThreads = modesSchema.table('live_threads', {
 	threadId: uuid('thread_id').primaryKey(),
 	startedBy: uuid('started_by').notNull(),
 	startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
@@ -81,7 +82,7 @@ export const liveThreads = pgTable('live_threads', {
 // ── schedule ──
 
 /** Threads/replies queued for future publication. */
-export const scheduledPosts = pgTable(
+export const scheduledPosts = modesSchema.table(
 	'scheduled_posts',
 	{
 		id: uuid('id').defaultRandom().primaryKey(),
@@ -108,7 +109,7 @@ export const scheduledPosts = pgTable(
 )
 
 /** Sealed opening post bodies revealed only once `unlockAt` is reached. */
-export const timeCapsules = pgTable(
+export const timeCapsules = modesSchema.table(
 	'time_capsules',
 	{
 		postId: uuid('post_id').primaryKey(),
@@ -126,7 +127,7 @@ export const timeCapsules = pgTable(
 )
 
 /** Users subscribed to an unlock notification for a time capsule. */
-export const capsuleSubscribers = pgTable(
+export const capsuleSubscribers = modesSchema.table(
 	'capsule_subscribers',
 	{
 		postId: uuid('post_id').notNull(),
@@ -139,13 +140,13 @@ export const capsuleSubscribers = pgTable(
 // ── anonymous ──
 
 /** Threads explicitly opted into treehole anonymous mode. */
-export const anonymousThreads = pgTable('anonymous_threads', {
+export const anonymousThreads = modesSchema.table('anonymous_threads', {
 	threadId: uuid('thread_id').primaryKey(),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
 /** Per-thread deterministic alias assignment mapping `(threadId, userId) <-> aliasNumber`. */
-export const anonymousAliases = pgTable(
+export const anonymousAliases = modesSchema.table(
 	'anonymous_aliases',
 	{
 		threadId: uuid('thread_id').notNull(),
@@ -159,17 +160,16 @@ export const anonymousAliases = pgTable(
 	],
 )
 
-export const ModesDatabase = defineDatabase({
-	schema: {
-		polls,
-		pollOptions,
-		pollVotes,
-		wikiPosts,
-		liveThreads,
-		scheduledPosts,
-		timeCapsules,
-		capsuleSubscribers,
-		anonymousThreads,
-		anonymousAliases,
-	},
-})
+export const modesTables = {
+	polls,
+	pollOptions,
+	pollVotes,
+	wikiPosts,
+	liveThreads,
+	scheduledPosts,
+	timeCapsules,
+	capsuleSubscribers,
+	anonymousThreads,
+	anonymousAliases,
+}
+export type ModesTables = typeof modesTables
