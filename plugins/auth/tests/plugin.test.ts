@@ -2,7 +2,7 @@ import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import { RuntimeRedisManager, type RedisManagerLike } from '@pluxum/runtime'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ForumAuthPlugin } from '../src'
+import { type ForumAuth, ForumAuthPlugin } from '../src'
 import { repairBase64Url } from '../src/base64-repair'
 import { sha256Hex } from '../src/crypto'
 import { CLIENT_ID, createMockIssuer, ISSUER, type MockUser } from './mock-issuer'
@@ -45,7 +45,9 @@ async function startAuth(
 	const core = harness.runtime.getService('forum')
 	if (!core) throw new Error('The forum service is not active')
 	const auth = harness.runtime.getService('auth')
-	if (!(auth instanceof ForumAuthPlugin)) throw new Error('ForumAuthPlugin service is not active')
+	if (!auth) throw new Error('ForumAuthPlugin service is not active')
+	expect(auth).not.toBeInstanceOf(ForumAuthPlugin)
+	expect(auth).not.toHaveProperty('ctx')
 	return { harness, core, auth, [Symbol.asyncDispose]: () => harness.close() }
 }
 
@@ -394,7 +396,7 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 /** Opens one more session for `sub` with a known provider session ID and returns that ID. */
 async function sidOf(
 	issuer: Awaited<ReturnType<typeof createMockIssuer>>,
-	auth: ForumAuthPlugin,
+	auth: ForumAuth,
 	sub: string,
 ): Promise<string> {
 	const sid = `sid-${crypto.randomUUID()}`

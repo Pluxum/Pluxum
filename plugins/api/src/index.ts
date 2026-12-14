@@ -42,7 +42,7 @@ export type {
 
 declare module '@pluxum/sdk' {
 	interface Services {
-		api: ForumApiPlugin
+		api: ForumApiService
 		ingress: HttpIngress
 	}
 }
@@ -237,7 +237,7 @@ export class ForumApiPlugin extends definePlugin({
 		return response ?? errorResponse(404, keyed('not_found', 'route.not_found'))
 	}
 
-	override setup(): ForumApiPlugin {
+	override setup(): ForumApiService {
 		const core = this.forum
 		const auth = this.auth
 
@@ -616,7 +616,14 @@ export class ForumApiPlugin extends definePlugin({
 		)
 		this.ctx.onDispose(this.ingress.mount('ap', { fetch: (req) => this.runRaw('ap', req) }))
 
-		return this
+		return {
+			registerExtAction: this.registerExtAction.bind(this),
+			extActionKeys: this.extActionKeys.bind(this),
+			registerExtFile: this.registerExtFile.bind(this),
+			extFileIds: this.extFileIds.bind(this),
+			registerRawHandler: this.registerRawHandler.bind(this),
+			authenticateRequest: this.authenticateRequest.bind(this),
+		}
 	}
 
 	private async serveExtFile(
@@ -805,4 +812,12 @@ export class ForumApiPlugin extends definePlugin({
 	}
 }
 
-export type ForumApiService = ForumApiPlugin
+export type ForumApiService = Pick<
+	ForumApiPlugin,
+	| 'registerExtAction'
+	| 'extActionKeys'
+	| 'registerExtFile'
+	| 'extFileIds'
+	| 'registerRawHandler'
+	| 'authenticateRequest'
+>
