@@ -327,7 +327,12 @@ async function main() {
 		])
 
 		const childEnv = {
-			...process.env,
+			// Never inherit the operator's storage endpoints or deployment configuration.
+			PATH: process.env.PATH,
+			HOME: tempRoot,
+			PLUXUM_STORAGE_S3_ENDPOINT: '',
+			PLUXUM_STORAGE_LEGACY_COMPAT: 'false',
+			S3_BUCKETS: '',
 			NODE_ENV: options.mode === 'prod' ? 'production' : 'development',
 			HOST: '127.0.0.1',
 			PORT: String(webPort),
