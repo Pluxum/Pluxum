@@ -1,7 +1,8 @@
 import type { NotificationDto } from '@pluxum/domain'
 import { Bell, BellOff, LogIn } from 'lucide-react'
 import { data, Form, useFetcher, useNavigation, useRouteLoaderData } from 'react-router'
-import { t as tm } from '@lingui/core/macro'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/notifications'
@@ -23,14 +24,26 @@ import {
 import { Pager } from '../components/ui/pager'
 import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
 import { defineStage } from '../lib/stage'
-import { resolveNotificationHref } from '../slots/forum-notifications/href'
+import {
+	classifyNotificationTarget,
+	resolveNotificationHref,
+	type NotificationTargetKind,
+} from '../slots/forum-notifications/href'
 import { i18nOfRoot } from '../lib/i18n'
 import { loginHref } from '../lib/login'
 import type { loader as rootLoader } from '../root'
 import { i18nFromRequest } from '../lib/i18n.server'
 import { pageTitle } from '../lib/site'
 
-export { resolveNotificationHref }
+export { classifyNotificationTarget, resolveNotificationHref }
+
+const NOTIFICATION_ACTION_LABELS: Readonly<Record<NotificationTargetKind, MessageDescriptor>> = {
+	post: msg`查看帖子`,
+	profile: msg`查看主页`,
+	message: msg`查看私信`,
+	collection: msg`查看收藏夹`,
+	other: msg`查看详情`,
+}
 
 export type ParsedNotificationsUrl = Readonly<{
 	unreadOnly: boolean
@@ -285,10 +298,13 @@ export default function NotificationsRoute({ loaderData, actionData }: Route.Com
 }
 
 function NotificationRow({ item }: { item: NotificationDto }) {
+	const { i18n } = useLingui()
 	const fetcher = useFetcher<ActionResponse>()
 	const isMarking = fetcher.state !== 'idle'
 	const isRead = item.read || isMarking
 	const href = resolveNotificationHref(item)
+	const actionLabel =
+		href === null ? null : i18n._(NOTIFICATION_ACTION_LABELS[classifyNotificationTarget(href)])
 
 	function markReadOnJump() {
 		if (isRead) return
@@ -371,9 +387,9 @@ function NotificationRow({ item }: { item: NotificationDto }) {
 			</div>
 
 			<div className="flex shrink-0 items-center gap-1.5 self-end sm:self-center">
-				{href !== null && (
+				{href !== null && actionLabel !== null && (
 					<ButtonLink to={href} tone="ghost" size="sm" onClick={markReadOnJump}>
-						<Trans>查看帖子</Trans>
+						{actionLabel}
 					</ButtonLink>
 				)}
 				{!isRead && (

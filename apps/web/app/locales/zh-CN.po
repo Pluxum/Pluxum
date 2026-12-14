@@ -3171,6 +3171,10 @@ msgid "查找相似或已解决讨论"
 msgstr "查找相似或已解决讨论"
 
 #: app/routes/notifications.tsx
+msgid "查看主页"
+msgstr "查看主页"
+
+#: app/routes/notifications.tsx
 #: app/slots/forum-notifications/bell.tsx
 msgid "查看全部通知"
 msgstr "查看全部通知"
@@ -3183,9 +3187,21 @@ msgstr "查看帖子"
 msgid "查看待发布队列"
 msgstr "查看待发布队列"
 
+#: app/routes/notifications.tsx
+msgid "查看收藏夹"
+msgstr "查看收藏夹"
+
 #: app/routes/moderation.tsx
 msgid "查看目标"
 msgstr "查看目标"
+
+#: app/routes/notifications.tsx
+msgid "查看私信"
+msgstr "查看私信"
+
+#: app/routes/notifications.tsx
+msgid "查看详情"
+msgstr "查看详情"
 
 #: app/slots/forum-bounty/bounty.tsx
 msgid "查询中…"
