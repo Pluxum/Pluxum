@@ -1372,6 +1372,9 @@
 	display: none;
 }
 ::view-transition-new(*.indicator) {
+	/* The UA's auto height scales the snapshot by the width ratio when segments
+	 * differ in length. Fill the animated group instead, including the first frame. */
+	height: 100%;
 	animation: none;
 }
 

@@ -32,6 +32,7 @@ import {
 	PageHeader,
 	Panel,
 	SegmentIndicator,
+	SegmentNav,
 	Tag,
 	Timestamp,
 	type TagTone,
@@ -360,45 +361,40 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 			<PageHeader
 				title={t`审核`}
 				actions={
-					<div
-						role="tablist"
-						aria-label={t`审核视图`}
-						className="border-line bg-panel isolate inline-flex rounded-[2px] border p-0.5 text-meta"
-					>
-						<StageLink
-							role="tab"
-							aria-selected={tab === 'queue'}
-							to={buildModerationHref('queue', status)}
-							className={`relative flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 ${
-								tab === 'queue'
-									? 'text-ink-strong font-bold'
-									: 'text-ink-weak hover:text-ink-strong'
-							}`}
-						>
-							{tab === 'queue' && <SegmentIndicator name="moderation-tab" />}
-							<ClipboardList aria-hidden size={13} />
-							<span>
-								<Trans>举报队列</Trans>
-							</span>
-							{queue !== null && queue.openCount > 0 && (
-								<span className="tabular-nums">({queue.openCount})</span>
-							)}
-						</StageLink>
-						<StageLink
-							role="tab"
-							aria-selected={tab === 'logs'}
-							to={buildModerationHref('logs')}
-							className={`relative flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 ${
-								tab === 'logs' ? 'text-ink-strong font-bold' : 'text-ink-weak hover:text-ink-strong'
-							}`}
-						>
-							{tab === 'logs' && <SegmentIndicator name="moderation-tab" />}
-							<History aria-hidden size={13} />
-							<span>
-								<Trans>审核日志</Trans>
-							</span>
-						</StageLink>
-					</div>
+					<SegmentNav
+						tabs
+						label={t`审核视图`}
+						name="moderation-tab"
+						items={[
+							{
+								to: buildModerationHref('queue', status),
+								active: tab === 'queue',
+								content: (
+									<>
+										<ClipboardList aria-hidden size={13} />
+										<span>
+											<Trans>举报队列</Trans>
+										</span>
+										{queue !== null && queue.openCount > 0 && (
+											<span className="tabular-nums">({queue.openCount})</span>
+										)}
+									</>
+								),
+							},
+							{
+								to: buildModerationHref('logs'),
+								active: tab === 'logs',
+								content: (
+									<>
+										<History aria-hidden size={13} />
+										<span>
+											<Trans>审核日志</Trans>
+										</span>
+									</>
+								),
+							},
+						]}
+					/>
 				}
 			/>
 
