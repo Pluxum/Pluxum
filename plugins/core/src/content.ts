@@ -1,4 +1,4 @@
-import type { BodyFormat } from '@pluxum/domain'
+import { escapeHtml, type BodyFormat } from '@pluxum/domain'
 import sanitizeHtml from 'sanitize-html'
 import { CONTRIBUTION_ID } from './policies.ts'
 
@@ -22,7 +22,7 @@ export type RenderedBody = Readonly<{ html: string; format: BodyFormat }>
  * their text kept; scripts and styles are dropped with their content.
  */
 /** Files the forum serves itself; the only images a post may show (see forum-markdown). */
-const FORUM_FILE =
+export const FORUM_FILE =
 	/^\/api\/forum\/ext\/[a-z][a-z0-9-]{0,63}\/files\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 const ALIGNMENTS = new Set(['left', 'center', 'right'])
@@ -110,18 +110,8 @@ export function sanitizePostHtml(html: string): string {
 	return sanitizeHtml(html, ALLOWED)
 }
 
-const ESCAPES: Readonly<Record<string, string>> = {
-	'&': '&amp;',
-	'<': '&lt;',
-	'>': '&gt;',
-	'"': '&quot;',
-	"'": '&#39;',
-}
-
 /** Source text as HTML without any markup. */
-export function escapePlainText(source: string): string {
-	return source.replaceAll(/[&<>"']/g, (char) => ESCAPES[char] ?? char)
-}
+export const escapePlainText = escapeHtml
 
 /**
  * The forum's content renderer slot. It holds at most one renderer: registration is scoped to the

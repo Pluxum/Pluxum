@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import {
 	failure,
@@ -9,6 +8,7 @@ import {
 	type ThreadDto,
 	type UserDto,
 } from '@pluxum/domain'
+import { deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { asc, eq, inArray, max } from 'drizzle-orm'
 import { z } from 'zod'
@@ -61,9 +61,7 @@ const RevealOutput = z.object({
 })
 
 function syntheticAnonId(threadId: string, aliasNumber: number): string {
-	const hex = createHash('sha256').update(`anon:${threadId}:${aliasNumber}`).digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+	return deterministicUuid(`anon:${threadId}:${aliasNumber}`)
 }
 
 function parseCategorySlugs(csv: string): Set<string> {

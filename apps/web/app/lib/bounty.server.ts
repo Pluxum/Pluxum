@@ -1,8 +1,5 @@
+import { isRecord } from '@pluxum/domain'
 import { forumApi, textField } from './forum-api.server'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
 
 /** Attaches an initial points bounty to the newly created thread if present in form data. */
 export async function attachBounty(

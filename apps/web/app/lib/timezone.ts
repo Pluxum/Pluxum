@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { useRouteLoaderData } from 'react-router'
 
 import type { loader as rootLoader } from '../root'
+import { formatPreferenceCookie, readCookie } from './cookies'
 
 // Times are shown in the visitor's own time zone. The server cannot know it, so the browser keeps
 // it in a cookie (written once, after the first page): later server-rendered pages already use it.
@@ -24,18 +25,16 @@ export function isTimeZone(value: unknown): value is string {
 
 /** The zone named by the request's cookie, or the default. */
 export function timeZoneFromRequest(request: Pick<Request, 'headers'>): string {
-	for (const part of (request.headers.get('cookie') ?? '').split(';')) {
-		const separator = part.indexOf('=')
-		if (separator > 0 && part.slice(0, separator).trim() === TIME_ZONE_COOKIE) {
-			const value = decodeURIComponent(part.slice(separator + 1).trim())
-			return isTimeZone(value) ? value : DEFAULT_TIME_ZONE
-		}
+	const raw = readCookie(request.headers.get('cookie'), TIME_ZONE_COOKIE)
+	if (raw !== null) {
+		const value = decodeURIComponent(raw)
+		if (isTimeZone(value)) return value
 	}
 	return DEFAULT_TIME_ZONE
 }
 
 export function timeZoneCookie(zone: string): string {
-	return `${TIME_ZONE_COOKIE}=${encodeURIComponent(zone)}; Path=/; Max-Age=31536000; SameSite=Lax`
+	return formatPreferenceCookie(TIME_ZONE_COOKIE, encodeURIComponent(zone))
 }
 
 /** The browser's own zone, or null where it cannot say. */

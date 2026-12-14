@@ -1,14 +1,14 @@
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { data, Form, Link, useNavigation, useRevalidator, useRouteLoaderData } from 'react-router'
 
 import type { Route } from './+types/verify-email'
 import { Button } from '../components/ui/button'
 import { FormError, Notice, PageHeader } from '../components/ui/display'
-import { apiErrorTextOfBody } from '../lib/api-errors'
 import { accountsCall, textField } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
+import { useResendVerification } from '../lib/resend-verification'
 import { defineStage } from '../lib/stage'
 import { pageTitle } from '../lib/site'
 import type { loader as rootLoader } from '../root'
@@ -45,14 +45,17 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function VerifyEmailRoute({ loaderData, actionData }: Route.ComponentProps) {
-	const { t, i18n } = useLingui()
+	const { t } = useLingui()
 	const user = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer.user ?? null
 	const revalidator = useRevalidator()
 	const busy = useNavigation().state === 'submitting'
-	const [resending, setResending] = useState(false)
-	const [cooldown, setCooldown] = useState(0)
-	const [resendMessage, setResendMessage] = useState<string | undefined>(undefined)
-	const [resendError, setResendError] = useState<string | undefined>(undefined)
+	const {
+		resend,
+		busy: resending,
+		cooldown,
+		sent: resendSent,
+		error: resendError,
+	} = useResendVerification()
 
 	useEffect(() => {
 		if (actionData?.verified === true) {
@@ -60,36 +63,7 @@ export default function VerifyEmailRoute({ loaderData, actionData }: Route.Compo
 		}
 	}, [actionData?.verified, revalidator])
 
-	useEffect(() => {
-		if (cooldown <= 0) return undefined
-		const timer = window.setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000)
-		return () => window.clearTimeout(timer)
-	}, [cooldown])
-
-	const resend = async () => {
-		if (resending || cooldown > 0) return
-		setResending(true)
-		setResendError(undefined)
-		setResendMessage(undefined)
-		try {
-			const response = await fetch('/api/forum/accounts/verify-resend', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: '{}',
-			})
-			if (response.ok) {
-				setResendMessage(t`新的验证邮件已发送，请查收邮箱。`)
-				setCooldown(60)
-			} else {
-				const body: unknown = await response.json().catch(() => null)
-				setResendError(apiErrorTextOfBody(i18n, body) ?? t`发送失败，请重试`)
-			}
-		} catch {
-			setResendError(t`网络错误，请重试`)
-		} finally {
-			setResending(false)
-		}
-	}
+	const resendMessage = resendSent ? t`新的验证邮件已发送，请查收邮箱。` : undefined
 
 	return (
 		<>

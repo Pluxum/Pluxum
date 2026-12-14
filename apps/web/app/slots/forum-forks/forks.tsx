@@ -1,6 +1,4 @@
-import type { PostDto, ThreadDto } from '@pluxum/domain'
-import { Modal } from '@heroui/react'
-import { t as tm } from '@lingui/core/macro'
+import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { GitFork } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
@@ -10,9 +8,8 @@ import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
 import { FormError, MetaItem, MetaList } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
-import { ConfirmDialog } from '../../components/ui/overlay'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { ConfirmDialog, DialogModal } from '../../components/ui/overlay'
+import { postExtJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
@@ -27,13 +24,9 @@ type ForkLink = Readonly<{
 	categorySlug: string
 }>
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function parseLink(value: unknown): ForkLink | null {
 	if (
-		!record(value) ||
+		!isRecord(value) ||
 		typeof value.threadId !== 'string' ||
 		typeof value.threadRef !== 'string' ||
 		typeof value.title !== 'string' ||
@@ -51,16 +44,16 @@ function parseLink(value: unknown): ForkLink | null {
 
 function forkedFromOf(thread: ThreadDto): (ForkLink & Readonly<{ postNumber: number }>) | null {
 	const value = thread.ext[EXT_ID]
-	if (!record(value) || !('forkedFrom' in value)) return null
+	if (!isRecord(value) || !('forkedFrom' in value)) return null
 	const raw = value.forkedFrom
 	const link = parseLink(raw)
-	if (link === null || !record(raw) || typeof raw.postNumber !== 'number') return null
+	if (link === null || !isRecord(raw) || typeof raw.postNumber !== 'number') return null
 	return { ...link, postNumber: raw.postNumber }
 }
 
 function forkedToOf(post: PostDto): ForkLink[] {
 	const value = post.ext[EXT_ID]
-	if (!record(value) || !Array.isArray(value.forkedTo)) return []
+	if (!isRecord(value) || !Array.isArray(value.forkedTo)) return []
 	return value.forkedTo.flatMap((item: unknown) => {
 		const link = parseLink(item)
 		return link === null ? [] : [link]
@@ -129,126 +122,108 @@ export function ForkAction({ post, setMenuItems }: SlotProps['post.actions']) {
 		setSubmitting(true)
 		setError(undefined)
 		try {
-			const res = await fetch(`/api/forum/ext/${EXT_ID}/create`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				credentials: 'same-origin',
-				body: JSON.stringify({
+			const json = await postExtJson(
+				EXT_ID,
+				'create',
+				{
 					postId: post.id,
 					categoryId: categoryId || defaultBoardId,
 					title: title.trim(),
 					body: body.trim(),
 					includeQuote,
-				}),
-			})
-			const json: unknown = await res.json().catch(() => null)
-			if (!res.ok) {
-				setError(apiErrorTextOfBody(i18n, json) ?? tm(i18n)`操作失败，请重试`)
-				setSubmitting(false)
-				return
-			}
+				},
+				{ i18n },
+			)
 			setOpen(false)
 			setSubmitting(false)
 			if (
-				record(json) &&
+				isRecord(json) &&
 				typeof json.categorySlug === 'string' &&
 				typeof json.threadRef === 'string'
 			) {
 				void navigate(`/c/${json.categorySlug}/t/${json.threadRef}`)
 			}
-		} catch {
-			setError(t`网络请求失败`)
+		} catch (caught) {
+			setError(caught instanceof Error && caught.message !== '' ? caught.message : t`网络请求失败`)
 			setSubmitting(false)
 		}
 	}
 
 	return (
 		<>
-			<Modal
+			<DialogModal
 				isOpen={open}
 				onOpenChange={(next) => {
 					if (!next) tryClose()
 				}}
+				size="md"
+				title={<Trans>从 #{post.number} 楼分叉出新主题</Trans>}
+				onSubmit={submit}
+				footer={
+					<>
+						<Button tone="ghost" onPress={tryClose}>
+							<Trans>取消</Trans>
+						</Button>
+						<Button type="submit" tone="primary" isPending={submitting}>
+							<Trans>创建分叉主题</Trans>
+						</Button>
+					</>
+				}
 			>
-				<Modal.Backdrop isKeyboardDismissDisabled={false}>
-					<Modal.Container size="md">
-						<Modal.Dialog>
-							<KeyboardScope>
-								<form onSubmit={submit} className="flex flex-col gap-3">
-									<Modal.Header>
-										<Modal.Heading className="text-ink-strong text-heading font-bold">
-											<Trans>从 #{post.number} 楼分叉出新主题</Trans>
-										</Modal.Heading>
-									</Modal.Header>
-									<Modal.Body className="flex flex-col gap-3">
-										<FormError message={error} />
-										<label className="flex flex-col gap-1">
-											<span className="label">
-												<Trans>目标版块</Trans>
-											</span>
-											<NativeSelect
-												value={categoryId || defaultBoardId}
-												onChange={(e) => setCategoryId(e.target.value)}
-											>
-												{writableBoards.map((board) => (
-													<option key={board.id} value={board.id}>
-														{board.name}
-													</option>
-												))}
-											</NativeSelect>
-										</label>
-										<label className="flex flex-col gap-1">
-											<span className="label">
-												<Trans>新主题标题</Trans>
-											</span>
-											<input
-												type="text"
-												required
-												maxLength={200}
-												value={title}
-												onChange={(e) => setTitle(e.target.value)}
-												placeholder={t`为分支讨论起个标题`}
-												autoFocus
-												className="input w-full"
-											/>
-										</label>
-										<label className="flex flex-col gap-1">
-											<span className="label">
-												<Trans>补充说明（可选）</Trans>
-											</span>
-											<textarea
-												rows={3}
-												maxLength={10000}
-												value={body}
-												onChange={(e) => setBody(e.target.value)}
-												placeholder={t`说明为什么从该楼延伸讨论…`}
-												className="textarea w-full"
-											/>
-										</label>
-										<label className="text-ink flex cursor-pointer items-center gap-2 text-ui">
-											<input
-												type="checkbox"
-												className="accent-accent size-4"
-												checked={includeQuote}
-												onChange={(e) => setIncludeQuote(e.target.checked)}
-											/>
-											<Trans>自动引用原楼层摘要</Trans>
-										</label>
-									</Modal.Body>
-									<Modal.Footer className="flex justify-end gap-2">
-										<Button tone="ghost" onPress={tryClose}>
-											<Trans>取消</Trans>
-										</Button>
-										<Button type="submit" tone="primary" isPending={submitting}>
-											<Trans>创建分叉主题</Trans>
-										</Button>
-									</Modal.Footer>
-								</form>
-							</KeyboardScope>
-						</Modal.Dialog>
-					</Modal.Container>
-				</Modal.Backdrop>
-			</Modal>
+				<FormError message={error} />
+				<label className="flex flex-col gap-1">
+					<span className="label">
+						<Trans>目标版块</Trans>
+					</span>
+					<NativeSelect
+						value={categoryId || defaultBoardId}
+						onChange={(e) => setCategoryId(e.target.value)}
+					>
+						{writableBoards.map((board) => (
+							<option key={board.id} value={board.id}>
+								{board.name}
+							</option>
+						))}
+					</NativeSelect>
+				</label>
+				<label className="flex flex-col gap-1">
+					<span className="label">
+						<Trans>新主题标题</Trans>
+					</span>
+					<input
+						type="text"
+						required
+						maxLength={200}
+						value={title}
+						onChange={(e) => setTitle(e.target.value)}
+						placeholder={t`为分支讨论起个标题`}
+						autoFocus
+						className="input w-full"
+					/>
+				</label>
+				<label className="flex flex-col gap-1">
+					<span className="label">
+						<Trans>补充说明（可选）</Trans>
+					</span>
+					<textarea
+						rows={3}
+						maxLength={10000}
+						value={body}
+						onChange={(e) => setBody(e.target.value)}
+						placeholder={t`说明为什么从该楼延伸讨论…`}
+						className="textarea w-full"
+					/>
+				</label>
+				<label className="text-ink flex cursor-pointer items-center gap-2 text-ui">
+					<input
+						type="checkbox"
+						className="accent-accent size-4"
+						checked={includeQuote}
+						onChange={(e) => setIncludeQuote(e.target.checked)}
+					/>
+					<Trans>自动引用原楼层摘要</Trans>
+				</label>
+			</DialogModal>
 			<ConfirmDialog
 				isOpen={confirmDiscard}
 				onOpenChange={setConfirmDiscard}

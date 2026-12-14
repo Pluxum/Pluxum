@@ -1,10 +1,9 @@
 import type { MetaDto } from '@pluxum/domain'
-import { useEffect, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
 import { Notice } from '../../components/ui/display'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { useResendVerification } from '../../lib/resend-verification'
 
 /** Whether Pluxum Accounts marks the signed-in member as still having to confirm their address. */
 export function isUnverified(meta: MetaDto | null): boolean {
@@ -20,42 +19,11 @@ export function UnverifiedNotice({
 	meta: MetaDto | null
 	className?: string
 }) {
-	const { t, i18n } = useLingui()
-	const [busy, setBusy] = useState(false)
-	const [cooldown, setCooldown] = useState(0)
-	const [error, setError] = useState<string | null>(null)
+	const { t } = useLingui()
+	const { resend, busy, cooldown, error } = useResendVerification()
 	const userHandle = meta?.viewer.user?.handle
 
-	useEffect(() => {
-		if (cooldown <= 0) return undefined
-		const timer = window.setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000)
-		return () => window.clearTimeout(timer)
-	}, [cooldown])
-
 	if (!isUnverified(meta)) return null
-
-	async function resend() {
-		if (busy || cooldown > 0) return
-		setBusy(true)
-		setError(null)
-		try {
-			const response = await fetch('/api/forum/accounts/verify-resend', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: '{}',
-			})
-			if (response.ok) {
-				setCooldown(60)
-				return
-			}
-			const body: unknown = await response.json().catch(() => null)
-			setError(apiErrorTextOfBody(i18n, body) ?? t`发送失败，请重试`)
-		} catch {
-			setError(t`网络错误，请重试`)
-		} finally {
-			setBusy(false)
-		}
-	}
 
 	return (
 		<Notice tone="warning" className={className}>
@@ -83,7 +51,7 @@ export function UnverifiedNotice({
 						<Trans>修改邮箱</Trans>
 					</StageLink>
 				)}
-				{error !== null && <span>{error}</span>}
+				{error !== undefined && <span>{error}</span>}
 			</span>
 		</Notice>
 	)

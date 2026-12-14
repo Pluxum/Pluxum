@@ -12,10 +12,6 @@ import { PLUGIN_EPOCH_HEADER } from '../http/constants.ts'
 const VIRTUAL_SHARED_PREFIX = '\0pluxum-shared:'
 
 const MODULES_WITH_DEFAULT_EXPORT = new Set<string>([
-	'react',
-	'react/jsx-runtime',
-	'react/jsx-dev-runtime',
-	'react-dom',
 	'@tanstack/react-query',
 	'lucide-react',
 	'@tiptap/core',
@@ -83,11 +79,18 @@ export function slugForSharedModule(specifier: string): string {
 		.replaceAll(/[^a-zA-Z0-9_-]/g, '_')
 }
 
+const withTrailingSlash = (value: string): string => (value.endsWith('/') ? value : `${value}/`)
+
+function isNonClientEnv(ctx: object): boolean {
+	const env: unknown = Reflect.get(ctx, 'environment')
+	return typeof env === 'object' && env !== null && Reflect.get(env, 'name') !== 'client'
+}
+
 export function getDevImportMap(
 	modules: readonly string[] = FRONTEND_SHARED_MODULES,
 	devPrefix = '/__pluxum_shared/',
 ): ImportMapData {
-	const base = devPrefix.endsWith('/') ? devPrefix : `${devPrefix}/`
+	const base = withTrailingSlash(devPrefix)
 	const imports: Record<string, string> = {}
 	for (const specifier of modules) {
 		imports[specifier] = `${base}${slugForSharedModule(specifier)}.js`
@@ -111,12 +114,8 @@ export function pluxumSharedModulesVite(
 ): VitePlugin[] {
 	const modules = options.modules ?? FRONTEND_SHARED_MODULES
 	const manifestFileName = options.manifestFileName ?? 'pluxum-importmap.json'
-	const publicBase = (options.publicBase ?? '/').endsWith('/')
-		? (options.publicBase ?? '/')
-		: `${options.publicBase}/`
-	const devPrefix = (options.devPrefix ?? '/__pluxum_shared/').endsWith('/')
-		? (options.devPrefix ?? '/__pluxum_shared/')
-		: `${options.devPrefix}/`
+	const publicBase = withTrailingSlash(options.publicBase ?? '/')
+	const devPrefix = withTrailingSlash(options.devPrefix ?? '/__pluxum_shared/')
 
 	let root = process.cwd()
 	const slugToSpecifier = new Map<string, string>()
@@ -124,21 +123,25 @@ export function pluxumSharedModulesVite(
 		slugToSpecifier.set(`${slugForSharedModule(specifier)}.js`, specifier)
 	}
 
-	const sharedBuildPlugin: VitePlugin = {
-		name: 'pluxum:shared-modules-build',
-		apply: 'build',
+	const sharedHooks: Pick<VitePlugin, 'configResolved' | 'resolveId' | 'load'> = {
 		configResolved(config) {
 			root = config.root
 		},
+		resolveId(id) {
+			return id.startsWith(VIRTUAL_SHARED_PREFIX) ? id : null
+		},
+		load(id) {
+			if (!id.startsWith(VIRTUAL_SHARED_PREFIX)) return null
+			return buildVirtualModuleSource(id.slice(VIRTUAL_SHARED_PREFIX.length), root)
+		},
+	}
+
+	const sharedBuildPlugin: VitePlugin = {
+		name: 'pluxum:shared-modules-build',
+		apply: 'build',
+		...sharedHooks,
 		buildStart() {
-			const envName = Reflect.get(this, 'environment')
-			if (
-				typeof envName === 'object' &&
-				envName !== null &&
-				Reflect.get(envName, 'name') !== 'client'
-			) {
-				return
-			}
+			if (isNonClientEnv(this)) return
 			for (const specifier of modules) {
 				this.emitFile({
 					type: 'chunk',
@@ -148,28 +151,8 @@ export function pluxumSharedModulesVite(
 				})
 			}
 		},
-		resolveId(id) {
-			if (id.startsWith(VIRTUAL_SHARED_PREFIX)) {
-				return id
-			}
-			return null
-		},
-		load(id) {
-			if (!id.startsWith(VIRTUAL_SHARED_PREFIX)) {
-				return null
-			}
-			const specifier = id.slice(VIRTUAL_SHARED_PREFIX.length)
-			return buildVirtualModuleSource(specifier, root)
-		},
 		generateBundle(_outputOptions, bundle) {
-			const envName = Reflect.get(this, 'environment')
-			if (
-				typeof envName === 'object' &&
-				envName !== null &&
-				Reflect.get(envName, 'name') !== 'client'
-			) {
-				return
-			}
+			if (isNonClientEnv(this)) return
 			const imports: Record<string, string> = {}
 			for (const outputItem of Object.values(bundle)) {
 				if (outputItem.type !== 'chunk') continue
@@ -189,22 +172,7 @@ export function pluxumSharedModulesVite(
 	const sharedDevPlugin: VitePlugin = {
 		name: 'pluxum:shared-modules-dev',
 		apply: 'serve',
-		configResolved(config) {
-			root = config.root
-		},
-		resolveId(id) {
-			if (id.startsWith(VIRTUAL_SHARED_PREFIX)) {
-				return id
-			}
-			return null
-		},
-		load(id) {
-			if (!id.startsWith(VIRTUAL_SHARED_PREFIX)) {
-				return null
-			}
-			const specifier = id.slice(VIRTUAL_SHARED_PREFIX.length)
-			return buildVirtualModuleSource(specifier, root)
-		},
+		...sharedHooks,
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {
 				const rawUrl = req.url ?? ''

@@ -119,6 +119,15 @@ export function useRoleName(): (roleId: string) => string {
 	return (roleId) => roleLabel(i18n, roleId, roleList)
 }
 
+/** Role and category name lookups for admin permission views. */
+export function useAdminNames(view: Pick<AdminRolesDto, 'categories'>): Names {
+	const role = useRoleName()
+	return {
+		role,
+		category: (id) => view.categories.find((item) => item.id === id)?.name ?? id,
+	}
+}
+
 // ── Grant drafts ─────────────────────────────────────────────────────────────────────────────
 
 export type GrantDraftItem = Readonly<{

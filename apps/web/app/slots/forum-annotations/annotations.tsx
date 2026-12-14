@@ -1,3 +1,4 @@
+import { isRecord } from '@pluxum/domain'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { ChevronDown, MessageSquareQuote, Trash2 } from 'lucide-react'
@@ -10,8 +11,7 @@ import { Button, IconButton } from '../../components/ui/button'
 import { FormError, MetaItem, MetaList, Timestamp } from '../../components/ui/display'
 import { KeyboardScope } from '../../components/ui/keyboard-scope'
 import { ConfirmDialog } from '../../components/ui/overlay'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
-import { getForumJson } from '../../lib/query'
+import { getForumJson, postExtJson as postForumExtJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
@@ -100,21 +100,17 @@ type AnnotationItem = Readonly<{
 	canDelete: boolean
 }>
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function annotationCountOf(ext: Record<string, unknown>): number {
 	const value = ext[EXT_ID]
-	if (!record(value) || typeof value.count !== 'number') return 0
+	if (!isRecord(value) || typeof value.count !== 'number') return 0
 	return value.count
 }
 
 function parseAnnotations(raw: unknown): AnnotationItem[] {
-	if (!record(raw) || !Array.isArray(raw.items)) return []
+	if (!isRecord(raw) || !Array.isArray(raw.items)) return []
 	return raw.items.flatMap((entry: unknown) => {
 		if (
-			!record(entry) ||
+			!isRecord(entry) ||
 			typeof entry.id !== 'string' ||
 			typeof entry.threadId !== 'string' ||
 			typeof entry.postId !== 'string' ||
@@ -128,7 +124,7 @@ function parseAnnotations(raw: unknown): AnnotationItem[] {
 			return []
 		}
 		const author =
-			record(entry.author) &&
+			isRecord(entry.author) &&
 			typeof entry.author.id === 'string' &&
 			typeof entry.author.handle === 'string' &&
 			typeof entry.author.displayName === 'string'
@@ -160,22 +156,18 @@ async function postExtJson(
 	action: string,
 	payload: unknown,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-	const res = await fetch(`/api/forum/ext/${EXT_ID}/${action}`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json', accept: 'application/json' },
-		credentials: 'same-origin',
-		body: JSON.stringify(payload),
-	})
-	if (res.ok) return { ok: true }
 	try {
-		const data: unknown = await res.json()
-		const localized = apiErrorTextOfBody(i18n, data)
-		if (localized !== null) return { ok: false, error: localized }
-		if (record(data) && typeof data.message === 'string') return { ok: false, error: data.message }
-	} catch {
-		// Fall through to localized fallback.
+		await postForumExtJson(EXT_ID, action, payload, { i18n })
+		return { ok: true }
+	} catch (caught) {
+		return {
+			ok: false,
+			error:
+				caught instanceof Error && caught.message !== ''
+					? caught.message
+					: tm(i18n)`操作失败，请重试`,
+		}
 	}
-	return { ok: false, error: tm(i18n)`操作失败，请重试` }
 }
 
 /** `post.footer`: shows annotation count and expands inline highlight comments for this post. */
@@ -208,7 +200,11 @@ export function AnnotationFooter({ post }: SlotProps['post.footer']) {
 		const onFocusEvent = (event: Event) => {
 			if (!(event instanceof CustomEvent)) return
 			const detail: unknown = event.detail
-			if (!record(detail) || detail.postId !== post.id || typeof detail.annotationId !== 'string') {
+			if (
+				!isRecord(detail) ||
+				detail.postId !== post.id ||
+				typeof detail.annotationId !== 'string'
+			) {
 				return
 			}
 			setOpen(true)

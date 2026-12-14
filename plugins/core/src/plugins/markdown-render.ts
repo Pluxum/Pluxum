@@ -1,24 +1,6 @@
+import { escapeHtml } from '@pluxum/domain'
 import { Marked, type Tokens } from 'marked'
-
-const ESCAPES: Readonly<Record<string, string>> = {
-	'&': '&amp;',
-	'<': '&lt;',
-	'>': '&gt;',
-	'"': '&quot;',
-	"'": '&#39;',
-}
-
-/**
- * Files the forum serves itself (`/api/forum/ext/<extension>/files/<id>`). Only these become
- * images: an outside address would let a post load anything from anywhere into every reader's
- * browser. The forum core enforces the same rule on the HTML.
- */
-const FORUM_FILE =
-	/^\/api\/forum\/ext\/[a-z][a-z0-9-]{0,63}\/files\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-
-function escapeHtml(text: string): string {
-	return text.replaceAll(/[&<>"']/g, (char) => ESCAPES[char] ?? char)
-}
+import { FORUM_FILE } from '../content.ts'
 
 /**
  * The forum's Markdown dialect: CommonMark plus GFM tables, strikethrough and autolinks, with a

@@ -16,8 +16,8 @@ import { t as tm } from '@lingui/core/macro'
 
 import type { Route } from './+types/home'
 import { NewActivityPrompt } from '../components/forum/new-activity'
-import { NoteCard, NoteComposer } from '../components/forum/note-card'
-import { ThreadRow } from '../components/forum/rows'
+import { NoteComposer } from '../components/forum/note-card'
+import { ThreadList } from '../components/forum/rows'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
 import { Button, ButtonLink, IconButton } from '../components/ui/button'
@@ -285,29 +285,14 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 						) : (
 							// The same rows as a category's list; the overview's mix of categories shows each row's.
 							<div className="@container/threads">
-								<Panel
-									as="ul"
+								<ThreadList
+									items={recentThreads.items}
+									hrefOf={(item) => `/c/${item.category.slug}/t/${item.ref}`}
+									categoryOf={(item) => item.category}
+									time={feed.tab === 'latest' && feed.order === 'new' ? 'created' : 'last'}
+									freshId={fresh}
 									className="divide-line divide-y max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 max-sm:border-t-0"
-								>
-									{recentThreads.items.map((item) =>
-										item.kind === 'note' ? (
-											<NoteCard
-												key={item.id}
-												thread={item}
-												href={`/c/${item.category.slug}/t/${item.ref}`}
-												fresh={item.id === fresh}
-											/>
-										) : (
-											<ThreadRow
-												key={item.id}
-												thread={item}
-												href={`/c/${item.category.slug}/t/${item.ref}`}
-												category={item.category}
-												time={feed.tab === 'latest' && feed.order === 'new' ? 'created' : 'last'}
-											/>
-										),
-									)}
-								</Panel>
+								/>
 							</div>
 						)}
 						<Pager

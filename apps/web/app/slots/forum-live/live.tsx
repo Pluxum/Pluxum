@@ -1,20 +1,17 @@
-import type { ThreadDto } from '@pluxum/domain'
-import { AlertDialog } from '@heroui/react'
-import { t as tm } from '@lingui/core/macro'
+import { isRecord, type ThreadDto } from '@pluxum/domain'
 import { Radio, Sparkles, StopCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useFetcher, useRevalidator, useRouteLoaderData } from 'react-router'
+import { useRevalidator, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
 import { FormError, Tag } from '../../components/ui/display'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
-import { ConfirmDialog } from '../../components/ui/overlay'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { ConfirmDialog, ErrorDialog } from '../../components/ui/overlay'
 import { useComposerOptions } from '../../lib/composer-options'
+import { useExtAction } from '../../lib/ext-action'
+import { postExtJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '../../routes/ext-action'
 import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-live'
@@ -34,13 +31,9 @@ type StreamEntry = Readonly<{
 	createdAt: string
 }>
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function liveOf(thread: ThreadDto): LiveExt | null {
 	const value = thread.ext[EXT_ID]
-	if (!record(value)) return null
+	if (!isRecord(value)) return null
 	if (
 		(value.status !== 'live' && value.status !== 'ended') ||
 		typeof value.startedAt !== 'string' ||
@@ -58,9 +51,9 @@ function liveOf(thread: ThreadDto): LiveExt | null {
 }
 
 function parseStreamPosts(raw: unknown): StreamEntry[] {
-	if (!record(raw) || !Array.isArray(raw.posts)) return []
+	if (!isRecord(raw) || !Array.isArray(raw.posts)) return []
 	return raw.posts.flatMap((entry: unknown) =>
-		record(entry) &&
+		isRecord(entry) &&
 		typeof entry.id === 'string' &&
 		typeof entry.number === 'number' &&
 		typeof entry.authorDisplayName === 'string' &&
@@ -142,7 +135,7 @@ export function LiveHeader({ thread }: SlotProps['thread.header']) {
 							return added.length === 0 ? prev : [...prev, ...added].slice(-16)
 						})
 					}
-					if (record(json) && json.status !== 'live') {
+					if (isRecord(json) && json.status !== 'live') {
 						void revalidator.revalidate()
 						return
 					}
@@ -191,22 +184,12 @@ export function LiveHeader({ thread }: SlotProps['thread.header']) {
 		setEnding(true)
 		setError(undefined)
 		try {
-			const res = await fetch(`/api/forum/ext/${EXT_ID}/end`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				credentials: 'same-origin',
-				body: JSON.stringify({ threadId: thread.id }),
-			})
-			if (!res.ok) {
-				const json: unknown = await res.json().catch(() => null)
-				setError(apiErrorTextOfBody(i18n, json) ?? tm(i18n)`操作失败，请重试`)
-			} else {
-				setIncoming([])
-				setConfirmingEnd(false)
-				void revalidator.revalidate()
-			}
-		} catch {
-			setError(t`操作失败`)
+			await postExtJson(EXT_ID, 'end', { threadId: thread.id }, { i18n })
+			setIncoming([])
+			setConfirmingEnd(false)
+			void revalidator.revalidate()
+		} catch (caught) {
+			setError(caught instanceof Error && caught.message !== '' ? caught.message : t`操作失败`)
 		} finally {
 			setEnding(false)
 		}
@@ -295,37 +278,18 @@ export function LiveHeader({ thread }: SlotProps['thread.header']) {
 				)}
 			</div>
 
-			<AlertDialog
+			<ConfirmDialog
 				isOpen={confirmingEnd && canEnd}
-				onOpenChange={(next) => {
-					if (!ending) setConfirmingEnd(next)
+				onOpenChange={setConfirmingEnd}
+				title={t`结束现场并生成纪要？`}
+				body={t`结束后将停止实时流并自动在主题下发表一份现场回顾纪要回复。`}
+				confirmLabel={t`确认结束`}
+				isPending={ending}
+				error={error}
+				onConfirm={() => {
+					void finishLive()
 				}}
-			>
-				<AlertDialog.Backdrop isDismissable={!ending} isKeyboardDismissDisabled={ending}>
-					<AlertDialog.Container size="sm">
-						<AlertDialog.Dialog>
-							<KeyboardScope>
-								<AlertDialog.Header>
-									<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
-										<Trans>结束现场并生成纪要？</Trans>
-									</AlertDialog.Heading>
-								</AlertDialog.Header>
-								<AlertDialog.Body className="text-ink">
-									<Trans>结束后将停止实时流并自动在主题下发表一份现场回顾纪要回复。</Trans>
-								</AlertDialog.Body>
-								<AlertDialog.Footer className="flex justify-end gap-2">
-									<Button tone="ghost" isDisabled={ending} onPress={() => setConfirmingEnd(false)}>
-										<Trans>取消</Trans>
-									</Button>
-									<Button tone="danger" isPending={ending} onPress={() => void finishLive()}>
-										<Trans>确认结束</Trans>
-									</Button>
-								</AlertDialog.Footer>
-							</KeyboardScope>
-						</AlertDialog.Dialog>
-					</AlertDialog.Container>
-				</AlertDialog.Backdrop>
-			</AlertDialog>
+			/>
 		</>
 	)
 }
@@ -335,8 +299,8 @@ export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 	const { t } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
 	const context = useThreadContext()
-	const fetcher = useFetcher<ExtActionResult>()
-	const { submit } = fetcher
+	const action = useExtAction(EXT_ID)
+	const { submit, busy, error } = action
 	const [confirmingEnd, setConfirmingEnd] = useState(false)
 	const [errorOpen, setErrorOpen] = useState(false)
 
@@ -348,19 +312,16 @@ export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 		!post.deleted &&
 		viewer !== null &&
 		(context.thread.author.id === viewer.id || context.can.moderate)
-	const busy = fetcher.state !== 'idle'
-	const error =
-		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
 
 	const [wasBusy, setWasBusy] = useState(false)
 	if (busy && !wasBusy) {
 		setWasBusy(true)
 	} else if (!busy && wasBusy) {
 		setWasBusy(false)
-		if (fetcher.data?.ok === true) {
+		if (action.data?.ok === true) {
 			setConfirmingEnd(false)
 			setErrorOpen(false)
-		} else if (fetcher.data?.ok === false && !confirmingEnd) {
+		} else if (action.data?.ok === false && !confirmingEnd) {
 			setErrorOpen(true)
 		}
 	}
@@ -381,11 +342,7 @@ export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 						setConfirmingEnd(true)
 						return
 					}
-					void submit(JSON.stringify({ threadId }), {
-						method: 'post',
-						action: `/ext/${EXT_ID}/start`,
-						encType: 'application/json',
-					})
+					submit('start', { threadId })
 				},
 			},
 		])
@@ -403,39 +360,14 @@ export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 				confirmLabel={t`确认结束`}
 				isPending={busy}
 				error={error}
-				onConfirm={() => {
-					void submit(JSON.stringify({ threadId: context.thread.id }), {
-						method: 'post',
-						action: `/ext/${EXT_ID}/end`,
-						encType: 'application/json',
-					})
-				}}
+				onConfirm={() => submit('end', { threadId: context.thread.id })}
 			/>
-			{errorOpen && error !== undefined && (
-				<AlertDialog isOpen onOpenChange={setErrorOpen}>
-					<AlertDialog.Backdrop isKeyboardDismissDisabled={false}>
-						<AlertDialog.Container size="sm">
-							<AlertDialog.Dialog>
-								<KeyboardScope>
-									<AlertDialog.Header>
-										<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
-											<Trans>无法开启现场模式</Trans>
-										</AlertDialog.Heading>
-									</AlertDialog.Header>
-									<AlertDialog.Body>
-										<FormError message={error} />
-									</AlertDialog.Body>
-									<AlertDialog.Footer className="flex justify-end">
-										<Button tone="primary" onPress={() => setErrorOpen(false)}>
-											<Trans>知道了</Trans>
-										</Button>
-									</AlertDialog.Footer>
-								</KeyboardScope>
-							</AlertDialog.Dialog>
-						</AlertDialog.Container>
-					</AlertDialog.Backdrop>
-				</AlertDialog>
-			)}
+			<ErrorDialog
+				isOpen={errorOpen}
+				onClose={() => setErrorOpen(false)}
+				title={<Trans>无法开启现场模式</Trans>}
+				error={error}
+			/>
 		</>
 	)
 }

@@ -1,7 +1,7 @@
 import type { UserBanStatusDto, UserProfileDto } from '@pluxum/domain'
 import { Ban, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
-import { useFetcher, useRouteLoaderData } from 'react-router'
+import { useRouteLoaderData } from 'react-router'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
@@ -9,8 +9,8 @@ import { Button } from '../../components/ui/button'
 import { NativeSelect } from '../../components/ui/field'
 import { FormError, Panel, SectionLabel, Tag, Timestamp } from '../../components/ui/display'
 import { ConfirmDialog } from '../../components/ui/overlay'
+import { useExtAction } from '../../lib/ext-action'
 import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '../../routes/ext-action'
 
 const EXT_ID = 'forum-moderation'
 const REASON_MAX = 500
@@ -157,17 +157,15 @@ export function UserBanManagement({ profile }: { profile: UserProfileDto }) {
 
 function BanForm({ userId }: { userId: string }) {
 	const { t, i18n } = useLingui()
-	const fetcher = useFetcher<ExtActionResult>()
+	const action = useExtAction(EXT_ID)
 	const [reason, setReason] = useState('')
 	const [duration, setDuration] = useState('24')
 	const [confirming, setConfirming] = useState(false)
-	const [handledData, setHandledData] = useState(fetcher.data)
-	const submitting = fetcher.state !== 'idle'
-	const error =
-		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
+	const [handledData, setHandledData] = useState(action.data)
+	const { busy: submitting, error } = action
 
-	if (!submitting && fetcher.data?.ok === true && fetcher.data !== handledData) {
-		setHandledData(fetcher.data)
+	if (!submitting && action.data?.ok === true && action.data !== handledData) {
+		setHandledData(action.data)
 		setConfirming(false)
 		setReason('')
 	}
@@ -180,18 +178,12 @@ function BanForm({ userId }: { userId: string }) {
 	const executeBan = () => {
 		if (!trimmedReason) return
 		const durationHours = duration === '' ? undefined : Number(duration)
-		void fetcher.submit(
-			{
-				userId,
-				reason: trimmedReason,
-				...(durationHours !== undefined && Number.isFinite(durationHours) ? { durationHours } : {}),
-			},
-			{
-				method: 'post',
-				action: `/ext/${EXT_ID}/ban`,
-				encType: 'application/json',
-			},
-		)
+		action.submit('ban', {
+			userId,
+			reason: trimmedReason,
+			durationHours:
+				durationHours !== undefined && Number.isFinite(durationHours) ? durationHours : undefined,
+		})
 	}
 
 	return (
@@ -259,33 +251,21 @@ function BanForm({ userId }: { userId: string }) {
 
 function UnbanForm({ userId }: { userId: string }) {
 	const { t } = useLingui()
-	const fetcher = useFetcher<ExtActionResult>()
+	const action = useExtAction(EXT_ID)
 	const [note, setNote] = useState('')
 	const [confirming, setConfirming] = useState(false)
-	const [handledData, setHandledData] = useState(fetcher.data)
-	const submitting = fetcher.state !== 'idle'
-	const error =
-		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
+	const [handledData, setHandledData] = useState(action.data)
+	const { busy: submitting, error } = action
 
-	if (!submitting && fetcher.data?.ok === true && fetcher.data !== handledData) {
-		setHandledData(fetcher.data)
+	if (!submitting && action.data?.ok === true && action.data !== handledData) {
+		setHandledData(action.data)
 		setConfirming(false)
 		setNote('')
 	}
 
 	const executeUnban = () => {
 		const trimmed = note.trim()
-		void fetcher.submit(
-			{
-				userId,
-				...(trimmed ? { reason: trimmed } : {}),
-			},
-			{
-				method: 'post',
-				action: `/ext/${EXT_ID}/unban`,
-				encType: 'application/json',
-			},
-		)
+		action.submit('unban', { userId, reason: trimmed || undefined })
 	}
 
 	return (

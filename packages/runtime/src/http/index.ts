@@ -108,15 +108,6 @@ export async function serveSafeFile(
 	return filePath ? serveResolvedFile(filePath, cacheControl) : null
 }
 
-function normalizeOriginEntry(raw: string): string {
-	const trimmed = raw.trim()
-	if (trimmed === '') return ''
-	if (trimmed.includes('://')) {
-		return new URL(trimmed).host
-	}
-	return trimmed
-}
-
 /**
  * Merges build-time `allowedActionOrigins` with runtime origins (e.g. `FORUM_WEB_PUBLIC_ORIGIN`),
  * matching React Router's host-or-wildcard matching expectations.
@@ -127,10 +118,9 @@ export function mergeAllowedActionOrigins(
 ): string[] | undefined {
 	const merged = new Set<string>(builtOrigins ?? [])
 	for (const origin of extraOrigins) {
-		if (!origin) continue
-		const trimmed = origin.trim()
+		const trimmed = origin?.trim()
 		if (!trimmed) continue
-		const normalized = normalizeOriginEntry(trimmed)
+		const normalized = trimmed.includes('://') ? new URL(trimmed).host : trimmed
 		if (normalized) merged.add(normalized)
 	}
 	return merged.size > 0 ? [...merged] : undefined
@@ -329,10 +319,6 @@ export interface CreatePluxumSingleProcessServerOptions {
 	readonly listen?: boolean
 }
 
-function isReactRouterBuildRequest(): boolean {
-	return process.env.IS_RR_BUILD_REQUEST === 'yes'
-}
-
 /**
  * Unifies Hono API routes, protocol endpoints, static assets, and React Router 8 SSR
  * inside a single Node process with runtime-merged `allowedActionOrigins` and `RouterContextProvider`.
@@ -352,10 +338,9 @@ export async function createPluxumSingleProcessServer(
 		const assetsDir = options.clientAssetsDir
 		rootApp.get('/assets/*', async (c, next) => {
 			const relPath = c.req.path.slice('/assets/'.length)
-			const res = await serveSafeFile(assetsDir, relPath, 'public, max-age=31536000, immutable')
-			if (res) return res
-			await next()
-			return undefined
+			return (
+				(await serveSafeFile(assetsDir, relPath, 'public, max-age=31536000, immutable')) ?? next()
+			)
 		})
 	}
 	if (options.publicAssetsDir) {
@@ -363,14 +348,12 @@ export async function createPluxumSingleProcessServer(
 		rootApp.get('*', async (c, next) => {
 			const reqPath = c.req.path
 			if (reqPath === '/' || reqPath.startsWith('/api/') || reqPath.startsWith('/plugin-assets/')) {
-				await next()
-				return undefined
+				return next()
 			}
-			const relPath = reqPath.replace(/^\/+/, '')
-			const res = await serveSafeFile(publicDir, relPath, 'public, max-age=3600')
-			if (res) return res
-			await next()
-			return undefined
+			return (
+				(await serveSafeFile(publicDir, reqPath.replace(/^\/+/, ''), 'public, max-age=3600')) ??
+				next()
+			)
 		})
 	}
 
@@ -405,7 +388,7 @@ export async function createPluxumSingleProcessServer(
 			...rawBuild,
 			allowedActionOrigins: allowedOrigins,
 		}
-		if (!production || cachedProdBuild === null) {
+		if (!production) {
 			return {
 				build: buildWithOrigins,
 				handler: createRequestHandler(buildWithOrigins, mode),
@@ -430,7 +413,9 @@ export async function createPluxumSingleProcessServer(
 
 	const shouldListen =
 		options.listen ??
-		(production && !isReactRouterBuildRequest() && process.env.PLUXUM_NO_LISTEN !== '1')
+		(production &&
+			process.env.IS_RR_BUILD_REQUEST !== 'yes' &&
+			process.env.PLUXUM_NO_LISTEN !== '1')
 
 	if (shouldListen) {
 		const port = options.port ?? Number(process.env.PORT ?? 3000)

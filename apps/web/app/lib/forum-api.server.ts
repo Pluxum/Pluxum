@@ -127,26 +127,32 @@ function parseJson(raw: string): unknown {
 
 type CallInit = Readonly<{ method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown }>
 
-/**
- * One API call on behalf of the incoming page request. Expected failures come back as values so
- * that loaders can turn them into a status page and actions into a form message.
- */
-async function call<T>(request: Request, path: string, init: CallInit = {}): Promise<ApiResult<T>> {
+type DispatchResult =
+	| Readonly<{ ok: true; response: Response; raw: string; body: unknown }>
+	| Readonly<{ ok: false; status: number; error: ApiError }>
+
+async function dispatchJson(
+	request: Request,
+	path: string,
+	options: Readonly<{
+		method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+		body?: unknown
+		forwardHeaders: readonly string[]
+	}>,
+): Promise<DispatchResult> {
 	const headers = new Headers({ accept: 'application/json' })
-	// The visitor's session travels with the call, and so does the browser's Origin: forum-api
-	// refuses writes that a page on another site made the browser send.
-	for (const name of ['cookie', 'origin']) {
+	for (const name of options.forwardHeaders) {
 		const value = request.headers.get(name)
 		if (value !== null) headers.set(name, value)
 	}
-	if (init.body !== undefined) headers.set('content-type', 'application/json')
+	if (options.body !== undefined) headers.set('content-type', 'application/json')
 	let response: Response
 	try {
 		response = await dispatchApiRequest(
-			new Request(resolveApiUrl(request, `/api/forum${path}`), {
-				method: init.method ?? 'GET',
+			new Request(resolveApiUrl(request, path), {
+				method: options.method,
 				headers,
-				body: init.body === undefined ? undefined : JSON.stringify(init.body),
+				body: options.body === undefined ? undefined : JSON.stringify(options.body),
 				signal: request.signal,
 			}),
 		)
@@ -157,14 +163,6 @@ async function call<T>(request: Request, path: string, init: CallInit = {}): Pro
 	// 204 (a delete) has no body; it reads as null.
 	const raw = await response.text().catch(() => '')
 	const body: unknown = parseJson(raw)
-	// Notification titles and stand-in users arrive as keys: word them in the visitor's language.
-	if (
-		response.ok &&
-		body !== null &&
-		(raw.includes('"titleKey"') || raw.includes('"placeholder"'))
-	) {
-		localizeBody(await i18nFromRequest(request), body)
-	}
 	if (!response.ok) {
 		return {
 			ok: false,
@@ -172,8 +170,31 @@ async function call<T>(request: Request, path: string, init: CallInit = {}): Pro
 			error: (await apiErrorOf(request, body)) ?? (await unavailableOf(request)),
 		}
 	}
+	return { ok: true, response, raw, body }
+}
+
+/**
+ * One API call on behalf of the incoming page request. Expected failures come back as values so
+ * that loaders can turn them into a status page and actions into a form message.
+ */
+async function call<T>(request: Request, path: string, init: CallInit = {}): Promise<ApiResult<T>> {
+	// The visitor's session travels with the call, and so does the browser's Origin: forum-api
+	// refuses writes that a page on another site made the browser send.
+	const dispatched = await dispatchJson(request, `/api/forum${path}`, {
+		method: init.method ?? 'GET',
+		body: init.body,
+		forwardHeaders: ['cookie', 'origin'],
+	})
+	if (!dispatched.ok) return dispatched
+	// Notification titles and stand-in users arrive as keys: word them in the visitor's language.
+	if (
+		dispatched.body !== null &&
+		(dispatched.raw.includes('"titleKey"') || dispatched.raw.includes('"placeholder"'))
+	) {
+		localizeBody(await i18nFromRequest(request), dispatched.body)
+	}
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- forum-api validates every success response against the schema these DTO types mirror; this is the one place that trust is stated.
-	return { ok: true, value: body as T }
+	return { ok: true, value: dispatched.body as T }
 }
 
 export type AccountOptions = Readonly<{
@@ -192,39 +213,17 @@ export async function accountsCall<T>(
 	path: string,
 	body?: unknown,
 ): Promise<Readonly<{ result: ApiResult<T>; setCookie: string | null }>> {
-	const headers = new Headers({ accept: 'application/json' })
-	for (const name of ['cookie', 'origin', 'user-agent', 'x-forwarded-for']) {
-		const value = request.headers.get(name)
-		if (value !== null) headers.set(name, value)
-	}
-	if (body !== undefined) headers.set('content-type', 'application/json')
-	let response: Response
-	try {
-		response = await dispatchApiRequest(
-			new Request(resolveApiUrl(request, `/api/forum/accounts${path}`), {
-				method: body === undefined ? 'GET' : 'POST',
-				headers,
-				body: body === undefined ? undefined : JSON.stringify(body),
-				signal: request.signal,
-			}),
-		)
-	} catch (error) {
-		if (request.signal.aborted) throw error
-		return {
-			result: { ok: false, status: 502, error: await unavailableOf(request) },
-			setCookie: null,
-		}
-	}
-	const parsed: unknown = parseJson(await response.text().catch(() => ''))
-	if (!response.ok) {
-		const error = (await apiErrorOf(request, parsed)) ?? (await unavailableOf(request))
-		return { result: { ok: false, status: response.status, error }, setCookie: null }
-	}
-	const setCookies = response.headers.getSetCookie()
+	const dispatched = await dispatchJson(request, `/api/forum/accounts${path}`, {
+		method: body === undefined ? 'GET' : 'POST',
+		body,
+		forwardHeaders: ['cookie', 'origin', 'user-agent', 'x-forwarded-for'],
+	})
+	if (!dispatched.ok) return { result: dispatched, setCookie: null }
+	const setCookies = dispatched.response.headers.getSetCookie()
 	return {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the accounts plugin answers these shapes; see plugins/auth/src/accounts.
-		result: { ok: true, value: parsed as T },
-		setCookie: setCookies[0] ?? response.headers.get('set-cookie'),
+		result: { ok: true, value: dispatched.body as T },
+		setCookie: setCookies[0] ?? dispatched.response.headers.get('set-cookie'),
 	}
 }
 
@@ -240,9 +239,20 @@ function hasForumSessionCookie(request: Request): boolean {
 		.some((part) => /^(?:__Host-)?forum_session=/.test(part.trim()))
 }
 
-function pageQuery(page: number): string {
-	return page > 1 ? `?page=${page}` : ''
+function withQuery(
+	path: string,
+	entries: Readonly<Record<string, string | number | boolean | undefined>>,
+): string {
+	const params = new URLSearchParams()
+	for (const [key, value] of Object.entries(entries)) {
+		if (value !== undefined && value !== false) params.set(key, String(value))
+	}
+	const qs = params.toString()
+	return qs === '' ? path : `${path}?${qs}`
 }
+
+const pageIfAfterFirst = (page: number | undefined): number | undefined =>
+	page !== undefined && page > 1 ? page : undefined
 
 /** The 1-based page search parameter of a page URL; anything malformed is page 1. */
 export function pageParam(request: Request, param = 'page'): number {
@@ -252,24 +262,14 @@ export function pageParam(request: Request, param = 'page'): number {
 
 /** Builds the `/search?...` API path from a `SearchRequest`. */
 export function buildSearchApiPath(query: SearchRequest): string {
-	const params = new URLSearchParams()
-	params.set('q', query.query)
-	if (query.categoryId !== undefined && query.categoryId !== '') {
-		params.set('categoryId', query.categoryId)
-	}
-	if (query.authorId !== undefined && query.authorId !== '') {
-		params.set('authorId', query.authorId)
-	}
-	if (query.threadsOnly === true) {
-		params.set('threadsOnly', 'true')
-	}
-	if (query.page !== undefined && query.page > 1) {
-		params.set('page', String(query.page))
-	}
-	if (query.pageSize !== undefined) {
-		params.set('pageSize', String(query.pageSize))
-	}
-	return `/search?${params.toString()}`
+	return withQuery('/search', {
+		q: query.query,
+		categoryId: query.categoryId || undefined,
+		authorId: query.authorId || undefined,
+		threadsOnly: query.threadsOnly === true,
+		page: pageIfAfterFirst(query.page),
+		pageSize: query.pageSize,
+	})
 }
 
 export type NotificationsQuery = Readonly<{
@@ -280,18 +280,11 @@ export type NotificationsQuery = Readonly<{
 
 /** Builds the `/ext/forum-notifications/list?...` API path from a `NotificationsQuery`. */
 export function buildNotificationsApiPath(query: NotificationsQuery = {}): string {
-	const params = new URLSearchParams()
-	if (query.unreadOnly === true) {
-		params.set('unreadOnly', 'true')
-	}
-	if (query.page !== undefined && query.page > 1) {
-		params.set('page', String(query.page))
-	}
-	if (query.pageSize !== undefined) {
-		params.set('pageSize', String(query.pageSize))
-	}
-	const qs = params.toString()
-	return qs === '' ? '/ext/forum-notifications/list' : `/ext/forum-notifications/list?${qs}`
+	return withQuery('/ext/forum-notifications/list', {
+		unreadOnly: query.unreadOnly === true,
+		page: pageIfAfterFirst(query.page),
+		pageSize: query.pageSize,
+	})
 }
 
 export type ModerationQueueQuery = Readonly<{
@@ -302,18 +295,11 @@ export type ModerationQueueQuery = Readonly<{
 
 /** Builds the `/ext/forum-moderation/queue?...` API path from a `ModerationQueueQuery`. */
 export function buildModerationQueueApiPath(query: ModerationQueueQuery = {}): string {
-	const params = new URLSearchParams()
-	if (query.status !== undefined && query.status !== 'open') {
-		params.set('status', query.status)
-	}
-	if (query.page !== undefined && query.page > 1) {
-		params.set('page', String(query.page))
-	}
-	if (query.pageSize !== undefined) {
-		params.set('pageSize', String(query.pageSize))
-	}
-	const qs = params.toString()
-	return qs === '' ? '/ext/forum-moderation/queue' : `/ext/forum-moderation/queue?${qs}`
+	return withQuery('/ext/forum-moderation/queue', {
+		status: query.status !== undefined && query.status !== 'open' ? query.status : undefined,
+		page: pageIfAfterFirst(query.page),
+		pageSize: query.pageSize,
+	})
 }
 
 export type ModerationLogsQuery = Readonly<{
@@ -323,15 +309,10 @@ export type ModerationLogsQuery = Readonly<{
 
 /** Builds the `/ext/forum-moderation/logs?...` API path from a `ModerationLogsQuery`. */
 export function buildModerationLogsApiPath(query: ModerationLogsQuery = {}): string {
-	const params = new URLSearchParams()
-	if (query.page !== undefined && query.page > 1) {
-		params.set('page', String(query.page))
-	}
-	if (query.pageSize !== undefined) {
-		params.set('pageSize', String(query.pageSize))
-	}
-	const qs = params.toString()
-	return qs === '' ? '/ext/forum-moderation/logs' : `/ext/forum-moderation/logs?${qs}`
+	return withQuery('/ext/forum-moderation/logs', {
+		page: pageIfAfterFirst(query.page),
+		pageSize: query.pageSize,
+	})
 }
 
 export const forumApi = {
@@ -407,16 +388,16 @@ export const forumApi = {
 	categoryThreads: (request: Request, slug: string, page = 1) =>
 		call<CategoryThreadsDto>(
 			request,
-			`/categories/${encodeURIComponent(slug)}/threads${pageQuery(page)}`,
+			withQuery(`/categories/${encodeURIComponent(slug)}/threads`, {
+				page: pageIfAfterFirst(page),
+			}),
 		),
 	/** `expand`: a top-level floor on the page whose replies are all wanted. */
-	thread: (request: Request, id: string, page = 1, expand?: number) => {
-		const query = new URLSearchParams()
-		if (page > 1) query.set('page', String(page))
-		if (expand !== undefined) query.set('expand', String(expand))
-		const search = query.size > 0 ? `?${query}` : ''
-		return call<ThreadDetailDto>(request, `/threads/${encodeURIComponent(id)}${search}`)
-	},
+	thread: (request: Request, id: string, page = 1, expand?: number) =>
+		call<ThreadDetailDto>(
+			request,
+			withQuery(`/threads/${encodeURIComponent(id)}`, { page: pageIfAfterFirst(page), expand }),
+		),
 	floorLocation: (request: Request, threadRef: string, floor: number) =>
 		call<FloorLocationDto>(
 			request,
@@ -464,13 +445,14 @@ export const forumApi = {
 		call<null>(request, `/posts/${encodeURIComponent(id)}`, {
 			method: 'DELETE',
 		}),
-	userProfile: (request: Request, id: string, page = 1, kind: ThreadKind = 'topic') => {
-		const query = new URLSearchParams()
-		if (page > 1) query.set('page', String(page))
-		if (kind === 'note') query.set('kind', 'note')
-		const search = query.size > 0 ? `?${query}` : ''
-		return call<UserProfileDto>(request, `/users/${encodeURIComponent(id)}${search}`)
-	},
+	userProfile: (request: Request, id: string, page = 1, kind: ThreadKind = 'topic') =>
+		call<UserProfileDto>(
+			request,
+			withQuery(`/users/${encodeURIComponent(id)}`, {
+				page: pageIfAfterFirst(page),
+				kind: kind === 'note' ? 'note' : undefined,
+			}),
+		),
 	updateProfile: (
 		request: Request,
 		id: string,
@@ -481,18 +463,21 @@ export const forumApi = {
 			body,
 		}),
 	/** One page of a collection (Pluxum Collections); 404 while stopped, unknown or private. */
-	collection: (request: Request, id: string, page: number) => {
-		const query = new URLSearchParams({ id })
-		if (page > 1) query.set('page', String(page))
-		return call<CollectionPageDto>(request, `/ext/forum-collections/get?${query}`)
-	},
+	collection: (request: Request, id: string, page: number) =>
+		call<CollectionPageDto>(
+			request,
+			withQuery('/ext/forum-collections/get', { id, page: pageIfAfterFirst(page) }),
+		),
 	/** One page of a topic (Pluxum Tags); 404 while the plugin is stopped or the topic is unknown. */
-	tagThreads: (request: Request, name: string, order: TagOrder, page: number) => {
-		const query = new URLSearchParams({ name })
-		if (order !== 'active') query.set('order', order)
-		if (page > 1) query.set('page', String(page))
-		return call<TagPageDto>(request, `/ext/forum-tags/threads?${query}`)
-	},
+	tagThreads: (request: Request, name: string, order: TagOrder, page: number) =>
+		call<TagPageDto>(
+			request,
+			withQuery('/ext/forum-tags/threads', {
+				name,
+				order: order !== 'active' ? order : undefined,
+				page: pageIfAfterFirst(page),
+			}),
+		),
 	/** The signed-in member's conversations (Pluxum Messages). */
 	conversations: (request: Request) => call<ConversationList>(request, '/ext/forum-messages/list'),
 	conversation: (request: Request, id: string) =>
@@ -510,14 +495,15 @@ export const forumApi = {
 	adminUsers: (
 		request: Request,
 		filter: Readonly<{ query: string; roleId: string; page: number }>,
-	) => {
-		const params = new URLSearchParams()
-		if (filter.query !== '') params.set('query', filter.query)
-		if (filter.roleId !== '') params.set('roleId', filter.roleId)
-		if (filter.page > 1) params.set('page', String(filter.page))
-		const search = params.size > 0 ? `?${params}` : ''
-		return call<AdminUserPageDto>(request, `/admin/users${search}`)
-	},
+	) =>
+		call<AdminUserPageDto>(
+			request,
+			withQuery('/admin/users', {
+				query: filter.query || undefined,
+				roleId: filter.roleId || undefined,
+				page: pageIfAfterFirst(filter.page),
+			}),
+		),
 	adminUserPermissions: (request: Request, id: string) =>
 		call<AdminUserPermissionsDto>(request, `/admin/users/${encodeURIComponent(id)}/permissions`),
 	adminRoles: (request: Request) => call<AdminRolesDto>(request, '/admin/roles'),

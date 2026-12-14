@@ -1,4 +1,4 @@
-import type { ForumNotification } from '@pluxum/domain'
+import { escapeHtml, type ForumNotification } from '@pluxum/domain'
 import {
 	DEFAULT_MAIL_LOCALE,
 	DEFAULT_TEMPLATES,
@@ -7,6 +7,8 @@ import {
 	type MailLocale,
 	type MailTemplates,
 } from './templates.ts'
+
+export { escapeHtml, normalizeEmail } from '@pluxum/domain'
 
 /** A message ready for the transport: plain text plus an equivalent HTML part. */
 export type MailMessage = Readonly<{
@@ -24,36 +26,11 @@ export type MailSite = Readonly<{
 	url: string | undefined
 }>
 
-const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/u
-
-const EMAIL_MAX = 254
-
-/** A trimmed, lower-cased address when it looks deliverable, else null. */
-export function normalizeEmail(input: string): string | null {
-	const value = input.trim()
-	if (value.length === 0 || value.length > EMAIL_MAX || !EMAIL.test(value)) return null
-	const at = value.lastIndexOf('@')
-	// The domain is case-insensitive; the local part is left as typed.
-	return `${value.slice(0, at)}@${value.slice(at + 1).toLowerCase()}`
-}
-
 /** `a***@example.com`: enough to recognise one's own address, not to harvest it. */
 export function maskEmail(email: string): string {
 	const at = email.lastIndexOf('@')
 	if (at < 1) return '***'
 	return `${email[0]}***${email.slice(at)}`
-}
-
-const ESCAPES: Readonly<Record<string, string>> = {
-	'&': '&amp;',
-	'<': '&lt;',
-	'>': '&gt;',
-	'"': '&quot;',
-	"'": '&#39;',
-}
-
-export function escapeHtml(value: string): string {
-	return value.replaceAll(/[&<>"']/g, (char) => ESCAPES[char] ?? char)
 }
 
 /** Joins the site origin and a forum path; undefined without an origin or a forum path. */
@@ -137,23 +114,5 @@ export function notificationMail(
 		subject: subjectOf(render('notificationSubject') || values.title || site.name),
 		text,
 		html: layout(site, locale, bodyHtml(body) + button, escapeHtml(footer) + settingsHtml),
-	}
-}
-
-/** The test mail sent from `/admin` to check the SMTP settings. */
-export function testMail(
-	to: string,
-	site: MailSite,
-	locale: MailLocale,
-	templates: MailTemplates,
-): MailMessage {
-	const defaults = DEFAULT_TEMPLATES[locale]
-	const values = { siteName: site.name }
-	const text = renderTemplate(templates.testBody || defaults.testBody, values)
-	return {
-		to,
-		subject: subjectOf(renderTemplate(templates.testSubject || defaults.testSubject, values)),
-		text,
-		html: layout(site, locale, bodyHtml(text)),
 	}
 }

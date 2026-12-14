@@ -523,9 +523,8 @@ export function resolvePermission(
 		let highest: BuiltInRole = baseRole
 		for (const id of [...globalAssigned, ...ctxScoped]) {
 			for (const inherited of model.closure.get(id) ?? []) {
-				if (isBuiltInRole(inherited.id)) {
-					if (signedIn && inherited.id === 'guest') continue
-					if (defaultRank(inherited.id) > defaultRank(highest)) highest = inherited.id
+				if (isBuiltInRole(inherited.id) && defaultRank(inherited.id) > defaultRank(highest)) {
+					highest = inherited.id
 				}
 			}
 		}

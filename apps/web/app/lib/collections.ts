@@ -1,5 +1,5 @@
 // Collections (Pluxum Collections): the shapes its ext actions answer.
-import type { RecentThreadDto } from '@pluxum/domain'
+import { isRecord, type RecentThreadDto } from '@pluxum/domain'
 
 export const COLLECTIONS_EXT_ID = 'forum-collections'
 /** The plugin's limits, as its server checks them. */
@@ -38,12 +38,9 @@ export type CollectionPageDto = Readonly<{
 	total: number
 }>
 
-const record = (value: unknown): value is Record<string, unknown> =>
-	typeof value === 'object' && value !== null
-
 function isSummary(value: unknown): value is CollectionSummary {
 	return (
-		record(value) &&
+		isRecord(value) &&
 		typeof value.id === 'string' &&
 		typeof value.name === 'string' &&
 		typeof value.description === 'string' &&
@@ -55,7 +52,7 @@ function isSummary(value: unknown): value is CollectionSummary {
 
 function isOwn(value: unknown): value is OwnCollection {
 	return (
-		record(value) &&
+		isRecord(value) &&
 		typeof value.id === 'string' &&
 		typeof value.name === 'string' &&
 		typeof value.public === 'boolean' &&
@@ -65,7 +62,7 @@ function isOwn(value: unknown): value is OwnCollection {
 }
 
 const itemsOf = (body: unknown): unknown[] =>
-	record(body) && Array.isArray(body.items) ? body.items : []
+	isRecord(body) && Array.isArray(body.items) ? body.items : []
 
 /** The collections in an ext answer (`{ items }`); plugin data crosses the API untyped. */
 export const collectionSummariesOf = (body: unknown): CollectionSummary[] =>

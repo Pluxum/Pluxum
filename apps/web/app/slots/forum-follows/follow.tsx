@@ -1,16 +1,15 @@
-import type { CategoryDto, UserDto, UserProfileDto } from '@pluxum/domain'
+import { isRecord, type CategoryDto, type UserDto, type UserProfileDto } from '@pluxum/domain'
 import { BellRing, UserCheck, UserPlus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useFetcher, useRouteLoaderData } from 'react-router'
-import type { I18n } from '@lingui/core'
+import { useRouteLoaderData } from 'react-router'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
 import { FormError, Panel, SectionLabel } from '../../components/ui/display'
-import { getForumJson } from '../../lib/query'
+import { useExtAction } from '../../lib/ext-action'
+import { getForumJson, postExtJson } from '../../lib/query'
 import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '../../routes/ext-action'
 
 const EXT_ID = 'forum-follows'
 const SETTINGS_QUERY = [EXT_ID, 'settings'] as const
@@ -46,14 +45,11 @@ function stateOf(value: unknown): FollowState | null {
  * while a request is on its way, the state it asks for.
  */
 function useFollow(kind: 'user' | 'category', id: string, saved: FollowState | null) {
-	const fetcher = useFetcher<ExtActionResult>()
-	const answered = fetcher.data?.ok === true ? stateOf(fetcher.data.value) : null
+	const action = useExtAction(EXT_ID)
+	const answered = action.data?.ok === true ? stateOf(action.data.value) : null
 	let shown = answered !== null && answered.id === id ? answered : saved
-	const pending: unknown = fetcher.json
-	const asked =
-		typeof pending === 'object' && pending !== null && 'on' in pending
-			? pending.on === true
-			: undefined
+	const pending: unknown = action.json
+	const asked = isRecord(pending) && 'on' in pending ? pending.on === true : undefined
 	if (shown !== null && asked !== undefined && asked !== shown.followed) {
 		shown = {
 			...shown,
@@ -61,14 +57,8 @@ function useFollow(kind: 'user' | 'category', id: string, saved: FollowState | n
 			followers: Math.max(0, shown.followers + (asked ? 1 : -1)),
 		}
 	}
-	const error =
-		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
-	const toggle = (on: boolean) =>
-		fetcher.submit(
-			{ kind, id, on },
-			{ method: 'post', action: `/ext/${EXT_ID}/follow`, encType: 'application/json' },
-		)
-	return { shown, error, toggle }
+	const toggle = (on: boolean) => action.submit('follow', { kind, id, on })
+	return { shown, error: action.error, toggle }
 }
 
 function FollowButton({
@@ -182,38 +172,8 @@ export function CategoryFollow({ category }: { category: CategoryDto }) {
 	)
 }
 
-async function callSettings(
-	i18n: I18n,
-	input?: {
-		notify: boolean
-	},
-): Promise<Readonly<{ ok: true; notify: boolean }> | Readonly<{ ok: false; error: string }>> {
-	try {
-		const response = await fetch(
-			`/api/forum/ext/${EXT_ID}/${input === undefined ? 'settings' : 'preference'}`,
-			input === undefined
-				? { headers: { accept: 'application/json' } }
-				: {
-						method: 'POST',
-						headers: { 'content-type': 'application/json', accept: 'application/json' },
-						body: JSON.stringify(input),
-					},
-		)
-		const body: unknown = await response.json().catch(() => null)
-		if (
-			response.ok &&
-			typeof body === 'object' &&
-			body !== null &&
-			'notify' in body &&
-			typeof body.notify === 'boolean'
-		) {
-			return { ok: true, notify: body.notify }
-		}
-		return { ok: false, error: tm(i18n)`操作失败，请重试` }
-	} catch {
-		return { ok: false, error: tm(i18n)`网络错误，请重试` }
-	}
-}
+const notifyOf = (body: unknown): boolean | null =>
+	isRecord(body) && typeof body.notify === 'boolean' ? body.notify : null
 
 /** `user.profile.tabs` (own profile only): whether gaining a follower sends a notice. */
 export function FollowSettings({ profile }: { profile: UserProfileDto }) {
@@ -223,18 +183,18 @@ export function FollowSettings({ profile }: { profile: UserProfileDto }) {
 	const queryClient = useQueryClient()
 	const loaded = useQuery({
 		queryKey: SETTINGS_QUERY,
-		queryFn: async () => {
-			const outcome = await callSettings(i18n)
-			if (!outcome.ok) throw new Error(outcome.error)
-			return outcome.notify
+		queryFn: async ({ signal }) => {
+			const notify = notifyOf(await getForumJson(`/ext/${EXT_ID}/settings`, signal))
+			if (notify === null) throw new Error(tm(i18n)`操作失败，请重试`)
+			return notify
 		},
 		enabled: isSelf,
 	})
 	const preference = useMutation({
 		mutationFn: async (next: boolean) => {
-			const outcome = await callSettings(i18n, { notify: next })
-			if (!outcome.ok) throw new Error(outcome.error)
-			return outcome.notify
+			const notify = notifyOf(await postExtJson(EXT_ID, 'preference', { notify: next }, { i18n }))
+			if (notify === null) throw new Error(tm(i18n)`操作失败，请重试`)
+			return notify
 		},
 		onSuccess: (next) => queryClient.setQueryData(SETTINGS_QUERY, next),
 	})

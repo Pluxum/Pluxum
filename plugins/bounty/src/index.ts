@@ -1,17 +1,9 @@
-import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { ForumApiService } from '@pluxum/api'
 import type { ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
-import {
-	failure,
-	isEntityId,
-	noticeDetail,
-	type ForumNotification,
-	type NoticeDetail,
-	type Principal,
-} from '@pluxum/domain'
+import { failure, isEntityId, noticeDetail, noticeFields, type Principal } from '@pluxum/domain'
 import type { PostsApi } from '@pluxum/posts'
-import { definePlugin, type PluginDatabase } from '@pluxum/sdk'
+import { definePlugin, deterministicUuid, type PluginDatabase } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, asc, desc, eq, gte, gt, inArray, lte, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -119,15 +111,7 @@ const WalletInput = z.object({
 type BountyTx = Parameters<Parameters<PluginDatabase<BountyTables>['transaction']>[0]>[0]
 
 function bountyNoticeId(threadId: string, postId: string): string {
-	const hex = createHash('sha256').update(`bounty:${threadId}:${postId}`).digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
-}
-
-function noticeFields(
-	detail: NoticeDetail,
-): Pick<ForumNotification, 'title' | 'titleKey' | 'titleParams'> {
-	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
+	return deterministicUuid(`bounty:${threadId}:${postId}`)
 }
 
 /**

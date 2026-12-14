@@ -6,28 +6,24 @@ import { useSyncExternalStore } from 'react'
 import { useRouteLoaderData } from 'react-router'
 
 import type { loader as rootLoader } from '../root'
+import { formatPreferenceCookie, readCookie } from './cookies'
 
 export const FOCUS_COOKIE = 'forum_focus_reading'
 /** Where the choice lived before the cookie; read once to carry it over. */
 const LEGACY_STORAGE_KEY = 'forum_focus_reading'
 
-function cookieValue(cookies: string): boolean | null {
-	for (const part of cookies.split(';')) {
-		const separator = part.indexOf('=')
-		if (separator > 0 && part.slice(0, separator).trim() === FOCUS_COOKIE) {
-			return part.slice(separator + 1).trim() === '1'
-		}
-	}
-	return null
+function cookieValue(cookies: string | null): boolean | null {
+	const raw = readCookie(cookies, FOCUS_COOKIE)
+	return raw === null ? null : raw === '1'
 }
 
 /** Whether the request's cookie asks for focus reading. */
 export function focusFromRequest(request: Request): boolean {
-	return cookieValue(request.headers.get('cookie') ?? '') === true
+	return cookieValue(request.headers.get('cookie')) === true
 }
 
 export function focusCookie(on: boolean): string {
-	return `${FOCUS_COOKIE}=${on ? '1' : '0'}; Path=/; Max-Age=31536000; SameSite=Lax`
+	return formatPreferenceCookie(FOCUS_COOKIE, on ? '1' : '0')
 }
 
 const listeners = new Set<() => void>()

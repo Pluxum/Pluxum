@@ -1,5 +1,4 @@
-import type { ThreadDto } from '@pluxum/domain'
-import { AlertDialog, Modal } from '@heroui/react'
+import { isRecord, type ThreadDto } from '@pluxum/domain'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { Award, Coins } from 'lucide-react'
@@ -17,10 +16,9 @@ import {
 	Tag,
 	Timestamp,
 } from '../../components/ui/display'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { ConfirmDialog, DialogModal } from '../../components/ui/overlay'
 import { useComposerOptions } from '../../lib/composer-options'
-import { getForumJson } from '../../lib/query'
+import { getForumJson, postExtJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
@@ -50,13 +48,9 @@ type WalletData = Readonly<{
 	>
 }>
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function bountyOf(thread: ThreadDto): BountyData | null {
 	const value = thread.ext[EXT_ID]
-	if (!record(value)) return null
+	if (!isRecord(value)) return null
 	if (
 		typeof value.amount !== 'number' ||
 		typeof value.status !== 'string' ||
@@ -74,7 +68,7 @@ function bountyOf(thread: ThreadDto): BountyData | null {
 
 function parseWallet(raw: unknown): WalletData | null {
 	if (
-		!record(raw) ||
+		!isRecord(raw) ||
 		typeof raw.userId !== 'string' ||
 		typeof raw.balance !== 'number' ||
 		typeof raw.earnedTotal !== 'number' ||
@@ -84,7 +78,7 @@ function parseWallet(raw: unknown): WalletData | null {
 		return null
 	}
 	const ledger = raw.ledger.flatMap((item: unknown) =>
-		record(item) &&
+		isRecord(item) &&
 		typeof item.id === 'string' &&
 		typeof item.delta === 'number' &&
 		typeof item.reason === 'string' &&
@@ -210,96 +204,87 @@ export function BountyToolbarButton({ opening, openingKind }: SlotProps['compose
 			</button>
 
 			{open && (
-				<Modal isOpen onOpenChange={setOpen}>
-					<Modal.Backdrop isKeyboardDismissDisabled={false}>
-						<Modal.Container size="sm">
-							<Modal.Dialog>
-								<KeyboardScope>
-									<form onSubmit={confirm} className="flex flex-col gap-3">
-										<Modal.Header>
-											<Modal.Heading className="text-ink-strong text-heading font-bold">
-												<Trans>设置积分悬赏</Trans>
-											</Modal.Heading>
-										</Modal.Header>
-										<Modal.Body className="flex flex-col gap-3">
-											<FormError message={error} />
-											<div className="bg-control/50 text-ink flex items-center justify-between rounded-[2px] px-3 py-2 text-meta">
-												<span>
-													<Trans>当前可用积分</Trans>
-												</span>
-												<span className="text-ink-strong font-bold tabular-nums">
-													{walletQuery.isPending
-														? t`查询中…`
-														: walletBalance !== undefined
-															? t`${walletBalance} 积分`
-															: t`暂无法读取`}
-												</span>
-											</div>
-											<label className="flex flex-col gap-1">
-												<span className="label">
-													<Trans>悬赏积分</Trans>
-												</span>
-												<input
-													type="number"
-													min={10}
-													max={500}
-													step={5}
-													autoFocus
-													value={amountInput}
-													onChange={(e) => {
-														setAmountInput(e.target.value)
-														setError(undefined)
-													}}
-													className="input w-full"
-												/>
-											</label>
-											<label className="flex flex-col gap-1">
-												<span className="label">
-													<Trans>有效天数</Trans>
-												</span>
-												<input
-													type="number"
-													min={1}
-													max={30}
-													value={daysInput}
-													onChange={(e) => {
-														setDaysInput(e.target.value)
-														setError(undefined)
-													}}
-													className="input w-full"
-												/>
-											</label>
-											<p className="text-ink-weak text-meta">
-												<Trans>采纳最佳回答时自动发放积分；到期未采纳将全额退回。</Trans>
-											</p>
-										</Modal.Body>
-										<Modal.Footer className="flex items-center justify-end gap-2">
-											{attached !== null && (
-												<Button
-													tone="ghost"
-													className="mr-auto text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
-													onPress={() => {
-														setAttached(null)
-														options.setHasBounty(false)
-														setOpen(false)
-													}}
-												>
-													<Trans>取消悬赏</Trans>
-												</Button>
-											)}
-											<Button tone="ghost" onPress={() => setOpen(false)}>
-												<Trans>取消</Trans>
-											</Button>
-											<Button tone="primary" type="submit">
-												<Trans>确认附带悬赏</Trans>
-											</Button>
-										</Modal.Footer>
-									</form>
-								</KeyboardScope>
-							</Modal.Dialog>
-						</Modal.Container>
-					</Modal.Backdrop>
-				</Modal>
+				<DialogModal
+					isOpen
+					onOpenChange={setOpen}
+					title={<Trans>设置积分悬赏</Trans>}
+					onSubmit={confirm}
+					footerClassName="flex items-center justify-end gap-2"
+					footer={
+						<>
+							{attached !== null && (
+								<Button
+									tone="ghost"
+									className="mr-auto text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+									onPress={() => {
+										setAttached(null)
+										options.setHasBounty(false)
+										setOpen(false)
+									}}
+								>
+									<Trans>取消悬赏</Trans>
+								</Button>
+							)}
+							<Button tone="ghost" onPress={() => setOpen(false)}>
+								<Trans>取消</Trans>
+							</Button>
+							<Button tone="primary" type="submit">
+								<Trans>确认附带悬赏</Trans>
+							</Button>
+						</>
+					}
+				>
+					<FormError message={error} />
+					<div className="bg-control/50 text-ink flex items-center justify-between rounded-[2px] px-3 py-2 text-meta">
+						<span>
+							<Trans>当前可用积分</Trans>
+						</span>
+						<span className="text-ink-strong font-bold tabular-nums">
+							{walletQuery.isPending
+								? t`查询中…`
+								: walletBalance !== undefined
+									? t`${walletBalance} 积分`
+									: t`暂无法读取`}
+						</span>
+					</div>
+					<label className="flex flex-col gap-1">
+						<span className="label">
+							<Trans>悬赏积分</Trans>
+						</span>
+						<input
+							type="number"
+							min={10}
+							max={500}
+							step={5}
+							autoFocus
+							value={amountInput}
+							onChange={(e) => {
+								setAmountInput(e.target.value)
+								setError(undefined)
+							}}
+							className="input w-full"
+						/>
+					</label>
+					<label className="flex flex-col gap-1">
+						<span className="label">
+							<Trans>有效天数</Trans>
+						</span>
+						<input
+							type="number"
+							min={1}
+							max={30}
+							value={daysInput}
+							onChange={(e) => {
+								setDaysInput(e.target.value)
+								setError(undefined)
+							}}
+							className="input w-full"
+						/>
+					</label>
+					<p className="text-ink-weak text-meta">
+						<Trans>采纳最佳回答时自动发放积分；到期未采纳将全额退回。</Trans>
+					</p>
+				</DialogModal>
 			)}
 		</>
 	)
@@ -402,16 +387,7 @@ export function AwardBountyAction({ post, setMenuItems }: SlotProps['post.action
 
 	const awardMutation = useMutation({
 		mutationFn: async (input: { threadId: string; postId: string }) => {
-			const res = await fetch(`/api/forum/ext/${EXT_ID}/award`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				credentials: 'same-origin',
-				body: JSON.stringify(input),
-			})
-			if (!res.ok) {
-				const body: unknown = await res.json().catch(() => null)
-				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
-			}
+			await postExtJson(EXT_ID, 'award', input, { i18n })
 		},
 		onSuccess: () => {
 			setConfirming(false)
@@ -447,60 +423,29 @@ export function AwardBountyAction({ post, setMenuItems }: SlotProps['post.action
 	const winnerName = post.author.displayName
 	const error = awardMutation.error instanceof Error ? awardMutation.error.message : undefined
 
-	if (!confirming || !available || context === null) return null
-
 	return (
-		<AlertDialog
-			isOpen
-			onOpenChange={(next) => {
-				if (!busy) setConfirming(next)
+		<ConfirmDialog
+			isOpen={confirming && available && context !== null}
+			onOpenChange={setConfirming}
+			title={t`确认颁发 ${amount} 积分悬赏？`}
+			body={t`积分将立即发放给 #${floorNumber} 楼答主 ${winnerName}，操作不可撤回。`}
+			confirmLabel={t`确认颁发`}
+			confirmTone="primary"
+			isPending={busy}
+			error={error}
+			onConfirm={() => {
+				if (context !== null) {
+					awardMutation.mutate({ threadId: context.thread.id, postId: post.id })
+				}
 			}}
-		>
-			<AlertDialog.Backdrop isDismissable={!busy} isKeyboardDismissDisabled={busy}>
-				<AlertDialog.Container size="sm">
-					<AlertDialog.Dialog>
-						<KeyboardScope>
-							<AlertDialog.Header>
-								<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
-									<Trans>确认颁发 {amount} 积分悬赏？</Trans>
-								</AlertDialog.Heading>
-							</AlertDialog.Header>
-							<AlertDialog.Body className="flex flex-col gap-3 text-ink">
-								<FormError message={error} />
-								<p>
-									<Trans>
-										积分将立即发放给 #{floorNumber} 楼答主 {winnerName}，操作不可撤回。
-									</Trans>
-								</p>
-							</AlertDialog.Body>
-							<AlertDialog.Footer className="flex justify-end gap-2">
-								<Button tone="ghost" isDisabled={busy} onPress={() => setConfirming(false)}>
-									<Trans>取消</Trans>
-								</Button>
-								<Button
-									tone="primary"
-									isPending={busy}
-									onPress={() => {
-										if (context !== null) {
-											awardMutation.mutate({ threadId: context.thread.id, postId: post.id })
-										}
-									}}
-								>
-									<Trans>确认颁发</Trans>
-								</Button>
-							</AlertDialog.Footer>
-						</KeyboardScope>
-					</AlertDialog.Dialog>
-				</AlertDialog.Container>
-			</AlertDialog.Backdrop>
-		</AlertDialog>
+		/>
 	)
 }
 
 /** `user.header`: points balance tag on profile and hover cards. */
 export function PointsBadge({ user }: SlotProps['user.header']) {
 	const ext = user.ext?.[EXT_ID]
-	if (!record(ext) || typeof ext.balance !== 'number') return null
+	if (!isRecord(ext) || typeof ext.balance !== 'number') return null
 	const balance = ext.balance
 	return (
 		<Tag tone="neutral">

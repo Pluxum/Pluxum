@@ -1,8 +1,11 @@
 import { ForumApiPlugin } from '@pluxum/api'
-import type { Authentication, ForumAuth } from '@pluxum/auth'
 import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type { ForumNotification, NotificationPageDto } from '@pluxum/domain'
-import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import {
+	createFakeAuthPlugin,
+	createForumTestClient as client,
+	createTestRuntime,
+} from '@pluxum/runtime/testing'
 import { definePlugin } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
 import {
@@ -14,21 +17,7 @@ import {
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
 
-class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
-	override setup(): ForumAuth {
-		const fake = {
-			authenticate: (request: Request): Promise<Authentication> => {
-				const user = request.headers.get('x-test-user')
-				return Promise.resolve(
-					user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-				)
-			},
-			allowsOrigin: () => true,
-		}
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
-		return fake as unknown as ForumAuth
-	}
-}
+const FakeAuth = createFakeAuthPlugin()
 
 const bridgedNotifications: ForumNotification[] = []
 
@@ -40,25 +29,6 @@ class BridgePlugin extends definePlugin({ id: 'test-bridge', inject: ['forum'] }
 				bridgedNotifications.push(notification)
 			},
 		})
-	}
-}
-
-function client(harness: TestRuntimeHarness, userId?: string) {
-	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (path: string, init?: RequestInit) => {
-		const response = await harness.request(`/api/forum${path}`, init)
-		const text = await response.text()
-		const body = text ? JSON.parse(text) : undefined
-		return { status: response.status, body }
-	}
-	return {
-		get: (path: string) => send(path, { headers: identity }),
-		post: (path: string, payload: unknown = {}) =>
-			send(path, {
-				method: 'POST',
-				headers: { ...identity, 'content-type': 'application/json' },
-				body: JSON.stringify(payload),
-			}),
 	}
 }
 
@@ -269,7 +239,7 @@ describe('ForumNotificationsPlugin', () => {
 		expect((await guest.get(LIST)).status).toBe(401)
 		expect((await guest.get(UNREAD_COUNT)).status).toBe(401)
 		expect((await guest.post(MARK_READ, { id: bobReply.id })).status).toBe(401)
-		expect((await guest.post(MARK_ALL_READ)).status).toBe(401)
+		expect((await guest.post(MARK_ALL_READ, {})).status).toBe(401)
 
 		const asAlice = client(harness, alice.id)
 		const asBob = client(harness, bob.id)
@@ -313,7 +283,7 @@ describe('ForumNotificationsPlugin', () => {
 		expect((await asAlice.get(UNREAD_COUNT)).body).toEqual({ count: 2 })
 		expect((await asBob.get(UNREAD_COUNT)).body).toEqual({ count: 1 })
 
-		expect(await asAlice.post(MARK_ALL_READ)).toEqual({
+		expect(await asAlice.post(MARK_ALL_READ, {})).toEqual({
 			status: 200,
 			body: { marked: 2, unreadCount: 0 },
 		})

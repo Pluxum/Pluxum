@@ -3,14 +3,7 @@ import { resolve } from 'node:path'
 import { publicHttpUrl, type ForumApiService } from '@pluxum/api'
 import type { Authentication, ForumAuthService } from '@pluxum/auth'
 import type { ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
-import {
-	errorDetail,
-	failure,
-	isEntityId,
-	LIMITS,
-	type ErrorDetail,
-	type Principal,
-} from '@pluxum/domain'
+import { failure, isEntityId, isRecord, LIMITS, plainExcerpt, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
@@ -173,10 +166,6 @@ const TranslateOutput = z.object({
 	cached: z.boolean(),
 })
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function sha256Hex(value: string): string {
 	return createHash('sha256').update(value).digest('hex')
 }
@@ -190,10 +179,6 @@ function normalizeScopes(raw: readonly string[] | undefined): string[] {
 	const allowed = new Set<string>(ALL_TOKEN_SCOPES)
 	const picked = (raw ?? [...ALL_TOKEN_SCOPES]).filter((scope) => allowed.has(scope))
 	return [...new Set(picked)]
-}
-
-function invalidHttpUrl(raw: string): boolean {
-	return !publicHttpUrl(raw)
 }
 
 /** What the LLM is told when summarizing a thread; posts reach it as data in the user message. */
@@ -222,9 +207,7 @@ function plainSummary(text: string): string {
 }
 
 function cleanSnippet(text: string, maxChars: number): string {
-	const single = text.replaceAll(/\s+/g, ' ').trim()
-	const chars = Array.from(single)
-	return chars.length <= maxChars ? single : `${chars.slice(0, maxChars).join('')}...`
+	return plainExcerpt(text, maxChars, '...')
 }
 
 function buildExtractiveSummary(
@@ -251,10 +234,9 @@ function buildExtractiveSummary(
 function providerMessage(body: string): string {
 	try {
 		const parsed: unknown = JSON.parse(body)
-		if (typeof parsed === 'object' && parsed !== null && 'error' in parsed) {
-			const error: unknown = parsed.error
-			if (typeof error === 'object' && error !== null && 'message' in error)
-				return String(error.message)
+		if (isRecord(parsed)) {
+			const error = parsed.error
+			if (isRecord(error) && 'message' in error) return String(error.message)
 			if (typeof error === 'string') return error
 		}
 	} catch {
@@ -264,25 +246,22 @@ function providerMessage(body: string): string {
 }
 
 function extractChatChoiceText(payload: unknown): string | null {
-	if (!record(payload) || !Array.isArray(payload.choices)) return null
+	if (!isRecord(payload) || !Array.isArray(payload.choices)) return null
 	const first = payload.choices[0]
-	if (!record(first) || !record(first.message)) return null
+	if (!isRecord(first) || !isRecord(first.message)) return null
 	const content = first.message.content
 	return typeof content === 'string' && content.trim() !== '' ? content.trim() : null
 }
 
+const rpcIdOf = (id: unknown): string | number | null =>
+	typeof id === 'string' || typeof id === 'number' || id === null ? id : null
+
 function mcpJsonRpc(id: unknown, result: unknown): Response {
-	const rpcId = typeof id === 'string' || typeof id === 'number' || id === null ? id : null
-	return Response.json({ jsonrpc: '2.0', id: rpcId, result })
+	return Response.json({ jsonrpc: '2.0', id: rpcIdOf(id), result })
 }
 
 function mcpJsonRpcError(id: unknown, code: number, message: string, status = 200): Response {
-	const rpcId = typeof id === 'string' || typeof id === 'number' || id === null ? id : null
-	return Response.json({ jsonrpc: '2.0', id: rpcId, error: { code, message } }, { status })
-}
-
-function errorMessageOf(error: ErrorDetail | Readonly<{ message: string }>): string {
-	return error.message
+	return Response.json({ jsonrpc: '2.0', id: rpcIdOf(id), error: { code, message } }, { status })
 }
 
 /**
@@ -513,7 +492,7 @@ export class ForumAgentsPlugin extends definePlugin({
 	private async dispatchWebhooks(event: PostAfterWriteEvent): Promise<void> {
 		const rows = await this.ctx.db.select().from(webhooks).where(eq(webhooks.enabled, true))
 		const targets = rows.filter((hook) => {
-			if (invalidHttpUrl(hook.url)) return false
+			if (!publicHttpUrl(hook.url)) return false
 			return hook.events.includes('*') || hook.events.includes(event.kind)
 		})
 		if (targets.length === 0 || (await this.forum.anonymousThreadIds([event.threadId])).size) return
@@ -817,7 +796,7 @@ export class ForumAgentsPlugin extends definePlugin({
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 
 		const url = input.url.trim()
-		if (invalidHttpUrl(url)) {
+		if (!publicHttpUrl(url)) {
 			return Result.err(failure('invalid', 'field.bad_chars', { field: 'webhook_url' }))
 		}
 		const events =
@@ -880,7 +859,7 @@ export class ForumAgentsPlugin extends definePlugin({
 			return mcpJsonRpcError(null, -32700, 'Parse error', 400)
 		}
 
-		if (!record(payload) || typeof payload.method !== 'string') {
+		if (!isRecord(payload) || typeof payload.method !== 'string') {
 			return mcpJsonRpcError(null, -32600, 'Invalid Request', 400)
 		}
 
@@ -971,10 +950,10 @@ export class ForumAgentsPlugin extends definePlugin({
 		id: unknown,
 		params: unknown,
 	): Promise<Response> {
-		if (!record(params) || typeof params.name !== 'string') {
+		if (!isRecord(params) || typeof params.name !== 'string') {
 			return mcpJsonRpcError(id, -32602, 'Invalid params: missing tool name')
 		}
-		const args = record(params.arguments) ? params.arguments : {}
+		const args = isRecord(params.arguments) ? params.arguments : {}
 		const write = params.name === 'create_thread' || params.name === 'create_reply'
 		const principal = await this.api.authenticateRequest(request, ['mcp', write ? 'write' : 'read'])
 
@@ -1268,6 +1247,4 @@ export class ForumAgentsPlugin extends definePlugin({
 	}
 }
 
-export type { ErrorDetail }
-export { errorDetail, errorMessageOf }
 export default ForumAgentsPlugin

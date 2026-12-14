@@ -5,22 +5,25 @@ import { BlockList, isIP } from 'node:net'
 import { Readable } from 'node:stream'
 import type { PluginHttp, PluginHttpRequestInit, PluginLogger } from '@pluxum/sdk'
 
+const RESERVED_IPV4: ReadonlyArray<readonly [string, number]> = [
+	['0.0.0.0', 8],
+	['10.0.0.0', 8],
+	['100.64.0.0', 10],
+	['127.0.0.0', 8],
+	['169.254.0.0', 16],
+	['172.16.0.0', 12],
+	['192.0.0.0', 24],
+	['192.0.2.0', 24],
+	['192.88.99.0', 24],
+	['192.168.0.0', 16],
+	['198.18.0.0', 15],
+	['198.51.100.0', 24],
+	['203.0.113.0', 24],
+	['224.0.0.0', 4],
+	['240.0.0.0', 4],
+]
 const reserved = new BlockList()
-reserved.addSubnet('0.0.0.0', 8, 'ipv4')
-reserved.addSubnet('10.0.0.0', 8, 'ipv4')
-reserved.addSubnet('100.64.0.0', 10, 'ipv4')
-reserved.addSubnet('127.0.0.0', 8, 'ipv4')
-reserved.addSubnet('169.254.0.0', 16, 'ipv4')
-reserved.addSubnet('172.16.0.0', 12, 'ipv4')
-reserved.addSubnet('192.0.0.0', 24, 'ipv4')
-reserved.addSubnet('192.0.2.0', 24, 'ipv4')
-reserved.addSubnet('192.88.99.0', 24, 'ipv4')
-reserved.addSubnet('192.168.0.0', 16, 'ipv4')
-reserved.addSubnet('198.18.0.0', 15, 'ipv4')
-reserved.addSubnet('198.51.100.0', 24, 'ipv4')
-reserved.addSubnet('203.0.113.0', 24, 'ipv4')
-reserved.addSubnet('224.0.0.0', 4, 'ipv4')
-reserved.addSubnet('240.0.0.0', 4, 'ipv4')
+for (const [net, prefix] of RESERVED_IPV4) reserved.addSubnet(net, prefix, 'ipv4')
 
 const globalV6 = new BlockList()
 globalV6.addSubnet('2000::', 3, 'ipv6')
@@ -98,11 +101,10 @@ async function hop(
 	const host = url.hostname.replace(/^\[|\]$/g, '')
 	const peers =
 		isIP(host) !== 0 ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true })
-	if (peers.length === 0 || peers.some((peer) => !publicAddress(peer.address))) {
+	const peer = peers[0]
+	if (!peer || peers.some((p) => !publicAddress(p.address))) {
 		throw new TypeError('Refused connection to non-public address')
 	}
-	const peer = peers[0]
-	if (!peer) throw new TypeError('Refused connection to non-public address')
 
 	const headers = new Headers(init.headers)
 	headers.set('host', url.host)

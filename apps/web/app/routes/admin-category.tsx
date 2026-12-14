@@ -8,18 +8,16 @@ import { data } from 'react-router'
 import type { Route } from './+types/admin-category'
 import { choiceOf, Check, valueOfChoice, type GrantChoice } from '../components/admin/fields'
 import { Members } from '../components/admin/members'
-import { SaveBar } from '../components/admin/save-bar'
+import { GrantSaveBar } from '../components/admin/save-bar'
 import { Button } from '../components/ui/button'
 import { Crumbs, Panel, SectionLabel } from '../components/ui/display'
 import { NativeSelect } from '../components/ui/field'
 import {
 	ADMIN_PROTECTED_NODES,
 	compileAdminModel,
-	draftBody,
 	draftedGrant,
 	previewRole,
 	stageGrant,
-	useAdminChange,
 	useRoleName,
 	type GrantDraftItem,
 } from '../lib/admin'
@@ -128,7 +126,6 @@ const PRESETS: readonly Preset[] = [
 function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string }) {
 	const { t, i18n } = useLingui()
 	const roleName = useRoleName()
-	const change = useAdminChange()
 	const [draft, setDraft] = useState<Map<string, GrantDraftItem>>(() => new Map())
 	const [all, setAll] = useState(false)
 	const model = compileAdminModel(view, draft)
@@ -227,19 +224,7 @@ function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string 
 					</tbody>
 				</table>
 			</Panel>
-			<SaveBar
-				count={draft.size}
-				pending={change.pending === 'save'}
-				error={change.error}
-				onDiscard={() => {
-					setDraft(new Map())
-					change.clearError()
-				}}
-				onSave={async () => {
-					const result = await change.send('save', 'POST', '/admin/roles/grants', draftBody(draft))
-					if (result.ok) setDraft(new Map())
-				}}
-			/>
+			<GrantSaveBar draft={draft} onReset={() => setDraft(new Map())} />
 		</section>
 	)
 }

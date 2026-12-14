@@ -17,7 +17,7 @@ import {
 	NO_EXPIRY,
 	scopeName,
 	useAdminChange,
-	useRoleName,
+	useAdminNames,
 } from '../lib/admin'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 
@@ -59,17 +59,9 @@ export default function AdminUserRoute({ loaderData, params }: Route.ComponentPr
 
 type Props = Readonly<{ userId: string; held: AdminUserPermissionsDto; view: AdminRolesDto }>
 
-function useNames(view: AdminRolesDto) {
-	const role = useRoleName()
-	return {
-		role,
-		category: (id: string) => view.categories.find((item) => item.id === id)?.name ?? id,
-	}
-}
-
 function Roles({ userId, held, view }: Props) {
 	const { t, i18n } = useLingui()
-	const names = useNames(view)
+	const names = useAdminNames(view)
 	const change = useAdminChange()
 	const [roleId, setRoleId] = useState('')
 	const [scope, setScope] = useState<string | null>(null)
@@ -170,7 +162,7 @@ const PATTERN = '*pattern'
 
 function Grants({ userId, held, view }: Props) {
 	const { t, i18n } = useLingui()
-	const names = useNames(view)
+	const names = useAdminNames(view)
 	const change = useAdminChange()
 	const [choice, setChoice] = useState('')
 	const [pattern, setPattern] = useState('')

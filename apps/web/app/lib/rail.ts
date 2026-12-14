@@ -2,6 +2,8 @@
 // choice is kept in a cookie, like the theme, so a server-rendered page comes out at the right
 // width with no jump after hydration.
 
+import { formatPreferenceCookie, readCookie } from './cookies'
+
 /** `full`: icons and labels. `mini`: icons only, at every wide width. */
 export type RailPreference = 'full' | 'mini'
 
@@ -17,17 +19,11 @@ export type RailMode = 'full' | 'mini' | 'auto' | 'auto-sidebar'
 export const RAIL_COOKIE = 'forum_rail'
 
 export function railFromRequest(request: Request): RailPreference {
-	for (const part of (request.headers.get('cookie') ?? '').split(';')) {
-		const separator = part.indexOf('=')
-		if (separator > 0 && part.slice(0, separator).trim() === RAIL_COOKIE) {
-			return part.slice(separator + 1).trim() === 'mini' ? 'mini' : 'full'
-		}
-	}
-	return 'full'
+	return readCookie(request.headers.get('cookie'), RAIL_COOKIE) === 'mini' ? 'mini' : 'full'
 }
 
 export function railCookie(preference: RailPreference): string {
-	return `${RAIL_COOKIE}=${preference}; Path=/; Max-Age=31536000; SameSite=Lax`
+	return formatPreferenceCookie(RAIL_COOKIE, preference)
 }
 
 /** The rail's layout for the visitor's choice, stage depth, and active thread sidebar. */

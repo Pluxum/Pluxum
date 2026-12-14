@@ -531,6 +531,16 @@ export const FORUM_ERROR_CODES = [
 ] as const
 export type ForumErrorCode = (typeof FORUM_ERROR_CODES)[number]
 
+export const FORUM_ERROR_HTTP_STATUS: Readonly<Record<ForumErrorCode, number>> = {
+	invalid: 422,
+	unauthenticated: 401,
+	forbidden: 403,
+	not_found: 404,
+	conflict: 409,
+	unavailable: 503,
+	rate_limited: 429,
+}
+
 /**
  * An expected, recoverable failure of a forum operation. `key` and `params` say what happened
  * (see errors.ts); `message` is the Chinese fallback and is safe to show to users.
@@ -547,7 +557,7 @@ export type ForumError = Readonly<{
  * is down and retrying later may work; `internal` covers other failures outside the forum's rules.
  */
 export type ApiError = Readonly<{
-	code: ForumErrorCode | 'unavailable' | 'internal'
+	code: ForumErrorCode | 'internal'
 	message: string
 	key?: ErrorKey
 	params?: ErrorParams

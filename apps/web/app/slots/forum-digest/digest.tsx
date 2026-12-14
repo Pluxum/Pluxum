@@ -1,3 +1,4 @@
+import { isRecord } from '@pluxum/domain'
 import { t as tm } from '@lingui/core/macro'
 import { Mail, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -8,8 +9,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { StageLink } from '../../components/stage/stage'
 import { IconButton } from '../../components/ui/button'
 import { FormError, Notice, Panel, SectionLabel } from '../../components/ui/display'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
-import { getForumJson } from '../../lib/query'
+import { getForumJson, postExtJson } from '../../lib/query'
 import { isUnverified } from '../forum-accounts/unverified-notice'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
@@ -46,16 +46,12 @@ type PrefsData = Readonly<{
 	mailAvailable: boolean
 }>
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function parseRecap(raw: unknown): RecapData | null {
-	if (!record(raw) || typeof raw.show !== 'boolean') return null
+	if (!isRecord(raw) || typeof raw.show !== 'boolean') return null
 	const awaySince = typeof raw.awaySince === 'string' ? raw.awaySince : null
 	const repliedThreads = Array.isArray(raw.repliedThreads)
 		? raw.repliedThreads.flatMap((entry: unknown) =>
-				record(entry) &&
+				isRecord(entry) &&
 				typeof entry.threadId === 'string' &&
 				typeof entry.threadRef === 'string' &&
 				typeof entry.title === 'string' &&
@@ -75,7 +71,7 @@ function parseRecap(raw: unknown): RecapData | null {
 		: []
 	const hotThreads = Array.isArray(raw.hotThreads)
 		? raw.hotThreads.flatMap((entry: unknown) =>
-				record(entry) &&
+				isRecord(entry) &&
 				typeof entry.threadId === 'string' &&
 				typeof entry.threadRef === 'string' &&
 				typeof entry.title === 'string' &&
@@ -98,7 +94,7 @@ function parseRecap(raw: unknown): RecapData | null {
 
 function parsePrefs(raw: unknown): PrefsData | null {
 	if (
-		!record(raw) ||
+		!isRecord(raw) ||
 		typeof raw.weeklyEnabled !== 'boolean' ||
 		typeof raw.mailAvailable !== 'boolean'
 	) {
@@ -122,12 +118,7 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 		} catch {
 			// Ignore sessionStorage restrictions.
 		}
-		void fetch(`/api/forum/ext/${EXT_ID}/touch`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json', accept: 'application/json' },
-			credentials: 'same-origin',
-			body: JSON.stringify({}),
-		})
+		void postExtJson(EXT_ID, 'touch', {})
 			.then(() => queryClient.invalidateQueries({ queryKey: [EXT_ID, 'recap', viewer.id] }))
 			.catch(() => undefined)
 	}, [viewer, queryClient])
@@ -140,16 +131,7 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 
 	const dismissMutation = useMutation({
 		mutationFn: async () => {
-			const res = await fetch(`/api/forum/ext/${EXT_ID}/dismiss`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				credentials: 'same-origin',
-				body: JSON.stringify({}),
-			})
-			if (!res.ok) {
-				const body: unknown = await res.json().catch(() => null)
-				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
-			}
+			await postExtJson(EXT_ID, 'dismiss', {}, { i18n })
 		},
 		onSuccess: () => {
 			if (viewer) {
@@ -232,16 +214,7 @@ export function DigestSettings({ profile }: SlotProps['user.profile.tabs']) {
 
 	const toggleMutation = useMutation({
 		mutationFn: async (weeklyEnabled: boolean) => {
-			const res = await fetch(`/api/forum/ext/${EXT_ID}/set-preferences`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				credentials: 'same-origin',
-				body: JSON.stringify({ weeklyEnabled }),
-			})
-			const body: unknown = await res.json().catch(() => null)
-			if (!res.ok) {
-				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
-			}
+			const body = await postExtJson(EXT_ID, 'set-preferences', { weeklyEnabled }, { i18n })
 			const parsed = parsePrefs(body)
 			if (!parsed) throw new Error(tm(i18n)`操作失败，请重试`)
 			return parsed

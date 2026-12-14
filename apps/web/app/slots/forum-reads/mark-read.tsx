@@ -3,15 +3,11 @@ import { useHotkey } from '@tanstack/react-hotkeys'
 import { useEffect, useState } from 'react'
 
 import { appHotkeys } from '../../lib/hotkeys'
+import { postExtJson } from '../../lib/query'
 import { isUnread, READS_EXT_ID } from './state'
 
 function markRead(threadId: string, signal?: AbortSignal): Promise<unknown> {
-	return fetch(`/api/forum/ext/${READS_EXT_ID}/mark`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ threadId }),
-		signal,
-	}).catch(() => {
+	return postExtJson(READS_EXT_ID, 'mark', { threadId }, { signal }).catch(() => {
 		// Best effort: the thread simply stays unread until the next view.
 	})
 }

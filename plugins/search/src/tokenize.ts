@@ -1,6 +1,18 @@
 import { Jieba } from '@node-rs/jieba'
 import { dict } from '@node-rs/jieba/dict.js'
 
+const HTML_ESCAPES: Readonly<Record<string, string>> = {
+	'&': '&amp;',
+	'<': '&lt;',
+	'>': '&gt;',
+	'"': '&quot;',
+	"'": '&#39;',
+}
+
+export function escapeHtml(text: string): string {
+	return text.replaceAll(/[&<>"']/g, (ch) => HTML_ESCAPES[ch] ?? ch)
+}
+
 const CUSTOM_WORD_FREQ = 100_000
 const CUSTOM_WORD_TAG = 'nz'
 const DEFAULT_SNIPPET_CHARS = 160
@@ -25,15 +37,6 @@ function decodeEntities(text: string): string {
 		/&(?:nbsp|amp|lt|gt|quot|#39|#x27);/giu,
 		(entity) => HTML_ENTITIES[entity.toLowerCase()] ?? entity,
 	)
-}
-
-export function escapeHtml(text: string): string {
-	return text
-		.replaceAll('&', '&amp;')
-		.replaceAll('<', '&lt;')
-		.replaceAll('>', '&gt;')
-		.replaceAll('"', '&quot;')
-		.replaceAll("'", '&#39;')
 }
 
 /**

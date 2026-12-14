@@ -1,44 +1,14 @@
 import { ForumApiPlugin } from '@pluxum/api'
-import type { Authentication, ForumAuth } from '@pluxum/auth'
 import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
-import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
-import { definePlugin } from '@pluxum/sdk'
+import {
+	createFakeAuthPlugin,
+	createForumTestClient as client,
+	createTestRuntime,
+} from '@pluxum/runtime/testing'
 import { describe, expect, it } from 'vitest'
 import { ForumModesPlugin, LIVE_EXT_ID, MODES_MIGRATIONS_DIR } from '../src'
 
-class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
-	override setup(): ForumAuth {
-		const fake = {
-			authenticate: (request: Request): Promise<Authentication> => {
-				const user = request.headers.get('x-test-user')
-				return Promise.resolve(
-					user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-				)
-			},
-			allowsOrigin: () => true,
-		}
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
-		return fake as unknown as ForumAuth
-	}
-}
-
-function client(harness: TestRuntimeHarness, userId?: string) {
-	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (path: string, init?: RequestInit) => {
-		const response = await harness.request(`/api/forum${path}`, init)
-		const text = await response.text()
-		return { status: response.status, body: text ? JSON.parse(text) : undefined }
-	}
-	return {
-		get: (path: string) => send(path, { headers: identity }),
-		post: (path: string, payload: unknown) =>
-			send(path, {
-				method: 'POST',
-				headers: { ...identity, 'content-type': 'application/json' },
-				body: JSON.stringify(payload),
-			}),
-	}
-}
+const FakeAuth = createFakeAuthPlugin()
 
 describe('ForumModesPlugin (live)', () => {
 	it('streams live replies via bus long-poll and generates an automatic recap on end', async () => {

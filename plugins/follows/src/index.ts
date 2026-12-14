@@ -1,16 +1,8 @@
-import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { ForumApiService } from '@pluxum/api'
 import type { Followed, ForumApi, ForumResult } from '@pluxum/core'
-import {
-	failure,
-	isEntityId,
-	noticeDetail,
-	type ForumNotification,
-	type NoticeDetail,
-	type Principal,
-} from '@pluxum/domain'
-import { definePlugin } from '@pluxum/sdk'
+import { failure, isEntityId, noticeDetail, noticeFields, type Principal } from '@pluxum/domain'
+import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, count, desc, eq, inArray, or } from 'drizzle-orm'
 import { z } from 'zod'
@@ -75,9 +67,7 @@ const FollowInput = z.object({
 
 /** A UUID (version 8, name-based) for the notice of one person following another. */
 export function followNoticeId(followerId: string, targetId: string): string {
-	const hex = createHash('sha256').update(`follow:${followerId}:${targetId}`).digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+	return deterministicUuid(`follow:${followerId}:${targetId}`)
 }
 
 /**
@@ -358,13 +348,6 @@ export class ForumFollowsPlugin extends definePlugin({
 			this.ctx.log.error('could not send the follow notice', { error, followerId, targetId })
 		}
 	}
-}
-
-/** The fields of a notification that say its title. */
-function noticeFields(
-	detail: NoticeDetail,
-): Pick<ForumNotification, 'title' | 'titleKey' | 'titleParams'> {
-	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
 }
 
 export default ForumFollowsPlugin

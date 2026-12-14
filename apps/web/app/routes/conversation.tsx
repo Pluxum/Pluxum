@@ -1,4 +1,3 @@
-import { Modal } from '@heroui/react'
 import { ArrowLeft, Send } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router'
@@ -12,7 +11,7 @@ import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
 import { Button } from '../components/ui/button'
 import { FormError, Tag } from '../components/ui/display'
-import { ActionMenu, ConfirmDialog, type MenuItem } from '../components/ui/overlay'
+import { ActionMenu, ConfirmDialog, DialogModal, type MenuItem } from '../components/ui/overlay'
 import { apiErrorTextOfBody } from '../lib/api-errors'
 import { formatDateTime } from '../lib/format'
 import { forumApi, orThrow } from '../lib/forum-api.server'
@@ -30,7 +29,6 @@ import {
 	type MessageUser,
 } from '../lib/messages'
 import { useTimeZone } from '../lib/timezone'
-import { KeyboardScope } from '../components/ui/keyboard-scope'
 
 export async function loader({ request, params }: Route.LoaderArgs) {
 	return orThrow(await forumApi.conversation(request, params.id))
@@ -484,54 +482,47 @@ function TextDialog({
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 	return (
-		<Modal isOpen onOpenChange={(next) => !next && onClose()}>
-			<Modal.Backdrop isKeyboardDismissDisabled={false}>
-				<Modal.Container size="sm">
-					<Modal.Dialog>
-						<KeyboardScope>
-							<Modal.Header>
-								<Modal.Heading className="text-ink-strong text-heading font-bold">
-									{title}
-								</Modal.Heading>
-							</Modal.Header>
-							{(initial !== undefined || error !== null) && (
-								<Modal.Body className="flex flex-col gap-3">
-									<FormError message={error ?? undefined} />
-									{initial !== undefined && (
-										<input
-											type="text"
-											value={text}
-											maxLength={40}
-											aria-label={t`群聊名称`}
-											onChange={(event) => setText(event.currentTarget.value)}
-											className="border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent h-control w-full rounded-[2px] border px-2.5 text-ui outline-none"
-										/>
-									)}
-								</Modal.Body>
-							)}
-							<Modal.Footer className="flex justify-end gap-2">
-								<Button tone="ghost" onPress={onClose}>
-									<Trans>取消</Trans>
-								</Button>
-								<Button
-									tone={danger ? 'danger' : 'primary'}
-									isPending={busy}
-									onPress={async () => {
-										setBusy(true)
-										const failure = await onConfirm(text)
-										setBusy(false)
-										if (failure === null) onClose()
-										else setError(failure)
-									}}
-								>
-									{confirm}
-								</Button>
-							</Modal.Footer>
-						</KeyboardScope>
-					</Modal.Dialog>
-				</Modal.Container>
-			</Modal.Backdrop>
-		</Modal>
+		<DialogModal
+			isOpen
+			onOpenChange={(next) => !next && onClose()}
+			title={title}
+			footer={
+				<>
+					<Button tone="ghost" onPress={onClose}>
+						<Trans>取消</Trans>
+					</Button>
+					<Button
+						tone={danger ? 'danger' : 'primary'}
+						isPending={busy}
+						onPress={async () => {
+							setBusy(true)
+							const failure = await onConfirm(text)
+							setBusy(false)
+							if (failure === null) onClose()
+							else setError(failure)
+						}}
+					>
+						{confirm}
+					</Button>
+				</>
+			}
+		>
+			{(initial !== undefined || error !== null) && (
+				<>
+					<FormError message={error ?? undefined} />
+					{initial !== undefined && (
+						<input
+							type="text"
+							value={text}
+							maxLength={40}
+							aria-label={t`群聊名称`}
+							onChange={(event) => setText(event.currentTarget.value)}
+							className="border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent h-control w-full rounded-[2px] border px-2.5 text-ui outline-none"
+						/>
+					)}
+				</>
+			)}
+		</DialogModal>
 	)
 }
 
@@ -549,47 +540,40 @@ function AddMembersDialog({
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 	return (
-		<Modal isOpen onOpenChange={(next) => !next && onClose()}>
-			<Modal.Backdrop isKeyboardDismissDisabled={false}>
-				<Modal.Container size="sm">
-					<Modal.Dialog>
-						<KeyboardScope>
-							<Modal.Header>
-								<Modal.Heading className="text-ink-strong text-heading font-bold">{t`添加成员`}</Modal.Heading>
-							</Modal.Header>
-							<Modal.Body className="flex flex-col gap-3">
-								<FormError message={error ?? undefined} />
-								<PeoplePicker
-									picked={picked}
-									onChange={setPicked}
-									exclude={conversation.members.map((member) => member.id)}
-									max={Math.max(0, 20 - conversation.members.length)}
-								/>
-							</Modal.Body>
-							<Modal.Footer className="flex justify-end gap-2">
-								<Button tone="ghost" onPress={onClose}>
-									<Trans>取消</Trans>
-								</Button>
-								<Button
-									tone="primary"
-									isPending={busy}
-									isDisabled={picked.length === 0}
-									onPress={async () => {
-										setBusy(true)
-										const failure = await onAdd(picked)
-										setBusy(false)
-										if (failure === null) onClose()
-										else setError(failure)
-									}}
-								>
-									<Trans>添加</Trans>
-								</Button>
-							</Modal.Footer>
-						</KeyboardScope>
-					</Modal.Dialog>
-				</Modal.Container>
-			</Modal.Backdrop>
-		</Modal>
+		<DialogModal
+			isOpen
+			onOpenChange={(next) => !next && onClose()}
+			title={t`添加成员`}
+			footer={
+				<>
+					<Button tone="ghost" onPress={onClose}>
+						<Trans>取消</Trans>
+					</Button>
+					<Button
+						tone="primary"
+						isPending={busy}
+						isDisabled={picked.length === 0}
+						onPress={async () => {
+							setBusy(true)
+							const failure = await onAdd(picked)
+							setBusy(false)
+							if (failure === null) onClose()
+							else setError(failure)
+						}}
+					>
+						<Trans>添加</Trans>
+					</Button>
+				</>
+			}
+		>
+			<FormError message={error ?? undefined} />
+			<PeoplePicker
+				picked={picked}
+				onChange={setPicked}
+				exclude={conversation.members.map((member) => member.id)}
+				max={Math.max(0, 20 - conversation.members.length)}
+			/>
+		</DialogModal>
 	)
 }
 
@@ -618,81 +602,68 @@ function GroupMembersDialog({
 	const removeName = confirmTarget?.displayName ?? ''
 	return (
 		<>
-			<Modal isOpen onOpenChange={(next) => !next && onClose()}>
-				<Modal.Backdrop isKeyboardDismissDisabled={false}>
-					<Modal.Container size="sm">
-						<Modal.Dialog>
-							<KeyboardScope>
-								<Modal.Header>
-									<Modal.Heading className="text-ink-strong text-heading font-bold">
-										<Trans>群聊成员 ({members.length})</Trans>
-									</Modal.Heading>
-								</Modal.Header>
-								<Modal.Body className="flex flex-col gap-3">
-									<FormError message={error ?? undefined} />
-									<ul className="divide-line-soft max-h-72 divide-y overflow-y-auto">
-										{members.map((member) => {
-											const isGroupOwner = member.id === conversation.ownerId
-											const isViewer = member.id === viewerId
-											return (
-												<li
-													key={member.id}
-													className="flex items-center justify-between gap-2 py-2"
-												>
-													<StageLink
-														to={`/u/${member.handle}`}
-														onClick={onClose}
-														className="flex min-w-0 flex-1 items-center gap-2 hover:underline"
-													>
-														<UserAvatar user={member} size="sm" />
-														<span className="text-ink-strong truncate text-ui font-bold">
-															{member.displayName}
-														</span>
-														<span className="text-ink-weak truncate font-mono text-meta">
-															@{member.handle}
-														</span>
-													</StageLink>
-													<div className="flex shrink-0 items-center gap-1.5">
-														{isGroupOwner && (
-															<Tag tone="accent">
-																<Trans>群主</Trans>
-															</Tag>
-														)}
-														{isViewer && (
-															<Tag tone="neutral">
-																<Trans>我</Trans>
-															</Tag>
-														)}
-														{isOwner && !isViewer && (
-															<Button
-																size="sm"
-																tone="ghost"
-																className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
-																isPending={busyId === member.id}
-																onPress={() => {
-																	setError(null)
-																	setConfirmTarget(member)
-																}}
-															>
-																<Trans>移除</Trans>
-															</Button>
-														)}
-													</div>
-												</li>
-											)
-										})}
-									</ul>
-								</Modal.Body>
-								<Modal.Footer className="flex justify-end">
-									<Button tone="ghost" onPress={onClose}>
-										<Trans>关闭</Trans>
-									</Button>
-								</Modal.Footer>
-							</KeyboardScope>
-						</Modal.Dialog>
-					</Modal.Container>
-				</Modal.Backdrop>
-			</Modal>
+			<DialogModal
+				isOpen
+				onOpenChange={(next) => !next && onClose()}
+				title={<Trans>群聊成员 ({members.length})</Trans>}
+				footerClassName="flex justify-end"
+				footer={
+					<Button tone="ghost" onPress={onClose}>
+						<Trans>关闭</Trans>
+					</Button>
+				}
+			>
+				<FormError message={error ?? undefined} />
+				<ul className="divide-line-soft max-h-72 divide-y overflow-y-auto">
+					{members.map((member) => {
+						const isGroupOwner = member.id === conversation.ownerId
+						const isViewer = member.id === viewerId
+						return (
+							<li key={member.id} className="flex items-center justify-between gap-2 py-2">
+								<StageLink
+									to={`/u/${member.handle}`}
+									onClick={onClose}
+									className="flex min-w-0 flex-1 items-center gap-2 hover:underline"
+								>
+									<UserAvatar user={member} size="sm" />
+									<span className="text-ink-strong truncate text-ui font-bold">
+										{member.displayName}
+									</span>
+									<span className="text-ink-weak truncate font-mono text-meta">
+										@{member.handle}
+									</span>
+								</StageLink>
+								<div className="flex shrink-0 items-center gap-1.5">
+									{isGroupOwner && (
+										<Tag tone="accent">
+											<Trans>群主</Trans>
+										</Tag>
+									)}
+									{isViewer && (
+										<Tag tone="neutral">
+											<Trans>我</Trans>
+										</Tag>
+									)}
+									{isOwner && !isViewer && (
+										<Button
+											size="sm"
+											tone="ghost"
+											className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+											isPending={busyId === member.id}
+											onPress={() => {
+												setError(null)
+												setConfirmTarget(member)
+											}}
+										>
+											<Trans>移除</Trans>
+										</Button>
+									)}
+								</div>
+							</li>
+						)
+					})}
+				</ul>
+			</DialogModal>
 			<ConfirmDialog
 				isOpen={confirmTarget !== null}
 				onOpenChange={(next) => {

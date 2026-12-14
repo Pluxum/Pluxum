@@ -89,26 +89,20 @@ function classifyCrossPluginImport(
 		return undefined
 	}
 
-	const pluxumPkg = specifier.match(/^@pluxum\/([^/]+)(?:\/(.*))?$/)
-	if (pluxumPkg) {
-		const pkgName = pluxumPkg[1]
-		const subpath = pluxumPkg[2]
-		if (!pkgName || CORE_PLATFORM_PACKAGES.has(pkgName) || pkgName === currentPlugin) {
+	const pkgMatch =
+		specifier.match(/^@pluxum\/([^/]+)(?:\/(.*))?$/) ??
+		specifier.match(/^(?:@[^/]+\/)?pluxum-plugin-([^/]+)(?:\/(.*))?$/)
+	if (pkgMatch) {
+		const isPluxumScope = specifier.startsWith('@pluxum/')
+		const targetPlugin = pkgMatch[1]
+		const subpath = pkgMatch[2]
+		if (
+			!targetPlugin ||
+			targetPlugin === currentPlugin ||
+			(isPluxumScope && CORE_PLATFORM_PACKAGES.has(targetPlugin))
+		) {
 			return undefined
 		}
-		if (subpath === undefined || subpath === 'types') return undefined
-		return {
-			kind: isDatabaseSpecifier(subpath) ? 'database' : 'internal',
-			targetPlugin: pkgName,
-			specifier,
-		}
-	}
-
-	const externalPkg = specifier.match(/^(?:@[^/]+\/)?pluxum-plugin-([^/]+)(?:\/(.*))?$/)
-	if (externalPkg) {
-		const targetPlugin = externalPkg[1]
-		const subpath = externalPkg[2]
-		if (!targetPlugin || targetPlugin === currentPlugin) return undefined
 		if (subpath === undefined || subpath === 'types') return undefined
 		return {
 			kind: isDatabaseSpecifier(subpath) ? 'database' : 'internal',
@@ -166,19 +160,14 @@ function createCrossPluginVisitor(
 		})
 	}
 
+	const visit = (node: OxNode): void => {
+		check(sourceOfImportNode(node))
+	}
 	return {
-		ImportDeclaration(node) {
-			check(sourceOfImportNode(node))
-		},
-		ExportNamedDeclaration(node) {
-			check(sourceOfImportNode(node))
-		},
-		ExportAllDeclaration(node) {
-			check(sourceOfImportNode(node))
-		},
-		ImportExpression(node) {
-			check(sourceOfImportNode(node))
-		},
+		ImportDeclaration: visit,
+		ExportNamedDeclaration: visit,
+		ExportAllDeclaration: visit,
+		ImportExpression: visit,
 	}
 }
 

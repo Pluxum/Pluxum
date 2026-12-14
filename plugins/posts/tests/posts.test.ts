@@ -1,9 +1,12 @@
-import type { Authentication, ForumAuth } from '@pluxum/auth'
 import { ForumApiPlugin } from '@pluxum/api'
 import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type { ForumNotification, PostDto, ThreadDetailDto, ThreadDto } from '@pluxum/domain'
-import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
-import { definePlugin } from '@pluxum/sdk'
+import {
+	createFakeAuthPlugin,
+	createForumTestClient as client,
+	createTestRuntime,
+	type TestRuntimeHarness,
+} from '@pluxum/runtime/testing'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
 	DRAFTS_EXT_ID,
@@ -25,22 +28,7 @@ const DAY_MS = 86_400_000
 /** A mention as the composer writes it. */
 const at = (handle: string) => `[@x](/u/${handle})`
 
-/** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
-class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
-	override setup(): ForumAuth {
-		const fake = {
-			authenticate: (request: Request): Promise<Authentication> => {
-				const userId = request.headers.get('x-test-user')
-				return Promise.resolve(
-					userId === null ? { status: 'guest' } : { status: 'authenticated', userId },
-				)
-			},
-			allowsOrigin: (request: Request) => !request.headers.has('origin'),
-		}
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
-		return fake as unknown as ForumAuth
-	}
-}
+const FakeAuth = createFakeAuthPlugin()
 
 /** Core, api and posts on PGlite, with an admin, three members and a thread by Alice. */
 async function start() {
@@ -101,28 +89,6 @@ async function start() {
 		reply,
 		delivered,
 		[Symbol.asyncDispose]: () => harness.close(),
-	}
-}
-
-/** Calls the API as `userId`, or as a guest. */
-function client(harness: TestRuntimeHarness, userId?: string) {
-	const call = async (path: string, payload?: unknown, headers: Record<string, string> = {}) => {
-		const response = await harness.request(`/api/forum${path}`, {
-			method: payload === undefined ? 'GET' : 'POST',
-			headers: {
-				...(userId === undefined ? {} : { 'x-test-user': userId }),
-				...(payload === undefined ? {} : { 'content-type': 'application/json' }),
-				...headers,
-			},
-			body: payload === undefined ? undefined : JSON.stringify(payload),
-		})
-		const text = await response.text()
-		// Parsed JSON stays untyped here; each test states the shape it expects.
-		return { status: response.status, body: text ? JSON.parse(text) : undefined }
-	}
-	return {
-		get: (path: string) => call(path),
-		post: call,
 	}
 }
 

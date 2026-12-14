@@ -1,3 +1,5 @@
+import { isRecord } from '@pluxum/domain'
+
 // Polls (Pluxum Polls): the plugin's limits and the poll a composer carries until it is posted.
 
 export const POLLS_EXT_ID = 'forum-polls'
@@ -31,10 +33,6 @@ export function pollRequestOf(draft: PollDraft, now: number) {
 			? {}
 			: { closesAt: new Date(now + draft.days * 86_400_000).toISOString() }),
 	}
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
 }
 
 /** The draft a composer's hidden `poll` field holds, or null when it holds none (or nonsense). */

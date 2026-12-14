@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec'
 import type { PgDatabase, PgQueryResultHKT, PgSchema } from 'drizzle-orm/pg-core'
 import { pgSchema } from 'drizzle-orm/pg-core'
@@ -52,15 +53,37 @@ export type ReplaceHyphen<S extends string> = S extends `${infer Head}-${infer T
 
 export type PluginSchemaName<TId extends string> = `plugin_${ReplaceHyphen<TId>}`
 
-/** Computes the PostgreSQL schema name (`plugin_<id>`) for a plugin ID. */
-export function pluginSchemaName<TId extends string>(id: TId): PluginSchemaName<TId> {
+function assertPluginId(id: string): void {
 	if (!PLUGIN_ID_RE.test(id)) {
 		throw new TypeError(
 			`Invalid plugin ID "${id}": must match ${PLUGIN_ID_RE.source} (lowercase words separated by hyphens)`,
 		)
 	}
+}
+
+/** Computes the PostgreSQL schema name (`plugin_<id>`) for a plugin ID. */
+export function pluginSchemaName<TId extends string>(id: TId): PluginSchemaName<TId> {
+	assertPluginId(id)
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- template-literal ReplaceHyphen mirrors runtime replaceAll('-', '_')
 	return `plugin_${id.replaceAll('-', '_')}` as PluginSchemaName<TId>
+}
+
+/** Derives a deterministic RFC 9562 UUIDv8 from a seed string (e.g. for idempotent notification IDs). */
+export function deterministicUuid(seed: string): string {
+	const digest = createHash('sha256').update(seed).digest()
+	digest[6] = ((digest[6] ?? 0) & 0x0f) | 0x80
+	digest[8] = ((digest[8] ?? 0) & 0x3f) | 0x80
+	const hex = digest.subarray(0, 16).toString('hex')
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`
+}
+
+/** True when `error` or any nested `.cause` is a PostgreSQL unique-constraint violation (`23505`). */
+export function isUniqueViolation(error: unknown): boolean {
+	for (let current: unknown = error; current && typeof current === 'object';) {
+		if (Reflect.get(current, 'code') === '23505') return true
+		current = Reflect.get(current, 'cause')
+	}
+	return false
 }
 
 /** Creates a schema-qualified Drizzle `pgSchema` bound to `plugin_<id>`. */
@@ -382,6 +405,15 @@ function validateServiceList(
  * Class factory base for Pluxum plugins. Injects `this.<service>`, `this.ctx.config`,
  * and `this.ctx.db` with full static type inference without experimental decorators.
  */
+function bindService(target: object, name: string, value: unknown): void {
+	Object.defineProperty(target, name, {
+		value,
+		enumerable: true,
+		writable: false,
+		configurable: false,
+	})
+}
+
 export function definePlugin<
 	const TId extends string,
 	const TInject extends ServiceName = never,
@@ -392,11 +424,7 @@ export function definePlugin<
 >(
 	spec: PluginSpec<TId, TInject, TOptional, TProvides, TConfig, TDatabase>,
 ): PluginConstructor<TId, TInject, TOptional, TProvides, TConfig, TDatabase> {
-	if (!PLUGIN_ID_RE.test(spec.id)) {
-		throw new TypeError(
-			`Invalid plugin ID "${spec.id}": must match ${PLUGIN_ID_RE.source} (lowercase words separated by hyphens)`,
-		)
-	}
+	assertPluginId(spec.id)
 	const inject = validateServiceList(spec.id, 'inject', spec.inject)
 	const optional = validateServiceList(spec.id, 'optional', spec.optional)
 	for (const name of optional) {
@@ -430,22 +458,10 @@ export function definePlugin<
 		) {
 			this.id = spec.id
 			this.ctx = ctx
-			for (const name of inject) {
-				Object.defineProperty(this, name, {
-					value: services[name],
-					enumerable: true,
-					writable: false,
-					configurable: false,
-				})
-			}
+			for (const name of inject) bindService(this, name, services[name])
 			for (const name of optional) {
 				if (name in services && services[name] !== undefined) {
-					Object.defineProperty(this, name, {
-						value: services[name],
-						enumerable: true,
-						writable: false,
-						configurable: false,
-					})
+					bindService(this, name, services[name])
 				}
 			}
 		}
@@ -467,12 +483,9 @@ export function definePlugin<
 }
 
 export function isPluxumPluginClass(value: unknown): value is PluxumPluginClass {
-	return (
-		typeof value === 'function' &&
-		PLUGIN_SPEC in value &&
-		typeof Reflect.get(value, PLUGIN_SPEC) === 'object' &&
-		Reflect.get(value, PLUGIN_SPEC) !== null
-	)
+	if (typeof value !== 'function' || !(PLUGIN_SPEC in value)) return false
+	const spec: unknown = Reflect.get(value, PLUGIN_SPEC)
+	return typeof spec === 'object' && spec !== null
 }
 
 export function getPluginSpec(ctor: unknown): AnyPluginSpec | undefined {

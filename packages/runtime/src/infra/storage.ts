@@ -21,43 +21,32 @@ export type RuntimeStorageDriverConfig =
 	| Readonly<{ type: 'local'; rootDir: string }>
 	| RuntimeStorageS3Config
 
+type LegacyFallbackBase = Readonly<{
+	plugins?: readonly string[]
+	readOnly?: boolean
+}>
+
 export type RuntimeLegacyStorageFallback =
-	| Readonly<{
-			/** Read/exists/delete fallback to unprefixed keys on the primary driver (same S3 bucket or local dir). */
-			type: 'unprefixed'
-			plugins?: readonly string[]
-			readOnly?: boolean
-	  }>
-	| Readonly<{
-			/** Read/exists/delete fallback to Pluxel `ForumStoragePlugin` local bucket (`<rootDir>/forum-buckets/<hex(bucketName)>`). */
-			type: 'pluxel-local'
-			rootDir: string
-			bucketName?: string
-			plugins?: readonly string[]
-			readOnly?: boolean
-	  }>
-	| Readonly<{
-			/** Read/exists/delete fallback to `@pluxel/plugin-storage` `LocalS3Client` v1 layout (`<rootDir>/buckets/.../v1/objects/.../.object`). */
-			type: 'pluxel-storage-local'
-			rootDir: string
-			bucketName?: string
-			plugins?: readonly string[]
-			readOnly?: boolean
-	  }>
-	| Readonly<{
-			/** Read/exists/delete fallback to a separate legacy S3 bucket using unprefixed keys. */
-			type: 's3'
-			endpoint: string
-			accessKeyId?: string
-			secretAccessKey?: string
-			region?: string
-			requestSizeInBytes?: number
-			requestAbortTimeout?: number
-			minPartSize?: number
-			fetch?: typeof fetch
-			plugins?: readonly string[]
-			readOnly?: boolean
-	  }>
+	| (LegacyFallbackBase &
+			Readonly<{
+				/** Read/exists/delete fallback to unprefixed keys on the primary driver (same S3 bucket or local dir). */
+				type: 'unprefixed'
+			}>)
+	| (LegacyFallbackBase &
+			Readonly<{
+				/** Read/exists/delete fallback to Pluxel `ForumStoragePlugin` local bucket (`<rootDir>/forum-buckets/<hex(bucketName)>`). */
+				type: 'pluxel-local'
+				rootDir: string
+				bucketName?: string
+			}>)
+	| (LegacyFallbackBase &
+			Readonly<{
+				/** Read/exists/delete fallback to `@pluxel/plugin-storage` `LocalS3Client` v1 layout (`<rootDir>/buckets/.../v1/objects/.../.object`). */
+				type: 'pluxel-storage-local'
+				rootDir: string
+				bucketName?: string
+			}>)
+	| (LegacyFallbackBase & RuntimeStorageS3Config)
 
 export interface RuntimeStorageManagerOptions {
 	readonly legacyFallbacks?: readonly RuntimeLegacyStorageFallback[]
@@ -157,12 +146,11 @@ function createHashedLocalBackend(objectsDir: string): StorageBackend {
 			try {
 				const [rawBin, rawMeta] = await Promise.all([readFile(bin), readFile(meta, 'utf8')])
 				const parsed: unknown = JSON.parse(rawMeta)
-				const str = (field: string): string | undefined =>
-					typeof parsed === 'object' &&
-					parsed !== null &&
-					typeof Reflect.get(parsed, field) === 'string'
-						? String(Reflect.get(parsed, field))
-						: undefined
+				const str = (field: string): string | undefined => {
+					const val: unknown =
+						typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, field) : undefined
+					return typeof val === 'string' ? val : undefined
+				}
 				return {
 					body: new Uint8Array(rawBin),
 					contentType: str('contentType') ?? 'application/octet-stream',
@@ -317,12 +305,10 @@ function createPluxelStorageV1LocalBackend(rootDir: string, bucketName: string):
 }
 
 export class RuntimeStorageManager {
-	private readonly driver: RuntimeStorageDriverConfig
 	private readonly primary: StorageBackend
 	private readonly legacyFallbacks: readonly ActiveLegacyFallback[]
 
 	constructor(driver: RuntimeStorageDriverConfig, options: RuntimeStorageManagerOptions = {}) {
-		this.driver = driver
 		this.primary =
 			driver.type === 's3'
 				? createS3Backend(driver)
@@ -356,8 +342,7 @@ export class RuntimeStorageManager {
 	}
 
 	async ensureBucket(): Promise<boolean> {
-		if (this.driver.type !== 's3' || !this.primary.ensureBucket) return false
-		return this.primary.ensureBucket()
+		return this.primary.ensureBucket ? this.primary.ensureBucket() : false
 	}
 
 	forPlugin(pluginId: string): PluginStorage {

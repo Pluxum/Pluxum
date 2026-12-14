@@ -72,7 +72,7 @@ import {
 	type UserDto,
 	type UserProfileDto,
 } from '@pluxum/domain'
-import { definePlugin, type PluginDatabase } from '@pluxum/sdk'
+import { definePlugin, isUniqueViolation, type PluginDatabase } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import {
 	and,
@@ -439,16 +439,6 @@ const denied = (principal: Principal) =>
 		? fail('unauthenticated', 'auth.required')
 		: fail('forbidden', 'permission.denied')
 
-/** Postgres `unique_violation`, possibly wrapped by the query builder in `cause`. */
-function isUniqueViolation(error: unknown): boolean {
-	for (let current = error, depth = 0; current && depth < 4; depth++) {
-		if (typeof current !== 'object') return false
-		if ((current as { code?: unknown }).code === '23505') return true
-		current = (current as { cause?: unknown }).cause
-	}
-	return false
-}
-
 const author = { id: users.id, handle: users.handle, displayName: users.displayName }
 /** A post's history keeps at most this many earlier versions (the oldest ones). */
 const POST_HISTORY_MAX = 200
@@ -643,7 +633,7 @@ export class ForumCorePlugin extends definePlugin({
 
 	/**
 	 * Adds a policy to the permission chain. Any policy may deny; at least one must allow.
-	 * The returned disposer must be handed to the contributor's `ctx.effects` so the policy is
+	 * The returned disposer must be handed to the contributor's `ctx.onDispose` so the policy is
 	 * withdrawn when that plugin stops. Throws on an invalid or duplicate ID.
 	 */
 	registerPermissionPolicy(contribution: PermissionPolicyContribution): () => void {
@@ -657,7 +647,7 @@ export class ForumCorePlugin extends definePlugin({
 
 	/**
 	 * Declares permission nodes while the contributor runs, so roles can hold them and `can` can
-	 * ask about them. The returned disposer must be handed to the contributor's `ctx.effects`.
+	 * ask about them. The returned disposer must be handed to the contributor's `ctx.onDispose`.
 	 * Throws on an invalid or duplicate ID or node.
 	 */
 	registerPermissions(contribution: PermissionContribution): () => void {
@@ -851,7 +841,7 @@ export class ForumCorePlugin extends definePlugin({
 	/**
 	 * Installs the renderer that turns post source into HTML; the core filters its output against
 	 * the forum's allowlist. Without one, posts are shown as plain text. The returned disposer must
-	 * be handed to the contributor's `ctx.effects`. Throws on an invalid ID or when a renderer is
+	 * be handed to the contributor's `ctx.onDispose`. Throws on an invalid ID or when a renderer is
 	 * already installed: one renderer serves the whole forum.
 	 */
 	registerContentRenderer(contribution: ContentRendererContribution): () => void {
@@ -878,7 +868,7 @@ export class ForumCorePlugin extends definePlugin({
 	/**
 	 * Installs the cache the core keeps rendered posts and listings in (see `ForumCacheContribution`).
 	 * Without one, everything is read fresh. The returned disposer must be handed to the
-	 * contributor's `ctx.effects`. Throws on an invalid ID or when a cache is already installed.
+	 * contributor's `ctx.onDispose`. Throws on an invalid ID or when a cache is already installed.
 	 */
 	registerCache(contribution: ForumCacheContribution): () => void {
 		return this.cache.register(contribution)
@@ -894,7 +884,7 @@ export class ForumCorePlugin extends definePlugin({
 	/**
 	 * Installs the follow graph the 「关注」 feed is built from (see `FollowGraphContribution`).
 	 * Without one there is no such feed. The returned disposer must be handed to the contributor's
-	 * `ctx.effects`. Throws on an invalid ID or when a graph is already installed.
+	 * `ctx.onDispose`. Throws on an invalid ID or when a graph is already installed.
 	 */
 	registerFollowGraph(contribution: FollowGraphContribution): () => void {
 		return this.followGraph.register(contribution)
@@ -984,7 +974,7 @@ export class ForumCorePlugin extends definePlugin({
 	/**
 	 * Lets an extension plugin attach its own data to every thread or post DTO under `ext[id]`.
 	 * The extension keeps that data in its own tables and returns it for a whole page at once.
-	 * The returned disposer must be handed to the contributor's `ctx.effects`. Throws on an invalid
+	 * The returned disposer must be handed to the contributor's `ctx.onDispose`. Throws on an invalid
 	 * ID or when the ID is already registered for the same entity.
 	 */
 	registerEntityExtension(contribution: EntityExtensionContribution): () => void {
@@ -998,7 +988,7 @@ export class ForumCorePlugin extends definePlugin({
 
 	/**
 	 * Registers a post-extension DTO transformer (e.g. masking author identities in anonymous
-	 * threads). The returned disposer must be handed to `ctx.effects`.
+	 * threads). The returned disposer must be handed to `ctx.onDispose`.
 	 */
 	registerDtoTransform(contribution: DtoTransformContribution): () => void {
 		return this.dtoTransforms.register(contribution)
@@ -1020,7 +1010,7 @@ export class ForumCorePlugin extends definePlugin({
 
 	/**
 	 * Declares which frontend slots an extension fills while it runs. The returned disposer must be
-	 * handed to the contributor's `ctx.effects`. Throws on an invalid or duplicate ID and on an
+	 * handed to the contributor's `ctx.onDispose`. Throws on an invalid or duplicate ID and on an
 	 * unknown slot name.
 	 */
 	registerUiSlots(contribution: UiSlotContribution): () => void {
@@ -1035,7 +1025,7 @@ export class ForumCorePlugin extends definePlugin({
 	/**
 	 * Puts links in the site footer while the contributor runs: text links in a titled column
 	 * and/or icon links. Plain data, so the plugin needs no frontend code. The returned disposer
-	 * must be handed to the contributor's `ctx.effects`. Throws on an invalid or duplicate ID, an
+	 * must be handed to the contributor's `ctx.onDispose`. Throws on an invalid or duplicate ID, an
 	 * unsafe href (only forum paths and http(s) URLs), an unknown icon or an over-long label.
 	 */
 	registerFooterLinks(contribution: FooterLinkContribution): () => void {
@@ -1045,7 +1035,7 @@ export class ForumCorePlugin extends definePlugin({
 	/**
 	 * Puts commands in the command palette while the contributor runs: places to go, as plain
 	 * data, so the plugin needs no frontend code. The returned disposer must be handed to the
-	 * contributor's `ctx.effects`. Throws on an invalid or duplicate ID, an unsafe href (only
+	 * contributor's `ctx.onDispose`. Throws on an invalid or duplicate ID, an unsafe href (only
 	 * forum paths and http(s) URLs), an invalid permission node or an over-long text.
 	 */
 	registerPaletteCommands(contribution: PaletteCommandContribution): () => void {
@@ -1144,7 +1134,7 @@ export class ForumCorePlugin extends definePlugin({
 
 	/**
 	 * Registers pre-write checks and/or post-write listeners for threads and posts. The returned
-	 * disposer must be handed to the contributor's `ctx.effects`. Throws on an invalid or duplicate
+	 * disposer must be handed to the contributor's `ctx.onDispose`. Throws on an invalid or duplicate
 	 * ID and when neither `beforeWrite` nor `afterWrite` is given.
 	 */
 	registerPostHook(contribution: PostHookContribution): () => void {
@@ -1158,7 +1148,7 @@ export class ForumCorePlugin extends definePlugin({
 
 	/**
 	 * Registers a notification delivery channel (in-app inbox, email bridge, etc.). The returned
-	 * disposer must be handed to the contributor's `ctx.effects`. Throws on an invalid or duplicate
+	 * disposer must be handed to the contributor's `ctx.onDispose`. Throws on an invalid or duplicate
 	 * ID.
 	 */
 	registerNotificationChannel(contribution: NotificationChannelContribution): () => void {
@@ -1167,7 +1157,7 @@ export class ForumCorePlugin extends definePlugin({
 
 	/**
 	 * Registers a plugin's part in removing an account (see `removeUser`). The returned disposer
-	 * must be handed to the contributor's `ctx.effects`. Throws on an invalid or duplicate ID.
+	 * must be handed to the contributor's `ctx.onDispose`. Throws on an invalid or duplicate ID.
 	 */
 	registerUserRemoval(contribution: UserRemovalContribution): () => void {
 		return this.userRemovals.register(contribution)
@@ -1223,7 +1213,7 @@ export class ForumCorePlugin extends definePlugin({
 
 	/**
 	 * Installs the forum's search backend. The returned disposer must be handed to the
-	 * contributor's `ctx.effects`. Throws on an invalid ID or when a search provider is already
+	 * contributor's `ctx.onDispose`. Throws on an invalid ID or when a search provider is already
 	 * installed: one search provider serves the whole forum.
 	 */
 	registerSearchProvider(contribution: SearchProviderContribution): () => void {
@@ -3945,42 +3935,45 @@ export class ForumCorePlugin extends definePlugin({
 		}))
 	}
 
-	/** Listed notes with their newest reply rendered and extended under `latestReply`. */
-	private async withLatestReplies<T extends ThreadDto>(
+	/** Renders and extends posts attached to listed threads under `opening` or `latestReply`. */
+	private async withAttachedPosts<T extends ThreadDto>(
 		principal: Principal,
 		list: readonly T[],
-		replies: readonly ReplySource[],
+		sources: readonly (ReplySource | OpeningSource)[],
+		field: 'opening' | 'latestReply',
 	): Promise<T[]> {
-		if (replies.length === 0) return [...list]
+		if (sources.length === 0) return [...list]
 		const threadsById = new Map(list.map((thread) => [thread.id, thread]))
 		const drafts: PostDto[] = []
-		for (const reply of replies) {
-			const thread = threadsById.get(reply.threadId)
+		for (const source of sources) {
+			const thread = threadsById.get(source.threadId)
 			if (!thread) continue
+			const isReply = 'author' in source
+			const postAuthor = isReply ? source.author : thread.author
 			const resource: ForumResource = {
 				categoryId: thread.categoryId,
 				threadId: thread.id,
-				postId: reply.postId,
-				authorId: reply.author.id,
+				postId: source.postId,
+				authorId: postAuthor.id,
 				locked: thread.locked,
 			}
-			const rendered = this.renderBody(reply.body, reply.postId)
+			const rendered = this.renderBody(source.body, source.postId)
 			drafts.push({
-				id: reply.postId,
+				id: source.postId,
 				threadId: thread.id,
-				number: reply.number,
-				parentId: reply.parentId,
+				number: isReply ? source.number : 1,
+				parentId: isReply ? source.parentId : null,
 				replyTo: null,
-				author: reply.author,
-				body: reply.body,
+				author: postAuthor,
+				body: source.body,
 				bodyHtml: rendered.html,
 				bodyFormat: rendered.format,
-				createdAt: reply.createdAt,
-				editedAt: reply.editedAt,
+				createdAt: source.createdAt,
+				editedAt: source.editedAt,
 				deleted: false,
 				can: {
 					edit: this.can(principal, 'post.edit', resource),
-					delete: this.can(principal, 'post.delete', resource),
+					delete: isReply && this.can(principal, 'post.delete', resource),
 				},
 				ext: {},
 			})
@@ -3988,54 +3981,28 @@ export class ForumCorePlugin extends definePlugin({
 		const extended = await this.extended('post', principal, drafts)
 		const byThread = new Map(extended.map((post) => [post.threadId, post]))
 		return list.map((thread) => {
-			const latestReply = byThread.get(thread.id)
-			return latestReply ? { ...thread, latestReply } : thread
+			const attached = byThread.get(thread.id)
+			if (!attached) return thread
+			return field === 'opening'
+				? { ...thread, opening: attached }
+				: { ...thread, latestReply: attached }
 		})
 	}
 
-	/** Listed threads with each note's opening post rendered and extended under `opening`. */
-	private async withOpenings<T extends ThreadDto>(
+	private withLatestReplies<T extends ThreadDto>(
+		principal: Principal,
+		list: readonly T[],
+		replies: readonly ReplySource[],
+	): Promise<T[]> {
+		return this.withAttachedPosts(principal, list, replies, 'latestReply')
+	}
+
+	private withOpenings<T extends ThreadDto>(
 		principal: Principal,
 		list: readonly T[],
 		openings: readonly OpeningSource[],
 	): Promise<T[]> {
-		if (openings.length === 0) return [...list]
-		const threadsById = new Map(list.map((thread) => [thread.id, thread]))
-		const drafts: PostDto[] = []
-		for (const opening of openings) {
-			const thread = threadsById.get(opening.threadId)
-			if (!thread) continue
-			const resource: ForumResource = {
-				categoryId: thread.categoryId,
-				threadId: thread.id,
-				postId: opening.postId,
-				authorId: thread.author.id,
-				locked: thread.locked,
-			}
-			const rendered = this.renderBody(opening.body, opening.postId)
-			drafts.push({
-				id: opening.postId,
-				threadId: thread.id,
-				number: 1,
-				parentId: null,
-				replyTo: null,
-				author: thread.author,
-				body: opening.body,
-				bodyHtml: rendered.html,
-				bodyFormat: rendered.format,
-				createdAt: opening.createdAt,
-				editedAt: opening.editedAt,
-				deleted: false,
-				can: { edit: this.can(principal, 'post.edit', resource), delete: false },
-				ext: {},
-			})
-		}
-		const extended = await this.extended('post', principal, drafts)
-		const byThread = new Map(extended.map((post) => [post.threadId, post]))
-		return list.map((thread) => {
-			const opening = byThread.get(thread.id)
-			return opening ? { ...thread, opening } : thread
-		})
+		return this.withAttachedPosts(principal, list, openings, 'opening')
 	}
 
 	private threadResource(thread: ThreadRow): ForumResource {

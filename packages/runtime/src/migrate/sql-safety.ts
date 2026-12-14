@@ -87,9 +87,7 @@ function stripSqlCommentsAndLiterals(sql: string): string {
 				const closeIdx = sql.indexOf(tag, i + tag.length)
 				if (closeIdx !== -1) {
 					const end = closeIdx + tag.length
-					for (let k = i; k < end; k += 1) {
-						out += sql[k] === '\n' ? '\n' : ' '
-					}
+					out += sql.slice(i, end).replaceAll(/[^\n]/g, ' ')
 					i = end
 					continue
 				}
@@ -115,11 +113,7 @@ const DESTRUCTIVE_PATTERNS: ReadonlyArray<readonly [DestructiveSqlKind, RegExp]>
 ]
 
 function lineNumberAt(source: string, offset: number): number {
-	let line = 1
-	for (let i = 0; i < offset; i += 1) {
-		if (source[i] === '\n') line += 1
-	}
-	return line
+	return source.slice(0, offset).split('\n').length
 }
 
 /**

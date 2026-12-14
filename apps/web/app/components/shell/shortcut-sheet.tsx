@@ -1,4 +1,3 @@
-import { Modal } from '@heroui/react'
 import type { MetaDto } from '@pluxum/domain'
 import { useAppHotkeys, useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import type { Hotkey, HotkeyChord } from '@tanstack/react-hotkeys'
@@ -16,7 +15,7 @@ import {
 } from '../../lib/hotkeys'
 import type { loader as rootLoader } from '../../root'
 import { IconButton } from '../ui/button'
-import { KeyboardScope } from '../ui/keyboard-scope'
+import { DialogModal } from '../ui/overlay'
 
 // Open or shut, shared by the `?` key and the palette's 「快捷键」 command.
 let sheetOpen = false
@@ -107,42 +106,35 @@ function SheetDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
 	const effective = useAppHotkeys()
 	const ids = availableHotkeys(meta)
 	return (
-		<Modal isOpen={isOpen} onOpenChange={(next) => !next && onClose()}>
-			<Modal.Backdrop isKeyboardDismissDisabled={false}>
-				<Modal.Container size="md">
-					<Modal.Dialog>
-						<KeyboardScope>
-							{isOpen && <CloseWithSameKey onClose={onClose} />}
-							<Modal.Header className="flex items-center justify-between gap-2">
-								<Modal.Heading className="text-ink-strong text-heading font-bold">
-									<Trans>快捷键</Trans>
-								</Modal.Heading>
-								<IconButton label={t`关闭`} tone="ghost" size="sm" onPress={onClose}>
-									<X aria-hidden />
-								</IconButton>
-							</Modal.Header>
-							<Modal.Body className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-								{HOTKEY_GROUPS.map((group) => {
-									const items = ids.filter((id) => HOTKEY_TEXT[id].group === group.id)
-									if (items.length === 0) return null
-									return (
-										<section key={group.id} className="flex flex-col gap-1">
-											<h3 className="section-label pb-1">{i18n._(group.label)}</h3>
-											{items.map((id) => (
-												<p key={id} className="text-ink flex items-center justify-between gap-3">
-													<span>{i18n._(HOTKEY_TEXT[id].label)}</span>
-													<HotkeyKeys hotkey={effective[id].hotkey} />
-												</p>
-											))}
-										</section>
-									)
-								})}
-							</Modal.Body>
-						</KeyboardScope>
-					</Modal.Dialog>
-				</Modal.Container>
-			</Modal.Backdrop>
-		</Modal>
+		<DialogModal
+			isOpen={isOpen}
+			onOpenChange={(next) => !next && onClose()}
+			size="md"
+			title={<Trans>快捷键</Trans>}
+			headerAction={
+				<IconButton label={t`关闭`} tone="ghost" size="sm" onPress={onClose}>
+					<X aria-hidden />
+				</IconButton>
+			}
+			bodyClassName="grid gap-x-8 gap-y-4 sm:grid-cols-2"
+		>
+			{isOpen && <CloseWithSameKey onClose={onClose} />}
+			{HOTKEY_GROUPS.map((group) => {
+				const items = ids.filter((id) => HOTKEY_TEXT[id].group === group.id)
+				if (items.length === 0) return null
+				return (
+					<section key={group.id} className="flex flex-col gap-1">
+						<h3 className="section-label pb-1">{i18n._(group.label)}</h3>
+						{items.map((id) => (
+							<p key={id} className="text-ink flex items-center justify-between gap-3">
+								<span>{i18n._(HOTKEY_TEXT[id].label)}</span>
+								<HotkeyKeys hotkey={effective[id].hotkey} />
+							</p>
+						))}
+					</section>
+				)
+			})}
+		</DialogModal>
 	)
 }
 

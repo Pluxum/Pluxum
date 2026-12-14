@@ -1,13 +1,15 @@
 import { Feature } from './feature.ts'
-import { createHash } from 'node:crypto'
 import {
+	hideSpoilersInSource,
 	noticeDetail,
+	noticeFields,
 	placeholderUser,
+	plainExcerpt,
 	type ForumNotification,
 	type ThreadKind,
 	type UserDto,
-	hideSpoilersInSource,
 } from '@pluxum/domain'
+import { deterministicUuid } from '@pluxum/sdk'
 import { answeredAuthorOf, type PostAfterWriteEvent } from '@pluxum/core'
 import { Result } from 'better-result'
 import { z } from 'zod'
@@ -35,16 +37,11 @@ const EXCERPT_CHARS = 120
 
 /** A UUID (version 8, name-based) for one person's mention notice of one post. */
 export function mentionNoticeId(postId: string, recipientId: string): string {
-	const hex = createHash('sha256').update(`mention:${postId}:${recipientId}`).digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+	return deterministicUuid(`mention:${postId}:${recipientId}`)
 }
 
 function excerptOf(body: string): string | undefined {
-	const cleaned = hideSpoilersInSource(body).replaceAll(/\s+/gu, ' ').trim()
-	if (!cleaned) return undefined
-	const chars = Array.from(cleaned)
-	return chars.length <= EXCERPT_CHARS ? cleaned : `${chars.slice(0, EXCERPT_CHARS).join('')}…`
+	return plainExcerpt(hideSpoilersInSource(body), EXCERPT_CHARS) || undefined
 }
 
 /**
@@ -141,9 +138,9 @@ function mentionTitle(
 	threadKind: ThreadKind,
 	title: string,
 ): Pick<ForumNotification, 'title' | 'titleKey' | 'titleParams'> {
-	const detail =
+	return noticeFields(
 		threadKind === 'note'
 			? noticeDetail('notice.mention.in_note', { actor })
-			: noticeDetail('notice.mention.in_topic', { actor, title })
-	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
+			: noticeDetail('notice.mention.in_topic', { actor, title }),
+	)
 }

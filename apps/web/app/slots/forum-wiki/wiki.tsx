@@ -1,14 +1,12 @@
-import type { PostDto, ThreadDto } from '@pluxum/domain'
-import { AlertDialog } from '@heroui/react'
+import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { BookOpen } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { useFetcher, useRouteLoaderData } from 'react-router'
+import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button } from '../../components/ui/button'
-import { FormError, MetaItem, MetaList, Tag } from '../../components/ui/display'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
-import { ConfirmDialog } from '../../components/ui/overlay'
+import { MetaItem, MetaList, Tag } from '../../components/ui/display'
+import { ConfirmDialog, ErrorDialog } from '../../components/ui/overlay'
+import { useExtAction } from '../../lib/ext-action'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { ExtActionResult } from '../../routes/ext-action'
@@ -16,13 +14,9 @@ import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-wiki'
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function isWikiEntity(entity: ThreadDto | PostDto): boolean {
 	const value = entity.ext[EXT_ID]
-	return record(value) && value.wiki === true
+	return isRecord(value) && value.wiki === true
 }
 
 /** `thread.badges`: "Wiki" tag on threads whose opening post allows collaborative edits. */
@@ -58,8 +52,8 @@ export function WikiAction({ post, setMenuItems }: SlotProps['post.actions']) {
 	const { t } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
 	const context = useThreadContext()
-	const fetcher = useFetcher<ExtActionResult>()
-	const { submit } = fetcher
+	const action = useExtAction(EXT_ID)
+	const { submit, busy, error, errorData } = action
 	const active = isWikiEntity(post)
 
 	const available =
@@ -69,19 +63,12 @@ export function WikiAction({ post, setMenuItems }: SlotProps['post.actions']) {
 		viewer !== null &&
 		(context.thread.author.id === viewer.id || context.can.moderate)
 
-	const busy = fetcher.state !== 'idle'
-	const errorData = fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data : null
-	const error = errorData?.error
 	const [dismissedError, setDismissedError] = useState<ExtActionResult | null>(null)
 	const [confirmDisable, setConfirmDisable] = useState(false)
 	const errorOpen = error !== undefined && dismissedError !== errorData
 
 	const submitToggle = useCallback(() => {
-		void submit(JSON.stringify({ postId: post.id, enabled: !active }), {
-			method: 'post',
-			action: `/ext/${EXT_ID}/toggle`,
-			encType: 'application/json',
-		})
+		submit('toggle', { postId: post.id, enabled: !active })
 	}, [submit, post.id, active])
 
 	const toggle = useCallback(() => {
@@ -118,36 +105,12 @@ export function WikiAction({ post, setMenuItems }: SlotProps['post.actions']) {
 				confirmTone="secondary"
 				onConfirm={submitToggle}
 			/>
-			{errorOpen && (
-				<AlertDialog
-					isOpen
-					onOpenChange={(next) => {
-						if (!next) setDismissedError(errorData)
-					}}
-				>
-					<AlertDialog.Backdrop isKeyboardDismissDisabled={false}>
-						<AlertDialog.Container size="sm">
-							<AlertDialog.Dialog>
-								<KeyboardScope>
-									<AlertDialog.Header>
-										<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
-											<Trans>无法切换 Wiki 协作</Trans>
-										</AlertDialog.Heading>
-									</AlertDialog.Header>
-									<AlertDialog.Body>
-										<FormError message={error} />
-									</AlertDialog.Body>
-									<AlertDialog.Footer className="flex justify-end">
-										<Button tone="primary" onPress={() => setDismissedError(errorData)}>
-											<Trans>知道了</Trans>
-										</Button>
-									</AlertDialog.Footer>
-								</KeyboardScope>
-							</AlertDialog.Dialog>
-						</AlertDialog.Container>
-					</AlertDialog.Backdrop>
-				</AlertDialog>
-			)}
+			<ErrorDialog
+				isOpen={errorOpen}
+				onClose={() => setDismissedError(errorData)}
+				title={<Trans>无法切换 Wiki 协作</Trans>}
+				error={error}
+			/>
 		</>
 	)
 }

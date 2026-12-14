@@ -1,17 +1,17 @@
 import type { PostDto } from '@pluxum/domain'
 import { Lightbulb, ThumbsUp } from 'lucide-react'
 import { useHotkey } from '@tanstack/react-hotkeys'
-import { useFetcher, useRouteLoaderData } from 'react-router'
+import { useRouteLoaderData } from 'react-router'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
+import { useExtAction } from '../../lib/ext-action'
 import { appHotkeys } from '../../lib/hotkeys'
 import { useIsTargetPost } from '../../lib/target-post'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '../../routes/ext-action'
 
 const EXT_ID = 'forum-reactions'
 
@@ -49,8 +49,8 @@ const LABELS: Record<
 /** One reaction's button with its count; while the request is on its way, the state it asks for. */
 function ReactionButton({ post, kind, saved }: { post: PostDto; kind: Kind; saved: Tally }) {
 	const { i18n } = useLingui()
-	const fetcher = useFetcher<ExtActionResult>()
-	const pending: unknown = fetcher.json
+	const action = useExtAction(EXT_ID)
+	const pending: unknown = action.json
 	const asked =
 		typeof pending === 'object' && pending !== null && 'on' in pending
 			? pending.on === true
@@ -59,14 +59,9 @@ function ReactionButton({ post, kind, saved }: { post: PostDto; kind: Kind; save
 		asked === undefined || asked === saved.reacted
 			? saved
 			: { reacted: asked, count: Math.max(0, saved.count + (asked ? 1 : -1)) }
-	const error =
-		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
+	const { error } = action
 	const labels = LABELS[kind]
-	const toggle = () =>
-		fetcher.submit(
-			{ postId: post.id, kind, on: !shown.reacted },
-			{ method: 'post', action: `/ext/${EXT_ID}/react`, encType: 'application/json' },
-		)
+	const toggle = () => action.submit('react', { postId: post.id, kind, on: !shown.reacted })
 	// L likes the floor under the pointer (or holding the focus). Every floor registers it; only
 	// the target's is on.
 	const target = useIsTargetPost(post.number)

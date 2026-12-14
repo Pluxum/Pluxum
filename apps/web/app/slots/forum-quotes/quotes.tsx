@@ -1,5 +1,4 @@
 import type { ThreadDto } from '@pluxum/domain'
-import { Modal } from '@heroui/react'
 import { useQuery } from '@tanstack/react-query'
 import { MessageSquare, Send } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
@@ -17,7 +16,7 @@ import {
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
 import { FormError, MetaItem, MetaList } from '../../components/ui/display'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { DialogModal } from '../../components/ui/overlay'
 import { previewTarget, type PreviewTarget } from '../../lib/preview'
 import { getForumJson } from '../../lib/query'
 import { STREAM_LABEL } from '../../lib/stream'
@@ -122,54 +121,41 @@ export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions'])
 	}
 
 	return (
-		<Modal isOpen={open} onOpenChange={setOpen}>
-			<Modal.Backdrop isKeyboardDismissDisabled={false}>
-				<Modal.Container size="lg">
-					<Modal.Dialog>
-						<KeyboardScope>
-							<form onSubmit={submit} className="flex flex-col gap-3">
-								<Modal.Header>
-									<Modal.Heading className="text-ink-strong text-heading font-bold">
-										<Trans>转发</Trans>
-									</Modal.Heading>
-								</Modal.Header>
-								<Modal.Body className="flex flex-col gap-2">
-									<FormError message={error} />
-									<Composer
-										name="comment"
-										label={t`动态内容`}
-										hideLabel
-										maxLength={
-											meta === undefined || meta === null
-												? undefined
-												: Math.max(0, meta.limits.noteBodyMax - link.length - 2)
-										}
-										rows={3}
-										placeholder={t`说点什么…`}
-										autoFocus
-									/>
-									<QuotePreview target={target} />
-								</Modal.Body>
-								<Modal.Footer className="flex justify-end gap-2">
-									<Button tone="ghost" size="sm" onPress={() => setOpen(false)}>
-										<Trans>取消</Trans>
-									</Button>
-									<Button
-										tone="primary"
-										size="sm"
-										type="submit"
-										isPending={fetcher.state !== 'idle'}
-									>
-										<Send aria-hidden />
-										<Trans context="verb">发布</Trans>
-									</Button>
-								</Modal.Footer>
-							</form>
-						</KeyboardScope>
-					</Modal.Dialog>
-				</Modal.Container>
-			</Modal.Backdrop>
-		</Modal>
+		<DialogModal
+			isOpen={open}
+			onOpenChange={setOpen}
+			size="lg"
+			title={<Trans>转发</Trans>}
+			bodyClassName="flex flex-col gap-2"
+			onSubmit={submit}
+			footer={
+				<>
+					<Button tone="ghost" size="sm" onPress={() => setOpen(false)}>
+						<Trans>取消</Trans>
+					</Button>
+					<Button tone="primary" size="sm" type="submit" isPending={fetcher.state !== 'idle'}>
+						<Send aria-hidden />
+						<Trans context="verb">发布</Trans>
+					</Button>
+				</>
+			}
+		>
+			<FormError message={error} />
+			<Composer
+				name="comment"
+				label={t`动态内容`}
+				hideLabel
+				maxLength={
+					meta === undefined || meta === null
+						? undefined
+						: Math.max(0, meta.limits.noteBodyMax - link.length - 2)
+				}
+				rows={3}
+				placeholder={t`说点什么…`}
+				autoFocus
+			/>
+			<QuotePreview target={target} />
+		</DialogModal>
 	)
 }
 

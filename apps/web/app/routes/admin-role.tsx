@@ -10,7 +10,7 @@ import { Check, choiceOf, ScopeSelect, Segmented, valueOfChoice } from '../compo
 import { Members } from '../components/admin/members'
 import { RoleForm } from '../components/admin/role-form'
 import { ROW, Rows } from '../components/admin/rows'
-import { SaveBar } from '../components/admin/save-bar'
+import { GrantSaveBar } from '../components/admin/save-bar'
 import { RoleDot } from '../components/forum/role-manager'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
 import { Button } from '../components/ui/button'
@@ -18,13 +18,12 @@ import { Crumbs, MetaItem, MetaList, SectionLabel, Tag } from '../components/ui/
 import {
 	ADMIN_PROTECTED_NODES,
 	compileAdminModel,
-	draftBody,
 	draftedGrant,
 	IMPLIED_ROLES,
 	previewRole,
 	sourceText,
 	stageGrant,
-	useAdminChange,
+	useAdminNames,
 	useRoleName,
 	type GrantDraftItem,
 } from '../lib/admin'
@@ -71,7 +70,6 @@ function RolePage({
 	const tabs = TABS.filter((entry) => entry.id !== 'members' || members !== null)
 	const tab = tabs.find((entry) => entry.id === search.get('tab'))?.id ?? 'grants'
 	const [draft, setDraft] = useState<Map<string, GrantDraftItem>>(() => new Map())
-	const change = useAdminChange()
 	const name = roleName(role.id)
 
 	return (
@@ -113,19 +111,7 @@ function RolePage({
 			{tab === 'settings' && (
 				<RoleForm view={view} role={role} onDeleted={() => navigate('/admin/roles')} />
 			)}
-			<SaveBar
-				count={draft.size}
-				pending={change.pending === 'save'}
-				error={change.error}
-				onDiscard={() => {
-					setDraft(new Map())
-					change.clearError()
-				}}
-				onSave={async () => {
-					const result = await change.send('save', 'POST', '/admin/roles/grants', draftBody(draft))
-					if (result.ok) setDraft(new Map())
-				}}
-			/>
+			<GrantSaveBar draft={draft} onReset={() => setDraft(new Map())} />
 		</div>
 	)
 }
@@ -143,15 +129,11 @@ function Grants({
 	setDraft: (next: Map<string, GrantDraftItem>) => void
 }) {
 	const { t, i18n } = useLingui()
-	const roleName = useRoleName()
+	const names = useAdminNames(view)
 	const [categoryId, setCategoryId] = useState<string | null>(null)
 	const [filter, setFilter] = useState('')
 	const [onlySet, setOnlySet] = useState(false)
 	const model = compileAdminModel(view, draft)
-	const names = {
-		role: roleName,
-		category: (id: string) => view.categories.find((item) => item.id === id)?.name ?? id,
-	}
 	const valueOf = (node: string) => draftedGrant(view, draft, role.id, node, categoryId)
 	const stage = (node: string, value: boolean | null) =>
 		setDraft(stageGrant(view, new Map(draft), { roleId: role.id, node, categoryId, value }))

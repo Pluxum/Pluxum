@@ -180,7 +180,7 @@ function extractObjectMetadata(obj: AstNode, filename: string): ExtractedPluginM
 				const valueNode = unwrapExpression(rawProp.value)
 				if (
 					(valueNode.type === 'Literal' && valueNode.value === null) ||
-					(valueNode.type === 'Identifier' && valueNode.name === 'undefined')
+					isUndefinedIdentifier(valueNode)
 				) {
 					provides = null
 				} else {
@@ -195,17 +195,11 @@ function extractObjectMetadata(obj: AstNode, filename: string): ExtractedPluginM
 				break
 			}
 			case 'database': {
-				const valueNode = unwrapExpression(rawProp.value)
-				if (!(valueNode.type === 'Identifier' && valueNode.name === 'undefined')) {
-					hasDatabase = true
-				}
+				if (!isUndefinedIdentifier(unwrapExpression(rawProp.value))) hasDatabase = true
 				break
 			}
 			case 'config': {
-				const valueNode = unwrapExpression(rawProp.value)
-				if (!(valueNode.type === 'Identifier' && valueNode.name === 'undefined')) {
-					hasConfig = true
-				}
+				if (!isUndefinedIdentifier(unwrapExpression(rawProp.value))) hasConfig = true
 				break
 			}
 			default:
@@ -339,28 +333,32 @@ function resolveEntryFromInput(input: unknown, cwd: string): string | undefined 
 	return undefined
 }
 
-function matchesBundledSharedModule(
-	moduleId: string,
+function isUndefinedIdentifier(node: AstNode): boolean {
+	return node.type === 'Identifier' && node.name === 'undefined'
+}
+
+function compileSharedMatchers(
 	sharedModules: readonly string[],
-): string | undefined {
-	const normalized = normalizePosix(moduleId)
-	for (const specifier of sharedModules) {
+): ReadonlyArray<{ readonly specifier: string; readonly match: (normalized: string) => boolean }> {
+	// Check `@pluxum/sdk/web` before `@pluxum/sdk` so web-subpath matches aren't shadowed by the root SDK rule.
+	const ordered = sharedModules.toSorted((a, b) => b.length - a.length)
+	return ordered.map((specifier) => {
 		const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
 		const nmPattern = new RegExp(`/node_modules/${escaped}(?:/|$)`)
-		if (nmPattern.test(normalized)) {
-			return specifier
+		if (specifier === '@pluxum/sdk/web') {
+			return {
+				specifier,
+				match: (id) => nmPattern.test(id) || /\/packages\/sdk\/(?:src|dist)\/web\./.test(id),
+			}
 		}
-		if (specifier === '@pluxum/sdk' && /\/packages\/sdk\/(?:src|dist)\//.test(normalized)) {
-			return specifier
+		if (specifier === '@pluxum/sdk') {
+			return {
+				specifier,
+				match: (id) => nmPattern.test(id) || /\/packages\/sdk\/(?:src|dist)\//.test(id),
+			}
 		}
-		if (
-			specifier === '@pluxum/sdk/web' &&
-			/\/packages\/sdk\/(?:src|dist)\/web\./.test(normalized)
-		) {
-			return specifier
-		}
-	}
-	return undefined
+		return { specifier, match: (id) => nmPattern.test(id) }
+	})
 }
 
 function detectIndent(raw: string): string {
@@ -375,20 +373,27 @@ function detectIndent(raw: string): string {
  * 3. Rejects native `.node` binary addons in plugin output.
  */
 export function pluxumPackPlugin(options: PluxumPackPluginOptions = {}): PackHookPlugin {
-	const sharedModules = options.sharedModules ?? BACKEND_SHARED_MODULES
-	const allowBundledShared = options.allowBundledShared === true
-	const allowNativeAddons = options.allowNativeAddons === true
-	const writePackageJson = options.writePackageJson !== false
+	const {
+		sharedModules = BACKEND_SHARED_MODULES,
+		allowBundledShared = false,
+		allowNativeAddons = false,
+		writePackageJson = true,
+	} = options
+	const sharedMatchers = compileSharedMatchers(sharedModules)
 
 	let extractedMeta: ExtractedPluginMeta | undefined
-	let detectedNativeReference: string | undefined
+	const rejectNative = (ctx: PackPluginContext, ref: string): null => {
+		if (!allowNativeAddons && ref.endsWith('.node')) {
+			ctx.error(`pluxumPackPlugin: native .node addons are forbidden in plugins (${ref})`)
+		}
+		return null
+	}
 
 	return {
 		name: 'pluxum-pack',
 
 		async buildStart(inputOptions) {
 			extractedMeta = undefined
-			detectedNativeReference = undefined
 			const cwd = process.cwd()
 			const entryPath = options.entryFile
 				? resolve(cwd, options.entryFile)
@@ -412,27 +417,14 @@ export function pluxumPackPlugin(options: PluxumPackPluginOptions = {}): PackHoo
 		},
 
 		resolveId(source) {
-			if (!allowNativeAddons && source.endsWith('.node')) {
-				detectedNativeReference = source
-				this.error(`pluxumPackPlugin: native .node addons are forbidden in plugins (${source})`)
-			}
-			return null
+			return rejectNative(this, source)
 		},
 
 		load(id) {
-			if (!allowNativeAddons && id.endsWith('.node')) {
-				detectedNativeReference = id
-				this.error(`pluxumPackPlugin: native .node addons are forbidden in plugins (${id})`)
-			}
-			return null
+			return rejectNative(this, id)
 		},
 
 		generateBundle(_outputOptions, bundle) {
-			if (detectedNativeReference !== undefined && !allowNativeAddons) {
-				this.error(
-					`pluxumPackPlugin: native .node addons are forbidden in plugins (${detectedNativeReference})`,
-				)
-			}
 			for (const [fileName, item] of Object.entries(bundle)) {
 				if (!allowNativeAddons && (fileName.endsWith('.node') || item.fileName.endsWith('.node'))) {
 					this.error(`pluxumPackPlugin: native .node output asset is forbidden (${fileName})`)
@@ -443,7 +435,8 @@ export function pluxumPackPlugin(options: PluxumPackPluginOptions = {}): PackHoo
 						this.error(`pluxumPackPlugin: native .node module is forbidden (${moduleId})`)
 					}
 					if (!allowBundledShared) {
-						const shared = matchesBundledSharedModule(moduleId, sharedModules)
+						const normalized = normalizePosix(moduleId)
+						const shared = sharedMatchers.find((entry) => entry.match(normalized))?.specifier
 						if (shared !== undefined) {
 							this.error(
 								`pluxumPackPlugin: shared host module "${shared}" must remain external (neverBundle), not bundled from "${moduleId}"`,
@@ -509,44 +502,33 @@ function stripCssComments(css: string): string {
 	return css.replaceAll(/\/\*[\s\S]*?\*\//g, '')
 }
 
+function skipQuoted(source: string, openQuoteIndex: number): number {
+	const quote = source[openQuoteIndex]
+	for (let idx = openQuoteIndex + 1; idx < source.length; idx++) {
+		if (source[idx] === '\\') idx++
+		else if (source[idx] === quote) return idx
+	}
+	return source.length - 1
+}
+
 function readBalancedBlock(
 	source: string,
 	openBraceIndex: number,
 ): { readonly content: string; readonly endIndex: number } {
 	let depth = 0
-	let quote: string | null = null
 	for (let idx = openBraceIndex; idx < source.length; idx++) {
 		const ch = source[idx]
-		if (quote !== null) {
-			if (ch === '\\') {
-				idx++
-				continue
-			}
-			if (ch === quote) quote = null
-			continue
-		}
 		if (ch === "'" || ch === '"') {
-			quote = ch
+			idx = skipQuoted(source, idx)
 			continue
 		}
 		if (ch === '{') {
 			depth++
-			continue
-		}
-		if (ch === '}') {
-			depth--
-			if (depth === 0) {
-				return {
-					content: source.slice(openBraceIndex + 1, idx),
-					endIndex: idx,
-				}
-			}
+		} else if (ch === '}' && --depth === 0) {
+			return { content: source.slice(openBraceIndex + 1, idx), endIndex: idx }
 		}
 	}
-	return {
-		content: source.slice(openBraceIndex + 1),
-		endIndex: source.length - 1,
-	}
+	return { content: source.slice(openBraceIndex + 1), endIndex: source.length - 1 }
 }
 
 function scanTopLevelCssStatements(
@@ -554,42 +536,22 @@ function scanTopLevelCssStatements(
 	onBlock: (prelude: string, body: string) => void,
 	onAtRule: (statement: string) => void,
 ): void {
-	let index = 0
 	let preludeStart = 0
-	let quote: string | null = null
-
-	while (index < css.length) {
+	for (let index = 0; index < css.length; index++) {
 		const ch = css[index]
-		if (quote !== null) {
-			if (ch === '\\') {
-				index += 2
-				continue
-			}
-			if (ch === quote) quote = null
-			index++
-			continue
-		}
 		if (ch === "'" || ch === '"') {
-			quote = ch
-			index++
-			continue
-		}
-		if (ch === ';') {
+			index = skipQuoted(css, index)
+		} else if (ch === ';') {
 			const stmt = css.slice(preludeStart, index).trim()
 			if (stmt.startsWith('@')) onAtRule(stmt)
 			preludeStart = index + 1
-			index++
-			continue
-		}
-		if (ch === '{') {
+		} else if (ch === '{') {
 			const prelude = css.slice(preludeStart, index).trim()
 			const { content, endIndex } = readBalancedBlock(css, index)
 			onBlock(prelude, content)
 			preludeStart = endIndex + 1
-			index = endIndex + 1
-			continue
+			index = endIndex
 		}
-		index++
 	}
 }
 
@@ -681,4 +643,43 @@ export function validatePluginCss(css: string): readonly CssValidationIssue[] {
 	)
 
 	return issues
+}
+
+export interface PluginPackConfigOptions {
+	readonly entry?: Readonly<Record<string, string>>
+	readonly neverBundle?: readonly string[]
+}
+
+export interface PluginPackConfig {
+	readonly tsconfig: string
+	readonly entry: Record<string, string>
+	readonly deps: { readonly neverBundle: string[] }
+	readonly plugins: PackHookPlugin[]
+	readonly dts: false
+	readonly format: ['esm']
+	readonly sourcemap: true
+	readonly clean: true
+}
+
+/** Builds the standard tsdown/vp-pack config for a Pluxum plugin package. */
+export function createPluginPackConfig(options: PluginPackConfigOptions = {}): PluginPackConfig {
+	return {
+		tsconfig: './tsconfig.json',
+		entry: { index: 'src/index.ts', ...options.entry },
+		deps: {
+			neverBundle: [...BACKEND_SHARED_MODULES, 'zod', ...(options.neverBundle ?? [])],
+		},
+		plugins: [
+			pluxumPackPlugin({
+				entryFile: 'src/index.ts',
+				packageJsonPath: 'package.json',
+				writePackageJson: false,
+			}),
+		],
+		// Types come from `src` (package.json `types`); tsdown's dts step needs TypeScript < 7.
+		dts: false,
+		format: ['esm'],
+		sourcemap: true,
+		clean: true,
+	}
 }

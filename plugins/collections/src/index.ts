@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { ForumApiService } from '@pluxum/api'
 import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
-import { failure, isEntityId, noticeDetail, type Principal } from '@pluxum/domain'
-import { definePlugin } from '@pluxum/sdk'
+import { failure, isEntityId, noticeDetail, noticeFields, type Principal } from '@pluxum/domain'
+import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, asc, count, desc, eq, inArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -113,11 +112,7 @@ type Row = typeof collections.$inferSelect
 
 /** A UUID (version 8, name-based) for the notice that a followed collection got a thread. */
 export function collectionNoticeId(collectionId: string, threadId: string, userId: string): string {
-	const hex = createHash('sha256')
-		.update(`collection:${collectionId}:${threadId}:${userId}`)
-		.digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+	return deterministicUuid(`collection:${collectionId}:${threadId}:${userId}`)
 }
 
 /** Trimmed text of at most `max` characters, or the reason it is not one. */
@@ -639,9 +634,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 						id: collectionNoticeId(row.id, threadId, userId),
 						recipientId: userId,
 						kind: 'collection.updated',
-						title: detail.title,
-						titleKey: detail.key,
-						titleParams: detail.params,
+						...noticeFields(detail),
 						path: `/collections/${row.id}`,
 						threadId,
 						actor: actor.value,

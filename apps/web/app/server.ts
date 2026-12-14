@@ -231,107 +231,47 @@ async function bootWebHost(): Promise<HostBootState> {
 		},
 	})
 
-	if (!runtime.getState('host-ingress')) {
-		runtime.registerBuiltIn(createIngressPlugin(ingress))
-	}
-	if (!runtime.getState('core')) {
-		runtime.registerBuiltIn(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('markdown')) {
-		runtime.registerBuiltIn(ForumMarkdownPlugin)
-	}
-	if (!runtime.getState('cache')) {
-		runtime.registerBuiltIn(ForumCachePlugin)
-	}
-	if (!runtime.getState('auth')) {
-		const authBootstrap = readAuthBootstrapConfig()
-		runtime.registerBuiltIn(ForumAuthPlugin, {
-			initialConfig: authBootstrap,
-			rawRedisKeys: true,
-		})
-	}
-	if (!runtime.getState('accounts')) {
-		runtime.registerBuiltIn(ForumAccountsPlugin, { migrations: ACCOUNTS_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('api')) {
-		runtime.registerBuiltIn(ForumApiPlugin)
-	}
-	if (!runtime.getState('posts')) {
-		runtime.registerBuiltIn(ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('moderation')) {
-		runtime.registerBuiltIn(ForumModerationPlugin, { migrations: MODERATION_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('rates')) {
-		runtime.registerBuiltIn(ForumRatesPlugin)
-	}
-	if (!runtime.getState('messages')) {
-		runtime.registerBuiltIn(ForumMessagesPlugin, { migrations: MESSAGES_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('collections')) {
-		runtime.registerBuiltIn(ForumCollectionsPlugin, { migrations: COLLECTIONS_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('annotations')) {
-		runtime.registerBuiltIn(ForumAnnotationsPlugin, { migrations: ANNOTATIONS_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('quotes')) {
-		runtime.registerBuiltIn(ForumQuotesPlugin, { migrations: QUOTES_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('tags')) {
-		runtime.registerBuiltIn(ForumTagsPlugin, { migrations: TAGS_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('follows')) {
-		runtime.registerBuiltIn(ForumFollowsPlugin, { migrations: FOLLOWS_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('forks')) {
-		runtime.registerBuiltIn(ForumForksPlugin, { migrations: FORKS_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('trust')) {
-		runtime.registerBuiltIn(ForumTrustPlugin, { migrations: TRUST_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('bounty')) {
-		runtime.registerBuiltIn(ForumBountyPlugin, { migrations: BOUNTY_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('digest')) {
-		runtime.registerBuiltIn(ForumDigestPlugin, { migrations: DIGEST_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('agents')) {
-		runtime.registerBuiltIn(ForumAgentsPlugin, { migrations: AGENTS_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('weather')) {
-		runtime.registerBuiltIn(ForumWeatherPlugin)
-	}
-	if (!runtime.getState('push')) {
-		runtime.registerBuiltIn(ForumPushPlugin, { migrations: PUSH_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('notifications')) {
-		runtime.registerBuiltIn(ForumNotificationsPlugin, {
-			migrations: NOTIFICATIONS_MIGRATIONS_DIR,
-		})
-	}
-	if (!runtime.getState('mail')) {
-		runtime.registerBuiltIn(ForumMailPlugin, { migrations: MAIL_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('modes')) {
-		runtime.registerBuiltIn(ForumModesPlugin, { migrations: MODES_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('attachments')) {
-		runtime.registerBuiltIn(ForumAttachmentsPlugin, { migrations: ATTACHMENTS_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('footer')) {
-		runtime.registerBuiltIn(ForumFooterPlugin)
-	}
-	if (!runtime.getState('presence')) {
-		runtime.registerBuiltIn(ForumPresencePlugin)
-	}
-	if (!runtime.getState('search')) {
-		runtime.registerBuiltIn(ForumSearchPlugin, { migrations: SEARCH_MIGRATIONS_DIR })
-	}
-	if (!runtime.getState('og')) {
-		runtime.registerBuiltIn(ForumOgPlugin)
-	}
-	if (!runtime.getState('activitypub')) {
-		runtime.registerBuiltIn(ForumActivityPubPlugin, { migrations: ACTIVITYPUB_MIGRATIONS_DIR })
+	type BuiltInSpec = readonly [
+		id: string,
+		ctor: Parameters<PluxumRuntime['registerBuiltIn']>[0],
+		options?: Parameters<PluxumRuntime['registerBuiltIn']>[1],
+	]
+	const builtIns: readonly BuiltInSpec[] = [
+		['host-ingress', createIngressPlugin(ingress)],
+		['core', ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR }],
+		['markdown', ForumMarkdownPlugin],
+		['cache', ForumCachePlugin],
+		['auth', ForumAuthPlugin, { initialConfig: readAuthBootstrapConfig(), rawRedisKeys: true }],
+		['accounts', ForumAccountsPlugin, { migrations: ACCOUNTS_MIGRATIONS_DIR }],
+		['api', ForumApiPlugin],
+		['posts', ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR }],
+		['moderation', ForumModerationPlugin, { migrations: MODERATION_MIGRATIONS_DIR }],
+		['rates', ForumRatesPlugin],
+		['messages', ForumMessagesPlugin, { migrations: MESSAGES_MIGRATIONS_DIR }],
+		['collections', ForumCollectionsPlugin, { migrations: COLLECTIONS_MIGRATIONS_DIR }],
+		['annotations', ForumAnnotationsPlugin, { migrations: ANNOTATIONS_MIGRATIONS_DIR }],
+		['quotes', ForumQuotesPlugin, { migrations: QUOTES_MIGRATIONS_DIR }],
+		['tags', ForumTagsPlugin, { migrations: TAGS_MIGRATIONS_DIR }],
+		['follows', ForumFollowsPlugin, { migrations: FOLLOWS_MIGRATIONS_DIR }],
+		['forks', ForumForksPlugin, { migrations: FORKS_MIGRATIONS_DIR }],
+		['trust', ForumTrustPlugin, { migrations: TRUST_MIGRATIONS_DIR }],
+		['bounty', ForumBountyPlugin, { migrations: BOUNTY_MIGRATIONS_DIR }],
+		['digest', ForumDigestPlugin, { migrations: DIGEST_MIGRATIONS_DIR }],
+		['agents', ForumAgentsPlugin, { migrations: AGENTS_MIGRATIONS_DIR }],
+		['weather', ForumWeatherPlugin],
+		['push', ForumPushPlugin, { migrations: PUSH_MIGRATIONS_DIR }],
+		['notifications', ForumNotificationsPlugin, { migrations: NOTIFICATIONS_MIGRATIONS_DIR }],
+		['mail', ForumMailPlugin, { migrations: MAIL_MIGRATIONS_DIR }],
+		['modes', ForumModesPlugin, { migrations: MODES_MIGRATIONS_DIR }],
+		['attachments', ForumAttachmentsPlugin, { migrations: ATTACHMENTS_MIGRATIONS_DIR }],
+		['footer', ForumFooterPlugin],
+		['presence', ForumPresencePlugin],
+		['search', ForumSearchPlugin, { migrations: SEARCH_MIGRATIONS_DIR }],
+		['og', ForumOgPlugin],
+		['activitypub', ForumActivityPubPlugin, { migrations: ACTIVITYPUB_MIGRATIONS_DIR }],
+	]
+	for (const [id, ctor, options] of builtIns) {
+		if (!runtime.getState(id)) runtime.registerBuiltIn(ctor, options)
 	}
 
 	await runtime.startAll()

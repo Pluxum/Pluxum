@@ -58,50 +58,31 @@ function isInsideDir(filePath: string, dirPath: string): boolean {
 	return absFile === absDir || absFile.startsWith(`${absDir}${sep}`)
 }
 
-function collectFilesRecursive(dirPath: string, target: Set<string>): void {
-	let entries
-	try {
-		entries = readdirSync(dirPath, { withFileTypes: true })
-	} catch {
-		return
-	}
-	for (const entry of entries) {
-		const fullPath = resolve(dirPath, entry.name)
-		if (entry.isDirectory()) {
-			collectFilesRecursive(fullPath, target)
-		} else {
-			target.add(fullPath)
-		}
-	}
-}
-
 function snapshotFiles(dirs: readonly string[]): Set<string> {
 	const files = new Set<string>()
 	for (const dir of dirs) {
-		collectFilesRecursive(dir, files)
+		try {
+			for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+				if (!entry.isDirectory()) files.add(resolve(entry.parentPath, entry.name))
+			}
+		} catch {}
 	}
 	return files
 }
 
-function invalidateDirInSsrGraph(server: ViteDevServer, rootDir: string): void {
-	const ssrEnv = server.environments.ssr
-	if (ssrEnv) {
-		for (const mod of ssrEnv.moduleGraph.idToModuleMap.values()) {
-			if (mod.file && isInsideDir(mod.file, rootDir)) {
-				ssrEnv.moduleGraph.invalidateModule(mod)
-			}
-		}
-	}
-
-	for (const mod of server.moduleGraph.idToModuleMap.values()) {
-		if (mod.file && isInsideDir(mod.file, rootDir)) {
-			server.moduleGraph.invalidateModule(mod)
-		}
+function invalidateGraph<TNode extends { readonly file?: string | null }>(
+	graph: { idToModuleMap: Map<string, TNode>; invalidateModule(mod: TNode): void } | undefined,
+	rootDir: string,
+): void {
+	if (!graph) return
+	for (const mod of graph.idToModuleMap.values()) {
+		if (mod.file && isInsideDir(mod.file, rootDir)) graph.invalidateModule(mod)
 	}
 }
 
-async function loadPluginModuleViaVite(server: ViteDevServer, entryFile: string): Promise<unknown> {
-	return server.ssrLoadModule(resolve(entryFile))
+function invalidateDirInSsrGraph(server: ViteDevServer, rootDir: string): void {
+	invalidateGraph(server.environments.ssr?.moduleGraph, rootDir)
+	invalidateGraph(server.moduleGraph, rootDir)
 }
 
 /**
@@ -159,7 +140,7 @@ export function pluxumRuntimeVite(options: PluxumRuntimeViteOptions): VitePlugin
 					await options.runMigrations?.(plugin.id, plugin.migrationsDir)
 				}
 				invalidateDirInSsrGraph(server, plugin.rootDir)
-				const nextMod = await loadPluginModuleViaVite(server, plugin.entryFile)
+				const nextMod: unknown = await server.ssrLoadModule(plugin.entryFile)
 				await runtime.reloadModule(plugin.id, nextMod)
 			} catch (error) {
 				failure = error instanceof Error ? error : new Error(String(error))
@@ -176,24 +157,17 @@ export function pluxumRuntimeVite(options: PluxumRuntimeViteOptions): VitePlugin
 		})
 	}
 
+	const watchPaths = normalizedPlugins.flatMap((plugin) =>
+		plugin.migrationsDir ? [plugin.rootDir, plugin.migrationsDir] : [plugin.rootDir],
+	)
+
 	return {
 		name: 'pluxum:runtime-hmr',
 		apply: 'serve',
 		config() {
-			return {
-				server: {
-					fs: {
-						allow: normalizedPlugins.flatMap((plugin) =>
-							plugin.migrationsDir ? [plugin.rootDir, plugin.migrationsDir] : [plugin.rootDir],
-						),
-					},
-				},
-			}
+			return { server: { fs: { allow: watchPaths } } }
 		},
 		configureServer(server) {
-			const watchPaths = normalizedPlugins.flatMap((plugin) =>
-				plugin.migrationsDir ? [plugin.rootDir, plugin.migrationsDir] : [plugin.rootDir],
-			)
 			const initialFiles = snapshotFiles(watchPaths)
 			if (watchPaths.length > 0) {
 				server.watcher.add(watchPaths)

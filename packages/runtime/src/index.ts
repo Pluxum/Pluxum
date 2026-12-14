@@ -90,7 +90,6 @@ export {
 	type RuntimeStorageS3Config,
 } from './infra/storage.ts'
 export {
-	DEFAULT_PLUXEL_LOCAL_BUCKET,
 	isCredentialFreeS3Endpoint,
 	legacyCredentialKey,
 	legacySecretKeyCandidates,

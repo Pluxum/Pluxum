@@ -1,9 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { ForumApiPlugin } from '@pluxum/api'
-import type { Authentication, ForumAuth } from '@pluxum/auth'
 import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
-import { createTestRuntime } from '@pluxum/runtime/testing'
-import { definePlugin } from '@pluxum/sdk'
+import { createFakeAuthPlugin, createTestRuntime } from '@pluxum/runtime/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
 	ACTIVITYPUB_MIGRATIONS_DIR,
@@ -12,25 +10,7 @@ import {
 } from '../src'
 import { signRequestHeaders } from '../src/signatures.ts'
 
-class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
-	override setup(): ForumAuth {
-		const fake = {
-			authenticate: (request: Request): Promise<Authentication> => {
-				const userId = request.headers.get('x-test-user')
-				return Promise.resolve(
-					userId === null ? { status: 'guest' } : { status: 'authenticated', userId },
-				)
-			},
-			allowsOrigin: (request: Request) => !request.headers.has('origin'),
-			publicOrigin: () => 'https://forum.example',
-			loginAvailable: () => false,
-			passwordLoginAvailable: () => false,
-			providerLabel: () => null,
-		}
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
-		return fake as unknown as ForumAuth
-	}
-}
+const FakeAuth = createFakeAuthPlugin({ publicOrigin: 'https://forum.example' })
 
 afterEach(() => {
 	setActivityPubFetchForTest(undefined)

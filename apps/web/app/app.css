@@ -376,6 +376,7 @@
  * specificity while Tailwind utilities on an element still override them.
  */
 @layer components {
+	/* A press sinks the button at once; it springs back smoothly as it is released. */
 	.button {
 		height: var(--h-control);
 		padding-inline: 12px;
@@ -383,6 +384,10 @@
 		border-radius: 2px;
 		font-size: var(--fs-ui);
 		font-weight: 400;
+		transition-property:
+			color, background-color, border-color, outline-color, box-shadow, opacity, transform;
+		transition-duration: 160ms;
+		transition-timing-function: var(--stage-ease);
 	}
 	.button--sm {
 		height: var(--h-control-sm);
@@ -394,13 +399,6 @@
 	}
 	.button--icon-only.button--sm {
 		width: var(--h-control-sm);
-	}
-	/* A press sinks the button at once; it springs back smoothly as it is released. */
-	.button {
-		transition-property:
-			color, background-color, border-color, outline-color, box-shadow, opacity, transform;
-		transition-duration: 160ms;
-		transition-timing-function: var(--stage-ease);
 	}
 	.button:active:not(:disabled, [data-disabled='true']),
 	.button[data-pressed='true'] {
@@ -1084,22 +1082,6 @@
 	}
 
 	/* Mobile bottom sheet enter/exit animations driven by React Aria data attributes. */
-	@keyframes sheet-fade-in {
-		from {
-			opacity: 0;
-		}
-		to {
-			opacity: 1;
-		}
-	}
-	@keyframes sheet-fade-out {
-		from {
-			opacity: 1;
-		}
-		to {
-			opacity: 0;
-		}
-	}
 	@keyframes sheet-slide-up {
 		from {
 			transform: translate3d(0, 100%, 0);
@@ -1117,24 +1099,16 @@
 		}
 	}
 	.bottom-sheet-overlay[data-entering] {
-		animation: sheet-fade-in 220ms var(--stage-ease) forwards;
+		animation: stage-fade-in 220ms var(--stage-ease) forwards;
 	}
 	.bottom-sheet-overlay[data-exiting] {
-		animation: sheet-fade-out 180ms ease-in forwards;
+		animation: stage-fade-out 180ms ease-in forwards;
 	}
 	.bottom-sheet-modal[data-entering] {
 		animation: sheet-slide-up var(--stage-duration) var(--stage-ease) forwards;
 	}
 	.bottom-sheet-modal[data-exiting] {
 		animation: sheet-slide-down 200ms var(--stage-ease-in) forwards;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.bottom-sheet-overlay[data-entering],
-		.bottom-sheet-overlay[data-exiting],
-		.bottom-sheet-modal[data-entering],
-		.bottom-sheet-modal[data-exiting] {
-			animation-duration: 0.01ms;
-		}
 	}
 }
 
@@ -1509,10 +1483,10 @@
 	animation: nav-progress-trickle 6s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
 }
 .palette-overlay[data-entering] {
-	animation: sheet-fade-in 180ms linear both;
+	animation: stage-fade-in 180ms linear both;
 }
 .palette-overlay[data-exiting] {
-	animation: sheet-fade-out 140ms linear both;
+	animation: stage-fade-out 140ms linear both;
 }
 .palette-overlay[data-entering] .palette-modal {
 	animation: palette-in 240ms var(--stage-ease) both;

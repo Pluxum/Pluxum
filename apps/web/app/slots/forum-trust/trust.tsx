@@ -1,3 +1,4 @@
+import { isRecord } from '@pluxum/domain'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { ShieldCheck } from 'lucide-react'
@@ -9,8 +10,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '../../components/ui/button'
 import { FormError, Panel, SectionLabel, Tag } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
-import { getForumJson } from '../../lib/query'
+import { getForumJson, postExtJson } from '../../lib/query'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 
@@ -39,20 +39,16 @@ type TrustStatusData = Readonly<{
 	}> | null
 }>
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function userTrustOf(ext: Record<string, unknown>): { level: number; label: string } | null {
 	const value = ext[EXT_ID]
-	if (!record(value) || typeof value.level !== 'number' || typeof value.label !== 'string') {
+	if (!isRecord(value) || typeof value.level !== 'number' || typeof value.label !== 'string') {
 		return null
 	}
 	return { level: value.level, label: value.label }
 }
 
 function parseTrustStatus(raw: unknown): TrustStatusData | null {
-	if (!record(raw)) return null
+	if (!isRecord(raw)) return null
 	if (
 		typeof raw.userId !== 'string' ||
 		typeof raw.level !== 'number' ||
@@ -68,7 +64,7 @@ function parseTrustStatus(raw: unknown): TrustStatusData | null {
 	) {
 		return null
 	}
-	const nr = record(raw.nextRequirements) ? raw.nextRequirements : null
+	const nr = isRecord(raw.nextRequirements) ? raw.nextRequirements : null
 	const nextRequirements =
 		nr &&
 		typeof nr.targetLevel === 'number' &&
@@ -149,11 +145,9 @@ export function TrustHeartbeat({ thread }: SlotProps['thread.view']) {
 		if (viewer === null) return undefined
 		const ping = () => {
 			if (document.visibilityState !== 'visible') return
-			void fetch(`/api/forum/ext/${EXT_ID}/heartbeat`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				credentials: 'same-origin',
-				body: JSON.stringify({ threadId: thread.id, seconds: HEARTBEAT_SECONDS }),
+			void postExtJson(EXT_ID, 'heartbeat', {
+				threadId: thread.id,
+				seconds: HEARTBEAT_SECONDS,
 			}).catch(() => undefined)
 		}
 		const timer = window.setInterval(ping, HEARTBEAT_SECONDS * 1000)
@@ -238,23 +232,18 @@ export function TrustTab({ profile }: SlotProps['user.profile.tabs']) {
 		setError(undefined)
 		const level = selectedOverride === 'auto' ? null : Number(selectedOverride)
 		try {
-			const res = await fetch(`/api/forum/ext/${EXT_ID}/set-level`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				credentials: 'same-origin',
-				body: JSON.stringify({ userId: profile.user.id, level }),
-			})
-			const json: unknown = await res.json().catch(() => null)
-			if (!res.ok) {
-				setError(apiErrorTextOfBody(i18n, json) ?? tm(i18n)`操作失败，请重试`)
-			} else {
-				const parsed = parseTrustStatus(json)
-				if (parsed) queryClient.setQueryData([EXT_ID, 'status', profile.user.id], parsed)
-				setOverrideValue('')
-				void revalidator.revalidate()
-			}
-		} catch {
-			setError(t`请求失败`)
+			const json = await postExtJson(
+				EXT_ID,
+				'set-level',
+				{ userId: profile.user.id, level },
+				{ i18n },
+			)
+			const parsed = parseTrustStatus(json)
+			if (parsed) queryClient.setQueryData([EXT_ID, 'status', profile.user.id], parsed)
+			setOverrideValue('')
+			void revalidator.revalidate()
+		} catch (caught) {
+			setError(caught instanceof Error && caught.message !== '' ? caught.message : t`请求失败`)
 		} finally {
 			setBusy(false)
 		}

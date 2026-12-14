@@ -1,5 +1,4 @@
 import { parseThreadRef, type CategoryDto, type UserDto } from '@pluxum/domain'
-import { Modal } from '@heroui/react'
 import { msg } from '@lingui/core/macro'
 import { MessagesSquare, Shield } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -17,8 +16,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/user'
 import type { loader as stageLoader } from './forum-stage'
-import { NoteCard } from '../components/forum/note-card'
-import { ThreadRow } from '../components/forum/rows'
+import { ThreadList } from '../components/forum/rows'
 import { UserAvatar } from '../components/forum/user-avatar'
 import {
 	FoldListButton,
@@ -39,7 +37,7 @@ import {
 	Timestamp,
 } from '../components/ui/display'
 import { TextInputField } from '../components/ui/field'
-import { KeyboardScope } from '../components/ui/keyboard-scope'
+import { DialogModal } from '../components/ui/overlay'
 import { buildPageHref, Pager } from '../components/ui/pager'
 import { forumApi, orThrow, textField } from '../lib/forum-api.server'
 import {
@@ -386,37 +384,29 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 				}
 			</StageSplit>
 			{managingAccount && (
-				<Modal isOpen onOpenChange={setManagingAccount}>
-					<Modal.Backdrop isKeyboardDismissDisabled={false}>
-						<Modal.Container size="lg">
-							<Modal.Dialog>
-								<KeyboardScope>
-									<Modal.Header>
-										<Modal.Heading className="text-ink-strong text-heading font-bold">
-											<MetaList as="span">
-												<span>
-													<Trans>管理账号</Trans>
-												</span>
-												<span className="text-ink-faint min-w-0 truncate font-normal">
-													{userName}
-												</span>
-											</MetaList>
-										</Modal.Heading>
-									</Modal.Header>
-									<Modal.Body className="flex flex-col gap-5">
-										{canBan && <UserBanManagement profile={loaderData} />}
-										{manageRoles && <RoleManager userId={user.id} roles={roleList} />}
-									</Modal.Body>
-									<Modal.Footer className="flex justify-end">
-										<Button tone="ghost" size="sm" onPress={() => setManagingAccount(false)}>
-											<Trans>关闭</Trans>
-										</Button>
-									</Modal.Footer>
-								</KeyboardScope>
-							</Modal.Dialog>
-						</Modal.Container>
-					</Modal.Backdrop>
-				</Modal>
+				<DialogModal
+					isOpen
+					onOpenChange={setManagingAccount}
+					size="lg"
+					title={
+						<MetaList as="span">
+							<span>
+								<Trans>管理账号</Trans>
+							</span>
+							<span className="text-ink-faint min-w-0 truncate font-normal">{userName}</span>
+						</MetaList>
+					}
+					bodyClassName="flex flex-col gap-5"
+					footerClassName="flex justify-end"
+					footer={
+						<Button tone="ghost" size="sm" onPress={() => setManagingAccount(false)}>
+							<Trans>关闭</Trans>
+						</Button>
+					}
+				>
+					{canBan && <UserBanManagement profile={loaderData} />}
+					{manageRoles && <RoleManager userId={user.id} roles={roleList} />}
+				</DialogModal>
 			)}
 		</>
 	)
@@ -535,28 +525,13 @@ function UserThreads({
 					}
 				/>
 			) : (
-				<Panel as="ul" className="divide-line divide-y">
-					{threads.items.map((thread) =>
-						thread.kind === 'note' ? (
-							<NoteCard
-								key={thread.id}
-								thread={thread}
-								href={detail(thread.ref)}
-								isActive={thread.ref === activeId || thread.id === activeId}
-								showAuthor={false}
-							/>
-						) : (
-							<ThreadRow
-								key={thread.id}
-								thread={thread}
-								href={detail(thread.ref)}
-								isActive={thread.ref === activeId || thread.id === activeId}
-								category={categories?.find((category) => category.id === thread.categoryId)}
-								showAuthor={false}
-							/>
-						),
-					)}
-				</Panel>
+				<ThreadList
+					items={threads.items}
+					hrefOf={(thread) => detail(thread.ref)}
+					activeRef={activeId}
+					categoryOf={(thread) => categories?.find((category) => category.id === thread.categoryId)}
+					showAuthor={false}
+				/>
 			)}
 			<Pager
 				page={threads.page}
