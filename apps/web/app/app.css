@@ -1327,6 +1327,24 @@
 	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
 }
 
+/* Admin navigation keeps the shell in place. Complementary fades preserve the brightness
+ * of unchanged pixels; the named tab underline still travels independently. */
+:root[data-stage-motion='admin']::view-transition-group(stage-page),
+:root[data-stage-motion='admin']::view-transition-new(root),
+:root[data-stage-motion='admin']::view-transition-new(stage-nav) {
+	animation: none;
+}
+:root[data-stage-motion='admin']::view-transition-old(root),
+:root[data-stage-motion='admin']::view-transition-old(stage-nav) {
+	display: none;
+}
+:root[data-stage-motion='admin']::view-transition-old(stage-page) {
+	animation: stage-fade-out 140ms linear both;
+}
+:root[data-stage-motion='admin']::view-transition-new(stage-page) {
+	animation: stage-fade-in 140ms linear both;
+}
+
 /* Another standalone page in the same pane, and a page coming or going beside a list. */
 :root[data-stage-motion='page']::view-transition-old(stage-page) {
 	animation: stage-sink-out var(--stage-duration-out) var(--stage-ease-in) both;

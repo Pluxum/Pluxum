@@ -215,10 +215,15 @@ export function stageDetailHref(
 	return `${base}/t/${threadRef}${query}${hash}`
 }
 
-/** How the stage moves between two states; drives the CSS of the view transition. */
-/** `page` (another standalone page in place) is told apart by StageMotionSync, from the path. */
+const inAdmin = (path: string) => path === '/admin' || path.startsWith('/admin/')
+
+/** Admin subroutes share the same page frame, even when switching sections. */
+export function pageMotion(from: string, to: string): 'admin' | 'page' | 'none' {
+	if (inAdmin(from) && inAdmin(to)) return 'admin'
+	return from === to ? 'none' : 'page'
+}
 /** `tab`: the same list under another of its own tabs (`?tab=`); only what is under the tabs moves. */
-export type StageMotion = 'push' | 'pop' | 'detail' | 'list' | 'tab' | 'page' | 'none'
+export type StageMotion = 'push' | 'pop' | 'detail' | 'list' | 'tab' | ReturnType<typeof pageMotion>
 
 /** Whether two list keys are the same list but for its `tab` parameter. */
 export function onlyTabChanged(from: string | null, to: string | null): boolean {

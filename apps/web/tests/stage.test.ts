@@ -2,7 +2,25 @@ import type { ShouldRevalidateFunctionArgs } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { stageShouldRevalidate } from '../app/lib/revalidate'
-import { listPathOf, pagePathOf, listShouldRevalidate } from '../app/lib/stage'
+import { listPathOf, pagePathOf, listShouldRevalidate, pageMotion } from '../app/lib/stage'
+
+describe('standalone page motion', () => {
+	it.each([
+		['/admin/site', '/admin/users'],
+		['/admin/users', '/admin/roles'],
+		['/admin/users', '/admin/users/42'],
+		['/admin/site/categories/1', '/admin/site'],
+		['/admin/check', '/admin/check'],
+	])('keeps the admin frame still from %s to %s', (from, to) => {
+		expect(pageMotion(from, to)).toBe('admin')
+	})
+
+	it('preserves normal page motion outside the admin frame', () => {
+		expect(pageMotion('/', '/admin/site')).toBe('page')
+		expect(pageMotion('/admin/users', '/administrator')).toBe('page')
+		expect(pageMotion('/search', '/search')).toBe('none')
+	})
+})
 
 function args(current: string, next: string): ShouldRevalidateFunctionArgs {
 	return revalidateArgs({

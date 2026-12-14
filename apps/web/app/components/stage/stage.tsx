@@ -38,6 +38,7 @@ import {
 	resolveStage,
 	stageDetailHref,
 	stageMotion,
+	pageMotion,
 	type StageMotion,
 } from '../../lib/stage'
 
@@ -106,8 +107,8 @@ export function StageMotionSync() {
 		previous.current = { stage, pathname }
 		let motion: StageMotion = from === null ? 'none' : stageMotion(from.stage, stage)
 		// Another standalone page (the overview, notifications, moderation) takes the same pane.
-		if (motion === 'none' && from !== null && stage.depth === 0 && from.pathname !== pathname) {
-			motion = 'page'
+		if (motion === 'none' && from !== null && stage.depth === 0) {
+			motion = pageMotion(from.pathname, pathname)
 		}
 		const root = document.documentElement
 		root.dataset.stageMotion = motion
