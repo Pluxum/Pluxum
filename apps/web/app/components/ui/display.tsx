@@ -421,6 +421,17 @@ export function FormError({ message }: { message: string | undefined }) {
 	return <Notice tone="danger">{message}</Notice>
 }
 
+/** Sliding fill for a relative segment inside an isolated row. Use a unique name per row. */
+export function SegmentIndicator({ name }: { name: string }) {
+	return (
+		<span
+			aria-hidden
+			style={{ viewTransitionName: name, viewTransitionClass: 'indicator' }}
+			className="bg-selected absolute inset-0 -z-10 rounded-[2px]"
+		/>
+	)
+}
+
 /**
  * The underline of the selected tab. Its view-transition name (unique per tab row) makes a switch
  * slide it from the old tab to the new one; every indicator shares the `indicator` class, which

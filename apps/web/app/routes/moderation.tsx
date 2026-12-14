@@ -31,6 +31,7 @@ import {
 	MetaList,
 	PageHeader,
 	Panel,
+	SegmentIndicator,
 	Tag,
 	Timestamp,
 	type TagTone,
@@ -374,7 +375,7 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 									: 'text-ink-weak hover:text-ink-strong'
 							}`}
 						>
-							{tab === 'queue' && <SegmentIndicator />}
+							{tab === 'queue' && <SegmentIndicator name="moderation-tab" />}
 							<ClipboardList aria-hidden size={13} />
 							<span>
 								<Trans>举报队列</Trans>
@@ -391,7 +392,7 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 								tab === 'logs' ? 'text-ink-strong font-bold' : 'text-ink-weak hover:text-ink-strong'
 							}`}
 						>
-							{tab === 'logs' && <SegmentIndicator />}
+							{tab === 'logs' && <SegmentIndicator name="moderation-tab" />}
 							<History aria-hidden size={13} />
 							<span>
 								<Trans>审核日志</Trans>
@@ -717,22 +718,5 @@ function LogRow({ entry }: { entry: ModerationLogDto }) {
 			</div>
 			<Timestamp iso={entry.createdAt} className="text-ink-weak shrink-0 text-meta" />
 		</li>
-	)
-}
-
-/**
- * The selected segment's fill; it slides to the newly selected segment when the view or filter
- * switches. Each row of segments on the page needs its own `name`.
- */
-function SegmentIndicator({ name = 'moderation-tab' }: { name?: string }) {
-	return (
-		<span
-			aria-hidden
-			style={{
-				viewTransitionName: name,
-				viewTransitionClass: 'indicator',
-			}}
-			className="bg-selected absolute inset-0 -z-10 rounded-[2px]"
-		/>
 	)
 }
