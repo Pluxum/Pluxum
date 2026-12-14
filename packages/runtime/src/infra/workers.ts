@@ -2,7 +2,7 @@ import type { PluginWorkers } from '@pluxum/sdk'
 import { Tinypool } from 'tinypool'
 
 export interface RuntimeWorkersOptions {
-	readonly filename?: string
+	readonly entries: Readonly<Record<string, string>>
 	readonly minThreads?: number
 	readonly maxThreads?: number
 }
@@ -12,17 +12,16 @@ export class RuntimeWorkersManager {
 	private readonly options: RuntimeWorkersOptions
 	private pool?: Tinypool
 
-	constructor(options: RuntimeWorkersOptions = {}) {
+	private readonly entries: ReadonlyMap<string, string>
+
+	constructor(options: RuntimeWorkersOptions) {
 		this.options = options
+		this.entries = new Map(Object.entries(options.entries))
 	}
 
 	private getOrCreatePool(): Tinypool {
-		if (!this.options.filename) {
-			throw new Error('RuntimeWorkersManager requires a worker entry filename')
-		}
 		if (!this.pool) {
 			this.pool = new Tinypool({
-				filename: this.options.filename,
 				minThreads: this.options.minThreads ?? 0,
 				maxThreads: this.options.maxThreads,
 			})
@@ -36,9 +35,14 @@ export class RuntimeWorkersManager {
 				taskName: string,
 				...args: readonly unknown[]
 			): Promise<TResult> => {
+				const filename = this.entries.get(pluginId)
+				if (!filename) throw new Error(`No worker registered for plugin ${pluginId}`)
 				const pool = this.getOrCreatePool()
 				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- worker result shape is defined by caller
-				return (await pool.run({ pluginId, taskName, args }, { name: taskName })) as TResult
+				return (await pool.run(
+					{ pluginId, taskName, args },
+					{ filename, name: taskName },
+				)) as TResult
 			},
 		}
 	}

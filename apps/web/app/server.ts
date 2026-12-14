@@ -213,7 +213,7 @@ async function bootWebHost(): Promise<HostBootState> {
 	const storage = resolveStorageManager(dataDir)
 	const workers = getOrCreateDevSingleton(
 		'pluxum-web:workers',
-		() => new RuntimeWorkersManager({ filename: OG_WORKER_FILE }),
+		() => new RuntimeWorkersManager({ entries: { og: OG_WORKER_FILE } }),
 	)
 
 	const runtime = getOrCreateDevSingleton(
