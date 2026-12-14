@@ -104,15 +104,35 @@ const KNOWN_IDENTITY_OVERRIDES = new Map([
 	['package:@pluxum/moderation::ForumModerationPlugin', 'moderation'],
 ])
 
+const LEGACY_STORAGE_OWNER_IDS = new Set([
+	'package:@pluxum/attachments::ForumStoragePlugin',
+	'package:@pluxum/storage::ForumStoragePlugin',
+	'package:@pluxel/plugin-storage::S3Plugin',
+])
+
+const DEFAULT_PLUXEL_LOCAL_BUCKET = {
+	id: 'default',
+	backend: {
+		type: 'local',
+		rootDir: '.pluxel/s3',
+		bucketName: 'local',
+		syncWrites: true,
+	},
+}
+
 const KNOWN_RETIRED_PLUGINS = new Map([
 	['package:@pluxum/redis::ForumRedisPlugin', 'Replaced by @pluxum/runtime REDIS_CONNECTIONS env'],
 	[
 		'package:@pluxum/attachments::ForumStoragePlugin',
-		'Replaced by @pluxum/runtime PLUXUM_STORAGE_* env',
+		'Migrated to @pluxum/runtime storage config/secrets',
 	],
 	[
 		'package:@pluxum/storage::ForumStoragePlugin',
-		'Replaced by @pluxum/runtime PLUXUM_STORAGE_* env',
+		'Migrated to @pluxum/runtime storage config/secrets',
+	],
+	[
+		'package:@pluxel/plugin-storage::S3Plugin',
+		'Migrated to @pluxum/runtime storage config/secrets',
 	],
 	['package:@pluxum/moderation::ForumRatesPlugin', 'Replaced by @pluxum/runtime rates manager'],
 ])
@@ -127,6 +147,7 @@ const KNOWN_VAULT_OWNER_SEEDS = [
 	{ packageName: '@pluxum/attachments', exportName: 'ForumStoragePlugin' },
 	{ packageName: '@pluxum/attachments', exportName: 'ForumAttachmentsPlugin' },
 	{ packageName: '@pluxum/storage', exportName: 'ForumStoragePlugin' },
+	{ packageName: '@pluxel/plugin-storage', exportName: 'S3Plugin' },
 	{ packageName: '@pluxum/core', exportName: 'ForumCorePlugin' },
 	{ packageName: '@pluxum/posts', exportName: 'ForumPostsPlugin' },
 	{ packageName: '@pluxum/modes', exportName: 'ForumModesPlugin' },
@@ -761,10 +782,11 @@ export async function readPluxelVaultSecrets(vaultDir, knownOwners, deployIdenti
 		if (!ownerId) {
 			// Check well-known named namespaces like `forum-storage`
 			if (ns === 'forum-storage' || subNs === 'forum-storage') {
-				skippedRetired.push({
+				secrets.push({
 					namespace: ns,
+					subNamespace: subNs ?? 'forum-storage',
 					ownerId: 'package:@pluxum/attachments::ForumStoragePlugin',
-					keys,
+					entries: kv,
 				})
 			} else {
 				unknownNamespaces.push({ namespace: ns, keys })
@@ -1029,11 +1051,94 @@ function readAuthEnvDefaults(env) {
 	return out
 }
 
+function normalizeMigratedStorageBucket(bucket) {
+	if (!bucket || typeof bucket !== 'object' || typeof bucket.id !== 'string' || !bucket.backend) {
+		throw new TypeError('Invalid legacy S3 bucket configuration entry')
+	}
+	const backend = bucket.backend
+	if (backend.type === 'local') {
+		return {
+			id: bucket.id,
+			backend: {
+				type: 'local',
+				rootDir:
+					typeof backend.rootDir === 'string' && backend.rootDir ? backend.rootDir : '.pluxel/s3',
+				...(typeof backend.bucketName === 'string' && backend.bucketName
+					? { bucketName: backend.bucketName }
+					: {}),
+				syncWrites: typeof backend.syncWrites === 'boolean' ? backend.syncWrites : true,
+			},
+		}
+	}
+	if (backend.type === 'remote') {
+		return {
+			id: bucket.id,
+			backend: {
+				type: 'remote',
+				endpoint: backend.endpoint,
+				region: typeof backend.region === 'string' && backend.region ? backend.region : 'auto',
+				credentials: structuredClone(backend.credentials ?? { type: 'anonymous' }),
+				...(backend.requestSizeInBytes !== undefined
+					? { requestSizeInBytes: backend.requestSizeInBytes }
+					: {}),
+				...(backend.requestAbortTimeout !== undefined
+					? { requestAbortTimeout: backend.requestAbortTimeout }
+					: {}),
+				...(backend.minPartSize !== undefined ? { minPartSize: backend.minPartSize } : {}),
+			},
+		}
+	}
+	throw new TypeError(`Unsupported legacy S3 backend type: ${String(backend.type)}`)
+}
+
+export function migrateVaultSecrets(vaultResult, discovered) {
+	const migratedSecrets = []
+	const retiredSecrets = []
+	const skippedSecrets = []
+
+	for (const group of vaultResult.secrets ?? []) {
+		if (LEGACY_STORAGE_OWNER_IDS.has(group.ownerId)) {
+			for (const [rawKey, rawVal] of Object.entries(group.entries ?? {})) {
+				const secretKey = group.subNamespace ? `${group.subNamespace}:${rawKey}` : rawKey
+				const plaintext = typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal)
+				migratedSecrets.push({ pluginId: 'storage', secretKey, plaintext })
+			}
+			continue
+		}
+
+		const mapping = mapPluxelIdentity(group.ownerId, discovered)
+		if (mapping.action === 'retire') {
+			retiredSecrets.push({
+				ownerId: group.ownerId,
+				reason: mapping.reason,
+				keys: Object.keys(group.entries ?? {}),
+			})
+			continue
+		}
+		if (mapping.action !== 'migrate') {
+			skippedSecrets.push({
+				ownerId: group.ownerId,
+				action: mapping.action,
+				keys: Object.keys(group.entries ?? {}),
+			})
+			continue
+		}
+		for (const [secretKey, rawVal] of Object.entries(group.entries ?? {})) {
+			const plaintext = typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal)
+			migratedSecrets.push({ pluginId: mapping.pluginId, secretKey, plaintext })
+		}
+	}
+
+	return { migratedSecrets, retiredSecrets, skippedSecrets }
+}
+
 export function buildMigratedConfigs(rawPluginConfigs, discovered, env = process.env) {
 	const configs = new Map()
 	const warnings = []
 	const retiredConfigs = []
 	const unknownConfigs = []
+	let savedStorageConfig = null
+	let hasLegacyStoragePlugin = false
 
 	for (const item of rawPluginConfigs) {
 		const ownerId = formatOwnerAddress(item?.owner)
@@ -1042,6 +1147,12 @@ export function buildMigratedConfigs(rawPluginConfigs, discovered, env = process
 		const value =
 			item?.config && typeof item.config === 'object' ? structuredClone(item.config) : {}
 
+		if (LEGACY_STORAGE_OWNER_IDS.has(ownerId)) {
+			hasLegacyStoragePlugin = true
+			savedStorageConfig = { ...savedStorageConfig, ...value }
+			retiredConfigs.push({ ownerId, reason: mapping.reason, keys: Object.keys(value) })
+			continue
+		}
 		if (mapping.action === 'retire') {
 			retiredConfigs.push({ ownerId, reason: mapping.reason, keys: Object.keys(value) })
 			continue
@@ -1094,6 +1205,53 @@ export function buildMigratedConfigs(rawPluginConfigs, discovered, env = process
 		if (!mailCfg.siteUrl) {
 			mailCfg.siteUrl = new URL(publicOrigin).origin
 		}
+	}
+
+	// Migrate legacy S3 / ForumStoragePlugin config (saved config wins over S3_BUCKETS env, matching saved-first)
+	let envS3Buckets = null
+	const rawS3Buckets = env.S3_BUCKETS?.trim()
+	if (rawS3Buckets) {
+		let parsed
+		try {
+			parsed = JSON.parse(rawS3Buckets)
+		} catch (cause) {
+			throw new TypeError('S3_BUCKETS must be valid JSON', { cause })
+		}
+		if (!Array.isArray(parsed) || parsed.length === 0) {
+			throw new TypeError('S3_BUCKETS must be a non-empty JSON array')
+		}
+		envS3Buckets = parsed
+	}
+
+	const savedBuckets =
+		Array.isArray(savedStorageConfig?.buckets) && savedStorageConfig.buckets.length > 0
+			? savedStorageConfig.buckets
+			: null
+	const rawBuckets =
+		savedBuckets ??
+		envS3Buckets ??
+		(hasLegacyStoragePlugin || configs.has('attachments')
+			? [structuredClone(DEFAULT_PLUXEL_LOCAL_BUCKET)]
+			: null)
+
+	if (rawBuckets) {
+		const normalizedBuckets = rawBuckets.map(normalizeMigratedStorageBucket)
+		const attachmentsCfg = configs.get('attachments')
+		const activeBucketId =
+			typeof attachmentsCfg?.bucketId === 'string' && attachmentsCfg.bucketId
+				? attachmentsCfg.bucketId
+				: 'default'
+		if (!normalizedBuckets.some((bucket) => bucket.id === activeBucketId)) {
+			warnings.push(
+				`attachments.bucketId "${activeBucketId}" was not found in migrated storage buckets [${normalizedBuckets.map((b) => b.id).join(', ')}]`,
+			)
+		}
+		configs.set('storage', {
+			buckets: normalizedBuckets,
+			activeBucketId,
+			legacyObjectCompat: true,
+			source: 'pluxel-cutover',
+		})
 	}
 
 	return { configs, warnings, retiredConfigs, unknownConfigs }
@@ -1619,6 +1777,26 @@ async function main() {
 			if (parsed?.kind === 'package') addOwner(parsed.packageName, parsed.exportName)
 		}
 
+		if (
+			!configs.has('storage') &&
+			activeInstances.some(
+				(row) =>
+					LEGACY_STORAGE_OWNER_IDS.has(String(row.owner_id)) ||
+					String(row.owner_id) === 'package:@pluxum/attachments::ForumAttachmentsPlugin',
+			)
+		) {
+			const attachmentsCfg = configs.get('attachments')
+			configs.set('storage', {
+				buckets: [structuredClone(DEFAULT_PLUXEL_LOCAL_BUCKET)],
+				activeBucketId:
+					typeof attachmentsCfg?.bucketId === 'string' && attachmentsCfg.bucketId
+						? attachmentsCfg.bucketId
+						: 'default',
+				legacyObjectCompat: true,
+				source: 'pluxel-cutover',
+			})
+		}
+
 		const vaultDir = resolve(pluxelDataDir, 'fs/services/vault')
 		const vaultResult = await readPluxelVaultSecrets(
 			vaultDir,
@@ -1627,9 +1805,7 @@ async function main() {
 		)
 
 		if (!dryRun && configWarnings.length) {
-			throw new Error(
-				'Incomplete OIDC configuration; provide FORUM_OIDC_ISSUER and FORUM_OIDC_CLIENT_ID before cutover',
-			)
+			throw new Error(configWarnings.join('\n'))
 		}
 		if (
 			liveProduction &&
@@ -1642,13 +1818,13 @@ async function main() {
 				'Missing or unmapped production config/vault data; check --pluxel-data and owner mapping',
 			)
 		}
-		const migratedSecrets = []
+		let migratedSecrets = []
 		if (!vaultResult.present) {
 			console.log(`  No Pluxel vault found at ${vaultDir}; skipping secret export.`)
 		} else {
 			for (const ret of vaultResult.skippedRetired) {
 				console.log(
-					`  [secret retired] ${ret.ownerId} (${ret.namespace}; keys: ${ret.keys.join(', ')}) -> configure via PLUXUM_STORAGE_S3_* env`,
+					`  [secret retired] ${ret.ownerId} (${ret.namespace}; keys: ${ret.keys.join(', ')})`,
 				)
 			}
 			for (const unk of vaultResult.unknownNamespaces) {
@@ -1656,24 +1832,46 @@ async function main() {
 					`  [secret unknown] namespace=${unk.namespace} keys=[${unk.keys.join(', ')}] (unmapped owner, skipped)`,
 				)
 			}
-			for (const group of vaultResult.secrets) {
-				const mapping = mapPluxelIdentity(group.ownerId, discovered)
-				if (mapping.action === 'retire') {
-					console.log(
-						`  [secret retired] ${group.ownerId} (${mapping.reason}; keys: ${Object.keys(group.entries).join(', ')})`,
+			const vaultMigration = migrateVaultSecrets(vaultResult, discovered)
+			for (const ret of vaultMigration.retiredSecrets) {
+				console.log(
+					`  [secret retired] ${ret.ownerId} (${ret.reason}; keys: ${ret.keys.join(', ')})`,
+				)
+			}
+			for (const skipped of vaultMigration.skippedSecrets) {
+				console.warn(
+					`  [secret skipped] ${skipped.ownerId} (${skipped.action}; keys: ${skipped.keys.join(', ')})`,
+				)
+			}
+			migratedSecrets = vaultMigration.migratedSecrets
+		}
+
+		const storageCfg = configs.get('storage')
+		if (storageCfg) {
+			const bucket = storageCfg.buckets.find((b) => b.id === storageCfg.activeBucketId)
+			if (bucket?.backend?.type === 'remote') {
+				console.log(
+					`  [storage] remote bucket="${bucket.id}" endpoint=${bucket.backend.endpoint} region=${bucket.backend.region} (legacyObjectCompat=true)`,
+				)
+				if (bucket.backend.credentials?.type === 'vault') {
+					const rawKey =
+						bucket.backend.credentials.key ??
+						(bucket.id === 'default' ? 's3.credentials' : `s3.${bucket.id}.credentials`)
+					const ns = bucket.backend.credentials.namespace
+					const candidates = ns ? [`${ns}:${rawKey}`, rawKey] : [rawKey, `forum-storage:${rawKey}`]
+					const hasCreds = migratedSecrets.some(
+						(s) => s.pluginId === 'storage' && candidates.includes(s.secretKey),
 					)
-					continue
+					if (!hasCreds) {
+						console.warn(
+							`  [warn] Storage bucket "${bucket.id}" references Vault key (${candidates.join(' or ')}) which was not found in Vault; set PLUXUM_STORAGE_S3_ACCESS_KEY_ID and PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY before boot.`,
+						)
+					}
 				}
-				if (mapping.action !== 'migrate') {
-					console.warn(
-						`  [secret skipped] ${group.ownerId} (${mapping.action}; keys: ${Object.keys(group.entries).join(', ')})`,
-					)
-					continue
-				}
-				for (const [secretKey, rawVal] of Object.entries(group.entries)) {
-					const plaintext = typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal)
-					migratedSecrets.push({ pluginId: mapping.pluginId, secretKey, plaintext })
-				}
+			} else if (bucket?.backend?.type === 'local') {
+				console.log(
+					`  [storage] local legacy bucket="${bucket.id}" rootDir=${bucket.backend.rootDir} bucketName=${bucket.backend.bucketName ?? bucket.id} (legacyObjectCompat=true)`,
+				)
 			}
 		}
 

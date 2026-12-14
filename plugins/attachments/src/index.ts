@@ -52,12 +52,15 @@ const mebibytes = (fallback: number, ceiling: number, title: string, description
 		.meta({ title, description, 'x-ui': { step: 0.5 } })
 
 export const ForumAttachmentsConfig = z.object({
-	// Stored configs carry it; where objects live is now decided by the runtime's storage.
+	// Stored configs carry it; runtime storage uses it to select a bucket from legacy S3_BUCKETS / migrated config.
 	bucketId: z
 		.string()
 		.regex(/^[a-z][a-z0-9._-]{0,63}$/)
 		.default('default')
-		.meta({ title: '存储桶', description: '已停用：文件存放位置由运行时的对象存储决定' }),
+		.meta({
+			title: '存储桶',
+			description: '旧多桶配置兼容用桶 ID（新站默认由运行时环境变量决定）',
+		}),
 	attachmentMaxMiB: mebibytes(
 		5,
 		ATTACHMENT_CEILING_MIB,
@@ -224,6 +227,17 @@ function sanitizeFilename(input: string, fallback: string): string {
 function safeKeySegment(filename: string): string {
 	const safe = filename.replaceAll(/[^A-Za-z0-9._-]/g, '_').slice(0, 64)
 	return safe || 'file'
+}
+
+/** Handles DB rows whose `objectKey` already had `attachments/` prepended before cutover fallback. */
+function stripLegacyAttachmentsPrefix(objectKey: string): string | null {
+	if (
+		objectKey.startsWith('attachments/avatars/') ||
+		objectKey.startsWith('attachments/attachments/')
+	) {
+		return objectKey.slice('attachments/'.length)
+	}
+	return null
 }
 
 const FILE_REF_PATTERN =
@@ -479,7 +493,7 @@ export class ForumAttachmentsPlugin extends definePlugin({
 		}
 
 		if (previousObjectKey) {
-			await this.ctx.storage.delete(previousObjectKey).catch(() => {})
+			await this.deleteStoredObject(previousObjectKey)
 		}
 
 		return Result.ok({ avatarUrl: attachmentFilePath(id) })
@@ -520,7 +534,7 @@ export class ForumAttachmentsPlugin extends definePlugin({
 			return existing.objectKey
 		})
 		if (removed) {
-			await this.ctx.storage.delete(removed).catch(() => {})
+			await this.deleteStoredObject(removed)
 		}
 	}
 
@@ -602,6 +616,24 @@ export class ForumAttachmentsPlugin extends definePlugin({
 		})
 	}
 
+	private async readStoredObject(objectKey: string) {
+		const normalized = objectKey.replace(/^\/+/, '')
+		const direct = await this.ctx.storage.get(normalized)
+		if (direct) return direct
+		const stripped = stripLegacyAttachmentsPrefix(normalized)
+		if (!stripped) return null
+		return this.ctx.storage.get(stripped)
+	}
+
+	private async deleteStoredObject(objectKey: string): Promise<void> {
+		const normalized = objectKey.replace(/^\/+/, '')
+		await this.ctx.storage.delete(normalized).catch(() => {})
+		const stripped = stripLegacyAttachmentsPrefix(normalized)
+		if (stripped) {
+			await this.ctx.storage.delete(stripped).catch(() => {})
+		}
+	}
+
 	/** Reads an attachment or avatar from storage for `GET /api/forum/ext/forum-attachments/files/:id`. */
 	private async readFile(
 		fileId: string,
@@ -617,13 +649,13 @@ export class ForumAttachmentsPlugin extends definePlugin({
 			ifNoneMatch &&
 			ifNoneMatch
 				.split(',')
-				.map((part) => part.trim())
+				.map((part) => part.trim().replace(/^W\//, ''))
 				.includes(etag)
 		) {
 			return Result.ok('not_modified')
 		}
 
-		const stored = await this.ctx.storage.get(row.objectKey)
+		const stored = await this.readStoredObject(row.objectKey)
 		if (!stored) return Result.err(failure('not_found', 'entity.not_found', { entity: 'file' }))
 
 		return Result.ok({

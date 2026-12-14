@@ -26,6 +26,7 @@ import {
 	discoverPlugins,
 	introspectSchemaStructure,
 	mapPluxelIdentity,
+	migrateVaultSecrets,
 	parseSuperJson,
 	readPluxelVaultSecrets,
 	rewriteBaselineSchema,
@@ -333,5 +334,204 @@ describe('cutover-from-pluxel helpers', () => {
 				buttonLabel: 'Zitadel',
 			},
 		})
+	})
+
+	it('migrates ForumStoragePlugin configs (saved-first over S3_BUCKETS) and Vault S3 credentials', async () => {
+		const discovered = await discoverPlugins(REPO_ROOT)
+		const rawPlugins = [
+			{
+				owner: {
+					definition: {
+						entry: { kind: 'package-root', packageName: '@pluxum/attachments' },
+						exportName: 'ForumAttachmentsPlugin',
+					},
+					variant: 'default',
+				},
+				config: { bucketId: 'media', attachmentMaxMiB: 10 },
+			},
+			{
+				owner: {
+					definition: {
+						entry: { kind: 'package-root', packageName: '@pluxum/attachments' },
+						exportName: 'ForumStoragePlugin',
+					},
+					variant: 'default',
+				},
+				config: {
+					buckets: [
+						{
+							id: 'media',
+							backend: {
+								type: 'remote',
+								endpoint: 'http://127.0.0.1:19000/pluxum-media',
+								region: 'us-east-1',
+								credentials: { type: 'vault', namespace: 'forum-storage' },
+							},
+						},
+					],
+				},
+			},
+		]
+
+		const migrated = buildMigratedConfigs(rawPlugins, discovered, {
+			S3_BUCKETS: JSON.stringify([
+				{
+					id: 'media',
+					backend: {
+						type: 'remote',
+						endpoint: 'http://ignored.example/bucket',
+						credentials: { type: 'anonymous' },
+					},
+				},
+			]),
+		})
+		expect(migrated.warnings).toEqual([])
+		expect(migrated.configs.get('storage')).toEqual({
+			buckets: [
+				{
+					id: 'media',
+					backend: {
+						type: 'remote',
+						endpoint: 'http://127.0.0.1:19000/pluxum-media',
+						region: 'us-east-1',
+						credentials: { type: 'vault', namespace: 'forum-storage' },
+					},
+				},
+			],
+			activeBucketId: 'media',
+			legacyObjectCompat: true,
+			source: 'pluxel-cutover',
+		})
+
+		// When ForumStoragePlugin is absent in config.json, S3_BUCKETS env is migrated; if both absent, defaults to .pluxel/s3.
+		const fromEnvOnly = buildMigratedConfigs([rawPlugins[0]], discovered, {
+			S3_BUCKETS: JSON.stringify([
+				{
+					id: 'media',
+					backend: {
+						type: 'remote',
+						endpoint: 'http://127.0.0.1:19000/from-env',
+						credentials: { type: 'anonymous' },
+					},
+				},
+			]),
+		})
+		expect(fromEnvOnly.configs.get('storage')).toMatchObject({
+			activeBucketId: 'media',
+			buckets: [{ id: 'media', backend: { endpoint: 'http://127.0.0.1:19000/from-env' } }],
+		})
+
+		const defaultLocal = buildMigratedConfigs(
+			[
+				{
+					owner: rawPlugins[0].owner,
+					config: { bucketId: 'default' },
+				},
+			],
+			discovered,
+			{},
+		)
+		expect(defaultLocal.configs.get('storage')).toMatchObject({
+			activeBucketId: 'default',
+			buckets: [
+				{
+					id: 'default',
+					backend: { type: 'local', rootDir: '.pluxel/s3', bucketName: 'local', syncWrites: true },
+				},
+			],
+		})
+
+		// Vault S3 credentials in both hashed `~forum-storage` and bare `forum-storage` namespaces are migrated.
+		const dir = await mkdtemp(join(tmpdir(), 'pluxum-cutover-s3-vault-'))
+		tempDirs.push(dir)
+		await mkdir(join(dir, 'security'), { recursive: true })
+		await mkdir(join(dir, 'global'), { recursive: true })
+
+		const kp = generateKeyPairSync('x25519')
+		const privDer = kp.privateKey.export({ format: 'der', type: 'pkcs8' })
+		const pubDer = kp.publicKey.export({ format: 'der', type: 'spki' })
+		const ageIdentity = encodeBech32(
+			'age-secret-key-',
+			privDer.subarray(privDer.length - 32),
+		).toUpperCase()
+		const pubRaw = pubDer.subarray(pubDer.length - 32)
+		const dek = randomBytes(32)
+		await writeFile(
+			join(dir, 'security/identity.json'),
+			JSON.stringify({ version: 1, vault: { hostIdentity: ageIdentity } }),
+		)
+		await writeFile(join(dir, 'global/keys.age'), ageEncryptSingleX25519(pubRaw, dek))
+
+		const storageOwner = {
+			ownerId: 'package:@pluxum/attachments::ForumStoragePlugin',
+			address: {
+				definition: {
+					entry: { kind: 'package-root', packageName: '@pluxum/attachments' },
+					exportName: 'ForumStoragePlugin',
+				},
+				variant: 'default',
+			},
+		}
+		const storageNs = `${computePluxelVaultNamespaceKey(storageOwner.address)}~forum-storage`
+		const snapshot = Buffer.from(
+			JSON.stringify({
+				kind: 'pluxel.vault.snapshot',
+				version: 2,
+				namespaces: {
+					[storageNs]: {
+						kv: {
+							's3.media.credentials': {
+								accessKeyId: 'synth-key-id',
+								secretAccessKey: 'synth-secret-key',
+							},
+						},
+						revisions: { 's3.media.credentials': 1 },
+					},
+					'forum-storage': {
+						kv: {
+							's3.credentials': {
+								accessKeyId: 'bare-key-id',
+								secretAccessKey: 'bare-secret-key',
+							},
+						},
+						revisions: { 's3.credentials': 1 },
+					},
+				},
+			}),
+			'utf8',
+		)
+		const iv = randomBytes(12)
+		const cipher = createCipheriv('aes-256-gcm', dek, iv)
+		const ct = Buffer.concat([cipher.update(snapshot), cipher.final()])
+		await writeFile(
+			join(dir, 'global/state.enc'),
+			Buffer.concat([Buffer.from('PVLT2', 'utf8'), iv, ct, cipher.getAuthTag()]),
+		)
+
+		const vaultResult = await readPluxelVaultSecrets(dir, [storageOwner])
+		expect(vaultResult.skippedRetired).toEqual([])
+		expect(vaultResult.unknownNamespaces).toEqual([])
+
+		const secretMigration = migrateVaultSecrets(vaultResult, discovered)
+		expect(secretMigration.migratedSecrets).toEqual(
+			expect.arrayContaining([
+				{
+					pluginId: 'storage',
+					secretKey: 'forum-storage:s3.media.credentials',
+					plaintext: JSON.stringify({
+						accessKeyId: 'synth-key-id',
+						secretAccessKey: 'synth-secret-key',
+					}),
+				},
+				{
+					pluginId: 'storage',
+					secretKey: 'forum-storage:s3.credentials',
+					plaintext: JSON.stringify({
+						accessKeyId: 'bare-key-id',
+						secretAccessKey: 'bare-secret-key',
+					}),
+				},
+			]),
+		)
 	})
 })
