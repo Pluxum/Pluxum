@@ -84,6 +84,17 @@ const BUILT_IN_PLUGINS = new Set(
 )
 
 export default defineConfig({
+	run: {
+		tasks: {
+			compile: {
+				command: 'react-router build',
+				dependsOn: [
+					{ task: 'compile', from: ['dependencies', 'devDependencies', 'peerDependencies'] },
+				],
+				cache: false,
+			},
+		},
+	},
 	// Lingui's `t`/`<Trans>` macros are compiled by its Babel plugin (run through rolldown); the
 	// `lingui()` plugin makes `import('./x.po')` return the compiled catalog.
 	plugins: [

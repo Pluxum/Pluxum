@@ -4,9 +4,6 @@
 # Guide: docs/deploy.md
 name: pluxum
 
-x-forum-env: &forum-env
-  FORUM_WEB_PUBLIC_ORIGIN: https://${PLUXUM_DOMAIN:?set PLUXUM_DOMAIN in .env}
-
 services:
   postgres:
     image: postgres:19.0-alpine
@@ -36,29 +33,28 @@ services:
       timeout: 3s
       retries: 20
 
-  server:
-    image: ghcr.io/itzdrli/pluxum-server:${PLUXUM_VERSION:-latest}
+  pluxum:
+    image: ghcr.io/itzdrli/pluxum:${PLUXUM_VERSION:-latest}
     restart: unless-stopped
     init: true
     depends_on:
       postgres: { condition: service_healthy }
       valkey: { condition: service_healthy }
     environment:
-      <<: *forum-env
+      FORUM_WEB_PUBLIC_ORIGIN: https://${PLUXUM_DOMAIN:?set PLUXUM_DOMAIN in .env}
       DATABASE_URL: postgres://pluxum:${POSTGRES_PASSWORD}@postgres:5432/pluxum
       REDIS_CONNECTIONS: '[{"id":"session","url":"redis://valkey:6379"},{"id":"cache","url":"redis://valkey:6379","database":1},{"id":"rates","url":"redis://valkey:6379","database":2}]'
-      FORUM_OIDC_ISSUER: ${FORUM_OIDC_ISSUER:-}
-      FORUM_OIDC_CLIENT_ID: ${FORUM_OIDC_CLIENT_ID:-}
-      FORUM_OIDC_PROVIDER_LOGOUT: ${FORUM_OIDC_PROVIDER_LOGOUT:-false}
-      FORUM_OIDC_BUTTON_LABEL: ${FORUM_OIDC_BUTTON_LABEL:-}
+      PLUXUM_DATA_DIR: /data
+      PLUXUM_SECRET_KEY_FILE: ${PLUXUM_SECRET_KEY_FILE:-/data/secret-keyring.json}
       FORUM_ADMIN_SUBJECTS: ${FORUM_ADMIN_SUBJECTS:-}
-      # Workbench is opened through an SSH tunnel at this address (see PLUXUM_ADMIN_PORT below).
-      PLUXEL_PUBLIC_ORIGIN: http://localhost:${PLUXUM_ADMIN_PORT:-8080}
+      PLUXUM_STORAGE_S3_ENDPOINT: ${PLUXUM_STORAGE_S3_ENDPOINT:-}
+      PLUXUM_STORAGE_S3_ACCESS_KEY_ID: ${PLUXUM_STORAGE_S3_ACCESS_KEY_ID:-}
+      PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY: ${PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY:-}
+      PLUXUM_STORAGE_S3_REGION: ${PLUXUM_STORAGE_S3_REGION:-}
     volumes:
-      - server-data:/data
+      - pluxum-data:/data
     ports:
-      # Workbench admin. Loopback of this machine only: anyone who reaches it is administrator.
-      - 127.0.0.1:${PLUXUM_ADMIN_PORT:-8080}:8080
+      - ${PLUXUM_HTTP_BIND:-127.0.0.1}:${PLUXUM_HTTP_PORT:-3000}:3000
     healthcheck:
       test:
         [
@@ -69,32 +65,8 @@ services:
         ]
       interval: 10s
       timeout: 5s
-      start_period: 120s
+      start_period: 60s
       retries: 6
-
-  web:
-    image: ghcr.io/itzdrli/pluxum-web:${PLUXUM_VERSION:-latest}
-    restart: unless-stopped
-    init: true
-    depends_on:
-      server: { condition: service_healthy }
-    environment:
-      <<: *forum-env
-      FORUM_API_INTERNAL: http://server:3000
-    ports:
-      - ${PLUXUM_HTTP_BIND:-127.0.0.1}:${PLUXUM_HTTP_PORT:-3000}:3000
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'node',
-          '-e',
-          "fetch('http://127.0.0.1:3000/favicon.svg').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
-        ]
-      interval: 10s
-      timeout: 5s
-      start_period: 30s
-      retries: 3
 
   # Optional HTTPS front: `docker compose --profile caddy up -d`. Needs ports 80/443 and DNS for
   # PLUXUM_DOMAIN pointing at this machine.
@@ -102,8 +74,9 @@ services:
     image: caddy:2.10.2-alpine
     profiles: [caddy]
     restart: unless-stopped
-    depends_on: [web]
-    command: ['caddy', 'reverse-proxy', '--from', '${PLUXUM_DOMAIN}', '--to', 'web:3000']
+    depends_on:
+      pluxum: { condition: service_healthy }
+    command: ['caddy', 'reverse-proxy', '--from', '${PLUXUM_DOMAIN}', '--to', 'pluxum:3000']
     ports:
       - 80:80
       - 443:443
@@ -114,5 +87,5 @@ services:
 volumes:
   postgres-data:
   valkey-data:
-  server-data:
+  pluxum-data:
   caddy-data:
