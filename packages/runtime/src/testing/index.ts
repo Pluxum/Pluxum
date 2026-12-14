@@ -17,6 +17,7 @@ export interface CreateTestRuntimeOptions {
 	readonly db?: RuntimeDatabase
 	readonly keyring?: SecretKeyring
 	readonly redis?: RedisManagerLike
+	readonly storage?: RuntimeStorageManager
 	readonly registerIngress?: boolean
 }
 
@@ -41,7 +42,8 @@ export async function createTestRuntime(
 	const keyring =
 		options.keyring ?? createKeyring([await generateSecretKeyPair('test-k1')], 'test-k1')
 	const storageDir = await mkdtemp(resolve(tmpdir(), 'pluxum-test-storage-'))
-	const storage = new RuntimeStorageManager({ type: 'local', rootDir: storageDir })
+	const storage =
+		options.storage ?? new RuntimeStorageManager({ type: 'local', rootDir: storageDir })
 
 	const runtime = new PluxumRuntime({
 		logger: pino({ level: 'silent' }),
