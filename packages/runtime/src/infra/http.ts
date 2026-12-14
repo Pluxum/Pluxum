@@ -139,6 +139,17 @@ async function hop(
 	return toResponse(res, method, init.maxResponseBytes ?? MAX_RESPONSE_BYTES)
 }
 
+export function redirectInit(
+	url: URL,
+	nextUrl: URL,
+	init: PluginHttpRequestInit,
+): PluginHttpRequestInit {
+	if (url.origin === nextUrl.origin) return init
+	const headers = new Headers(init.headers)
+	for (const name of ['authorization', 'cookie', 'proxy-authorization']) headers.delete(name)
+	return { ...init, headers }
+}
+
 async function followRedirects(
 	url: URL,
 	init: PluginHttpRequestInit,
@@ -154,7 +165,7 @@ async function followRedirects(
 	if (hops >= MAX_REDIRECTS) throw new TypeError('Too many redirects')
 	const nextUrl = new URL(location, url)
 	if (!publicHttpUrl(nextUrl.href)) throw new TypeError('Refused redirect to non-public URL')
-	return followRedirects(nextUrl, init, method, signal, hops + 1)
+	return followRedirects(nextUrl, redirectInit(url, nextUrl, init), method, signal, hops + 1)
 }
 
 /**
