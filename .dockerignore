@@ -12,7 +12,6 @@
 **/.npmrc
 apps/web/build
 apps/web/.build-check
-apps/p0-prototype/build
 .env
 .env.*
 !.env.example

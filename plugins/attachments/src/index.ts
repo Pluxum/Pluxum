@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
-import { failure, isEntityId, type Principal } from '@pluxum/domain'
+import { failure, isEntityId, sniffRasterImage, type Principal } from '@pluxum/domain'
 import type { ExtFileObject } from '@pluxum/api'
 import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import { definePlugin } from '@pluxum/sdk'
@@ -152,52 +152,7 @@ const IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
 	'image/gif': 'gif',
 }
 
-/** Inspects magic bytes so disguised HTML/SVG/scripts cannot pass as raster images. */
-export function sniffRasterImage(
-	bytes: Uint8Array,
-): 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' | null {
-	if (
-		bytes.byteLength >= 8 &&
-		bytes[0] === 0x89 &&
-		bytes[1] === 0x50 &&
-		bytes[2] === 0x4e &&
-		bytes[3] === 0x47 &&
-		bytes[4] === 0x0d &&
-		bytes[5] === 0x0a &&
-		bytes[6] === 0x1a &&
-		bytes[7] === 0x0a
-	) {
-		return 'image/png'
-	}
-	if (bytes.byteLength >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-		return 'image/jpeg'
-	}
-	if (
-		bytes.byteLength >= 6 &&
-		bytes[0] === 0x47 &&
-		bytes[1] === 0x49 &&
-		bytes[2] === 0x46 &&
-		bytes[3] === 0x38 &&
-		(bytes[4] === 0x37 || bytes[4] === 0x39) &&
-		bytes[5] === 0x61
-	) {
-		return 'image/gif'
-	}
-	if (
-		bytes.byteLength >= 12 &&
-		bytes[0] === 0x52 &&
-		bytes[1] === 0x49 &&
-		bytes[2] === 0x46 &&
-		bytes[3] === 0x46 &&
-		bytes[8] === 0x57 &&
-		bytes[9] === 0x45 &&
-		bytes[10] === 0x42 &&
-		bytes[11] === 0x50
-	) {
-		return 'image/webp'
-	}
-	return null
-}
+export { sniffRasterImage } from '@pluxum/domain'
 
 function decodeBase64Payload(raw: string): Uint8Array | null {
 	const trimmed = raw.trim()

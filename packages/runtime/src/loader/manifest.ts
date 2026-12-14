@@ -135,27 +135,18 @@ export async function readPluginManifest(pluginDir: string): Promise<StaticPlugi
  * required dependencies (`inject`), optional service ordering, and dependency cycles.
  */
 export function topoSortPlugins(descriptors: readonly PluginTopologyDescriptor[]): TopoSortResult {
-	const byId = new Map<string, PluginTopologyDescriptor>()
-	const providerByService = new Map<string, string>()
 	const providersByService = new Map<string, string[]>()
-
 	for (const desc of descriptors) {
-		byId.set(desc.id, desc)
-		if (desc.provides) {
-			const list = providersByService.get(desc.provides) ?? []
-			list.push(desc.id)
-			providersByService.set(desc.provides, list)
-			if (!providerByService.has(desc.provides)) {
-				providerByService.set(desc.provides, desc.id)
-			}
-		}
+		if (!desc.provides) continue
+		const list = providersByService.get(desc.provides) ?? []
+		list.push(desc.id)
+		providersByService.set(desc.provides, list)
 	}
+	const providerOf = (service: string): string | undefined => providersByService.get(service)?.[0]
 
 	const duplicateProviders: Record<string, readonly string[]> = {}
 	for (const [service, ids] of providersByService) {
-		if (ids.length > 1) {
-			duplicateProviders[service] = ids
-		}
+		if (ids.length > 1) duplicateProviders[service] = ids
 	}
 
 	const blocked = new Map<string, Set<string>>()
@@ -165,7 +156,7 @@ export function topoSortPlugins(descriptors: readonly PluginTopologyDescriptor[]
 		for (const desc of descriptors) {
 			const missing = blocked.get(desc.id) ?? new Set<string>()
 			for (const reqService of desc.inject ?? []) {
-				const providerId = providerByService.get(reqService)
+				const providerId = providerOf(reqService)
 				if (!providerId || blocked.has(providerId)) {
 					if (!missing.has(reqService)) {
 						missing.add(reqService)
@@ -181,45 +172,39 @@ export function topoSortPlugins(descriptors: readonly PluginTopologyDescriptor[]
 	}
 
 	const missingDependencies: MissingDependencyInfo[] = []
-	const runnableIds: string[] = []
+	const runnable: PluginTopologyDescriptor[] = []
 	for (const desc of descriptors) {
 		const missing = blocked.get(desc.id)
 		if (missing && missing.size > 0) {
-			missingDependencies.push({
-				pluginId: desc.id,
-				missingServices: [...missing],
-			})
+			missingDependencies.push({ pluginId: desc.id, missingServices: [...missing] })
 		} else {
-			runnableIds.push(desc.id)
+			runnable.push(desc)
 		}
 	}
 
 	const inDegree = new Map<string, number>()
 	const adjacency = new Map<string, Set<string>>()
-	for (const id of runnableIds) {
-		inDegree.set(id, 0)
-		adjacency.set(id, new Set())
+	for (const desc of runnable) {
+		inDegree.set(desc.id, 0)
+		adjacency.set(desc.id, new Set())
 	}
 
-	for (const id of runnableIds) {
-		const desc = byId.get(id)
-		if (!desc) continue
-		const deps = [...(desc.inject ?? []), ...(desc.optional ?? [])]
-		for (const service of deps) {
-			const providerId = providerByService.get(service)
+	for (const desc of runnable) {
+		for (const service of [...(desc.inject ?? []), ...(desc.optional ?? [])]) {
+			const providerId = providerOf(service)
 			if (!providerId || blocked.has(providerId)) continue
 			// A self-dependency is an edge like any other and so shows up as a cycle.
 			const edges = adjacency.get(providerId)
-			if (edges && !edges.has(id)) {
-				edges.add(id)
-				inDegree.set(id, (inDegree.get(id) ?? 0) + 1)
+			if (edges && !edges.has(desc.id)) {
+				edges.add(desc.id)
+				inDegree.set(desc.id, (inDegree.get(desc.id) ?? 0) + 1)
 			}
 		}
 	}
 
 	const queue: string[] = []
-	for (const id of runnableIds) {
-		if ((inDegree.get(id) ?? 0) === 0) queue.push(id)
+	for (const desc of runnable) {
+		if ((inDegree.get(desc.id) ?? 0) === 0) queue.push(desc.id)
 	}
 
 	const order: string[] = []
@@ -235,7 +220,7 @@ export function topoSortPlugins(descriptors: readonly PluginTopologyDescriptor[]
 	}
 
 	const orderSet = new Set(order)
-	const cycles = runnableIds.filter((id) => !orderSet.has(id))
+	const cycles = runnable.map((desc) => desc.id).filter((id) => !orderSet.has(id))
 
 	return {
 		order,

@@ -103,31 +103,19 @@ export const MigratedStorageConfigSchema = z.object({
 })
 export type MigratedStorageConfig = z.infer<typeof MigratedStorageConfigSchema>
 
+const singleLineSecret = (max: number, label: string) =>
+	z
+		.string()
+		.trim()
+		.min(1)
+		.max(max)
+		.refine((value) => !/[\r\n]/.test(value), `Invalid ${label}`)
+
 export const S3AccessKeyCredentialsSchema = z.object({
-	accessKeyId: z
-		.string()
-		.trim()
-		.min(1)
-		.max(256)
-		.refine((value) => !/[\r\n]/.test(value), 'Invalid accessKeyId'),
-	secretAccessKey: z
-		.string()
-		.trim()
-		.min(1)
-		.max(4096)
-		.refine((value) => !/[\r\n]/.test(value), 'Invalid secretAccessKey'),
+	accessKeyId: singleLineSecret(256, 'accessKeyId'),
+	secretAccessKey: singleLineSecret(4096, 'secretAccessKey'),
 })
 export type S3AccessKeyCredentials = z.infer<typeof S3AccessKeyCredentialsSchema>
-
-export const DEFAULT_PLUXEL_LOCAL_BUCKET: LegacyStorageBucketConfig = {
-	id: 'default',
-	backend: {
-		type: 'local',
-		rootDir: '.pluxel/s3',
-		bucketName: 'local',
-		syncWrites: true,
-	},
-}
 
 export function legacyCredentialKey(
 	bucketId: string,
@@ -149,17 +137,21 @@ export function legacySecretKeyCandidates(
 	return [rawKey, `forum-storage:${rawKey}`]
 }
 
-export function parseS3BucketsJson(
-	raw: string,
-	sourceName = 'S3_BUCKETS',
-): LegacyStorageBucketConfig[] {
+function parseJsonWith<T>(raw: string, schema: z.ZodType<T>, errorMessage: string): T {
 	let parsed: unknown
 	try {
 		parsed = JSON.parse(raw)
 	} catch (cause) {
-		throw new TypeError(`${sourceName} must be valid JSON`, { cause })
+		throw new TypeError(errorMessage, { cause })
 	}
-	return LegacyStorageBucketsSchema.parse(parsed)
+	return schema.parse(parsed)
+}
+
+export function parseS3BucketsJson(
+	raw: string,
+	sourceName = 'S3_BUCKETS',
+): LegacyStorageBucketConfig[] {
+	return parseJsonWith(raw, LegacyStorageBucketsSchema, `${sourceName} must be valid JSON`)
 }
 
 export function selectLegacyBucket(
@@ -183,7 +175,6 @@ function trimOrUndefined(value: string | undefined): string | undefined {
 
 function parseBooleanFlag(value: string | undefined, fallback: boolean): boolean {
 	const normalized = value?.trim().toLowerCase()
-	if (!normalized) return fallback
 	if (normalized === 'false' || normalized === '0' || normalized === 'no') return false
 	if (normalized === 'true' || normalized === '1' || normalized === 'yes') return true
 	return fallback
@@ -217,14 +208,18 @@ function readEnvKeyPair(
 	return S3AccessKeyCredentialsSchema.parse({ accessKeyId, secretAccessKey })
 }
 
+function readS3EnvCreds(
+	env: Readonly<Record<string, string | undefined>>,
+): S3AccessKeyCredentials | undefined {
+	return readEnvKeyPair(
+		env,
+		'PLUXUM_STORAGE_S3_ACCESS_KEY_ID',
+		'PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY',
+	)
+}
+
 function parseAccessKeyJson(raw: string, label: string): S3AccessKeyCredentials {
-	let parsed: unknown
-	try {
-		parsed = JSON.parse(raw)
-	} catch (cause) {
-		throw new TypeError(`Invalid JSON in ${label}`, { cause })
-	}
-	return S3AccessKeyCredentialsSchema.parse(parsed)
+	return parseJsonWith(raw, S3AccessKeyCredentialsSchema, `Invalid JSON in ${label}`)
 }
 
 function localPluxelFallbacks(
@@ -331,11 +326,7 @@ async function resolveRemoteBucketS3(
 	secretStore: SecretStore | undefined,
 	regionOverride?: string,
 ) {
-	const envCreds = readEnvKeyPair(
-		env,
-		'PLUXUM_STORAGE_S3_ACCESS_KEY_ID',
-		'PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY',
-	)
+	const envCreds = readS3EnvCreds(env)
 	const creds =
 		envCreds ??
 		(backend.credentials.type === 'vault'
@@ -412,6 +403,15 @@ export async function resolveRuntimeStorage(
 	const explicitFallbacks = buildExplicitLegacyFallbacks(env, legacyBaseDir, legacyCompat)
 	const hasExplicitLegacyLocal = Boolean(trimOrUndefined(env.PLUXUM_STORAGE_LEGACY_LOCAL_DIR))
 	const hasExplicitLegacyS3 = Boolean(trimOrUndefined(env.PLUXUM_STORAGE_LEGACY_S3_ENDPOINT))
+	const storedBucket = storedStorage?.buckets.find((b) => b.id === activeBucketId)
+	const pluxelLocalFallbacksFor = (bucket: LegacyStorageBucketConfig | undefined) =>
+		!hasExplicitLegacyLocal && bucket?.backend.type === 'local'
+			? localPluxelFallbacks(
+					legacyBaseDir,
+					bucket.backend.rootDir,
+					bucket.backend.bucketName ?? bucket.id,
+				)
+			: []
 
 	const finish = (
 		driver: RuntimeStorageDriverConfig,
@@ -429,11 +429,7 @@ export async function resolveRuntimeStorage(
 	const envS3Endpoint = trimOrUndefined(env.PLUXUM_STORAGE_S3_ENDPOINT)
 	if (envS3Endpoint) {
 		const endpoint = LegacyS3EndpointSchema.parse(envS3Endpoint)
-		const envCreds = readEnvKeyPair(
-			env,
-			'PLUXUM_STORAGE_S3_ACCESS_KEY_ID',
-			'PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY',
-		)
+		const envCreds = readS3EnvCreds(env)
 		const anonymous = parseBooleanFlag(env.PLUXUM_STORAGE_S3_ANONYMOUS, false)
 		const creds =
 			envCreds ??
@@ -456,22 +452,13 @@ export async function resolveRuntimeStorage(
 			minPartSize: parsePositiveIntEnv(env, 'PLUXUM_STORAGE_S3_MIN_PART_SIZE_BYTES', 5 * MEBIBYTE),
 		}
 
-		const fallbacks: RuntimeLegacyStorageFallback[] = [...explicitFallbacks]
-		if (legacyCompat) {
-			fallbacks.unshift({ type: 'unprefixed', plugins: ['attachments'] })
-			const storedBucket = !hasExplicitLegacyLocal
-				? storedStorage?.buckets.find((b) => b.id === activeBucketId)
-				: undefined
-			if (storedBucket?.backend.type === 'local') {
-				fallbacks.push(
-					...localPluxelFallbacks(
-						legacyBaseDir,
-						storedBucket.backend.rootDir,
-						storedBucket.backend.bucketName ?? storedBucket.id,
-					),
-				)
-			}
-		}
+		const fallbacks: RuntimeLegacyStorageFallback[] = legacyCompat
+			? [
+					{ type: 'unprefixed', plugins: ['attachments'] },
+					...explicitFallbacks,
+					...pluxelLocalFallbacksFor(storedBucket),
+				]
+			: [...explicitFallbacks]
 
 		return finish(driver, fallbacks, 'env-s3')
 	}
@@ -483,17 +470,10 @@ export async function resolveRuntimeStorage(
 			rootDir: resolve(envStorageDir),
 		}
 		const fallbacks: RuntimeLegacyStorageFallback[] = [...explicitFallbacks]
-		if (legacyCompat && storedStorage) {
-			const storedBucket = storedStorage.buckets.find((b) => b.id === activeBucketId)
-			if (storedBucket?.backend.type === 'local' && !hasExplicitLegacyLocal) {
-				fallbacks.push(
-					...localPluxelFallbacks(
-						legacyBaseDir,
-						storedBucket.backend.rootDir,
-						storedBucket.backend.bucketName ?? storedBucket.id,
-					),
-				)
-			} else if (storedBucket?.backend.type === 'remote' && !hasExplicitLegacyS3) {
+		if (legacyCompat && storedBucket) {
+			if (storedBucket.backend.type === 'local') {
+				fallbacks.push(...pluxelLocalFallbacksFor(storedBucket))
+			} else if (!hasExplicitLegacyS3) {
 				fallbacks.push({
 					...(await resolveRemoteBucketS3(
 						storedBucket.id,
@@ -532,16 +512,7 @@ export async function resolveRuntimeStorage(
 			rootDir: resolve(options.dataDir, 'storage'),
 		}
 		const fallbacks: RuntimeLegacyStorageFallback[] = legacyCompat
-			? [
-					...(hasExplicitLegacyLocal
-						? []
-						: localPluxelFallbacks(
-								legacyBaseDir,
-								bucket.backend.rootDir,
-								bucket.backend.bucketName ?? bucket.id,
-							)),
-					...explicitFallbacks,
-				]
+			? [...pluxelLocalFallbacksFor(bucket), ...explicitFallbacks]
 			: []
 		return finish(driver, fallbacks, source, bucket.id)
 	}

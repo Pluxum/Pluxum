@@ -1,59 +1,13 @@
 import type { CategoryDto, ThreadDto } from '@pluxum/domain'
-import { Hash, Lock, MessageSquare, Pin } from 'lucide-react'
+import { Lock, MessageSquare, Pin } from 'lucide-react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { StageLink } from '../stage/stage'
 import { isAnonymousUser } from '../../lib/anonymous'
 import { isUnread } from '../../slots/forum-reads/state'
-import { MetaItem, MetaList, Tag, Timestamp } from '../ui/display'
+import { MetaItem, MetaList, Panel, Tag, Timestamp } from '../ui/display'
+import { NoteCard } from './note-card'
 import { UserAvatar } from './user-avatar'
 import { ThreadBadgeSlots } from '../../slots/slots'
-
-function Stat({ value, label }: { value: number; label: string }) {
-	return (
-		<div className="flex min-w-12 flex-col items-end">
-			<span className="text-ink-strong text-title tabular-nums">{value}</span>
-			<span className="text-ink-weak text-meta">{label}</span>
-		</div>
-	)
-}
-
-/** One category in the list on the home page; the whole row is the link. */
-export function CategoryRow({ category }: { category: CategoryDto }) {
-	const { t } = useLingui()
-	const threadCount = category.threadCount
-	const postCount = category.postCount
-	return (
-		<li>
-			<StageLink
-				to={`/c/${category.slug}`}
-				prefetch="intent"
-				className="hover:bg-hover active:bg-pressed flex items-center gap-3 px-4 py-3"
-			>
-				<span
-					aria-hidden
-					className="bg-control text-ink-weak flex size-9 shrink-0 items-center justify-center rounded-[2px]"
-				>
-					<Hash size={16} />
-				</span>
-				<div className="min-w-0 flex-1">
-					<p className="text-ink-strong text-title font-bold break-words">{category.name}</p>
-					{category.description !== '' && (
-						<p className="text-ink-weak mt-0.5 break-words">{category.description}</p>
-					)}
-					{/* Narrow screens: counts move under the description. */}
-					<MetaList className="mt-1 text-meta sm:hidden">
-						<MetaItem tone="tertiary">{t`${threadCount} 主题`}</MetaItem>
-						<MetaItem tone="tertiary">{t`${postCount} 帖子`}</MetaItem>
-					</MetaList>
-				</div>
-				<div className="hidden shrink-0 gap-4 sm:flex">
-					<Stat value={category.threadCount} label={t({ message: '主题', context: 'thread' })} />
-					<Stat value={category.postCount} label={t`帖子`} />
-				</div>
-			</StageLink>
-		</li>
-	)
-}
 
 /** A dot before the title of a thread with activity the viewer has not read. */
 export function UnreadDot({
@@ -228,5 +182,68 @@ export function ThreadRow({
 				<div className="relative z-10 shrink-0 self-start">{trailingAction}</div>
 			)}
 		</li>
+	)
+}
+
+/**
+ * Renders a list of topics (`ThreadRow`) and notes (`NoteCard`) inside a `Panel` list.
+ * Callers customize container bleed classes, active-item matching, category display, and actions.
+ */
+export function ThreadList<T extends ThreadDto>({
+	items,
+	hrefOf,
+	activeRef,
+	categoryOf,
+	showNoteCategory = false,
+	showAuthor = true,
+	time = 'last',
+	freshId,
+	trailingActionOf,
+	className = 'divide-line divide-y',
+}: {
+	items: readonly T[]
+	hrefOf: (thread: T) => string
+	activeRef?: string
+	categoryOf?: (thread: T) => Pick<CategoryDto, 'slug' | 'name'> | undefined
+	showNoteCategory?: boolean
+	showAuthor?: boolean
+	time?: 'last' | 'created'
+	freshId?: string | null
+	trailingActionOf?: (thread: T) => React.ReactNode
+	className?: string
+}) {
+	return (
+		<Panel as="ul" className={className}>
+			{items.map((thread) => {
+				const href = hrefOf(thread)
+				const isActive =
+					activeRef !== undefined && (thread.ref === activeRef || thread.id === activeRef)
+				const category = categoryOf?.(thread)
+				const trailingAction = trailingActionOf?.(thread)
+				return thread.kind === 'note' ? (
+					<NoteCard
+						key={thread.id}
+						thread={thread}
+						href={href}
+						isActive={isActive}
+						category={showNoteCategory ? category : undefined}
+						showAuthor={showAuthor}
+						fresh={freshId != null && thread.id === freshId}
+						trailingAction={trailingAction}
+					/>
+				) : (
+					<ThreadRow
+						key={thread.id}
+						thread={thread}
+						href={href}
+						isActive={isActive}
+						category={category}
+						showAuthor={showAuthor}
+						time={time}
+						trailingAction={trailingAction}
+					/>
+				)
+			})}
+		</Panel>
 	)
 }

@@ -1,5 +1,4 @@
 import { parseFloorNumber, type PostDto, type ThreadDto } from '@pluxum/domain'
-import { Modal } from '@heroui/react'
 import { Lock, MessageSquare, PanelRight, Reply, Trash2, X } from 'lucide-react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -28,7 +27,6 @@ import { MobileThreadBar } from '../components/shell/mobile-stage-bar'
 import { StageLink, useStage, useStageNavigate } from '../components/stage/stage'
 import { BottomSheet } from '../components/ui/bottom-sheet'
 import { Button, ButtonAnchor, ButtonLink, IconButton } from '../components/ui/button'
-import { KeyboardScope } from '../components/ui/keyboard-scope'
 import { NARROW_QUERY, useMediaQuery } from '../lib/media'
 import {
 	Crumbs,
@@ -41,7 +39,7 @@ import {
 	Tag,
 } from '../components/ui/display'
 import { NativeSelect, TextInputField } from '../components/ui/field'
-import { ActionMenu, ConfirmDialog, type MenuItem } from '../components/ui/overlay'
+import { ActionMenu, ConfirmDialog, DialogModal, type MenuItem } from '../components/ui/overlay'
 import { buildPageHref, Pager } from '../components/ui/pager'
 import {
 	activityLabelCount,
@@ -694,29 +692,21 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 				</BottomSheet>
 			)}
 			{hasSidebar && sidebarOpen && !isNarrow && (
-				<Modal isOpen onOpenChange={setSidebarOpen}>
-					<Modal.Backdrop isKeyboardDismissDisabled={false}>
-						<Modal.Container size="md">
-							<Modal.Dialog>
-								<KeyboardScope>
-									<Modal.Header>
-										<Modal.Heading className="text-ink-strong text-heading font-bold">
-											<Trans>主题侧栏</Trans>
-										</Modal.Heading>
-									</Modal.Header>
-									<Modal.Body className="flex flex-col gap-4">
-										<ThreadSidebarSlots thread={thread} />
-									</Modal.Body>
-									<Modal.Footer className="flex justify-end">
-										<Button tone="ghost" size="sm" onPress={() => setSidebarOpen(false)}>
-											<Trans>关闭</Trans>
-										</Button>
-									</Modal.Footer>
-								</KeyboardScope>
-							</Modal.Dialog>
-						</Modal.Container>
-					</Modal.Backdrop>
-				</Modal>
+				<DialogModal
+					isOpen
+					onOpenChange={setSidebarOpen}
+					size="md"
+					title={<Trans>主题侧栏</Trans>}
+					bodyClassName="flex flex-col gap-4"
+					footerClassName="flex justify-end"
+					footer={
+						<Button tone="ghost" size="sm" onPress={() => setSidebarOpen(false)}>
+							<Trans>关闭</Trans>
+						</Button>
+					}
+				>
+					<ThreadSidebarSlots thread={thread} />
+				</DialogModal>
 			)}
 		</>
 	)

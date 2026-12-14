@@ -1,7 +1,7 @@
+import { isRecord } from '@pluxum/domain'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Modal } from '@heroui/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
 	Bot,
@@ -30,10 +30,8 @@ import {
 	Timestamp,
 } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
-import { ConfirmDialog } from '../../components/ui/overlay'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
-import { getForumJson } from '../../lib/query'
+import { ConfirmDialog, DialogModal } from '../../components/ui/overlay'
+import { getForumJson, postExtJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
@@ -90,13 +88,9 @@ type SimilarThread = Readonly<{
 	createdAt: string
 }>
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function parseBot(raw: unknown): BotEntry | null {
 	if (
-		!record(raw) ||
+		!isRecord(raw) ||
 		typeof raw.userId !== 'string' ||
 		typeof raw.ownerId !== 'string' ||
 		typeof raw.handle !== 'string' ||
@@ -120,7 +114,7 @@ function parseBot(raw: unknown): BotEntry | null {
 
 function parseToken(raw: unknown): TokenEntry | null {
 	if (
-		!record(raw) ||
+		!isRecord(raw) ||
 		typeof raw.id !== 'string' ||
 		typeof raw.userId !== 'string' ||
 		typeof raw.name !== 'string' ||
@@ -144,7 +138,7 @@ function parseToken(raw: unknown): TokenEntry | null {
 
 function parseWebhook(raw: unknown): WebhookEntry | null {
 	if (
-		!record(raw) ||
+		!isRecord(raw) ||
 		typeof raw.id !== 'string' ||
 		typeof raw.url !== 'string' ||
 		!Array.isArray(raw.events) ||
@@ -163,9 +157,9 @@ function parseWebhook(raw: unknown): WebhookEntry | null {
 }
 
 function parseSimilarList(raw: unknown): SimilarThread[] {
-	if (!record(raw) || !Array.isArray(raw.items)) return []
+	if (!isRecord(raw) || !Array.isArray(raw.items)) return []
 	return raw.items.flatMap((entry: unknown) =>
-		record(entry) &&
+		isRecord(entry) &&
 		typeof entry.id === 'string' &&
 		typeof entry.ref === 'string' &&
 		typeof entry.title === 'string' &&
@@ -190,18 +184,8 @@ function parseSimilarList(raw: unknown): SimilarThread[] {
 	)
 }
 
-async function postAgentAction(i18n: I18n, action: string, input: unknown): Promise<unknown> {
-	const response = await fetch(`/api/forum/ext/${EXT_ID}/${action}`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json', accept: 'application/json' },
-		body: JSON.stringify(input),
-	})
-	const body: unknown = await response.json().catch(() => null)
-	if (!response.ok) {
-		throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
-	}
-	return body
-}
+const postAgentAction = (i18n: I18n, action: string, input: unknown): Promise<unknown> =>
+	postExtJson(EXT_ID, action, input, { i18n })
 
 function SecretReveal({
 	label,
@@ -245,7 +229,7 @@ function SecretReveal({
 /** `user.header`: identifies Bot accounts with an accent badge and optional model label. */
 export function BotBadge({ user, compact }: SlotProps['user.header']) {
 	const ext = user.ext?.[EXT_ID]
-	if (!record(ext) || ext.bot !== true) return null
+	if (!isRecord(ext) || ext.bot !== true) return null
 	const model =
 		typeof ext.modelLabel === 'string' && ext.modelLabel.trim() !== ''
 			? ext.modelLabel.trim()
@@ -304,7 +288,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 		queryKey: [EXT_ID, 'bots'],
 		queryFn: async ({ signal }) => {
 			const raw = await getForumJson(`/ext/${EXT_ID}/list-bots`, signal)
-			return record(raw) && Array.isArray(raw.items)
+			return isRecord(raw) && Array.isArray(raw.items)
 				? raw.items.map(parseBot).filter((b): b is BotEntry => b !== null)
 				: []
 		},
@@ -315,7 +299,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 		queryKey: [EXT_ID, 'tokens'],
 		queryFn: async ({ signal }) => {
 			const raw = await getForumJson(`/ext/${EXT_ID}/list-tokens`, signal)
-			return record(raw) && Array.isArray(raw.items)
+			return isRecord(raw) && Array.isArray(raw.items)
 				? raw.items.map(parseToken).filter((item): item is TokenEntry => item !== null)
 				: []
 		},
@@ -326,7 +310,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 		queryKey: [EXT_ID, 'webhooks'],
 		queryFn: async ({ signal }) => {
 			const raw = await getForumJson(`/ext/${EXT_ID}/list-webhooks`, signal)
-			return record(raw) && Array.isArray(raw.items)
+			return isRecord(raw) && Array.isArray(raw.items)
 				? raw.items.map(parseWebhook).filter((h): h is WebhookEntry => h !== null)
 				: []
 		},
@@ -340,7 +324,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 			setBotName('')
 			setBotModel('')
 			setBotDesc('')
-			if (record(data) && typeof data.token === 'string') {
+			if (isRecord(data) && typeof data.token === 'string') {
 				setRevealedSecret({ label: t`新 Bot 初始访问令牌（仅显示一次）`, value: data.token })
 			}
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'bots'] })
@@ -353,7 +337,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 			postAgentAction(i18n, 'create-token', input),
 		onSuccess: (data) => {
 			setTokenName('')
-			if (record(data) && typeof data.token === 'string') {
+			if (isRecord(data) && typeof data.token === 'string') {
 				setRevealedSecret({ label: t`个人访问令牌（仅显示一次）`, value: data.token })
 			}
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] })
@@ -371,7 +355,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 			postAgentAction(i18n, 'create-webhook', input),
 		onSuccess: (data) => {
 			setHookUrl('')
-			if (record(data) && typeof data.secret === 'string') {
+			if (isRecord(data) && typeof data.secret === 'string') {
 				setRevealedSecret({ label: t`Webhook 签名密钥（仅显示一次）`, value: data.secret })
 			}
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'webhooks'] })
@@ -805,7 +789,7 @@ export function ThreadSummarySidebar({ thread }: SlotProps['thread.sidebar']) {
 	const mutation = useMutation({
 		mutationFn: async () => {
 			const data = await postAgentAction(i18n, 'summarize', { threadId: thread.id })
-			if (!record(data) || typeof data.summary !== 'string') {
+			if (!isRecord(data) || typeof data.summary !== 'string') {
 				throw new Error(tm(i18n)`生成摘要失败`)
 			}
 			return {
@@ -873,7 +857,7 @@ export function TranslateAction({ post, setMenuItems }: SlotProps['post.actions'
 				postId: post.id,
 				targetLang: lang,
 			})
-			if (!record(data) || typeof data.translatedText !== 'string') {
+			if (!isRecord(data) || typeof data.translatedText !== 'string') {
 				throw new Error(tm(i18n)`翻译失败`)
 			}
 			return data.translatedText
@@ -883,7 +867,7 @@ export function TranslateAction({ post, setMenuItems }: SlotProps['post.actions'
 	const summaryMutation = useMutation({
 		mutationFn: async (threadId: string) => {
 			const data = await postAgentAction(i18n, 'summarize', { threadId })
-			if (!record(data) || typeof data.summary !== 'string') {
+			if (!isRecord(data) || typeof data.summary !== 'string') {
 				throw new Error(tm(i18n)`生成摘要失败`)
 			}
 			return {
@@ -928,126 +912,109 @@ export function TranslateAction({ post, setMenuItems }: SlotProps['post.actions'
 	return (
 		<>
 			{available && (
-				<Modal isOpen={open} onOpenChange={setOpen}>
-					<Modal.Backdrop isKeyboardDismissDisabled={false}>
-						<Modal.Container size="md">
-							<Modal.Dialog>
-								<KeyboardScope>
-									<Modal.Header>
-										<Modal.Heading className="text-ink-strong text-heading font-bold">
-											<Trans>翻译内容 (#{post.number})</Trans>
-										</Modal.Heading>
-									</Modal.Header>
-									<Modal.Body className="flex flex-col gap-3">
-										<div className="flex flex-wrap items-center gap-2">
-											<NativeSelect
-												aria-label={t`目标语言`}
-												value={targetLang}
-												onChange={(e) => {
-													setTargetLang(e.target.value)
-													mutation.reset()
-												}}
-												className="w-40"
-											>
-												<option value="zh-CN">{t`简体中文`}</option>
-												<option value="en">English</option>
-												<option value="ja">日本語</option>
-											</NativeSelect>
-											<Button
-												size="md"
-												tone="primary"
-												isPending={mutation.isPending}
-												onPress={() => mutation.mutate(targetLang)}
-											>
-												<Languages aria-hidden />
-												{mutation.isPending ? <Trans>翻译中…</Trans> : <Trans>开始翻译</Trans>}
-											</Button>
-										</div>
-										<FormError message={mutation.error?.message} />
-										{mutation.data && (
-											<div className="border-line bg-control/50 text-ink animate-notice-in flex flex-col gap-2 rounded-[2px] border p-3 text-ui">
-												<p className="whitespace-pre-wrap">{mutation.data}</p>
-												<div className="flex justify-end">
-													<Button
-														size="sm"
-														tone="ghost"
-														onPress={() => {
-															if (!mutation.data) return
-															void navigator.clipboard?.writeText(mutation.data)
-															setCopiedTranslation(true)
-															window.setTimeout(() => setCopiedTranslation(false), 1800)
-														}}
-													>
-														{copiedTranslation ? <Check aria-hidden /> : <Copy aria-hidden />}
-														{copiedTranslation ? <Trans>已复制</Trans> : <Trans>复制译文</Trans>}
-													</Button>
-												</div>
-											</div>
-										)}
-									</Modal.Body>
-									<Modal.Footer>
-										<Button tone="ghost" onPress={() => setOpen(false)}>
-											<Trans>关闭</Trans>
-										</Button>
-									</Modal.Footer>
-								</KeyboardScope>
-							</Modal.Dialog>
-						</Modal.Container>
-					</Modal.Backdrop>
-				</Modal>
+				<DialogModal
+					isOpen={open}
+					onOpenChange={setOpen}
+					size="md"
+					title={<Trans>翻译内容 (#{post.number})</Trans>}
+					footerClassName={undefined}
+					footer={
+						<Button tone="ghost" onPress={() => setOpen(false)}>
+							<Trans>关闭</Trans>
+						</Button>
+					}
+				>
+					<div className="flex flex-wrap items-center gap-2">
+						<NativeSelect
+							aria-label={t`目标语言`}
+							value={targetLang}
+							onChange={(e) => {
+								setTargetLang(e.target.value)
+								mutation.reset()
+							}}
+							className="w-40"
+						>
+							<option value="zh-CN">{t`简体中文`}</option>
+							<option value="en">English</option>
+							<option value="ja">日本語</option>
+						</NativeSelect>
+						<Button
+							size="md"
+							tone="primary"
+							isPending={mutation.isPending}
+							onPress={() => mutation.mutate(targetLang)}
+						>
+							<Languages aria-hidden />
+							{mutation.isPending ? <Trans>翻译中…</Trans> : <Trans>开始翻译</Trans>}
+						</Button>
+					</div>
+					<FormError message={mutation.error?.message} />
+					{mutation.data && (
+						<div className="border-line bg-control/50 text-ink animate-notice-in flex flex-col gap-2 rounded-[2px] border p-3 text-ui">
+							<p className="whitespace-pre-wrap">{mutation.data}</p>
+							<div className="flex justify-end">
+								<Button
+									size="sm"
+									tone="ghost"
+									onPress={() => {
+										if (!mutation.data) return
+										void navigator.clipboard?.writeText(mutation.data)
+										setCopiedTranslation(true)
+										window.setTimeout(() => setCopiedTranslation(false), 1800)
+									}}
+								>
+									{copiedTranslation ? <Check aria-hidden /> : <Copy aria-hidden />}
+									{copiedTranslation ? <Trans>已复制</Trans> : <Trans>复制译文</Trans>}
+								</Button>
+							</div>
+						</div>
+					)}
+				</DialogModal>
 			)}
 			{canSummarize && context !== null && (
-				<Modal isOpen={summaryOpen} onOpenChange={setSummaryOpen}>
-					<Modal.Backdrop isKeyboardDismissDisabled={false}>
-						<Modal.Container size="md">
-							<Modal.Dialog>
-								<KeyboardScope>
-									<Modal.Header>
-										<Modal.Heading className="text-ink-strong text-heading font-bold">
-											<Trans>AI 摘要</Trans>
-										</Modal.Heading>
-									</Modal.Header>
-									<Modal.Body className="flex flex-col gap-3">
-										<FormError message={summaryMutation.error?.message} />
-										{summaryMutation.isPending && (
-											<p className="text-ink-weak text-meta">
-												<Trans>总结中…</Trans>
-											</p>
-										)}
-										{summaryMutation.data && (
-											<div className="border-line bg-control/50 text-ink animate-notice-in flex flex-col gap-2 rounded-[2px] border p-3 text-ui">
-												<p className="whitespace-pre-wrap">{summaryMutation.data.summary}</p>
-												<div className="text-ink-weak flex items-center justify-between text-meta">
-													<span>
-														{summaryMutation.data.source === 'llm' ? (
-															<Trans>来源：LLM 总结</Trans>
-														) : (
-															<Trans>来源：要点自动摘录</Trans>
-														)}
-													</span>
-													{summaryMutation.data.cached && <Trans>已缓存</Trans>}
-												</div>
-											</div>
-										)}
-									</Modal.Body>
-									<Modal.Footer className="flex justify-end gap-2">
-										<Button
-											tone="secondary"
-											isPending={summaryMutation.isPending}
-											onPress={() => summaryMutation.mutate(context.thread.id)}
-										>
-											<Sparkles aria-hidden />
-											<Trans>重新生成</Trans>
-										</Button>
-										<Button tone="ghost" onPress={() => setSummaryOpen(false)}>
-											<Trans>关闭</Trans>
-										</Button>
-									</Modal.Footer>
-								</KeyboardScope>
-							</Modal.Dialog>
-						</Modal.Container>
-					</Modal.Backdrop>
-				</Modal>
+				<DialogModal
+					isOpen={summaryOpen}
+					onOpenChange={setSummaryOpen}
+					size="md"
+					title={<Trans>AI 摘要</Trans>}
+					footer={
+						<>
+							<Button
+								tone="secondary"
+								isPending={summaryMutation.isPending}
+								onPress={() => summaryMutation.mutate(context.thread.id)}
+							>
+								<Sparkles aria-hidden />
+								<Trans>重新生成</Trans>
+							</Button>
+							<Button tone="ghost" onPress={() => setSummaryOpen(false)}>
+								<Trans>关闭</Trans>
+							</Button>
+						</>
+					}
+				>
+					<FormError message={summaryMutation.error?.message} />
+					{summaryMutation.isPending && (
+						<p className="text-ink-weak text-meta">
+							<Trans>总结中…</Trans>
+						</p>
+					)}
+					{summaryMutation.data && (
+						<div className="border-line bg-control/50 text-ink animate-notice-in flex flex-col gap-2 rounded-[2px] border p-3 text-ui">
+							<p className="whitespace-pre-wrap">{summaryMutation.data.summary}</p>
+							<div className="text-ink-weak flex items-center justify-between text-meta">
+								<span>
+									{summaryMutation.data.source === 'llm' ? (
+										<Trans>来源：LLM 总结</Trans>
+									) : (
+										<Trans>来源：要点自动摘录</Trans>
+									)}
+								</span>
+								{summaryMutation.data.cached && <Trans>已缓存</Trans>}
+							</div>
+						</div>
+					)}
+				</DialogModal>
 			)}
 		</>
 	)
@@ -1093,104 +1060,93 @@ export function SimilarThreadsHint({ opening, openingKind }: SlotProps['composer
 				<Trans>查重</Trans>
 			</button>
 
-			<Modal isOpen={open} onOpenChange={setOpen}>
-				<Modal.Backdrop isKeyboardDismissDisabled={false}>
-					<Modal.Container size="md">
-						<Modal.Dialog>
-							<KeyboardScope>
-								<Modal.Header>
-									<Modal.Heading className="text-ink-strong text-heading font-bold">
-										<Trans>查找相似或已解决讨论</Trans>
-									</Modal.Heading>
-								</Modal.Header>
-								<Modal.Body className="flex flex-col gap-3">
-									<form
-										onSubmit={(event) => {
-											event.preventDefault()
-											setSubmittedQuery(query.trim())
-										}}
-										className="flex items-center gap-2"
-									>
-										<input
-											type="text"
-											aria-label={t`相似讨论关键词`}
-											value={query}
-											onChange={(e) => setQuery(e.target.value)}
-											placeholder={t`输入关键词排查重复主题`}
-											className="input min-w-0 flex-1"
-										/>
-										<Button
-											type="submit"
-											size="md"
-											tone="primary"
-											isPending={similarQuery.isFetching}
-											isDisabled={query.trim() === ''}
-										>
-											<Trans>查找</Trans>
-										</Button>
-									</form>
+			<DialogModal
+				isOpen={open}
+				onOpenChange={setOpen}
+				size="md"
+				title={<Trans>查找相似或已解决讨论</Trans>}
+				footerClassName={undefined}
+				footer={
+					<Button tone="ghost" onPress={() => setOpen(false)}>
+						<Trans>关闭</Trans>
+					</Button>
+				}
+			>
+				<form
+					onSubmit={(event) => {
+						event.preventDefault()
+						setSubmittedQuery(query.trim())
+					}}
+					className="flex items-center gap-2"
+				>
+					<input
+						type="text"
+						aria-label={t`相似讨论关键词`}
+						value={query}
+						onChange={(e) => setQuery(e.target.value)}
+						placeholder={t`输入关键词排查重复主题`}
+						className="input min-w-0 flex-1"
+					/>
+					<Button
+						type="submit"
+						size="md"
+						tone="primary"
+						isPending={similarQuery.isFetching}
+						isDisabled={query.trim() === ''}
+					>
+						<Trans>查找</Trans>
+					</Button>
+				</form>
 
-									<FormError
-										message={
-											similarQuery.error instanceof Error ? similarQuery.error.message : undefined
-										}
-									/>
+				<FormError
+					message={similarQuery.error instanceof Error ? similarQuery.error.message : undefined}
+				/>
 
-									{similarQuery.isFetching && (
-										<p className="text-ink-weak text-meta">
-											<Trans>查找中…</Trans>
-										</p>
+				{similarQuery.isFetching && (
+					<p className="text-ink-weak text-meta">
+						<Trans>查找中…</Trans>
+					</p>
+				)}
+
+				{!similarQuery.isFetching &&
+					similarQuery.data &&
+					similarQuery.data.length === 0 &&
+					submittedQuery !== '' && (
+						<p className="text-ink-weak text-meta">
+							<Trans>未找到相似讨论，可以放心发帖。</Trans>
+						</p>
+					)}
+
+				{similarQuery.data && similarQuery.data.length > 0 && (
+					<ul className="divide-y divide-line-soft">
+						{similarQuery.data.map((item) => (
+							<li
+								key={item.id}
+								className="flex flex-wrap items-center justify-between gap-2 py-2 text-ui"
+							>
+								<StageLink
+									to={`/t/${item.ref}`}
+									onClick={() => setOpen(false)}
+									className="text-ink-strong hover:text-accent min-w-0 flex-1 truncate font-bold"
+								>
+									{item.title}
+								</StageLink>
+								<div className="flex shrink-0 items-center gap-2 text-meta">
+									{item.solved && (
+										<Tag tone="success" icon={CircleCheck}>
+											<Trans>已解决</Trans>
+										</Tag>
 									)}
-
-									{!similarQuery.isFetching &&
-										similarQuery.data &&
-										similarQuery.data.length === 0 &&
-										submittedQuery !== '' && (
-											<p className="text-ink-weak text-meta">
-												<Trans>未找到相似讨论，可以放心发帖。</Trans>
-											</p>
-										)}
-
-									{similarQuery.data && similarQuery.data.length > 0 && (
-										<ul className="divide-y divide-line-soft">
-											{similarQuery.data.map((item) => (
-												<li
-													key={item.id}
-													className="flex flex-wrap items-center justify-between gap-2 py-2 text-ui"
-												>
-													<StageLink
-														to={`/t/${item.ref}`}
-														onClick={() => setOpen(false)}
-														className="text-ink-strong hover:text-accent min-w-0 flex-1 truncate font-bold"
-													>
-														{item.title}
-													</StageLink>
-													<div className="flex shrink-0 items-center gap-2 text-meta">
-														{item.solved && (
-															<Tag tone="success" icon={CircleCheck}>
-																<Trans>已解决</Trans>
-															</Tag>
-														)}
-														<span className="text-ink-weak">{item.categoryName}</span>
-														<span className="text-ink-weak tabular-nums">
-															<Trans>{item.replyCount} 回复</Trans>
-														</span>
-													</div>
-												</li>
-											))}
-										</ul>
-									)}
-								</Modal.Body>
-								<Modal.Footer>
-									<Button tone="ghost" onPress={() => setOpen(false)}>
-										<Trans>关闭</Trans>
-									</Button>
-								</Modal.Footer>
-							</KeyboardScope>
-						</Modal.Dialog>
-					</Modal.Container>
-				</Modal.Backdrop>
-			</Modal>
+									<span className="text-ink-weak">{item.categoryName}</span>
+									<span className="text-ink-weak tabular-nums">
+										<Trans>{item.replyCount} 回复</Trans>
+									</span>
+								</div>
+							</li>
+						))}
+					</ul>
+				)}
+			</DialogModal>
 		</>
 	)
 }

@@ -1,15 +1,14 @@
 import { Feature } from './feature.ts'
-import { createHash } from 'node:crypto'
 import {
 	failure,
 	isEntityId,
 	noticeDetail,
-	type ForumNotification,
-	type NoticeDetail,
+	noticeFields,
 	type Principal,
 	type UserDto,
 } from '@pluxum/domain'
 import { type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
+import { deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, count, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
@@ -54,9 +53,7 @@ const AcceptInput = z.object({
 
 /** A UUID (version 8, name-based) for the notice that one post was accepted. */
 export function acceptNoticeId(postId: string): string {
-	const hex = createHash('sha256').update(`accepted:${postId}`).digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+	return deterministicUuid(`accepted:${postId}`)
 }
 
 /**
@@ -354,11 +351,4 @@ export class SolvedFeature extends Feature {
 			this.log.error('could not send the accepted notice', { error, postId })
 		}
 	}
-}
-
-/** The fields of a notification that say its title. */
-function noticeFields(
-	detail: NoticeDetail,
-): Pick<ForumNotification, 'title' | 'titleKey' | 'titleParams'> {
-	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
 }

@@ -8,7 +8,10 @@ import {
 	isNoticeKey,
 	normalizePage,
 	noticeDetail,
+	noticeFields,
+	parseQueryInt,
 	placeholderUser,
+	plainExcerpt,
 	type ForumNotification,
 	type NoticeDetail,
 	type NotificationDto,
@@ -115,16 +118,8 @@ const MarkReadInput = z.object({
 	id: z.string().max(64),
 })
 
-function queryInt(value: string | undefined): number | undefined {
-	return value !== undefined && /^\d+$/.test(value) ? Number(value) : undefined
-}
-
 function summarizeReplyBody(raw: string, maxChars: number): string | undefined {
-	const cleaned = hideSpoilersInSource(raw).replaceAll(/\s+/gu, ' ').trim()
-	if (!cleaned) return undefined
-	const chars = Array.from(cleaned)
-	if (chars.length <= maxChars) return cleaned
-	return `${chars.slice(0, maxChars).join('')}…`
+	return plainExcerpt(hideSpoilersInSource(raw), maxChars) || undefined
 }
 
 function optionalEntityId(value: string | undefined): string | null {
@@ -200,8 +195,8 @@ export class ForumNotificationsPlugin extends definePlugin({
 			output: NotificationListResult,
 			handle: ({ principal, input }) =>
 				this.list(principal, {
-					page: queryInt(input.page),
-					pageSize: queryInt(input.pageSize),
+					page: parseQueryInt(input.page),
+					pageSize: parseQueryInt(input.pageSize),
 					unreadOnly: input.unreadOnly === 'true' || input.unreadOnly === '1',
 				}),
 		})
@@ -435,13 +430,6 @@ export class ForumNotificationsPlugin extends definePlugin({
 }
 
 export default ForumNotificationsPlugin
-
-/** The fields of a notification that say its title: the Chinese text, and the key and params behind it. */
-function noticeFields(
-	detail: NoticeDetail,
-): Pick<ForumNotification, 'title' | 'titleKey' | 'titleParams'> {
-	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
-}
 
 /** The title of a reply notice: the one who answered, and where (the reader's own thread or a floor in it). */
 function replyNotice(

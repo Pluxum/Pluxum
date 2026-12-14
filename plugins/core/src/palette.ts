@@ -4,7 +4,7 @@ import {
 	type PaletteCommandDto,
 	type Principal,
 } from '@pluxum/domain'
-import { isFooterHref } from './footer.ts'
+import { checkContributorText, isFooterHref } from './footer.ts'
 import { CONTRIBUTION_ID } from './policies.ts'
 
 /** One entry a plugin puts in the command palette: a place to go. */
@@ -42,12 +42,8 @@ export const PALETTE_COMMANDS_MAX = 20
 
 const DEFAULT_GROUP = '前往'
 
-function checkText(id: string, what: string, value: unknown, max: number): string {
-	if (typeof value !== 'string' || value.trim() === '' || Array.from(value).length > max) {
-		throw new TypeError(`Palette contributor "${id}" has an invalid ${what}: ${String(value)}`)
-	}
-	return value.trim()
-}
+const checkText = (id: string, what: string, value: unknown, max: number): string =>
+	checkContributorText('Palette', id, what, value, max)
 
 /**
  * Palette commands of running plugins. Stopping a contributor withdraws its commands, so the

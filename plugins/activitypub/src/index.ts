@@ -4,7 +4,15 @@ import { publicHttpUrl, type ForumApiService } from '@pluxum/api'
 import type { ForumAuth } from '@pluxum/auth'
 import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
-import { errorDetail, failure, GUEST, isEntityId, type Principal } from '@pluxum/domain'
+import {
+	errorDetail,
+	escapeHtml,
+	failure,
+	GUEST,
+	isEntityId,
+	isRecord,
+	type Principal,
+} from '@pluxum/domain'
 import { definePlugin, type PluginHttpRequestInit } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, eq, isNull, or } from 'drizzle-orm'
@@ -69,18 +77,6 @@ const FollowInput = z.object({ acct: z.string().min(3).max(200) })
 const UnfollowInput = z.object({ actorUri: z.string().min(8).max(500) })
 const UnfollowOutput = z.object({ actorUri: z.string(), unfollowed: z.boolean() })
 type UnfollowOutput = z.infer<typeof UnfollowOutput>
-
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
-function escapeHtml(text: string): string {
-	return text
-		.replaceAll('&', '&amp;')
-		.replaceAll('<', '&lt;')
-		.replaceAll('>', '&gt;')
-		.replaceAll('"', '&quot;')
-}
 
 type FetchLike = (url: string, init?: PluginHttpRequestInit) => Promise<Response>
 
@@ -327,25 +323,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 			if (!user) return new Response('Not found', { status: 404 })
 			const actorUri = this.actorIdFor(user.handle)
 			const posts = await this.forum.listRecentPublicPostsByUser(user.id, 20)
-			const items = posts.map((p) => {
-				const noteId = `${this.origin()}/ap/notes/${p.postId}`
-				return {
-					id: `${noteId}/activity`,
-					type: 'Create',
-					actor: actorUri,
-					published: p.createdAt,
-					to: ['https://www.w3.org/ns/activitystreams#Public'],
-					object: {
-						id: noteId,
-						type: 'Note',
-						attributedTo: actorUri,
-						content: `<p>${escapeHtml(p.body)}</p>`,
-						published: p.createdAt,
-						url: `${this.origin()}/t/${p.threadRef}`,
-						to: ['https://www.w3.org/ns/activitystreams#Public'],
-					},
-				}
-			})
+			const items = posts.map((p) => this.createNoteActivity(actorUri, p))
 			return this.asJson({
 				'@context': 'https://www.w3.org/ns/activitystreams',
 				id: `${actorUri}/outbox`,
@@ -395,16 +373,41 @@ export class ForumActivityPubPlugin extends definePlugin({
 			const actorUri = this.actorIdFor(author.value.handle)
 			return this.asJson({
 				'@context': 'https://www.w3.org/ns/activitystreams',
-				id: `${this.origin()}/ap/notes/${snap.postId}`,
-				type: 'Note',
-				attributedTo: actorUri,
-				content: `<p>${escapeHtml(snap.body)}</p>`,
-				url: `${this.origin()}/t/${snap.threadRef}`,
-				to: ['https://www.w3.org/ns/activitystreams#Public'],
+				...this.noteObject(actorUri, snap),
 			})
 		}
 
 		return null
+	}
+
+	private noteObject(
+		actorUri: string,
+		post: Readonly<{ postId: string; body: string; threadRef: string; createdAt?: string }>,
+	) {
+		return {
+			id: `${this.origin()}/ap/notes/${post.postId}`,
+			type: 'Note' as const,
+			attributedTo: actorUri,
+			content: `<p>${escapeHtml(post.body)}</p>`,
+			...(post.createdAt === undefined ? {} : { published: post.createdAt }),
+			url: `${this.origin()}/t/${post.threadRef}`,
+			to: ['https://www.w3.org/ns/activitystreams#Public'],
+		}
+	}
+
+	private createNoteActivity(
+		actorUri: string,
+		post: Readonly<{ postId: string; body: string; threadRef: string; createdAt: string }>,
+	) {
+		const object = this.noteObject(actorUri, post)
+		return {
+			id: `${object.id}/activity`,
+			type: 'Create' as const,
+			actor: actorUri,
+			published: post.createdAt,
+			to: ['https://www.w3.org/ns/activitystreams#Public'],
+			object,
+		}
 	}
 
 	private async resolveRemotePublicKey(actorUrl: string, keyId: string): Promise<string | null> {
@@ -417,10 +420,10 @@ export class ForumActivityPubPlugin extends definePlugin({
 				return null
 			}
 			const json: unknown = await res.json()
-			if (!record(json) || json.id !== actorUrl) return null
+			if (!isRecord(json) || json.id !== actorUrl) return null
 			const pk = json.publicKey
 			if (
-				record(pk) &&
+				isRecord(pk) &&
 				pk.id === keyId &&
 				pk.owner === actorUrl &&
 				typeof pk.publicKeyPem === 'string'
@@ -446,14 +449,14 @@ export class ForumActivityPubPlugin extends definePlugin({
 			}
 			const json: unknown = await res.json()
 			if (
-				!record(json) ||
+				!isRecord(json) ||
 				json.id !== actorUri ||
 				typeof json.inbox !== 'string' ||
 				!publicHttpUrl(json.inbox)
 			) {
 				return null
 			}
-			const endpoints = record(json.endpoints) ? json.endpoints : null
+			const endpoints = isRecord(json.endpoints) ? json.endpoints : null
 			const sharedInboxUri =
 				endpoints && typeof endpoints.sharedInbox === 'string' ? endpoints.sharedInbox : null
 			return { inboxUri: json.inbox, sharedInboxUri }
@@ -472,7 +475,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 			return Response.json({ error: 'invalid JSON' }, { status: 400 })
 		}
 		if (
-			!record(activity) ||
+			!isRecord(activity) ||
 			typeof activity.type !== 'string' ||
 			typeof activity.actor !== 'string'
 		) {
@@ -500,7 +503,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 		if (!verified.ok) return Response.json({ error: verified.reason }, { status: 401 })
 		const targetHandleFromObj = (obj: unknown): string | undefined => {
 			const objUri =
-				typeof obj === 'string' ? obj : record(obj) && typeof obj.id === 'string' ? obj.id : ''
+				typeof obj === 'string' ? obj : isRecord(obj) && typeof obj.id === 'string' ? obj.id : ''
 			try {
 				const m = /^\/ap\/users\/([^/]+)$/u.exec(new URL(objUri).pathname)
 				if (!m?.[1]) return undefined
@@ -547,7 +550,11 @@ export class ForumActivityPubPlugin extends definePlugin({
 			return new Response('Accepted', { status: 202 })
 		}
 
-		if (activity.type === 'Undo' && record(activity.object) && activity.object.type === 'Follow') {
+		if (
+			activity.type === 'Undo' &&
+			isRecord(activity.object) &&
+			activity.object.type === 'Follow'
+		) {
 			if (activity.object.actor !== actorUri) return new Response('Actor mismatch', { status: 403 })
 			const handle = targetHandleFromObj(activity.object.object)
 			if (handle) {
@@ -565,13 +572,13 @@ export class ForumActivityPubPlugin extends definePlugin({
 			const followId =
 				typeof activity.object === 'string'
 					? activity.object
-					: record(activity.object)
+					: isRecord(activity.object)
 						? activity.object.id
 						: null
 			if (typeof followId !== 'string') return new Response('Missing follow ID', { status: 400 })
 			// Older pending follows stored the actor pair but did not persist an activity ID.
 			const embedded =
-				record(activity.object) &&
+				isRecord(activity.object) &&
 				activity.object.type === 'Follow' &&
 				activity.object.object === actorUri
 					? targetHandleFromObj(activity.object.actor)
@@ -598,7 +605,11 @@ export class ForumActivityPubPlugin extends definePlugin({
 			return new Response('Accepted', { status: 202 })
 		}
 
-		if (activity.type === 'Create' && record(activity.object) && activity.object.type === 'Note') {
+		if (
+			activity.type === 'Create' &&
+			isRecord(activity.object) &&
+			activity.object.type === 'Note'
+		) {
 			const objId = activity.object.id
 			if (
 				typeof objId !== 'string' ||
@@ -639,7 +650,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 			const objId =
 				typeof activity.object === 'string'
 					? activity.object
-					: record(activity.object) && typeof activity.object.id === 'string'
+					: isRecord(activity.object) && typeof activity.object.id === 'string'
 						? activity.object.id
 						: null
 			if (objId) {
@@ -725,20 +736,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 		]
 		const activity = {
 			'@context': 'https://www.w3.org/ns/activitystreams',
-			id: `${noteId}/activity`,
-			type: 'Create',
-			actor: actorUri,
-			published: event.createdAt,
-			to: ['https://www.w3.org/ns/activitystreams#Public'],
-			object: {
-				id: noteId,
-				type: 'Note',
-				attributedTo: actorUri,
-				content: `<p>${escapeHtml(event.body)}</p>`,
-				published: event.createdAt,
-				url: `${this.origin()}/t/${event.threadRef}`,
-				to: ['https://www.w3.org/ns/activitystreams#Public'],
-			},
+			...this.createNoteActivity(actorUri, event),
 		}
 		await Promise.all(
 			inboxes.map((inbox) =>
@@ -797,11 +795,12 @@ export class ForumActivityPubPlugin extends definePlugin({
 				return Result.err(failure('unavailable', 'activitypub.remote_error'))
 			}
 			const wf: unknown = await wfRes.json()
-			const links = record(wf) && Array.isArray(wf.links) ? wf.links : []
+			const links = isRecord(wf) && Array.isArray(wf.links) ? wf.links : []
 			const selfLink = links.find(
-				(l) => record(l) && l.rel === 'self' && typeof l.href === 'string',
+				(l) => isRecord(l) && l.rel === 'self' && typeof l.href === 'string',
 			)
-			const actorUri = record(selfLink) && typeof selfLink.href === 'string' ? selfLink.href : null
+			const actorUri =
+				isRecord(selfLink) && typeof selfLink.href === 'string' ? selfLink.href : null
 			if (!actorUri) return Result.err(failure('unavailable', 'activitypub.remote_error'))
 
 			const actor = await this.fetchRemoteActor(actorUri)

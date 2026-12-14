@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { ForumApiService } from '@pluxum/api'
 import type {
@@ -14,13 +13,12 @@ import {
 	isEntityId,
 	isSignedIn,
 	noticeDetail,
-	type ForumNotification,
-	type NoticeDetail,
+	noticeFields,
 	type PermissionNodeDef,
 	type Principal,
 } from '@pluxum/domain'
 import type { PostsApi } from '@pluxum/posts'
-import { definePlugin } from '@pluxum/sdk'
+import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
@@ -136,15 +134,7 @@ function utcDay(date = new Date()): string {
 }
 
 function noticeIdFor(userId: string, level: number): string {
-	const hex = createHash('sha256').update(`trust:${userId}:${level}`).digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
-}
-
-function noticeFields(
-	detail: NoticeDetail,
-): Pick<ForumNotification, 'title' | 'titleKey' | 'titleParams'> {
-	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
+	return deterministicUuid(`trust:${userId}:${level}`)
 }
 
 /**

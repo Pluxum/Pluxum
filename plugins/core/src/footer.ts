@@ -43,14 +43,21 @@ export function isFooterHref(href: unknown): href is string {
 	}
 }
 
-function checkText(id: string, what: string, value: unknown, max: number): void {
+export function checkContributorText(
+	kind: string,
+	id: string,
+	what: string,
+	value: unknown,
+	max: number,
+): string {
 	if (typeof value !== 'string' || value.trim() === '' || Array.from(value).length > max) {
-		throw new TypeError(`Footer contributor "${id}" has an invalid ${what}: ${String(value)}`)
+		throw new TypeError(`${kind} contributor "${id}" has an invalid ${what}: ${String(value)}`)
 	}
+	return value.trim()
 }
 
 function checkLink(id: string, link: FooterLinkDto): void {
-	checkText(id, 'link label', link.label, FOOTER_LABEL_MAX)
+	checkContributorText('Footer', id, 'link label', link.label, FOOTER_LABEL_MAX)
 	if (!isFooterHref(link.href)) {
 		throw new TypeError(`Footer contributor "${id}" has an invalid link: ${String(link.href)}`)
 	}
@@ -76,11 +83,11 @@ export class FooterLinkRegistry {
 		if (notes.length > FOOTER_NOTES_MAX) {
 			throw new TypeError(`Footer contributor "${id}" gives more than ${FOOTER_NOTES_MAX} notes`)
 		}
-		for (const note of notes) checkText(id, 'note', note, FOOTER_NOTE_MAX)
+		for (const note of notes) checkContributorText('Footer', id, 'note', note, FOOTER_NOTE_MAX)
 		if (links.length + icons.length > FOOTER_LINKS_MAX) {
 			throw new TypeError(`Footer contributor "${id}" gives more than ${FOOTER_LINKS_MAX} links`)
 		}
-		if (links.length > 0) checkText(id, 'group title', group, FOOTER_GROUP_MAX)
+		if (links.length > 0) checkContributorText('Footer', id, 'group title', group, FOOTER_GROUP_MAX)
 		for (const link of links) checkLink(id, link)
 		for (const link of icons) {
 			checkLink(id, link)

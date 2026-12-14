@@ -1,55 +1,15 @@
 import { ForumApiPlugin } from '@pluxum/api'
-import type { Authentication, ForumAuth, TransactionalMailer } from '@pluxum/auth'
 import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
-import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
-import { definePlugin } from '@pluxum/sdk'
+import {
+	createFakeAuthPlugin,
+	createForumTestClient as client,
+	createTestRuntime,
+} from '@pluxum/runtime/testing'
 import { describe, expect, it } from 'vitest'
 import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '../src'
 
-class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
-	override setup(): ForumAuth {
-		const mailers: TransactionalMailer[] = []
-		const fake = {
-			registerMailer: (mailer: TransactionalMailer) => {
-				mailers.push(mailer)
-				return () => {
-					const idx = mailers.indexOf(mailer)
-					if (idx >= 0) mailers.splice(idx, 1)
-				}
-			},
-			mailer: () => mailers.at(-1),
-			publicOrigin: () => 'https://forum.example',
-			authenticate: (request: Request): Promise<Authentication> => {
-				const user = request.headers.get('x-test-user')
-				return Promise.resolve(
-					user === null ? { status: 'guest' } : { status: 'authenticated', userId: user },
-				)
-			},
-			allowsOrigin: (request: Request) => !request.headers.has('origin'),
-		}
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
-		return fake as unknown as ForumAuth
-	}
-}
-
-function client(harness: TestRuntimeHarness, userId?: string) {
-	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (path: string, init: RequestInit = {}) => {
-		const response = await harness.request(`/api/forum${path}`, init)
-		const text = await response.text()
-		return { status: response.status, body: text ? JSON.parse(text) : undefined }
-	}
-	return {
-		get: (path: string) => send(path, { headers: identity }),
-		post: (path: string, payload: unknown) =>
-			send(path, {
-				method: 'POST',
-				headers: { ...identity, 'content-type': 'application/json' },
-				body: JSON.stringify(payload),
-			}),
-	}
-}
+const FakeAuth = createFakeAuthPlugin({ publicOrigin: 'https://forum.example' })
 
 describe('ForumDigestPlugin', () => {
 	it('tracks away watermark, shows visible recap, dismisses it, and sends weekly digest', async () => {

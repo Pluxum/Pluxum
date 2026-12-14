@@ -1,4 +1,4 @@
-import { AlertDialog, Dropdown } from '@heroui/react'
+import { AlertDialog, Dropdown, Modal } from '@heroui/react'
 import type { LucideIcon } from 'lucide-react'
 import { Ellipsis } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
@@ -216,6 +216,120 @@ function ConfirmDialogInner({
 								</Button>
 								<Button tone={confirmTone} isPending={busy} onPress={() => void submit()}>
 									{confirmLabel}
+								</Button>
+							</AlertDialog.Footer>
+						</KeyboardScope>
+					</AlertDialog.Dialog>
+				</AlertDialog.Container>
+			</AlertDialog.Backdrop>
+		</AlertDialog>
+	)
+}
+
+/**
+ * Standard modal shell (`Modal` + `Backdrop` + `Container` + `Dialog` + `KeyboardScope` +
+ * `Header`/`Heading`, optional `Body` and `Footer`). Passing `onSubmit` wraps the dialog content
+ * in a `<form>`; passing `wrap` lets callers wrap in a React Router `<Form>` or custom container.
+ */
+export function DialogModal({
+	isOpen,
+	onOpenChange,
+	size = 'sm',
+	title,
+	headerAction,
+	bodyClassName = 'flex flex-col gap-3',
+	footer,
+	footerClassName = 'flex justify-end gap-2',
+	onSubmit,
+	wrap,
+	children,
+}: {
+	isOpen: boolean
+	onOpenChange: (open: boolean) => void
+	size?: 'sm' | 'md' | 'lg'
+	title: React.ReactNode
+	headerAction?: React.ReactNode
+	bodyClassName?: string
+	footer?: React.ReactNode
+	footerClassName?: string
+	onSubmit?: React.FormEventHandler<HTMLFormElement>
+	wrap?: (content: React.ReactNode) => React.ReactNode
+	children?: React.ReactNode
+}) {
+	const inner = (
+		<>
+			<Modal.Header
+				className={
+					headerAction !== undefined ? 'flex items-center justify-between gap-2' : undefined
+				}
+			>
+				<Modal.Heading className="text-ink-strong text-heading font-bold">{title}</Modal.Heading>
+				{headerAction}
+			</Modal.Header>
+			{children !== undefined && children !== null && children !== false && (
+				<Modal.Body className={bodyClassName}>{children}</Modal.Body>
+			)}
+			{footer !== undefined && <Modal.Footer className={footerClassName}>{footer}</Modal.Footer>}
+		</>
+	)
+	const content =
+		onSubmit !== undefined ? (
+			<form onSubmit={onSubmit} className="flex flex-col gap-3">
+				{inner}
+			</form>
+		) : wrap !== undefined ? (
+			wrap(inner)
+		) : (
+			inner
+		)
+	return (
+		<Modal isOpen={isOpen} onOpenChange={onOpenChange}>
+			<Modal.Backdrop isKeyboardDismissDisabled={false}>
+				<Modal.Container size={size}>
+					<Modal.Dialog>
+						<KeyboardScope>{content}</KeyboardScope>
+					</Modal.Dialog>
+				</Modal.Container>
+			</Modal.Backdrop>
+		</Modal>
+	)
+}
+
+/** Single-button error alert dialog for failed non-form actions (menu items, toggles). */
+export function ErrorDialog({
+	isOpen,
+	onClose,
+	title,
+	error,
+}: {
+	isOpen: boolean
+	onClose: () => void
+	title: React.ReactNode
+	error: string | undefined
+}) {
+	if (!isOpen || error === undefined) return null
+	return (
+		<AlertDialog
+			isOpen
+			onOpenChange={(next) => {
+				if (!next) onClose()
+			}}
+		>
+			<AlertDialog.Backdrop isKeyboardDismissDisabled={false}>
+				<AlertDialog.Container size="sm">
+					<AlertDialog.Dialog>
+						<KeyboardScope>
+							<AlertDialog.Header>
+								<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
+									{title}
+								</AlertDialog.Heading>
+							</AlertDialog.Header>
+							<AlertDialog.Body>
+								<FormError message={error} />
+							</AlertDialog.Body>
+							<AlertDialog.Footer className="flex justify-end">
+								<Button tone="primary" onPress={onClose}>
+									<Trans>知道了</Trans>
 								</Button>
 							</AlertDialog.Footer>
 						</KeyboardScope>

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
-import type { HttpIngress, PluxumPluginClass } from '@pluxum/sdk'
+import { definePlugin, type HttpIngress, type PluxumPluginClass } from '@pluxum/sdk'
 import type { Hono } from 'hono'
 import pino from 'pino'
 import { createPgliteRuntimeDatabase, type RuntimeDatabase } from '../db/driver.ts'
@@ -93,5 +93,108 @@ export async function createTestRuntime(
 		async [Symbol.asyncDispose]() {
 			await close()
 		},
+	}
+}
+
+export interface FakeAuthOptions {
+	readonly header?: string
+	readonly allowsOrigin?: (request: Request) => boolean
+	readonly publicOrigin?: string | null | (() => string | null)
+}
+
+/**
+ * Stand-in `auth` service plugin for tests: authenticates requests by the `x-test-user` header
+ * and supports `allowsOrigin`, `publicOrigin`, and `registerMailer` / `mailer`.
+ */
+export function createFakeAuthPlugin(options: FakeAuthOptions = {}): PluxumPluginClass {
+	const header = options.header ?? 'x-test-user'
+	const allowsOrigin =
+		options.allowsOrigin ?? ((request: Request) => !request.headers.has('origin'))
+	const publicOrigin =
+		typeof options.publicOrigin === 'function'
+			? options.publicOrigin
+			: () => options.publicOrigin ?? null
+
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `@pluxum/runtime` stays decoupled from `@pluxum/auth` so `Services['auth']` may not be in scope for every consumer
+	class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' as never }) {
+		override setup(): never {
+			const mailers: unknown[] = []
+			const fake = {
+				authenticate: (request: Request) => {
+					const userId = request.headers.get(header)
+					return Promise.resolve(
+						userId === null
+							? { status: 'guest' as const }
+							: { status: 'authenticated' as const, userId },
+					)
+				},
+				allowsOrigin,
+				publicOrigin,
+				registerMailer: (mailer: unknown) => {
+					mailers.push(mailer)
+					return () => {
+						const idx = mailers.indexOf(mailer)
+						if (idx >= 0) mailers.splice(idx, 1)
+					}
+				},
+				mailer: () => mailers.at(-1),
+			}
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test stub only implements the subset of ForumAuth exercised by route tests
+			return fake as never
+		}
+	}
+	return FakeAuth
+}
+
+export interface ForumTestResponse {
+	readonly status: number
+	// oxlint-disable-next-line typescript/no-explicit-any -- parsed JSON in tests stays untyped so each test asserts its expected shape
+	readonly body: any
+}
+
+export interface ForumTestClient {
+	get(path: string, headers?: Readonly<Record<string, string>>): Promise<ForumTestResponse>
+	post(
+		path: string,
+		payload?: unknown,
+		headers?: Readonly<Record<string, string>>,
+	): Promise<ForumTestResponse>
+	patch(
+		path: string,
+		payload?: unknown,
+		headers?: Readonly<Record<string, string>>,
+	): Promise<ForumTestResponse>
+	delete(path: string, headers?: Readonly<Record<string, string>>): Promise<ForumTestResponse>
+}
+
+/** Lightweight JSON client targeting `/api/forum` for plugin tests. */
+export function createForumTestClient(
+	harness: TestRuntimeHarness,
+	userId?: string,
+): ForumTestClient {
+	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
+	const send = async (
+		method: string,
+		path: string,
+		payload?: unknown,
+		headers?: Readonly<Record<string, string>>,
+	): Promise<ForumTestResponse> => {
+		const response = await harness.request(`/api/forum${path}`, {
+			method,
+			headers: {
+				...identity,
+				...(payload === undefined ? {} : { 'content-type': 'application/json' }),
+				...headers,
+			},
+			body: payload === undefined ? undefined : JSON.stringify(payload),
+		})
+		const text = await response.text()
+		return { status: response.status, body: text ? JSON.parse(text) : undefined }
+	}
+	return {
+		get: (path, headers) => send('GET', path, undefined, headers),
+		post: (path, payload, headers) => send('POST', path, payload, headers),
+		patch: (path, payload, headers) => send('PATCH', path, payload, headers),
+		delete: (path, headers) => send('DELETE', path, undefined, headers),
 	}
 }

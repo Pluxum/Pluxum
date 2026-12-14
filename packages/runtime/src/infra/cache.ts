@@ -63,6 +63,12 @@ export interface RuntimeCacheOptions {
 	readonly memoryMaxEntries?: number
 }
 
+function wrapBridge(store: KeyvBridgeStore): Keyv {
+	const kv = new Keyv({ store: new KeyvBridgeAdapter(store), useKeyPrefix: false })
+	kv.on('error', () => {})
+	return kv
+}
+
 /** Plugin-namespaced async cache backed by `Keyv` + Redis or bounded `lru-cache`, failing open. */
 export class RuntimeCacheManager {
 	private readonly redis?: RedisManagerLike
@@ -70,6 +76,7 @@ export class RuntimeCacheManager {
 	private readonly keyPrefix: string
 	private readonly memoryMaxEntries: number
 	private readonly stores = new Map<string, Keyv>()
+	private readonly redisStores = new WeakMap<RedisClient, Map<string, Keyv>>()
 
 	constructor(options: RuntimeCacheOptions = {}) {
 		this.redis = options.redis
@@ -81,48 +88,44 @@ export class RuntimeCacheManager {
 	private getStore(pluginId: string): Keyv {
 		const client = this.redis?.getClient(this.connectionId)
 		if (client?.isOpen) {
-			const kv = new Keyv({
-				store: new KeyvBridgeAdapter(createRedisBridge(client, `${this.keyPrefix}${pluginId}:`)),
-				useKeyPrefix: false,
-			})
-			kv.on('error', () => {})
+			let byPlugin = this.redisStores.get(client)
+			if (!byPlugin) {
+				byPlugin = new Map()
+				this.redisStores.set(client, byPlugin)
+			}
+			let kv = byPlugin.get(pluginId)
+			if (!kv) {
+				kv = wrapBridge(createRedisBridge(client, `${this.keyPrefix}${pluginId}:`))
+				byPlugin.set(pluginId, kv)
+			}
 			return kv
 		}
 		let mem = this.stores.get(pluginId)
 		if (!mem) {
-			mem = new Keyv({
-				store: new KeyvBridgeAdapter(createMemoryBridge(this.memoryMaxEntries)),
-				useKeyPrefix: false,
-			})
-			mem.on('error', () => {})
+			mem = wrapBridge(createMemoryBridge(this.memoryMaxEntries))
 			this.stores.set(pluginId, mem)
 		}
 		return mem
 	}
 
 	forPlugin(pluginId: string): PluginCache {
+		const failOpen = async <T>(op: (store: Keyv) => Promise<T>): Promise<T | undefined> => {
+			try {
+				return await op(this.getStore(pluginId))
+			} catch {
+				return undefined
+			}
+		}
 		return {
-			get: async <T = unknown>(key: string): Promise<T | undefined> => {
-				try {
-					return await this.getStore(pluginId).get<T>(key)
-				} catch {
-					return undefined
-				}
-			},
+			get: <T = unknown>(key: string) => failOpen((s) => s.get<T>(key)),
 			set: async (key, value, ttlMs) => {
-				try {
-					await this.getStore(pluginId).set(key, value, ttlMs)
-				} catch {}
+				await failOpen((s) => s.set(key, value, ttlMs))
 			},
 			delete: async (key) => {
-				try {
-					await this.getStore(pluginId).delete(key)
-				} catch {}
+				await failOpen((s) => s.delete(key))
 			},
 			clear: async () => {
-				try {
-					await this.getStore(pluginId).clear()
-				} catch {}
+				await failOpen((s) => s.clear())
 			},
 		}
 	}

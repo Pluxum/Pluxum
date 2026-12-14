@@ -1,10 +1,12 @@
 import { ForumApiPlugin } from '@pluxum/api'
-import type { Authentication, ForumAuth } from '@pluxum/auth'
 import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import { noticeDetail, type ForumNotification } from '@pluxum/domain'
 import { PgSecretStore } from '@pluxum/runtime'
-import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
-import { definePlugin } from '@pluxum/sdk'
+import {
+	createFakeAuthPlugin,
+	createForumTestClient as client,
+	createTestRuntime,
+} from '@pluxum/runtime/testing'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
 	ForumMailPlugin,
@@ -17,23 +19,7 @@ import {
 import { MailQueue } from '../src/smtp.ts'
 import { startSmtpServer } from './smtp-server.ts'
 
-class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
-	override setup(): ForumAuth {
-		const fake = {
-			authenticate: (request: Request): Promise<Authentication> => {
-				const userId = request.headers.get('x-test-user')
-				return Promise.resolve(
-					userId === null ? { status: 'guest' } : { status: 'authenticated', userId },
-				)
-			},
-			allowsOrigin: () => true,
-			publicOrigin: () => 'https://forum.test',
-			registerMailer: () => () => {},
-		}
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
-		return fake as unknown as ForumAuth
-	}
-}
+const FakeAuth = createFakeAuthPlugin({ publicOrigin: 'https://forum.test' })
 
 /** The readable text of a raw MIME message: every part decoded, headers included. */
 function textOf(raw: string): string {
@@ -61,25 +47,6 @@ function textOf(raw: string): string {
 		decoded.push(Buffer.from(match[1] ?? '', 'base64').toString('utf8'))
 	}
 	return decoded.join('\n')
-}
-
-function client(harness: TestRuntimeHarness, userId?: string) {
-	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (path: string, init?: RequestInit) => {
-		const response = await harness.request(`/api/forum${path}`, init)
-		const text = await response.text()
-		const body = text ? JSON.parse(text) : undefined
-		return { status: response.status, body }
-	}
-	return {
-		get: (path: string) => send(path, { headers: identity }),
-		post: (path: string, payload: unknown) =>
-			send(path, {
-				method: 'POST',
-				headers: { ...identity, 'content-type': 'application/json' },
-				body: JSON.stringify(payload),
-			}),
-	}
 }
 
 const EXT = `/ext/${MAIL_EXT_ID}`

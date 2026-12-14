@@ -1,3 +1,4 @@
+import { isRecord } from '@pluxum/domain'
 import { createLocalJWKSet, jwtVerify, type JSONWebKeySet, type JWTPayload } from 'jose'
 
 const NETWORK_TIMEOUT_MS = 7_500
@@ -44,10 +45,6 @@ export type LogoutTokenClaims = Readonly<{ subject: string | undefined; sid: str
 export class OidcUnavailableError extends Error {}
 /** The provider or the user's browser presented something that must not be accepted. */
 export class OidcRejectedError extends Error {}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function text(value: unknown): string | undefined {
 	return typeof value === 'string' && value !== '' ? value : undefined

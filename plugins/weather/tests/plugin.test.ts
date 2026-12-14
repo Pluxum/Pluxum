@@ -1,22 +1,10 @@
-import type { Authentication, ForumAuth } from '@pluxum/auth'
 import { ForumApiPlugin } from '@pluxum/api'
 import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
-import { createTestRuntime } from '@pluxum/runtime/testing'
-import { definePlugin } from '@pluxum/sdk'
+import { createFakeAuthPlugin, createTestRuntime } from '@pluxum/runtime/testing'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { ForumWeatherPlugin, WEATHER_EXT_ID, weatherOf } from '../src'
 
-/** Stand-in identity provider: every request is a guest. */
-class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
-	override setup(): ForumAuth {
-		const fake = {
-			authenticate: (): Promise<Authentication> => Promise.resolve({ status: 'guest' }),
-			allowsOrigin: () => true,
-		}
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
-		return fake as unknown as ForumAuth
-	}
-}
+const FakeAuth = createFakeAuthPlugin()
 
 describe('ForumWeatherPlugin', () => {
 	it('turns activity into weather', () => {

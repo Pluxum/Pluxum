@@ -1,4 +1,5 @@
 import { errorDetail, type ErrorDetail, type FieldName } from './errors.ts'
+import { hideSpoilersInSource } from './spoilers.ts'
 
 export const LIMITS = Object.freeze({
 	categoryNameMax: 40,
@@ -114,15 +115,17 @@ export function validateSlug(input: string): Validated<string> {
 	return valid(input)
 }
 
+function stripAccentsLower(input: string, nfkc = false): string {
+	const stripped = input.normalize('NFKD').replaceAll(/\p{M}/gu, '')
+	return (nfkc ? stripped.normalize('NFKC') : stripped).toLowerCase()
+}
+
 /**
  * Best-effort ASCII slug from a name. Returns an empty string when nothing usable remains (for
  * example a name written entirely in Chinese); callers then ask for an explicit slug.
  */
 export function slugify(input: string): string {
-	return input
-		.normalize('NFKD')
-		.replaceAll(/\p{M}/gu, '')
-		.toLowerCase()
+	return stripAccentsLower(input)
 		.replaceAll(/[^a-z0-9]+/g, '-')
 		.replaceAll(/^-+|-+$/g, '')
 		.slice(0, LIMITS.slugMax)
@@ -136,13 +139,7 @@ export function slugify(input: string): string {
  */
 export function slugifyAsciiTitle(input: string): string {
 	if (typeof input !== 'string') return ''
-	const words =
-		input
-			.normalize('NFKD')
-			.replaceAll(/\p{M}/gu, '')
-			.normalize('NFKC')
-			.toLowerCase()
-			.match(/[a-z0-9]+/g) ?? []
+	const words = stripAccentsLower(input, true).match(/[a-z0-9]+/g) ?? []
 	if (words.length === 0) return ''
 	const picked: string[] = []
 	let length = 0
@@ -229,11 +226,7 @@ export function validateHandle(input: string): Validated<string> {
  */
 export function deriveHandleBase(input: string): string {
 	if (typeof input !== 'string') return ''
-	let cleaned = input
-		.normalize('NFKD')
-		.replaceAll(/\p{M}/gu, '')
-		.normalize('NFKC')
-		.toLowerCase()
+	let cleaned = stripAccentsLower(input, true)
 		.replaceAll(/[^a-z0-9]+/g, '-')
 		.replaceAll(/^-+|-+$/g, '')
 	if (!cleaned) return ''
@@ -261,4 +254,84 @@ export function normalizePage(input: PageRequest = {}): { page: number; pageSize
 	const page = Number.isSafeInteger(input.page) && input.page! >= 1 ? input.page! : 1
 	const requested = Number.isSafeInteger(input.pageSize) ? input.pageSize! : LIMITS.pageSizeDefault
 	return { page, pageSize: Math.min(Math.max(requested, 1), LIMITS.pageSizeMax) }
+}
+
+/** Narrows an unknown value to a non-null plain-object record. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+const HTML_ESCAPES: Readonly<Record<string, string>> = {
+	'&': '&amp;',
+	'<': '&lt;',
+	'>': '&gt;',
+	'"': '&quot;',
+	"'": '&#39;',
+}
+
+/** Escapes HTML special characters for safe interpolation into text nodes and attributes. */
+export function escapeHtml(value: string): string {
+	return value.replaceAll(/[&<>"']/g, (ch) => HTML_ESCAPES[ch] ?? ch)
+}
+
+export const EMAIL_MAX = 254
+const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/u
+
+/** A trimmed address with the domain lower-cased, or null when it does not look deliverable. */
+export function normalizeEmail(input: string): string | null {
+	const value = input.trim()
+	if (value.length === 0 || value.length > EMAIL_MAX || !EMAIL_RE.test(value)) return null
+	const at = value.lastIndexOf('@')
+	return `${value.slice(0, at)}@${value.slice(at + 1).toLowerCase()}`
+}
+
+/** Parses an unsigned integer query parameter string. */
+export function parseQueryInt(raw: string | undefined): number | undefined {
+	if (!raw || !/^\d+$/.test(raw)) return undefined
+	const value = Number(raw)
+	return Number.isSafeInteger(value) ? value : undefined
+}
+
+/** Collapses whitespace and truncates by Unicode code points. */
+export function plainExcerpt(source: string, max: number, ellipsis = '…'): string {
+	const cleaned = source.replaceAll(/\s+/g, ' ').trim()
+	const chars = Array.from(cleaned)
+	return chars.length <= max ? cleaned : `${chars.slice(0, max).join('')}${ellipsis}`
+}
+
+/** Strips spoilers and common Markdown punctuation, then truncates to `max` code points. */
+export function markdownExcerpt(source: string, max: number): string {
+	const text = hideSpoilersInSource(source)
+		.replace(/```[\s\S]*?```/g, ' ')
+		.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+		.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+		.replace(/[*_~`>#]+/g, ' ')
+	return plainExcerpt(text, max)
+}
+
+export type RasterImageType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
+
+const bytesMatch = (bytes: Uint8Array, prefix: readonly number[], offset = 0): boolean =>
+	bytes.byteLength >= offset + prefix.length &&
+	prefix.every((value, index) => bytes[offset + index] === value)
+
+/** Inspects magic bytes so disguised HTML/SVG/scripts cannot pass as raster images. */
+export function sniffRasterImage(bytes: Uint8Array): RasterImageType | null {
+	if (bytesMatch(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png'
+	if (bytesMatch(bytes, [0xff, 0xd8, 0xff])) return 'image/jpeg'
+	if (
+		bytesMatch(bytes, [0x47, 0x49, 0x46, 0x38]) &&
+		bytes.byteLength >= 6 &&
+		(bytes[4] === 0x37 || bytes[4] === 0x39) &&
+		bytes[5] === 0x61
+	) {
+		return 'image/gif'
+	}
+	if (
+		bytesMatch(bytes, [0x52, 0x49, 0x46, 0x46]) &&
+		bytesMatch(bytes, [0x57, 0x45, 0x42, 0x50], 8)
+	) {
+		return 'image/webp'
+	}
+	return null
 }

@@ -1,16 +1,16 @@
-import type { PostDto, ThreadDto } from '@pluxum/domain'
-import { Modal } from '@heroui/react'
+import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { BarChart3, Check, Plus, Users, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
-import { useFetcher, useRouteLoaderData } from 'react-router'
+import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, IconButton } from '../../components/ui/button'
 import { FormError, MetaItem, MetaList, Tag, Timestamp } from '../../components/ui/display'
 import { NativeSelect } from '../../components/ui/field'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
+import { DialogModal } from '../../components/ui/overlay'
 import { useComposerOptions } from '../../lib/composer-options'
+import { useExtAction } from '../../lib/ext-action'
 import { getForumJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import {
@@ -25,7 +25,6 @@ import {
 	type PollDraft,
 } from '../../lib/polls'
 import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '../../routes/ext-action'
 import type { SlotProps } from '../slots'
 
 type Poll = Readonly<{
@@ -39,13 +38,10 @@ type Poll = Readonly<{
 	mine: readonly number[]
 }>
 
-const record = (value: unknown): value is Record<string, unknown> =>
-	typeof value === 'object' && value !== null
-
 /** The poll on a post. Plugin data crosses the API untyped, so its shape is checked here. */
 function pollOf(post: PostDto): Poll | null {
 	const value = post.ext[EXT_ID]
-	if (!record(value)) return null
+	if (!isRecord(value)) return null
 	const { question, multiple, publicVoters, closesAt, closed, options, voters, mine } = value
 	if (
 		typeof question !== 'string' ||
@@ -60,7 +56,7 @@ function pollOf(post: PostDto): Poll | null {
 		return null
 	}
 	const shown = options.flatMap((option: unknown) =>
-		record(option) && typeof option.text === 'string' && typeof option.votes === 'number'
+		isRecord(option) && typeof option.text === 'string' && typeof option.votes === 'number'
 			? [{ text: option.text, votes: option.votes }]
 			: [],
 	)
@@ -79,7 +75,7 @@ function pollOf(post: PostDto): Poll | null {
 
 function threadPollOpen(thread: ThreadDto): boolean {
 	const value = thread.ext[EXT_ID]
-	return record(value) && value.open === true
+	return isRecord(value) && value.open === true
 }
 
 /** `thread.badges`: 「投票」 on a thread whose poll still takes votes. */
@@ -139,167 +135,142 @@ function PollEditor({
 		}))
 
 	return (
-		<Modal isOpen={isOpen} onOpenChange={onOpenChange}>
-			<Modal.Backdrop isKeyboardDismissDisabled={false}>
-				<Modal.Container size="md">
-					<Modal.Dialog>
-						<KeyboardScope>
-							<form
-								className="flex flex-col gap-3"
-								onSubmit={(event) => {
-									event.preventDefault()
-									if (ready) onSave({ ...draft, options: filled })
-								}}
-							>
-								<Modal.Header>
-									<Modal.Heading className="text-ink-strong text-heading font-bold">
-										<Trans>投票</Trans>
-									</Modal.Heading>
-								</Modal.Header>
-								<Modal.Body className="flex flex-col gap-3">
-									<FormError message={error} />
-									<input
-										aria-label={t`问题（可选）`}
-										placeholder={t`问题（可选）`}
-										maxLength={POLL_QUESTION_MAX}
-										value={draft.question}
-										onChange={(event) => {
-											const question = event.currentTarget.value
-											setDraft((current) => ({ ...current, question }))
-										}}
-										className="input w-full"
-									/>
-									<ol className="flex flex-col gap-2">
-										{draft.options.map((option, index) => {
-											const number = index + 1
-											return (
-												// oxlint-disable-next-line react/no-array-index-key -- the rows are positions; their text changes as it is typed.
-												<li key={index} className="flex items-center gap-2">
-													<input
-														aria-label={t`选项 ${number}`}
-														placeholder={t`选项 ${number}`}
-														maxLength={POLL_OPTION_MAX}
-														value={option}
-														onChange={(event) => setOption(index, event.currentTarget.value)}
-														className="input min-w-0 flex-1"
-													/>
-													{draft.options.length > POLL_OPTIONS_MIN && (
-														<IconButton
-															label={t`删除选项 ${number}`}
-															size="sm"
-															onPress={() =>
-																setDraft((current) => ({
-																	...current,
-																	options: current.options.filter((_, i) => i !== index),
-																}))
-															}
-														>
-															<X aria-hidden />
-														</IconButton>
-													)}
-												</li>
-											)
-										})}
-									</ol>
-									{duplicate && (
-										<p role="alert" className="text-danger text-meta">
-											<Trans>选项不能重复</Trans>
-										</p>
-									)}
-									{draft.options.length < POLL_OPTIONS_MAX && (
-										<Button
-											tone="ghost"
-											size="sm"
-											className="self-start"
-											onPress={() =>
-												setDraft((current) => ({ ...current, options: [...current.options, ''] }))
-											}
-										>
-											<Plus aria-hidden />
-											<Trans>添加选项</Trans>
-										</Button>
-									)}
-									<div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-										<label className="flex cursor-pointer items-center gap-2">
-											<input
-												type="checkbox"
-												className="accent-accent size-4"
-												checked={draft.multiple}
-												onChange={(event) => {
-													const multiple = event.currentTarget.checked
-													setDraft((current) => ({ ...current, multiple }))
-												}}
-											/>
-											<Trans>允许多选</Trans>
-										</label>
-										<label className="flex cursor-pointer items-center gap-2">
-											<input
-												type="checkbox"
-												className="accent-accent size-4"
-												checked={draft.publicVoters}
-												onChange={(event) => {
-													const publicVoters = event.currentTarget.checked
-													setDraft((current) => ({ ...current, publicVoters }))
-												}}
-											/>
-											<Trans>公开投票人</Trans>
-										</label>
-									</div>
-									<div className="border-line-soft flex items-center justify-between gap-3 border-t pt-3">
-										<span className="text-ink-weak text-meta">
-											<Trans>截止时间</Trans>
-										</span>
-										<NativeSelect
-											aria-label={t`截止时间`}
-											className="w-36"
-											value={draft.days === null ? 'never' : String(draft.days)}
-											onChange={(event) => {
-												const value = event.currentTarget.value
-												setDraft((current) => ({
-													...current,
-													days: value === 'never' ? null : Number(value),
-												}))
-											}}
-										>
-											{POLL_DAYS.map((days) => (
-												<option key={days} value={days}>
-													{t`${days} 天后`}
-												</option>
-											))}
-											<option value="never">{t`不截止`}</option>
-										</NativeSelect>
-									</div>
-								</Modal.Body>
-								<Modal.Footer className="flex justify-end gap-2">
-									{onRemove !== undefined && (
-										<Button
-											tone="ghost"
-											size="sm"
-											className="text-danger mr-auto"
-											onPress={onRemove}
-										>
-											<Trans>移除投票</Trans>
-										</Button>
-									)}
-									<Button tone="ghost" size="sm" onPress={() => onOpenChange(false)}>
-										<Trans>取消</Trans>
-									</Button>
-									<Button
-										tone="primary"
-										size="sm"
-										type="submit"
-										isDisabled={!ready}
-										isPending={busy}
-									>
-										{saveLabel}
-									</Button>
-								</Modal.Footer>
-							</form>
-						</KeyboardScope>
-					</Modal.Dialog>
-				</Modal.Container>
-			</Modal.Backdrop>
-		</Modal>
+		<DialogModal
+			isOpen={isOpen}
+			onOpenChange={onOpenChange}
+			size="md"
+			title={<Trans>投票</Trans>}
+			onSubmit={(event) => {
+				event.preventDefault()
+				if (ready) onSave({ ...draft, options: filled })
+			}}
+			footer={
+				<>
+					{onRemove !== undefined && (
+						<Button tone="ghost" size="sm" className="text-danger mr-auto" onPress={onRemove}>
+							<Trans>移除投票</Trans>
+						</Button>
+					)}
+					<Button tone="ghost" size="sm" onPress={() => onOpenChange(false)}>
+						<Trans>取消</Trans>
+					</Button>
+					<Button tone="primary" size="sm" type="submit" isDisabled={!ready} isPending={busy}>
+						{saveLabel}
+					</Button>
+				</>
+			}
+		>
+			<FormError message={error} />
+			<input
+				aria-label={t`问题（可选）`}
+				placeholder={t`问题（可选）`}
+				maxLength={POLL_QUESTION_MAX}
+				value={draft.question}
+				onChange={(event) => {
+					const question = event.currentTarget.value
+					setDraft((current) => ({ ...current, question }))
+				}}
+				className="input w-full"
+			/>
+			<ol className="flex flex-col gap-2">
+				{draft.options.map((option, index) => {
+					const number = index + 1
+					return (
+						// oxlint-disable-next-line react/no-array-index-key -- the rows are positions; their text changes as it is typed.
+						<li key={index} className="flex items-center gap-2">
+							<input
+								aria-label={t`选项 ${number}`}
+								placeholder={t`选项 ${number}`}
+								maxLength={POLL_OPTION_MAX}
+								value={option}
+								onChange={(event) => setOption(index, event.currentTarget.value)}
+								className="input min-w-0 flex-1"
+							/>
+							{draft.options.length > POLL_OPTIONS_MIN && (
+								<IconButton
+									label={t`删除选项 ${number}`}
+									size="sm"
+									onPress={() =>
+										setDraft((current) => ({
+											...current,
+											options: current.options.filter((_, i) => i !== index),
+										}))
+									}
+								>
+									<X aria-hidden />
+								</IconButton>
+							)}
+						</li>
+					)
+				})}
+			</ol>
+			{duplicate && (
+				<p role="alert" className="text-danger text-meta">
+					<Trans>选项不能重复</Trans>
+				</p>
+			)}
+			{draft.options.length < POLL_OPTIONS_MAX && (
+				<Button
+					tone="ghost"
+					size="sm"
+					className="self-start"
+					onPress={() => setDraft((current) => ({ ...current, options: [...current.options, ''] }))}
+				>
+					<Plus aria-hidden />
+					<Trans>添加选项</Trans>
+				</Button>
+			)}
+			<div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+				<label className="flex cursor-pointer items-center gap-2">
+					<input
+						type="checkbox"
+						className="accent-accent size-4"
+						checked={draft.multiple}
+						onChange={(event) => {
+							const multiple = event.currentTarget.checked
+							setDraft((current) => ({ ...current, multiple }))
+						}}
+					/>
+					<Trans>允许多选</Trans>
+				</label>
+				<label className="flex cursor-pointer items-center gap-2">
+					<input
+						type="checkbox"
+						className="accent-accent size-4"
+						checked={draft.publicVoters}
+						onChange={(event) => {
+							const publicVoters = event.currentTarget.checked
+							setDraft((current) => ({ ...current, publicVoters }))
+						}}
+					/>
+					<Trans>公开投票人</Trans>
+				</label>
+			</div>
+			<div className="border-line-soft flex items-center justify-between gap-3 border-t pt-3">
+				<span className="text-ink-weak text-meta">
+					<Trans>截止时间</Trans>
+				</span>
+				<NativeSelect
+					aria-label={t`截止时间`}
+					className="w-36"
+					value={draft.days === null ? 'never' : String(draft.days)}
+					onChange={(event) => {
+						const value = event.currentTarget.value
+						setDraft((current) => ({
+							...current,
+							days: value === 'never' ? null : Number(value),
+						}))
+					}}
+				>
+					{POLL_DAYS.map((days) => (
+						<option key={days} value={days}>
+							{t`${days} 天后`}
+						</option>
+					))}
+					<option value="never">{t`不截止`}</option>
+				</NativeSelect>
+			</div>
+		</DialogModal>
 	)
 }
 
@@ -372,7 +343,7 @@ export function AddPollAction({ post, setMenuItems }: SlotProps['post.actions'])
 	const canCreate =
 		meta === undefined || meta === null || meta.viewer.permissions.includes('polls.create')
 	const context = useThreadContext()
-	const fetcher = useFetcher<ExtActionResult>()
+	const action = useExtAction(EXT_ID)
 	const [open, setOpen] = useState(false)
 	const [now] = useState(() => Date.now())
 	const available =
@@ -389,27 +360,25 @@ export function AddPollAction({ post, setMenuItems }: SlotProps['post.actions'])
 		setMenuItems(available ? [{ id: 'add-poll', label: t`添加投票`, onAction: openEditor }] : [])
 	}, [available, openEditor, setMenuItems, t])
 	// A poll that was added closes the form; a refusal keeps it open with the error.
-	const [handled, setHandled] = useState(fetcher.data)
-	if (fetcher.state === 'idle' && fetcher.data !== handled) {
-		setHandled(fetcher.data)
-		if (fetcher.data?.ok === true) setOpen(false)
+	const [handled, setHandled] = useState(action.data)
+	if (!action.busy && action.data !== handled) {
+		setHandled(action.data)
+		if (action.data?.ok === true) setOpen(false)
 	}
 	if (!available) return null
-	const error =
-		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
 	return (
 		<PollEditor
 			isOpen={open}
 			onOpenChange={setOpen}
 			initial={null}
 			saveLabel={t`添加`}
-			busy={fetcher.state !== 'idle'}
-			error={error}
+			busy={action.busy}
+			error={action.error}
 			onSave={(draft) =>
-				void fetcher.submit(
-					{ ...pollRequestOf(draft, Date.now()), threadId: context.thread.id },
-					{ method: 'post', action: `/ext/${EXT_ID}/create`, encType: 'application/json' },
-				)
+				action.submit('create', {
+					...pollRequestOf(draft, Date.now()),
+					threadId: context.thread.id,
+				})
 			}
 		/>
 	)
@@ -424,30 +393,25 @@ export function PollFooter({ post }: SlotProps['post.footer']) {
 	const { t } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer.user ?? null
 	const context = useThreadContext()
-	const fetcher = useFetcher<ExtActionResult>()
+	const action = useExtAction(EXT_ID)
 	const saved = pollOf(post)
 	const [changing, setChanging] = useState(false)
 	const [picked, setPicked] = useState<readonly number[]>([])
 	const [votersOf, setVotersOf] = useState<number | null>(null)
 	// A vote that went through ends changing it.
-	const [handled, setHandled] = useState(fetcher.data)
-	if (fetcher.state === 'idle' && fetcher.data !== handled) {
-		setHandled(fetcher.data)
-		if (fetcher.data?.ok === true) setChanging(false)
+	const [handled, setHandled] = useState(action.data)
+	if (!action.busy && action.data !== handled) {
+		setHandled(action.data)
+		if (action.data?.ok === true) setChanging(false)
 	}
 	if (saved === null || context === null) return null
 	const poll = saved
 	const voted = poll.mine.length > 0
 	const canVote = viewer !== null && !poll.closed
 	const choosing = canVote && (!voted || changing)
-	const busy = fetcher.state !== 'idle'
-	const error =
-		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
+	const { busy, error } = action
 	const send = (choices: readonly number[]) =>
-		void fetcher.submit(
-			{ threadId: context.thread.id, choices: [...choices] },
-			{ method: 'post', action: `/ext/${EXT_ID}/vote`, encType: 'application/json' },
-		)
+		action.submit('vote', { threadId: context.thread.id, choices: [...choices] })
 	const toggle = (position: number) =>
 		setPicked((current) =>
 			poll.multiple
@@ -617,7 +581,7 @@ function VoterList({ threadId, position }: { threadId: string; position: number 
 			const items = Array.isArray(body.items)
 				? body.items.filter(
 						(item: unknown): item is Readonly<{ id: string; displayName: string }> =>
-							record(item) && typeof item.id === 'string' && typeof item.displayName === 'string',
+							isRecord(item) && typeof item.id === 'string' && typeof item.displayName === 'string',
 					)
 				: []
 			return { items, total: typeof body.total === 'number' ? body.total : items.length }

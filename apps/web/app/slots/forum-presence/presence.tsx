@@ -1,8 +1,10 @@
+import { isRecord } from '@pluxum/domain'
 import { Eye, PenLine } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import { useLingui } from '@lingui/react/macro'
 
+import { postExtJson } from '../../lib/query'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 
@@ -23,12 +25,8 @@ function getClientId(): string {
 	return tabClientId
 }
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function parsePresence(raw: unknown): PresenceView | null {
-	if (!record(raw)) return null
+	if (!isRecord(raw)) return null
 	const { viewers, typers: rawTypers, version } = raw
 	if (typeof viewers !== 'number' || !Array.isArray(rawTypers) || typeof version !== 'number') {
 		return null
@@ -36,7 +34,7 @@ function parsePresence(raw: unknown): PresenceView | null {
 	const typers: Typer[] = []
 	for (const entry of rawTypers) {
 		if (
-			record(entry) &&
+			isRecord(entry) &&
 			typeof entry.userId === 'string' &&
 			typeof entry.handle === 'string' &&
 			typeof entry.displayName === 'string'
@@ -147,18 +145,17 @@ export function PresenceReporter({ thread }: SlotProps['thread.view']) {
 
 		const sendPing = (options?: { typing?: boolean; leaving?: boolean; keepalive?: boolean }) => {
 			if (!active && !options?.leaving) return
-			void fetch(`/api/forum/ext/${EXT_ID}/ping`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: JSON.stringify({
+			void postExtJson(
+				EXT_ID,
+				'ping',
+				{
 					threadId: thread.id,
 					clientId,
 					...(options?.typing ? { typing: true } : {}),
 					...(options?.leaving ? { leaving: true } : {}),
-				}),
-				keepalive: options?.keepalive === true,
-				credentials: 'same-origin',
-			}).catch(() => undefined)
+				},
+				{ keepalive: options?.keepalive === true },
+			).catch(() => undefined)
 		}
 
 		if (document.visibilityState === 'visible') sendPing()

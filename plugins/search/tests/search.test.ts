@@ -2,7 +2,11 @@ import { ForumApiPlugin } from '@pluxum/api'
 import type { Authentication, ForumAuth } from '@pluxum/auth'
 import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type { MetaDto, SearchPageDto } from '@pluxum/domain'
-import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import {
+	createForumTestClient as client,
+	createTestRuntime,
+	type TestRuntimeHarness,
+} from '@pluxum/runtime/testing'
 import { definePlugin } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
 import {
@@ -29,17 +33,6 @@ class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
 		return fake as unknown as ForumAuth
 	}
-}
-
-function client(harness: TestRuntimeHarness, userId?: string) {
-	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (path: string) => {
-		const response = await harness.request(`/api/forum${path}`, { headers: identity })
-		const text = await response.text()
-		const body = text ? JSON.parse(text) : undefined
-		return { status: response.status, body }
-	}
-	return { get: send }
 }
 
 async function setUp(harness: TestRuntimeHarness, customWords: string[] = []) {

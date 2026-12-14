@@ -94,11 +94,6 @@ interface InternalPluginEntry {
 	manifest?: StaticPluginReview
 	error?: Error
 	missingDependencies?: string[]
-	instance?: {
-		readonly id: string
-		readonly ctx: PluginContext<unknown, Record<string, unknown> | undefined>
-		setup(): unknown
-	}
 	disposers: Array<() => void | Promise<void>>
 	configListeners: ConfigListener[]
 	/** Tail of this plugin's pending config changes. */
@@ -107,6 +102,16 @@ interface InternalPluginEntry {
 }
 
 type ConfigListener = (next: unknown, prev: unknown) => void | Promise<void>
+
+function requirePluginClass(
+	value: unknown,
+	errorMessage: string,
+): { readonly ctor: PluxumPluginClass; readonly spec: AnyPluginSpec } {
+	if (!isPluxumPluginClass(value)) throw new TypeError(errorMessage)
+	const spec = getPluginSpec(value)
+	if (!spec) throw new TypeError(errorMessage)
+	return { ctor: value, spec }
+}
 
 function createPinoPluginLogger(logger: pino.Logger): PluginLogger {
 	return {
@@ -285,12 +290,11 @@ export class PluxumRuntime {
 	}
 
 	registerBuiltIn(ctor: PluxumPluginClass, options: RegisterPluginOptions = {}): void {
-		if (!isPluxumPluginClass(ctor)) {
-			throw new TypeError('Expected a plugin class created with definePlugin(...)')
-		}
-		const spec = getPluginSpec(ctor)
-		if (!spec) throw new TypeError('Missing plugin metadata on class')
-		this.registerEntry(ctor, spec, options)
+		const { ctor: validCtor, spec } = requirePluginClass(
+			ctor,
+			'Expected a plugin class created with definePlugin(...)',
+		)
+		this.registerEntry(validCtor, spec, options)
 	}
 
 	/**
@@ -304,14 +308,10 @@ export class PluxumRuntime {
 		const review = await readPluginManifest(pluginDir)
 		const entryUrl = pathToFileURL(resolve(review.entryPath)).href
 		const mod: unknown = await import(entryUrl)
-		const candidate = unwrapDefaultExport(mod)
-		if (!isPluxumPluginClass(candidate)) {
-			throw new TypeError(
-				`External plugin "${review.manifest.name}" entry "${review.entryPath}" must default-export a definePlugin(...) class`,
-			)
-		}
-		const spec = getPluginSpec(candidate)
-		if (!spec) throw new TypeError('Missing plugin metadata on external plugin')
+		const { ctor: candidate, spec } = requirePluginClass(
+			unwrapDefaultExport(mod),
+			`External plugin "${review.manifest.name}" entry "${review.entryPath}" must default-export a definePlugin(...) class`,
+		)
 		if (spec.id !== review.manifest.pluxum.id) {
 			throw new Error(
 				`External plugin ID mismatch: package.json declares "${review.manifest.pluxum.id}", module exports "${spec.id}"`,
@@ -478,20 +478,20 @@ export class PluxumRuntime {
 		}
 
 		if (nextCtor) {
-			if (!isPluxumPluginClass(nextCtor)) {
-				throw new TypeError('reload() requires a valid definePlugin(...) class')
-			}
-			const nextSpec = getPluginSpec(nextCtor)
-			if (!nextSpec || nextSpec.id !== id) {
+			const { ctor: validCtor, spec: nextSpec } = requirePluginClass(
+				nextCtor,
+				'reload() requires a valid definePlugin(...) class',
+			)
+			if (nextSpec.id !== id) {
 				throw new Error(`Reloaded class ID mismatch for plugin "${id}"`)
 			}
-			entry.ctor = nextCtor
+			entry.ctor = validCtor
 			entry.spec = nextSpec
 		}
 
 		await this.startSingle(entry)
 
-		if (this.getState(id)?.status === 'running') {
+		if (entry.status === 'running') {
 			await this.startIds(runningDependents)
 		}
 		this.bumpEpoch()
@@ -560,9 +560,7 @@ export class PluxumRuntime {
 		const running = [...this.plugins.values()].filter((entry) => entry.status === 'running')
 		const stopOrder = topoSortPlugins(this.descriptorsOf(running)).order.toReversed()
 		await this.stopIds(stopOrder, true)
-		await runSequential([...this.plugins.values()], async (entry) => {
-			if (entry.status === 'running') await this.stopSingle(entry)
-		})
+		await this.stopIds([...this.plugins.keys()], true)
 		await this.jobsManager.close()
 		await this.cacheManager.close()
 		await this.workersManager?.close()
@@ -650,15 +648,9 @@ export class PluxumRuntime {
 				}
 			},
 			secrets: {
-				get(key) {
-					return secretStore.get(pluginId, key)
-				},
-				set(key, plaintext) {
-					return secretStore.set(pluginId, key, plaintext)
-				},
-				delete(key) {
-					return secretStore.delete(pluginId, key)
-				},
+				get: (key) => secretStore.get(pluginId, key),
+				set: (key, plaintext) => secretStore.set(pluginId, key, plaintext),
+				delete: (key) => secretStore.delete(pluginId, key),
 			},
 			db: resolvedDb,
 			jobs: this.jobsManager.forPlugin(pluginId),
@@ -751,7 +743,6 @@ export class PluxumRuntime {
 
 			const ctx = this.buildContext(entry, liveConfigRef, resolvedDb)
 			const instance = new entry.ctor(ctx, services)
-			entry.instance = instance
 
 			const provided = await instance.setup()
 			if (entry.spec.provides) {
@@ -780,7 +771,6 @@ export class PluxumRuntime {
 		this.secretStore.clearPluginCache(entry.id)
 		entry.configListeners = []
 		entry.liveConfigRef = undefined
-		entry.instance = undefined
 	}
 
 	private async runDisposers(entry: InternalPluginEntry): Promise<void> {

@@ -1,4 +1,4 @@
-import { t as tm } from '@lingui/core/macro'
+import { isRecord } from '@pluxum/domain'
 import { UserMinus, UserPlus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -7,8 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
 import { FormError, Panel, SectionLabel, Tag } from '../../components/ui/display'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
-import { getForumJson } from '../../lib/query'
+import { getForumJson, postExtJson } from '../../lib/query'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 
@@ -30,14 +29,10 @@ type ActivityPubStatus = Readonly<{
 	following: ActorSummary[]
 }>
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function parseActorList(raw: unknown): ActorSummary[] {
 	if (!Array.isArray(raw)) return []
 	return raw.flatMap((entry: unknown) =>
-		record(entry) && typeof entry.actorUri === 'string' && typeof entry.inboxUri === 'string'
+		isRecord(entry) && typeof entry.actorUri === 'string' && typeof entry.inboxUri === 'string'
 			? [
 					{
 						actorUri: entry.actorUri,
@@ -51,7 +46,7 @@ function parseActorList(raw: unknown): ActorSummary[] {
 
 function parseStatus(raw: unknown): ActivityPubStatus | null {
 	if (
-		!record(raw) ||
+		!isRecord(raw) ||
 		typeof raw.enabled !== 'boolean' ||
 		typeof raw.fediverseHandle !== 'string' ||
 		typeof raw.actorUri !== 'string' ||
@@ -99,16 +94,7 @@ export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
 
 	const followMutation = useMutation({
 		mutationFn: async (handleAcct: string) => {
-			const res = await fetch(`/api/forum/ext/${EXT_ID}/follow`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				credentials: 'same-origin',
-				body: JSON.stringify({ acct: handleAcct }),
-			})
-			if (!res.ok) {
-				const body: unknown = await res.json().catch(() => null)
-				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
-			}
+			await postExtJson(EXT_ID, 'follow', { acct: handleAcct }, { i18n })
 		},
 		onSuccess: () => {
 			setAcct('')
@@ -118,16 +104,7 @@ export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
 
 	const unfollowMutation = useMutation({
 		mutationFn: async (actorUri: string) => {
-			const res = await fetch(`/api/forum/ext/${EXT_ID}/unfollow`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				credentials: 'same-origin',
-				body: JSON.stringify({ actorUri }),
-			})
-			if (!res.ok) {
-				const body: unknown = await res.json().catch(() => null)
-				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
-			}
+			await postExtJson(EXT_ID, 'unfollow', { actorUri }, { i18n })
 		},
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'status', profile.user.handle] })

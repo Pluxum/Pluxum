@@ -2,6 +2,7 @@
 // this module only knows their names and whether they are dark.
 
 import type { ThemeId as DomainThemeId } from '@pluxum/domain'
+import { formatPreferenceCookie, readCookie } from './cookies'
 
 export const THEMES = [
 	// `page`: the page colour (app.css `--c-page`), which browsers paint their own bars in.
@@ -40,16 +41,10 @@ export function themeFromRequest(
 	request: Pick<Request, 'headers'>,
 	fallback: ThemeId = DEFAULT_THEME,
 ): ThemeId {
-	for (const part of (request.headers.get('cookie') ?? '').split(';')) {
-		const separator = part.indexOf('=')
-		if (separator > 0 && part.slice(0, separator).trim() === THEME_COOKIE) {
-			const value = part.slice(separator + 1).trim()
-			return isThemeId(value) ? value : fallback
-		}
-	}
-	return fallback
+	const value = readCookie(request.headers.get('cookie'), THEME_COOKIE)
+	return isThemeId(value) ? value : fallback
 }
 
 export function themeCookie(id: ThemeId): string {
-	return `${THEME_COOKIE}=${id}; Path=/; Max-Age=31536000; SameSite=Lax`
+	return formatPreferenceCookie(THEME_COOKIE, id)
 }

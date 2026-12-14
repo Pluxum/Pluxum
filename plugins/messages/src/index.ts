@@ -1,18 +1,17 @@
-import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { ForumApiService } from '@pluxum/api'
 import type { ForumResult } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import {
-	errorDetail,
 	failure,
 	isEntityId,
 	noticeDetail,
+	noticeFields,
 	placeholderUser,
 	type Principal,
 	type UserDto,
 } from '@pluxum/domain'
-import { definePlugin, type PluginDatabase } from '@pluxum/sdk'
+import { definePlugin, deterministicUuid, type PluginDatabase } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, asc, count, desc, eq, gt, inArray, lt, max, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -115,11 +114,7 @@ export function messageNoticeId(
 	recipientId: string,
 	readSeq: number,
 ): string {
-	const hex = createHash('sha256')
-		.update(`message:${conversationId}:${recipientId}:${readSeq}`)
-		.digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+	return deterministicUuid(`message:${conversationId}:${recipientId}:${readSeq}`)
 }
 
 function directKeyOf(a: string, b: string): string {
@@ -733,14 +728,9 @@ export class ForumMessagesPlugin extends definePlugin({
 
 	private limited(window: RateWindow, userId: string) {
 		const seconds = window.take(userId)
-		if (seconds === 0) return null
-		const detail = errorDetail('rate.limited', { bucket: 'messages', seconds })
-		return {
-			code: 'rate_limited' as const,
-			message: detail.message,
-			key: detail.key,
-			params: detail.params,
-		}
+		return seconds === 0
+			? null
+			: failure('rate_limited', 'rate.limited', { bucket: 'messages', seconds })
 	}
 
 	/** Whether the viewer may start talking to `targetId`, as the target's setting says. */
@@ -985,9 +975,7 @@ export class ForumMessagesPlugin extends definePlugin({
 					id: messageNoticeId(message.conversationId, member.userId, member.lastReadSeq),
 					recipientId: member.userId,
 					kind: 'message.received',
-					title: detail.title,
-					titleKey: detail.key,
-					titleParams: detail.params,
+					...noticeFields(detail),
 					body: Array.from(message.body).slice(0, 120).join(''),
 					path: `/messages/${message.conversationId}`,
 					actor: author,

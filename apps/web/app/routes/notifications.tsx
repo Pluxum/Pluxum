@@ -23,6 +23,7 @@ import {
 } from '../components/ui/display'
 import { Pager } from '../components/ui/pager'
 import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
+import { postExtJson } from '../lib/query'
 import { defineStage } from '../lib/stage'
 import {
 	classifyNotificationTarget,
@@ -308,12 +309,12 @@ function NotificationRow({ item }: { item: NotificationDto }) {
 
 	function markReadOnJump() {
 		if (isRead) return
-		void fetch('/api/forum/ext/forum-notifications/mark-read', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json', accept: 'application/json' },
-			body: JSON.stringify({ id: item.id }),
-			keepalive: true,
-		}).catch(() => {})
+		void postExtJson(
+			'forum-notifications',
+			'mark-read',
+			{ id: item.id },
+			{ keepalive: true },
+		).catch(() => {})
 	}
 
 	return (

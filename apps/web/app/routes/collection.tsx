@@ -1,6 +1,5 @@
 import { msg } from '@lingui/core/macro'
 import { t as tm } from '@lingui/core/macro'
-import { Modal } from '@heroui/react'
 import { Bookmark, Lock, Pencil, Trash2, UserCheck, UserPlus, X } from 'lucide-react'
 import { useState } from 'react'
 import {
@@ -15,8 +14,7 @@ import {
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/collection'
-import { NoteCard } from '../components/forum/note-card'
-import { ThreadRow } from '../components/forum/rows'
+import { ThreadList } from '../components/forum/rows'
 import {
 	FoldListButton,
 	StageLink,
@@ -25,18 +23,9 @@ import {
 	useStageLinks,
 } from '../components/stage/stage'
 import { Button, ButtonLink } from '../components/ui/button'
-import {
-	Crumbs,
-	EmptyState,
-	FormError,
-	PageHeader,
-	PaneBar,
-	Panel,
-	Tag,
-} from '../components/ui/display'
+import { Crumbs, EmptyState, FormError, PageHeader, PaneBar, Tag } from '../components/ui/display'
 import { TextInputField } from '../components/ui/field'
-import { KeyboardScope } from '../components/ui/keyboard-scope'
-import { ActionMenu, ConfirmDialog } from '../components/ui/overlay'
+import { ActionMenu, ConfirmDialog, DialogModal } from '../components/ui/overlay'
 import { buildPageHref, Pager } from '../components/ui/pager'
 import {
 	COLLECTION_DESCRIPTION_MAX,
@@ -265,36 +254,15 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 							}
 						/>
 					) : (
-						<Panel
-							as="ul"
+						<ThreadList
+							items={items}
+							hrefOf={(thread) => detail(thread.ref)}
+							activeRef={openRef}
+							categoryOf={(thread) => thread.category}
+							showNoteCategory
+							trailingActionOf={collection.mine ? renderRemoveThread : undefined}
 							className="@container/threads divide-line divide-y max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0"
-						>
-							{items.map((thread) =>
-								thread.kind === 'note' ? (
-									<NoteCard
-										key={thread.id}
-										thread={thread}
-										href={detail(thread.ref)}
-										isActive={thread.ref === openRef || thread.id === openRef}
-										category={thread.category}
-										trailingAction={
-											collection.mine ? <RemoveThreadButton threadId={thread.id} /> : undefined
-										}
-									/>
-								) : (
-									<ThreadRow
-										key={thread.id}
-										thread={thread}
-										href={detail(thread.ref)}
-										isActive={thread.ref === openRef || thread.id === openRef}
-										category={thread.category}
-										trailingAction={
-											collection.mine ? <RemoveThreadButton threadId={thread.id} /> : undefined
-										}
-									/>
-								),
-							)}
-						</Panel>
+						/>
 					)}
 					<Pager page={page} pageSize={pageSize} total={total} paramName={LIST_PAGE_PARAM} />
 					{collection.mine && (
@@ -322,6 +290,10 @@ export default function Collection({ loaderData, actionData }: Route.ComponentPr
 	)
 }
 
+function renderRemoveThread(thread: Readonly<{ id: string }>) {
+	return <RemoveThreadButton threadId={thread.id} />
+}
+
 function RemoveThreadButton({ threadId }: { threadId: string }) {
 	const { t } = useLingui()
 	const fetcher = useFetcher<typeof action>()
@@ -346,6 +318,15 @@ function RemoveThreadButton({ threadId }: { threadId: string }) {
 	)
 }
 
+function wrapEditForm(content: React.ReactNode) {
+	return (
+		<Form method="post" className="flex flex-col gap-3">
+			<input type="hidden" name="intent" value="update" />
+			{content}
+		</Form>
+	)
+}
+
 function EditDialog({
 	isOpen,
 	onOpenChange,
@@ -361,59 +342,49 @@ function EditDialog({
 }) {
 	const { t } = useLingui()
 	return (
-		<Modal isOpen={isOpen} onOpenChange={onOpenChange}>
-			<Modal.Backdrop isKeyboardDismissDisabled={false}>
-				<Modal.Container size="md">
-					<Modal.Dialog>
-						<KeyboardScope>
-							<Form method="post" className="flex flex-col gap-3">
-								<input type="hidden" name="intent" value="update" />
-								<Modal.Header>
-									<Modal.Heading className="text-ink-strong text-heading font-bold">
-										<Trans>编辑收藏夹</Trans>
-									</Modal.Heading>
-								</Modal.Header>
-								<Modal.Body className="flex flex-col gap-3">
-									<FormError message={error} />
-									<TextInputField
-										name="name"
-										label={t`名称`}
-										required
-										maxLength={COLLECTION_NAME_MAX}
-										defaultValue={collection.name}
-										autoFocus
-									/>
-									<TextInputField
-										name="description"
-										label={t`简介`}
-										maxLength={COLLECTION_DESCRIPTION_MAX}
-										defaultValue={collection.description}
-									/>
-									<label className="flex cursor-pointer items-center gap-2.5">
-										<input
-											type="checkbox"
-											name="public"
-											className="accent-accent size-4"
-											defaultChecked={collection.public}
-										/>
-										<span>
-											<Trans>公开可见</Trans>
-										</span>
-									</label>
-								</Modal.Body>
-								<Modal.Footer className="flex justify-end gap-2">
-									<Button tone="ghost" size="sm" onPress={() => onOpenChange(false)}>
-										<Trans>取消</Trans>
-									</Button>
-									<Button tone="primary" size="sm" type="submit" isPending={busy}>
-										<Trans>保存</Trans>
-									</Button>
-								</Modal.Footer>
-							</Form>
-						</KeyboardScope>
-					</Modal.Dialog>
-				</Modal.Container>
-			</Modal.Backdrop>
-		</Modal>
+		<DialogModal
+			isOpen={isOpen}
+			onOpenChange={onOpenChange}
+			size="md"
+			title={<Trans>编辑收藏夹</Trans>}
+			wrap={wrapEditForm}
+			footer={
+				<>
+					<Button tone="ghost" size="sm" onPress={() => onOpenChange(false)}>
+						<Trans>取消</Trans>
+					</Button>
+					<Button tone="primary" size="sm" type="submit" isPending={busy}>
+						<Trans>保存</Trans>
+					</Button>
+				</>
+			}
+		>
+			<FormError message={error} />
+			<TextInputField
+				name="name"
+				label={t`名称`}
+				required
+				maxLength={COLLECTION_NAME_MAX}
+				defaultValue={collection.name}
+				autoFocus
+			/>
+			<TextInputField
+				name="description"
+				label={t`简介`}
+				maxLength={COLLECTION_DESCRIPTION_MAX}
+				defaultValue={collection.description}
+			/>
+			<label className="flex cursor-pointer items-center gap-2.5">
+				<input
+					type="checkbox"
+					name="public"
+					className="accent-accent size-4"
+					defaultChecked={collection.public}
+				/>
+				<span>
+					<Trans>公开可见</Trans>
+				</span>
+			</label>
+		</DialogModal>
 	)
 }

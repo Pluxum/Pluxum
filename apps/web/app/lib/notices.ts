@@ -1,6 +1,12 @@
 import type { I18n } from '@lingui/core'
 import { select, t } from '@lingui/core/macro'
-import { isNoticeKey, PLACEHOLDER_KINDS, type NoticeKey, type NoticeParams } from '@pluxum/domain'
+import {
+	isNoticeKey,
+	isRecord,
+	PLACEHOLDER_KINDS,
+	type NoticeKey,
+	type NoticeParams,
+} from '@pluxum/domain'
 
 // Notification titles and stand-in users, worded in the visitor's language. The API sends the
 // finished Chinese text beside a key and its params (`@pluxum/domain` notices); a key this build
@@ -102,10 +108,6 @@ export function noticeTitle(
 /** The name of a stand-in user (one the API could not look up). */
 export function placeholderName(i18n: I18n, kind: 'unknown' | 'member'): string {
 	return t(i18n)`${select(kind, { unknown: '未知用户', member: '论坛成员', other: '未知用户' })}`
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function isParams(value: unknown): value is NoticeParams {

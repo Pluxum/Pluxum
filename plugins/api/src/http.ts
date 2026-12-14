@@ -3,21 +3,14 @@ import { sValidator } from '@hono/standard-validator'
 import type { ForumResult } from '@pluxum/core'
 import {
 	failure as keyed,
+	FORUM_ERROR_HTTP_STATUS,
 	type ApiError,
 	type ForumError,
 	type ForumErrorCode,
 } from '@pluxum/domain'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 
-export const STATUS: Readonly<Record<ForumErrorCode, number>> = {
-	invalid: 422,
-	unauthenticated: 401,
-	forbidden: 403,
-	not_found: 404,
-	conflict: 409,
-	unavailable: 503,
-	rate_limited: 429,
-}
+export const STATUS: Readonly<Record<ForumErrorCode, number>> = FORUM_ERROR_HTTP_STATUS
 
 export function errorResponse(status: number, error: ApiError): Response {
 	return Response.json({ error }, { status })

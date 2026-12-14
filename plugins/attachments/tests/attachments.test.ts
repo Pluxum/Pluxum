@@ -3,13 +3,16 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import type { Authentication, ForumAuth } from '@pluxum/auth'
 import { ForumApiPlugin } from '@pluxum/api'
 import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type { PostDto, ThreadDetailDto, ThreadDto } from '@pluxum/domain'
 import { RuntimeStorageManager } from '@pluxum/runtime'
-import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
-import { definePlugin } from '@pluxum/sdk'
+import {
+	createFakeAuthPlugin,
+	createForumTestClient,
+	createTestRuntime,
+	type TestRuntimeHarness,
+} from '@pluxum/runtime/testing'
 import { describe, expect, it } from 'vitest'
 import {
 	ATTACHMENTS_EXT_ID,
@@ -29,45 +32,13 @@ const TINY_PNG = Buffer.from(
 // 1x1 GIF89a
 const TINY_GIF = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
 
-/** Stand-in identity provider: the `x-test-user` header names the account a request acts as. */
-class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
-	override setup(): ForumAuth {
-		const fake = {
-			authenticate: (request: Request): Promise<Authentication> => {
-				const userId = request.headers.get('x-test-user')
-				return Promise.resolve(
-					userId === null ? { status: 'guest' } : { status: 'authenticated', userId },
-				)
-			},
-			allowsOrigin: () => true,
-		}
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
-		return fake as unknown as ForumAuth
-	}
-}
+const FakeAuth = createFakeAuthPlugin()
 
-function client(harness: TestRuntimeHarness, userId: string) {
-	const identity = { 'x-test-user': userId }
-	const send = async (path: string, method: string, payload?: unknown) => {
-		const response = await harness.request(`/api/forum${path}`, {
-			method,
-			headers: {
-				...identity,
-				...(payload === undefined ? {} : { 'content-type': 'application/json' }),
-			},
-			body: payload === undefined ? undefined : JSON.stringify(payload),
-		})
-		const text = await response.text()
-		return { status: response.status, body: text ? JSON.parse(text) : undefined }
-	}
-	return {
-		get: (path: string) => send(path, 'GET'),
-		post: (path: string, payload: unknown) => send(path, 'POST', payload),
-		patch: (path: string, payload: unknown) => send(path, 'PATCH', payload),
-		rawGet: (path: string, headers: Record<string, string> = {}) =>
-			harness.request(path, { headers: { ...identity, ...headers } }),
-	}
-}
+const client = (harness: TestRuntimeHarness, userId: string) => ({
+	...createForumTestClient(harness, userId),
+	rawGet: (path: string, headers: Record<string, string> = {}) =>
+		harness.request(path, { headers: { 'x-test-user': userId, ...headers } }),
+})
 
 async function start(storage?: RuntimeStorageManager) {
 	const harness = await createTestRuntime(storage ? { storage } : undefined)

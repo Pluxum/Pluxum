@@ -6,8 +6,8 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/category'
 import { NewActivityPrompt } from '../components/forum/new-activity'
-import { NoteCard, NoteComposer } from '../components/forum/note-card'
-import { ThreadRow } from '../components/forum/rows'
+import { NoteComposer } from '../components/forum/note-card'
+import { ThreadList } from '../components/forum/rows'
 import { MobileCategoryBar } from '../components/shell/mobile-stage-bar'
 import {
 	FoldListButton,
@@ -18,7 +18,7 @@ import {
 	useStageNavigate,
 } from '../components/stage/stage'
 import { Button, ButtonAnchor, ButtonLink, IconButton } from '../components/ui/button'
-import { EmptyState, Notice, PageHeader, PaneBar, Panel } from '../components/ui/display'
+import { EmptyState, Notice, PageHeader, PaneBar } from '../components/ui/display'
 import { buildPageHref, Pager } from '../components/ui/pager'
 import {
 	activityLabelCount,
@@ -221,29 +221,13 @@ export default function Category({ loaderData }: Route.ComponentProps) {
 							}
 						/>
 					) : (
-						<Panel
-							as="ul"
+						<ThreadList
+							items={threads.items}
+							hrefOf={(thread) => detail(thread.ref)}
+							activeRef={openRef}
+							freshId={fresh}
 							className="divide-line divide-y max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0"
-						>
-							{threads.items.map((thread) =>
-								thread.kind === 'note' ? (
-									<NoteCard
-										key={thread.id}
-										thread={thread}
-										href={detail(thread.ref)}
-										isActive={thread.ref === openRef || thread.id === openRef}
-										fresh={thread.id === fresh}
-									/>
-								) : (
-									<ThreadRow
-										key={thread.id}
-										thread={thread}
-										href={detail(thread.ref)}
-										isActive={thread.ref === openRef || thread.id === openRef}
-									/>
-								),
-							)}
-						</Panel>
+						/>
 					)}
 					<Pager
 						page={threads.page}

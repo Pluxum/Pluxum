@@ -4,8 +4,7 @@ import { useSearchParams } from 'react-router'
 import { useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/tag'
-import { NoteCard } from '../components/forum/note-card'
-import { ThreadRow } from '../components/forum/rows'
+import { ThreadList } from '../components/forum/rows'
 import {
 	FoldListButton,
 	StageLink,
@@ -14,7 +13,7 @@ import {
 	useStageLinks,
 } from '../components/stage/stage'
 import { ButtonLink } from '../components/ui/button'
-import { EmptyState, PageHeader, PaneBar, Panel } from '../components/ui/display'
+import { EmptyState, PageHeader, PaneBar } from '../components/ui/display'
 import { Pager } from '../components/ui/pager'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { pageTitle } from '../lib/site'
@@ -126,31 +125,15 @@ export default function Tag({ loaderData }: Route.ComponentProps) {
 							}
 						/>
 					) : (
-						<Panel
-							as="ul"
+						<ThreadList
+							items={items}
+							hrefOf={(thread) => detail(thread.ref)}
+							activeRef={openRef}
+							categoryOf={(thread) => thread.category}
+							showNoteCategory
+							time={order === 'new' ? 'created' : 'last'}
 							className="@container/threads divide-line divide-y max-lg:-mx-4 max-lg:rounded-none max-lg:border-x-0"
-						>
-							{items.map((thread) =>
-								thread.kind === 'note' ? (
-									<NoteCard
-										key={thread.id}
-										thread={thread}
-										href={detail(thread.ref)}
-										isActive={thread.ref === openRef || thread.id === openRef}
-										category={thread.category}
-									/>
-								) : (
-									<ThreadRow
-										key={thread.id}
-										thread={thread}
-										href={detail(thread.ref)}
-										isActive={thread.ref === openRef || thread.id === openRef}
-										category={thread.category}
-										time={order === 'new' ? 'created' : 'last'}
-									/>
-								),
-							)}
-						</Panel>
+						/>
 					)}
 					<Pager page={page} pageSize={pageSize} total={total} paramName={LIST_PAGE_PARAM} />
 				</>

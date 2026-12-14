@@ -1,4 +1,4 @@
-import type { ThreadDto } from '@pluxum/domain'
+import { isRecord, type ThreadDto } from '@pluxum/domain'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
@@ -21,19 +21,15 @@ type AliasMapping = Readonly<{
 	displayName: string
 }>
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function isAnonymousThread(thread: ThreadDto): boolean {
 	const value = thread.ext[EXT_ID]
-	return record(value) && value.anonymous === true
+	return isRecord(value) && value.anonymous === true
 }
 
 function parseAliases(raw: unknown): AliasMapping[] {
-	if (!record(raw) || !Array.isArray(raw.aliases)) return []
+	if (!isRecord(raw) || !Array.isArray(raw.aliases)) return []
 	return raw.aliases.flatMap((entry: unknown) =>
-		record(entry) &&
+		isRecord(entry) &&
 		typeof entry.aliasNumber === 'number' &&
 		typeof entry.codename === 'string' &&
 		typeof entry.userId === 'string' &&

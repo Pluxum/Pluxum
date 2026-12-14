@@ -156,6 +156,14 @@ export class RuntimeJobsManager {
 		scope.memoryCleanups.add(cleanup)
 	}
 
+	private async runLogged(label: string, fn: () => unknown): Promise<void> {
+		try {
+			await fn()
+		} catch (error: unknown) {
+			this.logger?.error(`${label} failed`, { error })
+		}
+	}
+
 	private scheduleInMemory(
 		pluginId: string,
 		interval: string,
@@ -168,13 +176,9 @@ export class RuntimeJobsManager {
 		const invoke = () => {
 			if (stopped || running) return
 			running = true
-			Promise.resolve(handler())
-				.catch((error: unknown) => {
-					this.logger?.error(`Job "${pluginId}:${name}" failed`, { error })
-				})
-				.finally(() => {
-					running = false
-				})
+			void this.runLogged(`Job "${pluginId}:${name}"`, handler).finally(() => {
+				running = false
+			})
 		}
 
 		let stopHandle: () => void
@@ -235,9 +239,7 @@ export class RuntimeJobsManager {
 					return
 				}
 				this.scheduleTimeout(pluginId, targetDate.getTime() - Date.now(), () => {
-					void Promise.resolve(handler()).catch((error: unknown) => {
-						this.logger?.error(`One-shot job "${pluginId}:${name}" failed`, { error })
-					})
+					void this.runLogged(`One-shot job "${pluginId}:${name}"`, handler)
 				})
 			},
 			enqueue: async (name, payload, options?: PluginJobEnqueueOptions) => {
@@ -272,10 +274,7 @@ export class RuntimeJobsManager {
 								: 0
 				this.scheduleTimeout(pluginId, delay, () => {
 					const fn = this.fallbackHandlers.get(queueName)
-					if (!fn) return
-					void Promise.resolve(fn(payload)).catch((error: unknown) => {
-						this.logger?.error(`Queued job "${queueName}" failed`, { error })
-					})
+					if (fn) void this.runLogged(`Queued job "${queueName}"`, () => fn(payload))
 				})
 			},
 			work: async (name, handler) => {

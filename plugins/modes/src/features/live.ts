@@ -1,5 +1,5 @@
 import { ACTIVITY_WAIT_MAX_MS, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
-import { failure, isEntityId, type Principal } from '@pluxum/domain'
+import { failure, isEntityId, plainExcerpt, type Principal } from '@pluxum/domain'
 import { Result } from 'better-result'
 import { eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
@@ -42,12 +42,6 @@ const StreamOutput = z.object({
 	posts: z.array(StreamPostDto),
 	recapPostId: z.string().nullable(),
 })
-
-function excerptOf(text: string, max = 120): string {
-	const cleaned = text.replaceAll(/\s+/gu, ' ').trim()
-	const chars = Array.from(cleaned)
-	return chars.length <= max ? cleaned : `${chars.slice(0, max).join('')}…`
-}
 
 /**
  * Live thread mode with real-time reply streaming and automatic end-of-session recap post (现场帖).
@@ -190,7 +184,7 @@ export class LiveFeature extends Feature {
 		const participants = new Set(replies.map((p) => p.author.displayName))
 		const highlights = replies
 			.slice(-5)
-			.map((p) => `- **${p.author.displayName}** (#${p.number}): ${excerptOf(p.body, 80)}`)
+			.map((p) => `- **${p.author.displayName}** (#${p.number}): ${plainExcerpt(p.body, 80)}`)
 
 		const summaryLines = [
 			'### 现场回顾纪要',
@@ -242,7 +236,7 @@ export class LiveFeature extends Feature {
 					id: p.id,
 					number: p.number,
 					authorDisplayName: p.author.displayName,
-					bodyExcerpt: excerptOf(p.body, 90),
+					bodyExcerpt: plainExcerpt(p.body, 90),
 					createdAt: p.createdAt,
 				})),
 			}

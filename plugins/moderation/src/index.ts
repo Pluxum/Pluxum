@@ -7,6 +7,7 @@ import {
 	failure,
 	isEntityId,
 	normalizePage,
+	parseQueryInt,
 	placeholderUser,
 	type ForumAction,
 	type ModerationLogDto,
@@ -218,10 +219,6 @@ const LogsInput = z.object({
 	pageSize: z.string().max(10).optional(),
 })
 
-function queryInt(value: string | undefined): number | undefined {
-	return value !== undefined && /^\d+$/.test(value) ? Number(value) : undefined
-}
-
 function isQueueStatus(value: string): value is ModerationQueueStatus {
 	return value === 'open' || value === 'resolved' || value === 'dismissed' || value === 'all'
 }
@@ -371,8 +368,8 @@ export class ForumModerationPlugin extends definePlugin({
 			handle: ({ principal, input }) =>
 				this.listQueue(principal, {
 					status: input.status,
-					page: queryInt(input.page),
-					pageSize: queryInt(input.pageSize),
+					page: parseQueryInt(input.page),
+					pageSize: parseQueryInt(input.pageSize),
 				}),
 		})
 
@@ -415,8 +412,8 @@ export class ForumModerationPlugin extends definePlugin({
 			output: ModerationLogsResult,
 			handle: ({ principal, input }) =>
 				this.listLogs(principal, {
-					page: queryInt(input.page),
-					pageSize: queryInt(input.pageSize),
+					page: parseQueryInt(input.page),
+					pageSize: parseQueryInt(input.pageSize),
 				}),
 		})
 	}

@@ -1,46 +1,23 @@
-import { Modal } from '@heroui/react'
 import { Bookmark, Lock, Plus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { useRevalidator, useRouteLoaderData } from 'react-router'
-import type { I18n } from '@lingui/core'
-import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
 import { Button } from '../../components/ui/button'
 import { EmptyState, FormError, MetaItem, MetaList, Panel } from '../../components/ui/display'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { DialogModal } from '../../components/ui/overlay'
 import {
 	COLLECTION_NAME_MAX,
 	COLLECTIONS_EXT_ID as EXT_ID,
 	collectionSummariesOf,
 	ownCollectionsOf,
 } from '../../lib/collections'
-import { getForumJson } from '../../lib/query'
+import { getForumJson, postExtJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
-
-/** Posts to one of the plugin's write actions from the browser; throws the error's text. */
-async function postExt(i18n: I18n, action: string, input: unknown): Promise<unknown> {
-	let response: Response
-	try {
-		response = await fetch(`/api/forum/ext/${EXT_ID}/${action}`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json', accept: 'application/json' },
-			body: JSON.stringify(input),
-		})
-	} catch {
-		throw new Error(tm(i18n)`网络错误，请重试`)
-	}
-	const body: unknown = await response.json().catch(() => null)
-	if (!response.ok) {
-		throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
-	}
-	return body
-}
 
 /**
  * `post.actions`: 「收藏到…」 in the opening post's menu, for signed-in members. It opens a list
@@ -61,27 +38,19 @@ export function SaveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 
 	if (!available) return null
 	return (
-		<Modal isOpen={open} onOpenChange={setOpen}>
-			<Modal.Backdrop isKeyboardDismissDisabled={false}>
-				<Modal.Container size="sm">
-					<Modal.Dialog>
-						<KeyboardScope>
-							<Modal.Header>
-								<Modal.Heading className="text-ink-strong text-heading font-bold">
-									<Trans>收藏到…</Trans>
-								</Modal.Heading>
-							</Modal.Header>
-							{open && <SaveList threadId={context.thread.id} />}
-							<Modal.Footer className="flex justify-end">
-								<Button tone="ghost" size="sm" onPress={() => setOpen(false)}>
-									<Trans>完成</Trans>
-								</Button>
-							</Modal.Footer>
-						</KeyboardScope>
-					</Modal.Dialog>
-				</Modal.Container>
-			</Modal.Backdrop>
-		</Modal>
+		<DialogModal
+			isOpen={open}
+			onOpenChange={setOpen}
+			title={<Trans>收藏到…</Trans>}
+			footerClassName="flex justify-end"
+			footer={
+				<Button tone="ghost" size="sm" onPress={() => setOpen(false)}>
+					<Trans>完成</Trans>
+				</Button>
+			}
+		>
+			{open && <SaveList threadId={context.thread.id} />}
+		</DialogModal>
 	)
 }
 
@@ -104,7 +73,7 @@ function SaveList({ threadId }: { threadId: string }) {
 	const [pendingIds, setPendingIds] = useState<ReadonlyMap<string, boolean>>(() => new Map())
 	const save = useMutation({
 		mutationFn: (input: Readonly<{ collectionId: string; on: boolean }>) =>
-			postExt(i18n, 'save', { ...input, threadId }),
+			postExtJson(EXT_ID, 'save', { ...input, threadId }, { i18n }),
 		onMutate: (input) => {
 			setPendingIds((prev) => new Map(prev).set(input.collectionId, input.on))
 		},
@@ -119,7 +88,7 @@ function SaveList({ threadId }: { threadId: string }) {
 	})
 	const create = useMutation({
 		mutationFn: (input: Readonly<{ name: string; public: boolean }>) =>
-			postExt(i18n, 'create', { ...input, threadId }),
+			postExtJson(EXT_ID, 'create', { ...input, threadId }, { i18n }),
 		onSuccess: refresh,
 	})
 	const [name, setName] = useState('')
@@ -127,7 +96,7 @@ function SaveList({ threadId }: { threadId: string }) {
 	const error = save.error?.message ?? create.error?.message
 
 	return (
-		<Modal.Body className="flex flex-col gap-3">
+		<>
 			<FormError message={error} />
 			{mine.data === undefined ? (
 				<p className="text-ink-weak text-meta">{mine.isError ? t`加载失败` : t`加载中…`}</p>
@@ -211,7 +180,7 @@ function SaveList({ threadId }: { threadId: string }) {
 					<Trans>公开可见</Trans>
 				</label>
 			</form>
-		</Modal.Body>
+		</>
 	)
 }
 

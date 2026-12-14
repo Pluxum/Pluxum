@@ -61,6 +61,13 @@ export function noticeDetail<K extends NoticeKey>(key: K, params: NoticeSpecs[K]
 	return { key, params, title: text(params) }
 }
 
+/** Formats a `NoticeDetail` into the `{ title, titleKey, titleParams }` payload expected by notifications. */
+export function noticeFields(
+	detail: NoticeDetail,
+): Readonly<{ title: string; titleKey: NoticeKey; titleParams: NoticeParams }> {
+	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
+}
+
 export function isNoticeKey(value: unknown): value is NoticeKey {
 	return typeof value === 'string' && Object.hasOwn(NOTICE_TEXT, value)
 }

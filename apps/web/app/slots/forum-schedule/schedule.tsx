@@ -1,10 +1,8 @@
-import type { PostDto, ThreadDto } from '@pluxum/domain'
-import { Modal } from '@heroui/react'
-import { t as tm } from '@lingui/core/macro'
+import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { Bell, BellOff, CalendarClock, Lock, Trash2, Unlock } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useFetcher, useRouteLoaderData } from 'react-router'
+import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button } from '../../components/ui/button'
@@ -17,13 +15,11 @@ import {
 	Tag,
 	Timestamp,
 } from '../../components/ui/display'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
-import { ConfirmDialog } from '../../components/ui/overlay'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { ConfirmDialog, DialogModal } from '../../components/ui/overlay'
 import { useComposerOptions } from '../../lib/composer-options'
-import { getForumJson } from '../../lib/query'
+import { useExtAction } from '../../lib/ext-action'
+import { getForumJson, postExtJson } from '../../lib/query'
 import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '../../routes/ext-action'
 import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-schedule'
@@ -44,13 +40,9 @@ type ScheduledItem = Readonly<{
 	status: string
 }>
 
-function record(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
-
 function capsuleOf(entity: ThreadDto | PostDto): CapsuleData | null {
 	const value = entity.ext[EXT_ID]
-	if (!record(value)) return null
+	if (!isRecord(value)) return null
 	if (
 		typeof value.unlockAt !== 'string' ||
 		typeof value.unlocked !== 'boolean' ||
@@ -68,9 +60,9 @@ function capsuleOf(entity: ThreadDto | PostDto): CapsuleData | null {
 }
 
 function parseScheduledList(raw: unknown): ScheduledItem[] {
-	if (!record(raw) || !Array.isArray(raw.items)) return []
+	if (!isRecord(raw) || !Array.isArray(raw.items)) return []
 	return raw.items.flatMap((entry: unknown) =>
-		record(entry) &&
+		isRecord(entry) &&
 		typeof entry.id === 'string' &&
 		typeof entry.kind === 'string' &&
 		(entry.title === null || typeof entry.title === 'string') &&
@@ -116,21 +108,15 @@ export function CapsuleBadge({ thread, tagClassName }: SlotProps['thread.badges'
 /** `post.footer`: seal countdown and unlock reminder toggle for locked capsules. */
 export function CapsuleFooter({ post }: SlotProps['post.footer']) {
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
-	const fetcher = useFetcher<ExtActionResult>()
+	const action = useExtAction(EXT_ID)
 	const capsule = capsuleOf(post)
 	if (post.number !== 1 || capsule === null || capsule.unlocked) return null
 
-	const toggleSubscribe = () => {
-		void fetcher.submit(JSON.stringify({ postId: post.id }), {
-			method: 'post',
-			action: `/ext/${EXT_ID}/${capsule.subscribed ? 'unsubscribe' : 'subscribe'}`,
-			encType: 'application/json',
-		})
-	}
+	const toggleSubscribe = () =>
+		action.submit(capsule.subscribed ? 'unsubscribe' : 'subscribe', { postId: post.id })
 
 	const count = capsule.subscriberCount
-	const error =
-		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
+	const { error } = action
 	return (
 		<div className="px-4 pb-3 lg:px-5">
 			<div className="border-line bg-control/50 flex flex-col gap-2 rounded-[2px] border px-3 py-2 text-meta">
@@ -156,7 +142,7 @@ export function CapsuleFooter({ post }: SlotProps['post.footer']) {
 						<Button
 							size="sm"
 							tone={capsule.subscribed ? 'ghost' : 'secondary'}
-							isPending={fetcher.state !== 'idle'}
+							isPending={action.busy}
 							onPress={toggleSubscribe}
 						>
 							{capsule.subscribed ? (
@@ -250,108 +236,99 @@ export function ScheduleToolbarButton({ opening, openingKind }: SlotProps['compo
 				)}
 			</button>
 
-			<Modal isOpen={open} onOpenChange={setOpen}>
-				<Modal.Backdrop isKeyboardDismissDisabled={false}>
-					<Modal.Container size="sm">
-						<Modal.Dialog>
-							<KeyboardScope>
-								<form onSubmit={apply} className="flex flex-col gap-3">
-									<Modal.Header>
-										<Modal.Heading className="text-ink-strong text-heading font-bold">
-											<Trans>定时发布 / 时间胶囊</Trans>
-										</Modal.Heading>
-									</Modal.Header>
-									<Modal.Body className="flex flex-col gap-3">
-										<FormError message={error} />
-										<div
-											role="radiogroup"
-											aria-label={t`发布模式`}
-											onKeyDown={(event) => {
-												if (
-													event.key === 'ArrowLeft' ||
-													event.key === 'ArrowUp' ||
-													event.key === 'ArrowRight' ||
-													event.key === 'ArrowDown'
-												) {
-													event.preventDefault()
-													setDraftMode((cur) => (cur === 'scheduled' ? 'capsule' : 'scheduled'))
-												}
-											}}
-											className="border-line bg-page inline-flex self-start rounded-[2px] border p-0.5 text-meta"
-										>
-											<button
-												type="button"
-												role="radio"
-												aria-checked={draftMode === 'scheduled'}
-												onClick={() => setDraftMode('scheduled')}
-												className={`h-control-sm inline-flex cursor-pointer items-center rounded-[2px] px-3 transition-colors ${
-													draftMode === 'scheduled'
-														? 'bg-selected text-ink-strong font-bold'
-														: 'text-ink-weak hover:bg-hover hover:text-ink-strong'
-												}`}
-											>
-												<Trans>定时发布</Trans>
-											</button>
-											<button
-												type="button"
-												role="radio"
-												aria-checked={draftMode === 'capsule'}
-												onClick={() => setDraftMode('capsule')}
-												className={`h-control-sm inline-flex cursor-pointer items-center rounded-[2px] px-3 transition-colors ${
-													draftMode === 'capsule'
-														? 'bg-selected text-ink-strong font-bold'
-														: 'text-ink-weak hover:bg-hover hover:text-ink-strong'
-												}`}
-											>
-												<Trans>时间胶囊</Trans>
-											</button>
-										</div>
-										<label className="flex flex-col gap-1">
-											<span className="label">
-												<Trans>目标时间</Trans>
-											</span>
-											<input
-												type="datetime-local"
-												value={localValue}
-												onChange={(e) => {
-													setLocalValue(e.target.value)
-													setError(undefined)
-												}}
-												aria-label={t`选择发布或解封时间`}
-												className="input w-full"
-											/>
-										</label>
-										<p className="text-ink-weak text-meta">
-											{draftMode === 'scheduled' ? (
-												<Trans>「定时发布」到时间后才会自动发出主题，此前仅自己可见。</Trans>
-											) : (
-												<Trans>「时间胶囊」立即建立主题但严格封存正文，直到到期自动解封。</Trans>
-											)}
-										</p>
-									</Modal.Body>
-									<Modal.Footer className="flex items-center justify-end gap-2">
-										{active && (
-											<Button
-												tone="ghost"
-												className="mr-auto text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
-												onPress={clear}
-											>
-												<Trans>清除设置</Trans>
-											</Button>
-										)}
-										<Button tone="ghost" onPress={() => setOpen(false)}>
-											<Trans>取消</Trans>
-										</Button>
-										<Button tone="primary" type="submit">
-											<Trans>确定</Trans>
-										</Button>
-									</Modal.Footer>
-								</form>
-							</KeyboardScope>
-						</Modal.Dialog>
-					</Modal.Container>
-				</Modal.Backdrop>
-			</Modal>
+			<DialogModal
+				isOpen={open}
+				onOpenChange={setOpen}
+				title={<Trans>定时发布 / 时间胶囊</Trans>}
+				onSubmit={apply}
+				footerClassName="flex items-center justify-end gap-2"
+				footer={
+					<>
+						{active && (
+							<Button
+								tone="ghost"
+								className="mr-auto text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+								onPress={clear}
+							>
+								<Trans>清除设置</Trans>
+							</Button>
+						)}
+						<Button tone="ghost" onPress={() => setOpen(false)}>
+							<Trans>取消</Trans>
+						</Button>
+						<Button tone="primary" type="submit">
+							<Trans>确定</Trans>
+						</Button>
+					</>
+				}
+			>
+				<FormError message={error} />
+				<div
+					role="radiogroup"
+					aria-label={t`发布模式`}
+					onKeyDown={(event) => {
+						if (
+							event.key === 'ArrowLeft' ||
+							event.key === 'ArrowUp' ||
+							event.key === 'ArrowRight' ||
+							event.key === 'ArrowDown'
+						) {
+							event.preventDefault()
+							setDraftMode((cur) => (cur === 'scheduled' ? 'capsule' : 'scheduled'))
+						}
+					}}
+					className="border-line bg-page inline-flex self-start rounded-[2px] border p-0.5 text-meta"
+				>
+					<button
+						type="button"
+						role="radio"
+						aria-checked={draftMode === 'scheduled'}
+						onClick={() => setDraftMode('scheduled')}
+						className={`h-control-sm inline-flex cursor-pointer items-center rounded-[2px] px-3 transition-colors ${
+							draftMode === 'scheduled'
+								? 'bg-selected text-ink-strong font-bold'
+								: 'text-ink-weak hover:bg-hover hover:text-ink-strong'
+						}`}
+					>
+						<Trans>定时发布</Trans>
+					</button>
+					<button
+						type="button"
+						role="radio"
+						aria-checked={draftMode === 'capsule'}
+						onClick={() => setDraftMode('capsule')}
+						className={`h-control-sm inline-flex cursor-pointer items-center rounded-[2px] px-3 transition-colors ${
+							draftMode === 'capsule'
+								? 'bg-selected text-ink-strong font-bold'
+								: 'text-ink-weak hover:bg-hover hover:text-ink-strong'
+						}`}
+					>
+						<Trans>时间胶囊</Trans>
+					</button>
+				</div>
+				<label className="flex flex-col gap-1">
+					<span className="label">
+						<Trans>目标时间</Trans>
+					</span>
+					<input
+						type="datetime-local"
+						value={localValue}
+						onChange={(e) => {
+							setLocalValue(e.target.value)
+							setError(undefined)
+						}}
+						aria-label={t`选择发布或解封时间`}
+						className="input w-full"
+					/>
+				</label>
+				<p className="text-ink-weak text-meta">
+					{draftMode === 'scheduled' ? (
+						<Trans>「定时发布」到时间后才会自动发出主题，此前仅自己可见。</Trans>
+					) : (
+						<Trans>「时间胶囊」立即建立主题但严格封存正文，直到到期自动解封。</Trans>
+					)}
+				</p>
+			</DialogModal>
 		</>
 	)
 }
@@ -373,16 +350,7 @@ export function ScheduleTab({ profile }: SlotProps['user.profile.tabs']) {
 
 	const cancelMutation = useMutation({
 		mutationFn: async (id: string) => {
-			const res = await fetch(`/api/forum/ext/${EXT_ID}/cancel`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				credentials: 'same-origin',
-				body: JSON.stringify({ id }),
-			})
-			if (!res.ok) {
-				const body: unknown = await res.json().catch(() => null)
-				throw new Error(apiErrorTextOfBody(i18n, body) ?? tm(i18n)`操作失败，请重试`)
-			}
+			await postExtJson(EXT_ID, 'cancel', { id }, { i18n })
 		},
 		onSuccess: () => {
 			setConfirmingItem(null)

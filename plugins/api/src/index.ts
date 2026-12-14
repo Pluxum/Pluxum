@@ -7,6 +7,7 @@ import {
 	LIMITS,
 	type MetaDto,
 	type PageRequest,
+	parseQueryInt,
 	type Principal,
 } from '@pluxum/domain'
 import { definePlugin, type HttpIngress, type RawScope } from '@pluxum/sdk'
@@ -110,13 +111,8 @@ function testLoginInputOf(body: unknown): { name: string; admin: boolean } | nul
 	return { name: body.name, admin: 'admin' in body && body.admin === true }
 }
 
-/** A non-negative integer from a query string, or undefined for anything else. */
-function queryInt(value: string | undefined): number | undefined {
-	return value !== undefined && /^\d+$/.test(value) ? Number(value) : undefined
-}
-
 function pageOf(query: { page?: string; pageSize?: string }): PageRequest {
-	return { page: queryInt(query.page), pageSize: queryInt(query.pageSize) }
+	return { page: parseQueryInt(query.page), pageSize: parseQueryInt(query.pageSize) }
 }
 
 /** A long poll's `wait` (seconds) and `known` from the query, or null for a plain count. */
@@ -219,6 +215,14 @@ export class ForumApiPlugin extends definePlugin({
 		request: Request,
 		requiredScopes: readonly string[] = ['read'],
 	): Promise<Principal> {
+		return this.resolvePrincipal(request, requiredScopes, false)
+	}
+
+	private async resolvePrincipal(
+		request: Request,
+		requiredScopes: readonly string[],
+		failOnUnavailable: boolean,
+	): Promise<Principal> {
 		if (requiredScopes.includes('write')) this.requireSameOrigin(request)
 		const auth = await this.auth.authenticate(request)
 		if (
@@ -228,6 +232,9 @@ export class ForumApiPlugin extends definePlugin({
 				!requiredScopes.every((scope) => auth.scopes?.includes(scope)))
 		)
 			throw new ApiFailure(403, keyed('forbidden', 'permission.denied'))
+		if (failOnUnavailable && auth.status === 'unavailable') {
+			throw new ApiFailure(503, keyed('unavailable', 'login.unavailable'))
+		}
 		return auth.status === 'authenticated' ? this.forum.principalOf(auth.userId) : GUEST
 	}
 
@@ -479,7 +486,7 @@ export class ForumApiPlugin extends definePlugin({
 				valueOf(
 					await core.getThread(await this.viewer(c.req.raw), c.req.param('id'), {
 						...pageOf(query),
-						expandFloor: queryInt(query.expand),
+						expandFloor: parseQueryInt(query.expand),
 					}),
 				),
 			)
@@ -503,7 +510,7 @@ export class ForumApiPlugin extends definePlugin({
 					await core.locateFloor(
 						await this.viewer(c.req.raw),
 						c.req.param('id'),
-						queryInt(c.req.param('floor')) ?? 0,
+						parseQueryInt(c.req.param('floor')) ?? 0,
 						pageOf(c.req.valid('query')),
 					),
 				),
@@ -788,21 +795,7 @@ export class ForumApiPlugin extends definePlugin({
 	 * "not logged in" when the request has a session that cannot be checked.
 	 */
 	private async actor(request: Request): Promise<Principal> {
-		this.requireSameOrigin(request)
-		const authentication = await this.auth.authenticate(request)
-		if (
-			authentication.status === 'forbidden' ||
-			(authentication.status === 'authenticated' &&
-				authentication.scopes &&
-				!authentication.scopes.includes('write'))
-		)
-			throw new ApiFailure(403, keyed('forbidden', 'permission.denied'))
-		if (authentication.status === 'unavailable') {
-			throw new ApiFailure(503, keyed('unavailable', 'login.unavailable'))
-		}
-		return authentication.status === 'authenticated'
-			? this.forum.principalOf(authentication.userId)
-			: GUEST
+		return this.resolvePrincipal(request, ['write'], true)
 	}
 
 	private requireSameOrigin(request: Request): void {

@@ -1,18 +1,16 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { ForumApiService } from '@pluxum/api'
 import type { ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import {
 	failure,
-	hideSpoilersInSource,
 	isEntityId,
+	markdownExcerpt,
 	noticeDetail,
-	type ForumNotification,
-	type NoticeDetail,
+	noticeFields,
 	type Principal,
 } from '@pluxum/domain'
-import { definePlugin } from '@pluxum/sdk'
+import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { asc, desc, eq, inArray, or } from 'drizzle-orm'
 import { z } from 'zod'
@@ -76,28 +74,8 @@ const CreateOutput = z.object({
 	categorySlug: z.string(),
 })
 
-function excerptOf(body: string, max = 220): string {
-	const text = hideSpoilersInSource(body)
-		.replaceAll(/```[\s\S]*?```|~~~[\s\S]*?~~~/gu, ' ')
-		.replaceAll(/!\[[^\]]*\]\([^)]*\)/gu, ' ')
-		.replaceAll(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
-		.replaceAll(/[`*_~>#|]/gu, '')
-		.replaceAll(/\s+/gu, ' ')
-		.trim()
-	const chars = Array.from(text)
-	return chars.length <= max ? text : `${chars.slice(0, max).join('')}…`
-}
-
 function forkNoticeId(forkId: string): string {
-	const hex = createHash('sha256').update(`forked:${forkId}`).digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
-}
-
-function noticeFields(
-	detail: NoticeDetail,
-): Pick<ForumNotification, 'title' | 'titleKey' | 'titleParams'> {
-	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
+	return deterministicUuid(`forked:${forkId}`)
 }
 
 /**
@@ -288,7 +266,7 @@ export class ForumForksPlugin extends definePlugin({
 		const sourceTitle = source.threadTitle || '动态'
 		const parts: string[] = [`分叉自 [${sourceTitle} #${source.postNumber}](${sourcePath})`]
 		if (input.includeQuote !== false) {
-			const snippet = excerptOf(source.body)
+			const snippet = markdownExcerpt(source.body, 220)
 			if (snippet !== '') parts.push(`> ${snippet}`)
 		}
 		const userBody = input.body?.trim() ?? ''

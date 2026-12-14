@@ -3,13 +3,15 @@ import {
 	errorDetail,
 	failure,
 	failureOf,
+	FORUM_ERROR_HTTP_STATUS,
+	normalizeEmail,
 	validateDisplayName,
 	type ApiError,
 	type ErrorDetail,
 	type ForumErrorCode,
 	type RateBucket,
 } from '@pluxum/domain'
-import { definePlugin } from '@pluxum/sdk'
+import { definePlugin, isUniqueViolation } from '@pluxum/sdk'
 import { and, eq, gt, isNull, lt } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -35,6 +37,7 @@ import {
 
 export { ForumAccountsConfig } from './config.ts'
 export { ACCOUNTS_MIGRATIONS_DIR, accountsSchema, accountsTables, type AccountsTables }
+export { normalizeEmail } from '@pluxum/domain'
 
 /** What `accounts` provides: the `api` plugin forwards `/api/forum/accounts/*` to it. */
 export type ForumAccounts = Readonly<{
@@ -75,8 +78,6 @@ const UNVERIFIED_DENIED: ReadonlySet<string> = new Set([
 ])
 
 const PASSWORD_MAX = 256
-const EMAIL_MAX = 254
-const EMAIL = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/u
 
 const RegisterBody = z.object({
 	email: z.string(),
@@ -109,16 +110,6 @@ export type AccountDto = Readonly<{
  */
 export type AccountUserExt = Readonly<{ unverified: true }>
 
-const STATUS: Readonly<Record<ForumErrorCode | 'unavailable', number>> = {
-	invalid: 422,
-	unauthenticated: 401,
-	forbidden: 403,
-	not_found: 404,
-	conflict: 409,
-	unavailable: 503,
-	rate_limited: 429,
-}
-
 class Refusal extends Error {
 	constructor(
 		readonly status: number,
@@ -129,15 +120,7 @@ class Refusal extends Error {
 }
 
 const refuse = (code: ForumErrorCode, detail: ErrorDetail): Refusal =>
-	new Refusal(STATUS[code], failureOf(code, detail))
-
-/** A trimmed address with the domain lower-cased, or null when it does not look deliverable. */
-export function normalizeEmail(input: string): string | null {
-	const value = input.trim()
-	if (value.length === 0 || value.length > EMAIL_MAX || !EMAIL.test(value)) return null
-	const at = value.lastIndexOf('@')
-	return `${value.slice(0, at)}@${value.slice(at + 1).toLowerCase()}`
-}
+	new Refusal(FORUM_ERROR_HTTP_STATUS[code], failureOf(code, detail))
 
 function isNonLocalAdminSubject(subject: string): boolean {
 	return (
@@ -359,7 +342,7 @@ export class ForumAccountsPlugin extends definePlugin({
 			subject: `${LOCAL_SUBJECT_PREFIX}${id}`,
 			displayName: displayName.value,
 		})
-		if (user.isErr()) throw new Refusal(STATUS[user.error.code], user.error)
+		if (user.isErr()) throw new Refusal(FORUM_ERROR_HTTP_STATUS[user.error.code], user.error)
 		const inserted = await this.ctx.db
 			.transaction((tx) =>
 				tx
@@ -891,12 +874,4 @@ function accountDto(account: typeof accounts.$inferSelect): AccountDto {
 		createdAt: account.createdAt.toISOString(),
 		passwordChangedAt: account.passwordChangedAt.toISOString(),
 	}
-}
-
-/** Postgres `unique_violation`, wherever the driver puts the code. */
-function isUniqueViolation(error: unknown): boolean {
-	for (let current: unknown = error; current instanceof Error; current = current.cause) {
-		if ('code' in current && current.code === '23505') return true
-	}
-	return false
 }

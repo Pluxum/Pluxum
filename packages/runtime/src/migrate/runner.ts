@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pluginSchemaName } from '@pluxum/sdk'
-import { ensureRuntimeSystemSchema, type RuntimeDatabase } from '../db/driver.ts'
+import { ensureRuntimeSystemSchema, runTx, type RuntimeDatabase } from '../db/driver.ts'
 import { isEnoent, runSequential } from '../internal.ts'
 import { sha256Hex } from './sql-safety.ts'
 
@@ -143,21 +143,16 @@ export async function runPluginMigrations(
 			}
 
 			const statements = splitMigrationStatements(migration.sql)
-			await session.execute('BEGIN')
-			try {
-				await session.execute(`SET LOCAL search_path TO ${quoteIdent(schemaName)}, public`)
+			await runTx(session, async (tx) => {
+				await tx.execute(`SET LOCAL search_path TO ${quoteIdent(schemaName)}, public`)
 				await runSequential(statements, async (statement) => {
-					await session.execute(statement)
+					await tx.execute(statement)
 				})
-				await session.execute(
+				await tx.execute(
 					`INSERT INTO "pluxum"."migrations" ("plugin_id", "filename", "sha256") VALUES ($1, $2, $3)`,
 					[pluginId, migration.filename, checksum],
 				)
-				await session.execute('COMMIT')
-			} catch (error) {
-				await session.execute('ROLLBACK').catch(() => {})
-				throw error
-			}
+			})
 			newlyApplied.push(migration.filename)
 		})
 

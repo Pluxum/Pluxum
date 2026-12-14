@@ -8,7 +8,7 @@ import type {
 	ModerationReportDto,
 	UserProfileDto,
 } from '@pluxum/domain'
-import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
+import { createForumTestClient as client, createTestRuntime } from '@pluxum/runtime/testing'
 import { definePlugin } from '@pluxum/sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -41,31 +41,6 @@ function makeFakeAuth(revokedUsers: string[]) {
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
 			return fake as unknown as ForumAuth
 		}
-	}
-}
-
-function client(harness: TestRuntimeHarness, userId?: string) {
-	const identity: Record<string, string> = userId === undefined ? {} : { 'x-test-user': userId }
-	const send = async (path: string, init?: RequestInit) => {
-		const response = await harness.request(`/api/forum${path}`, init)
-		const text = await response.text()
-		const body = text ? JSON.parse(text) : undefined
-		return { status: response.status, body }
-	}
-	return {
-		get: (path: string) => send(path, { headers: identity }),
-		post: (path: string, payload: unknown) =>
-			send(path, {
-				method: 'POST',
-				headers: { ...identity, 'content-type': 'application/json' },
-				body: JSON.stringify(payload),
-			}),
-		patch: (path: string, payload: unknown) =>
-			send(path, {
-				method: 'PATCH',
-				headers: { ...identity, 'content-type': 'application/json' },
-				body: JSON.stringify(payload),
-			}),
 	}
 }
 

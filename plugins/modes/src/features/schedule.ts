@@ -1,14 +1,6 @@
-import { createHash } from 'node:crypto'
 import type { ForumResult, PostAfterWriteEvent, PostBeforeWriteEvent } from '@pluxum/core'
-import {
-	errorDetail,
-	failure,
-	isEntityId,
-	noticeDetail,
-	type ForumNotification,
-	type NoticeDetail,
-	type Principal,
-} from '@pluxum/domain'
+import { failure, isEntityId, noticeDetail, noticeFields, type Principal } from '@pluxum/domain'
+import { deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, asc, count, desc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -109,15 +101,17 @@ function parseFutureDate(iso: string, nowMs: number, maxDays: number) {
 }
 
 function noticeIdFor(postId: string, userId: string): string {
-	const hex = createHash('sha256').update(`capsule:${postId}:${userId}`).digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+	return deterministicUuid(`capsule:${postId}:${userId}`)
 }
 
-function noticeFields(
-	detail: NoticeDetail,
-): Pick<ForumNotification, 'title' | 'titleKey' | 'titleParams'> {
-	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
+async function countSequential<T>(
+	items: readonly T[],
+	run: (item: T) => Promise<boolean>,
+): Promise<number> {
+	return items.reduce<Promise<number>>(
+		(chain, item) => chain.then(async (n) => ((await run(item)) ? n + 1 : n)),
+		Promise.resolve(0),
+	)
 }
 
 /**
@@ -252,7 +246,7 @@ export class ScheduleFeature extends Feature {
 		if (event.kind !== 'post.update') return undefined
 		if (!this.lockedCapsulePosts.has(event.postId)) return undefined
 		if (this.unlockingPostId === event.postId) return undefined
-		return { code: 'forbidden' as const, ...errorDetail('capsule.locked_edit') }
+		return failure('forbidden', 'capsule.locked_edit')
 	}
 
 	private async onPostDeleted(event: PostAfterWriteEvent): Promise<void> {
@@ -553,21 +547,8 @@ export class ScheduleFeature extends Feature {
 				.limit(20),
 		])
 
-		const published = await duePosts.reduce<Promise<number>>(
-			(chain, row) =>
-				chain.then(async (countSoFar) =>
-					(await this.publishOne(row, now)) ? countSoFar + 1 : countSoFar,
-				),
-			Promise.resolve(0),
-		)
-
-		const unlocked = await dueCapsules.reduce<Promise<number>>(
-			(chain, row) =>
-				chain.then(async (countSoFar) =>
-					(await this.unlockOne(row, now)) ? countSoFar + 1 : countSoFar,
-				),
-			Promise.resolve(0),
-		)
+		const published = await countSequential(duePosts, (row) => this.publishOne(row, now))
+		const unlocked = await countSequential(dueCapsules, (row) => this.unlockOne(row, now))
 
 		return { published, unlocked }
 	}

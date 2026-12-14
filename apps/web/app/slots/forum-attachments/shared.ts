@@ -1,4 +1,4 @@
-import type { UserDto } from '@pluxum/domain'
+import { isRecord, type UserDto } from '@pluxum/domain'
 import { useEffect, useState } from 'react'
 import type { I18n } from '@lingui/core'
 import { t } from '@lingui/core/macro'
@@ -74,10 +74,6 @@ export type AttachmentItem = Readonly<{
 	size: number
 	isImage: boolean
 }>
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null
-}
 
 function itemOf(value: unknown): AttachmentItem | null {
 	if (!isRecord(value)) return null

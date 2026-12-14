@@ -2,7 +2,7 @@ import type { PGlite } from '@electric-sql/pglite'
 import type { PluginDatabase } from '@pluxum/sdk'
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres'
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
-import { Pool, type PoolClient } from 'pg'
+import { Pool } from 'pg'
 import { runSequential } from '../internal.ts'
 
 export interface SqlResult {
@@ -31,7 +31,9 @@ function toRecordRows(rows: readonly unknown[]): readonly Record<string, unknown
 	)
 }
 
-function execOn(client: Pick<PoolClient, 'query'>): SqlExecutor {
+function execOn(client: {
+	query(text: string, params?: unknown[]): Promise<{ readonly rows: readonly unknown[] }>
+}): SqlExecutor {
 	return {
 		async execute(text, params) {
 			const res = await client.query(text, params ? [...params] : undefined)
@@ -40,7 +42,7 @@ function execOn(client: Pick<PoolClient, 'query'>): SqlExecutor {
 	}
 }
 
-async function runTx<T>(exec: SqlExecutor, fn: (tx: SqlExecutor) => Promise<T>): Promise<T> {
+export async function runTx<T>(exec: SqlExecutor, fn: (tx: SqlExecutor) => Promise<T>): Promise<T> {
 	await exec.execute('BEGIN')
 	try {
 		const value = await fn(exec)
@@ -64,12 +66,14 @@ export function createPgRuntimeDatabase(
 	const connectionString =
 		typeof poolOrConnectionString === 'string' ? poolOrConnectionString : undefined
 
+	const poolExec = execOn(pool)
+
 	return {
 		kind: 'pg',
 		connectionString,
 		pool,
-		async execute(text, params) {
-			return execOn(pool).execute(text, params)
+		execute(text, params) {
+			return poolExec.execute(text, params)
 		},
 		async withTransaction(fn) {
 			const client = await pool.connect()
@@ -126,12 +130,7 @@ export async function createPgliteRuntimeDatabase(
 		return run
 	}
 
-	const exec: SqlExecutor = {
-		async execute(text, params) {
-			const res = await client.query(text, params ? [...params] : undefined)
-			return { rows: toRecordRows(res.rows) }
-		},
-	}
+	const exec = execOn(client)
 
 	return {
 		kind: 'pglite',

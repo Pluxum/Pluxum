@@ -52,25 +52,6 @@ export function resolveFloorJumpDirection(scrollY: number): 'top' | 'bottom' {
 	return scrollY > 240 ? 'top' : 'bottom'
 }
 
-/**
- * Computes whether the mobile reply sheet should stay open across thread switches or post count
- * changes: closes on thread change or when `nextTotal > prevTotal`, keeps open on validation errors.
- */
-export function nextMobileReplySheetOpen({
-	isOpen,
-	threadChanged,
-	prevTotal,
-	nextTotal,
-}: {
-	isOpen: boolean
-	threadChanged: boolean
-	prevTotal: number
-	nextTotal: number
-}): boolean {
-	if (threadChanged || nextTotal > prevTotal) return false
-	return isOpen
-}
-
 /** Depth 1 (`/c/:slug`) mobile thumb-zone bar: back home, category switcher sheet, post CTA. */
 export function MobileCategoryBar({
 	category,

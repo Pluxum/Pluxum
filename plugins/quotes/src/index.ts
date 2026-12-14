@@ -1,17 +1,17 @@
-import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { ForumApiService } from '@pluxum/api'
 import type { ForumAuth } from '@pluxum/auth'
 import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import {
-	hideSpoilersInSource,
 	isEntityId,
+	markdownExcerpt,
 	noticeDetail,
+	noticeFields,
 	type Principal,
 	type ThreadKind,
 } from '@pluxum/domain'
-import { definePlugin } from '@pluxum/sdk'
+import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, countDistinct, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
@@ -62,22 +62,12 @@ const QuotedByInput = z.object({ threadId: z.string().max(64) })
 
 /** A UUID (version 8, name-based) for the notice that one post quoted another. */
 export function quoteNoticeId(sourcePostId: string, targetPostId: string): string {
-	const hex = createHash('sha256').update(`quoted:${sourcePostId}:${targetPostId}`).digest('hex')
-	const variant = ((Number.parseInt(hex[16] ?? '0', 16) & 0x3) | 0x8).toString(16)
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+	return deterministicUuid(`quoted:${sourcePostId}:${targetPostId}`)
 }
 
 /** Plain text of a Markdown body, cut at `max` characters. */
 export function excerptOf(body: string, max = EXCERPT_CHARS): string {
-	const text = hideSpoilersInSource(body)
-		.replaceAll(/```[\s\S]*?```|~~~[\s\S]*?~~~/gu, ' ')
-		.replaceAll(/!\[[^\]]*\]\([^)]*\)/gu, ' ')
-		.replaceAll(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
-		.replaceAll(/[`*_~>#|]/gu, '')
-		.replaceAll(/\s+/gu, ' ')
-		.trim()
-	const chars = Array.from(text)
-	return chars.length <= max ? text : `${chars.slice(0, max).join('')}…`
+	return markdownExcerpt(body, max)
 }
 
 type SourcePost = Readonly<{
@@ -371,9 +361,7 @@ export class ForumQuotesPlugin extends definePlugin({
 				id: quoteNoticeId(source.postId, targetPostId),
 				recipientId,
 				kind: 'post.quoted',
-				title: detail.title,
-				titleKey: detail.key,
-				titleParams: detail.params,
+				...noticeFields(detail),
 				...(excerpt === '' ? {} : { body: excerpt }),
 				path: `/t/${source.threadRef}/${source.floor}`,
 				threadId: source.threadId,

@@ -1,15 +1,13 @@
 import type { PostDto, ThreadDto } from '@pluxum/domain'
-import { AlertDialog } from '@heroui/react'
 import { CircleCheck } from 'lucide-react'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useFetcher, useRouteLoaderData } from 'react-router'
+import { Link, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button } from '../../components/ui/button'
-import { FormError, MetaItem, MetaList, Tag } from '../../components/ui/display'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
-import { ConfirmDialog } from '../../components/ui/overlay'
+import { MetaItem, MetaList, Tag } from '../../components/ui/display'
+import { ConfirmDialog, ErrorDialog } from '../../components/ui/overlay'
+import { useExtAction } from '../../lib/ext-action'
 import { appHotkeys } from '../../lib/hotkeys'
 import { useIsTargetPost } from '../../lib/target-post'
 import { useThreadContext } from '../../lib/thread-context'
@@ -127,8 +125,8 @@ export function AcceptAction({ post, setMenuItems }: SlotProps['post.actions']) 
 	const { t } = useLingui()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
 	const context = useThreadContext()
-	const fetcher = useFetcher<ExtActionResult>()
-	const { submit } = fetcher
+	const action = useExtAction(EXT_ID)
+	const { submit } = action
 	const [confirmBounty, setConfirmBounty] = useState(false)
 	const [dismissedError, setDismissedError] = useState<ExtActionResult | null>(null)
 	const accepted = isAccepted(post)
@@ -144,24 +142,18 @@ export function AcceptAction({ post, setMenuItems }: SlotProps['post.actions']) 
 		context !== null && !accepted && post.author.id !== context.thread.author.id
 			? openBountyAmountOf(context.thread)
 			: null
-	const busy = fetcher.state !== 'idle'
-	const errorData = fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data : null
-	const error = errorData?.error
+	const { busy, error, errorData } = action
 
 	const [wasBusy, setWasBusy] = useState(false)
 	if (busy && !wasBusy) {
 		setWasBusy(true)
 	} else if (!busy && wasBusy) {
 		setWasBusy(false)
-		if (fetcher.data?.ok === true && confirmBounty) setConfirmBounty(false)
+		if (action.data?.ok === true && confirmBounty) setConfirmBounty(false)
 	}
 
 	const executeToggle = useCallback(
-		() =>
-			void submit(
-				{ postId: post.id, on: !accepted },
-				{ method: 'post', action: `/ext/${EXT_ID}/accept`, encType: 'application/json' },
-			),
+		() => submit('accept', { postId: post.id, on: !accepted }),
 		[submit, post.id, accepted],
 	)
 
@@ -214,36 +206,12 @@ export function AcceptAction({ post, setMenuItems }: SlotProps['post.actions']) 
 				error={error}
 				onConfirm={executeToggle}
 			/>
-			{errorOpen && (
-				<AlertDialog
-					isOpen
-					onOpenChange={(next) => {
-						if (!next) setDismissedError(errorData)
-					}}
-				>
-					<AlertDialog.Backdrop isKeyboardDismissDisabled={false}>
-						<AlertDialog.Container size="sm">
-							<AlertDialog.Dialog>
-								<KeyboardScope>
-									<AlertDialog.Header>
-										<AlertDialog.Heading className="text-ink-strong text-heading font-bold">
-											<Trans>采纳操作未成功</Trans>
-										</AlertDialog.Heading>
-									</AlertDialog.Header>
-									<AlertDialog.Body>
-										<FormError message={error} />
-									</AlertDialog.Body>
-									<AlertDialog.Footer className="flex justify-end">
-										<Button tone="primary" onPress={() => setDismissedError(errorData)}>
-											<Trans>知道了</Trans>
-										</Button>
-									</AlertDialog.Footer>
-								</KeyboardScope>
-							</AlertDialog.Dialog>
-						</AlertDialog.Container>
-					</AlertDialog.Backdrop>
-				</AlertDialog>
-			)}
+			<ErrorDialog
+				isOpen={errorOpen}
+				onClose={() => setDismissedError(errorData)}
+				title={<Trans>采纳操作未成功</Trans>}
+				error={error}
+			/>
 		</>
 	)
 }

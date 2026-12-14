@@ -4,6 +4,7 @@ import { useBlocker } from 'react-router'
 import { Button } from '../ui/button'
 import { FormError } from '../ui/display'
 import { ConfirmDialog } from '../ui/overlay'
+import { draftBody, useAdminChange, type GrantDraftItem } from '../../lib/admin'
 
 /**
  * Unsaved changes: a bar at the foot of the pane with save and discard, and a question before
@@ -56,5 +57,31 @@ export function SaveBar({
 				}}
 			/>
 		</>
+	)
+}
+
+/** Save bar wired to `POST /admin/roles/grants` for staged role-grant drafts. */
+export function GrantSaveBar({
+	draft,
+	onReset,
+}: {
+	draft: ReadonlyMap<string, GrantDraftItem>
+	onReset: () => void
+}) {
+	const change = useAdminChange()
+	return (
+		<SaveBar
+			count={draft.size}
+			pending={change.pending === 'save'}
+			error={change.error}
+			onDiscard={() => {
+				onReset()
+				change.clearError()
+			}}
+			onSave={async () => {
+				const result = await change.send('save', 'POST', '/admin/roles/grants', draftBody(draft))
+				if (result.ok) onReset()
+			}}
+		/>
 	)
 }

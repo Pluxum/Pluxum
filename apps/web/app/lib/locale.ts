@@ -1,6 +1,8 @@
 // The interface languages. Pure helpers (no Lingui import) so the server loader, the browser and
 // the tests all read a request's language the same way. Catalogs live in app/locales/<id>.po.
 
+import { formatPreferenceCookie, readCookie } from './cookies'
+
 export const LOCALES = [
 	// `label` is each language's own name and is never translated; `short` is what its button shows.
 	{ id: 'zh-CN', label: '简体中文', short: '中' },
@@ -30,16 +32,11 @@ function fromAcceptLanguage(header: string): LocaleId | null {
 
 /** The language the request asks for: its cookie, else its Accept-Language, else the default. */
 export function localeFromRequest(request: Pick<Request, 'headers'>): LocaleId {
-	for (const part of (request.headers.get('cookie') ?? '').split(';')) {
-		const separator = part.indexOf('=')
-		if (separator > 0 && part.slice(0, separator).trim() === LOCALE_COOKIE) {
-			const value = part.slice(separator + 1).trim()
-			if (isLocaleId(value)) return value
-		}
-	}
+	const value = readCookie(request.headers.get('cookie'), LOCALE_COOKIE)
+	if (isLocaleId(value)) return value
 	return fromAcceptLanguage(request.headers.get('accept-language') ?? '') ?? DEFAULT_LOCALE
 }
 
 export function localeCookie(id: LocaleId): string {
-	return `${LOCALE_COOKIE}=${id}; Path=/; Max-Age=31536000; SameSite=Lax`
+	return formatPreferenceCookie(LOCALE_COOKIE, id)
 }
