@@ -176,7 +176,7 @@ export class ForumAuthPlugin
 	private sessions!: SessionStore
 	private oidc: OidcClient | undefined
 
-	override setup(): ForumAuthPlugin {
+	override setup(): ForumAuth {
 		const repaired = repairBase64Url()
 		if (repaired.length > 0) {
 			this.ctx.log.warn(`replaced base64url-unaware runtime fallbacks: ${repaired.join(', ')}`)
@@ -206,7 +206,28 @@ export class ForumAuthPlugin
 			}
 			this.oidc = nextOidc
 		})
-		return this
+		return {
+			registerRequestAuthenticator: this.registerRequestAuthenticator.bind(this),
+			registerMailer: this.registerMailer.bind(this),
+			mailer: this.mailer.bind(this),
+			registerPasswordLogin: this.registerPasswordLogin.bind(this),
+			passwordLoginAvailable: this.passwordLoginAvailable.bind(this),
+			adminSubjects: this.adminSubjects.bind(this),
+			loginAvailable: this.loginAvailable.bind(this),
+			providerLabel: this.providerLabel.bind(this),
+			publicOrigin: this.publicOrigin.bind(this),
+			openSession: this.openSession.bind(this),
+			authenticate: this.authenticate.bind(this),
+			allowsOrigin: this.allowsOrigin.bind(this),
+			beginLogin: this.beginLogin.bind(this),
+			completeLogin: this.completeLogin.bind(this),
+			logout: this.logout.bind(this),
+			logoutEverywhere: this.logoutEverywhere.bind(this),
+			revokeUserSessions: this.revokeUserSessions.bind(this),
+			backchannelLogout: this.backchannelLogout.bind(this),
+			testLoginAvailable: this.testLoginAvailable.bind(this),
+			testLogin: this.testLogin.bind(this),
+		}
 	}
 
 	/** Registers a secondary request authenticator (e.g. bearer PATs) checked when no cookie session exists. */
