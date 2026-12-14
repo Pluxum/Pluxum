@@ -42,14 +42,15 @@ import {
 	createPgliteRuntimeDatabase,
 	loadOrCreateKeyringFile,
 	parseRedisConnectionsEnv,
+	PgConfigStore,
+	PgSecretStore,
 	PluxumRuntime,
 	registerSharedModuleHooks,
+	resolveRuntimeStorage,
 	resolveSharedModulesWith,
 	RuntimeRedisManager,
-	RuntimeStorageManager,
 	RuntimeWorkersManager,
 	type RuntimeDatabase,
-	type RuntimeStorageDriverConfig,
 } from '@pluxum/runtime'
 import {
 	createInProcessFetch,
@@ -121,24 +122,18 @@ function resolveRedisManager(): RuntimeRedisManager | undefined {
 	])
 }
 
-function resolveStorageManager(dataDir: string): RuntimeStorageManager {
-	const endpoint = process.env.PLUXUM_STORAGE_S3_ENDPOINT?.trim()
-	const accessKeyId = process.env.PLUXUM_STORAGE_S3_ACCESS_KEY_ID?.trim()
-	const secretAccessKey = process.env.PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY?.trim()
-	if (endpoint && accessKeyId && secretAccessKey) {
-		const cfg: RuntimeStorageDriverConfig = {
-			type: 's3',
-			endpoint,
-			accessKeyId,
-			secretAccessKey,
-			region: process.env.PLUXUM_STORAGE_S3_REGION?.trim() || undefined,
-		}
-		return new RuntimeStorageManager(cfg)
-	}
-	return new RuntimeStorageManager({
-		type: 'local',
-		rootDir: process.env.PLUXUM_STORAGE_DIR?.trim() || resolve(dataDir, 'storage'),
-	})
+function resolveStorageManager(
+	dataDir: string,
+	db: RuntimeDatabase,
+	keyring: Awaited<ReturnType<typeof loadOrCreateKeyringFile>>,
+) {
+	return resolveRuntimeStorage({
+		dataDir,
+		env: process.env,
+		configStore: new PgConfigStore(db),
+		secretStore: new PgSecretStore(db, keyring),
+		legacyBaseDir: process.env.PLUXUM_STORAGE_LEGACY_BASE_DIR?.trim() || process.cwd(),
+	}).then((resolved) => resolved.manager)
 }
 
 /** Seeds auth config on first boot only; afterwards `pluxum.config` is the source of truth. */
@@ -210,7 +205,9 @@ async function bootWebHost(): Promise<HostBootState> {
 	const keyring = await loadOrCreateKeyringFile(
 		process.env.PLUXUM_SECRET_KEY_FILE?.trim() || resolve(dataDir, 'secret-keyring.json'),
 	)
-	const storage = resolveStorageManager(dataDir)
+	const storage = await getOrCreateDevSingleton('pluxum-web:storage', () =>
+		resolveStorageManager(dataDir, db, keyring),
+	)
 	const workers = getOrCreateDevSingleton(
 		'pluxum-web:workers',
 		() => new RuntimeWorkersManager({ entries: { og: OG_WORKER_FILE } }),
