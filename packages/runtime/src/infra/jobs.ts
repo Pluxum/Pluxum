@@ -2,6 +2,7 @@ import type { PluginJobEnqueueOptions, PluginJobs, PluginLogger } from '@pluxum/
 import { Cron } from 'croner'
 import { PgBoss } from 'pg-boss'
 import type { RuntimeDatabase } from '../db/driver.ts'
+import { runSequential } from '../internal.ts'
 
 const MULTIPLIERS: Readonly<Record<string, number>> = {
 	ms: 1,
@@ -122,6 +123,22 @@ export class RuntimeJobsManager {
 		scope.queues.add(queueName)
 	}
 
+	private async registerBossWorker(
+		boss: PgBoss,
+		pluginId: string,
+		queueName: string,
+		handler: () => void | Promise<void>,
+	): Promise<void> {
+		await this.ensureQueue(boss, queueName)
+		this.recordWorker(
+			pluginId,
+			queueName,
+			await boss.work(queueName, async () => {
+				await handler()
+			}),
+		)
+	}
+
 	private scheduleTimeout(pluginId: string, delayMs: number, fn: () => void): void {
 		const scope = this.getScope(pluginId)
 		const timer = setTimeout(
@@ -160,29 +177,24 @@ export class RuntimeJobsManager {
 				})
 		}
 
+		let stopHandle: () => void
 		const cronExpr = intervalToCron(interval)
 		if (cronExpr || interval.trim().includes(' ')) {
 			const job = new Cron(cronExpr ?? interval.trim(), invoke)
-			const cleanup = () => {
-				if (stopped) return
-				stopped = true
-				job.stop()
-				scope.memoryCleanups.delete(cleanup)
+			stopHandle = () => job.stop()
+		} else {
+			const ms = parseIntervalMs(interval)
+			if (ms === null || ms <= 0) {
+				throw new TypeError(`Invalid job interval or cron expression: "${interval}"`)
 			}
-			scope.memoryCleanups.add(cleanup)
-			return cleanup
+			const timer = setInterval(invoke, ms)
+			timer.unref?.()
+			stopHandle = () => clearInterval(timer)
 		}
-
-		const ms = parseIntervalMs(interval)
-		if (ms === null || ms <= 0) {
-			throw new TypeError(`Invalid job interval or cron expression: "${interval}"`)
-		}
-		const timer = setInterval(invoke, ms)
-		timer.unref?.()
 		const cleanup = () => {
 			if (stopped) return
 			stopped = true
-			clearInterval(timer)
+			stopHandle()
 			scope.memoryCleanups.delete(cleanup)
 		}
 		scope.memoryCleanups.add(cleanup)
@@ -197,14 +209,7 @@ export class RuntimeJobsManager {
 				const cronExpr = pgBossCronOf(interval)
 				if (boss && cronExpr) {
 					const queueName = queueOf(name)
-					await this.ensureQueue(boss, queueName)
-					this.recordWorker(
-						pluginId,
-						queueName,
-						await boss.work(queueName, async () => {
-							await handler()
-						}),
-					)
+					await this.registerBossWorker(boss, pluginId, queueName, handler)
 					this.getScope(pluginId).scheduledNames.add(queueName)
 					await boss.schedule(queueName, cronExpr)
 					return
@@ -219,14 +224,7 @@ export class RuntimeJobsManager {
 				const boss = await this.ensureBoss()
 				if (boss) {
 					const queueName = queueOf(name)
-					await this.ensureQueue(boss, queueName)
-					this.recordWorker(
-						pluginId,
-						queueName,
-						await boss.work(queueName, async () => {
-							await handler()
-						}),
-					)
+					await this.registerBossWorker(boss, pluginId, queueName, handler)
 					// `at()` runs on every start; the key makes a re-declared run reuse the job it
 					// already made (pending or finished, while pg-boss still keeps it) instead of adding one.
 					const singletonKey = targetDate.toISOString()
@@ -251,18 +249,14 @@ export class RuntimeJobsManager {
 					const sendOpts =
 						options?.retryLimit !== undefined ? { retryLimit: options.retryLimit } : null
 					if (options?.startAfter !== undefined) {
-						if (options.startAfter instanceof Date) {
-							await boss.sendAfter(queueName, data, sendOpts, options.startAfter)
-						} else if (typeof options.startAfter === 'number') {
-							await boss.sendAfter(
-								queueName,
-								data,
-								sendOpts,
-								Math.max(0, Math.ceil(options.startAfter / 1000)),
-							)
-						} else {
-							await boss.sendAfter(queueName, data, sendOpts, options.startAfter)
-						}
+						const after =
+							typeof options.startAfter === 'number'
+								? Math.max(0, Math.ceil(options.startAfter / 1000))
+								: options.startAfter
+						if (after instanceof Date) await boss.sendAfter(queueName, data, sendOpts, after)
+						else if (typeof after === 'number')
+							await boss.sendAfter(queueName, data, sendOpts, after)
+						else await boss.sendAfter(queueName, data, sendOpts, after)
 					} else {
 						await boss.send(queueName, data, sendOpts ?? undefined)
 					}
@@ -289,23 +283,18 @@ export class RuntimeJobsManager {
 				const boss = await this.ensureBoss()
 				if (boss) {
 					await this.ensureQueue(boss, queueName)
-					const id = await boss.work(queueName, async (jobs) => {
-						await jobs.reduce<Promise<void>>(
-							(chain, job) =>
-								chain.then(async () => {
-									const data =
-										typeof job.data === 'object' &&
-										job.data !== null &&
-										'payload' in job.data &&
-										Object.keys(job.data).length === 1
-											? Reflect.get(job.data, 'payload')
-											: job.data
-									await handler(data)
-									return undefined
-								}),
-							Promise.resolve(),
-						)
-					})
+					const id = await boss.work(queueName, (jobs) =>
+						runSequential(jobs, async (job) => {
+							const data =
+								typeof job.data === 'object' &&
+								job.data !== null &&
+								'payload' in job.data &&
+								Object.keys(job.data).length === 1
+									? Reflect.get(job.data, 'payload')
+									: job.data
+							await handler(data)
+						}),
+					)
 					this.recordWorker(pluginId, queueName, id)
 					return
 				}

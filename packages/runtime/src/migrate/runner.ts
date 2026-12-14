@@ -2,6 +2,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pluginSchemaName } from '@pluxum/sdk'
 import { ensureRuntimeSystemSchema, type RuntimeDatabase } from '../db/driver.ts'
+import { isEnoent, runSequential } from '../internal.ts'
 import { sha256Hex } from './sql-safety.ts'
 
 export interface MigrationScript {
@@ -10,20 +11,6 @@ export interface MigrationScript {
 }
 
 export type MigrationSource = string | readonly MigrationScript[]
-
-async function runSequential<T>(
-	items: readonly T[],
-	fn: (item: T) => Promise<void>,
-): Promise<void> {
-	await items.reduce<Promise<void>>(
-		(chain, item) =>
-			chain.then(async () => {
-				await fn(item)
-				return undefined
-			}),
-		Promise.resolve(),
-	)
-}
 
 export class MigrationChecksumMismatchError extends Error {
 	readonly pluginId: string
@@ -86,9 +73,7 @@ export async function readMigrationsFromDir(migrationsDir: string): Promise<Migr
 	try {
 		files = (await readdir(dir)).filter((name) => name.endsWith('.sql')).toSorted()
 	} catch (error) {
-		const code =
-			typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
-		if (code === 'ENOENT') return []
+		if (isEnoent(error)) return []
 		throw error
 	}
 	return Promise.all(

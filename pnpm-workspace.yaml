@@ -67,7 +67,6 @@ catalogs:
     '@tiptap/suggestion': 3.32.2
     '@types/react': ^19.3.0
     '@types/react-dom': ^19.3.0
-    '@vitejs/plugin-react': ^6.2.1
     isbot: ^5.2.2
     lenis: 1.3.30
     lucide-react: ^1.67.0

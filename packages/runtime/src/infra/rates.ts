@@ -89,11 +89,12 @@ function consumeMemory(
 	const usedUnits = current * windowMs + previous * (windowMs - (now - windowStart))
 	const capacity = limit * windowMs
 	const costUnits = cost * windowMs
+	const resetAtOf = (cur: number) =>
+		cur > 0 ? windowStart + 2 * windowMs : previous > 0 ? windowStart + windowMs : now
 	if (costUnits <= capacity - usedUnits) {
 		current += cost
 		const remaining = Math.max(0, Math.floor((capacity - (usedUnits + costUnits)) / windowMs))
-		const resetAt =
-			current > 0 ? windowStart + 2 * windowMs : previous > 0 ? windowStart + windowMs : now
+		const resetAt = resetAtOf(current)
 		if (!existing && store.size >= maxEntries) {
 			const oldest = store.keys().next()
 			if (!oldest.done) store.delete(oldest.value)
@@ -102,8 +103,7 @@ function consumeMemory(
 		return { allowed: true, remaining, resetAt, retryAfterMs: 0 }
 	}
 	const remaining = Math.max(0, Math.floor((capacity - usedUnits) / windowMs))
-	const resetAt =
-		current > 0 ? windowStart + 2 * windowMs : previous > 0 ? windowStart + windowMs : now
+	const resetAt = resetAtOf(current)
 	let retryAfterMs = Math.max(1, resetAt - now)
 	if (cost <= limit) {
 		const deficit = costUnits - (capacity - usedUnits)

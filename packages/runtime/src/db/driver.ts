@@ -3,6 +3,7 @@ import type { PluginDatabase } from '@pluxum/sdk'
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres'
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { Pool, type PoolClient } from 'pg'
+import { runSequential } from '../internal.ts'
 
 export interface SqlResult {
 	readonly rows: readonly Record<string, unknown>[]
@@ -39,15 +40,14 @@ function execOn(client: Pick<PoolClient, 'query'>): SqlExecutor {
 	}
 }
 
-async function runTx<T>(client: PoolClient, fn: (tx: SqlExecutor) => Promise<T>): Promise<T> {
-	const exec = execOn(client)
-	await client.query('BEGIN')
+async function runTx<T>(exec: SqlExecutor, fn: (tx: SqlExecutor) => Promise<T>): Promise<T> {
+	await exec.execute('BEGIN')
 	try {
 		const value = await fn(exec)
-		await client.query('COMMIT')
+		await exec.execute('COMMIT')
 		return value
 	} catch (error) {
-		await client.query('ROLLBACK').catch(() => {})
+		await exec.execute('ROLLBACK').catch(() => {})
 		throw error
 	}
 }
@@ -74,7 +74,7 @@ export function createPgRuntimeDatabase(
 		async withTransaction(fn) {
 			const client = await pool.connect()
 			try {
-				return await runTx(client, fn)
+				return await runTx(execOn(client), fn)
 			} finally {
 				client.release()
 			}
@@ -140,17 +140,7 @@ export async function createPgliteRuntimeDatabase(
 			return serialize(() => exec.execute(text, params))
 		},
 		withTransaction(fn) {
-			return serialize(async () => {
-				await exec.execute('BEGIN')
-				try {
-					const value = await fn(exec)
-					await exec.execute('COMMIT')
-					return value
-				} catch (error) {
-					await exec.execute('ROLLBACK').catch(() => {})
-					throw error
-				}
-			})
+			return serialize(() => runTx(exec, fn))
 		},
 		withAdvisoryLock(_lockName, fn) {
 			return serialize(() => fn(exec))
@@ -168,72 +158,66 @@ export async function createPgliteRuntimeDatabase(
 
 const initializedDbs = new WeakSet<RuntimeDatabase>()
 
+const SYSTEM_SCHEMA_DDL = [
+	`CREATE SCHEMA IF NOT EXISTS "pluxum"`,
+	`CREATE TABLE IF NOT EXISTS "pluxum"."plugins" (
+		"id" text PRIMARY KEY NOT NULL,
+		"version" text NOT NULL,
+		"source" text NOT NULL,
+		"enabled" boolean DEFAULT true NOT NULL,
+		"status" text DEFAULT 'registered' NOT NULL,
+		"error" text,
+		"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+	)`,
+	`CREATE TABLE IF NOT EXISTS "pluxum"."plugin_versions" (
+		"plugin_id" text NOT NULL,
+		"version" text NOT NULL,
+		"integrity" text,
+		"manifest" jsonb NOT NULL,
+		"installed_at" timestamp with time zone DEFAULT now() NOT NULL,
+		"active" boolean DEFAULT false NOT NULL,
+		PRIMARY KEY ("plugin_id", "version")
+	)`,
+	`CREATE TABLE IF NOT EXISTS "pluxum"."config" (
+		"plugin_id" text PRIMARY KEY NOT NULL,
+		"value" jsonb DEFAULT '{}'::jsonb NOT NULL,
+		"revision" integer DEFAULT 1 NOT NULL,
+		"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+	)`,
+	`CREATE TABLE IF NOT EXISTS "pluxum"."secrets" (
+		"plugin_id" text NOT NULL,
+		"secret_key" text NOT NULL,
+		"jwe" text NOT NULL,
+		"kid" text NOT NULL,
+		"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+		PRIMARY KEY ("plugin_id", "secret_key")
+	)`,
+	`CREATE TABLE IF NOT EXISTS "pluxum"."migrations" (
+		"plugin_id" text NOT NULL,
+		"filename" text NOT NULL,
+		"sha256" text NOT NULL,
+		"applied_at" timestamp with time zone DEFAULT now() NOT NULL,
+		PRIMARY KEY ("plugin_id", "filename")
+	)`,
+	`CREATE TABLE IF NOT EXISTS "pluxum"."audit_log" (
+		"id" uuid PRIMARY KEY NOT NULL,
+		"actor_id" text,
+		"action" text NOT NULL,
+		"target_type" text NOT NULL,
+		"target_id" text NOT NULL,
+		"detail" jsonb,
+		"created_at" timestamp with time zone DEFAULT now() NOT NULL
+	)`,
+] as const
+
 /** Ensures the runtime's own `pluxum` system schema and tables exist. */
 export async function ensureRuntimeSystemSchema(db: RuntimeDatabase): Promise<void> {
 	if (initializedDbs.has(db)) return
 	await db.withAdvisoryLock('pluxum:system-schema', async (exec) => {
 		if (initializedDbs.has(db)) return
-		await exec.execute(`CREATE SCHEMA IF NOT EXISTS "pluxum"`)
-		await exec.execute(`
-			CREATE TABLE IF NOT EXISTS "pluxum"."plugins" (
-				"id" text PRIMARY KEY NOT NULL,
-				"version" text NOT NULL,
-				"source" text NOT NULL,
-				"enabled" boolean DEFAULT true NOT NULL,
-				"status" text DEFAULT 'registered' NOT NULL,
-				"error" text,
-				"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-			)
-		`)
-		await exec.execute(`
-			CREATE TABLE IF NOT EXISTS "pluxum"."plugin_versions" (
-				"plugin_id" text NOT NULL,
-				"version" text NOT NULL,
-				"integrity" text,
-				"manifest" jsonb NOT NULL,
-				"installed_at" timestamp with time zone DEFAULT now() NOT NULL,
-				"active" boolean DEFAULT false NOT NULL,
-				PRIMARY KEY ("plugin_id", "version")
-			)
-		`)
-		await exec.execute(`
-			CREATE TABLE IF NOT EXISTS "pluxum"."config" (
-				"plugin_id" text PRIMARY KEY NOT NULL,
-				"value" jsonb DEFAULT '{}'::jsonb NOT NULL,
-				"revision" integer DEFAULT 1 NOT NULL,
-				"updated_at" timestamp with time zone DEFAULT now() NOT NULL
-			)
-		`)
-		await exec.execute(`
-			CREATE TABLE IF NOT EXISTS "pluxum"."secrets" (
-				"plugin_id" text NOT NULL,
-				"secret_key" text NOT NULL,
-				"jwe" text NOT NULL,
-				"kid" text NOT NULL,
-				"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-				PRIMARY KEY ("plugin_id", "secret_key")
-			)
-		`)
-		await exec.execute(`
-			CREATE TABLE IF NOT EXISTS "pluxum"."migrations" (
-				"plugin_id" text NOT NULL,
-				"filename" text NOT NULL,
-				"sha256" text NOT NULL,
-				"applied_at" timestamp with time zone DEFAULT now() NOT NULL,
-				PRIMARY KEY ("plugin_id", "filename")
-			)
-		`)
-		await exec.execute(`
-			CREATE TABLE IF NOT EXISTS "pluxum"."audit_log" (
-				"id" uuid PRIMARY KEY NOT NULL,
-				"actor_id" text,
-				"action" text NOT NULL,
-				"target_type" text NOT NULL,
-				"target_id" text NOT NULL,
-				"detail" jsonb,
-				"created_at" timestamp with time zone DEFAULT now() NOT NULL
-			)
-		`)
+		await runSequential(SYSTEM_SCHEMA_DDL, async (sql) => {
+			await exec.execute(sql)
+		})
 		initializedDbs.add(db)
 	})
 }

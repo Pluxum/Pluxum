@@ -179,7 +179,7 @@ export type ParsedThreadRef =
 	| Readonly<{ kind: 'number'; number: number; slug: string }>
 
 /**
- * Parses a thread URL segment (`1001`, `1001-pluxel-hmr`, or a legacy 36-char UUID).
+ * Parses a thread URL segment (`1001`, `1001-hello-world`, or a legacy 36-char UUID).
  * UUIDs are checked first so a UUID whose first 8 hex digits are all decimal is never misread as
  * a thread number.
  */

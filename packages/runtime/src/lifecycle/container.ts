@@ -27,6 +27,7 @@ import { RuntimeRatesManager } from '../infra/rates.ts'
 import { createPluginRedisView, NOOP_REDIS_MANAGER, type RedisManagerLike } from '../infra/redis.ts'
 import type { RuntimeStorageManager } from '../infra/storage.ts'
 import type { RuntimeWorkersManager } from '../infra/workers.ts'
+import { runSequential } from '../internal.ts'
 import { readPluginManifest, topoSortPlugins, type StaticPluginReview } from '../loader/manifest.ts'
 import { runPluginMigrations, type MigrationSource } from '../migrate/runner.ts'
 import type { SecretKeyring } from '../secrets/jwe.ts'
@@ -121,11 +122,29 @@ function isObjectLike(value: unknown): value is object {
 	return (typeof value === 'object' || typeof value === 'function') && value !== null
 }
 
-function runSequential<T>(
-	items: readonly T[],
-	fn: (item: T) => void | Promise<void>,
-): Promise<void> {
-	return items.reduce<Promise<void>>((chain, item) => chain.then(() => fn(item)), Promise.resolve())
+function unwrapDefaultExport(mod: unknown): unknown {
+	return typeof mod === 'object' && mod !== null && 'default' in mod
+		? Reflect.get(mod, 'default')
+		: mod
+}
+
+const UNCONFIGURED_STORAGE = {
+	async put() {
+		throw new Error('ctx.storage is not configured on this runtime')
+	},
+	async get() {
+		return null
+	},
+	async delete() {},
+	async exists() {
+		return false
+	},
+}
+
+const UNCONFIGURED_WORKERS = {
+	async run(): Promise<never> {
+		throw new Error('ctx.workers is not configured on this runtime')
+	},
 }
 
 /**
@@ -285,10 +304,7 @@ export class PluxumRuntime {
 		const review = await readPluginManifest(pluginDir)
 		const entryUrl = pathToFileURL(resolve(review.entryPath)).href
 		const mod: unknown = await import(entryUrl)
-		const candidate =
-			typeof mod === 'object' && mod !== null && 'default' in mod
-				? Reflect.get(mod, 'default')
-				: mod
+		const candidate = unwrapDefaultExport(mod)
 		if (!isPluxumPluginClass(candidate)) {
 			throw new TypeError(
 				`External plugin "${review.manifest.name}" entry "${review.entryPath}" must default-export a definePlugin(...) class`,
@@ -357,13 +373,7 @@ export class PluxumRuntime {
 	}
 
 	async startAll(): Promise<void> {
-		const descriptors = [...this.plugins.values()].map((entry) => ({
-			id: entry.id,
-			inject: entry.spec.inject,
-			optional: entry.spec.optional,
-			provides: entry.spec.provides,
-		}))
-		const topo = topoSortPlugins(descriptors)
+		const topo = topoSortPlugins(this.descriptorsOf(this.plugins.values()))
 
 		for (const missing of topo.missingDependencies) {
 			const entry = this.plugins.get(missing.pluginId)
@@ -380,21 +390,7 @@ export class PluxumRuntime {
 			throw new Error(`Plugin dependency cycle detected involving: ${topo.cycles.join(', ')}`)
 		}
 
-		await runSequential(topo.order, async (id) => {
-			const entry = this.plugins.get(id)
-			if (!entry) return
-			const missingRunningReq = (entry.spec.inject ?? []).filter((service) => {
-				const providerId = this.serviceProviders.get(service)
-				return !providerId || this.plugins.get(providerId)?.status !== 'running'
-			})
-			if (missingRunningReq.length > 0) {
-				entry.status = 'missing-deps'
-				entry.missingDependencies = missingRunningReq
-				entry.error = new Error(`Required provider(s) not running: ${missingRunningReq.join(', ')}`)
-				return
-			}
-			await this.startSingle(entry)
-		})
+		await this.startIds(topo.order)
 		if (topo.order.length > 0) {
 			this.bumpEpoch()
 		}
@@ -408,20 +404,11 @@ export class PluxumRuntime {
 			? this.collectRunningDependents(id, 'optional')
 			: []
 
-		await runSequential(runningOptionalDependents.toReversed(), async (depId) => {
-			const dep = this.plugins.get(depId)
-			if (dep) await this.stopSingle(dep)
-		})
-
+		await this.stopIds(runningOptionalDependents.toReversed())
 		await this.startSingle(entry)
 
 		if (this.getState(id)?.status === 'running') {
-			await runSequential(runningOptionalDependents, async (depId) => {
-				const dep = this.plugins.get(depId)
-				if (dep && dep.status !== 'running') {
-					await this.startSingle(dep)
-				}
-			})
+			await this.startIds(runningOptionalDependents, true)
 		}
 		this.bumpEpoch()
 	}
@@ -451,10 +438,7 @@ export class PluxumRuntime {
 		await this.stopSingle(entry)
 
 		// Optional-only dependents restart without the stopped service.
-		await runSequential(optionalToRestart.toReversed(), async (depId) => {
-			const dep = this.plugins.get(depId)
-			if (dep) await this.startSingle(dep)
-		})
+		await this.startIds(optionalToRestart.toReversed())
 		this.bumpEpoch()
 	}
 
@@ -474,10 +458,7 @@ export class PluxumRuntime {
 	}
 
 	async reloadModule(id: string, moduleExports: unknown): Promise<void> {
-		const candidate =
-			typeof moduleExports === 'object' && moduleExports !== null && 'default' in moduleExports
-				? Reflect.get(moduleExports, 'default')
-				: moduleExports
+		const candidate = unwrapDefaultExport(moduleExports)
 		if (!isPluxumPluginClass(candidate)) {
 			throw new TypeError(
 				`Reloaded module for plugin "${id}" must default-export a definePlugin(...) class`,
@@ -491,11 +472,7 @@ export class PluxumRuntime {
 		const runningDependents =
 			entry.status === 'running' ? this.collectRunningDependents(id, 'all') : []
 
-		await runSequential(runningDependents.toReversed(), async (depId) => {
-			const dep = this.plugins.get(depId)
-			if (dep) await this.stopSingle(dep)
-		})
-
+		await this.stopIds(runningDependents.toReversed())
 		if (entry.status === 'running') {
 			await this.stopSingle(entry)
 		}
@@ -515,10 +492,7 @@ export class PluxumRuntime {
 		await this.startSingle(entry)
 
 		if (this.getState(id)?.status === 'running') {
-			await runSequential(runningDependents, async (depId) => {
-				const dep = this.plugins.get(depId)
-				if (dep) await this.startSingle(dep)
-			})
+			await this.startIds(runningDependents)
 		}
 		this.bumpEpoch()
 	}
@@ -583,30 +557,38 @@ export class PluxumRuntime {
 	}
 
 	async close(): Promise<void> {
-		const runningIds = [...this.plugins.values()]
-			.filter((entry) => entry.status === 'running')
-			.map((entry) => ({
-				id: entry.id,
-				inject: entry.spec.inject,
-				optional: entry.spec.optional,
-				provides: entry.spec.provides,
-			}))
-		const topo = topoSortPlugins(runningIds)
-		const stopOrder = topo.order.toReversed()
-		await runSequential(stopOrder, async (id) => {
-			const entry = this.plugins.get(id)
-			if (entry && entry.status === 'running') {
-				await this.stopSingle(entry)
-			}
-		})
+		const running = [...this.plugins.values()].filter((entry) => entry.status === 'running')
+		const stopOrder = topoSortPlugins(this.descriptorsOf(running)).order.toReversed()
+		await this.stopIds(stopOrder, true)
 		await runSequential([...this.plugins.values()], async (entry) => {
-			if (entry.status === 'running') {
-				await this.stopSingle(entry)
-			}
+			if (entry.status === 'running') await this.stopSingle(entry)
 		})
 		await this.jobsManager.close()
 		await this.cacheManager.close()
 		await this.workersManager?.close()
+	}
+
+	private descriptorsOf(entries: Iterable<InternalPluginEntry>) {
+		return [...entries].map((entry) => ({
+			id: entry.id,
+			inject: entry.spec.inject,
+			optional: entry.spec.optional,
+			provides: entry.spec.provides,
+		}))
+	}
+
+	private startIds(ids: readonly string[], skipRunning = false): Promise<void> {
+		return runSequential(ids, async (id) => {
+			const entry = this.plugins.get(id)
+			if (entry && (!skipRunning || entry.status !== 'running')) await this.startSingle(entry)
+		})
+	}
+
+	private stopIds(ids: readonly string[], onlyRunning = false): Promise<void> {
+		return runSequential(ids, async (id) => {
+			const entry = this.plugins.get(id)
+			if (entry && (!onlyRunning || entry.status === 'running')) await this.stopSingle(entry)
+		})
 	}
 
 	private requireEntry(id: string): InternalPluginEntry {
@@ -640,13 +622,9 @@ export class PluxumRuntime {
 			}
 		}
 
-		const allDescriptors = [...this.plugins.values()].map((entry) => ({
-			id: entry.id,
-			inject: entry.spec.inject,
-			optional: entry.spec.optional,
-			provides: entry.spec.provides,
-		}))
-		return topoSortPlugins(allDescriptors).order.filter((id) => affected.has(id))
+		return topoSortPlugins(this.descriptorsOf(this.plugins.values())).order.filter((id) =>
+			affected.has(id),
+		)
 	}
 
 	private buildContext(
@@ -686,27 +664,8 @@ export class PluxumRuntime {
 			jobs: this.jobsManager.forPlugin(pluginId),
 			cache: this.cacheManager.forPlugin(pluginId),
 			rates: this.ratesManager.forPlugin(pluginId),
-			storage: this.storageManager
-				? this.storageManager.forPlugin(pluginId)
-				: {
-						async put() {
-							throw new Error('ctx.storage is not configured on this runtime')
-						},
-						async get() {
-							return null
-						},
-						async delete() {},
-						async exists() {
-							return false
-						},
-					},
-			workers: this.workersManager
-				? this.workersManager.forPlugin(pluginId)
-				: {
-						async run() {
-							throw new Error('ctx.workers is not configured on this runtime')
-						},
-					},
+			storage: this.storageManager ? this.storageManager.forPlugin(pluginId) : UNCONFIGURED_STORAGE,
+			workers: this.workersManager ? this.workersManager.forPlugin(pluginId) : UNCONFIGURED_WORKERS,
 			http: createPluginOutboundHttp(
 				pluginId,
 				entry.manifest?.manifest.pluxum.capabilities?.network,
@@ -803,17 +762,16 @@ export class PluxumRuntime {
 			entry.status = 'failed'
 			entry.error = error instanceof Error ? error : new Error(String(error))
 			this.rootLogger.error({ plugin: entry.id, error: entry.error }, 'Plugin failed to start')
-			await this.runDisposers(entry)
-			await this.jobsManager.disposePlugin(entry.id)
-			this.secretStore.clearPluginCache(entry.id)
-			if (entry.spec.provides) {
-				this.activeServices.delete(entry.spec.provides)
-			}
-			entry.instance = undefined
+			await this.teardownSingle(entry)
 		}
 	}
 
 	private async stopSingle(entry: InternalPluginEntry): Promise<void> {
+		await this.teardownSingle(entry)
+		entry.status = 'stopped'
+	}
+
+	private async teardownSingle(entry: InternalPluginEntry): Promise<void> {
 		if (entry.spec.provides) {
 			this.activeServices.delete(entry.spec.provides)
 		}
@@ -823,7 +781,6 @@ export class PluxumRuntime {
 		entry.configListeners = []
 		entry.liveConfigRef = undefined
 		entry.instance = undefined
-		entry.status = 'stopped'
 	}
 
 	private async runDisposers(entry: InternalPluginEntry): Promise<void> {

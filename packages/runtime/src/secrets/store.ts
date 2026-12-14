@@ -1,6 +1,7 @@
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { ensureRuntimeSystemSchema, type RuntimeDatabase } from '../db/driver.ts'
+import { isEnoent, runSequential } from '../internal.ts'
 import {
 	createKeyring,
 	decryptSecret,
@@ -154,23 +155,18 @@ export class PgSecretStore extends CachedSecretStore {
 			if (!pluginId || !secretKey || !jwe || row.kid === nextKeyring.currentKid) return []
 			return [{ pluginId, secretKey, jwe }]
 		})
-		await pending.reduce<Promise<void>>(
-			(chain, item) =>
-				chain.then(async () => {
-					const nextJwe = await reencryptSecret(
-						nextKeyring,
-						{ pluginId: item.pluginId, secretKey: item.secretKey },
-						item.jwe,
-					)
-					await this.db.execute(
-						`UPDATE "pluxum"."secrets" SET "jwe" = $3, "kid" = $4, "updated_at" = now()
-						 WHERE "plugin_id" = $1 AND "secret_key" = $2`,
-						[item.pluginId, item.secretKey, nextJwe, nextKeyring.currentKid],
-					)
-					return undefined
-				}),
-			Promise.resolve(),
-		)
+		await runSequential(pending, async (item) => {
+			const nextJwe = await reencryptSecret(
+				nextKeyring,
+				{ pluginId: item.pluginId, secretKey: item.secretKey },
+				item.jwe,
+			)
+			await this.db.execute(
+				`UPDATE "pluxum"."secrets" SET "jwe" = $3, "kid" = $4, "updated_at" = now()
+				 WHERE "plugin_id" = $1 AND "secret_key" = $2`,
+				[item.pluginId, item.secretKey, nextJwe, nextKeyring.currentKid],
+			)
+		})
 		this.plaintextCache.clear()
 		return pending.length
 	}
@@ -210,9 +206,7 @@ export async function loadOrCreateKeyringFile(filePath: string): Promise<SecretK
 		}
 		return createKeyring(pairs, currentKid)
 	} catch (error) {
-		const code =
-			typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
-		if (code !== 'ENOENT') throw error
+		if (!isEnoent(error)) throw error
 	}
 
 	const initial = await generateSecretKeyPair('k1')

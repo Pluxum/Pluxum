@@ -247,21 +247,9 @@ before it runs the file. Keep the `--> statement-breakpoint` markers. Append by 
 did that `database.ts` cannot express (extensions, functions, triggers). Data-moving `DO` blocks of the old
 migrations stay out: production has run them.
 
-Keep the old `drizzle/` directory until the cutover.
-
-### Verify it
-
-```sh
-scripts/verify-plugin-baseline.sh posts
-```
-
-It applies the old `drizzle/*.sql` and your `migrations/` (through the real runner, twice) to two
-throwaway databases on the `pluxum-postgres` container, then diffs `pg_dump --schema-only` of both and of
-the plugin's live production schema. Both comparisons must say `identical`; fix `database.ts` or the SQL,
-never the diff. It only reads the `pluxum` database; **never write to it**.
-
-Production schemas also carry Pluxel's `pluxel_outbox_*` triggers and grants to a per-plugin role. The
-script ignores them; removing them is the cutover's job.
+> Note: Production cutover to the Pluxum v2 runtime is complete; the legacy `plugins/*/drizzle/`
+> directories and `scripts/verify-plugin-baseline.sh` have been removed. Verify new migrations with
+> `runPluginMigrations` in the plugin's Vitest suite.
 
 ## Register in the web app
 

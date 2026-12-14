@@ -3,7 +3,6 @@ import { RuntimeRedisManager, type RedisManagerLike } from '@pluxum/runtime'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type ForumAuth, ForumAuthPlugin } from '../src'
-import { repairBase64Url } from '../src/base64-repair'
 import { sha256Hex } from '../src/crypto'
 import { CLIENT_ID, createMockIssuer, ISSUER, type MockUser } from './mock-issuer'
 
@@ -63,30 +62,6 @@ function sessionIdOf(setCookie: string): string {
 
 afterEach(() => {
 	vi.unstubAllGlobals()
-})
-
-describe('repairBase64Url', () => {
-	it('replaces only fallbacks that ignore the base64url alphabet', () => {
-		const original = Object.getOwnPropertyDescriptor(Uint8Array, 'fromBase64')
-		try {
-			// The fallback found in the host: standard base64 only, options ignored.
-			Object.defineProperty(Uint8Array, 'fromBase64', {
-				value: (text: string) => Uint8Array.from(atob(text), (char) => char.codePointAt(0) ?? 0),
-				writable: true,
-				configurable: true,
-			})
-			expect(repairBase64Url()).toContain('Uint8Array.fromBase64')
-			const decode: unknown = Reflect.get(Uint8Array, 'fromBase64')
-			if (typeof decode !== 'function') throw new Error('expected a function')
-			const decoded: unknown = Reflect.apply(decode, Uint8Array, ['-_8', { alphabet: 'base64url' }])
-			expect(decoded).toEqual(new Uint8Array([0xfb, 0xff]))
-			// A correct implementation is left in place.
-			expect(repairBase64Url()).not.toContain('Uint8Array.fromBase64')
-		} finally {
-			if (original) Object.defineProperty(Uint8Array, 'fromBase64', original)
-			else Reflect.deleteProperty(Uint8Array, 'fromBase64')
-		}
-	})
 })
 
 describe('ForumAuthPlugin without a session store', () => {

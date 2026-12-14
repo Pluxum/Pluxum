@@ -82,13 +82,7 @@ export function resolveSafeSubPath(rootDir: string, rawRelativePath: string): st
 	return resolvedTarget
 }
 
-export async function serveSafeFile(
-	rootDir: string,
-	rawRelativePath: string,
-	cacheControl: string,
-): Promise<Response | null> {
-	const filePath = resolveSafeSubPath(rootDir, rawRelativePath)
-	if (!filePath) return null
+async function serveResolvedFile(filePath: string, cacheControl: string): Promise<Response | null> {
 	try {
 		const info = await stat(filePath)
 		if (!info.isFile()) return null
@@ -103,6 +97,15 @@ export async function serveSafeFile(
 	} catch {
 		return null
 	}
+}
+
+export async function serveSafeFile(
+	rootDir: string,
+	rawRelativePath: string,
+	cacheControl: string,
+): Promise<Response | null> {
+	const filePath = resolveSafeSubPath(rootDir, rawRelativePath)
+	return filePath ? serveResolvedFile(filePath, cacheControl) : null
 }
 
 function normalizeOriginEntry(raw: string): string {
@@ -286,18 +289,15 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 			: rawPath.startsWith(prefix)
 				? rawPath.slice(prefix.length)
 				: ''
-		if (!relPath || !resolveSafeSubPath(baseDir, relPath)) {
+		const resolvedPath = relPath ? resolveSafeSubPath(baseDir, relPath) : null
+		if (!resolvedPath) {
 			return c.text('Invalid asset path', 400)
 		}
-		const fileResponse = await serveSafeFile(
-			baseDir,
-			relPath,
+		const fileResponse = await serveResolvedFile(
+			resolvedPath,
 			'public, max-age=31536000, immutable',
 		)
-		if (!fileResponse) {
-			return c.notFound()
-		}
-		return fileResponse
+		return fileResponse ?? c.notFound()
 	})
 
 	for (const [scope, prefix] of Object.entries(INGRESS_PREFIXES)) {
@@ -375,7 +375,11 @@ export async function createPluxumSingleProcessServer(
 	}
 
 	// 2. Delegate API, admin, plugin assets, and federation endpoints to the Pluxum HTTP Hono app.
-	const delegated = ['/api', '/plugin-assets', ...Object.values(INGRESS_PREFIXES)]
+	const delegated = [
+		'/api',
+		'/plugin-assets',
+		...Object.values(INGRESS_PREFIXES).filter((p) => !p.startsWith('/api/')),
+	]
 	for (const prefix of delegated) {
 		rootApp.all(`${prefix}/*`, (c) => options.httpApp.fetch(c.req.raw))
 	}
