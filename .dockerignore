@@ -4,6 +4,12 @@
 **/.react-router
 **/*.tsbuildinfo
 .git
+**/.pluxel
+**/.pnpmfile.cjs
+**/mise.local.toml
+**/.env
+**/.env.*
+**/.npmrc
 apps/web/build
 apps/web/.build-check
 apps/p0-prototype/build
