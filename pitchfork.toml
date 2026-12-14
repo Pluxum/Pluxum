@@ -26,4 +26,5 @@ ready_output = { pattern = "Local:", timeout = "5m" }
 run = "sh -c 'vp run workspace:build && cd apps/web && NODE_ENV=production HOST=${FORUM_WEB_BIND_HOST:-127.0.0.1} PORT=${FORUM_WEB_BIND_PORT:-3100} exec node ./build/server/index.js'"
 mise = true
 auto = []
-ready_cmd = { run = "node -e \"const h = process.env.FORUM_WEB_BIND_HOST || '127.0.0.1'; const p = process.env.FORUM_WEB_BIND_PORT || '3100'; fetch('http://' + (h === '0.0.0.0' ? '127.0.0.1' : h) + ':' + p + '/api/forum/meta').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))\"", timeout = "5m" }
+# Readiness runs outside the daemon's mise environment. Load the same bind settings explicitly.
+ready_cmd = { run = "mise exec -- node scripts/check-web-ready.mjs", timeout = "5m" }
