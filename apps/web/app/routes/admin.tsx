@@ -5,7 +5,7 @@ import { data, Outlet, useLocation } from 'react-router'
 
 import type { Route } from './+types/admin'
 import { StageLink } from '../components/stage/stage'
-import { PageHeader, SegmentIndicator, TabIndicator } from '../components/ui/display'
+import { PageHeader, SegmentNav, TabIndicator } from '../components/ui/display'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
@@ -70,26 +70,15 @@ export default function AdminRoute({ loaderData }: Route.ComponentProps) {
 			<PageHeader
 				title={t`管理`}
 				actions={
-					<nav
-						aria-label={t`管理`}
-						className="border-line bg-panel isolate inline-flex rounded-[2px] border p-0.5 text-meta"
-					>
-						{SECTIONS.map((section) => (
-							<StageLink
-								key={section.to}
-								to={section.to}
-								aria-current={section === current ? 'page' : undefined}
-								className={`relative rounded-[2px] px-2.5 py-1 ${
-									section === current
-										? 'text-ink-strong font-bold'
-										: 'text-ink-weak hover:text-ink-strong'
-								}`}
-							>
-								{section === current && <SegmentIndicator name="admin-section" />}
-								{i18n._(section.label)}
-							</StageLink>
-						))}
-					</nav>
+					<SegmentNav
+						label={t`管理`}
+						name="admin-section"
+						items={SECTIONS.map((section) => ({
+							to: section.to,
+							active: section === current,
+							content: i18n._(section.label),
+						}))}
+					/>
 				}
 			/>
 			{pages.length > 0 && (

@@ -421,6 +421,42 @@ export function FormError({ message }: { message: string | undefined }) {
 	return <Notice tone="danger">{message}</Notice>
 }
 
+/** Page-header navigation with a single sliding fill shared by all segments. */
+export function SegmentNav({
+	label,
+	name,
+	items,
+	tabs = false,
+}: {
+	label: string
+	name: string
+	items: readonly { to: string; active: boolean; content: React.ReactNode }[]
+	tabs?: boolean
+}) {
+	const Row = tabs ? 'div' : 'nav'
+	return (
+		<Row
+			role={tabs ? 'tablist' : undefined}
+			aria-label={label}
+			className="border-line bg-panel isolate inline-flex rounded-[2px] border p-0.5 text-meta"
+		>
+			{items.map(({ to, active, content }) => (
+				<StageLink
+					key={to}
+					to={to}
+					role={tabs ? 'tab' : undefined}
+					aria-selected={tabs ? active : undefined}
+					aria-current={!tabs && active ? 'page' : undefined}
+					className={`relative flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 ${active ? 'text-ink-strong font-bold' : 'text-ink-weak hover:text-ink-strong'}`}
+				>
+					{active && <SegmentIndicator name={name} />}
+					{content}
+				</StageLink>
+			))}
+		</Row>
+	)
+}
+
 /** Sliding fill for a relative segment inside an isolated row. Use a unique name per row. */
 export function SegmentIndicator({ name }: { name: string }) {
 	return (
