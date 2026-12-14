@@ -15,9 +15,6 @@ catalogs:
     '@node-rs/jieba':
       specifier: ^2.0.4
       version: 2.0.4
-    '@sinclair/typebox':
-      specifier: ^0.34.52
-      version: 0.34.52
     '@standard-schema/spec':
       specifier: ^1.1.0
       version: 1.1.0
@@ -30,12 +27,9 @@ catalogs:
     croner:
       specifier: ^11.1.0
       version: 11.1.0
-    elysia:
-      specifier: 2.0.0-rc.5
-      version: 2.0.0-rc.5
-    exact-mirror:
-      specifier: ^1.2.8
-      version: 1.2.8
+    drizzle-orm:
+      specifier: ^0.45.4
+      version: 0.45.4
     hono:
       specifier: ^4.13.26
       version: 4.13.26
@@ -121,12 +115,6 @@ catalogs:
     '@lingui/vite-plugin':
       specifier: ^6.12.0
       version: 6.12.0
-    '@mantine/core':
-      specifier: 9.7.4
-      version: 9.7.4
-    '@mantine/hooks':
-      specifier: 9.7.4
-      version: 9.7.4
     '@react-aria/ssr':
       specifier: ^3.10.1
       version: 3.10.1
@@ -148,9 +136,6 @@ catalogs:
     '@rjsf/validator-ajv8':
       specifier: ^6.11.1
       version: 6.11.1
-    '@tabler/icons-react':
-      specifier: ^3.50.0
-      version: 3.50.0
     '@tailwindcss/vite':
       specifier: ^4.3.4
       version: 4.3.5
@@ -196,9 +181,6 @@ catalogs:
     '@types/react-dom':
       specifier: ^19.3.0
       version: 19.3.0
-    '@vitejs/plugin-react':
-      specifier: ^6.2.1
-      version: 6.3.0
     isbot:
       specifier: ^5.2.2
       version: 5.2.2
@@ -227,9 +209,6 @@ catalogs:
       specifier: ^4.3.4
       version: 4.3.5
   prod:
-    capnweb:
-      specifier: 0.13.1
-      version: 0.13.1
     jose:
       specifier: ^6.2.18
       version: 6.2.18
@@ -275,9 +254,6 @@ catalogs:
       specifier: 1.4.0
       version: 1.4.0
   validation:
-    valibot:
-      specifier: ^1.5.0
-      version: 1.5.0
     zod:
       specifier: 4.6.7
       version: 4.6.7
@@ -285,39 +261,11 @@ catalogs:
 overrides:
   '@electric-sql/pglite': 0.6.0
   vite@*: npm:@voidzero-dev/vite-plus-core@1.4.0
-  typebox: 1.4.4
-  '@pluxel/agent-sdk': link:.pluxel/sources/6b76349dc399/pluxel+agent-sdk-ba1e49a581de
-  '@pluxel/async': link:.pluxel/sources/6b76349dc399/pluxel+async-8e6e1acc536c
-  '@pluxel/cli': link:.pluxel/sources/6b76349dc399/pluxel+cli-19d933e4f28c
-  '@pluxel/commands': link:.pluxel/sources/6b76349dc399/pluxel+commands-cab504b891c5
-  '@pluxel/core': link:.pluxel/sources/6b76349dc399/pluxel+core-36d5274894d9
-  '@pluxel/host': link:.pluxel/sources/6b76349dc399/pluxel+host-4b1974a19ccb
-  '@pluxel/host-vite': link:.pluxel/sources/6b76349dc399/pluxel+host-vite-e7663d385b22
-  '@pluxel/plugin-cache': link:.pluxel/sources/6b76349dc399/pluxel+plugin-cache-3bd15591b12e
-  '@pluxel/plugin-fonts': link:.pluxel/sources/6b76349dc399/pluxel+plugin-fonts-0ca726e1368f
-  '@pluxel/plugin-rates': link:.pluxel/sources/6b76349dc399/pluxel+plugin-rates-459170433de9
-  '@pluxel/plugin-redis': link:.pluxel/sources/6b76349dc399/pluxel+plugin-redis-6faf67f9b337
-  '@pluxel/plugin-storage': link:.pluxel/sources/6b76349dc399/pluxel+plugin-storage-5689af5b2082
-  '@pluxel/plugin-takumi': link:.pluxel/sources/6b76349dc399/pluxel+plugin-takumi-fc7b4730f12a
-  '@pluxel/rolldown': link:.pluxel/sources/6b76349dc399/pluxel+rolldown-024b50fbff58
-  '@pluxel/services': link:.pluxel/sources/6b76349dc399/pluxel+services-b68c1e4f313f
-  '@pluxel/test': link:.pluxel/sources/6b76349dc399/pluxel+test-8a545c96d23f
-  '@pluxel/workbench': link:.pluxel/sources/6b76349dc399/pluxel+workbench-feb1640570e2
-  drizzle-orm: link:.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-  valibot-form: link:.pluxel/sources/6b76349dc399/valibot-form-d4e1d265acb7
-
-pnpmfileChecksum: sha256-FUe/pathMkbykmc5s09ZiIL5Je4p3PJpPkUT5kbMoio=
 
 importers:
 
   .:
     devDependencies:
-      '@pluxel/cli':
-        specifier: link:.pluxel/sources/6b76349dc399/pluxel+cli-19d933e4f28c
-        version: link:.pluxel/sources/6b76349dc399/pluxel+cli-19d933e4f28c
-      '@pluxel/rolldown':
-        specifier: link:.pluxel/sources/6b76349dc399/pluxel+rolldown-024b50fbff58
-        version: link:.pluxel/sources/6b76349dc399/pluxel+rolldown-024b50fbff58
       tegami:
         specifier: catalog:tooling
         version: 1.5.0
@@ -373,8 +321,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       hono:
         specifier: catalog:backend
         version: 4.13.26
@@ -617,8 +565,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       hono:
         specifier: catalog:backend
         version: 4.13.26
@@ -711,263 +659,6 @@ importers:
         specifier: catalog:test
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5)(@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1))(@vue/language-core@3.3.14)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1)
 
-  host:
-    dependencies:
-      '@electric-sql/pglite':
-        specifier: 0.6.0
-        version: 0.6.0
-      '@node-rs/jieba':
-        specifier: catalog:backend
-        version: 2.0.4
-      '@pluxel/commands':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+commands-cab504b891c5
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+commands-cab504b891c5
-      '@pluxel/core':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+core-36d5274894d9
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+core-36d5274894d9
-      '@pluxel/host':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+host-4b1974a19ccb
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+host-4b1974a19ccb
-      '@pluxel/plugin-cache':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-cache-3bd15591b12e
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-cache-3bd15591b12e
-      '@pluxel/plugin-fonts':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-fonts-0ca726e1368f
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-fonts-0ca726e1368f
-      '@pluxel/plugin-rates':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-rates-459170433de9
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-rates-459170433de9
-      '@pluxel/plugin-redis':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-redis-6faf67f9b337
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-redis-6faf67f9b337
-      '@pluxel/plugin-storage':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-storage-5689af5b2082
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-storage-5689af5b2082
-      '@pluxel/plugin-takumi':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-takumi-fc7b4730f12a
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+plugin-takumi-fc7b4730f12a
-      '@pluxel/services':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+services-b68c1e4f313f
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+services-b68c1e4f313f
-      '@pluxel/workbench':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+workbench-feb1640570e2
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+workbench-feb1640570e2
-      '@pluxum/activitypub':
-        specifier: workspace:*
-        version: link:../plugins/activitypub
-      '@pluxum/agents':
-        specifier: workspace:*
-        version: link:../plugins/agents
-      '@pluxum/annotations':
-        specifier: workspace:*
-        version: link:../plugins/annotations
-      '@pluxum/api':
-        specifier: workspace:*
-        version: link:../plugins/api
-      '@pluxum/attachments':
-        specifier: workspace:*
-        version: link:../plugins/attachments
-      '@pluxum/auth':
-        specifier: workspace:*
-        version: link:../plugins/auth
-      '@pluxum/bounty':
-        specifier: workspace:*
-        version: link:../plugins/bounty
-      '@pluxum/collections':
-        specifier: workspace:*
-        version: link:../plugins/collections
-      '@pluxum/core':
-        specifier: workspace:*
-        version: link:../plugins/core
-      '@pluxum/digest':
-        specifier: workspace:*
-        version: link:../plugins/digest
-      '@pluxum/follows':
-        specifier: workspace:*
-        version: link:../plugins/follows
-      '@pluxum/footer':
-        specifier: workspace:*
-        version: link:../plugins/footer
-      '@pluxum/forks':
-        specifier: workspace:*
-        version: link:../plugins/forks
-      '@pluxum/mail':
-        specifier: workspace:*
-        version: link:../plugins/mail
-      '@pluxum/messages':
-        specifier: workspace:*
-        version: link:../plugins/messages
-      '@pluxum/moderation':
-        specifier: workspace:*
-        version: link:../plugins/moderation
-      '@pluxum/modes':
-        specifier: workspace:*
-        version: link:../plugins/modes
-      '@pluxum/notifications':
-        specifier: workspace:*
-        version: link:../plugins/notifications
-      '@pluxum/og':
-        specifier: workspace:*
-        version: link:../plugins/og
-      '@pluxum/posts':
-        specifier: workspace:*
-        version: link:../plugins/posts
-      '@pluxum/presence':
-        specifier: workspace:*
-        version: link:../plugins/presence
-      '@pluxum/push':
-        specifier: workspace:*
-        version: link:../plugins/push
-      '@pluxum/quotes':
-        specifier: workspace:*
-        version: link:../plugins/quotes
-      '@pluxum/search':
-        specifier: workspace:*
-        version: link:../plugins/search
-      '@pluxum/tags':
-        specifier: workspace:*
-        version: link:../plugins/tags
-      '@pluxum/trust':
-        specifier: workspace:*
-        version: link:../plugins/trust
-      '@pluxum/weather':
-        specifier: workspace:*
-        version: link:../plugins/weather
-      '@sinclair/typebox':
-        specifier: catalog:backend
-        version: 0.34.52
-      capnweb:
-        specifier: catalog:prod
-        version: 0.13.1
-      elysia:
-        specifier: catalog:backend
-        version: 2.0.0-rc.5(exact-mirror@1.2.8(typebox@1.4.4))(openapi-types@12.1.3)(typebox@1.4.4)(typescript@7.0.2)
-      exact-mirror:
-        specifier: catalog:backend
-        version: 1.2.8(typebox@1.4.4)
-      pg:
-        specifier: catalog:backend
-        version: 8.23.1
-      react:
-        specifier: catalog:frontend
-        version: 19.3.1
-      react-dom:
-        specifier: catalog:frontend
-        version: 19.3.1(react@19.3.1)
-      typebox:
-        specifier: 1.4.4
-        version: 1.4.4
-      valibot:
-        specifier: catalog:validation
-        version: 1.5.0(typescript@7.0.2)
-    devDependencies:
-      '@mantine/core':
-        specifier: catalog:frontend
-        version: 9.7.4(@mantine/hooks@9.7.4(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mantine/hooks':
-        specifier: catalog:frontend
-        version: 9.7.4(react@19.3.1)
-      '@pluxel/cli':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+cli-19d933e4f28c
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+cli-19d933e4f28c
-      '@pluxel/host-vite':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+host-vite-e7663d385b22
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+host-vite-e7663d385b22
-      '@pluxel/rolldown':
-        specifier: link:../.pluxel/sources/6b76349dc399/pluxel+rolldown-024b50fbff58
-        version: link:../.pluxel/sources/6b76349dc399/pluxel+rolldown-024b50fbff58
-      '@pluxum/host-web':
-        specifier: workspace:*
-        version: link:web
-      '@tabler/icons-react':
-        specifier: catalog:frontend
-        version: 3.50.0(react@19.3.1)
-      '@types/node':
-        specifier: catalog:tooling
-        version: 26.6.6
-      '@types/react':
-        specifier: catalog:frontend
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: catalog:frontend
-        version: 19.3.0(@types/react@19.3.0)
-      '@vitejs/plugin-react':
-        specifier: catalog:frontend
-        version: 6.3.0(@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1))
-      typescript:
-        specifier: catalog:tooling
-        version: 7.0.2
-      vite:
-        specifier: catalog:tooling
-        version: '@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1)'
-      vite-plus:
-        specifier: catalog:tooling
-        version: 1.4.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/ui@5.0.5)(@vue/language-core@3.3.14)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1)
-
-  host/web:
-    dependencies:
-      '@mantine/core':
-        specifier: catalog:frontend
-        version: 9.7.4(@mantine/hooks@9.7.4(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mantine/hooks':
-        specifier: catalog:frontend
-        version: 9.7.4(react@19.3.1)
-      '@tanstack/react-query':
-        specifier: catalog:frontend
-        version: 5.108.3(@types/react@19.3.0)(react@19.3.1)
-      react:
-        specifier: catalog:frontend
-        version: 19.3.1
-      react-dom:
-        specifier: catalog:frontend
-        version: 19.3.1(react@19.3.1)
-      valibot-form:
-        specifier: link:../../.pluxel/sources/6b76349dc399/valibot-form-d4e1d265acb7
-        version: link:../../.pluxel/sources/6b76349dc399/valibot-form-d4e1d265acb7
-    devDependencies:
-      '@pluxel/agent-sdk':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+agent-sdk-ba1e49a581de
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+agent-sdk-ba1e49a581de
-      '@pluxel/core':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+core-36d5274894d9
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+core-36d5274894d9
-      '@pluxel/host-vite':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+host-vite-e7663d385b22
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+host-vite-e7663d385b22
-      '@pluxel/plugin-redis':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+plugin-redis-6faf67f9b337
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+plugin-redis-6faf67f9b337
-      '@pluxel/services':
-        specifier: link:../../.pluxel/sources/6b76349dc399/pluxel+services-b68c1e4f313f
-        version: link:../../.pluxel/sources/6b76349dc399/pluxel+services-b68c1e4f313f
-      '@pluxum/api':
-        specifier: workspace:*
-        version: link:../../plugins/api
-      '@pluxum/core':
-        specifier: workspace:*
-        version: link:../../plugins/core
-      '@pluxum/posts':
-        specifier: workspace:*
-        version: link:../../plugins/posts
-      '@types/node':
-        specifier: catalog:tooling
-        version: 26.6.6
-      '@types/react':
-        specifier: catalog:frontend
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: catalog:frontend
-        version: 19.3.0(@types/react@19.3.0)
-      typescript:
-        specifier: catalog:tooling
-        version: 7.0.2
-      vite:
-        specifier: catalog:tooling
-        version: '@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1)'
-      vite-plus:
-        specifier: catalog:tooling
-        version: 1.4.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/ui@5.0.5)(@vue/language-core@3.3.14)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1)
-
   packages/domain:
     devDependencies:
       typescript:
@@ -995,8 +686,8 @@ importers:
         specifier: catalog:backend
         version: 11.1.0
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       hono:
         specifier: catalog:backend
         version: 4.13.26
@@ -1071,8 +762,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       oxc-parser:
         specifier: catalog:tooling
         version: 0.157.0
@@ -1184,8 +875,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1230,8 +921,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1276,8 +967,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1371,8 +1062,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1414,8 +1105,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       hono:
         specifier: catalog:backend
         version: 4.13.26
@@ -1466,8 +1157,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1512,8 +1203,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1552,8 +1243,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       lru-cache:
         specifier: catalog:backend
         version: 11.6.0
@@ -1613,8 +1304,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1656,8 +1347,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1739,8 +1430,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1788,8 +1479,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       nodemailer:
         specifier: catalog:backend
         version: 10.3.1
@@ -1834,8 +1525,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1883,8 +1574,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1926,8 +1617,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1972,8 +1663,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -2064,8 +1755,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -2156,8 +1847,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -2202,8 +1893,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -2239,8 +1930,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -2291,8 +1982,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -2340,8 +2031,8 @@ importers:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
-        specifier: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
-        version: link:../../.pluxel/sources/6b76349dc399/drizzle-orm-b87dec4ee8d3
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -2709,18 +2400,6 @@ packages:
   '@floating-ui/dom@1.8.0':
     resolution: {integrity: sha512-yXSrzeHZBTZadLOlfyhCkJHNeLJnHRnRInwdZ40L7ZiaAtrBwoYlsDrX3v5zB1Utk7CLfzcOVnVVWoXEky7Ceg==}
 
-  '@floating-ui/react-dom@2.1.9':
-    resolution: {integrity: sha512-JDjEFGCpImxDCA7JJKviA0M9+RtmJdj0m/NVU5IMgBK+AmZouAQQ7/+2GLH0GXXY0YMw9oXPB8hKdbPYg5QLYg==}
-    peerDependencies:
-      react: '>=16.8.0'
-      react-dom: '>=16.8.0'
-
-  '@floating-ui/react@0.27.20':
-    resolution: {integrity: sha512-CMqMy7OaXl9W0eq1Uy7L7i2Y/anPvHmFmESd2CEw0t5YvZhcVCeo4MBevAmswRllX7Y2dEidA4ozGPunLSTQpw==}
-    peerDependencies:
-      react: '>=17.0.0'
-      react-dom: '>=17.0.0'
-
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
@@ -2956,18 +2635,6 @@ packages:
         optional: true
       rolldown:
         optional: true
-
-  '@mantine/core@9.7.4':
-    resolution: {integrity: sha512-c7aTGELNn74CxG9i5/tq9BHGh0lKdKmGGz+9iDF+gR7Ipt4U1TMM286lAmLpRrKL2bR+UEaN4blZ8UJmOuGJ4Q==}
-    peerDependencies:
-      '@mantine/hooks': 9.7.4
-      react: ^19.2.0
-      react-dom: ^19.2.0
-
-  '@mantine/hooks@9.7.4':
-    resolution: {integrity: sha512-j6Xf9Sc1fhhGEKXg6BZA2geyP/Czqvo6Rsi0IduOCWgwl/MAAJbKRjRc7xe2+9vePLdfqLZqRIAOY5rta88uNA==}
-    peerDependencies:
-      react: ^19.2.0
 
   '@messageformat/date-skeleton@1.1.0':
     resolution: {integrity: sha512-rmGAfB1tIPER+gh3p/RgA+PVeRE/gxuQ2w4snFWPF5xtb5mbWR7Cbw7wCOftcUypbD6HVoxrVdyyghPm3WzP5A==}
@@ -3873,9 +3540,6 @@ packages:
   '@sinclair/typebox@0.27.12':
     resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
 
-  '@sinclair/typebox@0.34.52':
-    resolution: {integrity: sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw==}
-
   '@spectrum-icons/ui@3.7.2':
     resolution: {integrity: sha512-7IuSHO+Ck8gJUIGIXqDcDIU4R8RHRUZhlfz8AwN1rSdCEvdgp6DWYN0LDTMrWh7TN/H5hrJ7oDO/gUpR3TnBjw==}
     peerDependencies:
@@ -3901,14 +3565,6 @@ packages:
 
   '@swc/types@0.1.28':
     resolution: {integrity: sha512-V6Mnml8v09QALx6K0elJ7o9K/MkVDtW3t6L+7Ou/JcWtb3xwId2AH4FeOceySd2JaO87IMw4+6vSZxLm34LPbw==}
-
-  '@tabler/icons-react@3.50.0':
-    resolution: {integrity: sha512-X9XhFbxAmSNimQ71VAd7opfd4z84x1pLrEbBT33VCIEsFs8zWVqdhh5r/Jyi/3iJjQ861kE5Wm9ixiJfS2nwBA==}
-    peerDependencies:
-      react: '>= 16'
-
-  '@tabler/icons@3.50.0':
-    resolution: {integrity: sha512-HflLxyrH1cqC7s7jzQGSjpsTAVIoaf7+/yHjbdM59rJQBMjliibp+LYhDPFxOMcwa1M8DNpOk6ENzQiWn9a1Dg==}
 
   '@tailwindcss/node@4.3.5':
     resolution: {integrity: sha512-yT53FzV4ke0cr/BguDxhWMpm5MJu1O2muzk+tKw6lKHjODAsYArBbWwFbJiaksfzFv1tpkO9QHGzmfs1hJT66g==}
@@ -4490,22 +4146,6 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@vitejs/plugin-react@6.3.0':
-    resolution: {integrity: sha512-H9E955aVvD2F4zNHCw4eIZbIfF6xKldlh7MNu+hSU7xwQzh65lI/N+CJWqmfhi0PEjDXIt/H7T7J/4wU63KJiw==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    peerDependencies:
-      '@rolldown/plugin-babel': ^0.1.7 || ^0.2.0 || ^0.3.0
-      babel-plugin-react-compiler: ^1.0.0
-      oxc-transform-react: '>=0.152.0 <0.157.0'
-      vite: ^8.0.0
-    peerDependenciesMeta:
-      '@rolldown/plugin-babel':
-        optional: true
-      babel-plugin-react-compiler:
-        optional: true
-      oxc-transform-react:
-        optional: true
-
   '@vitest/browser-preview@5.0.5':
     resolution: {integrity: sha512-ViNg4UlomGSJHtnnr7Txm+55P7/aAMMoS+1WYnWjp5w5tzf7YEUAICcs2sb1uMovEnC8el/8zUfkWZ8+7fPCKA==}
     peerDependencies:
@@ -4881,9 +4521,6 @@ packages:
   caniuse-lite@1.0.30001820:
     resolution: {integrity: sha512-gfWD6MxqVCqAOwmODfZf7DchWvlrA+SRdNX7ceLfg3xRqe5ssjjpF7EgslC/0tiLiNTajdaNN/q8c/5u/7Gz8w==}
 
-  capnweb@0.13.1:
-    resolution: {integrity: sha512-JEE/MYKv41blYv5MGGzKiT3DT4qz00AQ+NsmPSdVFVSKuy2/ggUI4aDGJO+jEvAXNXuZURoxo7hCfx+VKbM32g==}
-
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
@@ -5025,12 +4662,6 @@ packages:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
 
-  detect-node-es@1.1.0:
-    resolution: {integrity: sha512-ypdmJU/TbBby2Dxibuv7ZLW3Bs1QEmM7nHjEANfohJLvE0XVujisn1qPJcZxg+qDucsr+bP6fLD1rPS3AhJ7EQ==}
-
-  deuri@3.0.1:
-    resolution: {integrity: sha512-IUgdopWhjToYbgpYDe3ZCBdzILexypCTCEakqDGQyKSlayxWL7yonY/zeJL9ICIjwVmAm3cpiAyT64rBn34gGg==}
-
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
 
@@ -5053,6 +4684,101 @@ packages:
     resolution: {integrity: sha512-qI4JLRKnSzqFqr7hAlS5xQDusBCjKSEG4t4+7aNrIQMHBcsC2TGEhuyABJdYkgSewL57PNLYEiibY2iPKhKpaA==}
     engines: {node: '>=20.19.0'}
 
+  drizzle-orm@0.45.4:
+    resolution: {integrity: sha512-NiM1YZpJ2UxyeE67DpDDZ+Tsw4YLX3trSlkNT7Tm9eKoUNb1LvaAaQzXgYQsWs+AQ9TUmmwMmBOCXuqqxUWKKQ==}
+    peerDependencies:
+      '@aws-sdk/client-rds-data': '>=3'
+      '@cloudflare/workers-types': '>=4'
+      '@electric-sql/pglite': 0.6.0
+      '@libsql/client': '>=0.10.0'
+      '@libsql/client-wasm': '>=0.10.0'
+      '@neondatabase/serverless': '>=0.10.0'
+      '@netlify/db': '>=0.4.0'
+      '@op-engineering/op-sqlite': '>=2'
+      '@opentelemetry/api': ^1.4.1
+      '@planetscale/database': '>=1.13'
+      '@prisma/client': '*'
+      '@tidbcloud/serverless': '*'
+      '@types/better-sqlite3': '*'
+      '@types/pg': '*'
+      '@types/sql.js': '*'
+      '@upstash/redis': '>=1.34.7'
+      '@vercel/postgres': '>=0.8.0'
+      '@xata.io/client': '*'
+      better-sqlite3: '>=7'
+      bun-types: '*'
+      expo-sqlite: '>=14.0.0'
+      gel: '>=2'
+      knex: '*'
+      kysely: '*'
+      mysql2: '>=2'
+      pg: '>=8'
+      postgres: '>=3'
+      prisma: '*'
+      sql.js: '>=1'
+      sqlite3: '>=5'
+    peerDependenciesMeta:
+      '@aws-sdk/client-rds-data':
+        optional: true
+      '@cloudflare/workers-types':
+        optional: true
+      '@electric-sql/pglite':
+        optional: true
+      '@libsql/client':
+        optional: true
+      '@libsql/client-wasm':
+        optional: true
+      '@neondatabase/serverless':
+        optional: true
+      '@netlify/db':
+        optional: true
+      '@op-engineering/op-sqlite':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+      '@planetscale/database':
+        optional: true
+      '@prisma/client':
+        optional: true
+      '@tidbcloud/serverless':
+        optional: true
+      '@types/better-sqlite3':
+        optional: true
+      '@types/pg':
+        optional: true
+      '@types/sql.js':
+        optional: true
+      '@upstash/redis':
+        optional: true
+      '@vercel/postgres':
+        optional: true
+      '@xata.io/client':
+        optional: true
+      better-sqlite3:
+        optional: true
+      bun-types:
+        optional: true
+      expo-sqlite:
+        optional: true
+      gel:
+        optional: true
+      knex:
+        optional: true
+      kysely:
+        optional: true
+      mysql2:
+        optional: true
+      pg:
+        optional: true
+      postgres:
+        optional: true
+      prisma:
+        optional: true
+      sql.js:
+        optional: true
+      sqlite3:
+        optional: true
+
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
@@ -5062,21 +4788,6 @@ packages:
 
   electron-to-chromium@1.5.472:
     resolution: {integrity: sha512-s4+nfT29b0FKpVKoaIxl2pWsoNcn7A/nMPSrxayw4T3BsmPeV2lF9Y06BsAQeMGhCTQ4nYJ5XST7jkqe4ZEqFw==}
-
-  elysia@2.0.0-rc.5:
-    resolution: {integrity: sha512-SabLSGjO53YZtEO687pa3Qi1XulFiM0h9SHBOQy6HUMY8WiGJO7m0ymNobjA/4LzTzm1+aQlzQytBLrjfBQb3w==}
-    engines: {node: '>=22.18'}
-    peerDependencies:
-      '@types/bun': '>= 1.3.0'
-      exact-mirror: '>= 1.2.7'
-      openapi-types: '>= 12.0.0'
-      typebox: 1.4.4
-      typescript: '>= 5.7.0'
-    peerDependenciesMeta:
-      '@types/bun':
-        optional: true
-      typescript:
-        optional: true
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
@@ -5137,14 +4848,6 @@ packages:
   etag@1.8.1:
     resolution: {integrity: sha512-aIL5Fx7mawVa300al2BnEE4iNvo1qETxLrPI/o05L7z6go7fCw1J6EQmbK4FmJ2AS7kgVF/KEZWufBfdClMcPg==}
     engines: {node: '>= 0.6'}
-
-  exact-mirror@1.2.8:
-    resolution: {integrity: sha512-4bEKVLTggcLb7nZHwVBUryDqsToSZvQsJ/mzxYtb4fl4agzMyLELyQgG8oFIyy+oYLQbSOIQtiS0GllAC3z11g==}
-    peerDependencies:
-      typebox: 1.4.4
-    peerDependenciesMeta:
-      typebox:
-        optional: true
 
   exit-hook@5.1.0:
     resolution: {integrity: sha512-INjr2xyxHo7bhAqf5ong++GZPPnpcuBcaXUKt03yf7Fie9yWD7FapL4teOU0+awQazGs5ucBh7xWs/AD+6nhog==}
@@ -5237,10 +4940,6 @@ packages:
   get-intrinsic@1.3.0:
     resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
     engines: {node: '>= 0.4'}
-
-  get-nonce@1.0.1:
-    resolution: {integrity: sha512-FJhYRoDaiatfEkUK8HKlicmu/3SGFD51q3itKDGoSTysQJBnfOcxU5GxnhE1E6soB76MbT0MBtnKJuXyAx+96Q==}
-    engines: {node: '>=6'}
 
   get-proto@1.0.1:
     resolution: {integrity: sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==}
@@ -5539,9 +5238,6 @@ packages:
     resolution: {integrity: sha512-yz3xRaG20c6/BOzvYoDaGtPmGscs7YivItZEEqe6GbwNfHuxu9YNmvnEkMzKldAGY4/80pRcQRZSEnhquk9XuQ==}
     engines: {node: '>= 0.8'}
 
-  memoirist@1.2.4:
-    resolution: {integrity: sha512-4ZQz65pzZQl1fQEy0EPplIo+rzn0c1vzrqhrdnswr2IKYoPje58p2hZCCeiDD3iB0Bh6OVIaScirDIw8S5qHaQ==}
-
   merge-descriptors@2.0.0:
     resolution: {integrity: sha512-Snk314V5ayFLhp3fkUREub6WtjBfPdCPY1Ln8/8munuLuiYhsABgBVWsozAG+MWMbVEvcdcpbi9R7ww22l9Q3g==}
     engines: {node: '>=18'}
@@ -5645,9 +5341,6 @@ packages:
   onetime@7.0.0:
     resolution: {integrity: sha512-VXJjc87FScF88uafS3JllDgvAm+c/Slfz06lorj2uAY34rlUu0Nt+v8wreiImcrgAjjIHp1rXpTDlLOGw29WwQ==}
     engines: {node: '>=18'}
-
-  openapi-types@12.1.3:
-    resolution: {integrity: sha512-N4YtSYJqghVu4iek2ZUvcN/0aqH1kRDuNqzcycDxhOUpg7GdvLa2F3DgS6yBNhInhv2r/6I0Flkn7CqL8+nIcw==}
 
   ora@9.4.1:
     resolution: {integrity: sha512-6VlU9MLXbjVQD04AZCMX28hVtA5bUoadvUqO76MUCVA0ilwJbMiHsITRPfyVm6p/BC0Av/BXMujx39WCe1LEqw==}
@@ -5909,35 +5602,9 @@ packages:
   react-is@18.3.1:
     resolution: {integrity: sha512-/LLMVyas0ljjAtoYiPqYiL8VWXzUUdThrmU5+n20DZv+a+ClRoevUzw5JxU+Ieh5/c87ytoTBV9G1FiKfNJdmg==}
 
-  react-number-format@5.4.5:
-    resolution: {integrity: sha512-y8O2yHHj3w0aE9XO8d2BCcUOOdQTRSVq+WIuMlLVucAm5XNjJAy+BoOJiuQMldVYVOKTMyvVNfnbl2Oqp+YxGw==}
-    peerDependencies:
-      react: ^0.14 || ^15.0.0 || ^16.0.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-      react-dom: ^0.14 || ^15.0.0 || ^16.0.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-
   react-refresh@0.18.0:
     resolution: {integrity: sha512-QgT5//D3jfjJb6Gsjxv0Slpj23ip+HtOpnNgnb2S5zU3CB26G/IDPGoy4RJB42wzFE46DRsstbW6tKHoKbhAxw==}
     engines: {node: '>=0.10.0'}
-
-  react-remove-scroll-bar@2.3.8:
-    resolution: {integrity: sha512-9r+yi9+mgU33AKcj6IbT9oRCO78WriSj6t/cF8DWBZJ9aOGPOTEDvdUDz1FwKim7QXWwmHqtdHnRJfhAxEG46Q==}
-    engines: {node: '>=10'}
-    peerDependencies:
-      '@types/react': '*'
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-
-  react-remove-scroll@2.7.2:
-    resolution: {integrity: sha512-Iqb9NjCCTt6Hf+vOdNIZGdTiH1QSqr27H/Ek9sv/a97gfueI/5h1s3yRi1nngzMUaOOToin5dI1dXKdXiF+u0Q==}
-    engines: {node: '>=10'}
-    peerDependencies:
-      '@types/react': '*'
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   react-router-hono-server@4.2.0:
     resolution: {integrity: sha512-I/HHEPkZ1bo16xZ3Hs1KsKbTtvaLV1I75uXHyNhD1XwBWTJgSnc0V+ZHejgzO9l+UE0QxKqudx5NMydSjpHA3Q==}
@@ -5978,16 +5645,6 @@ packages:
     resolution: {integrity: sha512-YJcmkAXu2XOQP97hO/qz/cC3qv9kni3oVhwBlxWr358BHePJUpY15XwL3YSRMKxYt4EkslPqAz11JRirMfANGw==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
-
-  react-style-singleton@2.2.3:
-    resolution: {integrity: sha512-b6jSvxvVnyptAiLjbkWLE/lOnR4lfTtDAl+eUC7RZy+QQWc6wRzIV2CE6xBuMmDxc2qIihtDCZD5NPOFl7fRBQ==}
-    engines: {node: '>=10'}
-    peerDependencies:
-      '@types/react': '*'
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   react-transition-group@4.4.5:
     resolution: {integrity: sha512-pZcd1MCJoiKiBR2NRxeCRg13uCXbydPnmB4EOeRrY7480qNWO8IIgQG6zlDkm6uRMsURXPuKq0GWtiM59a5Q6g==}
@@ -6166,9 +5823,6 @@ packages:
     resolution: {integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==}
     engines: {node: '>=8'}
 
-  tabbable@6.5.1:
-    resolution: {integrity: sha512-dMCuwDUY6Noz3zVKLefBC4wq+aJV20yc7vWmM7uTNGwtQSFF5kX7OUIUsxuVajz/bdt5Xqdah3/0NLjth+cM5A==}
-
   tagged-tag@1.0.0:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
@@ -6253,9 +5907,6 @@ packages:
     resolution: {integrity: sha512-faYHw0anBbc/kWF3zFTEnxSFOAGUX9GFbOBthvDdLsIlEoWOFOtS0zgCiQYwIskL9iGXZL3kAXD8OoZ4GmMATA==}
     engines: {node: '>= 18'}
 
-  typebox@1.4.4:
-    resolution: {integrity: sha512-ctPyL8BZibv6HYU6cE3ldDtfCTh7nXM7WPuL3KQVyRRhMnZEzU3o2yLVywxEEFmKEx+8EdeqG1/uTNzazRbxLA==}
-
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
     engines: {node: '>=16.20.0'}
@@ -6273,26 +5924,6 @@ packages:
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
-
-  use-callback-ref@1.3.3:
-    resolution: {integrity: sha512-jQL3lRnocaFtu3V00JToYz/4QkNWswxijDaCVNZRiRTO3HQDLsdu1ZtmIUvV4yPp+rvWm5j0y0TG/S61cuijTg==}
-    engines: {node: '>=10'}
-    peerDependencies:
-      '@types/react': '*'
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-
-  use-sidecar@1.1.3:
-    resolution: {integrity: sha512-Fedw0aZvkhynoPYlA5WXrMCAMm+nSWdZt6lzJQ7Ok8S6Q+VsHmHpRWndVRJ8Be0ZbkfPc5LRYH+5XrzXcEeLRQ==}
-    engines: {node: '>=10'}
-    peerDependencies:
-      '@types/react': '*'
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   use-sync-external-store@1.7.0:
     resolution: {integrity: sha512-6L+EeigHMQhdaIPNIFUKwfWJSwWFQ8gJbJ2DLOs5sDIegTwR9fRxvnM3uciHKjIZhFz+KAv2emhWMRvDmMcY8A==}
@@ -6714,20 +6345,6 @@ snapshots:
       '@floating-ui/core': 1.8.0
       '@floating-ui/utils': 0.2.12
 
-  '@floating-ui/react-dom@2.1.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@floating-ui/dom': 1.8.0
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-
-  '@floating-ui/react@0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@floating-ui/react-dom': 2.1.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@floating-ui/utils': 0.2.12
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      tabbable: 6.5.1
-
   '@floating-ui/utils@0.2.12': {}
 
   '@fontsource/ibm-plex-sans@5.3.0': {}
@@ -6970,23 +6587,6 @@ snapshots:
       - babel-plugin-macros
       - esbuild
       - supports-color
-
-  '@mantine/core@9.7.4(@mantine/hooks@9.7.4(react@19.3.1))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@floating-ui/react': 0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@mantine/hooks': 9.7.4(react@19.3.1)
-      clsx: 2.1.1
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      react-number-format: 5.4.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      react-remove-scroll: 2.7.2(@types/react@19.3.0)(react@19.3.1)
-      type-fest: 5.10.0
-    transitivePeerDependencies:
-      - '@types/react'
-
-  '@mantine/hooks@9.7.4(react@19.3.1)':
-    dependencies:
-      react: 19.3.1
 
   '@messageformat/date-skeleton@1.1.0': {}
 
@@ -7573,8 +7173,6 @@ snapshots:
 
   '@sinclair/typebox@0.27.12': {}
 
-  '@sinclair/typebox@0.34.52': {}
-
   '@spectrum-icons/ui@3.7.2(@adobe/react-spectrum@3.47.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@adobe/react-spectrum': 3.47.7(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -7603,13 +7201,6 @@ snapshots:
   '@swc/types@0.1.28':
     dependencies:
       '@swc/counter': 0.1.3
-
-  '@tabler/icons-react@3.50.0(react@19.3.1)':
-    dependencies:
-      '@tabler/icons': 3.50.0
-      react: 19.3.1
-
-  '@tabler/icons@3.50.0': {}
 
   '@tailwindcss/node@4.3.5':
     dependencies:
@@ -8101,11 +7692,6 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vitejs/plugin-react@6.3.0(@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1))':
-    dependencies:
-      '@rolldown/pluginutils': 1.0.1
-      vite: '@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1)'
-
   '@vitest/browser-preview@5.0.5(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vitest@5.0.5)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1)':
     dependencies:
       '@testing-library/dom': 10.4.2
@@ -8508,8 +8094,6 @@ snapshots:
 
   caniuse-lite@1.0.30001820: {}
 
-  capnweb@0.13.1: {}
-
   chai@6.3.0: {}
 
   chalk@4.1.2:
@@ -8624,10 +8208,6 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
-  detect-node-es@1.1.0: {}
-
-  deuri@3.0.1: {}
-
   dom-accessibility-api@0.5.16: {}
 
   dom-helpers@5.2.1:
@@ -8653,6 +8233,13 @@ snapshots:
       domelementtype: 3.0.0
       domhandler: 6.0.1
 
+  drizzle-orm@0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1):
+    optionalDependencies:
+      '@electric-sql/pglite': 0.6.0
+      '@opentelemetry/api': 1.10.0
+      '@types/pg': 8.23.1
+      pg: 8.23.1
+
   dunder-proto@1.0.1:
     dependencies:
       call-bind-apply-helpers: 1.0.2
@@ -8664,16 +8251,6 @@ snapshots:
     optional: true
 
   electron-to-chromium@1.5.472: {}
-
-  elysia@2.0.0-rc.5(exact-mirror@1.2.8(typebox@1.4.4))(openapi-types@12.1.3)(typebox@1.4.4)(typescript@7.0.2):
-    dependencies:
-      deuri: 3.0.1
-      exact-mirror: 1.2.8(typebox@1.4.4)
-      memoirist: 1.2.4
-      openapi-types: 12.1.3
-      typebox: 1.4.4
-    optionalDependencies:
-      typescript: 7.0.2
 
   emoji-regex@8.0.0: {}
 
@@ -8748,10 +8325,6 @@ snapshots:
 
   etag@1.8.1:
     optional: true
-
-  exact-mirror@1.2.8(typebox@1.4.4):
-    optionalDependencies:
-      typebox: 1.4.4
 
   exit-hook@5.1.0: {}
 
@@ -8866,8 +8439,6 @@ snapshots:
       hasown: 2.0.4
       math-intrinsics: 1.1.0
     optional: true
-
-  get-nonce@1.0.1: {}
 
   get-proto@1.0.1:
     dependencies:
@@ -9089,8 +8660,6 @@ snapshots:
   media-typer@1.1.1:
     optional: true
 
-  memoirist@1.2.4: {}
-
   merge-descriptors@2.0.0:
     optional: true
 
@@ -9179,8 +8748,6 @@ snapshots:
   onetime@7.0.0:
     dependencies:
       mimic-function: 5.0.1
-
-  openapi-types@12.1.3: {}
 
   ora@9.4.1:
     dependencies:
@@ -9550,31 +9117,7 @@ snapshots:
 
   react-is@18.3.1: {}
 
-  react-number-format@5.4.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-
   react-refresh@0.18.0: {}
-
-  react-remove-scroll-bar@2.3.8(@types/react@19.3.0)(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-      react-style-singleton: 2.2.3(@types/react@19.3.0)(react@19.3.1)
-      tslib: 2.9.1
-    optionalDependencies:
-      '@types/react': 19.3.0
-
-  react-remove-scroll@2.7.2(@types/react@19.3.0)(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-      react-remove-scroll-bar: 2.3.8(@types/react@19.3.0)(react@19.3.1)
-      react-style-singleton: 2.2.3(@types/react@19.3.0)(react@19.3.1)
-      tslib: 2.9.1
-      use-callback-ref: 1.3.3(@types/react@19.3.0)(react@19.3.1)
-      use-sidecar: 1.1.3(@types/react@19.3.0)(react@19.3.1)
-    optionalDependencies:
-      '@types/react': 19.3.0
 
   ? react-router-hono-server@4.2.0(@react-router/dev@8.5.4(@react-router/serve@8.5.4(react-router@8.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(typescript@7.0.2))(@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1))(react-router@8.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(supports-color@10.2.2)(typescript@7.0.2))(@types/ws@8.18.2)(@voidzero-dev/vite-plus-core@1.4.0(@types/node@26.6.6)(@vue/language-core@3.3.14)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))(yaml@2.9.1))(hono@4.13.26)(react-dom@19.3.1(react@19.3.1))(react-router@8.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(ws@8.22.1)
   : dependencies:
@@ -9613,14 +9156,6 @@ snapshots:
       '@swc/helpers': 0.5.23
       react: 19.3.1
       use-sync-external-store: 1.7.0(react@19.3.1)
-
-  react-style-singleton@2.2.3(@types/react@19.3.0)(react@19.3.1):
-    dependencies:
-      get-nonce: 1.0.1
-      react: 19.3.1
-      tslib: 2.9.1
-    optionalDependencies:
-      '@types/react': 19.3.0
 
   react-transition-group@4.4.5(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
@@ -9851,8 +9386,6 @@ snapshots:
     dependencies:
       has-flag: 4.0.0
 
-  tabbable@6.5.1: {}
-
   tagged-tag@1.0.0: {}
 
   tailwind-variants@3.3.1(tailwindcss@4.3.5):
@@ -9923,8 +9456,6 @@ snapshots:
       mime-types: 3.0.2
     optional: true
 
-  typebox@1.4.4: {}
-
   typescript@7.0.2:
     optionalDependencies:
       '@typescript/typescript-aix-ppc64': 7.0.2
@@ -9958,21 +9489,6 @@ snapshots:
       browserslist: 4.29.5
       escalade: 3.2.0
       picocolors: 1.1.1
-
-  use-callback-ref@1.3.3(@types/react@19.3.0)(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-      tslib: 2.9.1
-    optionalDependencies:
-      '@types/react': 19.3.0
-
-  use-sidecar@1.1.3(@types/react@19.3.0)(react@19.3.1):
-    dependencies:
-      detect-node-es: 1.1.0
-      react: 19.3.1
-      tslib: 2.9.1
-    optionalDependencies:
-      '@types/react': 19.3.0
 
   use-sync-external-store@1.7.0(react@19.3.1):
     dependencies:

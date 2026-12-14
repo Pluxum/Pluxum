@@ -77,9 +77,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.release-commit.outputs.current == 'true'
-        run: |
-          vp install --frozen-lockfile
-          vp exec pluxel workspace setup
+        run: vp install --frozen-lockfile
 
       - name: Version or publish packages
         if: steps.release-commit.outputs.current == 'true'

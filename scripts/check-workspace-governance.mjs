@@ -19,21 +19,11 @@ if (rootManifest.workspaces !== undefined) {
 if (Object.keys(rootManifest.dependencies ?? {}).length > 0) {
 	errors.push('the root package must not own runtime dependencies; declare them in each consumer')
 }
-if (rootManifest.devDependencies?.['@pluxel/cli'] === undefined) {
-	errors.push('the root package must install @pluxel/cli for bundled catalog management')
-}
-if (!(await isFile(resolve(root, 'pncat.config.ts')))) {
-	errors.push('workspace is missing pncat.config.ts')
-}
 
 const workspaceSource = await readFile(resolve(root, 'pnpm-workspace.yaml'), 'utf8')
 for (const pattern of ['packages/*', 'plugins/*']) {
 	if (!workspaceSource.includes(`- ${pattern}`)) errors.push(`workspace is missing ${pattern}`)
 }
-if (!workspaceSource.includes('- host')) {
-	errors.push('workspace is missing host')
-}
-if (!workspaceSource.includes('- host/web')) errors.push('workspace is missing host/web')
 if ((await isDirectory(resolve(root, 'apps'))) && !workspaceSource.includes('- apps/*')) {
 	errors.push('workspace is missing apps/*')
 }
@@ -56,8 +46,6 @@ const pluginPackageRoots = await Promise.all(
 	),
 )
 const candidateRoots = [
-	resolve(root, 'host'),
-	resolve(root, 'host/web'),
 	...projectRoots,
 	...packageContainerChildren.flat(),
 	...pluginPackageRoots.flat(),
@@ -82,6 +70,9 @@ const workspacePackageNames = new Set(
 for (const { manifestPath, manifest } of packageManifests) {
 	for (const field of dependencyFields) {
 		for (const [name, specifier] of Object.entries(manifest[field] ?? {})) {
+			if (name.startsWith('@pluxel/')) {
+				errors.push(`${relative(manifestPath)}: ${field}.${name} must not depend on @pluxel/*`)
+			}
 			// A `*-peer` catalog holds published peer ranges only; installs use the main catalog.
 			const catalogNames = (catalogEntries.get(name) ?? []).filter(
 				(catalogName) => field === 'peerDependencies' || !isPeerCatalog(catalogName),
@@ -97,8 +88,7 @@ for (const { manifestPath, manifest } of packageManifests) {
 	}
 }
 
-const reusablePackageChildren = await Promise.all([resolve(root, 'packages')].map(childDirectories))
-const reusablePackageRoots = reusablePackageChildren.flat()
+const reusablePackageRoots = (await childDirectories(resolve(root, 'packages'))).flat()
 const reusablePackageSources = await Promise.all(
 	reusablePackageRoots.map(async (packageRoot) => ({
 		packageRoot,
@@ -106,11 +96,29 @@ const reusablePackageSources = await Promise.all(
 	})),
 )
 for (const { packageRoot, sources } of reusablePackageSources) {
+	const rel = relative(packageRoot)
 	if (/^\s*@Plugin\s*\(\s*\{/m.test(sources)) {
-		errors.push(
-			`${relative(packageRoot)} declares a concrete @Plugin; move it to plugins/ or a domain-specific plugin container such as platforms/`,
-		)
+		errors.push(`${rel} declares a legacy @Plugin; move it to plugins/ or an app fixture`)
 	}
+	if (
+		rel !== 'packages/sdk' &&
+		rel !== 'packages/runtime' &&
+		/\bextends\s+definePlugin\s*\(/.test(sources)
+	) {
+		errors.push(`${rel} declares a concrete plugin; move it to plugins/ or an app fixture`)
+	}
+}
+
+const legacyFiles = await Promise.all(
+	pluginPackageRoots.flat().flatMap((pluginRoot) =>
+		['src/workbench.ts', 'src/workbench.md'].map(async (legacyFile) => {
+			const fullPath = resolve(pluginRoot, legacyFile)
+			return (await isFile(fullPath)) ? fullPath : undefined
+		}),
+	),
+)
+for (const legacyFile of legacyFiles.filter(Boolean)) {
+	errors.push(`${relative(legacyFile)} is a legacy Workbench file`)
 }
 
 if (errors.length > 0) {

@@ -1,4 +1,4 @@
-// The forum's name, blurbs and footer come from Pluxum Core's config (Workbench › Pluxum Core) through
+// The forum's name, blurbs and footer come from Pluxum Core's config (editable under `/admin/site`) through
 // `/meta`. These defaults only show while the API cannot be reached.
 
 import type { FooterDto, MetaDto, SiteDto } from '@pluxum/domain'
@@ -6,7 +6,7 @@ import type { MetaDescriptor } from 'react-router'
 
 export const DEFAULT_SITE: SiteDto = {
 	name: 'Pluxum',
-	tagline: '万物皆插件 · 基于 Pluxel',
+	tagline: '万物皆插件的论坛',
 	description: '万物皆插件的论坛',
 	defaultTheme: 'nord',
 	brand: { logo: null, icon: null, social: null },

@@ -39,7 +39,6 @@ jobs:
           restore-keys: ${{ runner.os }}-pnpm-files-v1-
 
       - run: vp install --frozen-lockfile
-      - run: vp exec pluxel workspace setup
 
       - name: Restore Vite task cache
         uses: actions/cache@v6
