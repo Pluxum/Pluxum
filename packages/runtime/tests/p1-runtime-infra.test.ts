@@ -245,7 +245,14 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 			`export function double({ args }) { return Number(args[0]) * 2 }\n`,
 			'utf8',
 		)
-		const workers = new RuntimeWorkersManager({ filename: workerFile, maxThreads: 1 })
+		const otherFile = resolve(workerDir, 'other.mjs')
+		await writeFile(otherFile, `export function double() { return 'other' }`)
+		const workers = new RuntimeWorkersManager({
+			entries: { 'jobs-demo': workerFile, other: otherFile },
+			maxThreads: 1,
+		})
+		await expect(workers.forPlugin('missing').run('double')).rejects.toThrow('No worker registered')
+		await expect(workers.forPlugin('other').run('double')).resolves.toBe('other')
 		const runtime = new PluxumRuntime({ workers })
 
 		let memoryTicks = 0

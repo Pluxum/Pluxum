@@ -52,7 +52,7 @@ describe('forum og plugin', () => {
 		else delete process.env.FONT_FILES
 
 		const db = await createPgliteRuntimeDatabase()
-		const workers = new RuntimeWorkersManager({ filename: OG_WORKER_FILE, maxThreads: 1 })
+		const workers = new RuntimeWorkersManager({ entries: { og: OG_WORKER_FILE }, maxThreads: 1 })
 		const runtime = new PluxumRuntime({
 			db,
 			workers,
