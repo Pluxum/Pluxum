@@ -1,1 +1,0 @@
-ALTER TABLE "ap_following" ADD COLUMN "follow_id" text;

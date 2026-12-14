@@ -10,7 +10,6 @@ import '@pluxum/core'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { z } from 'zod'
-import { repairBase64Url } from './base64-repair.ts'
 import { ForumAuthConfig } from './config.ts'
 import { matchesSha256, pkceChallenge, randomToken } from './crypto.ts'
 import { OidcClient, OidcRejectedError, OidcUnavailableError, type OidcSettings } from './oidc.ts'
@@ -177,10 +176,6 @@ export class ForumAuthPlugin
 	private oidc: OidcClient | undefined
 
 	override setup(): ForumAuth {
-		const repaired = repairBase64Url()
-		if (repaired.length > 0) {
-			this.ctx.log.warn(`replaced base64url-unaware runtime fallbacks: ${repaired.join(', ')}`)
-		}
 		// Live sessions are stored as `forum:*`; a namespaced store would sign everyone out.
 		const redis = this.ctx.rawRedis
 		if (!redis) {

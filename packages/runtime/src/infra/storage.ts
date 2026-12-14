@@ -3,6 +3,7 @@ import { access, mkdir, open, readFile, rename, stat, unlink, writeFile } from '
 import { dirname, resolve } from 'node:path'
 import type { PluginStorage, StoredObject } from '@pluxum/sdk'
 import { S3mini } from 's3mini'
+import { isEnoent } from '../internal.ts'
 
 export type RuntimeStorageS3Config = Readonly<{
 	type: 's3'
@@ -91,12 +92,7 @@ function localPaths(rootDir: string, objectKey: string): { bin: string; meta: st
 }
 
 function ignoreEnoent(error: unknown): void {
-	if (typeof error === 'object' && error !== null && Reflect.get(error, 'code') === 'ENOENT') return
-	throw error
-}
-
-function isEnoent(error: unknown): boolean {
-	return typeof error === 'object' && error !== null && Reflect.get(error, 'code') === 'ENOENT'
+	if (!isEnoent(error)) throw error
 }
 
 function createS3Backend(config: Omit<RuntimeStorageS3Config, 'type'>): StorageBackend {

@@ -47,7 +47,7 @@ export interface OxPlugin {
 export const PLUXUM_OXLINT_PLUGIN_NAME = 'pluxum' as const
 export const PLUXUM_OXLINT_PACKAGE_SPECIFIER = '@pluxum/sdk/oxlint' as const
 
-const CORE_PLATFORM_PACKAGES = new Set(['sdk', 'runtime', 'domain', 'ui', 'host'])
+const CORE_PLATFORM_PACKAGES = new Set(['sdk', 'runtime', 'domain', 'ui'])
 
 function normalizePosix(value: string): string {
 	return value.replaceAll('\\', '/')

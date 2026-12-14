@@ -59,7 +59,6 @@
 		"pg-boss": "catalog:backend",
 		"pino": "catalog:backend",
 		"react-router": "catalog:frontend",
-		"react-router-hono-server": "catalog:backend",
 		"redis": "catalog:backend",
 		"s3mini": "catalog:backend",
 		"tinypool": "catalog:backend",

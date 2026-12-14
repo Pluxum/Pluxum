@@ -140,7 +140,7 @@ export function notificationMail(
 	}
 }
 
-/** The mail Workbench sends to check the SMTP settings. */
+/** The test mail sent from `/admin` to check the SMTP settings. */
 export function testMail(
 	to: string,
 	site: MailSite,

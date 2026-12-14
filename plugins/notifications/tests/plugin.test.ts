@@ -186,7 +186,7 @@ describe('ForumNotificationsPlugin', () => {
 			id: '00000000-0000-4000-8000-000000000101',
 			recipientId: alice.id,
 			kind: 'system.welcome',
-			title: '欢迎来到 Pluxel 论坛',
+			title: '欢迎来到 Pluxum 论坛',
 			body: '祝你交流愉快',
 			path: '/',
 			actor: { id: bob.id, handle: bob.handle, displayName: 'Bob' },

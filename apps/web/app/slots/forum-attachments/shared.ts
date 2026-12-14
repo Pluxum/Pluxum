@@ -6,7 +6,7 @@ import { apiErrorTextOfBody } from '../../lib/api-errors'
 
 export const EXT_ID = 'forum-attachments'
 
-/** The plugin's upload limits (set in Workbench), so oversized files are refused before they are read. */
+/** The plugin's upload limits, so oversized files are refused before they are read. */
 export type UploadLimits = Readonly<{
 	attachmentMaxBytes: number
 	avatarMaxBytes: number

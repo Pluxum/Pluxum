@@ -9,7 +9,7 @@
 		"check": "vp check",
 		"fix": "vp check --fix",
 		"verify": "vp run workspace:verify",
-		"postinstall": "pnpm --dir packages/sdk exec vp pack && pnpm --dir packages/runtime exec vp pack && pnpm --dir apps/p0-prototype exec react-router typegen",
+		"postinstall": "pnpm --dir packages/sdk exec vp pack && pnpm --dir packages/runtime exec vp pack",
 		"hooks:install": "hk install --mise",
 		"dev:status": "pitchfork status web",
 		"dev:logs": "pitchfork logs web --follow",

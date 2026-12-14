@@ -454,7 +454,7 @@ export const THEME_IDS = ['nord', 'dusk', 'frost', 'sand'] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 
 /**
- * Images an operator can upload in Workbench to replace the built-in Pluxum brand:
+ * Images an operator can upload in `/admin` to replace the built-in Pluxum brand:
  * `logo` (the square mark in the header, footer and social cards), `icon` (the browser tab and
  * home-screen icon) and `social` (the site-wide link preview image, 1200 × 630).
  */
@@ -465,7 +465,7 @@ export function isBrandAssetKind(value: unknown): value is BrandAssetKind {
 	return typeof value === 'string' && (BRAND_ASSET_KINDS as readonly string[]).includes(value)
 }
 
-/** The forum's name, blurbs and brand, set in Pluxum Core's config and Workbench. */
+/** The forum's name, blurbs and brand, configured in `/admin`. */
 export type SiteDto = Readonly<{
 	/** Shown in the header, page titles and social cards. */
 	name: string

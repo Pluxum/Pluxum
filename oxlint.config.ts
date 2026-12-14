@@ -20,8 +20,6 @@ export default {
 		'**/.react-router/**',
 		'apps/web/build/**',
 		'apps/web/.build-check/**',
-		'apps/p0-prototype/build/**',
-		'apps/p0-prototype/fixtures/**/dist/**',
 	],
 	rules: {
 		...(pluxumOxlintRuleConfig as RuleMap),
