@@ -1,8 +1,7 @@
 node_modules/
 .vite/
 dist/
-.pluxel/
-.pnpmfile.cjs
+.pluxum-data/
 data/
 logs/
 *.log
@@ -16,10 +15,6 @@ logs/
 mise.local.toml
 pitchfork.local.toml
 hk.local.pkl
-/.pluxel/
-/.pnpmfile.cjs
-/docs/pluxel
-/.agents/skills/pluxel-development
 
 # React Router
 .react-router/

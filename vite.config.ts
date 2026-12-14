@@ -9,12 +9,12 @@ export default defineConfig({
 		cache: { scripts: false, tasks: true },
 		tasks: {
 			'governance:check': {
-				command: 'pluxel workspace doctor && node scripts/check-workspace-governance.mjs',
+				command: 'node scripts/check-workspace-governance.mjs',
 				cache: false,
 			},
 			'verify:checks': { command: 'vp check', cache: false },
 			tegami: { command: 'node scripts/tegami.mjs', cache: false },
-			'workspace:build': { command: [], dependsOn: ['@pluxum/host#compile', '@pluxum/web#build'] },
+			'workspace:build': { command: [], dependsOn: ['@pluxum/web#compile'] },
 			'workspace:test': {
 				command: [],
 				dependsOn: [
