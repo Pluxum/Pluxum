@@ -1,30 +1,30 @@
 import type { OxlintConfig } from 'vite-plus/lint'
-import {
-	createPluxelJsPluginEntry,
-	pluxelOxlintIgnorePatterns,
-	pluxelRules,
-	prefixPluxelRuleSet,
-} from '@pluxel/rolldown/oxlint'
+import { createPluxumOxlintPluginEntry, pluxumOxlintRuleConfig } from './packages/sdk/src/oxlint.ts'
 
 type RuleMap = NonNullable<OxlintConfig['rules']>
 
 export default {
 	env: { builtin: true },
 	plugins: ['typescript', 'unicorn', 'import', 'promise', 'react', 'vitest'],
-	jsPlugins: [createPluxelJsPluginEntry()],
+	jsPlugins: [createPluxumOxlintPluginEntry('./packages/sdk/src/oxlint.ts')],
 	categories: {
 		correctness: 'error',
 		suspicious: 'error',
 		perf: 'error',
 	},
 	ignorePatterns: [
-		...pluxelOxlintIgnorePatterns,
-		'apps/p0-prototype/build/**',
+		'**/dist/**',
+		'**/node_modules/**',
+		'**/.vite/**',
+		'**/.pluxum-data/**',
 		'**/.react-router/**',
+		'apps/web/build/**',
+		'apps/web/.build-check/**',
+		'apps/p0-prototype/build/**',
 		'apps/p0-prototype/fixtures/**/dist/**',
 	],
 	rules: {
-		...(prefixPluxelRuleSet(pluxelRules) as RuleMap),
+		...(pluxumOxlintRuleConfig as RuleMap),
 		'eslint/no-unused-vars': 'warn',
 		'import/no-unassigned-import': 'off',
 		'react/exhaustive-deps': 'error',

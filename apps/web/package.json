@@ -4,7 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "react-router dev",
-		"build": "react-router build",
+		"build": "vp run compile",
 		"start": "NODE_ENV=production node ./build/server/index.js",
 		"postinstall": "react-router typegen",
 		"i18n:extract": "lingui extract",
