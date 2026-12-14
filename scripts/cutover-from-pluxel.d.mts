@@ -50,6 +50,21 @@ export function diffSchemaStructures(
 	actual: Record<string, unknown>,
 	expected: Record<string, unknown>,
 ): string[]
+export function migrateVaultSecrets(
+	vaultResult: {
+		secrets: Array<{
+			namespace: string
+			subNamespace: string | null
+			ownerId: string
+			entries: Record<string, unknown>
+		}>
+	},
+	discovered: DiscoveredPlugins,
+): {
+	migratedSecrets: Array<{ pluginId: string; secretKey: string; plaintext: string }>
+	retiredSecrets: Array<{ ownerId: string; reason: string; keys: string[] }>
+	skippedSecrets: Array<{ ownerId: string; action: string; keys: string[] }>
+}
 export function buildMigratedConfigs(
 	rawPluginConfigs: readonly unknown[],
 	discovered: DiscoveredPlugins,

@@ -82,7 +82,32 @@ export {
 } from './infra/redis.ts'
 export { RuntimeCacheManager, type RuntimeCacheOptions } from './infra/cache.ts'
 export { RuntimeRatesManager, type RuntimeRatesOptions } from './infra/rates.ts'
-export { RuntimeStorageManager, type RuntimeStorageDriverConfig } from './infra/storage.ts'
+export {
+	RuntimeStorageManager,
+	type RuntimeLegacyStorageFallback,
+	type RuntimeStorageDriverConfig,
+	type RuntimeStorageManagerOptions,
+	type RuntimeStorageS3Config,
+} from './infra/storage.ts'
+export {
+	DEFAULT_PLUXEL_LOCAL_BUCKET,
+	isCredentialFreeS3Endpoint,
+	legacyCredentialKey,
+	legacySecretKeyCandidates,
+	LegacyStorageBucketIdSchema,
+	LegacyStorageBucketSchema,
+	LegacyStorageBucketsSchema,
+	MigratedStorageConfigSchema,
+	parseS3BucketsJson,
+	resolveRuntimeStorage,
+	S3AccessKeyCredentialsSchema,
+	selectLegacyBucket,
+	type LegacyStorageBucketConfig,
+	type MigratedStorageConfig,
+	type ResolvedRuntimeStorage,
+	type ResolveRuntimeStorageOptions,
+	type S3AccessKeyCredentials,
+} from './infra/legacy-storage.ts'
 export { RuntimeJobsManager, type RuntimeJobsOptions } from './infra/jobs.ts'
 export { RuntimeWorkersManager, type RuntimeWorkersOptions } from './infra/workers.ts'
 export { createPluginOutboundHttp, fetchPublicHttp, publicHttpUrl } from './infra/http.ts'
