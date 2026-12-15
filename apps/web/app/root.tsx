@@ -44,8 +44,7 @@ import { GlobalShortcuts } from './components/shell/shortcuts'
 import { ShortcutSheet } from './components/shell/shortcut-sheet'
 import { ActiveEditorsProvider } from './lib/active-editors'
 import { PaletteProvider } from './components/palette/command-palette'
-import { LightboxProvider } from './components/ui/lightbox'
-import { Button, ButtonLink } from './components/ui/button'
+import { LightboxProvider, Button, ButtonLink, PluxumUiProvider } from '@pluxum/ui'
 import { forumApi } from './lib/forum-api.server'
 import { siteOf, threadCardsAvailable } from './lib/site'
 import { focusFromRequest } from './lib/focus'
@@ -55,7 +54,8 @@ import { loadWebPlugins } from './lib/web-plugins'
 import { pluxumServerContext } from './server-context'
 import { loadMessages } from './lib/i18n.server'
 import { DEFAULT_LOCALE, localeFromRequest } from './lib/locale'
-import { rememberTimeZone, timeZoneFromRequest } from './lib/timezone'
+import { rememberTimeZone, timeZoneFromRequest, useTimeZone } from './lib/timezone'
+import { useDraft } from './lib/drafts'
 import { railFromRequest } from './lib/rail'
 import { isDarkTheme, themeFromRequest, themePageColor } from './lib/theme'
 import { appHotkeys, platformFromRequest } from './lib/hotkeys'
@@ -104,6 +104,7 @@ function hasSocialImage(handle: unknown): boolean {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
+	const timeZone = useTimeZone()
 	const theme = useTheme()
 	// Routes' own meta() replaces the root's, so the site-wide social card is written here.
 	const root = useRouteLoaderData<typeof loader>('root')
@@ -152,7 +153,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 				<Links />
 			</head>
 			<body>
-				<I18nProvider i18n={i18n}>{children}</I18nProvider>
+				<I18nProvider i18n={i18n}>
+					{/* oxlint-disable-next-line react/hooks -- The imported draft hook is stable for this provider's lifetime. */}
+					<PluxumUiProvider timeZone={timeZone} useDraft={useDraft}>
+						{children}
+					</PluxumUiProvider>
+				</I18nProvider>
 				<ScrollRestoration />
 				<Scripts />
 			</body>

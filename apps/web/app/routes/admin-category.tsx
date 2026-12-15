@@ -9,9 +9,7 @@ import type { Route } from './+types/admin-category'
 import { choiceOf, Check, valueOfChoice, type GrantChoice } from '../components/admin/fields'
 import { Members } from '../components/admin/members'
 import { GrantSaveBar } from '../components/admin/save-bar'
-import { Button } from '../components/ui/button'
-import { Crumbs, Panel, SectionLabel } from '../components/ui/display'
-import { NativeSelect } from '../components/ui/field'
+import { Button, Crumbs, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
 import {
 	ADMIN_PROTECTED_NODES,
 	compileAdminModel,

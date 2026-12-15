@@ -30,7 +30,7 @@ import {
 	useRememberPaneScroll,
 	useSmoothScroll,
 } from './smooth-scroll'
-import { IconButton } from '../ui/button'
+import { IconButton } from '@pluxum/ui'
 
 import {
 	onlyTabChanged,

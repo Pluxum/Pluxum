@@ -13,8 +13,7 @@ import { ROW, Rows } from '../components/admin/rows'
 import { GrantSaveBar } from '../components/admin/save-bar'
 import { RoleDot } from '../components/forum/role-manager'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
-import { Button } from '../components/ui/button'
-import { Crumbs, MetaItem, MetaList, SectionLabel, Tag } from '../components/ui/display'
+import { Button, Crumbs, MetaItem, MetaList, SectionLabel, Tag } from '@pluxum/ui'
 import {
 	ADMIN_PROTECTED_NODES,
 	compileAdminModel,

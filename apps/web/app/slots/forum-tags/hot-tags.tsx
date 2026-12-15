@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
-import { Panel } from '../../components/ui/display'
+import { Panel } from '@pluxum/ui'
 import { getForumJson } from '../../lib/query'
 import { tagSummariesOf } from '../../lib/tags'
 

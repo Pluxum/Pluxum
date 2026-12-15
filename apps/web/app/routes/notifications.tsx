@@ -8,8 +8,10 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import type { Route } from './+types/notifications'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink } from '../components/stage/stage'
-import { Button, ButtonAnchor, ButtonLink } from '../components/ui/button'
 import {
+	Button,
+	ButtonAnchor,
+	ButtonLink,
 	EmptyState,
 	FormError,
 	HeadingCount,
@@ -20,8 +22,8 @@ import {
 	SectionLabel,
 	Tag,
 	Timestamp,
-} from '../components/ui/display'
-import { Pager } from '../components/ui/pager'
+	Pager,
+} from '@pluxum/ui'
 import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
 import { postExtJson } from '../lib/query'
 import { defineStage } from '../lib/stage'

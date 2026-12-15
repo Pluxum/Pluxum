@@ -4,9 +4,7 @@ import { useRef, useState } from 'react'
 import { useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button } from '../../components/ui/button'
-import { Panel, SectionLabel } from '../../components/ui/display'
-import { ConfirmDialog } from '../../components/ui/overlay'
+import { Button, Panel, SectionLabel, ConfirmDialog } from '@pluxum/ui'
 import { avatarUrlOf, base64Of, callAction, formatSize, useUploadLimits } from './shared'
 
 const AVATAR_PIXELS = 256

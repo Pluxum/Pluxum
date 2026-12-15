@@ -17,9 +17,18 @@ import {
 	useStageLinks,
 	useStageNavigate,
 } from '../components/stage/stage'
-import { Button, ButtonAnchor, ButtonLink, IconButton } from '../components/ui/button'
-import { EmptyState, Notice, PageHeader, PaneBar } from '../components/ui/display'
-import { buildPageHref, Pager } from '../components/ui/pager'
+import {
+	Button,
+	ButtonAnchor,
+	ButtonLink,
+	IconButton,
+	EmptyState,
+	Notice,
+	PageHeader,
+	PaneBar,
+	buildPageHref,
+	Pager,
+} from '@pluxum/ui'
 import {
 	activityLabelCount,
 	listActivityPath,

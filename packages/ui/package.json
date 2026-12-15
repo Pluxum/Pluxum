@@ -27,11 +27,18 @@
 	},
 	"dependencies": {
 		"@heroui/react": "catalog:frontend",
+		"@lingui/core": "catalog:frontend",
+		"@lingui/react": "catalog:frontend",
+		"@tanstack/react-hotkeys": "catalog:frontend",
+		"lucide-react": "catalog:frontend",
 		"react": "catalog:frontend",
 		"react-aria-components": "catalog:frontend",
-		"react-dom": "catalog:frontend"
+		"react-dom": "catalog:frontend",
+		"react-router": "catalog:frontend"
 	},
 	"devDependencies": {
+		"@lingui/babel-plugin-lingui-macro": "catalog:frontend",
+		"@rolldown/plugin-babel": "catalog:tooling",
 		"@types/react": "catalog:frontend",
 		"@types/react-dom": "catalog:frontend",
 		"happy-dom": "catalog:test",

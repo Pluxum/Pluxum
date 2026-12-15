@@ -5,10 +5,15 @@ import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
-import { Button } from '../../components/ui/button'
-import { FormError, MetaItem, MetaList } from '../../components/ui/display'
-import { NativeSelect } from '../../components/ui/field'
-import { ConfirmDialog, DialogModal } from '../../components/ui/overlay'
+import {
+	Button,
+	FormError,
+	MetaItem,
+	MetaList,
+	NativeSelect,
+	ConfirmDialog,
+	DialogModal,
+} from '@pluxum/ui'
 import { postExtJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'

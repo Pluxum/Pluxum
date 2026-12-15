@@ -8,9 +8,16 @@ import { PermissionCheck } from '../components/admin/permission-check'
 import { HeldRow, Rows } from '../components/admin/rows'
 import { RoleDot } from '../components/forum/role-manager'
 import { StageLink } from '../components/stage/stage'
-import { Button } from '../components/ui/button'
-import { Crumbs, FormError, MetaItem, MetaList, SectionLabel, Tag } from '../components/ui/display'
-import { NativeSelect } from '../components/ui/field'
+import {
+	Button,
+	Crumbs,
+	FormError,
+	MetaItem,
+	MetaList,
+	SectionLabel,
+	Tag,
+	NativeSelect,
+} from '@pluxum/ui'
 import {
 	expiryIso,
 	IMPLIED_ROLES,

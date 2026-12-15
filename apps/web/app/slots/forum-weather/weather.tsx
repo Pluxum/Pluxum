@@ -6,7 +6,7 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
-import { MetaItem, MetaList, Panel } from '../../components/ui/display'
+import { MetaItem, MetaList, Panel } from '@pluxum/ui'
 import { getForumJson } from '../../lib/query'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import type { SlotProps } from '../slots'

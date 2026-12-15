@@ -25,8 +25,9 @@ import {
 	useOpenThreadRef,
 	useStageLinks,
 } from '../components/stage/stage'
-import { Button, ButtonLink } from '../components/ui/button'
 import {
+	Button,
+	ButtonLink,
 	EmptyState,
 	FormError,
 	MetaList,
@@ -35,10 +36,11 @@ import {
 	TabIndicator,
 	Tag,
 	Timestamp,
-} from '../components/ui/display'
-import { TextInputField } from '../components/ui/field'
-import { DialogModal } from '../components/ui/overlay'
-import { buildPageHref, Pager } from '../components/ui/pager'
+	TextInputField,
+	DialogModal,
+	buildPageHref,
+	Pager,
+} from '@pluxum/ui'
 import { forumApi, orThrow, textField } from '../lib/forum-api.server'
 import {
 	defineStage,

@@ -2,9 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useState, type ReactNode } from 'react'
 
 import { expiryIso, expiryOf, type Expiry } from '../../lib/admin'
-import { Button } from '../ui/button'
-import { Panel, Timestamp } from '../ui/display'
-import { ConfirmDialog } from '../ui/overlay'
+import { Button, Panel, Timestamp, ConfirmDialog } from '@pluxum/ui'
 import { ExpiryPicker } from './fields'
 
 /** A list of things as rows of one panel; `empty` shows instead when there are none. */

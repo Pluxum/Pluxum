@@ -13,7 +13,7 @@ import { useRouteLoaderData } from 'react-router'
 import type { I18n } from '@lingui/core'
 import { useLingui } from '@lingui/react/macro'
 
-import type { MenuItem } from '../components/ui/overlay'
+import { type MenuItem } from '@pluxum/ui'
 import type { loader as rootLoader } from '../root'
 import { PluginErrorBoundary } from '@pluxum/sdk/web'
 import { webPluginSpec } from '../lib/web-plugins'

@@ -1,9 +1,9 @@
 import { Description, Input, Label, TextField } from '@heroui/react'
 import { ChevronDown, Eye, EyeOff } from 'lucide-react'
-import { useEffect, useRef, useState, type ComponentProps } from 'react'
+import { useContext, useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useLingui } from '@lingui/react/macro'
 
-import { useDraft } from '../../lib/drafts'
+import { PluxumUiContext } from './context'
 
 type FieldBase = {
 	name: string
@@ -52,6 +52,8 @@ export function TextInputField({
 		onValueChange?.(value)
 	}, [value, onValueChange])
 	const box = useRef<HTMLDivElement>(null)
+	const { useDraft } = useContext(PluxumUiContext)
+	// oxlint-disable-next-line react/hooks -- The host supplies a fixed hook for the provider's lifetime.
 	useDraft({
 		key: draftKey,
 		value,

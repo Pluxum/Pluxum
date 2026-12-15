@@ -5,16 +5,13 @@ import { Ellipsis, LogIn, Palette } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { ButtonAnchor, IconButton } from '../ui/button'
-import { BottomSheet } from '../ui/bottom-sheet'
+import { ButtonAnchor, IconButton, BottomSheet, KeyboardScope, ConfirmDialog } from '@pluxum/ui'
 import { UserAvatar } from '../forum/user-avatar'
 import { NARROW_QUERY, useMediaQuery } from '../../lib/media'
 import { roleLabel } from '../../lib/roles'
 import { LocaleSwitcher } from './locale-switcher'
 import { ThemeSwatches } from './theme-picker'
 import { loginHref } from '../../lib/login'
-import { KeyboardScope } from '../ui/keyboard-scope'
-import { ConfirmDialog } from '../ui/overlay'
 
 /**
  * Login link, or the signed-in account with its menu. `variant="bar"` is the top bar's avatar

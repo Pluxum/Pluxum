@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { Button } from '../ui/button'
+import { Button } from '@pluxum/ui'
 
 // Stuck, the prompt clears the sticky head above it (the phone's top bar, or the pane's head on
 // wide screens); in place, it straddles the top edge of the list it belongs to.

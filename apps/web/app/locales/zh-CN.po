@@ -135,11 +135,11 @@ msgstr "{count} 项"
 msgid "{count} 项未保存"
 msgstr "{count} 项未保存"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "{days, plural, other {#天前}}"
 msgstr "{days, plural, other {#天前}}"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "{days, plural, other {#天后}}"
 msgstr "{days, plural, other {#天后}}"
 
@@ -173,11 +173,11 @@ msgstr "{grants} 项设置"
 msgid "{hitAuthor} 的动态"
 msgstr "{hitAuthor} 的动态"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "{hours, plural, other {#小时前}}"
 msgstr "{hours, plural, other {#小时前}}"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "{hours, plural, other {#小时后}}"
 msgstr "{hours, plural, other {#小时后}}"
 
@@ -210,11 +210,11 @@ msgstr "{members} 人"
 msgid "{mins} 分钟"
 msgstr "{mins} 分钟"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "{minutes, plural, other {#分钟前}}"
 msgstr "{minutes, plural, other {#分钟前}}"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "{minutes, plural, other {#分钟后}}"
 msgstr "{minutes, plural, other {#分钟后}}"
 
@@ -270,7 +270,6 @@ msgstr "{overrides} 项权限覆盖"
 msgid "{postCount} 回复"
 msgstr "{postCount} 回复"
 
-#: app/components/forum/rows.tsx
 #: app/routes/home.tsx
 msgid "{postCount} 帖子"
 msgstr "{postCount} 帖子"
@@ -303,11 +302,11 @@ msgstr "{role}的默认权限"
 msgid "{scoped} 位分区成员"
 msgstr "{scoped} 位分区成员"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "{seconds, plural, other {#秒前}}"
 msgstr "{seconds, plural, other {#秒前}}"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "{seconds, plural, other {#秒后}}"
 msgstr "{seconds, plural, other {#秒后}}"
 
@@ -328,7 +327,6 @@ msgstr "{sendKeys} 回复"
 msgid "{siteName} 首页"
 msgstr "{siteName} 首页"
 
-#: app/components/forum/rows.tsx
 #: app/components/palette/command-palette.tsx
 #: app/routes/home.tsx
 #: app/routes/user.tsx
@@ -390,11 +388,11 @@ msgstr "{votes} 票"
 msgid "{walletBalance} 积分"
 msgstr "{walletBalance} 积分"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "{weeks, plural, other {#周前}}"
 msgstr "{weeks, plural, other {#周前}}"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "{weeks, plural, other {#周后}}"
 msgstr "{weeks, plural, other {#周后}}"
 
@@ -515,11 +513,11 @@ msgstr "一位成员"
 msgid "上一个主题"
 msgstr "上一个主题"
 
-#: app/components/ui/lightbox.tsx
+#: ../../packages/ui/src/lightbox.tsx
 msgid "上一张"
 msgstr "上一张"
 
-#: app/components/ui/pager.tsx
+#: ../../packages/ui/src/pager.tsx
 msgid "上一页"
 msgstr "上一页"
 
@@ -547,11 +545,11 @@ msgstr "上移 {name}"
 msgid "下一个主题"
 msgstr "下一个主题"
 
-#: app/components/ui/lightbox.tsx
+#: ../../packages/ui/src/lightbox.tsx
 msgid "下一张"
 msgstr "下一张"
 
-#: app/components/ui/pager.tsx
+#: ../../packages/ui/src/pager.tsx
 msgid "下一页"
 msgstr "下一页"
 
@@ -559,7 +557,7 @@ msgstr "下一页"
 msgid "下移 {name}"
 msgstr "下移 {name}"
 
-#: app/components/ui/lightbox.tsx
+#: ../../packages/ui/src/lightbox.tsx
 msgid "下载原图"
 msgstr "下载原图"
 
@@ -671,7 +669,6 @@ msgctxt "colour theme"
 msgid "主题"
 msgstr "主题"
 
-#: app/components/forum/rows.tsx
 #: app/components/palette/command-palette.tsx
 #: app/routes/home.tsx
 #: app/routes/search.tsx
@@ -833,7 +830,7 @@ msgstr "会话"
 msgid "会话操作"
 msgstr "会话操作"
 
-#: app/components/ui/display.tsx
+#: ../../packages/ui/src/display.tsx
 msgid "位置"
 msgstr "位置"
 
@@ -1035,11 +1032,11 @@ msgstr "关注版块"
 msgid "关注用户或版块后，新帖会出现在这里。"
 msgstr "关注用户或版块后，新帖会出现在这里。"
 
+#: ../../packages/ui/src/bottom-sheet.tsx
+#: ../../packages/ui/src/lightbox.tsx
 #: app/components/dock/composer-dock.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/shell/shortcut-sheet.tsx
-#: app/components/ui/bottom-sheet.tsx
-#: app/components/ui/lightbox.tsx
 #: app/routes/conversation.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
@@ -1172,7 +1169,7 @@ msgstr "分叉自 <0>{0} #{1}</0>"
 msgid "分隔线"
 msgstr "分隔线"
 
-#: app/components/ui/pager.tsx
+#: ../../packages/ui/src/pager.tsx
 msgid "分页"
 msgstr "分页"
 
@@ -1200,7 +1197,7 @@ msgstr "划词"
 msgid "划词批注"
 msgstr "划词批注"
 
-#: app/lib/format.ts
+#: ../../packages/ui/src/format.ts
 msgid "刚刚"
 msgstr "刚刚"
 
@@ -1540,8 +1537,7 @@ msgstr "发送中…"
 msgid "发送失败，网络异常或服务器未响应，请重试。"
 msgstr "发送失败，网络异常或服务器未响应，请重试。"
 
-#: app/routes/verify-email.tsx
-#: app/slots/forum-accounts/unverified-notice.tsx
+#: app/lib/resend-verification.ts
 msgid "发送失败，请重试"
 msgstr "发送失败，请重试"
 
@@ -1561,12 +1557,12 @@ msgstr "发送重设链接"
 msgid "取关"
 msgstr "取关"
 
+#: ../../packages/ui/src/overlay.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/admin/rows.tsx
 #: app/components/composer/rich-editor.tsx
 #: app/components/forum/post.tsx
 #: app/components/shell/mobile-stage-bar.tsx
-#: app/components/ui/overlay.tsx
 #: app/routes/admin-site.tsx
 #: app/routes/collection.tsx
 #: app/routes/conversation.tsx
@@ -1579,7 +1575,6 @@ msgstr "取关"
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-forks/forks.tsx
-#: app/slots/forum-live/live.tsx
 #: app/slots/forum-moderation/report-button.tsx
 #: app/slots/forum-polls/polls.tsx
 #: app/slots/forum-quotes/quotes.tsx
@@ -1774,7 +1769,7 @@ msgstr "回复第 {number} 楼"
 msgid "回答获选发放悬赏"
 msgstr "回答获选发放悬赏"
 
-#: app/components/ui/lightbox.tsx
+#: ../../packages/ui/src/lightbox.tsx
 #: app/slots/forum-attachments/attachments.tsx
 #: app/slots/forum-attachments/shared.ts
 msgid "图片"
@@ -2200,7 +2195,6 @@ msgstr "已附加投票、悬赏或现场模式时不可设为定时或胶囊"
 msgid "已驳回"
 msgstr "已驳回"
 
-#: app/components/forum/rows.tsx
 #: app/routes/home.tsx
 msgid "帖子"
 msgstr "帖子"
@@ -2639,25 +2633,18 @@ msgstr "撤销角色「{revokingName}」？"
 msgid "操作失败"
 msgstr "操作失败"
 
+#: app/lib/query.ts
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-accounts/account-settings.tsx
-#: app/slots/forum-activitypub/activitypub.tsx
-#: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-attachments/avatar.tsx
 #: app/slots/forum-attachments/shared.ts
-#: app/slots/forum-bounty/bounty.tsx
-#: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-digest/digest.tsx
 #: app/slots/forum-follows/follow.tsx
-#: app/slots/forum-forks/forks.tsx
-#: app/slots/forum-live/live.tsx
 #: app/slots/forum-mail/mail-settings.tsx
 #: app/slots/forum-messages/messages.tsx
 #: app/slots/forum-push/push-settings.tsx
-#: app/slots/forum-schedule/schedule.tsx
-#: app/slots/forum-trust/trust.tsx
 msgid "操作失败，请重试"
 msgstr "操作失败，请重试"
 
@@ -2730,7 +2717,7 @@ msgstr "收起真身记录"
 msgid "改票"
 msgstr "改票"
 
-#: app/components/ui/lightbox.tsx
+#: ../../packages/ui/src/lightbox.tsx
 msgid "放大"
 msgstr "放大"
 
@@ -2915,7 +2902,7 @@ msgstr "时间胶囊在解锁前不能编辑正文"
 msgid "昵称"
 msgstr "昵称"
 
-#: app/components/ui/field.tsx
+#: ../../packages/ui/src/field.tsx
 msgid "显示密码"
 msgstr "显示密码"
 
@@ -3707,9 +3694,7 @@ msgstr "目标语言"
 msgid "相似讨论关键词"
 msgstr "相似讨论关键词"
 
-#: app/slots/forum-live/live.tsx
-#: app/slots/forum-solved/solved.tsx
-#: app/slots/forum-wiki/wiki.tsx
+#: ../../packages/ui/src/overlay.tsx
 msgid "知道了"
 msgstr "知道了"
 
@@ -4046,7 +4031,7 @@ msgstr "编辑记录"
 msgid "编辑资料"
 msgstr "编辑资料"
 
-#: app/components/ui/lightbox.tsx
+#: ../../packages/ui/src/lightbox.tsx
 msgid "缩小"
 msgstr "缩小"
 
@@ -4058,12 +4043,9 @@ msgstr "缺少举报目标"
 msgid "网络请求失败"
 msgstr "网络请求失败"
 
-#: app/routes/verify-email.tsx
+#: app/lib/query.ts
 #: app/slots/forum-accounts/account-settings.tsx
-#: app/slots/forum-accounts/unverified-notice.tsx
 #: app/slots/forum-attachments/shared.ts
-#: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-follows/follow.tsx
 #: app/slots/forum-mail/mail-settings.tsx
 msgid "网络错误，请重试"
 msgstr "网络错误，请重试"
@@ -4497,16 +4479,16 @@ msgstr "跳到最新回复"
 msgid "跳到正文"
 msgstr "跳到正文"
 
-#: app/components/ui/pager.tsx
+#: ../../packages/ui/src/pager.tsx
 #: app/lib/hotkeys.ts
 msgid "跳转"
 msgstr "跳转"
 
-#: app/components/ui/pager.tsx
+#: ../../packages/ui/src/pager.tsx
 msgid "跳转到指定页"
 msgstr "跳转到指定页"
 
-#: app/components/ui/pager.tsx
+#: ../../packages/ui/src/pager.tsx
 msgid "跳转到指定页（第 {page} / {pages} 页）"
 msgstr "跳转到指定页（第 {page} / {pages} 页）"
 
@@ -4797,7 +4779,7 @@ msgstr "重新请求重设链接"
 msgid "重置筛选条件"
 msgstr "重置筛选条件"
 
-#: app/components/ui/lightbox.tsx
+#: ../../packages/ui/src/lightbox.tsx
 msgid "重置缩放"
 msgstr "重置缩放"
 
@@ -4868,7 +4850,7 @@ msgstr "附件"
 msgid "附件大小不能超过 {limit}"
 msgstr "附件大小不能超过 {limit}"
 
-#: app/components/ui/field.tsx
+#: ../../packages/ui/src/field.tsx
 msgid "隐藏密码"
 msgstr "隐藏密码"
 
@@ -4876,7 +4858,7 @@ msgstr "隐藏密码"
 msgid "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 msgstr "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 
-#: app/components/ui/pager.tsx
+#: ../../packages/ui/src/pager.tsx
 msgid "页码"
 msgstr "页码"
 
