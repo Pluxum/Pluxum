@@ -325,3 +325,12 @@ export class PluginEpochTracker {
 		return this.needsReload
 	}
 }
+
+export {
+	findWebPluginPackages,
+	pluxumWebPluginsVite,
+	WEB_PLUGINS_MODULE_ID,
+	webPluginsModuleSource,
+	type PluxumWebPluginsViteOptions,
+	type WebPluginPackage,
+} from './plugins-vite.ts'
