@@ -761,11 +761,11 @@ msgstr "事件 Webhook"
 msgid "亮色"
 msgstr "亮色"
 
-#: app/slots/forum-reactions/reactions.tsx
+#: ../../plugins/posts/src/web/reactions/reactions.tsx
 msgid "人点赞"
 msgstr "人点赞"
 
-#: app/slots/forum-reactions/reactions.tsx
+#: ../../plugins/posts/src/web/reactions/reactions.tsx
 msgid "人觉得有用"
 msgstr "人觉得有用"
 
@@ -1590,7 +1590,7 @@ msgstr "取消 Wiki 协作"
 msgid "取消 Wiki 协作？"
 msgstr "取消 Wiki 协作？"
 
-#: app/slots/forum-reactions/reactions.tsx
+#: ../../plugins/posts/src/web/reactions/reactions.tsx
 msgid "取消「有用」"
 msgstr "取消「有用」"
 
@@ -1626,7 +1626,7 @@ msgstr "取消悬赏"
 msgid "取消提醒"
 msgstr "取消提醒"
 
-#: app/slots/forum-reactions/reactions.tsx
+#: ../../plugins/posts/src/web/reactions/reactions.tsx
 msgid "取消点赞"
 msgstr "取消点赞"
 
@@ -3029,7 +3029,7 @@ msgstr "有效天数需在 1 到 30 天之间"
 msgid "有未读内容"
 msgstr "有未读内容"
 
-#: app/slots/forum-reactions/reactions.tsx
+#: ../../plugins/posts/src/web/reactions/reactions.tsx
 msgid "有用"
 msgstr "有用"
 
@@ -3461,8 +3461,8 @@ msgstr "游客和成员是自动拥有的角色，不能手动分配"
 msgid "点击上方「发起聊天」开始对话"
 msgstr "点击上方「发起聊天」开始对话"
 
+#: ../../plugins/posts/src/web/reactions/reactions.tsx
 #: app/lib/hotkeys.ts
-#: app/slots/forum-reactions/reactions.tsx
 msgid "点赞"
 msgstr "点赞"
 
