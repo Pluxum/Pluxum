@@ -9,7 +9,11 @@ export default defineConfig({
 	catalogs: [
 		{
 			path: '<rootDir>/app/locales/{locale}',
-			include: ['<rootDir>/app', '<rootDir>/../../packages/ui/src'],
+			include: [
+				'<rootDir>/app',
+				'<rootDir>/../../packages/ui/src',
+				'<rootDir>/../../plugins/posts/src/web',
+			],
 		},
 	],
 	format: formatter({ lineNumbers: false }),
