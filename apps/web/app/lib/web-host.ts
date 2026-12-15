@@ -1,0 +1,45 @@
+// The host side of `@pluxum/sdk/web`'s bridge: plugin components reach the viewer, the thread on
+// screen, plugin actions and post shortcuts through these, never through app internals.
+import type { ExtActionState, PostHotkey, WebHostBridge } from '@pluxum/sdk/web'
+import { useHotkey } from '@tanstack/react-hotkeys'
+import { useRouteLoaderData } from 'react-router'
+
+import type { loader as rootLoader } from '../root'
+import { useExtAction } from './ext-action'
+import { appHotkeys } from './hotkeys'
+import { useIsTargetPost } from './target-post'
+import { useThreadContext } from './thread-context'
+
+function useHostViewer() {
+	return useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer ?? null
+}
+
+function useHostExtAction(extId: string): ExtActionState {
+	const action = useExtAction(extId)
+	return {
+		submit: action.submit,
+		busy: action.busy,
+		error: action.error,
+		data: action.data,
+		state: action.state,
+		json: action.json,
+	}
+}
+
+function useHostPostHotkey(
+	id: PostHotkey,
+	run: () => void,
+	options: Readonly<{ enabled: boolean }>,
+): void {
+	// Every floor registers the shortcut; only the target's is on.
+	useHotkey(appHotkeys[id], run, { enabled: options.enabled, conflictBehavior: 'allow' })
+}
+
+/** One bridge for the whole page, so plugin hooks keep their order across renders. */
+export const webHostBridge: WebHostBridge = Object.freeze({
+	useViewer: useHostViewer,
+	useThread: useThreadContext,
+	useExtAction: useHostExtAction,
+	useIsTargetPost,
+	usePostHotkey: useHostPostHotkey,
+})
