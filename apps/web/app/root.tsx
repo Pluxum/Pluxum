@@ -50,6 +50,9 @@ import { forumApi } from './lib/forum-api.server'
 import { siteOf, threadCardsAvailable } from './lib/site'
 import { focusFromRequest } from './lib/focus'
 import { createI18n } from './lib/i18n'
+import { watchPluginEpoch } from './lib/plugin-epoch'
+import { loadWebPlugins } from './lib/web-plugins'
+import { pluxumServerContext } from './server-context'
 import { loadMessages } from './lib/i18n.server'
 import { DEFAULT_LOCALE, localeFromRequest } from './lib/locale'
 import { rememberTimeZone, timeZoneFromRequest } from './lib/timezone'
@@ -60,8 +63,9 @@ import { createQueryClient } from './lib/query'
 
 // Who is browsing, what the forum allows, and the visitor's theme. Child routes read it through
 // useRouteLoaderData('root').
-export async function loader({ request }: Route.LoaderArgs) {
-	const meta = await forumApi.meta(request)
+export async function loader({ request, context }: Route.LoaderArgs) {
+	// Plugin components render on the server too; their web entries load once per process.
+	const [meta] = await Promise.all([forumApi.meta(request), loadWebPlugins()])
 	const forumMeta = meta.ok ? meta.value : null
 	let unreadNotifications = 0
 	if (
@@ -77,6 +81,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 	const locale = localeFromRequest(request)
 	return {
 		meta: forumMeta,
+		// The plugin set this page was rendered with; see lib/plugin-epoch.
+		pluginEpoch: context.get(pluxumServerContext).epoch,
 		unreadNotifications,
 		locale,
 		timeZone: timeZoneFromRequest(request),
@@ -159,6 +165,9 @@ export default function App({ loaderData }: Route.ComponentProps) {
 	const [queryClient] = useState(createQueryClient)
 	// Tells the server the visitor's time zone for its next render.
 	useEffect(() => rememberTimeZone(loaderData.timeZone), [loaderData.timeZone])
+	// Once per page: a changed plugin set turns the next navigation into a full page load.
+	const [initialEpoch] = useState(loaderData.pluginEpoch)
+	useEffect(() => watchPluginEpoch(initialEpoch), [initialEpoch])
 	// Shows push notices and makes the forum installable; pages never depend on it.
 	useEffect(() => {
 		void navigator.serviceWorker?.register('/sw.js').catch(() => undefined)

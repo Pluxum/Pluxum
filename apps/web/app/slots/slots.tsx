@@ -15,6 +15,8 @@ import { useLingui } from '@lingui/react/macro'
 
 import type { MenuItem } from '../components/ui/overlay'
 import type { loader as rootLoader } from '../root'
+import { PluginErrorBoundary } from '@pluxum/sdk/web'
+import { webPluginSpec } from '../lib/web-plugins'
 import { AccountSettings } from './forum-accounts/account-settings'
 import { AttachmentsFooter } from './forum-attachments/attachments'
 import { AvatarEditor } from './forum-attachments/avatar'
@@ -383,6 +385,37 @@ function slotRank(id: string, head?: readonly string[], tail?: readonly string[]
 	return 5_000
 }
 
+const pluginSlotComponents = new Map<string, unknown>()
+
+/**
+ * A slot component from a plugin package's web entry, inside its own error boundary. Kept per
+ * extension and slot so its identity is stable across renders. Static `EXTENSIONS` entries win
+ * while a folder has not moved into its plugin package yet.
+ */
+function pluginSlotComponent<S extends MountedSlot>(
+	extId: string,
+	slot: S,
+): ComponentType<SlotProps[S]> | undefined {
+	const key = `${extId}:${slot}`
+	let wrapped = pluginSlotComponents.get(key)
+	if (wrapped === undefined) {
+		const raw = webPluginSpec(extId)?.slots?.[slot]
+		if (typeof raw !== 'function') return undefined
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the SDK's typed slot table states each slot's props
+		const Inner = raw as ComponentType<SlotProps[S]>
+		const Bounded = (props: SlotProps[S]) => (
+			<PluginErrorBoundary pluginId={extId}>
+				<Inner {...props} />
+			</PluginErrorBoundary>
+		)
+		Bounded.displayName = `PluginSlot(${key})`
+		wrapped = Bounded
+		pluginSlotComponents.set(key, wrapped)
+	}
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stored under this extension and slot above
+	return wrapped as ComponentType<SlotProps[S]>
+}
+
 /** The components running extensions put into a slot, in deterministic presentation order. */
 function useFilled<S extends MountedSlot>(
 	slot: S,
@@ -390,7 +423,7 @@ function useFilled<S extends MountedSlot>(
 	const filled = useRouteLoaderData<typeof rootLoader>('root')?.meta?.uiSlots ?? []
 	const entries = filled.flatMap((entry) => {
 		if (entry.slot !== slot) return []
-		const Component = EXTENSIONS[entry.extId]?.[slot]
+		const Component = EXTENSIONS[entry.extId]?.[slot] ?? pluginSlotComponent(entry.extId, slot)
 		// An extension newer than this build has no component here yet; skip it.
 		return Component === undefined ? [] : [[entry.extId, Component] as const]
 	})

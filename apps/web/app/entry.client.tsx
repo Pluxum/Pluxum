@@ -1,0 +1,21 @@
+import { startTransition, StrictMode } from 'react'
+import { hydrateRoot } from 'react-dom/client'
+import { HydratedRouter } from 'react-router/dom'
+
+import { loadWebPlugins } from './lib/web-plugins'
+
+// Plugin web entries must be in place before hydration, so the first client render matches the
+// server's. Otherwise this is React Router's default client entry.
+async function hydrate(): Promise<void> {
+	await loadWebPlugins()
+	startTransition(() => {
+		hydrateRoot(
+			document,
+			<StrictMode>
+				<HydratedRouter />
+			</StrictMode>,
+		)
+	})
+}
+
+void hydrate()
