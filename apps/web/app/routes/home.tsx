@@ -20,17 +20,19 @@ import { NoteComposer } from '../components/forum/note-card'
 import { ThreadList } from '../components/forum/rows'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
-import { Button, ButtonLink, IconButton } from '../components/ui/button'
 import {
+	Button,
+	ButtonLink,
+	IconButton,
 	EmptyState,
 	FormError,
 	MetaItem,
 	MetaList,
 	Panel,
 	TabIndicator,
-} from '../components/ui/display'
-import { Pager } from '../components/ui/pager'
-import { TextInputField } from '../components/ui/field'
+	Pager,
+	TextInputField,
+} from '@pluxum/ui'
 import {
 	activityLabelCount,
 	listActivityPath,

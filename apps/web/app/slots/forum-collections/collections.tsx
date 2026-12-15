@@ -5,9 +5,7 @@ import { useRevalidator, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
-import { Button } from '../../components/ui/button'
-import { EmptyState, FormError, MetaItem, MetaList, Panel } from '../../components/ui/display'
-import { DialogModal } from '../../components/ui/overlay'
+import { Button, EmptyState, FormError, MetaItem, MetaList, Panel, DialogModal } from '@pluxum/ui'
 import {
 	COLLECTION_NAME_MAX,
 	COLLECTIONS_EXT_ID as EXT_ID,

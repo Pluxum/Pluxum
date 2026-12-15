@@ -8,8 +8,16 @@ import type { Route } from './+types/messages'
 import { PeoplePicker } from '../components/messages/people-picker'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
-import { Button, ButtonAnchor } from '../components/ui/button'
-import { EmptyState, FormError, PageHeader, Panel, Timestamp } from '../components/ui/display'
+import {
+	Button,
+	ButtonAnchor,
+	EmptyState,
+	FormError,
+	PageHeader,
+	Panel,
+	Timestamp,
+	DialogModal,
+} from '@pluxum/ui'
 import { apiErrorTextOfBody } from '../lib/api-errors'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
@@ -28,7 +36,6 @@ import {
 import { pageTitle } from '../lib/site'
 import { defineStage } from '../lib/stage'
 import type { loader as rootLoader } from '../root'
-import { DialogModal } from '../components/ui/overlay'
 
 export const handle = defineStage({ layer: 'page', nav: true, wide: true })
 

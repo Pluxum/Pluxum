@@ -2,7 +2,7 @@ import type { MetaDto } from '@pluxum/domain'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
-import { Notice } from '../../components/ui/display'
+import { Notice } from '@pluxum/ui'
 import { useResendVerification } from '../../lib/resend-verification'
 
 /** Whether Pluxum Accounts marks the signed-in member as still having to confirm their address. */

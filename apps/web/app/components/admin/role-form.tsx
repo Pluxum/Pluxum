@@ -3,9 +3,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import { IMPLIED_ROLES, useAdminChange, useRoleName } from '../../lib/admin'
-import { Button } from '../ui/button'
-import { FormError } from '../ui/display'
-import { ConfirmDialog } from '../ui/overlay'
+import { Button, FormError, ConfirmDialog } from '@pluxum/ui'
 import { Check } from './fields'
 
 const COLORS = [

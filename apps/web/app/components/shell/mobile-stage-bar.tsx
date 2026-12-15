@@ -17,10 +17,17 @@ import { Form, useNavigation, useRouteLoaderData } from 'react-router'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import { Composer } from '../composer/composer'
 import { MobileBarSpacer, StageLink, useStage } from '../stage/stage'
-import { BottomSheet } from '../ui/bottom-sheet'
-import { Button, ButtonAnchor, ButtonLink, IconButton } from '../ui/button'
-import { FormError, Notice } from '../ui/display'
-import { ActionMenu, type MenuItem } from '../ui/overlay'
+import {
+	BottomSheet,
+	Button,
+	ButtonAnchor,
+	ButtonLink,
+	IconButton,
+	FormError,
+	Notice,
+	ActionMenu,
+	type MenuItem,
+} from '@pluxum/ui'
 import { STREAM_LABEL } from '../../lib/stream'
 
 // Every bar shares one view-transition name, so switching bars cross-fades in place. Its controls

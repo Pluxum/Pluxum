@@ -31,7 +31,7 @@ import { useStageNavigate } from '../stage/stage'
 import { chooseTheme } from '../shell/theme-picker'
 import { loginHref } from '../../lib/login'
 import { appHotkeys, type HotkeyId } from '../../lib/hotkeys'
-import { KeyboardScope } from '../ui/keyboard-scope'
+import { KeyboardScope } from '@pluxum/ui'
 import { availableHotkeys, HotkeyKeys, openShortcutSheet } from '../shell/shortcut-sheet'
 
 /** What opens the palette from elsewhere in the page (the top bar's search field, shortcuts). */

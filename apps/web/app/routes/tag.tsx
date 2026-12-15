@@ -12,9 +12,7 @@ import {
 	useOpenThreadRef,
 	useStageLinks,
 } from '../components/stage/stage'
-import { ButtonLink } from '../components/ui/button'
-import { EmptyState, PageHeader, PaneBar } from '../components/ui/display'
-import { Pager } from '../components/ui/pager'
+import { ButtonLink, EmptyState, PageHeader, PaneBar, Pager } from '@pluxum/ui'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { pageTitle } from '../lib/site'
 import {

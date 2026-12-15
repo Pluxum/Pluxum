@@ -5,9 +5,9 @@ import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { pageCount } from '../../lib/format'
-import { isDetailPath, LIST_PAGE_PARAM } from '../../lib/stage'
-import { StageLink, useStageNavigate } from '../stage/stage'
+import { pageCount } from './format'
+import { isDetailPath, LIST_PAGE_PARAM } from './stage-path'
+import { StageLink, useStageNavigate } from './stage-link'
 import { Button } from './button'
 import { KeyboardScope } from './keyboard-scope'
 

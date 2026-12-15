@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import { isDetailPath, LIST_PAGE_PARAM } from '@pluxum/ui'
 
 /**
  * The stage: one interaction model shared by every forum page.
@@ -19,8 +20,7 @@ import { msg } from '@lingui/core/macro'
  * Pure module: no React, so loaders, `shouldRevalidate` and tests can use it.
  */
 
-/** Query parameter of the list's own page while a detail is open; `?page=` belongs to the detail. */
-export const LIST_PAGE_PARAM = 'cpage'
+export { isDetailPath, LIST_PAGE_PARAM }
 
 export type StageDepth = 0 | 1 | 2
 
@@ -103,11 +103,6 @@ export function listPageOf(url: URL, detailOpen: boolean): number {
 		return parsePositivePage(url.searchParams.get(LIST_PAGE_PARAM))
 	}
 	return detailOpen ? 1 : parsePositivePage(url.searchParams.get('page'))
-}
-
-/** Whether a pathname is a detail inside a list (`…/t/:id` or `…/new`). */
-export function isDetailPath(pathname: string): boolean {
-	return /\/(?:t\/[^/]+|new)\/?$/.test(pathname)
 }
 
 /**

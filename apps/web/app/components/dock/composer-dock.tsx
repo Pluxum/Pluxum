@@ -10,9 +10,7 @@ import { useStageNavigate } from '../stage/stage'
 import type { loader as rootLoader } from '../../root'
 import type { InsertAttachment } from '../../slots/slots'
 import { Composer } from '../composer/composer'
-import { Button, IconButton } from '../ui/button'
-import { FormError, MetaList } from '../ui/display'
-import { ConfirmDialog } from '../ui/overlay'
+import { Button, IconButton, FormError, MetaList, ConfirmDialog } from '@pluxum/ui'
 
 /** The reply the dock is writing: to which thread, and the route that takes the post. */
 type DockTarget = Readonly<{ threadId: string; title: string; action: string }>

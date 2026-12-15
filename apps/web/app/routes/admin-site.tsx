@@ -9,9 +9,15 @@ import { useRouteLoaderData } from 'react-router'
 import type { Route } from './+types/admin-site'
 import { ROW, Rows } from '../components/admin/rows'
 import { StageLink } from '../components/stage/stage'
-import { Button, IconButton } from '../components/ui/button'
-import { FormError, MetaItem, MetaList, SectionLabel } from '../components/ui/display'
-import { ConfirmDialog } from '../components/ui/overlay'
+import {
+	Button,
+	IconButton,
+	FormError,
+	MetaItem,
+	MetaList,
+	SectionLabel,
+	ConfirmDialog,
+} from '@pluxum/ui'
 import { useAdminChange } from '../lib/admin'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import type { loader as rootLoader } from '../root'

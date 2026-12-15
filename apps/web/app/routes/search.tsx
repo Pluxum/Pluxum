@@ -16,8 +16,9 @@ import {
 	useOpenThreadRef,
 	useStageLinks,
 } from '../components/stage/stage'
-import { Button, ButtonLink } from '../components/ui/button'
 import {
+	Button,
+	ButtonLink,
 	EmptyState,
 	FormError,
 	HeadingCount,
@@ -29,9 +30,9 @@ import {
 	SectionLabel,
 	Tag,
 	Timestamp,
-} from '../components/ui/display'
-import { Pager } from '../components/ui/pager'
-import { NativeSelect } from '../components/ui/field'
+	Pager,
+	NativeSelect,
+} from '@pluxum/ui'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { pageTitle } from '../lib/site'

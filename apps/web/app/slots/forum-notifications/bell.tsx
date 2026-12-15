@@ -9,12 +9,9 @@ import type { loader as rootLoader } from '../../root'
 import type { loader as notificationsLoader } from '../../routes/notifications'
 import { UserAvatar } from '../../components/forum/user-avatar'
 import { StageLink } from '../../components/stage/stage'
-import { Button } from '../../components/ui/button'
-import { BottomSheet } from '../../components/ui/bottom-sheet'
-import { MetaItem, MetaList, Timestamp } from '../../components/ui/display'
+import { Button, BottomSheet, MetaItem, MetaList, Timestamp, KeyboardScope } from '@pluxum/ui'
 import { NARROW_QUERY, useMediaQuery } from '../../lib/media'
 import { resolveNotificationHref } from './href'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
 
 export function formatUnreadBadge(count: number): string | null {
 	if (!Number.isFinite(count) || count <= 0) return null

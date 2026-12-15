@@ -5,9 +5,15 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/thread-new'
 import { Composer } from '../components/composer/composer'
-import { Button, ButtonLink } from '../components/ui/button'
-import { FormError, PageHeader, Panel } from '../components/ui/display'
-import { NativeSelect, TextInputField } from '../components/ui/field'
+import {
+	Button,
+	ButtonLink,
+	FormError,
+	PageHeader,
+	Panel,
+	NativeSelect,
+	TextInputField,
+} from '@pluxum/ui'
 import { attachBounty } from '../lib/bounty.server'
 import { ComposerOptionsProvider, useComposerOptions } from '../lib/composer-options'
 import { forumApi, orThrow, textField } from '../lib/forum-api.server'
