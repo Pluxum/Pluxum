@@ -30,7 +30,6 @@ import { UserBanTab } from './forum-moderation/user-ban-tab'
 import { NotificationBell } from './forum-notifications/bell'
 import { OutlineSidebar } from './forum-outline/outline'
 import { MarkThreadRead } from './forum-reads/mark-read'
-import { ReactionsFooter } from './forum-reactions/reactions'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
 import { HotTags } from './forum-tags/hot-tags'
@@ -143,7 +142,6 @@ type SlotComponents = { [S in MountedSlot]?: ComponentType<SlotProps[S]> }
  * extension plugin behind it is running. Adding an extension's UI means adding its folder here.
  */
 const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
-	'forum-reactions': { 'post.footer': ReactionsFooter },
 	'forum-follows': {
 		'user.header': UserFollow,
 		'category.header': CategoryFollow,

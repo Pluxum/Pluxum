@@ -1,17 +1,10 @@
 import type { PostDto } from '@pluxum/domain'
 import { Lightbulb, ThumbsUp } from 'lucide-react'
-import { useHotkey } from '@tanstack/react-hotkeys'
-import { useRouteLoaderData } from 'react-router'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-
+import { useExtAction, useIsTargetPost, usePostHotkey, useThread, useViewer } from '@pluxum/sdk/web'
 import { Button } from '@pluxum/ui'
-import { useExtAction } from '../../lib/ext-action'
-import { appHotkeys } from '../../lib/hotkeys'
-import { useIsTargetPost } from '../../lib/target-post'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
 
 const EXT_ID = 'forum-reactions'
 
@@ -65,10 +58,7 @@ function ReactionButton({ post, kind, saved }: { post: PostDto; kind: Kind; save
 	// L likes the floor under the pointer (or holding the focus). Every floor registers it; only
 	// the target's is on.
 	const target = useIsTargetPost(post.number)
-	useHotkey(appHotkeys['post.like'], toggle, {
-		enabled: kind === 'like' && target,
-		conflictBehavior: 'allow',
-	})
+	usePostHotkey('post.like', toggle, { enabled: kind === 'like' && target })
 	const Icon = kind === 'like' ? ThumbsUp : Lightbulb
 	// The like is a bare icon; 「有用」 says what it is, an icon alone would not.
 	const showText = kind === 'useful'
@@ -125,8 +115,8 @@ function usefulOn(ext: unknown): boolean {
  */
 export function ReactionsFooter({ post }: { post: PostDto }) {
 	const { i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
-	const thread = useThreadContext()?.thread
+	const viewer = useViewer()
+	const thread = useThread()?.thread
 	const showUseful = thread?.kind === 'topic' && usefulOn(thread.ext[EXT_ID])
 	const saved = summaryOf(post.ext[EXT_ID])
 	const loggedIn = viewer?.user != null
