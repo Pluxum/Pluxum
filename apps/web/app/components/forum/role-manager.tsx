@@ -8,10 +8,18 @@ import { apiErrorTextOfBody } from '../../lib/api-errors'
 import { getForumJson } from '../../lib/query'
 import { roleLabel } from '../../lib/roles'
 import type { loader as stageLoader } from '../../routes/forum-stage'
-import { Button, IconButton } from '../ui/button'
-import { FormError, MetaItem, MetaList, Panel, SectionLabel, Timestamp } from '../ui/display'
-import { NativeSelect } from '../ui/field'
-import { ConfirmDialog } from '../ui/overlay'
+import {
+	Button,
+	IconButton,
+	FormError,
+	MetaItem,
+	MetaList,
+	Panel,
+	SectionLabel,
+	Timestamp,
+	NativeSelect,
+	ConfirmDialog,
+} from '@pluxum/ui'
 
 /** How long a role given here lasts; 0 for good. */
 const DURATIONS_DAYS = [0, 1, 7, 30, 90] as const

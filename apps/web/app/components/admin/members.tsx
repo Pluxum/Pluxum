@@ -11,9 +11,7 @@ import {
 	useRoleName,
 } from '../../lib/admin'
 import { StageLink } from '../stage/stage'
-import { Button } from '../ui/button'
-import { FormError, MetaItem, MetaList } from '../ui/display'
-import { NativeSelect } from '../ui/field'
+import { Button, FormError, MetaItem, MetaList, NativeSelect } from '@pluxum/ui'
 import { ExpiryPicker, ScopeSelect, UserPicker, type PickedUser } from './fields'
 import { HeldRow, Rows } from './rows'
 

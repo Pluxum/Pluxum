@@ -14,8 +14,7 @@ import {
 	type HotkeyId,
 } from '../../lib/hotkeys'
 import type { loader as rootLoader } from '../../root'
-import { IconButton } from '../ui/button'
-import { DialogModal } from '../ui/overlay'
+import { IconButton, DialogModal } from '@pluxum/ui'
 
 // Open or shut, shared by the `?` key and the palette's 「快捷键」 command.
 let sheetOpen = false

@@ -9,9 +9,7 @@ import { useState } from 'react'
 
 import { scopeName, sourceText, tierName, useRoleName } from '../../lib/admin'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
-import { Button } from '../ui/button'
-import { FormError, Panel, Tag } from '../ui/display'
-import { NativeSelect } from '../ui/field'
+import { Button, FormError, Panel, Tag, NativeSelect } from '@pluxum/ui'
 import { NodeSelect, ScopeSelect, Segmented, UserPicker, type PickedUser } from './fields'
 
 /** What a guest, an account or a role may do, and which grant decides it. */

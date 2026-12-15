@@ -3,7 +3,7 @@ import { Search } from 'lucide-react'
 import { useLingui } from '@lingui/react/macro'
 
 import { RAIL_LABEL, RailTooltip } from '../shell/rail/rail-item'
-import { IconButton } from '../ui/button'
+import { IconButton } from '@pluxum/ui'
 import { usePalette } from './command-palette'
 
 /**

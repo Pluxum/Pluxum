@@ -5,9 +5,7 @@ import { useLocation, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
-import { Button } from '../../components/ui/button'
-import { FormError, Panel, SectionLabel } from '../../components/ui/display'
-import { NativeSelect } from '../../components/ui/field'
+import { Button, FormError, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import {
 	MessagesError,

@@ -3,8 +3,7 @@ import { useEffect, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button } from '../../components/ui/button'
-import { FormError, Panel, SectionLabel } from '../../components/ui/display'
+import { Button, FormError, Panel, SectionLabel } from '@pluxum/ui'
 import type { loader as rootLoader } from '../../root'
 
 const BASE = '/api/forum/ext/forum-push'

@@ -6,7 +6,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button } from '../../components/ui/button'
+import { Button } from '@pluxum/ui'
 import { useExtAction } from '../../lib/ext-action'
 import { appHotkeys } from '../../lib/hotkeys'
 import { useIsTargetPost } from '../../lib/target-post'

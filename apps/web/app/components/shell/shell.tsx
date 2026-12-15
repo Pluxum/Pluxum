@@ -6,7 +6,7 @@ import { Link, useLocation } from 'react-router'
 
 import { PaletteTrigger } from '../palette/palette-trigger'
 import { StageMotionSync, useStage } from '../stage/stage'
-import { Notice } from '../ui/display'
+import { Notice } from '@pluxum/ui'
 import { ShellSlots } from '../../slots/slots'
 import { UnverifiedNotice } from '../../slots/forum-accounts/unverified-notice'
 import { siteOf } from '../../lib/site'

@@ -22,11 +22,22 @@ import {
 	useOpenThreadRef,
 	useStageLinks,
 } from '../components/stage/stage'
-import { Button, ButtonLink } from '../components/ui/button'
-import { Crumbs, EmptyState, FormError, PageHeader, PaneBar, Tag } from '../components/ui/display'
-import { TextInputField } from '../components/ui/field'
-import { ActionMenu, ConfirmDialog, DialogModal } from '../components/ui/overlay'
-import { buildPageHref, Pager } from '../components/ui/pager'
+import {
+	Button,
+	ButtonLink,
+	Crumbs,
+	EmptyState,
+	FormError,
+	PageHeader,
+	PaneBar,
+	Tag,
+	TextInputField,
+	ActionMenu,
+	ConfirmDialog,
+	DialogModal,
+	buildPageHref,
+	Pager,
+} from '@pluxum/ui'
 import {
 	COLLECTION_DESCRIPTION_MAX,
 	COLLECTION_NAME_MAX,

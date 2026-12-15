@@ -23,8 +23,10 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import type { Route } from './+types/moderation'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink } from '../components/stage/stage'
-import { Button, ButtonAnchor, ButtonLink } from '../components/ui/button'
 import {
+	Button,
+	ButtonAnchor,
+	ButtonLink,
 	EmptyState,
 	FormError,
 	MetaItem,
@@ -36,9 +38,9 @@ import {
 	Tag,
 	Timestamp,
 	type TagTone,
-} from '../components/ui/display'
-import { ConfirmDialog } from '../components/ui/overlay'
-import { Pager } from '../components/ui/pager'
+	ConfirmDialog,
+	Pager,
+} from '@pluxum/ui'
 import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
 import { defineStage } from '../lib/stage'
 import { i18nOfRoot } from '../lib/i18n'

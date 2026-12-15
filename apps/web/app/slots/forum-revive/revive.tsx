@@ -2,7 +2,7 @@ import type { PostDto, ThreadDto } from '@pluxum/domain'
 import { Hourglass } from 'lucide-react'
 import { useLingui } from '@lingui/react/macro'
 
-import { Tag } from '../../components/ui/display'
+import { Tag } from '@pluxum/ui'
 import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-revive'

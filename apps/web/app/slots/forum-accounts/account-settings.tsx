@@ -5,9 +5,15 @@ import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button } from '../../components/ui/button'
-import { FormError, Notice, Panel, SectionLabel, Timestamp } from '../../components/ui/display'
-import { TextInputField } from '../../components/ui/field'
+import {
+	Button,
+	FormError,
+	Notice,
+	Panel,
+	SectionLabel,
+	Timestamp,
+	TextInputField,
+} from '@pluxum/ui'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 import type { loader as rootLoader } from '../../root'
 
