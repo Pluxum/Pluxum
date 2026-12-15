@@ -111,6 +111,28 @@ export function defineWebPlugin<const TSpec extends WebPluginSpec>(spec: TSpec):
 	return Object.freeze(spec)
 }
 
+/**
+ * What a plugin package's `./web` entry exports: one spec per extension ID (`UiSlotDto.extId`,
+ * e.g. `forum-reactions`). A package that hosts several features (posts, modes) lists each one,
+ * so the host mounts a feature's components only while `/meta` lists that extension.
+ */
+export interface WebPluginModule {
+	readonly webPlugins: Readonly<Record<string, WebPluginSpec>>
+}
+
+/** Declares the specs a package's `./web` entry exports as `webPlugins`. */
+export function defineWebPlugins<const T extends Readonly<Record<string, WebPluginSpec>>>(
+	webPlugins: T,
+): Readonly<T> {
+	return Object.freeze(webPlugins)
+}
+
+export function isWebPluginModule(value: unknown): value is WebPluginModule {
+	if (typeof value !== 'object' || value === null) return false
+	const plugins: unknown = Reflect.get(value, 'webPlugins')
+	return typeof plugins === 'object' && plugins !== null && !Array.isArray(plugins)
+}
+
 export interface RegisteredWebPluginEntry {
 	readonly id: string
 	readonly spec: WebPluginSpec
