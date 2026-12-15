@@ -50,6 +50,8 @@ import { siteOf, threadCardsAvailable } from './lib/site'
 import { focusFromRequest } from './lib/focus'
 import { createI18n } from './lib/i18n'
 import { watchPluginEpoch } from './lib/plugin-epoch'
+import { webHostBridge } from './lib/web-host'
+import { WebHostProvider } from '@pluxum/sdk/web'
 import { loadWebPlugins } from './lib/web-plugins'
 import { pluxumServerContext } from './server-context'
 import { loadMessages } from './lib/i18n.server'
@@ -186,26 +188,28 @@ export default function App({ loaderData }: Route.ComponentProps) {
 	}
 	return (
 		<QueryClientProvider client={queryClient}>
-			<HotkeysProvider appHotkeys={appHotkeys} defaultOptions={hotkeyDefaults}>
-				<LightboxProvider>
-					<ActiveEditorsProvider>
-						<DockProvider>
-							<PaletteProvider>
-								<GlobalShortcuts />
-								<ShortcutSheet />
-								<WindowSmoothScroll />
-								<HoverCards />
-								<SpoilerReveal />
-								<PostLinks />
-								<PostEmbedSlots meta={loaderData.meta} />
-								<Shell meta={loaderData.meta}>
-									<Outlet />
-								</Shell>
-							</PaletteProvider>
-						</DockProvider>
-					</ActiveEditorsProvider>
-				</LightboxProvider>
-			</HotkeysProvider>
+			<WebHostProvider bridge={webHostBridge}>
+				<HotkeysProvider appHotkeys={appHotkeys} defaultOptions={hotkeyDefaults}>
+					<LightboxProvider>
+						<ActiveEditorsProvider>
+							<DockProvider>
+								<PaletteProvider>
+									<GlobalShortcuts />
+									<ShortcutSheet />
+									<WindowSmoothScroll />
+									<HoverCards />
+									<SpoilerReveal />
+									<PostLinks />
+									<PostEmbedSlots meta={loaderData.meta} />
+									<Shell meta={loaderData.meta}>
+										<Outlet />
+									</Shell>
+								</PaletteProvider>
+							</DockProvider>
+						</ActiveEditorsProvider>
+					</LightboxProvider>
+				</HotkeysProvider>
+			</WebHostProvider>
 		</QueryClientProvider>
 	)
 }
