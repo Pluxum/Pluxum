@@ -5,10 +5,17 @@ import { useCallback, useEffect, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button, IconButton } from '../../components/ui/button'
-import { FormError, MetaItem, MetaList, Tag, Timestamp } from '../../components/ui/display'
-import { NativeSelect } from '../../components/ui/field'
-import { DialogModal } from '../../components/ui/overlay'
+import {
+	Button,
+	IconButton,
+	FormError,
+	MetaItem,
+	MetaList,
+	Tag,
+	Timestamp,
+	NativeSelect,
+	DialogModal,
+} from '@pluxum/ui'
 import { useComposerOptions } from '../../lib/composer-options'
 import { useExtAction } from '../../lib/ext-action'
 import { getForumJson } from '../../lib/query'

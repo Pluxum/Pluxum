@@ -9,9 +9,15 @@ import { MessageBody } from '../components/messages/message-body'
 import { PeoplePicker } from '../components/messages/people-picker'
 import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
-import { Button } from '../components/ui/button'
-import { FormError, Tag } from '../components/ui/display'
-import { ActionMenu, ConfirmDialog, DialogModal, type MenuItem } from '../components/ui/overlay'
+import {
+	Button,
+	FormError,
+	Tag,
+	ActionMenu,
+	ConfirmDialog,
+	DialogModal,
+	type MenuItem,
+} from '@pluxum/ui'
 import { apiErrorTextOfBody } from '../lib/api-errors'
 import { formatDateTime } from '../lib/format'
 import { forumApi, orThrow } from '../lib/forum-api.server'

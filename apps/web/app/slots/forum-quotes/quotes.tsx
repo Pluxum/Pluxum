@@ -14,9 +14,7 @@ import {
 	type Card,
 } from '../../components/hover/hover-cards'
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
-import { Button } from '../../components/ui/button'
-import { FormError, MetaItem, MetaList } from '../../components/ui/display'
-import { DialogModal } from '../../components/ui/overlay'
+import { Button, FormError, MetaItem, MetaList, DialogModal } from '@pluxum/ui'
 import { previewTarget, type PreviewTarget } from '../../lib/preview'
 import { getForumJson } from '../../lib/query'
 import { STREAM_LABEL } from '../../lib/stream'

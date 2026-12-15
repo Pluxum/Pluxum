@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Timestamp } from '../../components/ui/display'
+import { Timestamp } from '@pluxum/ui'
 
 type Floor = Readonly<{
 	number: string

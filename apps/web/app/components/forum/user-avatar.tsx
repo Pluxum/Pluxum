@@ -4,7 +4,7 @@ import { useRouteLoaderData } from 'react-router'
 import type { loader as rootLoader } from '../../root'
 import { generatedAvatarOf } from '../../lib/generated-avatar'
 import { avatarUrlOf } from '../../slots/forum-attachments/shared'
-import { Avatar } from '../ui/display'
+import { Avatar } from '@pluxum/ui'
 
 /**
  * A user's avatar: the picture an extension attached to the user, or a drawing generated from the

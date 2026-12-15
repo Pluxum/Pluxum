@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react'
 
 import type { Expiry } from '../../lib/admin'
 import { getForumJson } from '../../lib/query'
-import { NativeSelect } from '../ui/field'
+import { NativeSelect } from '@pluxum/ui'
 
 export type PickedUser = Pick<AdminUserDto, 'id' | 'handle' | 'displayName'>
 

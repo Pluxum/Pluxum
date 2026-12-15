@@ -1,9 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useBlocker } from 'react-router'
 
-import { Button } from '../ui/button'
-import { FormError } from '../ui/display'
-import { ConfirmDialog } from '../ui/overlay'
+import { Button, FormError, ConfirmDialog } from '@pluxum/ui'
 import { draftBody, useAdminChange, type GrantDraftItem } from '../../lib/admin'
 
 /**

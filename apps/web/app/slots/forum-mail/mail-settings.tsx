@@ -7,8 +7,7 @@ import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { apiErrorTextOfBody } from '../../lib/api-errors'
 
-import { FormError, Panel, SectionLabel } from '../../components/ui/display'
-import { NativeSelect } from '../../components/ui/field'
+import { FormError, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
 import { isLocaleId, LOCALES, type LocaleId } from '../../lib/locale'
 import type { loader as rootLoader } from '../../root'
 

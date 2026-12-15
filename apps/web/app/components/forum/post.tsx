@@ -10,10 +10,19 @@ import { storeDraft } from '../../lib/drafts'
 import { withoutLeadingTitle } from '../../lib/post-html'
 import { PostFooterSlots, usePostMenuSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
-import { Button } from '../ui/button'
-import { FormError, MetaItem, MetaList, Tag, Timestamp } from '../ui/display'
-import { imagesForClick, useLightbox } from '../ui/lightbox'
-import { ActionMenu, ConfirmDialog, type MenuItem } from '../ui/overlay'
+import {
+	Button,
+	FormError,
+	MetaItem,
+	MetaList,
+	Tag,
+	Timestamp,
+	imagesForClick,
+	useLightbox,
+	ActionMenu,
+	ConfirmDialog,
+	type MenuItem,
+} from '@pluxum/ui'
 import { EditedMark } from './post-history'
 import { UserAvatar } from './user-avatar'
 

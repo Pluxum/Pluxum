@@ -5,10 +5,16 @@ import { useRouteLoaderData } from 'react-router'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button } from '../../components/ui/button'
-import { NativeSelect } from '../../components/ui/field'
-import { FormError, Panel, SectionLabel, Tag, Timestamp } from '../../components/ui/display'
-import { ConfirmDialog } from '../../components/ui/overlay'
+import {
+	Button,
+	NativeSelect,
+	FormError,
+	Panel,
+	SectionLabel,
+	Tag,
+	Timestamp,
+	ConfirmDialog,
+} from '@pluxum/ui'
 import { useExtAction } from '../../lib/ext-action'
 import type { loader as rootLoader } from '../../root'
 

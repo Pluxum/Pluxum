@@ -5,7 +5,7 @@ import { data, Outlet, useLocation } from 'react-router'
 
 import type { Route } from './+types/admin'
 import { StageLink } from '../components/stage/stage'
-import { PageHeader, SegmentNav, TabIndicator } from '../components/ui/display'
+import { PageHeader, SegmentNav, TabIndicator } from '@pluxum/ui'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'

@@ -7,10 +7,16 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { useRevalidator, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button, IconButton } from '../../components/ui/button'
-import { FormError, MetaItem, MetaList, Timestamp } from '../../components/ui/display'
-import { KeyboardScope } from '../../components/ui/keyboard-scope'
-import { ConfirmDialog } from '../../components/ui/overlay'
+import {
+	Button,
+	IconButton,
+	FormError,
+	MetaItem,
+	MetaList,
+	Timestamp,
+	KeyboardScope,
+	ConfirmDialog,
+} from '@pluxum/ui'
 import { getForumJson, postExtJson as postForumExtJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'

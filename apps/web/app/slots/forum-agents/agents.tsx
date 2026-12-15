@@ -20,17 +20,18 @@ import { useEffect, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 
 import { StageLink } from '../../components/stage/stage'
-import { Button } from '../../components/ui/button'
 import {
+	Button,
 	FormError,
 	MetaList,
 	Panel,
 	SectionLabel,
 	Tag,
 	Timestamp,
-} from '../../components/ui/display'
-import { NativeSelect } from '../../components/ui/field'
-import { ConfirmDialog, DialogModal } from '../../components/ui/overlay'
+	NativeSelect,
+	ConfirmDialog,
+	DialogModal,
+} from '@pluxum/ui'
 import { getForumJson, postExtJson } from '../../lib/query'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'

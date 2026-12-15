@@ -22,9 +22,7 @@ import type { loader as rootLoader } from '../../root'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import { CategoryBadgeSlots } from '../../slots/slots'
 import { StageLink } from '../stage/stage'
-import { BottomSheet } from '../ui/bottom-sheet'
-import { ButtonLink, IconButton } from '../ui/button'
-import { HeadingCount } from '../ui/display'
+import { BottomSheet, ButtonLink, IconButton, HeadingCount } from '@pluxum/ui'
 
 function navRowClass(active: boolean): string {
 	return `flex min-h-11 items-center gap-2.5 border-l-2 px-4 py-2 text-ui transition-colors ${

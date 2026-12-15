@@ -25,10 +25,12 @@ import { PostCard } from '../components/forum/post'
 import { ThreadFlags } from '../components/forum/rows'
 import { MobileThreadBar } from '../components/shell/mobile-stage-bar'
 import { StageLink, useStage, useStageNavigate } from '../components/stage/stage'
-import { BottomSheet } from '../components/ui/bottom-sheet'
-import { Button, ButtonAnchor, ButtonLink, IconButton } from '../components/ui/button'
-import { NARROW_QUERY, useMediaQuery } from '../lib/media'
 import {
+	BottomSheet,
+	Button,
+	ButtonAnchor,
+	ButtonLink,
+	IconButton,
 	Crumbs,
 	EmptyState,
 	FormError,
@@ -37,10 +39,16 @@ import {
 	PaneBar,
 	Panel,
 	Tag,
-} from '../components/ui/display'
-import { NativeSelect, TextInputField } from '../components/ui/field'
-import { ActionMenu, ConfirmDialog, DialogModal, type MenuItem } from '../components/ui/overlay'
-import { buildPageHref, Pager } from '../components/ui/pager'
+	NativeSelect,
+	TextInputField,
+	ActionMenu,
+	ConfirmDialog,
+	DialogModal,
+	type MenuItem,
+	buildPageHref,
+	Pager,
+} from '@pluxum/ui'
+import { NARROW_QUERY, useMediaQuery } from '../lib/media'
 import {
 	activityLabelCount,
 	parseFloorLocation,

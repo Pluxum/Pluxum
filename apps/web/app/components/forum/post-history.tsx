@@ -5,9 +5,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { diffText } from '../../lib/diff'
 import { formatDateTime } from '../../lib/format'
 import { useTimeZone } from '../../lib/timezone'
-import { Button } from '../ui/button'
-import { MetaItem, MetaList, Timestamp } from '../ui/display'
-import { DialogModal } from '../ui/overlay'
+import { Button, MetaItem, MetaList, Timestamp, DialogModal } from '@pluxum/ui'
 
 function isHistory(value: unknown): value is PostHistoryDto {
 	return (

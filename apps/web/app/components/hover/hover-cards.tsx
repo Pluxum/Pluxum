@@ -13,7 +13,7 @@ import { getForumJson } from '../../lib/query'
 import { excerptOf, previewTarget, type PreviewTarget } from '../../lib/preview'
 import { UserHeaderSlots } from '../../slots/slots'
 import { STREAM_LABEL } from '../../lib/stream'
-import { MetaItem, MetaList } from '../ui/display'
+import { MetaItem, MetaList } from '@pluxum/ui'
 
 /** What a preview of a thread or profile link shows. */
 export type Card =

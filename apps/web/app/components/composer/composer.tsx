@@ -14,8 +14,7 @@ import {
 	useComposerEditorExtensions,
 	type InsertAttachment,
 } from '../../slots/slots'
-import { FormError } from '../ui/display'
-import { ConfirmDialog } from '../ui/overlay'
+import { FormError, ConfirmDialog } from '@pluxum/ui'
 
 type RichModule = typeof import('./rich-editor')
 

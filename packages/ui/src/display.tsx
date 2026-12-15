@@ -4,9 +4,9 @@ import { createContext, useContext, useState, useSyncExternalStore } from 'react
 import type { ReactNode } from 'react'
 import { useLingui } from '@lingui/react/macro'
 
-import { formatDateTime, formatHumanTime } from '../../lib/format'
-import { useTimeZone } from '../../lib/timezone'
-import { StageLink } from '../stage/stage'
+import { formatDateTime, formatHumanTime } from './format'
+import { useUiTimeZone } from './context'
+import { StageLink } from './stage-link'
 
 /** Small inline label. `accent` marks the one thing worth noticing (pinned, own role). */
 export type TagTone = 'neutral' | 'accent' | 'warning' | 'danger' | 'success'
@@ -139,7 +139,7 @@ function subscribeToClock(listener: () => void) {
 /** A moment as people say it (`3分钟前`, `3月2日`); hover for the exact minute. */
 export function Timestamp({ iso, className }: { iso: string; className?: string }) {
 	const { i18n } = useLingui()
-	const timeZone = useTimeZone()
+	const timeZone = useUiTimeZone()
 	const now = useSyncExternalStore(subscribeToClock, () => clock, Date.now)
 	return (
 		// The server and the browser read the clock at different moments, so their words may differ.

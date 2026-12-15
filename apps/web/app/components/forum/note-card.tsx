@@ -8,9 +8,16 @@ import { isAnonymousUser } from '../../lib/anonymous'
 import { PostFooterSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
 import { StageLink, useStageNavigate } from '../stage/stage'
-import { Button } from '../ui/button'
-import { FormError, MetaItem, MetaList, Panel, Timestamp } from '../ui/display'
-import { imagesForClick, useLightbox } from '../ui/lightbox'
+import {
+	Button,
+	FormError,
+	MetaItem,
+	MetaList,
+	Panel,
+	Timestamp,
+	imagesForClick,
+	useLightbox,
+} from '@pluxum/ui'
 import { UnreadDot } from './rows'
 import { UserAvatar } from './user-avatar'
 
