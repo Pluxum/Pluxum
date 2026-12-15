@@ -249,3 +249,5 @@ export function PluginSlot(props: {
 
 	return createElement('div', { 'data-plugin-slot': props.name }, ...entries)
 }
+
+export * from './web-host.ts'
