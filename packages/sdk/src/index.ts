@@ -15,35 +15,7 @@ export const BACKEND_SHARED_MODULES: readonly [
 	'drizzle-orm/pg-core',
 ] = ['@pluxum/sdk', '@pluxum/sdk/web', 'better-result', 'drizzle-orm', 'drizzle-orm/pg-core']
 
-/**
- * Frontend modules shared via `<script type="importmap">` so SSR and browser
- * plugin bundles never load duplicate React or UI contexts.
- */
-export const FRONTEND_SHARED_MODULES: readonly [
-	'react',
-	'react/jsx-runtime',
-	'react-dom',
-	'react-router',
-	'@pluxum/sdk/web',
-	'@pluxum/ui',
-	'@lingui/core',
-	'@lingui/react',
-	'@tanstack/react-query',
-	'lucide-react',
-	'@tiptap/core',
-] = [
-	'react',
-	'react/jsx-runtime',
-	'react-dom',
-	'react-router',
-	'@pluxum/sdk/web',
-	'@pluxum/ui',
-	'@lingui/core',
-	'@lingui/react',
-	'@tanstack/react-query',
-	'lucide-react',
-	'@tiptap/core',
-]
+export { FRONTEND_SHARED_MODULES } from './shared-modules.ts'
 
 export const PLUGIN_ID_RE: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 

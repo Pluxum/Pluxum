@@ -10,7 +10,7 @@ import {
 	type ReactNode,
 } from 'react'
 
-export { FRONTEND_SHARED_MODULES } from './index.ts'
+export { FRONTEND_SHARED_MODULES } from './shared-modules.ts'
 
 export const CORE_SLOTS: readonly [
 	'post.footer',
