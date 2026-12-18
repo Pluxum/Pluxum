@@ -36,7 +36,6 @@ import { data } from 'react-router'
 
 import type { feedQuery } from './home'
 import type { ConversationDetail, ConversationList } from './messages'
-import type { CollectionPageDto } from './collections'
 import { apiErrorText } from '@pluxum/ui'
 import { localizeBody } from './notices'
 import { i18nFromRequest } from './i18n.server'
@@ -465,12 +464,6 @@ export const forumApi = {
 			method: 'PATCH',
 			body,
 		}),
-	/** One page of a collection (Pluxum Collections); 404 while stopped, unknown or private. */
-	collection: (request: Request, id: string, page: number) =>
-		call<CollectionPageDto>(
-			request,
-			withQuery('/ext/forum-collections/get', { id, page: pageIfAfterFirst(page) }),
-		),
 	/** The signed-in member's conversations (Pluxum Messages). */
 	conversations: (request: Request) => call<ConversationList>(request, '/ext/forum-messages/list'),
 	conversation: (request: Request, id: string) =>

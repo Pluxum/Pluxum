@@ -19,11 +19,13 @@ import { CARD_STALE_MS, loadCard, previewCacheKey } from '../components/hover/ho
 import { FoldListButton, useOpenThreadRef, useStageLinks } from '../components/stage/stage'
 import { ThreadList } from '../components/forum/rows'
 import type { loader as rootLoader } from '../root'
+import type { loader as forumStageLoader } from '../routes/forum-stage'
 import { useComposerOptions } from './composer-options'
 import { useExtAction } from './ext-action'
 import { isExtensionRunning } from './extensions'
 import { appHotkeys } from './hotkeys'
 import { NARROW_QUERY, useMediaQuery } from './media'
+import { useUnreadMessages } from './messages'
 import { useIsTargetPost } from './target-post'
 import { useThreadContext } from './thread-context'
 
@@ -58,6 +60,11 @@ function useHostPostHotkey(
 ): void {
 	// Every floor registers the shortcut; only the target's is on.
 	useHotkey(appHotkeys[id], run, { enabled: options.enabled, conflictBehavior: 'allow' })
+}
+
+/** What the stage's category list holds for this viewer; empty outside the forum stage. */
+function useHostStageCategories() {
+	return useRouteLoaderData<typeof forumStageLoader>('routes/forum-stage')?.categories ?? []
 }
 
 function useHostThreadHref(): ThreadHref {
@@ -116,5 +123,8 @@ export const webHostBridge: WebHostBridge = Object.freeze({
 	useNotificationsUnread: useHostNotificationsUnread,
 	useNotificationsNarrow: useHostNotificationsNarrow,
 	NotificationsUserAvatar: UserAvatar,
+	useMessagesUnread: useUnreadMessages,
+	useWeatherCategories: useHostStageCategories,
+	useForksBoards: useHostStageCategories,
 	loadEditorHost,
 })

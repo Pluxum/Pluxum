@@ -23,23 +23,9 @@ import { type MenuItem } from '@pluxum/ui'
 import type { loader as rootLoader } from '../root'
 import { PluginErrorBoundary, WebHostContext } from '@pluxum/sdk/web'
 import { webPluginSpec } from '../lib/web-plugins'
-import { MailSettings } from './forum-mail/mail-settings'
-import { PushSettings } from './forum-push/push-settings'
-import { MessageSettings, MessagesButton, MessageUserButton } from './forum-messages/messages'
-import { CategoryFollow, FollowSettings, UserFollow } from './forum-follows/follow'
-import { OutlineSidebar } from './forum-outline/outline'
-import { MarkThreadRead } from './forum-reads/mark-read'
-import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
-import { ProfileCollections, SaveAction } from './forum-collections/collections'
-import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
-import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
-import { PresenceHeader, PresenceReporter } from './forum-presence/presence'
-import { ForkAction, ForkedFromBanner, ForkedToFooter } from './forum-forks/forks'
 
-/** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
-export type InsertAttachment = (
-	item: Readonly<{ kind: 'image' | 'link'; text: string; href: string }>,
-) => void
+export type { InsertAttachment } from '@pluxum/sdk/web'
+import type { InsertAttachment } from '@pluxum/sdk/web'
 
 /** What each slot hands the components mounted in it. */
 export type SlotProps = {
@@ -97,49 +83,6 @@ export type SlotProps = {
 }
 
 export type MountedSlot = Extract<UiSlot, keyof SlotProps>
-
-type SlotComponents = { [S in MountedSlot]?: ComponentType<SlotProps[S]> }
-
-/**
- * The slot components this build ships, by extension ID. They are compiled into the frontend;
- * whether one renders is decided at run time by `/meta`, which lists a slot only while the
- * extension plugin behind it is running. Adding an extension's UI means adding its folder here.
- */
-const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
-	'forum-follows': {
-		'user.header': UserFollow,
-		'category.header': CategoryFollow,
-		'user.profile.tabs': FollowSettings,
-	},
-	'forum-solved': {
-		'post.actions': AcceptAction,
-		'post.footer': AcceptedMark,
-		'post.after': SolutionPin,
-		'thread.badges': SolvedBadge,
-	},
-	'forum-collections': { 'post.actions': SaveAction, 'user.profile.tabs': ProfileCollections },
-	'forum-revive': { 'thread.badges': RevivedBadge, 'post.before': RevivalDivider },
-	'forum-weather': {
-		'category.header': WeatherHeader,
-		'category.badges': WeatherBadge,
-		'home.sidebar': WeatherSummary,
-	},
-	'forum-reads': { 'thread.view': MarkThreadRead },
-	'forum-outline': { 'thread.sidebar': OutlineSidebar },
-	'forum-mail': { 'user.profile.tabs': MailSettings },
-	'forum-push': { 'user.profile.tabs': PushSettings },
-	'forum-messages': {
-		'shell.actions': MessagesButton,
-		'user.header': MessageUserButton,
-		'user.profile.tabs': MessageSettings,
-	},
-	'forum-presence': { 'thread.header': PresenceHeader, 'thread.view': PresenceReporter },
-	'forum-forks': {
-		'post.actions': ForkAction,
-		'post.before': ForkedFromBanner,
-		'post.footer': ForkedToFooter,
-	},
-}
 
 /**
  * The editor extensions running plugins ask for, as a key and a loader for their Tiptap parts. A
@@ -266,8 +209,7 @@ const pluginSlotComponents = new Map<string, unknown>()
 
 /**
  * A slot component from a plugin package's web entry, inside its own error boundary. Kept per
- * extension and slot so its identity is stable across renders. Static `EXTENSIONS` entries win
- * while a folder has not moved into its plugin package yet.
+ * extension and slot so its identity is stable across renders.
  */
 function pluginSlotComponent<S extends MountedSlot>(
 	extId: string,
@@ -300,7 +242,7 @@ function useFilled<S extends MountedSlot>(
 	const filled = useRouteLoaderData<typeof rootLoader>('root')?.meta?.uiSlots ?? []
 	const entries = filled.flatMap((entry) => {
 		if (entry.slot !== slot) return []
-		const Component = EXTENSIONS[entry.extId]?.[slot] ?? pluginSlotComponent(entry.extId, slot)
+		const Component = pluginSlotComponent(entry.extId, slot)
 		// An extension newer than this build has no component here yet; skip it.
 		return Component === undefined ? [] : [[entry.extId, Component] as const]
 	})

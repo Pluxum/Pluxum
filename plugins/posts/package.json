@@ -46,6 +46,7 @@
 		"better-result": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
 		"lucide-react": "catalog:frontend",
+		"react-router": "catalog:frontend",
 		"zod": "catalog:validation"
 	},
 	"devDependencies": {

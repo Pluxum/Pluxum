@@ -89,6 +89,7 @@ export async function loadPluginPage(request: Request, url: URL, detailOpen: boo
 		params,
 		data: result?.data,
 		title: result?.title,
+		description: result?.description,
 		stage: pluginStageSpec(page),
 	}
 }
