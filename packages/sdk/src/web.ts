@@ -1,6 +1,6 @@
 import type { I18n } from '@lingui/core'
 import type { Extensions } from '@tiptap/core'
-import type { ApiError } from '@pluxum/domain'
+import type { ApiError, MetaDto } from '@pluxum/domain'
 import {
 	Component,
 	createContext,
@@ -103,6 +103,10 @@ export interface WebPluginPageLoaderArgs {
 	/** 1-based page of the list (`?cpage=` beside a detail, `?page=` on its own); 1 when absent. */
 	readonly page: number
 	readonly api: WebPluginApi
+	/** The forum's `/meta` for this visit (the host has read it already): who is signed in, what they may do. */
+	readonly meta: MetaDto
+	/** The visitor's language, for the title and any other text the loader words itself. */
+	readonly i18n: I18n
 }
 
 export interface WebPluginPageLoaderResult<TData = unknown> {
@@ -122,12 +126,52 @@ export type WebPluginPageLoader<TData = unknown> = (
 	args: WebPluginPageLoaderArgs,
 ) => Promise<WebPluginPageLoaderResult<TData>> | WebPluginPageLoaderResult<TData>
 
-export interface WebPluginPageProps<TData = unknown> {
+export interface WebPluginPageProps<TData = unknown, TContext = unknown> {
+	/**
+	 * The page path's parameters and, while its `detail` is open, the detail path's too (decoded;
+	 * their names must not clash).
+	 */
 	readonly params: Readonly<Record<string, string | undefined>>
 	readonly listPath: string | null
+	/** A thread is open beside the list (`list` pages), or the page's own `detail` is open. */
 	readonly detailOpen: boolean
 	/** What the page's `loader` returned; undefined without one. */
 	readonly data: TData
+	/**
+	 * The page's own `detail` (`WebPluginPageSpec.detail`), drawn by the host inside an error
+	 * boundary: null on the page's own URL and for a page without a detail. Place it where the
+	 * detail shows; `context` reaches the detail component as `props.context`, as an `<Outlet
+	 * context>` does.
+	 */
+	readonly renderDetail: ((context?: TContext) => ReactNode) | null
+}
+
+/** What a page's `detail` component receives while its URL is open. */
+export interface WebPluginPageDetailProps<TData = unknown, TContext = unknown> {
+	/** The page path's parameters and the detail path's (decoded). */
+	readonly params: Readonly<Record<string, string | undefined>>
+	/** What the detail's `loader` returned; undefined without one. */
+	readonly data: TData
+	/** What the page passed to `renderDetail`. */
+	readonly context: TContext | undefined
+}
+
+/**
+ * A sub-page below a page, served at `<page path>/<detail path>` (`/messages` and
+ * `/messages/:id`). It is drawn by the page itself (`renderDetail`), so the page keeps its state
+ * while details change; its stage stays the page's own (the page layer), so the page decides how
+ * the two share the screen and how a phone goes back.
+ */
+export interface WebPluginPageDetailSpec {
+	/**
+	 * Path below the page's, in React Router syntax (`:id`, `settings/:tab`). The page path and
+	 * this together have at most 4 segments, and it never starts with the literal `t` (a list's
+	 * threads). Not for `list` pages. A page's own path wins over a detail when both claim a URL.
+	 */
+	readonly path: string
+	/** Runs beside the page's loader on every visit to a detail URL; `params` holds both paths'. */
+	readonly loader?: WebPluginPageLoader
+	readonly component: unknown
 }
 
 export interface WebPluginPageSpec {
@@ -144,18 +188,27 @@ export interface WebPluginPageSpec {
 	/** `list` only: label of the mobile "back to list" control. Defaults to 返回列表. */
 	readonly backLabel?: string
 	readonly loader?: WebPluginPageLoader
+	/** A sub-page of this page (not with `list`): see `WebPluginPageDetailSpec`. */
+	readonly detail?: WebPluginPageDetailSpec
 	readonly component: unknown
 }
 
 /**
  * Declares a page whose component and loader share one data type, so `props.data` is typed by
- * what the loader returns. Use it for entries of `WebPluginSpec.pages`.
+ * what the loader returns; with a `detail`, its component and loader share theirs, and
+ * `TContext` is what the page hands the detail through `renderDetail`. Use it for entries of
+ * `WebPluginSpec.pages`.
  */
-export function defineWebPluginPage<TData>(
-	spec: Omit<WebPluginPageSpec, 'loader' | 'component'> &
+export function defineWebPluginPage<TData, TDetail = undefined, TContext = unknown>(
+	spec: Omit<WebPluginPageSpec, 'loader' | 'component' | 'detail'> &
 		Readonly<{
 			loader: WebPluginPageLoader<TData>
-			component: ComponentType<WebPluginPageProps<TData>>
+			component: ComponentType<WebPluginPageProps<TData, TContext>>
+			detail?: Readonly<{
+				path: string
+				loader: WebPluginPageLoader<TDetail>
+				component: ComponentType<WebPluginPageDetailProps<TDetail, TContext>>
+			}>
 		}>,
 ): WebPluginPageSpec {
 	return spec

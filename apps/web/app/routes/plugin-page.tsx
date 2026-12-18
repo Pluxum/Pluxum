@@ -3,10 +3,10 @@
 // (`t/:id`) beside it; the loader below picks the page by URL. A page is served only while its
 // extension is listed by `/meta` (running); otherwise, and for any URL no page claims, it is a 404
 // like the catch-all route's.
-import type { WebPluginPageProps } from '@pluxum/sdk/web'
+import type { WebPluginPageDetailProps, WebPluginPageProps } from '@pluxum/sdk/web'
 import { PluginErrorBoundary } from '@pluxum/sdk/web'
 import { isDetailPath } from '@pluxum/ui'
-import { Suspense, type ComponentType } from 'react'
+import { Suspense, type ComponentType, type ReactNode } from 'react'
 import type { ShouldRevalidateFunctionArgs } from 'react-router'
 
 import type { Route } from './+types/plugin-page'
@@ -47,13 +47,33 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
 }
 
 export default function PluginPage({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
-	const { extId, path, listPath, params, data: pageData, title } = loaderData
+	const { extId, path, listPath, params, data: pageData, detail, title } = loaderData
 	const stage = useStage()
 	const spec = webPluginSpec(extId)?.pages?.find((page) => page.path === path)
 	if (spec === undefined || typeof spec.component !== 'function') return null
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked function component
 	const Page = spec.component as ComponentType<WebPluginPageProps>
-	const detailOpen = stage.depth === 2
+	const detailComponent = spec.detail?.component
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked function component
+	const Detail = (
+		typeof detailComponent === 'function' ? detailComponent : null
+	) as ComponentType<WebPluginPageDetailProps> | null
+	const renderDetail =
+		detail === null || Detail === null
+			? null
+			: (context?: unknown): ReactNode => (
+					// The detail has its own boundary and restarts for another one, so one that fails never
+					// takes the page (or the next detail) down with it.
+					<PluginErrorBoundary
+						key={`${extId}:${detail.path}:${JSON.stringify(params)}`}
+						pluginId={extId}
+					>
+						<Suspense fallback={null}>
+							<Detail params={params} data={detail.data} context={context} />
+						</Suspense>
+					</PluginErrorBoundary>
+				)
+	const detailOpen = stage.depth === 2 || renderDetail !== null
 
 	const body = (
 		// Another page, or an error in one, never leaks into the next.
@@ -64,6 +84,7 @@ export default function PluginPage({ loaderData }: Pick<Route.ComponentProps, 'l
 					listPath={spec.list === true ? listPath : null}
 					detailOpen={detailOpen}
 					data={pageData}
+					renderDetail={renderDetail}
 				/>
 			</Suspense>
 		</PluginErrorBoundary>
