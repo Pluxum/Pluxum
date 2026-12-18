@@ -1,3 +1,4 @@
+import { LOCALES, type LocaleId } from '@pluxum/domain'
 import { z } from 'zod'
 import {
 	DEFAULT_MAIL_LOCALE,
@@ -11,7 +12,11 @@ const SITE_TOKEN = ['siteName'] as const
 const TITLE_TOKENS = ['siteName', 'title'] as const
 const BODY_TOKENS = ['siteName', 'title', 'body'] as const
 
-export const MAIL_LOCALE_LABELS = { 'zh-CN': '简体中文', en: 'English' }
+export const MAIL_LOCALE_LABELS: Record<LocaleId, string> = {
+	...Object.fromEntries(LOCALES.map((locale) => [locale.id, locale.label])),
+	'zh-CN': LOCALES[0].label,
+	en: LOCALES[1].label,
+}
 
 function templateField(
 	label: string,

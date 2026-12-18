@@ -1538,8 +1538,7 @@ msgstr "发送中…"
 msgid "发送失败，网络异常或服务器未响应，请重试。"
 msgstr "发送失败，网络异常或服务器未响应，请重试。"
 
-#: ../../plugins/auth/src/web/accounts/resend-verification.ts
-#: app/lib/resend-verification.ts
+#: ../../packages/ui/src/resend-verification.ts
 msgid "发送失败，请重试"
 msgstr "发送失败，请重试"
 

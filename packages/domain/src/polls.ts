@@ -1,4 +1,4 @@
-import { isRecord } from '@pluxum/domain'
+import { isRecord } from './content.ts'
 
 // Polls (Pluxum Polls): the plugin's limits and the poll a composer carries until it is posted.
 

@@ -1,4 +1,3 @@
-import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { BarChart3, Check, Plus, Users, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
@@ -19,6 +18,9 @@ import {
 	type MenuItem,
 } from '@pluxum/ui'
 import {
+	isRecord,
+	type PostDto,
+	type ThreadDto,
 	POLL_CREATE_WINDOW_MS,
 	POLL_DAYS,
 	POLL_OPTIONS_MAX,
@@ -28,7 +30,7 @@ import {
 	POLLS_EXT_ID as EXT_ID,
 	pollRequestOf,
 	type PollDraft,
-} from './draft'
+} from '@pluxum/domain'
 import { actionOk } from '../action-result'
 
 type Poll = Readonly<{

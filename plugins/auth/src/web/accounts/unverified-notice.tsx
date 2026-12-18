@@ -1,8 +1,7 @@
 import { isUnverified, type MetaDto } from '@pluxum/domain'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Notice, StageLink } from '@pluxum/ui'
-import { useResendVerification } from './resend-verification'
+import { Notice, StageLink, useResendVerification } from '@pluxum/ui'
 
 /** Above every page while the signed-in member's address is not confirmed, with a resend & settings link. */
 export function UnverifiedNotice({
