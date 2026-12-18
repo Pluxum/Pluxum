@@ -106,7 +106,7 @@ msgstr "{categoryCount, plural, one {# category} other {# categories}}"
 msgid "{categoryName} 主题列表"
 msgstr "{categoryName} threads"
 
-#: app/routes/collection.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 msgid "{count} 个帖子"
 msgstr "{count, plural, one {# post} other {# posts}}"
 
@@ -159,9 +159,9 @@ msgstr "{entity, select, category {Category} user {User} post {Post} thread {Thr
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 msgstr "{field, select, title {title} category_name {category name} category_description {category description} display_name {display name} search_query {search query} content {content} slug {slug} handle {username} report_reason {report reason} ban_reason {ban reason} resolution_note {resolution note} unban_note {unban note} collection_name {collection name} collection_description {collection description} poll_question {poll question} poll_option {poll option} annotation_quote {quoted text} annotation_body {annotation body} webhook_url {webhook URL} token_name {token name} other {content}}"
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 #: ../../plugins/follows/src/web/follows/follow.tsx
-#: app/routes/collection.tsx
-#: app/slots/forum-collections/collections.tsx
 msgid "{followers} 人关注"
 msgstr "{followers, plural, one {# follower} other {# followers}}"
 
@@ -238,7 +238,7 @@ msgstr "The {name} contains characters that are not allowed"
 msgid "{name}必须是文本"
 msgstr "The {name} must be text"
 
-#: app/slots/forum-presence/presence.tsx
+#: ../../plugins/presence/src/web/presence/presence.tsx
 msgid "{names} 正在回复…"
 msgstr "{names} typing…"
 
@@ -278,7 +278,7 @@ msgstr "{postCount, plural, one {# post} other {# posts}}"
 msgid "{posts} 回复"
 msgstr "{posts, plural, one {# reply} other {# replies}}"
 
-#: app/slots/forum-weather/weather.tsx
+#: ../../plugins/weather/src/web/weather/weather.tsx
 msgid "{posts} 帖"
 msgstr "{posts, plural, one {# post} other {# posts}}"
 
@@ -338,9 +338,9 @@ msgstr "{threadCount, plural, one {# thread} other {# threads}}"
 msgid "{threads} 主题"
 msgstr "{threads, plural, one {# thread} other {# threads}}"
 
+#: ../../plugins/collections/src/web/collections/collections.tsx
 #: ../../plugins/tags/src/web/tags/editor.ts
 #: ../../plugins/tags/src/web/tags/hot-tags.tsx
-#: app/slots/forum-collections/collections.tsx
 msgid "{threads} 帖"
 msgstr "{threads, plural, one {# post} other {# posts}}"
 
@@ -372,7 +372,7 @@ msgstr "{unreadCount} unread"
 msgid "{userName} 的主页"
 msgstr "{userName}'s profile"
 
-#: app/slots/forum-presence/presence.tsx
+#: ../../plugins/presence/src/web/presence/presence.tsx
 msgid "{viewerCount} 人正在看"
 msgstr "{viewerCount, plural, one {# viewer} other {# viewers}}"
 
@@ -424,7 +424,7 @@ msgstr "1 hour"
 msgid "24 小时"
 msgstr "24 hours"
 
-#: app/slots/forum-weather/weather.tsx
+#: ../../plugins/weather/src/web/weather/weather.tsx
 msgid "24 小时 {posts} 帖"
 msgstr "{posts, plural, one {# post} other {# posts}} in 24h"
 
@@ -647,7 +647,7 @@ msgstr "Personal Access Token (shown once)"
 msgid "个人资料"
 msgstr "Profile"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "为分支讨论起个标题"
 msgstr "Enter a title for the forked discussion"
 
@@ -773,7 +773,7 @@ msgstr "people found this useful"
 msgid "人身攻击或骚扰"
 msgstr "Personal attacks or harassment"
 
-#: app/routes/collection.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 msgid "仅删除收藏夹，不影响其中的帖子。"
 msgstr "Posts inside won’t be deleted."
 
@@ -798,11 +798,11 @@ msgid "仍要切换"
 msgstr "Switch anyway"
 
 #. placeholder {0}: post.number
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "从 #{0} 楼分叉出新主题"
 msgstr "Fork new topic from #{0}"
 
-#: app/routes/collection.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 msgid "从收藏夹移出"
 msgstr "Remove from collection"
 
@@ -854,12 +854,12 @@ msgstr "While you were away"
 msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
 msgstr "Use a plx_... token generated below as a Bearer token to call posting and search tools."
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/admin/rows.tsx
 #: app/components/admin/save-bar.tsx
 #: app/components/forum/post.tsx
 #: app/routes/admin-site.tsx
-#: app/routes/collection.tsx
 #: app/routes/conversation.tsx
 #: app/slots/forum-accounts/account-settings.tsx
 msgid "保存"
@@ -991,8 +991,8 @@ msgstr "Announcements"
 msgid "公开"
 msgstr "Public"
 
-#: app/routes/collection.tsx
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 msgid "公开可见"
 msgstr "Public"
 
@@ -1014,8 +1014,8 @@ msgctxt "home feed tab"
 msgid "关注"
 msgstr "Following"
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/follows/src/web/follows/follow.tsx
-#: app/routes/collection.tsx
 msgctxt "verb"
 msgid "关注"
 msgstr "Follow"
@@ -1151,17 +1151,17 @@ msgstr "Category members"
 msgid "分区角色"
 msgstr "Category role"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "分叉为新主题"
 msgstr "Fork into new topic"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "分叉主题："
 msgstr "Forked topics:"
 
 #. placeholder {0}: source.title
 #. placeholder {1}: source.postNumber
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "分叉自 <0>{0} #{1}</0>"
 msgstr "Forked from <0>{0} #{1}</0>"
 
@@ -1213,7 +1213,7 @@ msgstr "Create"
 msgid "创建 Bot"
 msgstr "Create Bot"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "创建分叉主题"
 msgstr "Create Forked Topic"
 
@@ -1225,10 +1225,10 @@ msgstr "Create category"
 msgid "创建群聊"
 msgstr "Create group"
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/forum/post.tsx
 #: app/routes/admin-site.tsx
-#: app/routes/collection.tsx
 #: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-annotations/annotations.tsx
 msgid "删除"
@@ -1255,7 +1255,7 @@ msgstr "Delete column"
 msgid "删除批注"
 msgstr "Delete annotation"
 
-#: app/routes/collection.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 msgid "删除收藏夹？"
 msgstr "Delete this collection?"
 
@@ -1348,20 +1348,20 @@ msgstr "Spoiler block"
 msgid "加入于"
 msgstr "Joined"
 
+#: ../../plugins/collections/src/web/collections/collections.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/forum/post.tsx
 #: app/components/palette/command-palette.tsx
 #: app/slots/forum-activitypub/activitypub.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-bounty/bounty.tsx
-#: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-notifications/bell.tsx
 #: app/slots/forum-polls/polls.tsx
 #: app/slots/forum-trust/trust.tsx
 msgid "加载中…"
 msgstr "Loading…"
 
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 #: app/slots/forum-notifications/bell.tsx
 #: app/slots/forum-polls/polls.tsx
 msgid "加载失败"
@@ -1558,13 +1558,14 @@ msgid "取关"
 msgstr "Unfollow"
 
 #: ../../packages/ui/src/overlay.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/admin/rows.tsx
 #: app/components/composer/rich-editor.tsx
 #: app/components/forum/post.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/routes/admin-site.tsx
-#: app/routes/collection.tsx
 #: app/routes/conversation.tsx
 #: app/routes/home.tsx
 #: app/routes/messages.tsx
@@ -1574,7 +1575,6 @@ msgstr "Unfollow"
 #: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-bounty/bounty.tsx
-#: app/slots/forum-forks/forks.tsx
 #: app/slots/forum-moderation/report-button.tsx
 #: app/slots/forum-polls/polls.tsx
 #: app/slots/forum-quotes/quotes.tsx
@@ -1670,7 +1670,7 @@ msgstr "You can only manage roles and accounts that rank below you"
 msgid "只读"
 msgstr "Read-only"
 
-#: app/routes/collection.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 msgid "可在帖子「⋯」菜单中收藏"
 msgstr "Save posts from their “…” menu"
 
@@ -1686,9 +1686,9 @@ msgstr "CLI and MCP clients using this token will lose access immediately."
 msgid "吊销访问令牌「{tokenLabel}」？"
 msgstr "Revoke access token \"{tokenLabel}\"?"
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: app/components/admin/role-form.tsx
 #: app/routes/admin-site.tsx
-#: app/routes/collection.tsx
 #: app/routes/home.tsx
 msgid "名称"
 msgstr "Name"
@@ -1710,9 +1710,9 @@ msgstr "Command palette"
 msgid "品牌"
 msgstr "Brand"
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/routes/category.tsx
-#: app/routes/collection.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "回到第一页"
@@ -1879,11 +1879,11 @@ msgstr "Avatars must be PNG, JPEG, WebP or GIF images"
 msgid "头像图片不能超过 {limit}"
 msgstr "The avatar cannot be larger than {limit}"
 
-#: app/slots/forum-weather/weather.tsx
+#: ../../plugins/weather/src/web/weather/weather.tsx
 msgid "安静"
 msgstr "Quiet"
 
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 msgid "完成"
 msgstr "Done"
 
@@ -2081,8 +2081,8 @@ msgstr "Reported"
 msgid "已举报，等待处理"
 msgstr "Already reported"
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/follows/src/web/follows/follow.tsx
-#: app/routes/collection.tsx
 msgid "已关注"
 msgstr "Following"
 
@@ -2212,7 +2212,7 @@ msgstr "Post report"
 msgid "帖子搜索暂不可用"
 msgstr "Post search is currently unavailable"
 
-#: app/slots/forum-weather/weather.tsx
+#: ../../plugins/weather/src/web/weather/weather.tsx
 msgid "平稳"
 msgstr "Steady"
 
@@ -2634,6 +2634,7 @@ msgid "操作失败"
 msgstr "Action failed"
 
 #: ../../packages/ui/src/forum-json.ts
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/follows/src/web/follows/follow.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
 #: ../../plugins/messages/src/web/messages/messages.tsx
@@ -2674,7 +2675,7 @@ msgstr "Email on replies or mentions"
 msgid "收到点赞或有用"
 msgstr "Received reaction"
 
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 msgid "收藏到…"
 msgstr "Save to…"
 
@@ -2683,14 +2684,14 @@ msgid "收藏夹"
 msgstr "Collections"
 
 #: app/routes/collection.tsx
-msgid "收藏夹 {name}"
-msgstr "Collection {name}"
+#~ msgid "收藏夹 {name}"
+#~ msgstr "Collection {name}"
 
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 msgid "收藏夹加载失败，请重试。"
 msgstr "Failed to load collections. Please try again."
 
-#: app/routes/collection.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 msgid "收藏夹操作"
 msgstr "Collection actions"
 
@@ -2721,9 +2722,9 @@ msgstr "Change vote"
 msgid "放大"
 msgstr "Zoom in"
 
+#: ../../plugins/forks/src/web/forks/forks.tsx
 #: app/components/admin/save-bar.tsx
 #: app/slots/forum-annotations/annotations.tsx
-#: app/slots/forum-forks/forks.tsx
 msgid "放弃"
 msgstr "Discard"
 
@@ -2731,7 +2732,7 @@ msgstr "Discard"
 msgid "放弃修改"
 msgstr "Discard changes"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "放弃创建分叉主题？"
 msgstr "Discard forked thread draft?"
 
@@ -2784,7 +2785,7 @@ msgstr "Italic"
 msgid "新 Bot 初始访问令牌（仅显示一次）"
 msgstr "Initial Bot Access Token (shown once)"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "新主题标题"
 msgstr "New topic title"
 
@@ -2802,7 +2803,7 @@ msgstr "Newly posted"
 msgid "新密码"
 msgstr "New password"
 
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 msgid "新建并收藏"
 msgstr "Create & Save"
 
@@ -2816,11 +2817,11 @@ msgstr "New category"
 msgid "新建角色"
 msgstr "New role"
 
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 msgid "新收藏夹"
 msgstr "New collection"
 
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 msgid "新收藏夹的名称"
 msgstr "Name of the new collection"
 
@@ -2877,7 +2878,7 @@ msgstr "Unable to reach remote Fediverse account"
 msgid "无法读取该图片"
 msgstr "Couldn’t read image"
 
-#: app/slots/forum-weather/weather.tsx
+#: ../../plugins/weather/src/web/weather/weather.tsx
 msgid "日均 {usual} 帖"
 msgstr "{usual}/day avg"
 
@@ -2934,7 +2935,7 @@ msgstr "No notes yet"
 msgid "暂无审核日志"
 msgstr "No moderation log yet"
 
-#: app/routes/collection.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 msgid "暂无帖子"
 msgstr "No posts yet"
 
@@ -2946,11 +2947,11 @@ msgstr "No open reports"
 msgid "暂无成员"
 msgstr "No members"
 
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 msgid "暂无收藏夹"
 msgstr "No collections yet"
 
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 msgid "暂无收藏夹，可在下方新建"
 msgstr "No collections yet. Create one below"
 
@@ -3092,9 +3093,9 @@ msgstr "This thread's {amount}-point bounty has been awarded to the winning repl
 msgid "本站暂不开放注册"
 msgstr "Sign-ups are closed"
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/routes/category.tsx
-#: app/routes/collection.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "本页无内容"
@@ -3392,7 +3393,7 @@ msgstr "This can’t be undone; your posts will remain anonymous."
 msgid "注销账号"
 msgstr "Delete account"
 
-#: app/slots/forum-weather/weather.tsx
+#: ../../plugins/weather/src/web/weather/weather.tsx
 msgid "活跃"
 msgstr "Lively"
 
@@ -3475,7 +3476,7 @@ msgstr "Hot"
 msgid "热门话题"
 msgstr "Trending topics"
 
-#: app/slots/forum-weather/weather.tsx
+#: ../../plugins/weather/src/web/weather/weather.tsx
 msgid "热闹"
 msgstr "Buzzing"
 
@@ -3518,7 +3519,7 @@ msgstr "Base role (category)"
 msgid "版块内的角色"
 msgstr "Role (category)"
 
-#: app/slots/forum-weather/weather.tsx
+#: ../../plugins/weather/src/web/weather/weather.tsx
 msgid "版块天气"
 msgstr "Category weather"
 
@@ -3678,7 +3679,7 @@ msgstr "reply"
 msgid "目标时间"
 msgstr "Target time"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "目标版块"
 msgstr "Target category"
 
@@ -3812,8 +3813,8 @@ msgstr "Messages ({unread} unread)"
 msgid "私信功能未启用"
 msgstr "Messages are not turned on"
 
-#: app/routes/collection.tsx
-#: app/slots/forum-collections/collections.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/collections/src/web/collections/collections.tsx
 msgid "私密"
 msgstr "Private"
 
@@ -3833,7 +3834,7 @@ msgstr "Points will be transferred immediately to #{floorNumber} author {winnerN
 msgid "积分流水加载失败，请重试"
 msgstr "Failed to load points ledger. Please try again."
 
-#: app/routes/collection.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 msgid "移出"
 msgstr "Remove"
 
@@ -3922,8 +3923,8 @@ msgstr "and {rest} more"
 msgid "筛选权限"
 msgstr "Filter permissions"
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: app/routes/admin-site.tsx
-#: app/routes/collection.tsx
 #: app/routes/home.tsx
 msgid "简介"
 msgstr "Description"
@@ -4005,9 +4006,9 @@ msgstr "Inherits from"
 msgid "综合讨论"
 msgstr "General discussion"
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: app/components/forum/post.tsx
 #: app/routes/admin-site.tsx
-#: app/routes/collection.tsx
 msgid "编辑"
 msgstr "Edit"
 
@@ -4019,7 +4020,7 @@ msgstr "Edited {editedAt}"
 msgid "编辑内容"
 msgstr "Edit content"
 
-#: app/routes/collection.tsx
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 msgid "编辑收藏夹"
 msgstr "Edit collection"
 
@@ -4039,7 +4040,7 @@ msgstr "Zoom out"
 msgid "缺少举报目标"
 msgstr "The report has no target"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "网络请求失败"
 msgstr "Network request failed"
 
@@ -4131,7 +4132,7 @@ msgstr "Failed to load Fediverse status"
 msgid "胶囊已解封"
 msgstr "Capsule Unlocked"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "自动引用原楼层摘要"
 msgstr "Automatically quotes the original post"
 
@@ -4178,7 +4179,7 @@ msgstr "Failed to load menu data"
 msgid "行内代码"
 msgstr "Inline code"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "补充说明（可选）"
 msgstr "Opening note (optional)"
 
@@ -4356,7 +4357,7 @@ msgstr "Language"
 msgid "说明"
 msgstr "Description"
 
-#: app/slots/forum-forks/forks.tsx
+#: ../../plugins/forks/src/web/forks/forks.tsx
 msgid "说明为什么从该楼延伸讨论…"
 msgstr "Describe why you are branching out from this floor…"
 
@@ -4384,7 +4385,6 @@ msgstr "Please enter content"
 msgid "请求内容无法解析"
 msgstr "The request body could not be parsed"
 
-#: app/routes/collection.tsx
 #: app/routes/ext-action.ts
 msgid "请求内容无法解析。"
 msgstr "The request could not be parsed."
@@ -4520,7 +4520,7 @@ msgstr "Enter a title"
 msgid "近 {days} 天活跃"
 msgstr "Active in the last {days, plural, one {# day} other {# days}}"
 
-#: app/slots/forum-weather/weather.tsx
+#: ../../plugins/weather/src/web/weather/weather.tsx
 msgid "近 24 小时各版块都很安静"
 msgstr "All categories have been quiet in the last 24h"
 
@@ -4538,7 +4538,6 @@ msgstr "Back to profile"
 
 #: app/lib/plugin-pages.ts
 #: app/routes/category.tsx
-#: app/routes/collection.tsx
 msgid "返回列表"
 msgstr "Back to list"
 
@@ -4554,10 +4553,10 @@ msgstr "Back to messages"
 msgid "返回结果"
 msgstr "Back to results"
 
+#: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
-#: app/routes/collection.tsx
 #: app/routes/moderation.tsx
 #: app/routes/notifications.tsx
 #: app/routes/verify-email.tsx
@@ -4787,13 +4786,13 @@ msgstr "Reset password"
 msgid "重设链接格式无效或已损坏，请确认链接完整后重试或重新申请。"
 msgstr "This reset link is invalid or malformed. Check that the full URL was copied or request a new link."
 
+#: ../../plugins/collections/src/web/collections/collections.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/forum/role-manager.tsx
 #: app/components/palette/command-palette.tsx
 #: app/slots/forum-activitypub/activitypub.tsx
 #: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-annotations/annotations.tsx
-#: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-notifications/bell.tsx
 #: app/slots/forum-schedule/schedule.tsx
 #: app/slots/forum-trust/trust.tsx
