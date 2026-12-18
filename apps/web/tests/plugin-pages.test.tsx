@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { I18nProvider } from '@lingui/react'
 import type { RouteConfigEntry } from '@react-router/dev/routes'
 import { act, type ComponentProps } from 'react'
@@ -12,6 +13,7 @@ import {
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { createI18n } from '../app/lib/i18n'
+import { loadMessages } from '../app/lib/i18n.server'
 import { setInProcessApiFetch } from '../app/lib/forum-api.server'
 import { resolvePluginPage } from '../app/lib/plugin-pages'
 import { defineStage, resolveStage } from '../app/lib/stage'
@@ -170,6 +172,17 @@ describe('plugin page dispatch', () => {
 	})
 })
 
+/** Loads `/fixture-i18n` as a visitor whose browser asks for `acceptLanguage`. */
+function visit(acceptLanguage?: string) {
+	return loadPluginPage(
+		new Request(new URL('/fixture-i18n', ORIGIN), {
+			headers: acceptLanguage === undefined ? {} : { 'accept-language': acceptLanguage },
+		}),
+		new URL('/fixture-i18n', ORIGIN),
+		false,
+	)
+}
+
 describe('plugin page loader', () => {
 	it('hands the page its data, title and stage spec from the spec fields', async () => {
 		const result = await run('/fixture-list?order=new&cpage=3', {})
@@ -201,6 +214,30 @@ describe('plugin page loader', () => {
 		expect(result.params).toEqual({ name: 'news' })
 		expect(result.title).toBe('news')
 		expect(result.stage).toMatchObject({ layer: 'list', carry: [] })
+	})
+
+	it('translates a msg descriptor title with the request language, and keeps plain strings', async () => {
+		registerWebPlugin('fixture-i18n', {
+			pages: [
+				{
+					path: '/fixture-i18n',
+					list: true,
+					backLabel: msg`返回列表`,
+					loader: () => ({ data: null, title: msg`返回列表` }),
+					component: () => null,
+				},
+			],
+		})
+		running = [FIXTURE_EXT_ID, 'fixture-i18n']
+		expect((await visit('en-US,en;q=0.9')).title).toBe('Back to list')
+		expect((await visit()).title).toBe('返回列表')
+		// A plain string title is passed through untouched.
+		expect((await run('/fixture-list', {})).title).toBe('Fixture list')
+		// The back label of the stage stays a descriptor, translated by the bar when it renders.
+		const { stage } = await visit()
+		expect(stage).toMatchObject({ layer: 'list', backLabel: { message: '返回列表' } })
+		if (stage.layer !== 'list') throw new Error('expected a list stage')
+		expect(createI18n('en', await loadMessages('en'))._(stage.backLabel)).toBe('Back to list')
 	})
 
 	it('a page without a loader still dispatches, as a plain page', async () => {

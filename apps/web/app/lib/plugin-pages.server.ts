@@ -1,10 +1,11 @@
 // The server half of plugin pages: the host's in-process forum API as a page loader receives it
 // (`WebPluginApi`), and the dispatch routes/plugin-page.tsx runs on every visit.
-import type { WebPluginApi } from '@pluxum/sdk/web'
+import type { WebPluginApi, WebPluginText } from '@pluxum/sdk/web'
 import { isDetailPath } from '@pluxum/ui'
 import { data } from 'react-router'
 
 import { call, forumApi, orThrow, type CallInit } from './forum-api.server'
+import { i18nFromRequest } from './i18n.server'
 import { pluginPagePath, pluginStageSpec, resolvePluginPage } from './plugin-pages'
 import { listPageOf, pagePathOf } from './stage'
 import { loadWebPlugins } from './web-plugins'
@@ -56,6 +57,15 @@ async function withTimeout<T>(work: Promise<T>): Promise<T> {
 	}
 }
 
+/** A page title as text: a `msg` descriptor is translated with the request's language. */
+async function translatedTitle(
+	request: Request,
+	title: WebPluginText | undefined,
+): Promise<string | undefined> {
+	if (title === undefined || typeof title === 'string') return title
+	return (await i18nFromRequest(request))._(title)
+}
+
 /**
  * Picks the plugin page for a visit and runs its loader. 404 for a URL no page claims, for a
  * page whose extension `/meta` does not list (stopped), and for a thread beside a page that is not
@@ -88,7 +98,7 @@ export async function loadPluginPage(request: Request, url: URL, detailOpen: boo
 		listPath,
 		params,
 		data: result?.data,
-		title: result?.title,
+		title: await translatedTitle(request, result?.title),
 		description: result?.description,
 		stage: pluginStageSpec(page),
 	}
