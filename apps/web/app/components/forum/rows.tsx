@@ -132,7 +132,7 @@ function BuiltInThreadRow({
 				    Two lines at most at every width: a title without spaces would otherwise fill the row. */}
 				<p className="line-clamp-2 [overflow-wrap:anywhere]">
 					<UnreadDot thread={thread} hidden={isActive} />
-					<span className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle *:mr-0 [&>*:nth-child(n+4)]:hidden @lg/threads:[&>*:nth-child(n+4)]:inline-flex">
+					<span className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle not-empty:mr-1.5 *:mr-0 [&>*:nth-child(n+4)]:hidden @lg/threads:[&>*:nth-child(n+4)]:inline-flex">
 						<ThreadFlags thread={thread} tagClassName="mr-1.5 align-[1px]" />
 					</span>
 					{/* The link's box covers the row, so the whole row is clickable. */}
