@@ -1,15 +1,28 @@
 import type { UserProfileDto } from '@pluxum/domain'
 import { Mail, MailX } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRouteLoaderData } from 'react-router'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { apiErrorTextOfBody } from '@pluxum/ui'
 
 import { FormError, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
-import { isLocaleId, LOCALES, type LocaleId } from '../../lib/locale'
-import type { loader as rootLoader } from '../../root'
+import { useViewer } from '@pluxum/sdk/web'
+
+/**
+ * The languages a mail can be written in: the ones the mail plugin has templates for, each under
+ * its own name (never translated).
+ */
+const LOCALES = [
+	{ id: 'zh-CN', label: '简体中文' },
+	{ id: 'en', label: 'English' },
+] as const
+
+type LocaleId = (typeof LOCALES)[number]['id']
+
+function isLocaleId(value: unknown): value is LocaleId {
+	return LOCALES.some((locale) => locale.id === value)
+}
 
 const EXT_ID = 'forum-mail'
 const MAIL_QUERY = [EXT_ID, 'address'] as const
@@ -65,7 +78,7 @@ async function call(i18n: I18n, action: string, input?: unknown): Promise<Outcom
  */
 export function MailSettings({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const isSelf = viewer?.user?.id === profile.user.id
 	const queryClient = useQueryClient()
 	const loaded = useQuery({

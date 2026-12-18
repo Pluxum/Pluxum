@@ -27,7 +27,6 @@ import { AccountSettings } from './forum-accounts/account-settings'
 import { UnverifiedNotice } from './forum-accounts/unverified-notice'
 import { AttachmentsFooter } from './forum-attachments/attachments'
 import { AvatarEditor } from './forum-attachments/avatar'
-import { MailSettings } from './forum-mail/mail-settings'
 import { PushSettings } from './forum-push/push-settings'
 import { MessageSettings, MessagesButton, MessageUserButton } from './forum-messages/messages'
 import { UploadButton } from './forum-attachments/upload'
@@ -177,7 +176,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'user.profile.tabs': UserBanTab,
 		'user.manage': UserBanManagement,
 	},
-	'forum-mail': { 'user.profile.tabs': MailSettings },
 	'forum-push': { 'user.profile.tabs': PushSettings },
 	'forum-messages': {
 		'shell.actions': MessagesButton,
