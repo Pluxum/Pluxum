@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { classifyNotificationTarget, resolveNotificationHref } from '@pluxum/domain'
+import {
+	classifyNotificationTarget,
+	formatUnreadBadge,
+	resolveNotificationHref,
+} from '@pluxum/domain'
 
 describe('notification links', () => {
 	it('resolves safe internal notification paths and falls back to thread/post links', () => {
@@ -57,5 +61,16 @@ describe('notification links', () => {
 		expect(classifyNotificationTarget('/messages/conv-1')).toBe('message')
 		expect(classifyNotificationTarget('/collections/col-1')).toBe('collection')
 		expect(classifyNotificationTarget('/moderation')).toBe('other')
+	})
+})
+
+describe('unread badge', () => {
+	it('shows nothing for none, the count up to 99 and 99+ beyond', () => {
+		expect(formatUnreadBadge(0)).toBeNull()
+		expect(formatUnreadBadge(-3)).toBeNull()
+		expect(formatUnreadBadge(Number.NaN)).toBeNull()
+		expect(formatUnreadBadge(7)).toBe('7')
+		expect(formatUnreadBadge(99)).toBe('99')
+		expect(formatUnreadBadge(100)).toBe('99+')
 	})
 })

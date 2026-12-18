@@ -132,3 +132,9 @@ export function classifyNotificationTarget(href: string): NotificationTargetKind
 	}
 	return 'other'
 }
+
+/** The count on an unread badge: nothing for none, `99+` past two digits. */
+export function formatUnreadBadge(count: number): string | null {
+	if (!Number.isFinite(count) || count <= 0) return null
+	return count > 99 ? '99+' : String(Math.floor(count))
+}

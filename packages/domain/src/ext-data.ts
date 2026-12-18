@@ -1,5 +1,5 @@
 import { isRecord } from './content.ts'
-import type { ThreadDto, UserDto } from './dto.ts'
+import type { MetaDto, ThreadDto, UserDto } from './dto.ts'
 
 // Readers of what extensions attach to DTOs (`ext[<extension ID>]`), for the host's own displays
 // (an unread dot in a thread list, a member's avatar) and the plugin that owns the data alike.
@@ -29,4 +29,10 @@ export function avatarUrlOf(user: UserDto): string | undefined {
 	return data.avatarUrl.startsWith(`/api/forum/ext/${ATTACHMENTS_EXT_ID}/files/`)
 		? data.avatarUrl
 		: undefined
+}
+
+/** Whether Pluxum Accounts marks the signed-in member as still having to confirm their address. */
+export function isUnverified(meta: Pick<MetaDto, 'viewer'> | null): boolean {
+	const data = meta?.viewer.user?.ext?.['forum-accounts']
+	return isRecord(data) && data.unverified === true
 }
