@@ -49,8 +49,8 @@ export default defineConfig({
 					'@pluxum/moderation#check-tests',
 					'@pluxum/footer#check-tests',
 					'@pluxum/og#check-tests',
-					'@pluxum/web#typecheck',
-					'@pluxum/web#test',
+					'@pluxum/web#check-types',
+					'@pluxum/web#check-tests',
 				],
 			},
 			'workspace:verify': {
