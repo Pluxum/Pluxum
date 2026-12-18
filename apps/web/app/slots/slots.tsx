@@ -56,7 +56,6 @@ import {
 	PointsBadge,
 	PointsTab,
 } from './forum-bounty/bounty'
-import { FediverseTab } from './forum-activitypub/activitypub'
 import {
 	AgentsSettingsTab,
 	BotBadge,
@@ -203,9 +202,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.after': BountyBanner,
 		'user.header': PointsBadge,
 		'user.profile.tabs': PointsTab,
-	},
-	'forum-activitypub': {
-		'user.profile.tabs': FediverseTab,
 	},
 	'forum-agents': {
 		'user.header': BotBadge,

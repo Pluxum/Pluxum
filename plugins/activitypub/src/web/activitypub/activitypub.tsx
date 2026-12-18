@@ -1,14 +1,12 @@
-import { isRecord } from '@pluxum/domain'
+import { isRecord, type UserProfileDto } from '@pluxum/domain'
 import { UserMinus, UserPlus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useRouteLoaderData, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button, FormError, Panel, SectionLabel, Tag } from '@pluxum/ui'
-import { getForumJson, postExtJson } from '@pluxum/ui'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
+import { useViewer } from '@pluxum/sdk/web'
+import { Button, FormError, Panel, SectionLabel, Tag, getForumJson, postExtJson } from '@pluxum/ui'
 
 const EXT_ID = 'forum-activitypub'
 
@@ -69,11 +67,11 @@ function parseStatus(raw: unknown): ActivityPubStatus | null {
  * `user.profile.tabs`: displays Fediverse Actor URI, followers/following lists, and (for the
  * profile owner) remote follow/unfollow controls.
  */
-export function FediverseTab({ profile }: SlotProps['user.profile.tabs']) {
+export function FediverseTab({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
 	const [searchParams] = useSearchParams()
 	const inSettings = searchParams.get('tab') === 'settings'
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+	const viewer = useViewer()?.user ?? null
 	const isSelf = viewer?.id === profile.user.id
 	const queryClient = useQueryClient()
 	const [acct, setAcct] = useState('')
