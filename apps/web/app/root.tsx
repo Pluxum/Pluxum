@@ -75,6 +75,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		const unread = await forumApi.unreadNotificationsCount(request)
 		if (unread.ok) unreadNotifications = unread.value.count
 	}
+	// Staff see how many reports wait, beside the moderation entry.
+	let pendingReports = 0
+	if (
+		forumMeta?.viewer.permissions.includes('moderation.reports') === true &&
+		isExtensionRunning(forumMeta, 'forum-moderation')
+	) {
+		const open = await forumApi.openReportsCount(request)
+		if (open.ok) pendingReports = open.value.count
+	}
 	// The shell still renders when the API is down; the page below reports the failure itself.
 	const locale = localeFromRequest(request)
 	return {
@@ -82,6 +91,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		// The plugin set this page was rendered with; see lib/plugin-epoch.
 		pluginEpoch: context.get(pluxumServerContext).epoch,
 		unreadNotifications,
+		pendingReports,
 		locale,
 		timeZone: timeZoneFromRequest(request),
 		// The whole catalog rides along with the document, so the browser hydrates in the same

@@ -81,6 +81,7 @@ export function RailNavItem({
 	active,
 	pending = false,
 	badge,
+	badgeNoun,
 	trailing,
 	hotkey,
 	collapsed,
@@ -92,6 +93,8 @@ export function RailNavItem({
 	active: boolean
 	pending?: boolean
 	badge?: number
+	/** What the badge counts, said by the collapsed entry's name; unread when left out. */
+	badgeNoun?: string
 	trailing?: ReactNode
 	hotkey?: Hotkey | null
 	collapsed: boolean
@@ -100,7 +103,9 @@ export function RailNavItem({
 	const { t } = useLingui()
 	const ariaLabel =
 		collapsed && badge !== undefined && badge > 0
-			? t`${label}（${badge} 条未读）`
+			? badgeNoun === undefined
+				? t`${label}（${badge} 条未读）`
+				: t`${label}（${badge} 条${badgeNoun}）`
 			: collapsed
 				? label
 				: undefined

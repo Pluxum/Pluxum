@@ -257,6 +257,8 @@ export function ForumRail({
 						label={t`审核`}
 						active={pathname === '/moderation'}
 						pending={pendingPathname === '/moderation'}
+						badge={root?.pendingReports}
+						badgeNoun={t`待处理`}
 						collapsed={visuallyCollapsed}
 						className={!notificationsOn && !messagesOn ? 'mt-2.5' : undefined}
 					/>
