@@ -1,16 +1,21 @@
-import { isRecord, isUnverified } from '@pluxum/domain'
+import { isRecord, isUnverified, type UserProfileDto } from '@pluxum/domain'
 import { t as tm } from '@lingui/core/macro'
 import { Mail, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { StageLink } from '../../components/stage/stage'
-import { IconButton, FormError, Notice, Panel, SectionLabel } from '@pluxum/ui'
-import { getForumJson, postExtJson } from '@pluxum/ui'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
+import { useMeta, useViewer } from '@pluxum/sdk/web'
+import {
+	IconButton,
+	FormError,
+	Notice,
+	Panel,
+	SectionLabel,
+	StageLink,
+	getForumJson,
+	postExtJson,
+} from '@pluxum/ui'
 
 const EXT_ID = 'forum-digest'
 /** How many threads the recap lists. */
@@ -102,9 +107,9 @@ function parsePrefs(raw: unknown): PrefsData | null {
 }
 
 /** `home.banner`: "你离开期间" away recap card for returning signed-in members. */
-export function AwayRecapBanner(_props: SlotProps['home.banner']) {
+export function AwayRecapBanner(_props: object) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+	const viewer = useViewer()?.user ?? null
 	const queryClient = useQueryClient()
 
 	useEffect(() => {
@@ -195,9 +200,9 @@ export function AwayRecapBanner(_props: SlotProps['home.banner']) {
 }
 
 /** `user.profile.tabs` (own profile): weekly email digest toggle. */
-export function DigestSettings({ profile }: SlotProps['user.profile.tabs']) {
+export function DigestSettings({ profile }: { profile: UserProfileDto }) {
 	const { i18n } = useLingui()
-	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta ?? null
+	const meta = useMeta()
 	const viewer = meta?.viewer
 	const isSelf = viewer?.user?.id === profile.user.id
 	const unverified = isUnverified(meta)

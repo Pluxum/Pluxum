@@ -1227,6 +1227,12 @@ importers:
 
   plugins/digest:
     dependencies:
+      '@lingui/core':
+        specifier: catalog:frontend
+        version: 6.12.0(@babel/core@7.29.7(supports-color@10.2.2))
+      '@lingui/react':
+        specifier: catalog:frontend
+        version: 6.12.0(@babel/core@7.29.7(supports-color@10.2.2))(react@19.3.1)
       '@pluxum/api':
         specifier: workspace:*
         version: link:../api
@@ -1245,12 +1251,21 @@ importers:
       '@pluxum/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@pluxum/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@tanstack/react-query':
+        specifier: catalog:frontend
+        version: 5.108.3(@types/react@19.3.0)(react@19.3.1)
       better-result:
         specifier: catalog:backend
         version: 3.0.1
       drizzle-orm:
         specifier: catalog:backend
         version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      lucide-react:
+        specifier: catalog:frontend
+        version: 1.72.0(@types/react@19.3.0)(react@19.3.1)
       zod:
         specifier: catalog:validation
         version: 4.6.7
@@ -1264,6 +1279,12 @@ importers:
       '@types/node':
         specifier: catalog:tooling
         version: 26.6.6
+      '@types/react':
+        specifier: catalog:frontend
+        version: 19.3.0
+      react:
+        specifier: catalog:frontend
+        version: 19.3.1
       typescript:
         specifier: catalog:tooling
         version: 7.0.2

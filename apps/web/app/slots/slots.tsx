@@ -48,7 +48,6 @@ import {
 } from './forum-annotations/annotations'
 import { ForkAction, ForkedFromBanner, ForkedToFooter } from './forum-forks/forks'
 import { TrustBadge, TrustHeartbeat, TrustTab } from './forum-trust/trust'
-import { AwayRecapBanner, DigestSettings } from './forum-digest/digest'
 import {
 	AwardBountyAction,
 	BountyBadge,
@@ -196,10 +195,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'user.header': TrustBadge,
 		'thread.view': TrustHeartbeat,
 		'user.profile.tabs': TrustTab,
-	},
-	'forum-digest': {
-		'home.banner': AwayRecapBanner,
-		'user.profile.tabs': DigestSettings,
 	},
 	'forum-bounty': {
 		'composer.toolbar': BountyToolbarButton,
