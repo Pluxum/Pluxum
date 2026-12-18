@@ -94,7 +94,7 @@ msgstr "{author} 的动态"
 msgid "{balance} 积分"
 msgstr "{balance} 积分"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{bucket, select, threads {发主题} replies {回帖} edits {编辑} logins {登录} signups {注册} resets {重设密码} messages {发私信} other {操作}}"
 msgstr "{bucket, select, threads {发主题} replies {回帖} edits {编辑} logins {登录} signups {注册} resets {重设密码} messages {发私信} other {操作}}"
 
@@ -147,15 +147,15 @@ msgstr "{days, plural, other {#天后}}"
 msgid "{days} 天后"
 msgstr "{days} 天后"
 
-#: app/slots/forum-revive/revive.tsx
+#: ../../plugins/posts/src/web/revive/revive.tsx
 msgid "{days} 天后的回复"
 msgstr "{days} 天后的回复"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} bot {机器人账号} other {内容}}不存在"
 msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} bot {机器人账号} other {内容}}不存在"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 msgstr "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 
@@ -181,7 +181,7 @@ msgstr "{hours, plural, other {#小时前}}"
 msgid "{hours, plural, other {#小时后}}"
 msgstr "{hours, plural, other {#小时后}}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 #: app/slots/forum-trust/trust.tsx
 msgid "{hours} 小时"
 msgstr "{hours} 小时"
@@ -218,23 +218,23 @@ msgstr "{minutes, plural, other {#分钟前}}"
 msgid "{minutes, plural, other {#分钟后}}"
 msgstr "{minutes, plural, other {#分钟后}}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{minutes} 分钟"
 msgstr "{minutes} 分钟"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{name}不能为空"
 msgstr "{name}不能为空"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{name}不能超过 {max} 个字符"
 msgstr "{name}不能超过 {max} 个字符"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{name}包含不允许的字符"
 msgstr "{name}包含不允许的字符"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{name}必须是文本"
 msgstr "{name}必须是文本"
 
@@ -310,7 +310,7 @@ msgstr "{seconds, plural, other {#秒前}}"
 msgid "{seconds, plural, other {#秒后}}"
 msgstr "{seconds, plural, other {#秒后}}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{seconds} 秒"
 msgstr "{seconds} 秒"
 
@@ -396,7 +396,7 @@ msgstr "{weeks, plural, other {#周前}}"
 msgid "{weeks, plural, other {#周后}}"
 msgstr "{weeks, plural, other {#周后}}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{what}过于频繁，请 {wait}后再试"
 msgstr "{what}过于频繁，请 {wait}后再试"
 
@@ -444,7 +444,7 @@ msgstr "AI Bot 账号"
 msgid "AI 摘要"
 msgstr "AI 摘要"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "AI 服务尚未配置或暂不可用"
 msgstr "AI 服务尚未配置或暂不可用"
 
@@ -504,8 +504,8 @@ msgstr "Wiki"
 msgid "Wiki 协作主楼"
 msgstr "Wiki 协作主楼"
 
+#: ../../plugins/posts/src/web/solved/solved.tsx
 #: app/slots/forum-quotes/quotes.tsx
-#: app/slots/forum-solved/solved.tsx
 msgid "一位成员"
 msgstr "一位成员"
 
@@ -561,7 +561,7 @@ msgstr "下移 {name}"
 msgid "下载原图"
 msgstr "下载原图"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不允许跨站请求"
 msgstr "不允许跨站请求"
 
@@ -582,7 +582,7 @@ msgstr "不支持的审核操作"
 msgid "不支持的操作"
 msgstr "不支持的操作"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不支持的文件类型（支持 {types}）"
 msgstr "不支持的文件类型（支持 {types}）"
 
@@ -590,27 +590,27 @@ msgstr "不支持的文件类型（支持 {types}）"
 msgid "不支持的通知操作"
 msgstr "不支持的通知操作"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能关注自己"
 msgstr "不能关注自己"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能关注自己的收藏夹"
 msgstr "不能关注自己的收藏夹"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能封禁管理员"
 msgstr "不能封禁管理员"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能封禁自己"
 msgstr "不能封禁自己"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能移除最后一位管理员"
 msgstr "不能移除最后一位管理员"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能给自己发私信"
 msgstr "不能给自己发私信"
 
@@ -651,11 +651,11 @@ msgstr "个人资料"
 msgid "为分支讨论起个标题"
 msgstr "为分支讨论起个标题"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "主楼不可单独删除，请删除主题"
 msgstr "主楼不可单独删除，请删除主题"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "主楼不能被采纳为答案"
 msgstr "主楼不能被采纳为答案"
 
@@ -707,7 +707,7 @@ msgstr "主题已发布，但部分附加选项未能生效：{attachWarning}"
 msgid "主题已锁定"
 msgstr "主题已锁定"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "主题已锁定，不能回复"
 msgstr "主题已锁定，不能回复"
 
@@ -716,7 +716,7 @@ msgstr "主题已锁定，不能回复"
 msgid "主题已锁定，仅版主可回复"
 msgstr "主题已锁定，仅版主可回复"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "主题帖不能移到动态里"
 msgstr "主题帖不能移到动态里"
 
@@ -1073,7 +1073,7 @@ msgstr "内容"
 msgid "内容不能超过 {maxLength} 个字符"
 msgstr "内容不能超过 {maxLength} 个字符"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "内容含违禁词"
 msgstr "内容含违禁词"
 
@@ -1081,7 +1081,7 @@ msgstr "内容含违禁词"
 msgid "内置"
 msgstr "内置"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "内置角色不能这样修改"
 msgstr "内置角色不能这样修改"
 
@@ -1089,7 +1089,7 @@ msgstr "内置角色不能这样修改"
 msgid "最后回复"
 msgstr "最后回复"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "最多创建 {max} 个收藏夹"
 msgstr "最多创建 {max} 个收藏夹"
 
@@ -1308,7 +1308,7 @@ msgstr "到期"
 msgid "到期时间"
 msgstr "到期时间"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "到期时间必须晚于现在"
 msgstr "到期时间必须晚于现在"
 
@@ -1387,11 +1387,11 @@ msgctxt "tab: notes"
 msgid "动态"
 msgstr "动态"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "动态不能采纳答案"
 msgstr "动态不能采纳答案"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "动态不需要标题"
 msgstr "动态不需要标题"
 
@@ -1404,11 +1404,11 @@ msgstr "动态内容"
 msgid "动态暂时不可用。"
 msgstr "动态暂时不可用。"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "动态没有标题"
 msgstr "动态没有标题"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "动态版块不能删除"
 msgstr "动态版块不能删除"
 
@@ -1420,7 +1420,7 @@ msgstr "匿名树洞"
 msgid "半屏"
 msgstr "半屏"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "单个收藏夹最多 {max} 帖"
 msgstr "单个收藏夹最多 {max} 帖"
 
@@ -1500,7 +1500,7 @@ msgstr "发帖"
 msgid "发帖与回复"
 msgstr "发帖与回复"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "发帖超过 {minutes} 分钟，无法添加投票"
 msgstr "发帖超过 {minutes} 分钟，无法添加投票"
 
@@ -1638,31 +1638,31 @@ msgstr "取消编辑将还原为修改前的内容。"
 msgid "取消置顶"
 msgstr "取消置顶"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "取消采纳"
 msgstr "取消采纳"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只有主楼可以设为 Wiki 协作楼"
 msgstr "只有主楼可以设为 Wiki 协作楼"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只有楼主可以添加投票"
 msgstr "只有楼主可以添加投票"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只有楼主或版主可以采纳答案"
 msgstr "只有楼主或版主可以采纳答案"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只能封禁角色权重低于你的账号"
 msgstr "只能封禁角色权重低于你的账号"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只能授予你自己拥有的权限"
 msgstr "只能授予你自己拥有的权限"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只能管理权重低于你的角色和账号"
 msgstr "只能管理权重低于你的角色和账号"
 
@@ -1775,11 +1775,11 @@ msgstr "回答获选发放悬赏"
 msgid "图片"
 msgstr "图片"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "图片数据无法解析"
 msgstr "图片数据无法解析"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "图片文件内容与格式不符"
 msgstr "图片文件内容与格式不符"
 
@@ -1871,11 +1871,11 @@ msgstr "头像"
 msgid "头像不能超过 {maxSize}"
 msgstr "头像不能超过 {maxSize}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "头像仅支持 PNG、JPEG、WebP 或 GIF 图片"
 msgstr "头像仅支持 PNG、JPEG、WebP 或 GIF 图片"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "头像图片不能超过 {limit}"
 msgstr "头像图片不能超过 {limit}"
 
@@ -1972,7 +1972,7 @@ msgstr "审核队列"
 msgid "密码"
 msgstr "密码"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "密码不能超过 {max} 个字符"
 msgstr "密码不能超过 {max} 个字符"
 
@@ -1980,7 +1980,7 @@ msgstr "密码不能超过 {max} 个字符"
 msgid "密码已修改，其他设备已退出"
 msgstr "密码已修改，其他设备已退出"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "密码至少需要 {min} 个字符"
 msgstr "密码至少需要 {min} 个字符"
 
@@ -1988,7 +1988,7 @@ msgstr "密码至少需要 {min} 个字符"
 msgid "富文本"
 msgstr "富文本"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "对方不接收你的私信"
 msgstr "对方不接收你的私信"
 
@@ -2012,7 +2012,7 @@ msgstr "封禁原因："
 msgid "封禁时长"
 msgstr "封禁时长"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "封禁时长必须大于 0"
 msgstr "封禁时长必须大于 0"
 
@@ -2077,7 +2077,7 @@ msgstr "展开剩余 {hidden} 条回复"
 msgid "已举报"
 msgstr "已举报"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "已举报，等待处理"
 msgstr "已举报，等待处理"
 
@@ -2134,7 +2134,7 @@ msgstr "已截止"
 msgid "已接受"
 msgstr "已接受"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "已有角色使用这个权重"
 msgstr "已有角色使用这个权重"
 
@@ -2158,8 +2158,8 @@ msgstr "已缓存"
 msgid "已编辑"
 msgstr "已编辑"
 
+#: ../../plugins/posts/src/web/solved/solved.tsx
 #: app/slots/forum-agents/agents.tsx
-#: app/slots/forum-solved/solved.tsx
 msgid "已解决"
 msgstr "已解决"
 
@@ -2179,7 +2179,7 @@ msgstr "已设时间胶囊"
 msgid "已设现场帖"
 msgstr "已设现场帖"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "已采纳的答案"
 msgstr "已采纳的答案"
 
@@ -2264,7 +2264,7 @@ msgstr "弹幕条：开"
 msgid "当前"
 msgstr "当前"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "当前不允许开启匿名树洞"
 msgstr "当前不允许开启匿名树洞"
 
@@ -2288,7 +2288,7 @@ msgstr "当前可用积分"
 msgid "当前密码"
 msgstr "当前密码"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "当前密码不对"
 msgstr "当前密码不对"
 
@@ -2363,7 +2363,7 @@ msgstr "悬赏积分"
 msgid "悬赏积分不能超过当前可用余额（{walletBalance} 积分）"
 msgstr "悬赏积分不能超过当前可用余额（{walletBalance} 积分）"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "悬赏积分需在 {min} 到 {max} 之间"
 msgstr "悬赏积分需在 {min} 到 {max} 之间"
 
@@ -2422,7 +2422,7 @@ msgstr "截止于"
 msgid "截止时间"
 msgstr "截止时间"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "截止时间要在 {days} 天以内"
 msgstr "截止时间要在 {days} 天以内"
 
@@ -2459,11 +2459,11 @@ msgctxt "verb"
 msgid "投票"
 msgstr "投票"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "投票已截止"
 msgstr "投票已截止"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "投票需要 {min} 到 {max} 个选项"
 msgstr "投票需要 {min} 到 {max} 个选项"
 
@@ -2505,11 +2505,11 @@ msgstr "授予"
 msgid "排序"
 msgstr "排序"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "排序必须是整数"
 msgstr "排序必须是整数"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "接口不存在"
 msgstr "接口不存在"
 
@@ -2578,11 +2578,11 @@ msgstr "搜索帖子中…"
 msgid "搜索或输入命令"
 msgstr "搜索或输入命令"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "搜索服务暂时不可用"
 msgstr "搜索服务暂时不可用"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "搜索服务未启用"
 msgstr "搜索服务未启用"
 
@@ -2633,7 +2633,7 @@ msgstr "撤销角色「{revokingName}」？"
 msgid "操作失败"
 msgstr "操作失败"
 
-#: app/lib/query.ts
+#: ../../packages/ui/src/forum-json.ts
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-accounts/account-settings.tsx
@@ -2764,7 +2764,7 @@ msgstr "放弃未发送的回复？"
 msgid "放弃正在编写的回复？"
 msgstr "放弃正在编写的回复？"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "文件内容无法解析"
 msgstr "文件内容无法解析"
 
@@ -2772,7 +2772,7 @@ msgstr "文件内容无法解析"
 msgid "文件过大"
 msgstr "文件过大"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "文本附件包含无效的二进制字符"
 msgstr "文本附件包含无效的二进制字符"
 
@@ -2845,11 +2845,11 @@ msgstr "无匹配结果"
 msgid "无序列表"
 msgstr "无序列表"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "无效的举报状态筛选"
 msgstr "无效的举报状态筛选"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "无效的账号标识"
 msgstr "无效的账号标识"
 
@@ -2857,7 +2857,7 @@ msgstr "无效的账号标识"
 msgid "无权在此版块发帖"
 msgstr "无权在此版块发帖"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "无法从名称生成标识，请手动填写"
 msgstr "无法从名称生成标识，请手动填写"
 
@@ -2869,7 +2869,7 @@ msgstr "无法切换 Wiki 协作"
 msgid "无法开启现场模式"
 msgstr "无法开启现场模式"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "无法访问远程联邦账号"
 msgstr "无法访问远程联邦账号"
 
@@ -2893,7 +2893,7 @@ msgstr "时间胶囊"
 msgid "时间胶囊《{title}》已解锁"
 msgstr "时间胶囊《{title}》已解锁"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "时间胶囊在解锁前不能编辑正文"
 msgstr "时间胶囊在解锁前不能编辑正文"
 
@@ -3033,7 +3033,7 @@ msgstr "有未读内容"
 msgid "有用"
 msgstr "有用"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "服务器内部错误"
 msgstr "服务器内部错误"
 
@@ -3059,7 +3059,7 @@ msgstr "未登录"
 msgid "未知的操作。"
 msgstr "未知的操作。"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "未知的角色"
 msgstr "未知的角色"
 
@@ -3072,7 +3072,7 @@ msgstr "未读"
 msgid "未读通知"
 msgstr "未读通知"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "未配置邮件，请联系管理员重设"
 msgstr "未配置邮件，请联系管理员重设"
 
@@ -3088,7 +3088,7 @@ msgstr "未验证"
 msgid "本帖 {amount} 积分悬赏已颁发给获胜回答"
 msgstr "本帖 {amount} 积分悬赏已颁发给获胜回答"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "本站暂不开放注册"
 msgstr "本站暂不开放注册"
 
@@ -3108,7 +3108,7 @@ msgstr "权重 {weight}"
 msgid "权重（成员 100，版主 500，管理员 1000）"
 msgstr "权重（成员 100，版主 500，管理员 1000）"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "权重必须是 {min} 到 {max} 之间的整数"
 msgstr "权重必须是 {min} 到 {max} 之间的整数"
 
@@ -3124,7 +3124,7 @@ msgstr "权限"
 msgid "权限检查"
 msgstr "权限检查"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "权限节点格式无效"
 msgstr "权限节点格式无效"
 
@@ -3224,7 +3224,7 @@ msgstr "标识（地址）"
 msgid "标识（留空自动生成）"
 msgstr "标识（留空自动生成）"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "标识只能包含小写字母、数字和连字符"
 msgstr "标识只能包含小写字母、数字和连字符"
 
@@ -3258,7 +3258,7 @@ msgstr "检查对象"
 msgid "楼主"
 msgstr "楼主"
 
-#: app/slots/forum-outline/outline.tsx
+#: ../../plugins/posts/src/web/outline/outline.tsx
 msgid "楼层"
 msgstr "楼层"
 
@@ -3266,7 +3266,7 @@ msgstr "楼层"
 msgid "楼层不存在。"
 msgstr "楼层不存在。"
 
-#: app/slots/forum-outline/outline.tsx
+#: ../../plugins/posts/src/web/outline/outline.tsx
 msgid "楼层时间线"
 msgstr "楼层时间线"
 
@@ -3335,7 +3335,7 @@ msgstr "永久"
 msgid "永久封禁"
 msgstr "永久封禁"
 
-#: app/slots/forum-revive/revive.tsx
+#: ../../plugins/posts/src/web/revive/revive.tsx
 msgid "沉睡 {days} 天"
 msgstr "沉睡 {days} 天"
 
@@ -3359,7 +3359,7 @@ msgstr "没有找到这个人"
 msgid "没有授予"
 msgstr "没有授予"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 #: app/routes/admin.tsx
 msgid "没有权限"
 msgstr "没有权限"
@@ -3453,7 +3453,7 @@ msgstr "清除设置"
 msgid "游客"
 msgstr "游客"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "游客和成员是自动拥有的角色，不能手动分配"
 msgstr "游客和成员是自动拥有的角色，不能手动分配"
 
@@ -3506,7 +3506,7 @@ msgstr "版块"
 msgid "版块不存在"
 msgstr "版块不存在"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "版块内已有主题，不能删除"
 msgstr "版块内已有主题，不能删除"
 
@@ -3535,11 +3535,11 @@ msgstr "版块快捷栏"
 msgid "版块权限"
 msgstr "版块权限"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "版块标识已被使用"
 msgstr "版块标识已被使用"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "版块类型已变化，请重试"
 msgstr "版块类型已变化，请重试"
 
@@ -3586,15 +3586,15 @@ msgstr "用户与权限"
 msgid "用户名"
 msgstr "用户名"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "用户名已被使用"
 msgstr "用户名已被使用"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "用户名至少需要 {min} 个字符"
 msgstr "用户名至少需要 {min} 个字符"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "用户名需小写字母开头，仅含小写字母、数字、-、_，不能以符号结尾"
 msgstr "用户名需小写字母开头，仅含小写字母、数字、-、_，不能以符号结尾"
 
@@ -3646,13 +3646,13 @@ msgstr "登录后回复"
 msgid "登录后投票"
 msgstr "登录后投票"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 #: app/routes/login.tsx
 msgid "登录尚未配置"
 msgstr "登录尚未配置"
 
+#: ../../packages/ui/src/api-errors.ts
 #: app/components/shell/shell.tsx
-#: app/lib/api-errors.ts
 msgid "登录服务暂不可用"
 msgstr "登录服务暂不可用"
 
@@ -3761,7 +3761,7 @@ msgstr "确认解封"
 msgid "确认解除封禁？"
 msgstr "确认解除封禁？"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "确认采纳并发奖"
 msgstr "确认采纳并发奖"
 
@@ -3817,7 +3817,7 @@ msgstr "私信功能未启用"
 msgid "私密"
 msgstr "私密"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "积分不足（需要 {required}，当前 {balance}）"
 msgstr "积分不足（需要 {required}，当前 {balance}）"
 
@@ -3993,7 +3993,7 @@ msgstr "结果"
 msgid "继承"
 msgstr "继承"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "继承的角色不存在，或会形成循环继承"
 msgstr "继承的角色不存在，或会形成循环继承"
 
@@ -4035,7 +4035,7 @@ msgstr "编辑资料"
 msgid "缩小"
 msgstr "缩小"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "缺少举报目标"
 msgstr "缺少举报目标"
 
@@ -4043,7 +4043,7 @@ msgstr "缺少举报目标"
 msgid "网络请求失败"
 msgstr "网络请求失败"
 
-#: app/lib/query.ts
+#: ../../packages/ui/src/forum-json.ts
 #: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-attachments/shared.ts
 #: app/slots/forum-mail/mail-settings.tsx
@@ -4063,7 +4063,7 @@ msgstr "置顶"
 msgid "群主"
 msgstr "群主"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "群聊最多 {max} 人"
 msgstr "群聊最多 {max} 人"
 
@@ -4107,7 +4107,7 @@ msgstr "联邦关注者"
 msgid "联邦关注者 {0}"
 msgstr "联邦关注者 {0}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "联邦功能当前未启用"
 msgstr "联邦功能当前未启用"
 
@@ -4220,15 +4220,15 @@ msgstr "角色不存在"
 msgid "角色信息加载失败"
 msgstr "角色信息加载失败"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "角色名称不能为空，且不能超过 32 个字符"
 msgstr "角色名称不能为空，且不能超过 32 个字符"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "角色标识已被使用"
 msgstr "角色标识已被使用"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "角色标识需以小写字母开头，只能包含小写字母、数字和连字符（2–32 个字符）"
 msgstr "角色标识需以小写字母开头，只能包含小写字母、数字和连字符（2–32 个字符）"
 
@@ -4253,11 +4253,11 @@ msgstr "解除封禁"
 msgid "解除锁定"
 msgstr "解除锁定"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "计划时间不能超过 {days} 天后"
 msgstr "计划时间不能超过 {days} 天后"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "计划时间必须晚于现在"
 msgstr "计划时间必须晚于现在"
 
@@ -4307,7 +4307,7 @@ msgstr "访问天数"
 msgid "话题"
 msgstr "话题"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该主题已有悬赏"
 msgstr "该主题已有悬赏"
 
@@ -4315,27 +4315,27 @@ msgstr "该主题已有悬赏"
 msgid "该回复已删除"
 msgstr "该回复已删除"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该帖已是时间胶囊"
 msgstr "该帖已是时间胶囊"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该帖已有投票"
 msgstr "该帖已有投票"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该悬赏已结束或已取消"
 msgstr "该悬赏已结束或已取消"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该投票不公开投票人"
 msgstr "该投票不公开投票人"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该版块未开启「有用」"
 msgstr "该版块未开启「有用」"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该联邦域名已被屏蔽"
 msgstr "该联邦域名已被屏蔽"
 
@@ -4343,7 +4343,7 @@ msgstr "该联邦域名已被屏蔽"
 msgid "该话题下暂无帖子"
 msgstr "该话题下暂无帖子"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该邮箱已注册"
 msgstr "该邮箱已注册"
 
@@ -4364,7 +4364,7 @@ msgstr "说明为什么从该楼延伸讨论…"
 msgid "说点什么…"
 msgstr "说点什么…"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 #: app/routes/admin.tsx
 #: app/routes/messages.tsx
 #: app/routes/moderation.tsx
@@ -4372,7 +4372,7 @@ msgstr "说点什么…"
 msgid "请先登录"
 msgstr "请先登录"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "请填写{name}"
 msgstr "请填写{name}"
 
@@ -4380,7 +4380,7 @@ msgstr "请填写{name}"
 msgid "请填写内容"
 msgstr "请填写内容"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "请求内容无法解析"
 msgstr "请求内容无法解析"
 
@@ -4389,7 +4389,7 @@ msgstr "请求内容无法解析"
 msgid "请求内容无法解析。"
 msgstr "请求内容无法解析。"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "请求参数无效"
 msgstr "请求参数无效"
 
@@ -4397,7 +4397,7 @@ msgstr "请求参数无效"
 msgid "请求失败"
 msgstr "请求失败"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "请求方法不支持"
 msgstr "请求方法不支持"
 
@@ -4434,11 +4434,11 @@ msgstr "账号：{name}"
 msgid "账号安全"
 msgstr "账号安全"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "账号已封禁，无法发帖或编辑"
 msgstr "账号已封禁，无法发帖或编辑"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "账号已封禁，无法操作"
 msgstr "账号已封禁，无法操作"
 
@@ -4492,7 +4492,7 @@ msgstr "跳转到指定页（第 {page} / {pages} 页）"
 msgid "转为主题帖"
 msgstr "转为主题帖"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "转为主题帖需要一个标题"
 msgstr "转为主题帖需要一个标题"
 
@@ -4601,7 +4601,7 @@ msgstr "退出群聊"
 msgid "退出这个群聊？"
 msgstr "退出这个群聊？"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "选中的文本与原帖内容不匹配"
 msgstr "选中的文本与原帖内容不匹配"
 
@@ -4635,12 +4635,12 @@ msgstr "选择角色"
 msgid "选项 {number}"
 msgstr "选项 {number}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 #: app/slots/forum-polls/polls.tsx
 msgid "选项不能重复"
 msgstr "选项不能重复"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "选项无效"
 msgstr "选项无效"
 
@@ -4694,11 +4694,11 @@ msgstr "邮件语言"
 msgid "邮箱"
 msgstr "邮箱"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "邮箱地址无效"
 msgstr "邮箱地址无效"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "邮箱密码登录已停用"
 msgstr "邮箱密码登录已停用"
 
@@ -4714,16 +4714,16 @@ msgstr "邮箱已更换"
 msgid "邮箱已验证"
 msgstr "邮箱已验证"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "邮箱或密码不对"
 msgstr "邮箱或密码不对"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "采纳 #{floorNumber} 楼（{authorName}）为最佳答案后，托管的 {bountyAmount} 积分将立即发放给答主，操作不可撤回。"
 msgstr "采纳 #{floorNumber} 楼（{authorName}）为最佳答案后，托管的 {bountyAmount} 积分将立即发放给答主，操作不可撤回。"
 
+#: ../../plugins/posts/src/web/solved/solved.tsx
 #: app/lib/hotkeys.ts
-#: app/slots/forum-solved/solved.tsx
 msgid "采纳为答案"
 msgstr "采纳为答案"
 
@@ -4731,11 +4731,11 @@ msgstr "采纳为答案"
 msgid "采纳最佳回答时自动发放积分；到期未采纳将全额退回。"
 msgstr "采纳最佳回答时自动发放积分；到期未采纳将全额退回。"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "采纳回答并发放 {bountyAmount} 积分悬赏？"
 msgstr "采纳回答并发放 {bountyAmount} 积分悬赏？"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "采纳操作未成功"
 msgstr "采纳操作未成功"
 
@@ -4808,7 +4808,7 @@ msgstr "链接"
 msgid "链接地址"
 msgstr "链接地址"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "链接无效或已过期"
 msgstr "链接无效或已过期"
 
@@ -4842,7 +4842,7 @@ msgstr "阅读时长"
 msgid "附件"
 msgstr "附件"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "附件大小不能超过 {limit}"
 msgstr "附件大小不能超过 {limit}"
 
@@ -4850,7 +4850,7 @@ msgstr "附件大小不能超过 {limit}"
 msgid "隐藏密码"
 msgstr "隐藏密码"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 msgstr "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 
@@ -4878,7 +4878,7 @@ msgstr "预计发布："
 msgid "颜色"
 msgstr "颜色"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "颜色必须是 #rrggbb 格式"
 msgstr "颜色必须是 #rrggbb 格式"
 
@@ -4902,7 +4902,7 @@ msgstr "验证邮箱"
 msgid "验证邮箱后才能发帖和互动。"
 msgstr "验证邮箱后才能发帖和互动。"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "验证链接无效或已过期，请重新发送"
 msgstr "验证链接无效或已过期，请重新发送"
 

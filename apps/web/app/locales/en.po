@@ -94,7 +94,7 @@ msgstr "{author}'s note"
 msgid "{balance} 积分"
 msgstr "{balance} pts"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{bucket, select, threads {发主题} replies {回帖} edits {编辑} logins {登录} signups {注册} resets {重设密码} messages {发私信} other {操作}}"
 msgstr "{bucket, select, threads {You are posting threads} replies {You are replying} edits {You are editing} logins {You are signing in} signups {You are signing up} resets {You are asking for reset links} messages {You are sending messages} other {You are doing that}}"
 
@@ -147,15 +147,15 @@ msgstr "{days, plural, one {in # day} other {in # days}}"
 msgid "{days} 天后"
 msgstr "{days, plural, one {In # day} other {In # days}}"
 
-#: app/slots/forum-revive/revive.tsx
+#: ../../plugins/posts/src/web/revive/revive.tsx
 msgid "{days} 天后的回复"
 msgstr "{days, plural, one {Reply after # day} other {Reply after # days}}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} bot {机器人账号} other {内容}}不存在"
 msgstr "{entity, select, category {Category} user {User} post {Post} thread {Thread} floor {Floor} report {Report} notification {Notification} file {File} conversation {Conversation} tag {Topic} collection {Collection} poll {Poll} annotation {Annotation} fork {Fork} bounty {Bounty} capsule {Time capsule} scheduled_post {Scheduled post} token {Access token} webhook {Webhook} bot {Bot account} other {Item}} not found"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 msgstr "{field, select, title {title} category_name {category name} category_description {category description} display_name {display name} search_query {search query} content {content} slug {slug} handle {username} report_reason {report reason} ban_reason {ban reason} resolution_note {resolution note} unban_note {unban note} collection_name {collection name} collection_description {collection description} poll_question {poll question} poll_option {poll option} annotation_quote {quoted text} annotation_body {annotation body} webhook_url {webhook URL} token_name {token name} other {content}}"
 
@@ -181,7 +181,7 @@ msgstr "{hours, plural, one {# hour ago} other {# hours ago}}"
 msgid "{hours, plural, other {#小时后}}"
 msgstr "{hours, plural, one {in # hour} other {in # hours}}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 #: app/slots/forum-trust/trust.tsx
 msgid "{hours} 小时"
 msgstr "{hours, plural, one {# hour} other {# hours}}"
@@ -218,23 +218,23 @@ msgstr "{minutes, plural, one {# minute ago} other {# minutes ago}}"
 msgid "{minutes, plural, other {#分钟后}}"
 msgstr "{minutes, plural, one {in # minute} other {in # minutes}}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{minutes} 分钟"
 msgstr "{minutes, plural, one {# minute} other {# minutes}}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{name}不能为空"
 msgstr "The {name} cannot be empty"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{name}不能超过 {max} 个字符"
 msgstr "The {name} cannot exceed {max} characters"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{name}包含不允许的字符"
 msgstr "The {name} contains characters that are not allowed"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{name}必须是文本"
 msgstr "The {name} must be text"
 
@@ -310,7 +310,7 @@ msgstr "{seconds, plural, one {# second ago} other {# seconds ago}}"
 msgid "{seconds, plural, other {#秒后}}"
 msgstr "{seconds, plural, one {in # second} other {in # seconds}}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{seconds} 秒"
 msgstr "{seconds, plural, one {# second} other {# seconds}}"
 
@@ -396,7 +396,7 @@ msgstr "{weeks, plural, one {# week ago} other {# weeks ago}}"
 msgid "{weeks, plural, other {#周后}}"
 msgstr "{weeks, plural, one {in # week} other {in # weeks}}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "{what}过于频繁，请 {wait}后再试"
 msgstr "{what} too fast. Try again in {wait}"
 
@@ -444,7 +444,7 @@ msgstr "AI Bot Accounts"
 msgid "AI 摘要"
 msgstr "AI Summary"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "AI 服务尚未配置或暂不可用"
 msgstr "AI service is not configured or unavailable"
 
@@ -504,8 +504,8 @@ msgstr "Wiki"
 msgid "Wiki 协作主楼"
 msgstr "Wiki opening post"
 
+#: ../../plugins/posts/src/web/solved/solved.tsx
 #: app/slots/forum-quotes/quotes.tsx
-#: app/slots/forum-solved/solved.tsx
 msgid "一位成员"
 msgstr "A member"
 
@@ -561,7 +561,7 @@ msgstr "Move {name} down"
 msgid "下载原图"
 msgstr "Download original"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不允许跨站请求"
 msgstr "Cross-site requests are not allowed"
 
@@ -582,7 +582,7 @@ msgstr "Unsupported moderation action"
 msgid "不支持的操作"
 msgstr "Unsupported action"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不支持的文件类型（支持 {types}）"
 msgstr "Unsupported file type (supported: {types})"
 
@@ -590,27 +590,27 @@ msgstr "Unsupported file type (supported: {types})"
 msgid "不支持的通知操作"
 msgstr "Unsupported notification action"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能关注自己"
 msgstr "You cannot follow yourself"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能关注自己的收藏夹"
 msgstr "You can’t follow your own collection"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能封禁管理员"
 msgstr "Admins cannot be banned"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能封禁自己"
 msgstr "You cannot ban yourself"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能移除最后一位管理员"
 msgstr "The last admin cannot be removed"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能给自己发私信"
 msgstr "You can’t message yourself"
 
@@ -651,11 +651,11 @@ msgstr "Profile"
 msgid "为分支讨论起个标题"
 msgstr "Enter a title for the forked discussion"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "主楼不可单独删除，请删除主题"
 msgstr "Delete the thread instead of the opening post"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "主楼不能被采纳为答案"
 msgstr "The opening post cannot be accepted as an answer"
 
@@ -707,7 +707,7 @@ msgstr "Thread published, though some optional features could not be applied: {a
 msgid "主题已锁定"
 msgstr "Thread locked"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "主题已锁定，不能回复"
 msgstr "This thread is locked and cannot be replied to"
 
@@ -716,7 +716,7 @@ msgstr "This thread is locked and cannot be replied to"
 msgid "主题已锁定，仅版主可回复"
 msgstr "This thread is locked. Only moderators can reply."
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "主题帖不能移到动态里"
 msgstr "A thread cannot be moved into the notes category"
 
@@ -1073,7 +1073,7 @@ msgstr "Content"
 msgid "内容不能超过 {maxLength} 个字符"
 msgstr "Content cannot exceed {maxLength} characters"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "内容含违禁词"
 msgstr "Content contains blocked words"
 
@@ -1081,7 +1081,7 @@ msgstr "Content contains blocked words"
 msgid "内置"
 msgstr "Built-in"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "内置角色不能这样修改"
 msgstr "Built-in roles cannot be changed this way"
 
@@ -1089,7 +1089,7 @@ msgstr "Built-in roles cannot be changed this way"
 msgid "最后回复"
 msgstr "Last reply"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "最多创建 {max} 个收藏夹"
 msgstr "You can have at most {max} collections"
 
@@ -1308,7 +1308,7 @@ msgstr "Expires"
 msgid "到期时间"
 msgstr "Expires at"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "到期时间必须晚于现在"
 msgstr "The expiry must be in the future"
 
@@ -1387,11 +1387,11 @@ msgctxt "tab: notes"
 msgid "动态"
 msgstr "Notes"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "动态不能采纳答案"
 msgstr "A note cannot have an accepted answer"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "动态不需要标题"
 msgstr "A note does not need a title"
 
@@ -1404,11 +1404,11 @@ msgstr "Note"
 msgid "动态暂时不可用。"
 msgstr "Notes are temporarily unavailable."
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "动态没有标题"
 msgstr "A note has no title"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "动态版块不能删除"
 msgstr "The notes category cannot be deleted"
 
@@ -1420,7 +1420,7 @@ msgstr "Anonymous Mode"
 msgid "半屏"
 msgstr "Half screen"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "单个收藏夹最多 {max} 帖"
 msgstr "Up to {max} posts per collection"
 
@@ -1500,7 +1500,7 @@ msgstr "New thread"
 msgid "发帖与回复"
 msgstr "Posts & replies"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "发帖超过 {minutes} 分钟，无法添加投票"
 msgstr "Polls can’t be added after {minutes} min"
 
@@ -1638,31 +1638,31 @@ msgstr "Canceling will restore your post to its previous saved content."
 msgid "取消置顶"
 msgstr "Unpin"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "取消采纳"
 msgstr "Unaccept answer"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只有主楼可以设为 Wiki 协作楼"
 msgstr "Only opening posts can be set as Wiki posts"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只有楼主可以添加投票"
 msgstr "Only the original poster can add a poll"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只有楼主或版主可以采纳答案"
 msgstr "Only the thread author or a moderator can accept an answer"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只能封禁角色权重低于你的账号"
 msgstr "You can only ban accounts whose role ranks below yours"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只能授予你自己拥有的权限"
 msgstr "You can only grant permissions you hold yourself"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "只能管理权重低于你的角色和账号"
 msgstr "You can only manage roles and accounts that rank below you"
 
@@ -1775,11 +1775,11 @@ msgstr "Bounty awarded"
 msgid "图片"
 msgstr "Image"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "图片数据无法解析"
 msgstr "The image data could not be read"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "图片文件内容与格式不符"
 msgstr "The image does not match its format"
 
@@ -1871,11 +1871,11 @@ msgstr "Avatar"
 msgid "头像不能超过 {maxSize}"
 msgstr "Avatar max {maxSize}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "头像仅支持 PNG、JPEG、WebP 或 GIF 图片"
 msgstr "Avatars must be PNG, JPEG, WebP or GIF images"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "头像图片不能超过 {limit}"
 msgstr "The avatar cannot be larger than {limit}"
 
@@ -1972,7 +1972,7 @@ msgstr "Moderation queue"
 msgid "密码"
 msgstr "Password"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "密码不能超过 {max} 个字符"
 msgstr "Password can be at most {max} characters"
 
@@ -1980,7 +1980,7 @@ msgstr "Password can be at most {max} characters"
 msgid "密码已修改，其他设备已退出"
 msgstr "Password changed; other devices were signed out"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "密码至少需要 {min} 个字符"
 msgstr "Password must be at least {min} characters"
 
@@ -1988,7 +1988,7 @@ msgstr "Password must be at least {min} characters"
 msgid "富文本"
 msgstr "Rich text"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "对方不接收你的私信"
 msgstr "This person doesn’t accept messages from you"
 
@@ -2012,7 +2012,7 @@ msgstr "Reason for ban: "
 msgid "封禁时长"
 msgstr "Ban duration"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "封禁时长必须大于 0"
 msgstr "The ban duration must be greater than 0"
 
@@ -2077,7 +2077,7 @@ msgstr "{hidden, plural, one {Show # more reply} other {Show # more replies}}"
 msgid "已举报"
 msgstr "Reported"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "已举报，等待处理"
 msgstr "Already reported"
 
@@ -2134,7 +2134,7 @@ msgstr "Closed"
 msgid "已接受"
 msgstr "Accepted"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "已有角色使用这个权重"
 msgstr "Another role already has this weight"
 
@@ -2158,8 +2158,8 @@ msgstr "Cached"
 msgid "已编辑"
 msgstr "edited"
 
+#: ../../plugins/posts/src/web/solved/solved.tsx
 #: app/slots/forum-agents/agents.tsx
-#: app/slots/forum-solved/solved.tsx
 msgid "已解决"
 msgstr "Solved"
 
@@ -2179,7 +2179,7 @@ msgstr "Time Capsule set"
 msgid "已设现场帖"
 msgstr "Live Mode set"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "已采纳的答案"
 msgstr "Accepted answer"
 
@@ -2264,7 +2264,7 @@ msgstr "Danmaku ticker: On"
 msgid "当前"
 msgstr "Current"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "当前不允许开启匿名树洞"
 msgstr "Anonymous mode is disabled here"
 
@@ -2288,7 +2288,7 @@ msgstr "Current Balance"
 msgid "当前密码"
 msgstr "Current password"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "当前密码不对"
 msgstr "The current password is wrong"
 
@@ -2363,7 +2363,7 @@ msgstr "Bounty points"
 msgid "悬赏积分不能超过当前可用余额（{walletBalance} 积分）"
 msgstr "Bounty points cannot exceed your available balance ({walletBalance} pts)"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "悬赏积分需在 {min} 到 {max} 之间"
 msgstr "Bounty points must be between {min} and {max}"
 
@@ -2422,7 +2422,7 @@ msgstr "Closes"
 msgid "截止时间"
 msgstr "Closes"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "截止时间要在 {days} 天以内"
 msgstr "The poll must close within {days} days"
 
@@ -2459,11 +2459,11 @@ msgctxt "verb"
 msgid "投票"
 msgstr "Vote"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "投票已截止"
 msgstr "Poll closed"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "投票需要 {min} 到 {max} 个选项"
 msgstr "A poll needs {min} to {max} options"
 
@@ -2505,11 +2505,11 @@ msgstr "Grant"
 msgid "排序"
 msgstr "Sort"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "排序必须是整数"
 msgstr "The order must be an integer"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "接口不存在"
 msgstr "Endpoint not found"
 
@@ -2578,11 +2578,11 @@ msgstr "Searching posts…"
 msgid "搜索或输入命令"
 msgstr "Search or command"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "搜索服务暂时不可用"
 msgstr "Search is temporarily unavailable"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "搜索服务未启用"
 msgstr "Search is not enabled"
 
@@ -2633,7 +2633,7 @@ msgstr "Revoke role “{revokingName}”?"
 msgid "操作失败"
 msgstr "Action failed"
 
-#: app/lib/query.ts
+#: ../../packages/ui/src/forum-json.ts
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-accounts/account-settings.tsx
@@ -2764,7 +2764,7 @@ msgstr "Discard unsent reply?"
 msgid "放弃正在编写的回复？"
 msgstr "Discard reply in progress?"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "文件内容无法解析"
 msgstr "The file content could not be read"
 
@@ -2772,7 +2772,7 @@ msgstr "The file content could not be read"
 msgid "文件过大"
 msgstr "File too large"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "文本附件包含无效的二进制字符"
 msgstr "The text attachment contains invalid binary characters"
 
@@ -2845,11 +2845,11 @@ msgstr "No matches"
 msgid "无序列表"
 msgstr "Bulleted list"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "无效的举报状态筛选"
 msgstr "Invalid report status filter"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "无效的账号标识"
 msgstr "Invalid account identifier"
 
@@ -2857,7 +2857,7 @@ msgstr "Invalid account identifier"
 msgid "无权在此版块发帖"
 msgstr "No permission to post here"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "无法从名称生成标识，请手动填写"
 msgstr "A slug could not be made from the name; please enter one"
 
@@ -2869,7 +2869,7 @@ msgstr "Unable to toggle Wiki mode"
 msgid "无法开启现场模式"
 msgstr "Unable to start Live mode"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "无法访问远程联邦账号"
 msgstr "Unable to reach remote Fediverse account"
 
@@ -2893,7 +2893,7 @@ msgstr "Time Capsule"
 msgid "时间胶囊《{title}》已解锁"
 msgstr "Time capsule \"{title}\" has unlocked"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "时间胶囊在解锁前不能编辑正文"
 msgstr "Time capsule content cannot be edited before unlock"
 
@@ -3033,7 +3033,7 @@ msgstr "Has unread content"
 msgid "有用"
 msgstr "Helpful"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "服务器内部错误"
 msgstr "Internal server error"
 
@@ -3059,7 +3059,7 @@ msgstr "Not signed in"
 msgid "未知的操作。"
 msgstr "Unknown action."
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "未知的角色"
 msgstr "Unknown role"
 
@@ -3072,7 +3072,7 @@ msgstr "Unread"
 msgid "未读通知"
 msgstr "Unread notifications"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "未配置邮件，请联系管理员重设"
 msgstr "Mail isn’t set up; contact an admin"
 
@@ -3088,7 +3088,7 @@ msgstr "Unverified"
 msgid "本帖 {amount} 积分悬赏已颁发给获胜回答"
 msgstr "This thread's {amount}-point bounty has been awarded to the winning reply"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "本站暂不开放注册"
 msgstr "Sign-ups are closed"
 
@@ -3108,7 +3108,7 @@ msgstr "Weight {weight}"
 msgid "权重（成员 100，版主 500，管理员 1000）"
 msgstr "Weight (member 100, moderator 500, admin 1000)"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "权重必须是 {min} 到 {max} 之间的整数"
 msgstr "The weight must be a whole number from {min} to {max}"
 
@@ -3124,7 +3124,7 @@ msgstr "Permissions"
 msgid "权限检查"
 msgstr "Check"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "权限节点格式无效"
 msgstr "Invalid permission node"
 
@@ -3224,7 +3224,7 @@ msgstr "Slug (URL)"
 msgid "标识（留空自动生成）"
 msgstr "ID (leave empty to generate)"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "标识只能包含小写字母、数字和连字符"
 msgstr "A slug may only contain lowercase letters, digits and hyphens"
 
@@ -3258,7 +3258,7 @@ msgstr "Who to check"
 msgid "楼主"
 msgstr "OP"
 
-#: app/slots/forum-outline/outline.tsx
+#: ../../plugins/posts/src/web/outline/outline.tsx
 msgid "楼层"
 msgstr "Floors"
 
@@ -3266,7 +3266,7 @@ msgstr "Floors"
 msgid "楼层不存在。"
 msgstr "That floor does not exist."
 
-#: app/slots/forum-outline/outline.tsx
+#: ../../plugins/posts/src/web/outline/outline.tsx
 msgid "楼层时间线"
 msgstr "Floor timeline"
 
@@ -3335,7 +3335,7 @@ msgstr "Permanent"
 msgid "永久封禁"
 msgstr "Permanent ban"
 
-#: app/slots/forum-revive/revive.tsx
+#: ../../plugins/posts/src/web/revive/revive.tsx
 msgid "沉睡 {days} 天"
 msgstr "{days, plural, one {Dormant # day} other {Dormant # days}}"
 
@@ -3359,7 +3359,7 @@ msgstr "No one found"
 msgid "没有授予"
 msgstr "Not granted"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 #: app/routes/admin.tsx
 msgid "没有权限"
 msgstr "Permission denied"
@@ -3453,7 +3453,7 @@ msgstr "Clear"
 msgid "游客"
 msgstr "Guest"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "游客和成员是自动拥有的角色，不能手动分配"
 msgstr "Guest and member are implied roles and cannot be assigned"
 
@@ -3506,7 +3506,7 @@ msgstr "Categories"
 msgid "版块不存在"
 msgstr "Category not found"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "版块内已有主题，不能删除"
 msgstr "The category still has threads and cannot be deleted"
 
@@ -3535,11 +3535,11 @@ msgstr "Category bar"
 msgid "版块权限"
 msgstr "Category permissions"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "版块标识已被使用"
 msgstr "That category slug is already in use"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "版块类型已变化，请重试"
 msgstr "The category type changed. Please try again"
 
@@ -3586,15 +3586,15 @@ msgstr "Users & roles"
 msgid "用户名"
 msgstr "Username"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "用户名已被使用"
 msgstr "That username is already taken"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "用户名至少需要 {min} 个字符"
 msgstr "A username needs at least {min} characters"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "用户名需小写字母开头，仅含小写字母、数字、-、_，不能以符号结尾"
 msgstr "Start with a lowercase letter; use a-z, 0-9, -, _; no trailing symbol"
 
@@ -3646,13 +3646,13 @@ msgstr "Log in to reply"
 msgid "登录后投票"
 msgstr "Log in to vote"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 #: app/routes/login.tsx
 msgid "登录尚未配置"
 msgstr "Sign-in is not configured"
 
+#: ../../packages/ui/src/api-errors.ts
 #: app/components/shell/shell.tsx
-#: app/lib/api-errors.ts
 msgid "登录服务暂不可用"
 msgstr "Sign-in unavailable"
 
@@ -3761,7 +3761,7 @@ msgstr "Confirm Unban"
 msgid "确认解除封禁？"
 msgstr "Unban this account?"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "确认采纳并发奖"
 msgstr "Accept & Award Bounty"
 
@@ -3817,7 +3817,7 @@ msgstr "Messages are not turned on"
 msgid "私密"
 msgstr "Private"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "积分不足（需要 {required}，当前 {balance}）"
 msgstr "Insufficient points (need {required}, balance {balance})"
 
@@ -3993,7 +3993,7 @@ msgstr "Result"
 msgid "继承"
 msgstr "Inherit"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "继承的角色不存在，或会形成循环继承"
 msgstr "An inherited role does not exist, or would make inheritance circular"
 
@@ -4035,7 +4035,7 @@ msgstr "Edit profile"
 msgid "缩小"
 msgstr "Zoom out"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "缺少举报目标"
 msgstr "The report has no target"
 
@@ -4043,7 +4043,7 @@ msgstr "The report has no target"
 msgid "网络请求失败"
 msgstr "Network request failed"
 
-#: app/lib/query.ts
+#: ../../packages/ui/src/forum-json.ts
 #: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-attachments/shared.ts
 #: app/slots/forum-mail/mail-settings.tsx
@@ -4063,7 +4063,7 @@ msgstr "Pin"
 msgid "群主"
 msgstr "Owner"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "群聊最多 {max} 人"
 msgstr "A group can have at most {max} people"
 
@@ -4107,7 +4107,7 @@ msgstr "Fediverse Followers"
 msgid "联邦关注者 {0}"
 msgstr "{0} Fediverse followers"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "联邦功能当前未启用"
 msgstr "ActivityPub federation is disabled"
 
@@ -4220,15 +4220,15 @@ msgstr "Role not found"
 msgid "角色信息加载失败"
 msgstr "Failed to load roles"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "角色名称不能为空，且不能超过 32 个字符"
 msgstr "The role name must be 1 to 32 characters"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "角色标识已被使用"
 msgstr "This role ID is taken"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "角色标识需以小写字母开头，只能包含小写字母、数字和连字符（2–32 个字符）"
 msgstr "A role ID starts with a lowercase letter and has 2–32 lowercase letters, digits and hyphens"
 
@@ -4253,11 +4253,11 @@ msgstr "Unban"
 msgid "解除锁定"
 msgstr "Unlock"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "计划时间不能超过 {days} 天后"
 msgstr "Scheduled time cannot be more than {days} days ahead"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "计划时间必须晚于现在"
 msgstr "Scheduled time must be in the future"
 
@@ -4307,7 +4307,7 @@ msgstr "Days visited"
 msgid "话题"
 msgstr "Topics"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该主题已有悬赏"
 msgstr "This thread already has a bounty"
 
@@ -4315,27 +4315,27 @@ msgstr "This thread already has a bounty"
 msgid "该回复已删除"
 msgstr "Reply deleted"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该帖已是时间胶囊"
 msgstr "This thread already has a time capsule"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该帖已有投票"
 msgstr "Post already has a poll"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该悬赏已结束或已取消"
 msgstr "This bounty is no longer open"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该投票不公开投票人"
 msgstr "Voters are hidden"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该版块未开启「有用」"
 msgstr "“Useful” is disabled here"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该联邦域名已被屏蔽"
 msgstr "This federated domain is blocked"
 
@@ -4343,7 +4343,7 @@ msgstr "This federated domain is blocked"
 msgid "该话题下暂无帖子"
 msgstr "No posts in this topic yet"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "该邮箱已注册"
 msgstr "Email already registered"
 
@@ -4364,7 +4364,7 @@ msgstr "Describe why you are branching out from this floor…"
 msgid "说点什么…"
 msgstr "Say something…"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 #: app/routes/admin.tsx
 #: app/routes/messages.tsx
 #: app/routes/moderation.tsx
@@ -4372,7 +4372,7 @@ msgstr "Say something…"
 msgid "请先登录"
 msgstr "Please log in first"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "请填写{name}"
 msgstr "Please enter the {name}"
 
@@ -4380,7 +4380,7 @@ msgstr "Please enter the {name}"
 msgid "请填写内容"
 msgstr "Please enter content"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "请求内容无法解析"
 msgstr "The request body could not be parsed"
 
@@ -4389,7 +4389,7 @@ msgstr "The request body could not be parsed"
 msgid "请求内容无法解析。"
 msgstr "The request could not be parsed."
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "请求参数无效"
 msgstr "Invalid request parameters"
 
@@ -4397,7 +4397,7 @@ msgstr "Invalid request parameters"
 msgid "请求失败"
 msgstr "Request failed"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "请求方法不支持"
 msgstr "Method not supported"
 
@@ -4434,11 +4434,11 @@ msgstr "Account: {name}"
 msgid "账号安全"
 msgstr "Security"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "账号已封禁，无法发帖或编辑"
 msgstr "Account banned from posting"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "账号已封禁，无法操作"
 msgstr "Account banned"
 
@@ -4492,7 +4492,7 @@ msgstr "Jump to page (page {page} of {pages})"
 msgid "转为主题帖"
 msgstr "Convert to thread"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "转为主题帖需要一个标题"
 msgstr "Converting to a thread needs a title"
 
@@ -4601,7 +4601,7 @@ msgstr "Leave group"
 msgid "退出这个群聊？"
 msgstr "Leave this group?"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "选中的文本与原帖内容不匹配"
 msgstr "Selected text does not match the post body"
 
@@ -4635,12 +4635,12 @@ msgstr "Choose a role"
 msgid "选项 {number}"
 msgstr "Option {number}"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 #: app/slots/forum-polls/polls.tsx
 msgid "选项不能重复"
 msgstr "Options must be unique"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "选项无效"
 msgstr "Invalid options"
 
@@ -4694,11 +4694,11 @@ msgstr "Email language"
 msgid "邮箱"
 msgstr "Email"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "邮箱地址无效"
 msgstr "Invalid email address"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "邮箱密码登录已停用"
 msgstr "Email and password sign-in is turned off"
 
@@ -4714,16 +4714,16 @@ msgstr "Email changed"
 msgid "邮箱已验证"
 msgstr "Email verified"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "邮箱或密码不对"
 msgstr "Wrong email or password"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "采纳 #{floorNumber} 楼（{authorName}）为最佳答案后，托管的 {bountyAmount} 积分将立即发放给答主，操作不可撤回。"
 msgstr "Accepting post #{floorNumber} ({authorName}) as the solution will immediately transfer the escrowed {bountyAmount} pts bounty. This cannot be undone."
 
+#: ../../plugins/posts/src/web/solved/solved.tsx
 #: app/lib/hotkeys.ts
-#: app/slots/forum-solved/solved.tsx
 msgid "采纳为答案"
 msgstr "Accept as answer"
 
@@ -4731,11 +4731,11 @@ msgstr "Accept as answer"
 msgid "采纳最佳回答时自动发放积分；到期未采纳将全额退回。"
 msgstr "Points are automatically awarded when an answer is accepted, or refunded if the bounty expires."
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "采纳回答并发放 {bountyAmount} 积分悬赏？"
 msgstr "Accept answer and award {bountyAmount} pts bounty?"
 
-#: app/slots/forum-solved/solved.tsx
+#: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "采纳操作未成功"
 msgstr "Failed to accept answer"
 
@@ -4808,7 +4808,7 @@ msgstr "Link"
 msgid "链接地址"
 msgstr "Link URL"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "链接无效或已过期"
 msgstr "Link invalid or expired"
 
@@ -4842,7 +4842,7 @@ msgstr "Read time"
 msgid "附件"
 msgstr "Attachments"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "附件大小不能超过 {limit}"
 msgstr "An attachment cannot be larger than {limit}"
 
@@ -4850,7 +4850,7 @@ msgstr "An attachment cannot be larger than {limit}"
 msgid "隐藏密码"
 msgstr "Hide password"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 msgstr "Trust level TL{minLevel} is required to post external links"
 
@@ -4878,7 +4878,7 @@ msgstr "Scheduled for:"
 msgid "颜色"
 msgstr "Colour"
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "颜色必须是 #rrggbb 格式"
 msgstr "The colour must look like #rrggbb"
 
@@ -4902,7 +4902,7 @@ msgstr "Verify email"
 msgid "验证邮箱后才能发帖和互动。"
 msgstr "Verify your email to post and interact."
 
-#: app/lib/api-errors.ts
+#: ../../packages/ui/src/api-errors.ts
 msgid "验证链接无效或已过期，请重新发送"
 msgstr "Verification link is invalid or expired. Send a new one."
 

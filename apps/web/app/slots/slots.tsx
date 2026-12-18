@@ -35,13 +35,9 @@ import { CategoryFollow, FollowSettings, UserFollow } from './forum-follows/foll
 import { ReportAction } from './forum-moderation/report-button'
 import { UserBanManagement, UserBanTab } from './forum-moderation/user-ban-tab'
 import { NotificationBell } from './forum-notifications/bell'
-import { OutlineSidebar } from './forum-outline/outline'
-import { MarkThreadRead } from './forum-reads/mark-read'
-import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
 import { ProfileCollections, SaveAction } from './forum-collections/collections'
 import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
-import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
 import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
 import { PresenceHeader, PresenceReporter } from './forum-presence/presence'
 import {
@@ -157,12 +153,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'category.header': CategoryFollow,
 		'user.profile.tabs': FollowSettings,
 	},
-	'forum-solved': {
-		'post.actions': AcceptAction,
-		'post.footer': AcceptedMark,
-		'post.after': SolutionPin,
-		'thread.badges': SolvedBadge,
-	},
 	'forum-quotes': {
 		'post.actions': ForwardAction,
 		'thread.sidebar': QuotedBySidebar,
@@ -175,7 +165,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.actions': AddPollAction,
 		'thread.badges': PollBadge,
 	},
-	'forum-revive': { 'thread.badges': RevivedBadge, 'post.before': RevivalDivider },
 	'forum-weather': {
 		'category.header': WeatherHeader,
 		'category.badges': WeatherBadge,
@@ -189,8 +178,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 	'forum-notifications': {
 		'shell.actions': NotificationBell,
 	},
-	'forum-reads': { 'thread.view': MarkThreadRead },
-	'forum-outline': { 'thread.sidebar': OutlineSidebar },
 	'forum-moderation': {
 		'post.actions': ReportAction,
 		'user.profile.tabs': UserBanTab,
