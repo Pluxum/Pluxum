@@ -1,12 +1,13 @@
-import { isRecord } from '@pluxum/domain'
+import { isRecord, type ThreadDto } from '@pluxum/domain'
 import { Eye, PenLine } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { useLingui } from '@lingui/react/macro'
 
+import { useViewer } from '@pluxum/sdk/web'
 import { postExtJson } from '@pluxum/ui'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
+
+/** What the `thread.header` and `thread.view` slots hand their components. */
+type ThreadProps = Readonly<{ thread: ThreadDto }>
 
 const EXT_ID = 'forum-presence'
 const HEARTBEAT_MS = 20_000
@@ -46,9 +47,9 @@ function parsePresence(raw: unknown): PresenceView | null {
 }
 
 /** `thread.header`: live viewer count and active typers bar for the current thread. */
-export function PresenceHeader({ thread }: SlotProps['thread.header']) {
+export function PresenceHeader({ thread }: ThreadProps) {
 	const { t, i18n } = useLingui()
-	const viewerId = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user?.id ?? null
+	const viewerId = useViewer()?.user?.id ?? null
 	const [state, setState] = useState<PresenceView>({ viewers: 0, typers: [], version: 0 })
 
 	useEffect(() => {
@@ -135,8 +136,8 @@ export function PresenceHeader({ thread }: SlotProps['thread.header']) {
 }
 
 /** `thread.view`: reports viewer heartbeat and typing status while the thread is visible. */
-export function PresenceReporter({ thread }: SlotProps['thread.view']) {
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+export function PresenceReporter({ thread }: ThreadProps) {
+	const viewer = useViewer()?.user ?? null
 	const lastTypingAt = useRef(0)
 
 	useEffect(() => {

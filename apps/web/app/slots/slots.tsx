@@ -35,7 +35,6 @@ import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quote
 import { ProfileCollections, SaveAction } from './forum-collections/collections'
 import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
 import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
-import { PresenceHeader, PresenceReporter } from './forum-presence/presence'
 import {
 	AnnotationFooter,
 	AnnotationLayer,
@@ -175,7 +174,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'user.manage': UserBanManagement,
 	},
 	'forum-accounts': { 'user.profile.tabs': AccountSettings, 'shell.notice': UnverifiedNotice },
-	'forum-presence': { 'thread.header': PresenceHeader, 'thread.view': PresenceReporter },
 	'forum-annotations': {
 		'thread.header': AnnotationToggle,
 		'post.footer': AnnotationFooter,
