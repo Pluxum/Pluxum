@@ -40,7 +40,6 @@ import { MarkThreadRead } from './forum-reads/mark-read'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
 import { ProfileCollections, SaveAction } from './forum-collections/collections'
-import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
 import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
 import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
 import { PresenceHeader, PresenceReporter } from './forum-presence/presence'
@@ -50,21 +49,8 @@ import {
 	AnnotationToggle,
 } from './forum-annotations/annotations'
 import { ForkAction, ForkedFromBanner, ForkedToFooter } from './forum-forks/forks'
-import { WikiAction, WikiBadge, WikiFooter } from './forum-wiki/wiki'
 import { TrustBadge, TrustHeartbeat, TrustTab } from './forum-trust/trust'
 import { AwayRecapBanner, DigestSettings } from './forum-digest/digest'
-import { LiveAction, LiveBadge, LiveHeader, LiveToolbarToggle } from './forum-live/live'
-import {
-	CapsuleBadge,
-	CapsuleFooter,
-	ScheduleTab,
-	ScheduleToolbarButton,
-} from './forum-schedule/schedule'
-import {
-	AnonymousBadge,
-	AnonymousRevealFooter,
-	AnonymousToolbarToggle,
-} from './forum-anonymous/anonymous'
 import {
 	AwardBountyAction,
 	BountyBadge,
@@ -169,12 +155,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.embeds': QuoteCards,
 	},
 	'forum-collections': { 'post.actions': SaveAction, 'user.profile.tabs': ProfileCollections },
-	'forum-polls': {
-		'post.footer': PollFooter,
-		'composer.toolbar': PollToolbarButton,
-		'post.actions': AddPollAction,
-		'thread.badges': PollBadge,
-	},
 	'forum-revive': { 'thread.badges': RevivedBadge, 'post.before': RevivalDivider },
 	'forum-weather': {
 		'category.header': WeatherHeader,
@@ -215,11 +195,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.before': ForkedFromBanner,
 		'post.footer': ForkedToFooter,
 	},
-	'forum-wiki': {
-		'post.actions': WikiAction,
-		'thread.badges': WikiBadge,
-		'post.footer': WikiFooter,
-	},
 	'forum-trust': {
 		'user.header': TrustBadge,
 		'thread.view': TrustHeartbeat,
@@ -228,23 +203,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 	'forum-digest': {
 		'home.banner': AwayRecapBanner,
 		'user.profile.tabs': DigestSettings,
-	},
-	'forum-live': {
-		'thread.badges': LiveBadge,
-		'thread.header': LiveHeader,
-		'post.actions': LiveAction,
-		'composer.toolbar': LiveToolbarToggle,
-	},
-	'forum-schedule': {
-		'composer.toolbar': ScheduleToolbarButton,
-		'thread.badges': CapsuleBadge,
-		'post.footer': CapsuleFooter,
-		'user.profile.tabs': ScheduleTab,
-	},
-	'forum-anonymous': {
-		'composer.toolbar': AnonymousToolbarToggle,
-		'thread.badges': AnonymousBadge,
-		'post.footer': AnonymousRevealFooter,
 	},
 	'forum-bounty': {
 		'composer.toolbar': BountyToolbarButton,

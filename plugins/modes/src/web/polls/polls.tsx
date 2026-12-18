@@ -2,9 +2,9 @@ import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { BarChart3, Check, Plus, Users, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
+import { useComposerOptions, useExtAction, useMeta, useThread, useViewer } from '@pluxum/sdk/web'
 import {
 	Button,
 	IconButton,
@@ -15,11 +15,9 @@ import {
 	Timestamp,
 	NativeSelect,
 	DialogModal,
+	getForumJson,
+	type MenuItem,
 } from '@pluxum/ui'
-import { useComposerOptions } from '../../lib/composer-options'
-import { useExtAction } from '../../lib/ext-action'
-import { getForumJson } from '@pluxum/ui'
-import { useThreadContext } from '../../lib/thread-context'
 import {
 	POLL_CREATE_WINDOW_MS,
 	POLL_DAYS,
@@ -30,9 +28,8 @@ import {
 	POLLS_EXT_ID as EXT_ID,
 	pollRequestOf,
 	type PollDraft,
-} from '../../lib/polls'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
+} from './draft'
+import { actionOk } from '../action-result'
 
 type Poll = Readonly<{
 	question: string
@@ -86,7 +83,7 @@ function threadPollOpen(thread: ThreadDto): boolean {
 }
 
 /** `thread.badges`: 「投票」 on a thread whose poll still takes votes. */
-export function PollBadge({ thread, tagClassName }: SlotProps['thread.badges']) {
+export function PollBadge({ thread, tagClassName }: { thread: ThreadDto; tagClassName?: string }) {
 	if (!threadPollOpen(thread)) return null
 	return (
 		<Tag icon={BarChart3} className={tagClassName}>
@@ -285,12 +282,16 @@ function PollEditor({
  * `composer.toolbar`: 「投票」 while writing a new thread or note. The poll is kept beside the text
  * as a hidden `poll` field; the page's action adds it to the thread once it is posted.
  */
-export function PollToolbarButton({ opening }: SlotProps['composer.toolbar']) {
+export function PollToolbarButton({
+	opening,
+}: {
+	opening: boolean
+	openingKind?: 'topic' | 'note'
+}) {
 	const { t } = useLingui()
-	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
+	const meta = useMeta()
 	const viewer = meta?.viewer.user ?? null
-	const canCreate =
-		meta === undefined || meta === null || meta.viewer.permissions.includes('polls.create')
+	const canCreate = meta === null || meta.viewer.permissions.includes('polls.create')
 	const options = useComposerOptions()
 	const [draft, setDraft] = useState<PollDraft | null>(null)
 	const [open, setOpen] = useState(false)
@@ -343,13 +344,18 @@ export function PollToolbarButton({ opening }: SlotProps['composer.toolbar']) {
  * `post.actions`: 「添加投票」 on the opening post, for its author, in the minutes after posting
  * while it has no poll (when the composer's poll could not be added, or was forgotten).
  */
-export function AddPollAction({ post, setMenuItems }: SlotProps['post.actions']) {
+export function AddPollAction({
+	post,
+	setMenuItems,
+}: {
+	post: PostDto
+	setMenuItems: (items: readonly MenuItem[]) => void
+}) {
 	const { t } = useLingui()
-	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
+	const meta = useMeta()
 	const viewer = meta?.viewer.user ?? null
-	const canCreate =
-		meta === undefined || meta === null || meta.viewer.permissions.includes('polls.create')
-	const context = useThreadContext()
+	const canCreate = meta === null || meta.viewer.permissions.includes('polls.create')
+	const context = useThread()
 	const action = useExtAction(EXT_ID)
 	const [open, setOpen] = useState(false)
 	const [now] = useState(() => Date.now())
@@ -370,7 +376,7 @@ export function AddPollAction({ post, setMenuItems }: SlotProps['post.actions'])
 	const [handled, setHandled] = useState(action.data)
 	if (!action.busy && action.data !== handled) {
 		setHandled(action.data)
-		if (action.data?.ok === true) setOpen(false)
+		if (actionOk(action.data) === true) setOpen(false)
 	}
 	if (!available) return null
 	return (
@@ -396,10 +402,10 @@ function percent(votes: number, total: number): number {
 }
 
 /** `post.footer`: the poll under the opening post: choices to vote on, or the results. */
-export function PollFooter({ post }: SlotProps['post.footer']) {
+export function PollFooter({ post }: { post: PostDto }) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer.user ?? null
-	const context = useThreadContext()
+	const viewer = useViewer()?.user ?? null
+	const context = useThread()
 	const action = useExtAction(EXT_ID)
 	const saved = pollOf(post)
 	const [changing, setChanging] = useState(false)
@@ -409,7 +415,7 @@ export function PollFooter({ post }: SlotProps['post.footer']) {
 	const [handled, setHandled] = useState(action.data)
 	if (!action.busy && action.data !== handled) {
 		setHandled(action.data)
-		if (action.data?.ok === true) setChanging(false)
+		if (actionOk(action.data) === true) setChanging(false)
 	}
 	if (saved === null || context === null) return null
 	const poll = saved

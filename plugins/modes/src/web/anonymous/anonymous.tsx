@@ -1,14 +1,10 @@
-import { isRecord, type ThreadDto } from '@pluxum/domain'
+import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button, FormError, Tag } from '@pluxum/ui'
-import { getForumJson } from '@pluxum/ui'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
+import { useThread, useViewer } from '@pluxum/sdk/web'
+import { Button, FormError, Tag, getForumJson } from '@pluxum/ui'
 
 const EXT_ID = 'forum-anonymous'
 
@@ -48,8 +44,14 @@ function parseAliases(raw: unknown): AliasMapping[] {
 }
 
 /** `composer.toolbar`: lets an opening post opt into per-thread anonymous aliases. */
-export function AnonymousToolbarToggle({ opening, openingKind }: SlotProps['composer.toolbar']) {
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+export function AnonymousToolbarToggle({
+	opening,
+	openingKind,
+}: {
+	opening: boolean
+	openingKind?: 'topic' | 'note'
+}) {
+	const viewer = useViewer()?.user ?? null
 	const [enabled, setEnabled] = useState(false)
 	if (!opening || openingKind === 'note' || viewer === null) return null
 	return (
@@ -69,7 +71,13 @@ export function AnonymousToolbarToggle({ opening, openingKind }: SlotProps['comp
 }
 
 /** `thread.badges`: marks an anonymous treehole thread. */
-export function AnonymousBadge({ thread, tagClassName }: SlotProps['thread.badges']) {
+export function AnonymousBadge({
+	thread,
+	tagClassName,
+}: {
+	thread: ThreadDto
+	tagClassName?: string
+}) {
 	if (!isAnonymousThread(thread)) return null
 	return (
 		<Tag icon={EyeOff} className={tagClassName}>
@@ -79,16 +87,16 @@ export function AnonymousBadge({ thread, tagClassName }: SlotProps['thread.badge
 }
 
 /** `post.footer`: lets authorized moderators inspect real author identities on an anonymous thread. */
-export function AnonymousRevealFooter({ post }: SlotProps['post.footer']) {
+export function AnonymousRevealFooter({ post }: { post: PostDto }) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
-	const context = useThreadContext()
+	const viewer = useViewer()
+	const context = useThread()
 	const [aliases, setAliases] = useState<AliasMapping[] | null>(null)
 	const [loading, setLoading] = useState(false)
 	const [error, setError] = useState<string | undefined>(undefined)
 
 	const canReveal =
-		viewer !== undefined &&
+		viewer !== null &&
 		(viewer.permissions.includes('anonymous.reveal') ||
 			viewer.roles.includes('moderator') ||
 			viewer.roles.includes('admin'))
