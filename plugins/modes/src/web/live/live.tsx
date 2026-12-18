@@ -1,16 +1,20 @@
-import { isRecord, type ThreadDto } from '@pluxum/domain'
+import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { Radio, Sparkles, StopCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useRevalidator, useRouteLoaderData } from 'react-router'
+import { useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button, FormError, Tag, ConfirmDialog, ErrorDialog } from '@pluxum/ui'
-import { useComposerOptions } from '../../lib/composer-options'
-import { useExtAction } from '../../lib/ext-action'
-import { postExtJson } from '@pluxum/ui'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
+import { useComposerOptions, useExtAction, useThread, useViewer } from '@pluxum/sdk/web'
+import {
+	Button,
+	FormError,
+	Tag,
+	ConfirmDialog,
+	ErrorDialog,
+	postExtJson,
+	type MenuItem,
+} from '@pluxum/ui'
+import { actionOk } from '../action-result'
 
 const EXT_ID = 'forum-live'
 
@@ -71,7 +75,7 @@ function parseStreamPosts(raw: unknown): StreamEntry[] {
 }
 
 /** `thread.badges`: "现场中" / "现场回放" tag beside pinned/locked flags. */
-export function LiveBadge({ thread, tagClassName }: SlotProps['thread.badges']) {
+export function LiveBadge({ thread, tagClassName }: { thread: ThreadDto; tagClassName?: string }) {
 	const live = liveOf(thread)
 	if (live === null) return null
 	return (
@@ -82,11 +86,11 @@ export function LiveBadge({ thread, tagClassName }: SlotProps['thread.badges']) 
 }
 
 /** `thread.header`: live status bar with real-time reply long-poll, danmaku toggle & end-recap button. */
-export function LiveHeader({ thread }: SlotProps['thread.header']) {
+export function LiveHeader({ thread }: { thread: ThreadDto }) {
 	const { t, i18n } = useLingui()
 	const live = liveOf(thread)
-	const context = useThreadContext()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+	const context = useThread()
+	const viewer = useViewer()?.user ?? null
 	const revalidator = useRevalidator()
 	const [autoStream, setAutoStream] = useState(true)
 	const [danmakuOn, setDanmakuOn] = useState(true)
@@ -293,10 +297,16 @@ export function LiveHeader({ thread }: SlotProps['thread.header']) {
 }
 
 /** `post.actions`: starts or ends live mode on the opening post. */
-export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
+export function LiveAction({
+	post,
+	setMenuItems,
+}: {
+	post: PostDto
+	setMenuItems: (items: readonly MenuItem[]) => void
+}) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
-	const context = useThreadContext()
+	const viewer = useViewer()?.user ?? null
+	const context = useThread()
 	const action = useExtAction(EXT_ID)
 	const { submit, busy, error } = action
 	const [confirmingEnd, setConfirmingEnd] = useState(false)
@@ -316,10 +326,10 @@ export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 		setWasBusy(true)
 	} else if (!busy && wasBusy) {
 		setWasBusy(false)
-		if (action.data?.ok === true) {
+		if (actionOk(action.data) === true) {
 			setConfirmingEnd(false)
 			setErrorOpen(false)
-		} else if (action.data?.ok === false && !confirmingEnd) {
+		} else if (actionOk(action.data) === false && !confirmingEnd) {
 			setErrorOpen(true)
 		}
 	}
@@ -371,7 +381,13 @@ export function LiveAction({ post, setMenuItems }: SlotProps['post.actions']) {
 }
 
 /** `composer.toolbar`: allows marking a new thread as a live thread at creation time. */
-export function LiveToolbarToggle({ opening, openingKind }: SlotProps['composer.toolbar']) {
+export function LiveToolbarToggle({
+	opening,
+	openingKind,
+}: {
+	opening: boolean
+	openingKind?: 'topic' | 'note'
+}) {
 	const { t } = useLingui()
 	const options = useComposerOptions()
 	const [enabled, setEnabled] = useState(false)

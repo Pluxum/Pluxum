@@ -1,15 +1,10 @@
 import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { BookOpen } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { MetaItem, MetaList, Tag, ConfirmDialog, ErrorDialog } from '@pluxum/ui'
-import { useExtAction } from '../../lib/ext-action'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '@pluxum/sdk/web'
-import type { SlotProps } from '../slots'
+import { useExtAction, useThread, useViewer } from '@pluxum/sdk/web'
+import { MetaItem, MetaList, Tag, ConfirmDialog, ErrorDialog, type MenuItem } from '@pluxum/ui'
 
 const EXT_ID = 'forum-wiki'
 
@@ -19,7 +14,7 @@ function isWikiEntity(entity: ThreadDto | PostDto): boolean {
 }
 
 /** `thread.badges`: "Wiki" tag on threads whose opening post allows collaborative edits. */
-export function WikiBadge({ thread, tagClassName }: SlotProps['thread.badges']) {
+export function WikiBadge({ thread, tagClassName }: { thread: ThreadDto; tagClassName?: string }) {
 	if (!isWikiEntity(thread)) return null
 	return (
 		<Tag icon={BookOpen} className={tagClassName}>
@@ -29,7 +24,7 @@ export function WikiBadge({ thread, tagClassName }: SlotProps['thread.badges']) 
 }
 
 /** `post.footer`: subtle collaboration hint on Wiki opening posts. */
-export function WikiFooter({ post }: SlotProps['post.footer']) {
+export function WikiFooter({ post }: { post: PostDto }) {
 	if (post.number !== 1 || !isWikiEntity(post)) return null
 	return (
 		<div className="text-ink-weak flex items-center gap-1.5 px-4 pb-3 text-meta lg:px-5">
@@ -47,12 +42,20 @@ export function WikiFooter({ post }: SlotProps['post.footer']) {
 }
 
 /** `post.actions`: toggles collaborative Wiki mode on the opening post. */
-export function WikiAction({ post, setMenuItems }: SlotProps['post.actions']) {
+export function WikiAction({
+	post,
+	setMenuItems,
+}: {
+	post: PostDto
+	setMenuItems: (items: readonly MenuItem[]) => void
+}) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
-	const context = useThreadContext()
+	const viewer = useViewer()?.user ?? null
+	const context = useThread()
 	const action = useExtAction(EXT_ID)
-	const { submit, busy, error, errorData } = action
+	const { submit, busy, error, data } = action
+	// While an error shows, `data` is the failed result: it is what a dismissal is remembered by.
+	const errorData = error === undefined ? null : data
 	const active = isWikiEntity(post)
 
 	const available =
@@ -62,7 +65,7 @@ export function WikiAction({ post, setMenuItems }: SlotProps['post.actions']) {
 		viewer !== null &&
 		(context.thread.author.id === viewer.id || context.can.moderate)
 
-	const [dismissedError, setDismissedError] = useState<ExtActionResult | null>(null)
+	const [dismissedError, setDismissedError] = useState<unknown>(null)
 	const [confirmDisable, setConfirmDisable] = useState(false)
 	const errorOpen = error !== undefined && dismissedError !== errorData
 

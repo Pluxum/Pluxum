@@ -1,10 +1,10 @@
-import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
+import { isRecord, type PostDto, type ThreadDto, type UserProfileDto } from '@pluxum/domain'
 import { Bell, BellOff, CalendarClock, Lock, Trash2, Unlock } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
+import { useComposerOptions, useExtAction, useViewer } from '@pluxum/sdk/web'
 import {
 	Button,
 	FormError,
@@ -16,12 +16,9 @@ import {
 	Timestamp,
 	ConfirmDialog,
 	DialogModal,
+	getForumJson,
+	postExtJson,
 } from '@pluxum/ui'
-import { useComposerOptions } from '../../lib/composer-options'
-import { useExtAction } from '../../lib/ext-action'
-import { getForumJson, postExtJson } from '@pluxum/ui'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-schedule'
 
@@ -92,7 +89,13 @@ function defaultFutureInput(): string {
 }
 
 /** `thread.badges`: "时间胶囊" / "已解封" tag on capsule threads. */
-export function CapsuleBadge({ thread, tagClassName }: SlotProps['thread.badges']) {
+export function CapsuleBadge({
+	thread,
+	tagClassName,
+}: {
+	thread: ThreadDto
+	tagClassName?: string
+}) {
 	const capsule = capsuleOf(thread)
 	if (capsule === null) return null
 	return (
@@ -107,8 +110,8 @@ export function CapsuleBadge({ thread, tagClassName }: SlotProps['thread.badges'
 }
 
 /** `post.footer`: seal countdown and unlock reminder toggle for locked capsules. */
-export function CapsuleFooter({ post }: SlotProps['post.footer']) {
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+export function CapsuleFooter({ post }: { post: PostDto }) {
+	const viewer = useViewer()?.user ?? null
 	const action = useExtAction(EXT_ID)
 	const capsule = capsuleOf(post)
 	if (post.number !== 1 || capsule === null || capsule.unlocked) return null
@@ -166,7 +169,13 @@ export function CapsuleFooter({ post }: SlotProps['post.footer']) {
 }
 
 /** `composer.toolbar`: lets an opening post choose scheduled publish or sealed time capsule. */
-export function ScheduleToolbarButton({ opening, openingKind }: SlotProps['composer.toolbar']) {
+export function ScheduleToolbarButton({
+	opening,
+	openingKind,
+}: {
+	opening: boolean
+	openingKind?: 'topic' | 'note'
+}) {
 	const { t } = useLingui()
 	const options = useComposerOptions()
 	const [open, setOpen] = useState(false)
@@ -335,9 +344,9 @@ export function ScheduleToolbarButton({ opening, openingKind }: SlotProps['compo
 }
 
 /** `user.profile.tabs` (own profile): lists scheduled posts with cancellation support. */
-export function ScheduleTab({ profile }: SlotProps['user.profile.tabs']) {
+export function ScheduleTab({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const isSelf = viewer?.user?.id === profile.user.id
 	const queryClient = useQueryClient()
 	const [confirmingItem, setConfirmingItem] = useState<ScheduledItem | null>(null)
