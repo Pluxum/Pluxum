@@ -41,6 +41,11 @@ function useHostThreadHref(): ThreadHref {
 	return useStageLinks().detail
 }
 
+/** The editor's pieces load on demand: Tiptap's suggestion code is not for pages without a text box. */
+function loadEditorHost() {
+	return import('../components/composer/editor-host').then((module) => module.editorHost)
+}
+
 /** One bridge for the whole page, so plugin hooks keep their order across renders. */
 export const webHostBridge: WebHostBridge = Object.freeze({
 	useViewer: useHostViewer,
@@ -52,4 +57,5 @@ export const webHostBridge: WebHostBridge = Object.freeze({
 	useThreadHref: useHostThreadHref,
 	useOpenThreadRef,
 	FoldListButton,
+	loadEditorHost,
 })

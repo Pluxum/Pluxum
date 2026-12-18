@@ -338,9 +338,9 @@ msgstr "{threadCount, plural, one {# thread} other {# threads}}"
 msgid "{threads} 主题"
 msgstr "{threads, plural, one {# thread} other {# threads}}"
 
+#: ../../plugins/tags/src/web/tags/editor.ts
 #: ../../plugins/tags/src/web/tags/hot-tags.tsx
 #: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-tags/editor.ts
 msgid "{threads} 帖"
 msgstr "{threads, plural, one {# post} other {# posts}}"
 
@@ -2526,7 +2526,7 @@ msgstr "Push notifications"
 msgid "提交举报"
 msgstr "Submit report"
 
-#: app/slots/forum-mentions/editor.ts
+#: ../../plugins/posts/src/web/mentions/editor.ts
 msgid "提到的人"
 msgstr "People mentioned"
 
@@ -2828,7 +2828,7 @@ msgstr "Name of the new collection"
 msgid "新的验证邮件已发送，请查收邮箱。"
 msgstr "A new verification email has been sent. Please check your inbox."
 
-#: app/slots/forum-tags/editor.ts
+#: ../../plugins/tags/src/web/tags/editor.ts
 msgid "新话题"
 msgstr "New topic"
 
@@ -3148,8 +3148,8 @@ msgstr "Source: Extractive highlights"
 msgid "查找"
 msgstr "Search"
 
+#: ../../plugins/posts/src/web/mentions/editor.ts
 #: app/slots/forum-agents/agents.tsx
-#: app/slots/forum-mentions/editor.ts
 msgid "查找中…"
 msgstr "Searching…"
 
@@ -3351,7 +3351,7 @@ msgstr "No matches"
 msgid "没有找到用户"
 msgstr "No users found"
 
-#: app/slots/forum-mentions/editor.ts
+#: ../../plugins/posts/src/web/mentions/editor.ts
 msgid "没有找到这个人"
 msgstr "No one found"
 
@@ -4303,7 +4303,7 @@ msgstr "Configure Points Bounty"
 msgid "访问天数"
 msgstr "Days visited"
 
-#: app/slots/forum-tags/editor.ts
+#: ../../plugins/tags/src/web/tags/editor.ts
 msgid "话题"
 msgstr "Topics"
 

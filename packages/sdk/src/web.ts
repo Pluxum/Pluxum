@@ -1,3 +1,5 @@
+import type { I18n } from '@lingui/core'
+import type { Extensions } from '@tiptap/core'
 import type { ApiError } from '@pluxum/domain'
 import {
 	Component,
@@ -10,6 +12,8 @@ import {
 	type ErrorInfo,
 	type ReactNode,
 } from 'react'
+
+import type { WebPluginEditorHost } from './web-host.ts'
 
 export { FRONTEND_SHARED_MODULES } from './shared-modules.ts'
 
@@ -169,9 +173,25 @@ export interface WebPluginAdminPageSpec {
 	readonly component: unknown
 }
 
+/**
+ * `composer.editor`: what a plugin adds to the rich-text editor. It hands over Tiptap extensions
+ * (new marks, nodes, input rules, suggestion popups) that must only write Markdown the forum's
+ * renderer already shows, such as links: the server stores and renders the Markdown, not the
+ * editor's document.
+ */
+export interface WebPluginEditorExtension {
+	readonly extensions: (i18n: I18n, host: WebPluginEditorHost) => Extensions
+}
+
 export interface WebPluginSpec {
 	readonly slots?: Readonly<Record<string, unknown>>
 	readonly pages?: readonly WebPluginPageSpec[]
+	/**
+	 * Loads the plugin's editor extensions, on demand together with the editor, so none of it
+	 * reaches a page without a text box (`() => import('./web/x/editor').then((m) => m.xEditor)`).
+	 * Used while `/meta` lists the extension in `composer.editor`.
+	 */
+	readonly editor?: () => Promise<WebPluginEditorExtension>
 	readonly replace?: Partial<Readonly<Record<ReplaceableComponent, unknown>>>
 	readonly commands?: readonly WebPluginCommandSpec[]
 	readonly hotkeys?: readonly WebPluginHotkeySpec[]

@@ -6,4 +6,7 @@ import { ReactionsFooter } from './web/reactions/reactions'
 
 export const webPlugins = defineWebPlugins({
 	'forum-reactions': { slots: { 'post.footer': ReactionsFooter } },
+	'forum-mentions': {
+		editor: () => import('./web/mentions/editor').then((module) => module.mentionsEditor),
+	},
 })
