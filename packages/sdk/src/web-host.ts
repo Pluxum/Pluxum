@@ -3,7 +3,14 @@
 // isolation lint refuses). The host provides one bridge object for the whole page.
 import type { I18n } from '@lingui/core'
 import type { Extensions } from '@tiptap/core'
-import type { CategoryDto, MetaDto, ThreadDetailDto, ThreadDto, ViewerDto } from '@pluxum/domain'
+import type {
+	CategoryDto,
+	MetaDto,
+	ThreadDetailDto,
+	ThreadDto,
+	UserDto,
+	ViewerDto,
+} from '@pluxum/domain'
 import { createContext, createElement, useContext, type Context, type ReactNode } from 'react'
 
 export type JsonPrimitive = string | number | boolean | null
@@ -82,6 +89,15 @@ export type ThreadListComponent = <T extends ThreadDto>(props: ThreadListProps<T
 /** Opens a thread beside the list on screen (or on its own page when none is open). */
 export type ThreadHref = (threadRef: string, postRef?: string | number) => string
 
+/** What the host's member avatar takes: the member and an optional size. */
+export interface UserAvatarProps {
+	readonly user: UserDto
+	readonly size?: 'sm' | 'md' | 'lg' | 'xl'
+}
+
+/** A member's avatar as the host draws it (an attached picture, a generated drawing, Ghost's art). */
+export type UserAvatarComponent = (props: UserAvatarProps) => ReactNode
+
 /** What a `@`/`#`-style suggestion popup in the rich-text editor needs from the plugin. */
 export interface SuggestionExtensionConfig<T> {
 	/** The Tiptap extension's name; unique among the editor's extensions. */
@@ -141,6 +157,15 @@ export interface WebHostBridge {
 	/** The button that folds the list away beside an open thread. */
 	readonly FoldListButton: () => ReactNode
 	/**
+	 * The unread notification count the root loader fetched (0 when signed out or while the
+	 * notifications plugin is stopped); the bell's badge.
+	 */
+	readonly useNotificationsUnread: () => number
+	/** Whether the viewport is phone or tablet wide (no category column): the bell opens a sheet there. */
+	readonly useNotificationsNarrow: () => boolean
+	/** The host's member avatar, for the notification rows. */
+	readonly NotificationsUserAvatar: UserAvatarComponent
+	/**
 	 * Loads the editor pieces for plugins' `editor` entries (`WebPluginSpec.editor`). It is a
 	 * dynamic import in the host, so the editor's code stays out of pages without a text box.
 	 */
@@ -189,6 +214,9 @@ const DETACHED_BRIDGE: WebHostBridge = Object.freeze({
 		postRef === undefined ? `/t/${threadRef}` : `/t/${threadRef}/${postRef}`,
 	useOpenThreadRef: () => undefined,
 	FoldListButton: () => null,
+	useNotificationsUnread: () => 0,
+	useNotificationsNarrow: () => false,
+	NotificationsUserAvatar: () => null,
 	loadEditorHost: () => Promise.resolve({ createSuggestionExtension: () => () => [] }),
 })
 
@@ -265,6 +293,23 @@ export function useThreadHref(): ThreadHref {
 export function useOpenThreadRef(): string | undefined {
 	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
 	return useContext(WebHostContext).useOpenThreadRef()
+}
+
+/** The unread notification count (0 outside a host, signed out, or with the plugin stopped). */
+export function useNotificationsUnread(): number {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useNotificationsUnread()
+}
+
+/** Whether the viewport is phone or tablet wide; false on the server and the first client render. */
+export function useNotificationsNarrow(): boolean {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useNotificationsNarrow()
+}
+
+/** The host's member avatar; draws nothing outside a host. */
+export function NotificationsUserAvatar(props: UserAvatarProps): ReactNode {
+	return createElement(useContext(WebHostContext).NotificationsUserAvatar, props)
 }
 
 /** Folds the list away beside an open thread; draw it in the list's own head. */

@@ -30,7 +30,6 @@ import { PushSettings } from './forum-push/push-settings'
 import { MessageSettings, MessagesButton, MessageUserButton } from './forum-messages/messages'
 import { UploadButton } from './forum-attachments/upload'
 import { CategoryFollow, FollowSettings, UserFollow } from './forum-follows/follow'
-import { NotificationBell } from './forum-notifications/bell'
 import { OutlineSidebar } from './forum-outline/outline'
 import { MarkThreadRead } from './forum-reads/mark-read'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
@@ -158,9 +157,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.footer': AttachmentsFooter,
 		'composer.toolbar': UploadButton,
 		'user.profile.tabs': AvatarEditor,
-	},
-	'forum-notifications': {
-		'shell.actions': NotificationBell,
 	},
 	'forum-reads': { 'thread.view': MarkThreadRead },
 	'forum-outline': { 'thread.sidebar': OutlineSidebar },

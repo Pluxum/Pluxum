@@ -364,7 +364,7 @@ msgstr "{totalThreads} 主题"
 msgid "{types}，不超过 {limit} KB"
 msgstr "{types}，不超过 {limit} KB"
 
-#: app/slots/forum-notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "{unreadCount} 条未读"
 msgstr "{unreadCount} 条未读"
 
@@ -955,7 +955,7 @@ msgstr "全部"
 msgid "全部 (*)"
 msgstr "全部 (*)"
 
-#: app/slots/forum-notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "全部已读"
 msgstr "全部已读"
 
@@ -1350,6 +1350,7 @@ msgstr "加入于"
 
 #: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/trust/src/web/trust/trust.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/forum/post.tsx
@@ -1357,13 +1358,12 @@ msgstr "加入于"
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "加载中…"
 msgstr "加载中…"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "加载失败"
 msgstr "加载失败"
 
@@ -2981,8 +2981,8 @@ msgstr "暂无私信"
 msgid "暂无讨论"
 msgstr "暂无讨论"
 
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: app/routes/notifications.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "暂无通知"
 msgstr "暂无通知"
 
@@ -3064,8 +3064,8 @@ msgstr "未知的操作。"
 msgid "未知的角色"
 msgstr "未知的角色"
 
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: app/routes/notifications.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "未读"
 msgstr "未读"
 
@@ -3162,8 +3162,8 @@ msgstr "查找相似或已解决讨论"
 msgid "查看主页"
 msgstr "查看主页"
 
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: app/routes/notifications.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "查看全部通知"
 msgstr "查看全部通知"
 
@@ -4649,14 +4649,14 @@ msgstr "选项无效"
 msgid "通用"
 msgstr "通用"
 
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/routes/notifications.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "通知"
 msgstr "通知"
 
-#: app/slots/forum-notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "通知（{unread} 条未读）"
 msgstr "通知（{unread} 条未读）"
 
@@ -4790,6 +4790,7 @@ msgstr "重设链接格式无效或已损坏，请确认链接完整后重试或
 
 #: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/trust/src/web/trust/trust.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/forum/role-manager.tsx
@@ -4797,7 +4798,6 @@ msgstr "重设链接格式无效或已损坏，请确认链接完整后重试或
 #: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "重试"
 msgstr "重试"
 

@@ -364,7 +364,7 @@ msgstr "{totalThreads, plural, one {# thread} other {# threads}}"
 msgid "{types}，不超过 {limit} KB"
 msgstr "{types}, up to {limit} KB"
 
-#: app/slots/forum-notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "{unreadCount} 条未读"
 msgstr "{unreadCount} unread"
 
@@ -955,7 +955,7 @@ msgstr "All"
 msgid "全部 (*)"
 msgstr "All (*)"
 
-#: app/slots/forum-notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "全部已读"
 msgstr "Mark all as read"
 
@@ -1350,6 +1350,7 @@ msgstr "Joined"
 
 #: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/trust/src/web/trust/trust.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/forum/post.tsx
@@ -1357,13 +1358,12 @@ msgstr "Joined"
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "加载中…"
 msgstr "Loading…"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "加载失败"
 msgstr "Couldn’t load"
 
@@ -2981,8 +2981,8 @@ msgstr "No messages yet"
 msgid "暂无讨论"
 msgstr "No discussions yet"
 
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: app/routes/notifications.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "暂无通知"
 msgstr "No notifications yet"
 
@@ -3064,8 +3064,8 @@ msgstr "Unknown action."
 msgid "未知的角色"
 msgstr "Unknown role"
 
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: app/routes/notifications.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "未读"
 msgstr "Unread"
 
@@ -3162,8 +3162,8 @@ msgstr "Find Similar or Solved Discussions"
 msgid "查看主页"
 msgstr "View profile"
 
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: app/routes/notifications.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "查看全部通知"
 msgstr "View all notifications"
 
@@ -4649,14 +4649,14 @@ msgstr "Invalid options"
 msgid "通用"
 msgstr "General"
 
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/routes/notifications.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "通知"
 msgstr "Notifications"
 
-#: app/slots/forum-notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "通知（{unread} 条未读）"
 msgstr "Notifications ({unread} unread)"
 
@@ -4790,6 +4790,7 @@ msgstr "This reset link is invalid or malformed. Check that the full URL was cop
 
 #: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
+#: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/trust/src/web/trust/trust.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/forum/role-manager.tsx
@@ -4797,7 +4798,6 @@ msgstr "This reset link is invalid or malformed. Check that the full URL was cop
 #: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-notifications/bell.tsx
 msgid "重试"
 msgstr "Retry"
 

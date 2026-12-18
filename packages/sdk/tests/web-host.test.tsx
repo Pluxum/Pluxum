@@ -9,6 +9,9 @@ import {
 	useComposerOptions,
 	useExtensionRunning,
 	useMeta,
+	useNotificationsNarrow,
+	useNotificationsUnread,
+	NotificationsUserAvatar,
 	ThreadList,
 	useOpenThreadRef,
 	useThreadHref,
@@ -82,6 +85,9 @@ function Probe() {
 			<span data-running>{String(useExtensionRunning('forum-solved'))}</span>
 			<ThreadList items={[]} hrefOf={() => ''} />
 			<FoldListButton />
+			<span data-unread>{useNotificationsUnread()}</span>
+			<span data-narrow>{String(useNotificationsNarrow())}</span>
+			<NotificationsUserAvatar user={{ id: 'u1', handle: 'a', displayName: 'A' }} size="sm" />
 		</div>
 	)
 }
@@ -115,6 +121,9 @@ describe('@pluxum/sdk/web list bridge', () => {
 		expect(view.container.querySelector('[data-running]')?.textContent).toBe('false')
 		expect(view.container.querySelector('[data-meta]')?.textContent).toBe('undefined')
 		expect(view.container.querySelector('[data-compose]')?.textContent).toBe('false')
+		expect(view.container.querySelector('[data-unread]')?.textContent).toBe('0')
+		expect(view.container.querySelector('[data-narrow]')?.textContent).toBe('false')
+		expect(view.container.querySelector('[data-avatar]')).toBeNull()
 		view.unmount()
 	})
 
@@ -134,6 +143,9 @@ describe('@pluxum/sdk/web list bridge', () => {
 			useThreadHref: () => (ref) => `/tags/a/t/${ref}?order=new`,
 			useOpenThreadRef: () => '7',
 			FoldListButton: () => <button data-fold type="button" />,
+			useNotificationsUnread: () => 5,
+			useNotificationsNarrow: () => true,
+			NotificationsUserAvatar: (props) => <i data-avatar={props.user.id} data-size={props.size} />,
 			loadEditorHost: () => Promise.resolve({ createSuggestionExtension: () => () => [] }),
 		}
 		const view = mount(
@@ -150,6 +162,9 @@ describe('@pluxum/sdk/web list bridge', () => {
 		expect(view.container.querySelector('[data-compose]')?.textContent).toBe('true')
 		expect(view.container.querySelector('[data-list="0"]')).not.toBeNull()
 		expect(view.container.querySelector('[data-fold]')).not.toBeNull()
+		expect(view.container.querySelector('[data-unread]')?.textContent).toBe('5')
+		expect(view.container.querySelector('[data-narrow]')?.textContent).toBe('true')
+		expect(view.container.querySelector('[data-avatar="u1"]')?.getAttribute('data-size')).toBe('sm')
 		view.unmount()
 	})
 
