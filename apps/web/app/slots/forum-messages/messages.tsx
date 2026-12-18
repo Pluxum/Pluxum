@@ -14,7 +14,7 @@ import {
 	type MessageAllow,
 } from '../../lib/messages'
 import type { loader as rootLoader } from '../../root'
-import { formatUnreadBadge } from '../forum-notifications/bell'
+import { formatUnreadBadge } from '@pluxum/domain'
 
 /** `shell.actions`: the inbox of private messages, with the unread count kept live. */
 export function MessagesButton({ meta }: { meta: MetaDto | null }) {

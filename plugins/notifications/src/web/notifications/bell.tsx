@@ -1,21 +1,34 @@
-import { resolveNotificationHref, type MetaDto, type NotificationDto } from '@pluxum/domain'
-import { Popover } from '@heroui/react'
+import {
+	formatUnreadBadge,
+	resolveNotificationHref,
+	type MetaDto,
+	type NotificationDto,
+	type NotificationPageDto,
+} from '@pluxum/domain'
 import { Bell } from 'lucide-react'
 import { useState } from 'react'
-import { useFetcher, useLocation, useRouteLoaderData } from 'react-router'
+import { useFetcher, useLocation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import type { loader as rootLoader } from '../../root'
-import type { loader as notificationsLoader } from '../../routes/notifications'
-import { UserAvatar } from '../../components/forum/user-avatar'
-import { StageLink } from '../../components/stage/stage'
-import { Button, BottomSheet, MetaItem, MetaList, Timestamp, KeyboardScope } from '@pluxum/ui'
-import { NARROW_QUERY, useMediaQuery } from '../../lib/media'
+import {
+	NotificationsUserAvatar,
+	useNotificationsNarrow,
+	useNotificationsUnread,
+	useViewer,
+} from '@pluxum/sdk/web'
+import {
+	Button,
+	BottomSheet,
+	MetaItem,
+	MetaList,
+	Popover,
+	StageLink,
+	Timestamp,
+	KeyboardScope,
+} from '@pluxum/ui'
 
-export function formatUnreadBadge(count: number): string | null {
-	if (!Number.isFinite(count) || count <= 0) return null
-	return count > 99 ? '99+' : String(Math.floor(count))
-}
+/** What the `/notifications` route's loader hands the popover: the first page, or none. */
+type PopoverList = Readonly<{ notifications: NotificationPageDto | null }>
 
 /**
  * `shell.actions`: top-bar notification bell with unread badge. Mounted only while
@@ -24,12 +37,13 @@ export function formatUnreadBadge(count: number): string | null {
  */
 export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 	const { t } = useLingui()
-	const root = useRouteLoaderData<typeof rootLoader>('root')
+	const viewer = useViewer()
+	const unread = useNotificationsUnread()
 	const location = useLocation()
 	const [open, setOpen] = useState(false)
-	const narrow = useMediaQuery(NARROW_QUERY)
+	const narrow = useNotificationsNarrow()
 	// Loads the first page from the `/notifications` route loader each time the popover opens.
-	const list = useFetcher<typeof notificationsLoader>({ key: 'notification-popover' })
+	const list = useFetcher<PopoverList>({ key: 'notification-popover' })
 	// Mark-read posts go to the `/notifications` action, which also revalidates the root badge.
 	// This fetcher lives in the bell, which stays mounted, so a post outlives the popover closing.
 	const mark = useFetcher<{ error?: string }>({ key: 'notification-mark' })
@@ -60,10 +74,9 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 		if (open) setOpen(false)
 	}
 
-	const user = meta?.viewer.user ?? root?.meta?.viewer.user
+	const user = meta?.viewer.user ?? viewer?.user
 	if (!user) return null
 
-	const unread = root?.unreadNotifications ?? 0
 	const badge = formatUnreadBadge(unread)
 	const active = open || location.pathname === '/notifications'
 	const label = unread > 0 ? t`通知（${unread} 条未读）` : t`通知`
@@ -234,7 +247,7 @@ function PopoverRow({
 		<>
 			{item.actor !== null ? (
 				<span className="mt-0.5 shrink-0">
-					<UserAvatar user={item.actor} size="sm" />
+					<NotificationsUserAvatar user={item.actor} size="sm" />
 				</span>
 			) : (
 				<span

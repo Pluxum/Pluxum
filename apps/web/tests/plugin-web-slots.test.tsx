@@ -21,6 +21,7 @@ const SERVED: Readonly<Record<string, readonly string[]>> = {
 	'forum-activitypub': ['user.profile.tabs'],
 	'forum-digest': ['home.banner', 'user.profile.tabs'],
 	'forum-accounts': ['shell.notice', 'user.profile.tabs'],
+	'forum-notifications': ['shell.actions'],
 	'forum-moderation': ['post.actions', 'user.manage', 'user.profile.tabs'],
 	'forum-anonymous': ['composer.toolbar', 'post.footer', 'thread.badges'],
 	'forum-wiki': ['post.actions', 'post.footer', 'thread.badges'],

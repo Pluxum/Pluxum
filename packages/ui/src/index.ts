@@ -1,4 +1,4 @@
-export { buttonVariants } from '@heroui/react'
+export { buttonVariants, Popover } from '@heroui/react'
 export * from './context'
 export * from './api-errors'
 export * from './bottom-sheet'

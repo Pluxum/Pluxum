@@ -4,6 +4,7 @@ import type { ExtActionState, PostHotkey, ThreadHref, WebHostBridge } from '@plu
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useRouteLoaderData } from 'react-router'
 
+import { UserAvatar } from '../components/forum/user-avatar'
 import { FoldListButton, useOpenThreadRef, useStageLinks } from '../components/stage/stage'
 import { ThreadList } from '../components/forum/rows'
 import type { loader as rootLoader } from '../root'
@@ -11,6 +12,7 @@ import { useComposerOptions } from './composer-options'
 import { useExtAction } from './ext-action'
 import { isExtensionRunning } from './extensions'
 import { appHotkeys } from './hotkeys'
+import { NARROW_QUERY, useMediaQuery } from './media'
 import { useIsTargetPost } from './target-post'
 import { useThreadContext } from './thread-context'
 
@@ -51,6 +53,14 @@ function useHostThreadHref(): ThreadHref {
 	return useStageLinks().detail
 }
 
+function useHostNotificationsUnread(): number {
+	return useRouteLoaderData<typeof rootLoader>('root')?.unreadNotifications ?? 0
+}
+
+function useHostNotificationsNarrow(): boolean {
+	return useMediaQuery(NARROW_QUERY)
+}
+
 /** The editor's pieces load on demand: Tiptap's suggestion code is not for pages without a text box. */
 function loadEditorHost() {
 	return import('../components/composer/editor-host').then((module) => module.editorHost)
@@ -70,5 +80,8 @@ export const webHostBridge: WebHostBridge = Object.freeze({
 	useThreadHref: useHostThreadHref,
 	useOpenThreadRef,
 	FoldListButton,
+	useNotificationsUnread: useHostNotificationsUnread,
+	useNotificationsNarrow: useHostNotificationsNarrow,
+	NotificationsUserAvatar: UserAvatar,
 	loadEditorHost,
 })
