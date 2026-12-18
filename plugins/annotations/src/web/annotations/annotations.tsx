@@ -1,11 +1,12 @@
-import { isRecord } from '@pluxum/domain'
+import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { ChevronDown, MessageSquareQuote, Trash2 } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { useRevalidator, useRouteLoaderData } from 'react-router'
+import { useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useThread, useViewer } from '@pluxum/sdk/web'
 
 import {
 	Button,
@@ -18,9 +19,6 @@ import {
 	ConfirmDialog,
 } from '@pluxum/ui'
 import { getForumJson, postExtJson as postForumExtJson } from '@pluxum/ui'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-annotations'
 const QUOTE_MAX = 300
@@ -71,9 +69,9 @@ export function useAnnotationsEnabled(): boolean {
 }
 
 /** `thread.header`: persisted toggle allowing signed-in readers to turn selection annotations on/off. */
-export function AnnotationToggle(_props: SlotProps['thread.header']) {
+export function AnnotationToggle() {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+	const viewer = useViewer()?.user ?? null
 	const enabled = useAnnotationsEnabled()
 	if (viewer === null) return null
 	const toggleLabel = enabled ? t`关闭划词批注` : t`开启划词批注`
@@ -177,9 +175,9 @@ async function postExtJson(
 }
 
 /** `post.footer`: shows annotation count and expands inline highlight comments for this post. */
-export function AnnotationFooter({ post }: SlotProps['post.footer']) {
+export function AnnotationFooter({ post }: { post: PostDto }) {
 	const { t, i18n } = useLingui()
-	const context = useThreadContext()
+	const context = useThread()
 	const queryClient = useQueryClient()
 	const revalidator = useRevalidator()
 	const [open, setOpen] = useState(false)
@@ -558,9 +556,9 @@ function contextAroundRange(postEl: Element, range: Range): { prefix: string; su
 }
 
 /** `thread.view`: detects text selection inside `.post-body[data-post-id]`, renders highlights, and offers inline annotation creation. */
-export function AnnotationLayer({ thread }: SlotProps['thread.view']) {
+export function AnnotationLayer({ thread }: { thread: ThreadDto; atEnd: boolean }) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+	const viewer = useViewer()?.user ?? null
 	const enabled = useAnnotationsEnabled()
 	const queryClient = useQueryClient()
 	const revalidator = useRevalidator()
