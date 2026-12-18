@@ -1,4 +1,4 @@
-import type { MetaDto, NotificationDto } from '@pluxum/domain'
+import { resolveNotificationHref, type MetaDto, type NotificationDto } from '@pluxum/domain'
 import { Popover } from '@heroui/react'
 import { Bell } from 'lucide-react'
 import { useState } from 'react'
@@ -11,7 +11,6 @@ import { UserAvatar } from '../../components/forum/user-avatar'
 import { StageLink } from '../../components/stage/stage'
 import { Button, BottomSheet, MetaItem, MetaList, Timestamp, KeyboardScope } from '@pluxum/ui'
 import { NARROW_QUERY, useMediaQuery } from '../../lib/media'
-import { resolveNotificationHref } from './href'
 
 export function formatUnreadBadge(count: number): string | null {
 	if (!Number.isFinite(count) || count <= 0) return null

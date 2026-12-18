@@ -396,6 +396,10 @@ export const UI_SLOTS = [
 	'composer.toolbar',
 	'composer.editor',
 	'shell.actions',
+	/** Above every page's content, in the shell: a notice about the signed-in member (an unconfirmed address). */
+	'shell.notice',
+	/** In the dialog where staff manage a member's account, on the member's profile. */
+	'user.manage',
 	/** Once per page: turns links in rendered posts into cards (a quoted thread). */
 	'post.embeds',
 	/** Beside the home feed on wide screens, under the community panel (hot topics). */

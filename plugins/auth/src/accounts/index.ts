@@ -212,7 +212,10 @@ export class ForumAccountsPlugin extends definePlugin({
 			}),
 		)
 		this.ctx.onDispose(
-			this.forum.registerUiSlots({ id: ACCOUNTS_EXT_ID, slots: ['user.profile.tabs'] }),
+			this.forum.registerUiSlots({
+				id: ACCOUNTS_EXT_ID,
+				slots: ['user.profile.tabs', 'shell.notice'],
+			}),
 		)
 		// However a forum user is removed, its login goes with it.
 		this.ctx.onDispose(
