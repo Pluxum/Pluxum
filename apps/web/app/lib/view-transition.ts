@@ -75,3 +75,28 @@ export function withThemeReveal(update: () => void, origin: { x: number; y: numb
 	root.style.setProperty('--reveal-r', `${radius}px`)
 	withViewTransition(update, 'theme')
 }
+
+/**
+ * Every View Transition, the router's navigations included, rejects `ready`, `updateCallbackDone`
+ * and `finished` when the browser aborts it (a newer transition, a slow DOM update, a background
+ * tab). Nothing here awaits those promises, so mark them handled once for the whole page instead of
+ * reporting each abort as an unhandled rejection.
+ */
+export function guardViewTransitions(): void {
+	const start: unknown = Reflect.get(document, 'startViewTransition')
+	if (typeof start !== 'function') return
+	Object.defineProperty(document, 'startViewTransition', {
+		configurable: true,
+		writable: true,
+		value(this: Document, ...args: unknown[]): unknown {
+			const transition: unknown = Reflect.apply(start, this, args)
+			if (typeof transition === 'object' && transition !== null) {
+				for (const key of ['ready', 'updateCallbackDone', 'finished']) {
+					const settled: unknown = Reflect.get(transition, key)
+					if (settled instanceof Promise) settled.catch(() => undefined)
+				}
+			}
+			return transition
+		},
+	})
+}
