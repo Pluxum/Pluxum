@@ -1,28 +1,35 @@
-import type { ThreadDto } from '@pluxum/domain'
+import { previewTarget, type PostDto, type PreviewTarget, type ThreadDto } from '@pluxum/domain'
 import { useQuery } from '@tanstack/react-query'
 import { MessageSquare, Send } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useFetcher, useRouteLoaderData } from 'react-router'
+import { useFetcher } from 'react-router'
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Composer } from '../../components/composer/composer'
 import {
-	CARD_STALE_MS,
-	loadCard,
-	previewCacheKey,
-	type Card,
-} from '../../components/hover/hover-cards'
-import { StageLink, useStageNavigate } from '../../components/stage/stage'
-import { Button, FormError, MetaItem, MetaList, DialogModal } from '@pluxum/ui'
-import { previewTarget, type PreviewTarget } from '../../lib/preview'
-import { getForumJson } from '@pluxum/ui'
-import { STREAM_LABEL } from '../../lib/stream'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
+	QuotesComposer,
+	useMeta,
+	useQuotesPreview,
+	useThread,
+	type QuotesPreviewCard,
+} from '@pluxum/sdk/web'
+import {
+	Button,
+	FormError,
+	MetaItem,
+	MetaList,
+	DialogModal,
+	StageLink,
+	getForumJson,
+	useStageNavigate,
+	type MenuItem,
+} from '@pluxum/ui'
 
 const EXT_ID = 'forum-quotes'
+
+/** What the notes stream is called on a card, in the reader's language. */
+const STREAM_LABEL = msg({ message: '动态', context: 'tab: notes' })
 
 /** What the home route's action answers a note with. */
 type NoteResult = { posted: string } | { noteError: string }
@@ -70,10 +77,16 @@ function linkText(text: string): string {
  * comment with the floor's link as a paragraph of its own, which shows as that card. Once posted,
  * the new note opens.
  */
-export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions']) {
+export function ForwardAction({
+	post,
+	setMenuItems,
+}: {
+	post: PostDto
+	setMenuItems: (items: readonly MenuItem[]) => void
+}) {
 	const { t } = useLingui()
-	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
-	const context = useThreadContext()
+	const meta = useMeta()
+	const context = useThread()
 	const fetcher = useFetcher<NoteResult>()
 	const navigate = useStageNavigate()
 	const [open, setOpen] = useState(false)
@@ -139,14 +152,12 @@ export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions'])
 			}
 		>
 			<FormError message={error} />
-			<Composer
+			<QuotesComposer
 				name="comment"
 				label={t`动态内容`}
 				hideLabel
 				maxLength={
-					meta === undefined || meta === null
-						? undefined
-						: Math.max(0, meta.limits.noteBodyMax - link.length - 2)
+					meta === null ? undefined : Math.max(0, meta.limits.noteBodyMax - link.length - 2)
 				}
 				rows={3}
 				placeholder={t`说点什么…`}
@@ -158,7 +169,7 @@ export function ForwardAction({ post, setMenuItems }: SlotProps['post.actions'])
 }
 
 /** `thread.sidebar`: 「被引用」, the newest posts that link to this thread. */
-export function QuotedBySidebar({ thread }: SlotProps['thread.sidebar']) {
+export function QuotedBySidebar({ thread }: { thread: ThreadDto }) {
 	const { t } = useLingui()
 	const count = quotedByOf(thread)
 	const loaded = useQuery({
@@ -292,38 +303,29 @@ export function QuoteCards() {
 /** The card of the floor being reposted, under the comment box. */
 function QuotePreview({ target }: { target: PreviewTarget }) {
 	const shown = useCard(target)
-	if (shown?.kind !== 'thread') return null
+	if (shown === undefined) return null
 	return <CardBody card={shown} floor={target.kind === 'thread' ? target.floor : null} />
 }
 
-function useCard(target: PreviewTarget): Card | undefined {
-	const key = previewCacheKey(target)
-	return useQuery({
-		queryKey: ['hover-card', key],
-		queryFn: ({ signal }) => loadCard(target, signal),
-		staleTime: CARD_STALE_MS,
-		retry: false,
-	}).data
+/** The card of a thread link, from the host's preview cache; none for a profile link. */
+function useCard(target: PreviewTarget): QuotesPreviewCard | undefined {
+	const thread = target.kind === 'thread' ? target : null
+	const card = useQuotesPreview({ ref: thread?.ref ?? '', floor: thread?.floor ?? null })
+	return thread === null ? undefined : card
 }
 
 function QuoteCard({ target, text }: { target: PreviewTarget; text: HTMLElement }) {
 	const shown = useCard(target)
-	const ready = shown?.kind === 'thread'
+	const ready = shown !== undefined
 	// Until it loads, or when the thread is gone or hidden, the link shows as its words.
 	useEffect(() => {
 		text.classList.toggle('sr-only', ready)
 	}, [text, ready])
-	if (shown?.kind !== 'thread') return null
+	if (shown === undefined) return null
 	return <CardBody card={shown} floor={target.kind === 'thread' ? target.floor : null} />
 }
 
-function CardBody({
-	card,
-	floor,
-}: {
-	card: Extract<Card, Readonly<{ kind: 'thread' }>>
-	floor: number | null
-}) {
+function CardBody({ card, floor }: { card: QuotesPreviewCard; floor: number | null }) {
 	const { t, i18n } = useLingui()
 	const noteAuthor = card.author
 	return (

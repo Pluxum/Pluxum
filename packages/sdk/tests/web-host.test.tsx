@@ -9,8 +9,10 @@ import {
 	useComposerOptions,
 	useExtensionRunning,
 	useMeta,
+	QuotesComposer,
 	useNotificationsNarrow,
 	useNotificationsUnread,
+	useQuotesPreview,
 	NotificationsUserAvatar,
 	ThreadList,
 	useOpenThreadRef,
@@ -85,6 +87,8 @@ function Probe() {
 			<span data-running>{String(useExtensionRunning('forum-solved'))}</span>
 			<ThreadList items={[]} hrefOf={() => ''} />
 			<FoldListButton />
+			<span data-quote>{useQuotesPreview({ ref: '1001-a', floor: null })?.title ?? 'none'}</span>
+			<QuotesComposer name="comment" label="c" />
 			<span data-unread>{useNotificationsUnread()}</span>
 			<span data-narrow>{String(useNotificationsNarrow())}</span>
 			<NotificationsUserAvatar user={{ id: 'u1', handle: 'a', displayName: 'A' }} size="sm" />
@@ -121,6 +125,8 @@ describe('@pluxum/sdk/web list bridge', () => {
 		expect(view.container.querySelector('[data-running]')?.textContent).toBe('false')
 		expect(view.container.querySelector('[data-meta]')?.textContent).toBe('undefined')
 		expect(view.container.querySelector('[data-compose]')?.textContent).toBe('false')
+		expect(view.container.querySelector('[data-quote]')?.textContent).toBe('none')
+		expect(view.container.querySelector('[data-composer]')).toBeNull()
 		expect(view.container.querySelector('[data-unread]')?.textContent).toBe('0')
 		expect(view.container.querySelector('[data-narrow]')?.textContent).toBe('false')
 		expect(view.container.querySelector('[data-avatar]')).toBeNull()
@@ -143,6 +149,11 @@ describe('@pluxum/sdk/web list bridge', () => {
 			useThreadHref: () => (ref) => `/tags/a/t/${ref}?order=new`,
 			useOpenThreadRef: () => '7',
 			FoldListButton: () => <button data-fold type="button" />,
+			useQuotesPreview: (target) =>
+				target.ref === '1001-a'
+					? { title: 'T', category: null, author: 'A', replies: 2, excerpt: 'e' }
+					: undefined,
+			QuotesComposer: (props) => <textarea data-composer={props.name} />,
 			useNotificationsUnread: () => 5,
 			useNotificationsNarrow: () => true,
 			NotificationsUserAvatar: (props) => <i data-avatar={props.user.id} data-size={props.size} />,
@@ -162,6 +173,8 @@ describe('@pluxum/sdk/web list bridge', () => {
 		expect(view.container.querySelector('[data-compose]')?.textContent).toBe('true')
 		expect(view.container.querySelector('[data-list="0"]')).not.toBeNull()
 		expect(view.container.querySelector('[data-fold]')).not.toBeNull()
+		expect(view.container.querySelector('[data-quote]')?.textContent).toBe('T')
+		expect(view.container.querySelector('[data-composer="comment"]')).not.toBeNull()
 		expect(view.container.querySelector('[data-unread]')?.textContent).toBe('5')
 		expect(view.container.querySelector('[data-narrow]')?.textContent).toBe('true')
 		expect(view.container.querySelector('[data-avatar="u1"]')?.getAttribute('data-size')).toBe('sm')

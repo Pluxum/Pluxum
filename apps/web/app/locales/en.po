@@ -251,10 +251,10 @@ msgstr "{newCount} new"
 msgid "{newReplies} 条新回复"
 msgstr "{newReplies} new"
 
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/components/forum/rows.tsx
 #: app/components/hover/hover-cards.tsx
 #: app/routes/thread.tsx
-#: app/slots/forum-quotes/quotes.tsx
 msgid "{noteAuthor} 的动态"
 msgstr "{noteAuthor}'s update"
 
@@ -504,7 +504,7 @@ msgstr "Wiki"
 msgid "Wiki 协作主楼"
 msgstr "Wiki opening post"
 
-#: app/slots/forum-quotes/quotes.tsx
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/slots/forum-solved/solved.tsx
 msgid "一位成员"
 msgstr "A member"
@@ -1380,6 +1380,7 @@ msgstr "Failed to load. Please try again."
 msgid "动态"
 msgstr "Notes"
 
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/lib/stream.ts
 #: app/routes/search.tsx
 #: app/routes/user.tsx
@@ -1395,8 +1396,8 @@ msgstr "A note cannot have an accepted answer"
 msgid "动态不需要标题"
 msgstr "A note does not need a title"
 
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/components/forum/note-card.tsx
-#: app/slots/forum-quotes/quotes.tsx
 msgid "动态内容"
 msgstr "Note"
 
@@ -1452,9 +1453,9 @@ msgstr "Post a note"
 msgid "发布"
 msgstr "Publish"
 
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/components/forum/note-card.tsx
 #: app/routes/thread-new.tsx
-#: app/slots/forum-quotes/quotes.tsx
 msgctxt "verb"
 msgid "发布"
 msgstr "Post"
@@ -1563,6 +1564,7 @@ msgstr "Unfollow"
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/admin/rows.tsx
 #: app/components/composer/rich-editor.tsx
@@ -1579,7 +1581,6 @@ msgstr "Unfollow"
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-forks/forks.tsx
-#: app/slots/forum-quotes/quotes.tsx
 msgid "取消"
 msgstr "Cancel"
 
@@ -4191,7 +4192,7 @@ msgstr "Reported author: "
 msgid "被关注时通知"
 msgstr "Notify when followed"
 
-#: app/slots/forum-quotes/quotes.tsx
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 msgid "被引用"
 msgstr "Quoted by"
 
@@ -4361,7 +4362,7 @@ msgstr "Description"
 msgid "说明为什么从该楼延伸讨论…"
 msgstr "Describe why you are branching out from this floor…"
 
-#: app/slots/forum-quotes/quotes.tsx
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 msgid "说点什么…"
 msgstr "Say something…"
 
@@ -4497,7 +4498,7 @@ msgstr "Convert to thread"
 msgid "转为主题帖需要一个标题"
 msgstr "Converting to a thread needs a title"
 
-#: app/slots/forum-quotes/quotes.tsx
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 msgid "转发"
 msgstr "Repost"
 
