@@ -1,15 +1,12 @@
+import type { CategoryDto } from '@pluxum/domain'
 import { useQuery } from '@tanstack/react-query'
 import { Cloud, CloudSun, Flame, Snowflake, type LucideIcon } from 'lucide-react'
-import { useRouteLoaderData } from 'react-router'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { StageLink } from '../../components/stage/stage'
-import { MetaItem, MetaList, Panel } from '@pluxum/ui'
-import { getForumJson } from '@pluxum/ui'
-import type { loader as forumStageLoader } from '../../routes/forum-stage'
-import type { SlotProps } from '../slots'
+import { useWeatherCategories } from '@pluxum/sdk/web'
+import { getForumJson, MetaItem, MetaList, Panel, StageLink } from '@pluxum/ui'
 
 const EXT_ID = 'forum-weather'
 /** The plugin works the weather out every 10 minutes; asking more often shows nothing new. */
@@ -113,7 +110,10 @@ function useDetail(weather: Weather): string[] {
 }
 
 /** `category.header`: the category's weather under its title, as an independent pill tag. */
-export function WeatherHeader({ category, compact }: SlotProps['category.header']) {
+export function WeatherHeader({
+	category,
+	compact,
+}: Readonly<{ category: CategoryDto; compact?: boolean }>) {
 	const { i18n } = useLingui()
 	const weather = useWeather(category.id)
 	if (compact === true || weather === undefined) return null
@@ -141,7 +141,7 @@ function WeatherLine({ weather, label }: { weather: Weather; label: string }) {
 }
 
 /** `category.badges`: the weather's badge beside a category in the rail and lists; details on hover. */
-export function WeatherBadge({ categoryId }: SlotProps['category.badges']) {
+export function WeatherBadge({ categoryId }: Readonly<{ categoryId: string }>) {
 	const weather = useWeather(categoryId)
 	if (weather === undefined) return null
 	return <WeatherIcon weather={weather} />
@@ -168,8 +168,7 @@ function WeatherIcon({ weather }: { weather: Weather }) {
 export function WeatherSummary() {
 	const { t, i18n } = useLingui()
 	const weatherMap = useAllWeather()
-	const categories =
-		useRouteLoaderData<typeof forumStageLoader>('routes/forum-stage')?.categories ?? []
+	const categories = useWeatherCategories()
 	if (weatherMap === undefined) return null
 
 	const entries: Array<{ id: string; slug: string; name: string; weather: Weather }> = []

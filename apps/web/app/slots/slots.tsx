@@ -34,7 +34,6 @@ import { NotificationBell } from './forum-notifications/bell'
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
 import { ProfileCollections, SaveAction } from './forum-collections/collections'
 import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
-import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
 import {
 	AnnotationFooter,
 	AnnotationLayer,
@@ -154,11 +153,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'composer.toolbar': PollToolbarButton,
 		'post.actions': AddPollAction,
 		'thread.badges': PollBadge,
-	},
-	'forum-weather': {
-		'category.header': WeatherHeader,
-		'category.badges': WeatherBadge,
-		'home.sidebar': WeatherSummary,
 	},
 	'forum-attachments': {
 		'post.footer': AttachmentsFooter,
