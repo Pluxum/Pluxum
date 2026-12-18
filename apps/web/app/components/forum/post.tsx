@@ -1,4 +1,5 @@
 import type { PageDto, PostDto } from '@pluxum/domain'
+import type { ReplaceableComponentProps } from '@pluxum/sdk/web'
 import { ChevronDown, ChevronUp, MessageSquareReply, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Form, Link, useActionData, useFetcher, useNavigation } from 'react-router'
@@ -7,6 +8,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useActiveEditor } from '../../lib/active-editors'
 import { isAnonymousUser } from '../../lib/anonymous'
 import { storeDraft } from '../../lib/drafts'
+import { Replaceable } from '../../lib/replaceable'
 import { withoutLeadingTitle } from '../../lib/post-html'
 import { PostFooterSlots, usePostMenuSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
@@ -165,51 +167,13 @@ export function PostCard({
 						{actions}
 					</div>
 				) : (
-					<div className="-mt-1 flex min-w-0 items-center gap-2">
-						<div className="text-ink-weak flex min-w-0 flex-1 items-center gap-x-3 text-meta">
-							<MetaList className="flex-wrap">
-								<li className="flex min-w-0 items-center gap-x-1.5">
-									{anonymous ? (
-										<span className="text-ink-strong truncate text-body font-bold">
-											{post.author.displayName}
-										</span>
-									) : (
-										<Link
-											to={`/u/${post.author.handle}`}
-											viewTransition
-											className="text-ink-strong truncate text-body font-bold hover:underline"
-										>
-											{post.author.displayName}
-										</Link>
-									)}
-									{byThreadAuthor && !(anonymous && post.author.handle === 'anon-0') && (
-										<Tag>
-											<Trans>楼主</Trans>
-										</Tag>
-									)}
-								</li>
-								<MetaItem tone="tertiary">
-									<Timestamp iso={post.createdAt} />
-								</MetaItem>
-								{post.editedAt !== null && !post.deleted && (
-									<MetaItem tone="tertiary">
-										<EditedMark post={post} />
-									</MetaItem>
-								)}
-								<MetaItem tone="tertiary">
-									<a
-										href={`#post-${post.number}`}
-										className="hover:text-ink-strong tabular-nums"
-										aria-label={t`第 ${number} 楼的链接`}
-									>
-										#{number}
-									</a>
-								</MetaItem>
-							</MetaList>
-							{copied && <span role="status">{t`已复制链接`}</span>}
-						</div>
-						{actions}
-					</div>
+					<PostHeader
+						post={post}
+						number={number}
+						byThreadAuthor={byThreadAuthor}
+						copied={copied}
+						actions={actions}
+					/>
 				)}
 				{post.deleted ? (
 					<p className="text-ink-weak pt-1 italic">
@@ -219,12 +183,10 @@ export function PostCard({
 					<EditPost post={post} bodyMax={bodyMax} onDone={() => setEditing(false)} />
 				) : (
 					// The forum core has already filtered this HTML against its allowlist.
-					<div
-						data-post-id={post.id}
-						className={`post-body${continued ? '' : ' pt-1'}${post.bodyFormat === 'plain' ? ' post-body--plain' : ''}`}
-						dangerouslySetInnerHTML={{
-							__html: opening ? withoutLeadingTitle(post.bodyHtml, threadTitle) : post.bodyHtml,
-						}}
+					<PostBody
+						post={post}
+						html={opening ? withoutLeadingTitle(post.bodyHtml, threadTitle) : post.bodyHtml}
+						variant={continued ? 'continued' : 'floor'}
 					/>
 				)}
 				{!post.deleted && !editing && (
@@ -256,6 +218,84 @@ export function PostCard({
 		</li>
 	)
 }
+
+/** The head of a top-level floor: author, time, number and the actions the card hands over. */
+function BuiltInPostHeader({
+	post,
+	number,
+	byThreadAuthor,
+	copied,
+	actions,
+}: ReplaceableComponentProps['PostHeader']) {
+	const { t } = useLingui()
+	const anonymous = isAnonymousUser(post.author)
+	return (
+		<div className="-mt-1 flex min-w-0 items-center gap-2">
+			<div className="text-ink-weak flex min-w-0 flex-1 items-center gap-x-3 text-meta">
+				<MetaList className="flex-wrap">
+					<li className="flex min-w-0 items-center gap-x-1.5">
+						{anonymous ? (
+							<span className="text-ink-strong truncate text-body font-bold">
+								{post.author.displayName}
+							</span>
+						) : (
+							<Link
+								to={`/u/${post.author.handle}`}
+								viewTransition
+								className="text-ink-strong truncate text-body font-bold hover:underline"
+							>
+								{post.author.displayName}
+							</Link>
+						)}
+						{byThreadAuthor && !(anonymous && post.author.handle === 'anon-0') && (
+							<Tag>
+								<Trans>楼主</Trans>
+							</Tag>
+						)}
+					</li>
+					<MetaItem tone="tertiary">
+						<Timestamp iso={post.createdAt} />
+					</MetaItem>
+					{post.editedAt !== null && !post.deleted && (
+						<MetaItem tone="tertiary">
+							<EditedMark post={post} />
+						</MetaItem>
+					)}
+					<MetaItem tone="tertiary">
+						<a
+							href={`#post-${post.number}`}
+							className="hover:text-ink-strong tabular-nums"
+							aria-label={t`第 ${number} 楼的链接`}
+						>
+							#{number}
+						</a>
+					</MetaItem>
+				</MetaList>
+				{copied && <span role="status">{t`已复制链接`}</span>}
+			</div>
+			{actions}
+		</div>
+	)
+}
+
+/** An extension may replace it (`PostHeader`). */
+const PostHeader = Replaceable('PostHeader', BuiltInPostHeader)
+
+const POST_BODY_SPACING = { floor: ' pt-1', continued: '', reply: ' mt-0.5' } as const
+
+/** A post's text, from the HTML the forum core has already filtered against its allowlist. */
+function BuiltInPostBody({ post, html, variant }: ReplaceableComponentProps['PostBody']) {
+	return (
+		<div
+			data-post-id={post.id}
+			className={`post-body${POST_BODY_SPACING[variant]}${post.bodyFormat === 'plain' ? ' post-body--plain' : ''}`}
+			dangerouslySetInnerHTML={{ __html: html }}
+		/>
+	)
+}
+
+/** An extension may replace it (`PostBody`). */
+const PostBody = Replaceable('PostBody', BuiltInPostBody)
 
 /** How many replies of a floor one request fetches when the visitor asks for the rest. */
 const REPLY_PAGE = 50
@@ -503,12 +543,7 @@ function FloorReply({
 							<EditPost post={reply} bodyMax={bodyMax} onDone={() => setEditing(false)} compact />
 						</div>
 					) : (
-						<div
-							data-post-id={reply.id}
-							className={`post-body mt-0.5${reply.bodyFormat === 'plain' ? ' post-body--plain' : ''}`}
-							// The forum core has already filtered this HTML against its allowlist.
-							dangerouslySetInnerHTML={{ __html: reply.bodyHtml }}
-						/>
+						<PostBody post={reply} html={reply.bodyHtml} variant="reply" />
 					)}
 					<div className="text-ink-weak mt-0.5 flex items-center gap-2 text-meta">
 						<Timestamp iso={reply.createdAt} />

@@ -34,7 +34,6 @@ import {
 	PaneBar,
 	Panel,
 	TabIndicator,
-	Tag,
 	Timestamp,
 	TextInputField,
 	DialogModal,
@@ -60,7 +59,7 @@ import {
 	UserHeaderSlots,
 } from '../slots/slots'
 import { badgeRoles, roleLabel } from '../lib/roles'
-import { RoleDot, RoleManager } from '../components/forum/role-manager'
+import { RoleManager, UserBadge } from '../components/forum/role-manager'
 import { pageTitle } from '../lib/site'
 import { isExtensionRunning } from '../lib/extensions'
 
@@ -268,10 +267,11 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 												</h1>
 												<span className="text-ink-weak font-mono text-meta">@{user.handle}</span>
 												{shownRoles.map((role) => (
-													<Tag key={role.id} tone="accent">
-														<RoleDot role={role} />
-														{roleLabel(i18n, role.id, roleList)}
-													</Tag>
+													<UserBadge
+														key={role.id}
+														role={role}
+														label={roleLabel(i18n, role.id, roleList)}
+													/>
 												))}
 												{!ghost && <UserHeaderSlots user={user} part="badges" />}
 											</div>
