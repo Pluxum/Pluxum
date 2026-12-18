@@ -195,6 +195,10 @@ msgid "{kind, select, unknown {未知用户} member {论坛成员} other {未知
 msgstr "{kind, select, unknown {未知用户} member {论坛成员} other {未知用户}}"
 
 #: app/components/shell/rail/rail-item.tsx
+msgid "{label}（{badge} 条{badgeNoun}）"
+msgstr "{label}（{badge} 条{badgeNoun}）"
+
+#: app/components/shell/rail/rail-item.tsx
 msgid "{label}（{badge} 条未读）"
 msgstr "{label}（{badge} 条未读）"
 
@@ -2306,6 +2310,7 @@ msgid "待发布的定时内容"
 msgstr "待发布的定时内容"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
+#: app/components/shell/rail/rail.tsx
 msgid "待处理"
 msgstr "待处理"
 
