@@ -18,7 +18,7 @@ import {
 	Timestamp,
 	DialogModal,
 } from '@pluxum/ui'
-import { apiErrorTextOfBody } from '../lib/api-errors'
+import { apiErrorTextOfBody } from '@pluxum/ui'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { loginHref } from '../lib/login'

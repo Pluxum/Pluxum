@@ -7,7 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, FormError, Panel, SectionLabel } from '@pluxum/ui'
 import { useExtAction } from '../../lib/ext-action'
-import { getForumJson, postExtJson } from '../../lib/query'
+import { getForumJson, postExtJson } from '@pluxum/ui'
 import type { loader as rootLoader } from '../../root'
 
 const EXT_ID = 'forum-follows'

@@ -3,7 +3,7 @@ import { useHotkey } from '@tanstack/react-hotkeys'
 import { useEffect, useState } from 'react'
 
 import { appHotkeys } from '../../lib/hotkeys'
-import { postExtJson } from '../../lib/query'
+import { postExtJson } from '@pluxum/ui'
 
 function markRead(threadId: string, signal?: AbortSignal): Promise<unknown> {
 	return postExtJson(READS_EXT_ID, 'mark', { threadId }, { signal }).catch(() => {

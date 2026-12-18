@@ -7,6 +7,7 @@ import { useRouteLoaderData } from 'react-router'
 import { FoldListButton, useOpenThreadRef, useStageLinks } from '../components/stage/stage'
 import { ThreadList } from '../components/forum/rows'
 import type { loader as rootLoader } from '../root'
+import { useComposerOptions } from './composer-options'
 import { useExtAction } from './ext-action'
 import { isExtensionRunning } from './extensions'
 import { appHotkeys } from './hotkeys'
@@ -15,6 +16,10 @@ import { useThreadContext } from './thread-context'
 
 function useHostViewer() {
 	return useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer ?? null
+}
+
+function useHostMeta() {
+	return useRouteLoaderData<typeof rootLoader>('root')?.meta ?? null
 }
 
 function useHostExtensionRunning(extId: string): boolean {
@@ -54,6 +59,8 @@ function loadEditorHost() {
 /** One bridge for the whole page, so plugin hooks keep their order across renders. */
 export const webHostBridge: WebHostBridge = Object.freeze({
 	useViewer: useHostViewer,
+	useMeta: useHostMeta,
+	useComposerOptions,
 	useExtensionRunning: useHostExtensionRunning,
 	useThread: useThreadContext,
 	useExtAction: useHostExtAction,

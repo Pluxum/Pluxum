@@ -8,7 +8,7 @@ import { MetaItem, MetaList, Tag, ConfirmDialog, ErrorDialog } from '@pluxum/ui'
 import { useExtAction } from '../../lib/ext-action'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '../../routes/ext-action'
+import type { ExtActionResult } from '@pluxum/sdk/web'
 import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-wiki'

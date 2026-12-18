@@ -20,7 +20,7 @@ import {
 	DialogModal,
 } from '@pluxum/ui'
 import { useComposerOptions } from '../../lib/composer-options'
-import { getForumJson, postExtJson } from '../../lib/query'
+import { getForumJson, postExtJson } from '@pluxum/ui'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'

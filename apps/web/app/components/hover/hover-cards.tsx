@@ -9,7 +9,7 @@ import { useLingui } from '@lingui/react/macro'
 
 import { parseFloorLocation } from '../../lib/activity'
 import { withoutLeadingTitle } from '../../lib/post-html'
-import { getForumJson } from '../../lib/query'
+import { getForumJson } from '@pluxum/ui'
 import { excerptOf, previewTarget, type PreviewTarget } from '../../lib/preview'
 import { UserHeaderSlots } from '../../slots/slots'
 import { STREAM_LABEL } from '../../lib/stream'

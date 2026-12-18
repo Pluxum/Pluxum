@@ -1,13 +1,11 @@
 import { data } from 'react-router'
 import { t } from '@lingui/core/macro'
 
+import type { ExtActionResult } from '@pluxum/sdk/web'
+
 import type { Route } from './+types/ext-action'
 import { forumApi } from '../lib/forum-api.server'
 import { i18nFromRequest } from '../lib/i18n.server'
-
-export type ExtActionResult =
-	| Readonly<{ ok: true; value: unknown }>
-	| Readonly<{ ok: false; error: string }>
 
 // Slot components submit JSON here with a fetcher. Going through a route action, rather than
 // calling the API from the browser, makes React Router reload the page's data afterwards, so

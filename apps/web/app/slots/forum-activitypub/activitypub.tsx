@@ -6,7 +6,7 @@ import { useRouteLoaderData, useSearchParams } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, FormError, Panel, SectionLabel, Tag } from '@pluxum/ui'
-import { getForumJson, postExtJson } from '../../lib/query'
+import { getForumJson, postExtJson } from '@pluxum/ui'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 

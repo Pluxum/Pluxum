@@ -1,22 +1,7 @@
+import type { ComposerOptionsState, ScheduleOptionMode } from '@pluxum/sdk/web'
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 
-export type ScheduleOptionMode = 'none' | 'scheduled' | 'capsule'
-
-export type ComposerOptionsState = Readonly<{
-	inProvider: boolean
-	scheduleMode: ScheduleOptionMode
-	hasPoll: boolean
-	hasBounty: boolean
-	hasLive: boolean
-	anonymous: boolean
-	title: string
-	setScheduleMode: (mode: ScheduleOptionMode) => void
-	setHasPoll: (on: boolean) => void
-	setHasBounty: (on: boolean) => void
-	setHasLive: (on: boolean) => void
-	setAnonymous: (on: boolean) => void
-	setTitle: (title: string) => void
-}>
+export type { ComposerOptionsState, ScheduleOptionMode }
 
 const NOOP = () => undefined
 

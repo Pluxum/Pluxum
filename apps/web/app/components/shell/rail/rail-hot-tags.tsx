@@ -3,7 +3,7 @@ import { useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { Hash } from 'lucide-react'
 
-import { getForumJson } from '../../../lib/query'
+import { getForumJson } from '@pluxum/ui'
 import { tagSummariesOf } from '../../../lib/tags'
 import { StageLink } from '../../stage/stage'
 

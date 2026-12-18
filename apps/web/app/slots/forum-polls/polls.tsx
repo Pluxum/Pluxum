@@ -18,7 +18,7 @@ import {
 } from '@pluxum/ui'
 import { useComposerOptions } from '../../lib/composer-options'
 import { useExtAction } from '../../lib/ext-action'
-import { getForumJson } from '../../lib/query'
+import { getForumJson } from '@pluxum/ui'
 import { useThreadContext } from '../../lib/thread-context'
 import {
 	POLL_CREATE_WINDOW_MS,

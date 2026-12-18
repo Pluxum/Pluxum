@@ -1,19 +1,9 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-	type ComponentProps,
-	useCallback,
-	useEffect,
-	useLayoutEffect,
-	useMemo,
-	useRef,
-	useState,
-} from 'react'
-import {
-	Link,
 	NavigationType,
 	Outlet,
 	useLocation,
 	useMatches,
-	useNavigate,
 	useNavigation,
 	useNavigationType,
 	useParams,
@@ -74,23 +64,7 @@ export function useStageLinks() {
 	return { stage, detail }
 }
 
-/**
- * A router link that animates the stage with a view transition. Use it for every in-forum
- * navigation so moving between pages, lists and details all share the same motion.
- */
-export function StageLink(props: ComponentProps<typeof Link>) {
-	return <Link viewTransition {...props} />
-}
-
-/** `navigate()` with the stage's view transition. */
-export function useStageNavigate() {
-	const navigate = useNavigate()
-	return useCallback(
-		(to: string, options?: { replace?: boolean }) =>
-			navigate(to, { ...options, viewTransition: true }),
-		[navigate],
-	)
-}
+export { StageLink, useStageNavigate } from '@pluxum/ui'
 
 /**
  * Publishes how the stage is moving on `<html data-stage-motion>` (push / pop / detail / list).

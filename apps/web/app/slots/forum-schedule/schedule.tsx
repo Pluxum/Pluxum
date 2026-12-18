@@ -19,7 +19,7 @@ import {
 } from '@pluxum/ui'
 import { useComposerOptions } from '../../lib/composer-options'
 import { useExtAction } from '../../lib/ext-action'
-import { getForumJson, postExtJson } from '../../lib/query'
+import { getForumJson, postExtJson } from '@pluxum/ui'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 
