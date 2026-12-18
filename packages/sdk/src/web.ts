@@ -1,6 +1,6 @@
 import type { I18n } from '@lingui/core'
 import type { Extensions } from '@tiptap/core'
-import type { ApiError } from '@pluxum/domain'
+import type { ApiError, CategoryDto, PostDto, RoleDto, ThreadDto, UserDto } from '@pluxum/domain'
 import {
 	Component,
 	createContext,
@@ -13,7 +13,7 @@ import {
 	type ReactNode,
 } from 'react'
 
-import type { WebPluginEditorHost } from './web-host.ts'
+import type { InsertAttachment, WebPluginEditorHost } from './web-host.ts'
 
 export { FRONTEND_SHARED_MODULES } from './shared-modules.ts'
 
@@ -73,6 +73,84 @@ export const REPLACEABLE_COMPONENTS: readonly [
 ] = ['PostBody', 'Avatar', 'UserBadge', 'PostHeader', 'ThreadListItem', 'Composer.Toolbar']
 
 export type ReplaceableComponent = (typeof REPLACEABLE_COMPONENTS)[number]
+
+/**
+ * The props of each replaceable component: the smallest set the host's built-in one draws from,
+ * built on `@pluxum/domain` DTOs. The host owns state, links and handlers; it hands over finished
+ * values (`html`, `actions`) so a replacement stays a pure view.
+ */
+export interface ReplaceableComponentProps {
+	/** A post's text: the filtered HTML the forum core rendered, inside the floor or a reply. */
+	readonly PostBody: Readonly<{
+		post: PostDto
+		/** What to show: `post.bodyHtml`, or without the title line an opening post repeats. */
+		html: string
+		/** `floor` a top-level floor, `continued` one that follows its author's floor, `reply` inside a floor. */
+		variant: 'floor' | 'continued' | 'reply'
+	}>
+	/** A member's picture: what an extension attached, or a drawing from their ID. */
+	readonly Avatar: Readonly<{
+		user: UserDto
+		size?: 'sm' | 'md' | 'lg' | 'xl'
+	}>
+	/** A role shown as a badge beside a member's name on their profile. */
+	readonly UserBadge: Readonly<{
+		role: RoleDto
+		/** The role's name in the visitor's language. */
+		label: string
+	}>
+	/** The head of a top-level floor: who wrote it, when, its number and its "…" menu. */
+	readonly PostHeader: Readonly<{
+		post: PostDto
+		/** Position in the thread, 1 for the opening post. */
+		number: number
+		/** Whether the author started the thread (the 「楼主」 tag). */
+		byThreadAuthor: boolean
+		/** The link to this floor was just copied. */
+		copied: boolean
+		/** The host's reply button, "…" menu and the dialogs it opens; render it once. */
+		actions: ReactNode
+	}>
+	/** One topic in a list of threads. */
+	readonly ThreadListItem: Readonly<{
+		thread: ThreadDto
+		/** Where the row opens, beside the list. */
+		href: string
+		isActive: boolean
+		/** Set by lists that mix categories. */
+		category?: Pick<CategoryDto, 'slug' | 'name'>
+		showAuthor: boolean
+		/** The one moment the row shows: the latest activity, or when the thread started. */
+		time: 'last' | 'created'
+		trailingAction?: ReactNode
+	}>
+	/** The buttons running extensions add to the composer's toolbar (not the editor's formatting row). */
+	readonly 'Composer.Toolbar': Readonly<{
+		/** Puts an uploaded file where the visitor is writing. */
+		insert: InsertAttachment
+		/** While writing a thread's opening post, not a reply. */
+		opening: boolean
+		openingKind?: 'topic' | 'note'
+	}>
+}
+
+/**
+ * What a replacement receives: the component's props and `Default`, the host's built-in
+ * implementation taking the same props, so a replacement can wrap or decorate it instead of
+ * redrawing everything.
+ */
+export type ReplacementProps<K extends ReplaceableComponent> = ReplaceableComponentProps[K] &
+	Readonly<{ Default: ComponentType<ReplaceableComponentProps[K]> }>
+
+/** A component that replaces the host's built-in `K` (`WebPluginSpec.replace`). */
+export type ReplacementComponent<K extends ReplaceableComponent> = ComponentType<
+	ReplacementProps<K>
+>
+
+/** `WebPluginSpec.replace`: at most one replacement per component. */
+export type WebPluginReplacements = Readonly<{
+	[K in ReplaceableComponent]?: ReplacementComponent<K>
+}>
 
 /** A call's outcome; a failure carries the API's own error, worded in the visitor's language. */
 export type WebPluginApiResult<T> =
@@ -198,7 +276,13 @@ export interface WebPluginSpec {
 	 * Used while `/meta` lists the extension in `composer.editor`.
 	 */
 	readonly editor?: () => Promise<WebPluginEditorExtension>
-	readonly replace?: Partial<Readonly<Record<ReplaceableComponent, unknown>>>
+	/**
+	 * Replaces host components (`REPLACEABLE_COMPONENTS`) while the extension runs. Each one gets
+	 * the component's props plus `Default`, the built-in. A throw falls back to the built-in. When
+	 * several running extensions replace the same component, the host picks the one whose
+	 * extension ID sorts first (the site owner's choice comes with the admin pages, P4).
+	 */
+	readonly replace?: WebPluginReplacements
 	readonly commands?: readonly WebPluginCommandSpec[]
 	readonly hotkeys?: readonly WebPluginHotkeySpec[]
 	readonly admin?: Readonly<{ pages?: readonly WebPluginAdminPageSpec[] }>

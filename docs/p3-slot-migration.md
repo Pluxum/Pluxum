@@ -118,3 +118,35 @@ package's importer hunk; on a conflict re-run `vp install` after the merge inste
 - `vp check --fix`, `vp run governance:check`, the tests of the packages you touched, then `vp run verify`
   (on a busy machine use `vp run --concurrency-limit=2 verify`). Report the real result.
 - One commit per folder or tightly related group; the message names the folder and the package.
+
+## Replaceable components
+
+`WebPluginSpec.replace` swaps one of six host components while its extension runs: `PostBody`, `Avatar`,
+`UserBadge`, `PostHeader`, `ThreadListItem`, `Composer.Toolbar`. Props are `ReplaceableComponentProps[name]` in
+`@pluxum/sdk/web` (built on `@pluxum/domain` DTOs); a replacement also receives `Default`, the built-in
+implementation taking the same props, so it can wrap instead of redraw:
+
+```tsx
+defineWebPlugins({
+	'forum-example': {
+		replace: {
+			Avatar: ({ Default, ...props }) => (
+				<span className="ring">
+					<Default {...props} />
+				</span>
+			),
+		},
+	},
+})
+```
+
+The host side is `apps/web/app/lib/replaceable.tsx`: `Replaceable(name, BuiltIn)` wraps each render point
+(`user-avatar.tsx`, `rows.tsx` `ThreadRow`, `post.tsx` `PostHeader` / `PostBody`, `role-manager.tsx` `UserBadge`,
+`slots.tsx` `ComposerToolbarSlots`). It looks at `/meta` `extensions`, wraps the replacement in
+`PluginErrorBoundary` and falls back to the built-in when it throws. `Composer.Toolbar` is the cluster of buttons
+extensions put into the composer (not the editor's formatting row); `ThreadListItem` is a topic row (notes keep
+their card).
+
+Several running extensions replacing the same component: the one whose extension ID sorts first wins (compared by
+code unit) and the host warns once (server log, development console). Letting the site owner choose is P4 (admin
+pages); until then the rule is this one.
