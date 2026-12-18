@@ -62,6 +62,7 @@ import { railFromRequest } from './lib/rail'
 import { isDarkTheme, themeFromRequest, themePageColor } from './lib/theme'
 import { appHotkeys, platformFromRequest } from './lib/hotkeys'
 import { createQueryClient } from './lib/query'
+import { isExtensionRunning } from './lib/extensions'
 
 // Who is browsing, what the forum allows, and the visitor's theme. Child routes read it through
 // useRouteLoaderData('root').
@@ -70,12 +71,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 	const [meta] = await Promise.all([forumApi.meta(request), loadWebPlugins()])
 	const forumMeta = meta.ok ? meta.value : null
 	let unreadNotifications = 0
-	if (
-		forumMeta?.viewer.user != null &&
-		forumMeta.uiSlots.some(
-			(slot) => slot.slot === 'shell.actions' && slot.extId === 'forum-notifications',
-		)
-	) {
+	if (forumMeta?.viewer.user != null && isExtensionRunning(forumMeta, 'forum-notifications')) {
 		const unread = await forumApi.unreadNotificationsCount(request)
 		if (unread.ok) unreadNotifications = unread.value.count
 	}

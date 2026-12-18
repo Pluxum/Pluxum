@@ -23,6 +23,7 @@ import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import { CategoryBadgeSlots } from '../../slots/slots'
 import { StageLink } from '../stage/stage'
 import { BottomSheet, ButtonLink, IconButton, HeadingCount } from '@pluxum/ui'
+import { isExtensionRunning } from '../../lib/extensions'
 
 function navRowClass(active: boolean): string {
 	return `flex min-h-11 items-center gap-2.5 border-l-2 px-4 py-2 text-ui transition-colors ${
@@ -67,17 +68,12 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 		writableBoards.find((category) => category.slug === params.slug) ?? writableBoards[0]
 
 	const stream = effectiveMeta?.stream ?? null
-	const notificationsOn =
-		signedIn &&
-		effectiveMeta.uiSlots.some(
-			(slot) => slot.slot === 'shell.actions' && slot.extId === 'forum-notifications',
-		)
-	const messagesOn =
-		signedIn && effectiveMeta.uiSlots.some((slot) => slot.extId === MESSAGES_EXT_ID)
+	const notificationsOn = signedIn && isExtensionRunning(effectiveMeta, 'forum-notifications')
+	const messagesOn = signedIn && isExtensionRunning(effectiveMeta, MESSAGES_EXT_ID)
 	const moderationOn =
 		effectiveMeta !== null &&
 		effectiveMeta.viewer.permissions.includes('moderation.reports') &&
-		effectiveMeta.uiSlots.some((slot) => slot.extId === 'forum-moderation')
+		isExtensionRunning(effectiveMeta, 'forum-moderation')
 	const adminOn = effectiveMeta?.viewer.permissions.includes('admin.access') === true
 	const unreadMessages = useUnreadMessages(messagesOn)
 	const unreadNotifications = root?.unreadNotifications ?? 0

@@ -62,7 +62,10 @@ function installFakeApi() {
 		apiCalls.push(`${url.pathname}${url.search}`)
 		if (url.pathname === '/api/forum/meta') {
 			return Promise.resolve(
-				Response.json({ uiSlots: running.map((extId) => ({ slot: 'home.sidebar', extId })) }),
+				Response.json({
+					uiSlots: running.map((extId) => ({ slot: 'home.sidebar', extId })),
+					extensions: running,
+				}),
 			)
 		}
 		if (url.pathname === '/api/forum/ext/forum-tags/threads') {

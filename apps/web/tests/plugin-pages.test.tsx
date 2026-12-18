@@ -35,9 +35,8 @@ function installFakeApi() {
 		const url = new URL(request.url)
 		apiCalls.push(`${url.pathname}${url.search}`)
 		if (url.pathname === '/api/forum/meta') {
-			return Promise.resolve(
-				Response.json({ uiSlots: running.map((extId) => ({ slot: 'post.footer', extId })) }),
-			)
+			// The fixture fills no slot: a page-only extension is enabled by `extensions` alone.
+			return Promise.resolve(Response.json({ uiSlots: [], extensions: running }))
 		}
 		if (url.pathname === '/api/forum/fixture/rows') {
 			const order = url.searchParams.get('order')

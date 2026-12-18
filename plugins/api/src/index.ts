@@ -777,6 +777,7 @@ export class ForumApiPlugin extends definePlugin({
 			roleList: core.roleList(),
 			ghostUserId,
 			uiSlots: core.uiSlots(),
+			extensions: core.runningExtensions(),
 			site: core.site(),
 			footer: core.footer(),
 		}

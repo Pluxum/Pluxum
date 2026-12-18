@@ -8,6 +8,7 @@ import { call, forumApi, orThrow, type CallInit } from './forum-api.server'
 import { pluginPagePath, pluginStageSpec, resolvePluginPage } from './plugin-pages'
 import { listPageOf, pagePathOf } from './stage'
 import { loadWebPlugins } from './web-plugins'
+import { runningExtensionSet } from './extensions'
 
 /** A page's loader that takes longer than this fails the page instead of holding the request. */
 export const PAGE_LOADER_TIMEOUT_MS = 10_000
@@ -62,7 +63,7 @@ async function withTimeout<T>(work: Promise<T>): Promise<T> {
  */
 export async function loadPluginPage(request: Request, url: URL, detailOpen: boolean) {
 	const [meta] = await Promise.all([forumApi.meta(request), loadWebPlugins()])
-	const enabled = new Set(orThrow(meta).uiSlots.map((slot) => slot.extId))
+	const enabled = runningExtensionSet(orThrow(meta))
 
 	const listPath = pluginPagePath(pagePathOf(url), detailOpen)
 	const matched = resolvePluginPage(listPath, enabled)

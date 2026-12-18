@@ -36,6 +36,7 @@ import {
 import { pageTitle } from '../lib/site'
 import { defineStage } from '../lib/stage'
 import type { loader as rootLoader } from '../root'
+import { isExtensionRunning } from '../lib/extensions'
 
 export const handle = defineStage({ layer: 'page', nav: true, wide: true })
 
@@ -52,7 +53,7 @@ export function meta({ matches }: Route.MetaArgs): Route.MetaDescriptors {
 
 export async function loader({ request }: Route.LoaderArgs) {
 	const forum = orThrow(await forumApi.meta(request))
-	const available = forum.uiSlots.some((slot) => slot.extId === MESSAGES_EXT_ID)
+	const available = isExtensionRunning(forum, MESSAGES_EXT_ID)
 	if (!available) return { available, viewerId: null, list: null }
 	const viewerId = forum.viewer.user?.id ?? null
 	if (viewerId === null) return { available, viewerId, list: null }

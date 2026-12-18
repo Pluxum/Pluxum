@@ -519,6 +519,11 @@ export type MetaDto = Readonly<{
 	roleList: RoleDto[]
 	/** Slots filled by the extensions that are running, in display order. */
 	uiSlots: UiSlotDto[]
+	/**
+	 * IDs of the running extensions (`UiSlotDto.extId`), also those that fill no slot and only
+	 * serve pages. The frontend enables an extension's pages and parts by this list.
+	 */
+	extensions: string[]
 	site: SiteDto
 	/** The configured footer plus the links running plugins put in it. */
 	footer: FooterDto

@@ -121,6 +121,10 @@ export class EntityExtensionRegistry {
 export type UiSlotContribution = Readonly<{
 	/** The extension's ID; the frontend looks its components up under this ID. */
 	id: string
+	/**
+	 * Empty for an extension that only serves pages (`WebPluginSpec.pages`): registering still
+	 * tells `/meta` (`extensions`) that it runs, which is what lets the frontend serve its pages.
+	 */
 	slots: readonly UiSlot[]
 }>
 
@@ -136,8 +140,8 @@ export class UiSlotRegistry {
 		if (typeof id !== 'string' || !CONTRIBUTION_ID.test(id)) {
 			throw new TypeError(`Invalid UI slot contributor ID: ${id}`)
 		}
-		if (!Array.isArray(slots) || slots.length === 0) {
-			throw new TypeError(`UI slot contributor "${id}" must name at least one slot`)
+		if (!Array.isArray(slots)) {
+			throw new TypeError(`UI slot contributor "${id}" must list its slots`)
 		}
 		const unknown = slots.find((slot) => !isUiSlot(slot))
 		if (unknown !== undefined) {
@@ -148,6 +152,11 @@ export class UiSlotRegistry {
 		return () => {
 			if (this.entries.get(id) === contribution) this.entries.delete(id)
 		}
+	}
+
+	/** IDs of the running extensions that registered here, in registration order. */
+	ids(): string[] {
+		return [...this.entries.keys()]
 	}
 
 	/** Slot by slot in the order of `UI_SLOTS`; within a slot, in registration order. */

@@ -45,6 +45,7 @@ const METHODS = [
 	'waitBus',
 	'registerUiSlots',
 	'uiSlots',
+	'runningExtensions',
 	'registerFooterLinks',
 	'registerPaletteCommands',
 	'paletteCommandsFor',

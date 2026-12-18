@@ -15,6 +15,7 @@ import {
 } from '../../lib/hotkeys'
 import type { loader as rootLoader } from '../../root'
 import { IconButton, DialogModal } from '@pluxum/ui'
+import { runningExtensionSet } from '../../lib/extensions'
 
 // Open or shut, shared by the `?` key and the palette's 「快捷键」 command.
 let sheetOpen = false
@@ -52,7 +53,7 @@ const NEEDS_SIGN_IN = new Set<HotkeyId>([
 
 /** The shortcuts this visitor can use here: plugins that run, sign-in where it matters. */
 export function availableHotkeys(meta: MetaDto | null | undefined): HotkeyId[] {
-	const running = new Set((meta?.uiSlots ?? []).map((slot) => slot.extId))
+	const running = runningExtensionSet(meta)
 	const signedIn = meta?.viewer.user != null
 	return HOTKEY_IDS.filter((id) => {
 		const extension = NEEDS_EXTENSION[id]

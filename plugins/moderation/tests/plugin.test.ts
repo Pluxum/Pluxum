@@ -379,6 +379,7 @@ describe('ForumModerationPlugin', () => {
 		await harness.runtime.stop('moderation')
 		const stoppedMeta: MetaDto = (await client(harness).get('/meta')).body
 		expect(stoppedMeta.uiSlots.some((slot) => slot.extId === MODERATION_EXT_ID)).toBe(false)
+		expect(stoppedMeta.extensions).not.toContain(MODERATION_EXT_ID)
 		expect(core.can(bob, 'post.create', { categoryId: category.id, threadId: thread.id })).toBe(
 			true,
 		)
@@ -388,6 +389,7 @@ describe('ForumModerationPlugin', () => {
 
 		await harness.runtime.start('moderation')
 		const restartedMeta: MetaDto = (await client(harness).get('/meta')).body
+		expect(restartedMeta.extensions).toContain(MODERATION_EXT_ID)
 		expect(restartedMeta.uiSlots).toEqual(
 			expect.arrayContaining([
 				{ slot: 'post.actions', extId: MODERATION_EXT_ID },

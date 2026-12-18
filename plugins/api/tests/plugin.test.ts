@@ -293,6 +293,9 @@ describe('ForumApiPlugin', () => {
 			password: false,
 		})
 		expect(meta.limits.threadTitleMax).toBeGreaterThan(0)
+		// No extension runs yet: nothing fills a slot and no page-only extension is registered.
+		expect(meta.uiSlots).toEqual([])
+		expect(meta.extensions).toEqual([])
 		expect(meta.limits.noteBodyMax).toBe(500)
 		expect(meta.stream).toMatchObject({ slug: 'stream', name: '动态' })
 		// The stream the core's migration seeds is the only category so far.

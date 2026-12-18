@@ -12,6 +12,7 @@ import { roleLabel } from '../../lib/roles'
 import { LocaleSwitcher } from './locale-switcher'
 import { ThemeSwatches } from './theme-picker'
 import { loginHref } from '../../lib/login'
+import { isExtensionRunning } from '../../lib/extensions'
 
 /**
  * Login link, or the signed-in account with its menu. `variant="bar"` is the top bar's avatar
@@ -84,7 +85,7 @@ export function UserMenu({
 	const roleId = visibleRoleIds.at(-1) ?? meta.viewer.roles.at(-1)
 	const role = roleId === undefined ? undefined : roleLabel(i18n, roleId, meta.roleList)
 	const isStaff = meta.viewer.permissions.includes('moderation.reports')
-	const moderationActive = meta.uiSlots.some((slot) => slot.extId === 'forum-moderation')
+	const moderationActive = isExtensionRunning(meta, 'forum-moderation')
 	return (
 		<AccountMenu
 			user={user}

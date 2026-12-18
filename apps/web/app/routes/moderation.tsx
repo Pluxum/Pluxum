@@ -48,6 +48,7 @@ import { loginHref } from '../lib/login'
 import type { loader as rootLoader } from '../root'
 import { i18nFromRequest } from '../lib/i18n.server'
 import { pageTitle } from '../lib/site'
+import { isExtensionRunning } from '../lib/extensions'
 
 export type ModerationTab = 'queue' | 'logs'
 
@@ -147,7 +148,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	const forumMeta = orThrow(await forumApi.meta(request))
 	const parsed = parseModerationUrl(new URL(request.url))
 	const page = pageParam(request)
-	const pluginActive = forumMeta.uiSlots.some((slot) => slot.extId === 'forum-moderation')
+	const pluginActive = isExtensionRunning(forumMeta, 'forum-moderation')
 
 	if (!pluginActive) {
 		return {

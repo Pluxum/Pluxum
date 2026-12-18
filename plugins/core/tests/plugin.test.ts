@@ -825,6 +825,7 @@ describe('entity extensions and UI slots', () => {
 
 		expect((await read()).posts.items.map((post) => post.ext)).toEqual([{}, {}])
 		expect(core.uiSlots()).toEqual([])
+		expect(core.runningExtensions()).toEqual([])
 
 		badgeBatches.length = 0
 		harness.register(BadgePlugin)
@@ -835,6 +836,7 @@ describe('entity extensions and UI slots', () => {
 			{ slot: 'post.footer', extId: 'test.badge' },
 			{ slot: 'post.actions', extId: 'test.badge' },
 		])
+		expect(core.runningExtensions()).toEqual(['test.badge'])
 		const page = await read()
 		expect(page.posts.items.map((post) => post.ext)).toEqual([
 			{ 'test.badge': { seenBy: bob.userId } },
@@ -849,7 +851,19 @@ describe('entity extensions and UI slots', () => {
 		await harness.runtime.stop('test-badge')
 		expect(core.entityExtensionIds('post')).toEqual([])
 		expect(core.uiSlots()).toEqual([])
+		expect(core.runningExtensions()).toEqual([])
 		expect((await read()).posts.items.map((post) => post.ext)).toEqual([{}, {}, {}])
+	})
+
+	it('lists an extension that serves only pages and fills no slot', async () => {
+		await using env = await startCore()
+		const { core } = env
+		const dispose = core.registerUiSlots({ id: 'test.pages-only', slots: [] })
+		expect(core.runningExtensions()).toEqual(['test.pages-only'])
+		expect(core.uiSlots()).toEqual([])
+		expect(() => core.registerUiSlots({ id: 'test.pages-only', slots: [] })).toThrow(/already/)
+		dispose()
+		expect(core.runningExtensions()).toEqual([])
 	})
 
 	it('serves pages without an extension that throws or does not answer', async () => {

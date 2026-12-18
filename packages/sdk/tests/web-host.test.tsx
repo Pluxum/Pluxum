@@ -5,6 +5,7 @@ import { i18n } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import {
 	FoldListButton,
+	useExtensionRunning,
 	ThreadList,
 	useOpenThreadRef,
 	useThreadHref,
@@ -22,6 +23,7 @@ function Probe() {
 			<span data-href>{href('1001-a')}</span>
 			<span data-floor>{href('1001-a', 3)}</span>
 			<span data-open>{String(useOpenThreadRef())}</span>
+			<span data-running>{String(useExtensionRunning('forum-solved'))}</span>
 			<ThreadList items={[]} hrefOf={() => ''} />
 			<FoldListButton />
 		</div>
@@ -54,12 +56,14 @@ describe('@pluxum/sdk/web list bridge', () => {
 		expect(view.container.querySelector('[data-href]')?.textContent).toBe('/t/1001-a')
 		expect(view.container.querySelector('[data-floor]')?.textContent).toBe('/t/1001-a/3')
 		expect(view.container.querySelector('[data-open]')?.textContent).toBe('undefined')
+		expect(view.container.querySelector('[data-running]')?.textContent).toBe('false')
 		view.unmount()
 	})
 
 	it('hands the host the plugin props and its hooks', () => {
 		const bridge: WebHostBridge = {
 			useViewer: () => null,
+			useExtensionRunning: (extId) => extId === 'forum-solved',
 			useThread: () => null,
 			useExtAction: () => {
 				throw new Error('unused')
@@ -81,6 +85,7 @@ describe('@pluxum/sdk/web list bridge', () => {
 			'/tags/a/t/1001-a?order=new',
 		)
 		expect(view.container.querySelector('[data-open]')?.textContent).toBe('7')
+		expect(view.container.querySelector('[data-running]')?.textContent).toBe('true')
 		expect(view.container.querySelector('[data-list="0"]')).not.toBeNull()
 		expect(view.container.querySelector('[data-fold]')).not.toBeNull()
 		view.unmount()
