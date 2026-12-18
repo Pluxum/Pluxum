@@ -12,6 +12,8 @@
 	"files": [
 		"dist",
 		"migrations",
+		"src/web.tsx",
+		"src/web",
 		"!**/*.map"
 	],
 	"exports": {
@@ -19,6 +21,11 @@
 			"development": "./src/index.ts",
 			"types": "./src/index.ts",
 			"default": "./dist/index.mjs"
+		},
+		"./web": {
+			"development": "./src/web.tsx",
+			"types": "./src/web.tsx",
+			"default": "./src/web.tsx"
 		},
 		"./migrations": "./migrations",
 		"./package.json": "./package.json"
@@ -29,12 +36,17 @@
 		"typecheck": "vp run check-types"
 	},
 	"dependencies": {
+		"@lingui/core": "catalog:frontend",
+		"@lingui/react": "catalog:frontend",
 		"@pluxum/api": "workspace:*",
 		"@pluxum/core": "workspace:*",
 		"@pluxum/domain": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
+		"@pluxum/ui": "workspace:*",
+		"@tanstack/react-query": "catalog:frontend",
 		"better-result": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
+		"lucide-react": "catalog:frontend",
 		"zod": "catalog:validation"
 	},
 	"devDependencies": {
@@ -42,6 +54,8 @@
 		"@pluxum/auth": "workspace:*",
 		"@pluxum/runtime": "workspace:*",
 		"@types/node": "catalog:tooling",
+		"@types/react": "catalog:frontend",
+		"react": "catalog:frontend",
 		"typescript": "catalog:tooling",
 		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"

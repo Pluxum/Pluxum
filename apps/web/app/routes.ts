@@ -38,10 +38,6 @@ export default [
 		route('search', 'routes/search.tsx', [
 			route('t/:id', 'routes/thread.tsx', { id: 'routes/search-thread' }),
 		]),
-		// A topic (Pluxum Tags); 404 while the plugin is stopped.
-		route('tags/:name', 'routes/tag.tsx', [
-			route('t/:id', 'routes/thread.tsx', { id: 'routes/tag-thread' }),
-		]),
 		// A collection (Pluxum Collections); 404 while the plugin is stopped.
 		route('collections/:collectionId', 'routes/collection.tsx', [
 			route('t/:id', 'routes/thread.tsx', { id: 'routes/collection-thread' }),

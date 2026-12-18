@@ -131,12 +131,6 @@ describe('plugin page routes', () => {
 			'routes/search',
 			'routes/search-thread',
 		])
-		expect(matchedIds('/tags/a')).toEqual(['routes/forum-stage', 'routes/tag'])
-		expect(matchedIds('/tags/a/t/5')).toEqual([
-			'routes/forum-stage',
-			'routes/tag',
-			'routes/tag-thread',
-		])
 		expect(matchedIds('/c/general/t/1')).toEqual([
 			'routes/forum-stage',
 			'routes/category',
