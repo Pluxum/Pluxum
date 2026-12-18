@@ -1,5 +1,5 @@
 import { forumApi, textField } from './forum-api.server'
-import { pollDraftOf, pollRequestOf, POLLS_EXT_ID } from './polls'
+import { pollDraftOf, pollRequestOf, POLLS_EXT_ID } from '@pluxum/domain'
 
 /**
  * Adds the poll a composer sent along (its hidden `poll` field) to the thread just posted. The
