@@ -34,6 +34,11 @@
 			"types": "./src/web/index.ts",
 			"default": "./dist/web/index.mjs"
 		},
+		"./web/pages": {
+			"development": "./src/web/pages.ts",
+			"types": "./src/web/pages.ts",
+			"default": "./dist/web/pages.mjs"
+		},
 		"./testing": {
 			"development": "./src/testing/index.ts",
 			"types": "./src/testing/index.ts",

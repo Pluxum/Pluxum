@@ -7,6 +7,7 @@ export default defineConfig({
 		'http/index': 'src/http/index.ts',
 		'vite/index': 'src/vite/index.ts',
 		'web/index': 'src/web/index.ts',
+		'web/pages': 'src/web/pages.ts',
 		'testing/index': 'src/testing/index.ts',
 	},
 	dts: { generator: 'tsgo', tsgo: { path: getExePath() } },
