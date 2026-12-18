@@ -32,7 +32,6 @@ import { ReportAction } from './forum-moderation/report-button'
 import { UserBanManagement, UserBanTab } from './forum-moderation/user-ban-tab'
 import { NotificationBell } from './forum-notifications/bell'
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
-import { ProfileCollections, SaveAction } from './forum-collections/collections'
 import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
 import {
 	AnnotationFooter,
@@ -146,7 +145,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'thread.sidebar': QuotedBySidebar,
 		'post.embeds': QuoteCards,
 	},
-	'forum-collections': { 'post.actions': SaveAction, 'user.profile.tabs': ProfileCollections },
 	'forum-polls': {
 		'post.footer': PollFooter,
 		'composer.toolbar': PollToolbarButton,

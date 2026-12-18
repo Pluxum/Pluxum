@@ -1,31 +1,43 @@
+import type { PostDto, UserProfileDto } from '@pluxum/domain'
 import { Bookmark, Lock, Plus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
-import { useRevalidator, useRouteLoaderData } from 'react-router'
+import { useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { StageLink } from '../../components/stage/stage'
-import { Button, EmptyState, FormError, MetaItem, MetaList, Panel, DialogModal } from '@pluxum/ui'
+import { useThread, useViewer } from '@pluxum/sdk/web'
+import {
+	Button,
+	DialogModal,
+	EmptyState,
+	FormError,
+	getForumJson,
+	MetaItem,
+	MetaList,
+	type MenuItem,
+	Panel,
+	postExtJson,
+	StageLink,
+} from '@pluxum/ui'
 import {
 	COLLECTION_NAME_MAX,
 	COLLECTIONS_EXT_ID as EXT_ID,
 	collectionSummariesOf,
 	ownCollectionsOf,
-} from '../../lib/collections'
-import { getForumJson, postExtJson } from '@pluxum/ui'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
+} from './types'
 
 /**
  * `post.actions`: 「收藏到…」 in the opening post's menu, for signed-in members. It opens a list
  * of their collections, each with a box to put the thread in or take it out, and a way to make a
  * new one that holds it straight away.
  */
-export function SaveAction({ post, setMenuItems }: SlotProps['post.actions']) {
+export function SaveAction({
+	post,
+	setMenuItems,
+}: Readonly<{ post: PostDto; setMenuItems: (items: readonly MenuItem[]) => void }>) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer.user ?? null
-	const context = useThreadContext()
+	const viewer = useViewer()?.user ?? null
+	const context = useThread()
 	const [open, setOpen] = useState(false)
 	const available = context !== null && viewer !== null && post.number === 1 && !post.deleted
 	const openDialog = useCallback(() => setOpen(true), [])
@@ -186,7 +198,7 @@ function SaveList({ threadId }: { threadId: string }) {
  * A member's collections on their profile tab, the public ones (and the private ones for the
  * member themselves).
  */
-export function ProfileCollections({ profile }: SlotProps['user.profile.tabs']) {
+export function ProfileCollections({ profile }: Readonly<{ profile: UserProfileDto }>) {
 	const { t } = useLingui()
 	const userId = profile.user.id
 	const loaded = useQuery({
