@@ -2,6 +2,15 @@
 @import '@heroui/styles';
 
 /*
+ * Tailwind only scans the web app by itself. The shared UI package and every plugin's web entry
+ * (`src/web.tsx`, `src/web/`) hold class names too, so list them, or a utility used only there is
+ * never generated.
+ */
+@source '../../../packages/ui/src';
+@source '../../../plugins/*/src/web.tsx';
+@source '../../../plugins/*/src/web/**/*.tsx';
+
+/*
  * `rail-mini:` styles the category column while it shows only its icons: always when the visitor
  * folded it (`data-rail="mini"`), and on laptops (lg up to xl) while a detail is open beside a
  * list (`data-rail="auto"`). See app/lib/rail.ts.

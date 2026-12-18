@@ -52,6 +52,16 @@ export function TextInputField({
 		onValueChange?.(value)
 	}, [value, onValueChange])
 	const box = useRef<HTMLDivElement>(null)
+	// A field that keeps a draft is controlled, and its state starts empty on the server and in the
+	// browser alike: text typed into the server-rendered input before hydration is adopted, not wiped
+	// by the first render after it.
+	useEffect(() => {
+		if (draftKey === undefined) return
+		const typed = box.current?.querySelector('input')?.value
+		if (typed !== undefined && typed !== latest.current) setValue(typed)
+		// Only what is there when the field mounts; later typing goes through `onChange`.
+		// oxlint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+	}, [])
 	const { useDraft } = useContext(PluxumUiContext)
 	// oxlint-disable-next-line react/hooks -- The host supplies a fixed hook for the provider's lifetime.
 	useDraft({

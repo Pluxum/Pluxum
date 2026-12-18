@@ -287,6 +287,15 @@ export const forumApi = {
 		if (!hasForumSessionCookie(request)) return { ok: true, value: { count: 0 } }
 		return call<Readonly<{ count: number }>>(request, '/ext/forum-notifications/unread-count')
 	},
+	/** Reports waiting for staff (Pluxum Moderation's queue, whose page also counts the open ones). */
+	openReportsCount: async (request: Request): Promise<ApiResult<Readonly<{ count: number }>>> => {
+		if (!hasForumSessionCookie(request)) return { ok: true, value: { count: 0 } }
+		const queue = await call<Readonly<{ openCount: number }>>(
+			request,
+			'/ext/forum-moderation/queue?status=open&pageSize=1',
+		)
+		return queue.ok ? { ok: true, value: { count: queue.value.openCount } } : queue
+	},
 	createCategory: (
 		request: Request,
 		body: Readonly<{ name: string; slug?: string; description?: string }>,

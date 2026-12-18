@@ -74,6 +74,16 @@ const LIST = `/ext/${NOTIFICATIONS_EXT_ID}/list`
 const UNREAD_COUNT = `/ext/${NOTIFICATIONS_EXT_ID}/unread-count`
 const MARK_READ = `/ext/${NOTIFICATIONS_EXT_ID}/mark-read`
 const MARK_ALL_READ = `/ext/${NOTIFICATIONS_EXT_ID}/mark-all-read`
+const MARK_READ_PATH = `/ext/${NOTIFICATIONS_EXT_ID}/mark-read-path`
+
+const noticeAt = (id: string, recipientId: string, path: string): ForumNotification => ({
+	id: `00000000-0000-4000-8000-0000000003${id}`,
+	recipientId,
+	kind: 'message.received',
+	title: 'sent you a message',
+	path,
+	createdAt: new Date().toISOString(),
+})
 
 describe('ForumNotificationsPlugin', () => {
 	it('delivers reply notifications to thread authors, skips self-replies, and fans out to bridge channels', async () => {
@@ -146,6 +156,40 @@ describe('ForumNotificationsPlugin', () => {
 			path: `/t/${thread.ref}/${inner.number}`,
 		})
 		expect((await client(harness, alice.id).get(UNREAD_COUNT)).body).toEqual({ count: 1 })
+	})
+
+	it('summarizes a reply written in Markdown as plain text', async () => {
+		await using env = await setUp()
+		const { harness, core, alice, bob, thread } = env
+		;(
+			await core.createPost(await core.principalOf(bob.id), {
+				threadId: thread.id,
+				body: '[@Alice Admin](/u/alice) **thanks**, see [the guide](https://example.com/guide) and `code`',
+			})
+		).unwrap()
+		const page: NotificationPageDto = (await client(harness, alice.id).get(LIST)).body
+		expect(page.items[0]?.body).toBe('@Alice Admin thanks , see the guide and code')
+	})
+
+	it('settles a member’s unread notifications that lead to a path, and only theirs', async () => {
+		await using env = await setUp()
+		const { harness, core, alice, bob } = env
+		await core.deliverNotification(noticeAt('01', alice.id, '/messages/c1'))
+		await core.deliverNotification(noticeAt('02', alice.id, '/messages/c2'))
+		await core.deliverNotification(noticeAt('03', bob.id, '/messages/c1'))
+		const asAlice = client(harness, alice.id)
+
+		expect((await client(harness).post(MARK_READ_PATH, { path: '/messages/c1' })).status).toBe(401)
+		expect(await asAlice.post(MARK_READ_PATH, { path: '/messages/c1' })).toEqual({
+			status: 200,
+			body: { marked: 1, unreadCount: 1 },
+		})
+		// Nothing left to settle there, and the other conversation and Bob's notice stay unread.
+		expect((await asAlice.post(MARK_READ_PATH, { path: '/messages/c1' })).body).toEqual({
+			marked: 0,
+			unreadCount: 1,
+		})
+		expect((await client(harness, bob.id).get(UNREAD_COUNT)).body).toEqual({ count: 1 })
 	})
 
 	it('persists direct core.deliverNotification calls idempotently and supports pagination & unread filtering', async () => {
