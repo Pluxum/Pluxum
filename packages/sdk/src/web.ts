@@ -110,6 +110,8 @@ export interface WebPluginPageLoaderResult<TData = unknown> {
 	readonly data: TData
 	/** The page's heading: the browser title (followed by the site name) and the list pane's name. */
 	readonly title?: string
+	/** The page's meta description (search results, link previews); none when absent or empty. */
+	readonly description?: string
 }
 
 /**

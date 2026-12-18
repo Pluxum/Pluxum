@@ -8,6 +8,7 @@ import {
 	FoldListButton,
 	useComposerOptions,
 	useExtensionRunning,
+	useMessagesUnread,
 	useMeta,
 	QuotesComposer,
 	useNotificationsNarrow,
@@ -96,6 +97,10 @@ function Probe() {
 	)
 }
 
+function Unread({ enabled }: { enabled: boolean }) {
+	return <span data-unread>{useMessagesUnread(enabled)}</span>
+}
+
 function mount(node: React.ReactNode) {
 	const container = document.createElement('div')
 	document.body.append(container)
@@ -157,6 +162,9 @@ describe('@pluxum/sdk/web list bridge', () => {
 			useNotificationsUnread: () => 5,
 			useNotificationsNarrow: () => true,
 			NotificationsUserAvatar: (props) => <i data-avatar={props.user.id} data-size={props.size} />,
+			useMessagesUnread: () => 0,
+			useWeatherCategories: () => [],
+			useForksBoards: () => [],
 			loadEditorHost: () => Promise.resolve({ createSuggestionExtension: () => () => [] }),
 		}
 		const view = mount(
@@ -202,5 +210,36 @@ describe('@pluxum/sdk/web list bridge', () => {
 		})
 		expect(popup?.(i18n)).toEqual([])
 		view.unmount()
+	})
+
+	it('hands a plugin the unread private messages, none outside a host', () => {
+		let detached: WebHostBridge | undefined
+		const outside = mount(
+			<>
+				<Unread enabled />
+				<Grab
+					onBridge={(current) => {
+						detached = current
+					}}
+				/>
+			</>,
+		)
+		expect(outside.container.querySelector('[data-unread]')?.textContent).toBe('0')
+		outside.unmount()
+		if (detached === undefined) throw new Error('no bridge')
+		const bridge: WebHostBridge = {
+			...detached,
+			useMessagesUnread: (enabled) => (enabled ? 4 : 0),
+		}
+		const hosted = mount(
+			<WebHostProvider bridge={bridge}>
+				<Unread enabled />
+				<Unread enabled={false} />
+			</WebHostProvider>,
+		)
+		expect(
+			[...hosted.container.querySelectorAll('[data-unread]')].map((node) => node.textContent),
+		).toEqual(['4', '0'])
+		hosted.unmount()
 	})
 })
