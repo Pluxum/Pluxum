@@ -23,8 +23,6 @@ import { type MenuItem } from '@pluxum/ui'
 import type { loader as rootLoader } from '../root'
 import { PluginErrorBoundary, WebHostContext } from '@pluxum/sdk/web'
 import { webPluginSpec } from '../lib/web-plugins'
-import { AccountSettings } from './forum-accounts/account-settings'
-import { UnverifiedNotice } from './forum-accounts/unverified-notice'
 import { AttachmentsFooter } from './forum-attachments/attachments'
 import { AvatarEditor } from './forum-attachments/avatar'
 import { MailSettings } from './forum-mail/mail-settings'
@@ -183,7 +181,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'user.header': MessageUserButton,
 		'user.profile.tabs': MessageSettings,
 	},
-	'forum-accounts': { 'user.profile.tabs': AccountSettings, 'shell.notice': UnverifiedNotice },
 	'forum-presence': { 'thread.header': PresenceHeader, 'thread.view': PresenceReporter },
 	'forum-annotations': {
 		'thread.header': AnnotationToggle,

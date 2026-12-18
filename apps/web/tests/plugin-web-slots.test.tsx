@@ -16,6 +16,7 @@ beforeAll(loadWebPlugins)
 
 /** The extension IDs and slots that left `apps/web/app/slots` for their package. */
 const SERVED: Readonly<Record<string, readonly string[]>> = {
+	'forum-accounts': ['shell.notice', 'user.profile.tabs'],
 	'forum-anonymous': ['composer.toolbar', 'post.footer', 'thread.badges'],
 	'forum-wiki': ['post.actions', 'post.footer', 'thread.badges'],
 	'forum-live': ['composer.toolbar', 'post.actions', 'thread.badges', 'thread.header'],
