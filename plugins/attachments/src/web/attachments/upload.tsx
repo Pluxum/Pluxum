@@ -1,10 +1,8 @@
 import { Paperclip, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { useLingui } from '@lingui/react/macro'
+import { useMeta, type InsertAttachment } from '@pluxum/sdk/web'
 
-import type { loader as rootLoader } from '../../root'
-import type { InsertAttachment } from '../slots'
 import {
 	acceptedFiles,
 	acceptedLabel,
@@ -22,17 +20,12 @@ import {
  */
 export function UploadButton({ insert }: { insert: InsertAttachment }) {
 	const { t, i18n } = useLingui()
-	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
+	const meta = useMeta()
 	const input = useRef<HTMLInputElement>(null)
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | null>(null)
 	const limits = useUploadLimits()
-	if (
-		meta !== undefined &&
-		meta !== null &&
-		!meta.viewer.permissions.includes('attachments.upload')
-	)
-		return null
+	if (meta !== null && !meta.viewer.permissions.includes('attachments.upload')) return null
 	const maxSize = formatSize(limits.attachmentMaxBytes)
 	const accepted = acceptedLabel(i18n, limits)
 
