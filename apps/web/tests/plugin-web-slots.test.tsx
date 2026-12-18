@@ -16,6 +16,7 @@ beforeAll(loadWebPlugins)
 
 /** The extension IDs and slots that left `apps/web/app/slots` for their package. */
 const SERVED: Readonly<Record<string, readonly string[]>> = {
+	'forum-trust': ['thread.view', 'user.header', 'user.profile.tabs'],
 	'forum-activitypub': ['user.profile.tabs'],
 	'forum-digest': ['home.banner', 'user.profile.tabs'],
 	'forum-accounts': ['shell.notice', 'user.profile.tabs'],
