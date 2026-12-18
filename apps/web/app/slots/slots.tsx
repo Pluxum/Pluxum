@@ -27,7 +27,6 @@ import { AccountSettings } from './forum-accounts/account-settings'
 import { UnverifiedNotice } from './forum-accounts/unverified-notice'
 import { AttachmentsFooter } from './forum-attachments/attachments'
 import { AvatarEditor } from './forum-attachments/avatar'
-import { MessageSettings, MessagesButton, MessageUserButton } from './forum-messages/messages'
 import { UploadButton } from './forum-attachments/upload'
 import { ReportAction } from './forum-moderation/report-button'
 import { UserBanManagement, UserBanTab } from './forum-moderation/user-ban-tab'
@@ -174,11 +173,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.actions': ReportAction,
 		'user.profile.tabs': UserBanTab,
 		'user.manage': UserBanManagement,
-	},
-	'forum-messages': {
-		'shell.actions': MessagesButton,
-		'user.header': MessageUserButton,
-		'user.profile.tabs': MessageSettings,
 	},
 	'forum-accounts': { 'user.profile.tabs': AccountSettings, 'shell.notice': UnverifiedNotice },
 	'forum-presence': { 'thread.header': PresenceHeader, 'thread.view': PresenceReporter },

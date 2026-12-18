@@ -159,9 +159,9 @@ msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {�
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 msgstr "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 
+#: ../../plugins/follows/src/web/follows/follow.tsx
 #: app/routes/collection.tsx
 #: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-follows/follow.tsx
 msgid "{followers} 人关注"
 msgstr "{followers} 人关注"
 
@@ -412,7 +412,7 @@ msgstr "「时间胶囊」立即建立主题但严格封存正文，直到到期
 msgid "@user@mastodon.social"
 msgstr "@user@mastodon.social"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "<0>{followers}</0> 粉丝"
 msgstr "<0>{followers}</0> 粉丝"
 
@@ -569,7 +569,7 @@ msgstr "不允许跨站请求"
 msgid "不截止"
 msgstr "不截止"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgid "不接收"
 msgstr "不接收"
 
@@ -1004,7 +1004,7 @@ msgstr "公开投票人"
 msgid "共 {queueTotal} 条"
 msgstr "共 {queueTotal} 条"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgctxt "count of people one follows"
 msgid "关注"
 msgstr "关注"
@@ -1014,17 +1014,17 @@ msgctxt "home feed tab"
 msgid "关注"
 msgstr "关注"
 
+#: ../../plugins/follows/src/web/follows/follow.tsx
 #: app/routes/collection.tsx
-#: app/slots/forum-follows/follow.tsx
 msgctxt "verb"
 msgid "关注"
 msgstr "关注"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "关注提醒"
 msgstr "关注提醒"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "关注版块"
 msgstr "关注版块"
 
@@ -1436,7 +1436,7 @@ msgstr "原因"
 msgid "原文"
 msgstr "原文"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "发到 <0>{email}</0>"
 msgstr "发到 <0>{email}</0>"
 
@@ -1545,7 +1545,7 @@ msgstr "发送失败，请重试"
 msgid "发送失败，请重试。"
 msgstr "发送失败，请重试。"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "发送测试"
 msgstr "发送测试"
 
@@ -1594,11 +1594,11 @@ msgstr "取消 Wiki 协作？"
 msgid "取消「有用」"
 msgstr "取消「有用」"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "取消关注"
 msgstr "取消关注"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "取消关注版块"
 msgstr "取消关注版块"
 
@@ -1791,7 +1791,7 @@ msgstr "在下方插入行"
 msgid "在右侧插入列"
 msgstr "在右侧插入列"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "在当前设备接收推送"
 msgstr "在当前设备接收推送"
 
@@ -2081,8 +2081,8 @@ msgstr "已举报"
 msgid "已举报，等待处理"
 msgstr "已举报，等待处理"
 
+#: ../../plugins/follows/src/web/follows/follow.tsx
 #: app/routes/collection.tsx
-#: app/slots/forum-follows/follow.tsx
 msgid "已关注"
 msgstr "已关注"
 
@@ -2090,7 +2090,7 @@ msgstr "已关注"
 msgid "已关注的远程账号"
 msgstr "已关注的远程账号"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "已发送"
 msgstr "已发送"
 
@@ -2398,7 +2398,7 @@ msgstr "成员可直接编辑并保留修订历史"
 msgid "我"
 msgstr "我"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgid "我关注的人"
 msgstr "我关注的人"
 
@@ -2426,7 +2426,7 @@ msgstr "截止时间"
 msgid "截止时间要在 {days} 天以内"
 msgstr "截止时间要在 {days} 天以内"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgid "所有人"
 msgstr "所有人"
 
@@ -2513,11 +2513,11 @@ msgstr "排序必须是整数"
 msgid "接口不存在"
 msgstr "接口不存在"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "推送订阅失败，请重试"
 msgstr "推送订阅失败，请重试"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "推送通知"
 msgstr "推送通知"
 
@@ -2634,6 +2634,10 @@ msgid "操作失败"
 msgstr "操作失败"
 
 #: ../../packages/ui/src/forum-json.ts
+#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-accounts/account-settings.tsx
@@ -2641,10 +2645,6 @@ msgstr "操作失败"
 #: app/slots/forum-attachments/avatar.tsx
 #: app/slots/forum-attachments/shared.ts
 #: app/slots/forum-digest/digest.tsx
-#: app/slots/forum-follows/follow.tsx
-#: app/slots/forum-mail/mail-settings.tsx
-#: app/slots/forum-messages/messages.tsx
-#: app/slots/forum-push/push-settings.tsx
 msgid "操作失败，请重试"
 msgstr "操作失败，请重试"
 
@@ -2666,7 +2666,7 @@ msgstr "支持按版块、仅主题过滤讨论帖与楼层回复"
 msgid "收到 {0} 条新现场发言"
 msgstr "收到 {0} 条新现场发言"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "收到回复或提及时发送邮件"
 msgstr "收到回复或提及时发送邮件"
 
@@ -3313,7 +3313,7 @@ msgstr "正文和回复会一并保留。"
 msgid "此操作将删除被举报目标并标记举报为已处理，无法撤销。"
 msgstr "此操作将删除被举报目标并标记举报为已处理，无法撤销。"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "此浏览器不支持推送"
 msgstr "此浏览器不支持推送"
 
@@ -3400,7 +3400,7 @@ msgstr "活跃"
 msgid "浏览最新讨论"
 msgstr "浏览最新讨论"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "浏览器已拒绝通知权限"
 msgstr "浏览器已拒绝通知权限"
 
@@ -3415,7 +3415,7 @@ msgstr "消息内容"
 msgid "添加"
 msgstr "添加"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "添加到主屏幕后可开启"
 msgstr "添加到主屏幕后可开启"
 
@@ -3792,19 +3792,19 @@ msgstr "社区"
 msgid "禁止"
 msgstr "禁止"
 
+#: ../../plugins/messages/src/web/messages/messages.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/routes/messages.tsx
-#: app/slots/forum-messages/messages.tsx
 msgid "私信"
 msgstr "私信"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgctxt "verb"
 msgid "私信"
 msgstr "私信"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgid "私信（{unread} 条未读）"
 msgstr "私信（{unread} 条未读）"
 
@@ -3894,7 +3894,7 @@ msgstr "站点"
 msgid "站点图标"
 msgstr "站点图标"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "站点默认语言"
 msgstr "站点默认语言"
 
@@ -4044,9 +4044,9 @@ msgid "网络请求失败"
 msgstr "网络请求失败"
 
 #: ../../packages/ui/src/forum-json.ts
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 #: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-attachments/shared.ts
-#: app/slots/forum-mail/mail-settings.tsx
 msgid "网络错误，请重试"
 msgstr "网络错误，请重试"
 
@@ -4186,7 +4186,7 @@ msgstr "补充说明（可选）"
 msgid "被举报作者："
 msgstr "被举报作者："
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "被关注时通知"
 msgstr "被关注时通知"
 
@@ -4417,7 +4417,7 @@ msgstr "请选择未来的有效时间"
 msgid "读取文件失败。"
 msgstr "读取文件失败。"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgid "谁可以给我发私信"
 msgstr "谁可以给我发私信"
 
@@ -4450,7 +4450,7 @@ msgstr "账号授权"
 msgid "账号授权（{scope}，{pattern}）"
 msgstr "账号授权（{scope}，{pattern}）"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "账号未验证邮箱，无法接收邮件。"
 msgstr "账号未验证邮箱，无法接收邮件。"
 
@@ -4680,11 +4680,11 @@ msgstr "通配符"
 msgid "通配符…"
 msgstr "通配符…"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "邮件提醒"
 msgstr "邮件提醒"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "邮件语言"
 msgstr "邮件语言"
 

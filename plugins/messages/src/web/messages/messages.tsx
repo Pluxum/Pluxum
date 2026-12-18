@@ -1,28 +1,35 @@
 import type { MetaDto, UserDto, UserProfileDto } from '@pluxum/domain'
 import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useLocation, useRouteLoaderData } from 'react-router'
+import { useLocation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { StageLink, useStageNavigate } from '../../components/stage/stage'
-import { Button, FormError, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
-import { apiErrorTextOfBody } from '@pluxum/ui'
+import { useMessagesUnread, useViewer } from '@pluxum/sdk/web'
 import {
-	MessagesError,
-	messagesApi,
-	useUnreadMessages,
-	type MessageAllow,
-} from '../../lib/messages'
-import type { loader as rootLoader } from '../../root'
-import { formatUnreadBadge } from '../forum-notifications/bell'
+	apiErrorTextOfBody,
+	Button,
+	FormError,
+	NativeSelect,
+	Panel,
+	SectionLabel,
+	StageLink,
+	useStageNavigate,
+} from '@pluxum/ui'
+import { MessagesError, messagesApi, type MessageAllow } from './api'
+
+/** The unread count as a badge: nothing for none, 99+ past ninety-nine. */
+function formatUnreadBadge(count: number): string | null {
+	if (!Number.isFinite(count) || count <= 0) return null
+	return count > 99 ? '99+' : String(Math.floor(count))
+}
 
 /** `shell.actions`: the inbox of private messages, with the unread count kept live. */
 export function MessagesButton({ meta }: { meta: MetaDto | null }) {
 	const { t } = useLingui()
-	const root = useRouteLoaderData<typeof rootLoader>('root')
+	const viewer = useViewer()
 	const location = useLocation()
-	const signedIn = (meta?.viewer.user ?? root?.meta?.viewer.user) != null
-	const unread = useUnreadMessages(signedIn)
+	const signedIn = (meta?.viewer.user ?? viewer?.user) != null
+	const unread = useMessagesUnread(signedIn)
 	if (!signedIn) return null
 	const badge = formatUnreadBadge(unread)
 	const active = location.pathname.startsWith('/messages')
@@ -51,7 +58,7 @@ export function MessagesButton({ meta }: { meta: MetaDto | null }) {
 export function MessageUserButton({ user }: { user: UserDto; compact: boolean }) {
 	const { t, i18n } = useLingui()
 	const navigate = useStageNavigate()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | undefined>()
 	if (viewer?.user == null || viewer.user.id === user.id) return null
@@ -90,7 +97,7 @@ export function MessageUserButton({ user }: { user: UserDto; compact: boolean })
 /** `user.profile.tabs` (own profile only): who may start a conversation with me. */
 export function MessageSettings({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const isSelf = viewer?.user?.id === profile.user.id
 	const [allow, setAllow] = useState<MessageAllow | null>(null)
 	const [busy, setBusy] = useState(false)
