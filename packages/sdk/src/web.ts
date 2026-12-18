@@ -1,3 +1,4 @@
+import type { ApiError } from '@pluxum/domain'
 import {
 	Component,
 	createContext,
@@ -65,18 +66,89 @@ export const REPLACEABLE_COMPONENTS: readonly [
 
 export type ReplaceableComponent = (typeof REPLACEABLE_COMPONENTS)[number]
 
-export interface WebPluginPageProps {
+/** A call's outcome; a failure carries the API's own error, worded in the visitor's language. */
+export type WebPluginApiResult<T> =
+	| Readonly<{ ok: true; value: T }>
+	| Readonly<{ ok: false; status: number; error: ApiError }>
+
+/**
+ * The host's in-process forum API for a page loader (no network hop, the visitor's session and
+ * `Origin` travel with the call). Plugins never import app modules; this is how a loader reads
+ * and writes data.
+ */
+export interface WebPluginApi {
+	/** One call; `path` is below `/api/forum`, e.g. `/ext/forum-tags/threads?name=a`. */
+	readonly call: <T>(
+		path: string,
+		init?: Readonly<{ method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown }>,
+	) => Promise<WebPluginApiResult<T>>
+	/** The value, or the failure thrown as a route error with the API's status (404 → not found page). */
+	readonly orThrow: <T>(result: WebPluginApiResult<T>) => T
+}
+
+export interface WebPluginPageLoaderArgs {
+	readonly request: Request
+	/** The page URL: never the `.data` URL a client navigation fetches. */
+	readonly url: URL
+	/** Path parameters of the plugin page's `path` pattern. */
+	readonly params: Readonly<Record<string, string | undefined>>
+	/** 1-based page of the list (`?cpage=` beside a detail, `?page=` on its own); 1 when absent. */
+	readonly page: number
+	readonly api: WebPluginApi
+}
+
+export interface WebPluginPageLoaderResult<TData = unknown> {
+	/** Handed to the page component as `props.data`; must survive serialization. */
+	readonly data: TData
+	/** The page's heading: the browser title (followed by the site name) and the list pane's name. */
+	readonly title?: string
+}
+
+/**
+ * Runs on the server for every visit to the page (and again when the list, its `carry` parameters
+ * or its page change). Throw (`api.orThrow`, or a `Response`) to show an error page.
+ */
+export type WebPluginPageLoader<TData = unknown> = (
+	args: WebPluginPageLoaderArgs,
+) => Promise<WebPluginPageLoaderResult<TData>> | WebPluginPageLoaderResult<TData>
+
+export interface WebPluginPageProps<TData = unknown> {
 	readonly params: Readonly<Record<string, string | undefined>>
 	readonly listPath: string | null
 	readonly detailOpen: boolean
+	/** What the page's `loader` returned; undefined without one. */
+	readonly data: TData
 }
 
 export interface WebPluginPageSpec {
+	/** Pattern in React Router syntax (`/tags/:name`), at most 4 segments. Core routes win a clash. */
 	readonly path: string
+	/** The page is a list of threads that opens one beside it at `<path>/t/:id`. */
 	readonly list?: boolean
+	/** Shows the category column beside the page. */
 	readonly nav?: boolean
+	/** Without `list`: fills the pane beside the category column (needs `nav`) instead of a reading column. */
+	readonly wide?: boolean
+	/** `list` only: query parameters that define the list; carried into detail links and back. */
 	readonly carry?: readonly string[]
+	/** `list` only: label of the mobile "back to list" control. Defaults to 返回列表. */
+	readonly backLabel?: string
+	readonly loader?: WebPluginPageLoader
 	readonly component: unknown
+}
+
+/**
+ * Declares a page whose component and loader share one data type, so `props.data` is typed by
+ * what the loader returns. Use it for entries of `WebPluginSpec.pages`.
+ */
+export function defineWebPluginPage<TData>(
+	spec: Omit<WebPluginPageSpec, 'loader' | 'component'> &
+		Readonly<{
+			loader: WebPluginPageLoader<TData>
+			component: ComponentType<WebPluginPageProps<TData>>
+		}>,
+): WebPluginPageSpec {
+	return spec
 }
 
 export interface WebPluginCommandSpec {
