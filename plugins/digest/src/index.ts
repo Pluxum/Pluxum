@@ -331,19 +331,14 @@ export class ForumDigestPlugin extends definePlugin({
 
 		if (sentIds.length > 0) {
 			const emailedAt = new Date(nowMs)
-			await this.ctx.db.transaction((tx) =>
-				Promise.all(
-					sentIds.map((userId) =>
-						tx
-							.insert(digestState)
-							.values({ userId, lastEmailedAt: emailedAt })
-							.onConflictDoUpdate({
-								target: digestState.userId,
-								set: { lastEmailedAt: emailedAt },
-							}),
-					),
-				),
-			)
+			// One statement: a transaction's connection runs one query at a time (pg 9 refuses overlap).
+			await this.ctx.db
+				.insert(digestState)
+				.values(sentIds.map((userId) => ({ userId, lastEmailedAt: emailedAt })))
+				.onConflictDoUpdate({
+					target: digestState.userId,
+					set: { lastEmailedAt: emailedAt },
+				})
 		}
 
 		return { sent, skipped }

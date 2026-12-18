@@ -1,24 +1,13 @@
 // The interface languages. Pure helpers (no Lingui import) so the server loader, the browser and
 // the tests all read a request's language the same way. Catalogs live in app/locales/<id>.po.
 
+import { DEFAULT_LOCALE, isLocaleId, LOCALES, type LocaleId } from '@pluxum/domain'
 import { formatPreferenceCookie, readCookie } from './cookies'
 
-export const LOCALES = [
-	// `label` is each language's own name and is never translated; `short` is what its button shows.
-	{ id: 'zh-CN', label: '简体中文', short: '中' },
-	{ id: 'en', label: 'English', short: 'EN' },
-] as const
-
-export type LocaleId = (typeof LOCALES)[number]['id']
-
-export const DEFAULT_LOCALE: LocaleId = 'zh-CN'
+export { DEFAULT_LOCALE, isLocaleId, LOCALES, type LocaleId }
 
 /** Cookie that remembers the visitor's language, so server-rendered pages come out right first time. */
 export const LOCALE_COOKIE = 'forum_locale'
-
-export function isLocaleId(value: unknown): value is LocaleId {
-	return LOCALES.some((locale) => locale.id === value)
-}
 
 /** The first supported language in an Accept-Language header (`en-US,en;q=0.9` → `en`). */
 function fromAcceptLanguage(header: string): LocaleId | null {

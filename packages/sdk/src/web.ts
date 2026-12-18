@@ -1,4 +1,4 @@
-import type { I18n } from '@lingui/core'
+import type { I18n, MessageDescriptor } from '@lingui/core'
 import type { Extensions } from '@tiptap/core'
 import type { ApiError, CategoryDto, PostDto, RoleDto, ThreadDto, UserDto } from '@pluxum/domain'
 import {
@@ -183,11 +183,21 @@ export interface WebPluginPageLoaderArgs {
 	readonly api: WebPluginApi
 }
 
+/**
+ * Text the host shows in its own chrome: a plain string is shown as is (a Chinese source string
+ * is looked up in the catalog like any message), a Lingui `MessageDescriptor` (the plugin's
+ * `msg` macro) is translated into the visitor's language.
+ */
+export type WebPluginText = string | MessageDescriptor
+
 export interface WebPluginPageLoaderResult<TData = unknown> {
 	/** Handed to the page component as `props.data`; must survive serialization. */
 	readonly data: TData
-	/** The page's heading: the browser title (followed by the site name) and the list pane's name. */
-	readonly title?: string
+	/**
+	 * The page's heading: the browser title (followed by the site name) and the list pane's name.
+	 * A `msg` descriptor is translated on the server with the request's language.
+	 */
+	readonly title?: WebPluginText
 	/** The page's meta description (search results, link previews); none when absent or empty. */
 	readonly description?: string
 }
@@ -220,7 +230,7 @@ export interface WebPluginPageSpec {
 	/** `list` only: query parameters that define the list; carried into detail links and back. */
 	readonly carry?: readonly string[]
 	/** `list` only: label of the mobile "back to list" control. Defaults to 返回列表. */
-	readonly backLabel?: string
+	readonly backLabel?: WebPluginText
 	readonly loader?: WebPluginPageLoader
 	readonly component: unknown
 }

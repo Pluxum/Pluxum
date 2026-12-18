@@ -44,11 +44,14 @@ export function pluginStageSpec(page: ResolvedPluginPage['page']): StageSpec {
 		layer: 'list',
 		nav: page.nav === true,
 		carry: page.carry ?? [],
-		// A plugin's own label is its final text, not a catalog message; the default is the core's.
+		// A string is looked up as its own message id (shown as is when the catalog lacks it); a `msg`
+		// descriptor is translated when the bar renders. The default is the core's.
 		backLabel:
 			page.backLabel === undefined
 				? msg`返回列表`
-				: { id: page.backLabel, message: page.backLabel },
+				: typeof page.backLabel === 'string'
+					? { id: page.backLabel, message: page.backLabel }
+					: page.backLabel,
 	}
 }
 
