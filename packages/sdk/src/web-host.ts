@@ -103,6 +103,19 @@ export interface UserAvatarProps {
 	readonly size?: 'sm' | 'md' | 'lg' | 'xl'
 }
 
+/** A message of a conversation as the host's live connection delivers it. */
+export interface MessagesLiveMessage {
+	readonly id: string
+	readonly seq: number
+	readonly conversationId: string
+	readonly author: Readonly<{ id: string; handle: string; displayName: string }>
+	readonly body: string
+	readonly createdAt: string
+}
+
+/** Whether the host's live message connection is up or retrying after an error. */
+export type MessagesConnectionState = 'connected' | 'reconnecting'
+
 /** A member's avatar as the host draws it (an attached picture, a generated drawing, Ghost's art). */
 export type UserAvatarComponent = (props: UserAvatarProps) => ReactNode
 
@@ -214,6 +227,23 @@ export interface WebHostBridge {
 	 * `enabled` false opens none (a visitor) and the count is 0.
 	 */
 	readonly useMessagesUnread: (enabled: boolean) => number
+	/** A number that grows whenever a message arrived anywhere on the live connection: lists reload on it. */
+	readonly useMessagesVersion: () => number
+	/** Whether the live connection is up (`reconnecting`: the open conversation shows a notice). */
+	readonly useMessagesConnectionState: () => MessagesConnectionState
+	/**
+	 * Marks a conversation as the one on screen and hands its new messages to `onMessages`;
+	 * `initialSeq` (the newest `seq` the page already has) seeds the connection's cursor.
+	 */
+	readonly useOpenMessagesConversation: (
+		conversationId: string,
+		initialSeq: number,
+		onMessages: (messages: readonly MessagesLiveMessage[]) => void,
+	) => void
+	/** Tells the host the unread count changed here (a conversation was read), so its badges follow. */
+	readonly setMessagesUnread: (unread: number) => void
+	/** The host's member avatar (an attached picture, a generated drawing, Ghost's art). */
+	readonly UserAvatar: UserAvatarComponent
 	/** The categories the forum stage lists for this viewer (weather summarises them on the home page). */
 	readonly useWeatherCategories: () => readonly CategoryDto[]
 	/** The categories as the stage lists them, with what the viewer may do in each (where a fork can go). */
@@ -273,6 +303,11 @@ const DETACHED_BRIDGE: WebHostBridge = Object.freeze({
 	useNotificationsNarrow: () => false,
 	NotificationsUserAvatar: () => null,
 	useMessagesUnread: () => 0,
+	useMessagesVersion: () => 0,
+	useMessagesConnectionState: () => 'connected',
+	useOpenMessagesConversation: NOOP,
+	setMessagesUnread: NOOP,
+	UserAvatar: () => null,
 	useWeatherCategories: () => [],
 	useForksBoards: () => [],
 	loadEditorHost: () => Promise.resolve({ createSuggestionExtension: () => () => [] }),
@@ -385,6 +420,39 @@ export function NotificationsUserAvatar(props: UserAvatarProps): ReactNode {
 export function useMessagesUnread(enabled: boolean): number {
 	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
 	return useContext(WebHostContext).useMessagesUnread(enabled)
+}
+
+/** Grows whenever a message arrived anywhere; 0 outside a host. */
+export function useMessagesVersion(): number {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useMessagesVersion()
+}
+
+/** The live message connection's state; always connected outside a host. */
+export function useMessagesConnectionState(): MessagesConnectionState {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useMessagesConnectionState()
+}
+
+/** Marks a conversation as open and receives its new messages; nothing outside a host. */
+export function useOpenMessagesConversation(
+	conversationId: string,
+	initialSeq: number,
+	onMessages: (messages: readonly MessagesLiveMessage[]) => void,
+): void {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	useContext(WebHostContext).useOpenMessagesConversation(conversationId, initialSeq, onMessages)
+}
+
+/** Tells the host the unread private-message count changed; nothing outside a host. */
+export function useSetMessagesUnread(): (unread: number) => void {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).setMessagesUnread
+}
+
+/** The host's member avatar; draws nothing outside a host. */
+export function UserAvatar(props: UserAvatarProps): ReactNode {
+	return createElement(useContext(WebHostContext).UserAvatar, props)
 }
 
 /** The categories the forum stage lists for the viewer; none outside a host. */

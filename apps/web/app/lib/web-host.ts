@@ -25,7 +25,13 @@ import { useExtAction } from './ext-action'
 import { isExtensionRunning } from './extensions'
 import { appHotkeys } from './hotkeys'
 import { NARROW_QUERY, useMediaQuery } from './media'
-import { useUnreadMessages } from './messages'
+import {
+	setUnread as setMessagesUnread,
+	useMessagesConnectionState,
+	useMessagesVersion,
+	useOpenConversation,
+	useUnreadMessages,
+} from './messages'
 import { useIsTargetPost } from './target-post'
 import { useThreadContext } from './thread-context'
 
@@ -124,6 +130,11 @@ export const webHostBridge: WebHostBridge = Object.freeze({
 	useNotificationsNarrow: useHostNotificationsNarrow,
 	NotificationsUserAvatar: UserAvatar,
 	useMessagesUnread: useUnreadMessages,
+	useMessagesVersion,
+	useMessagesConnectionState,
+	useOpenMessagesConversation: useOpenConversation,
+	setMessagesUnread,
+	UserAvatar,
 	useWeatherCategories: useHostStageCategories,
 	useForksBoards: useHostStageCategories,
 	loadEditorHost,
