@@ -1,122 +1,25 @@
-// Private messages (Pluxum Messages) in the browser: the shapes the API answers, its calls, and
-// one live connection per tab. A long poll runs while anything on the page listens; it carries the
-// conversation that is open, so its new messages arrive at once, and it keeps the unread count.
+// Private messages (Pluxum Messages) in the browser: one live connection per tab. A long poll runs
+// while anything on the page listens (the rail and drawer badges, the inbox page of
+// `@pluxum/messages`, which reaches it through the host bridge); it carries the conversation that is
+// open, so its new messages arrive at once, and it keeps the unread count.
+import type { MessagesLiveMessage } from '@pluxum/sdk/web'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 export const MESSAGES_EXT_ID = 'forum-messages'
-export const MESSAGE_BODY_MAX = 2000
 const BASE = `/api/forum/ext/${MESSAGES_EXT_ID}`
 const POLL_WAIT = 25
 
-export type MessageUser = Readonly<{ id: string; handle: string; displayName: string }>
-
-export type MessageDto = Readonly<{
-	id: string
-	seq: number
-	conversationId: string
-	author: MessageUser
-	body: string
-	createdAt: string
-}>
-
-export type ConversationDto = Readonly<{
-	id: string
-	kind: 'direct' | 'group'
-	title: string
-	ownerId: string
-	members: MessageUser[]
-	lastMessage: MessageDto | null
-	unread: number
-	updatedAt: string
-}>
-
-export type ConversationList = Readonly<{ items: ConversationDto[]; unread: number }>
-export type ConversationDetail = Readonly<{
-	conversation: ConversationDto
-	messages: MessageDto[]
-	hasMore: boolean
-}>
-export type MessageAllow = 'everyone' | 'following' | 'nobody'
-
 type PollResult = Readonly<{
 	seq: number
-	messages: MessageDto[]
+	messages: MessagesLiveMessage[]
 	changed: boolean
 	unread: number
 }>
 
-/** An API failure with the server's own (already translated) message when it sent one. */
-export class MessagesError extends Error {
-	constructor(
-		readonly status: number,
-		readonly body: unknown,
-	) {
-		super(`messages: ${status}`)
-	}
-}
-
-async function request<T>(action: string, input?: Readonly<Record<string, unknown>>): Promise<T> {
-	const init: RequestInit =
-		input === undefined
-			? { headers: { accept: 'application/json' } }
-			: {
-					method: 'POST',
-					headers: { 'content-type': 'application/json', accept: 'application/json' },
-					body: JSON.stringify(input),
-				}
-	const response = await fetch(`${BASE}/${action}`, init)
-	const body: unknown = await response.json().catch(() => null)
-	if (!response.ok) throw new MessagesError(response.status, body)
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- forum-api checks every ext answer against the plugin's output schema, which these types mirror.
-	return body as T
-}
-
-export const messagesApi = {
-	list: () => request<ConversationList>('list'),
-	get: (id: string, before?: number) =>
-		request<ConversationDetail>(
-			`get?id=${encodeURIComponent(id)}${before === undefined ? '' : `&before=${before}`}`,
-		),
-	start: (userId: string) => request<{ id: string }>('start', { userId }),
-	group: (title: string, memberIds: readonly string[]) =>
-		request<{ id: string }>('group', { title, memberIds }),
-	send: (conversationId: string, body: string) =>
-		request<MessageDto>('send', { conversationId, body }),
-	read: (conversationId: string, seq: number) =>
-		request<{ unread: number }>('read', { conversationId, seq }),
-	leave: (conversationId: string) => request<{ left: boolean }>('leave', { conversationId }),
-	members: (conversationId: string, change: { add?: string[]; remove?: string[] }) =>
-		request<ConversationDto>('members', { conversationId, ...change }),
-	rename: (conversationId: string, title: string) =>
-		request<ConversationDto>('rename', { conversationId, title }),
-	settings: () => request<{ allow: MessageAllow }>('settings'),
-	setAllow: (allow: MessageAllow) => request<{ allow: MessageAllow }>('preference', { allow }),
-}
-
-/** How a conversation is named: a group's title, else the other people's names. */
-export function conversationName(
-	conversation: ConversationDto,
-	viewerId: string | undefined,
-): string {
-	if (conversation.title !== '') return conversation.title
-	const others = conversation.members.filter((member) => member.id !== viewerId)
-	return (others.length > 0 ? others : conversation.members)
-		.map((member) => member.displayName)
-		.join('、')
-}
-
-/** The other person of a direct conversation. */
-export function otherMember(
-	conversation: ConversationDto,
-	viewerId: string | undefined,
-): MessageUser | undefined {
-	return conversation.members.find((member) => member.id !== viewerId) ?? conversation.members[0]
-}
-
 // ── The live connection ───────────────────────────────────────────────────
 
 type Listener = () => void
-type MessageListener = (messages: readonly MessageDto[]) => void
+type MessageListener = (messages: readonly MessagesLiveMessage[]) => void
 
 type MessagesConnection = 'connected' | 'reconnecting'
 
@@ -276,7 +179,7 @@ export function useMessagesVersion(): number {
 export function useOpenConversation(
 	conversationId: string,
 	initialSeq: number,
-	onMessages: (messages: readonly MessageDto[]) => void,
+	onMessages: (messages: readonly MessagesLiveMessage[]) => void,
 ): void {
 	const onMessagesRef = useRef(onMessages)
 	useEffect(() => {

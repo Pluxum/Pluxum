@@ -1,44 +1,42 @@
 import { ArrowLeft, Send } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useOutletContext } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import type { Route } from './+types/conversation'
-import type { MessagesOutlet } from './messages'
-import { MessageBody } from '../components/messages/message-body'
-import { PeoplePicker } from '../components/messages/people-picker'
-import { UserAvatar } from '../components/forum/user-avatar'
-import { StageLink, useStageNavigate } from '../components/stage/stage'
 import {
-	Button,
-	FormError,
-	Tag,
+	useMessagesConnectionState,
+	useOpenMessagesConversation,
+	UserAvatar,
+	useSetMessagesUnread,
+	type WebPluginPageDetailProps,
+} from '@pluxum/sdk/web'
+import {
 	ActionMenu,
+	apiErrorTextOfBody,
+	Button,
 	ConfirmDialog,
 	DialogModal,
+	formatDateTime,
+	FormError,
+	StageLink,
+	Tag,
+	useStageNavigate,
+	useUiTimeZone,
 	type MenuItem,
 } from '@pluxum/ui'
-import { apiErrorTextOfBody } from '@pluxum/ui'
-import { formatDateTime } from '../lib/format'
-import { forumApi, orThrow } from '../lib/forum-api.server'
+
+import { MessagesError, messagesApi } from './api'
+import { MessageBody } from './message-body'
+import type { MessagesOutlet } from './messages-page'
+import { PeoplePicker } from './people-picker'
 import {
 	conversationName,
 	MESSAGE_BODY_MAX,
-	MessagesError,
-	messagesApi,
 	otherMember,
-	setUnread,
-	useMessagesConnectionState,
-	useOpenConversation,
+	type ConversationDetail,
 	type ConversationDto,
 	type MessageDto,
 	type MessageUser,
-} from '../lib/messages'
-import { useTimeZone } from '../lib/timezone'
-
-export async function loader({ request, params }: Route.LoaderArgs) {
-	return orThrow(await forumApi.conversation(request, params.id))
-}
+} from './types'
 
 /** Adds messages that are not shown yet, keeping the order of `seq`. */
 function merged(current: readonly MessageDto[], incoming: readonly MessageDto[]): MessageDto[] {
@@ -51,8 +49,25 @@ function merged(current: readonly MessageDto[], incoming: readonly MessageDto[])
 /** A time line between messages more than this far apart. */
 const GAP_MS = 10 * 60_000
 
-export default function Conversation({ loaderData }: Route.ComponentProps) {
-	const { viewerId, refresh } = useOutletContext<MessagesOutlet>()
+/** `/messages/:id`: one conversation, in the pane the inbox page gives it. */
+export function Conversation({
+	data,
+	context,
+}: WebPluginPageDetailProps<ConversationDetail | null, MessagesOutlet>) {
+	// The page draws a detail only for someone signed in, and loads one for them.
+	if (data === null || context === undefined) return null
+	return <OpenConversation loaderData={data} context={context} />
+}
+
+function OpenConversation({
+	loaderData,
+	context,
+}: {
+	loaderData: ConversationDetail
+	context: MessagesOutlet
+}) {
+	const { viewerId, refresh } = context
+	const setUnread = useSetMessagesUnread()
 	const id = loaderData.conversation.id
 	// A different conversation (or a reload of this one) starts from what the loader brought.
 	const [shown, setShown] = useState(loaderData)
@@ -70,7 +85,7 @@ export default function Conversation({ loaderData }: Route.ComponentProps) {
 	}, [id])
 
 	const connection = useMessagesConnectionState()
-	useOpenConversation(id, initialSeq, (incoming) => {
+	useOpenMessagesConversation(id, initialSeq, (incoming) => {
 		setShown((current) =>
 			current.conversation.id === id
 				? { ...current, messages: merged(current.messages, incoming) }
@@ -97,7 +112,7 @@ export default function Conversation({ loaderData }: Route.ComponentProps) {
 		document.addEventListener('visibilitychange', mark)
 		return () => document.removeEventListener('visibilitychange', mark)
 		// oxlint-disable-next-line react-hooks/exhaustive-deps -- refresh is a fresh closure each render; reading again per message is enough.
-	}, [id, newest])
+	}, [id, newest, setUnread])
 
 	// Follows new messages to the bottom unless the reader scrolled up to read older ones.
 	useLayoutEffect(() => {
@@ -145,7 +160,7 @@ export default function Conversation({ loaderData }: Route.ComponentProps) {
 	return (
 		<div className="flex h-full min-h-0 flex-col">
 			<ConversationHead
-				key={id}
+				key={`head:${id}`}
 				conversation={conversation}
 				viewerId={viewerId}
 				onChanged={(next) => {
@@ -194,7 +209,7 @@ export default function Conversation({ loaderData }: Route.ComponentProps) {
 				))}
 			</ol>
 			<MessageComposer
-				key={id}
+				key={`composer:${id}`}
 				conversationId={id}
 				onSent={(message) => {
 					stick.current = true
@@ -218,7 +233,7 @@ function MessageItem({
 	group: boolean
 }) {
 	const { i18n } = useLingui()
-	const timeZone = useTimeZone()
+	const timeZone = useUiTimeZone()
 	const at = new Date(message.createdAt).getTime()
 	const gap = previous === undefined || at - new Date(previous.createdAt).getTime() > GAP_MS
 	// Consecutive messages of one person within the gap read as one block.
