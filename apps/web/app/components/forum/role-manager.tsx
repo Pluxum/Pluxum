@@ -1,4 +1,5 @@
 import type { RoleDto, UserRolesDto } from '@pluxum/domain'
+import type { ReplaceableComponentProps } from '@pluxum/sdk/web'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
@@ -6,6 +7,7 @@ import { useState } from 'react'
 import { useRevalidator, useRouteLoaderData } from 'react-router'
 import { apiErrorTextOfBody } from '@pluxum/ui'
 import { getForumJson } from '@pluxum/ui'
+import { Replaceable } from '../../lib/replaceable'
 import { roleLabel } from '../../lib/roles'
 import type { loader as stageLoader } from '../../routes/forum-stage'
 import {
@@ -16,6 +18,7 @@ import {
 	MetaList,
 	Panel,
 	SectionLabel,
+	Tag,
 	Timestamp,
 	NativeSelect,
 	ConfirmDialog,
@@ -36,6 +39,18 @@ export function RoleDot({ role }: { role: RoleDto | undefined }) {
 		/>
 	)
 }
+
+function BuiltInUserBadge({ role, label }: ReplaceableComponentProps['UserBadge']) {
+	return (
+		<Tag tone="accent">
+			<RoleDot role={role} />
+			{label}
+		</Tag>
+	)
+}
+
+/** A role held by a member, as a badge beside their name. An extension may replace it (`UserBadge`). */
+export const UserBadge = Replaceable('UserBadge', BuiltInUserBadge)
 
 /**
  * On a profile, for someone who may manage roles: the account's assigned roles, each with when it

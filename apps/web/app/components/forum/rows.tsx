@@ -1,4 +1,5 @@
 import { isUnread, type CategoryDto, type ThreadDto } from '@pluxum/domain'
+import type { ReplaceableComponentProps } from '@pluxum/sdk/web'
 import { Lock, MessageSquare, Pin } from 'lucide-react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { StageLink } from '../stage/stage'
@@ -6,6 +7,7 @@ import { isAnonymousUser } from '../../lib/anonymous'
 import { MetaItem, MetaList, Panel, Tag, Timestamp } from '@pluxum/ui'
 import { NoteCard } from './note-card'
 import { UserAvatar } from './user-avatar'
+import { Replaceable } from '../../lib/replaceable'
 import { ThreadBadgeSlots } from '../../slots/slots'
 
 /** A dot before the title of a thread with activity the viewer has not read. */
@@ -68,22 +70,24 @@ export function ThreadFlags({
  * latest activity unless the list is ordered by when threads started.
  */
 export function ThreadRow({
-	thread,
-	href,
 	isActive = false,
-	category,
 	showAuthor = true,
 	time = 'last',
+	...rest
+}: Omit<ReplaceableComponentProps['ThreadListItem'], 'isActive' | 'showAuthor' | 'time'> &
+	Partial<Pick<ReplaceableComponentProps['ThreadListItem'], 'isActive' | 'showAuthor' | 'time'>>) {
+	return <ReplaceableThreadRow {...rest} isActive={isActive} showAuthor={showAuthor} time={time} />
+}
+
+function BuiltInThreadRow({
+	thread,
+	href,
+	isActive,
+	category,
+	showAuthor,
+	time,
 	trailingAction,
-}: {
-	thread: ThreadDto
-	href: string
-	isActive?: boolean
-	category?: Pick<CategoryDto, 'slug' | 'name'>
-	showAuthor?: boolean
-	time?: 'last' | 'created'
-	trailingAction?: React.ReactNode
-}) {
+}: ReplaceableComponentProps['ThreadListItem']) {
 	const { t } = useLingui()
 	const shownTime = time === 'created' ? thread.createdAt : thread.lastPostAt
 	const noteAuthor = thread.author.displayName
@@ -183,6 +187,9 @@ export function ThreadRow({
 		</li>
 	)
 }
+
+/** What an extension may replace (`ThreadListItem`); `ThreadRow` fills in the defaults. */
+const ReplaceableThreadRow = Replaceable('ThreadListItem', BuiltInThreadRow)
 
 /**
  * Renders a list of topics (`ThreadRow`) and notes (`NoteCard`) inside a `Panel` list.
