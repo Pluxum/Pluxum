@@ -23,18 +23,6 @@ import { TAG_ORDERS, tagOrderOf, type TagOrder, type TagPageDto } from './types'
 
 const EXT_ID = 'forum-tags'
 
-/**
- * The host hands a page its path parameters as the URL spells them, so a Chinese topic arrives
- * percent-encoded. A topic's name never holds `%`, so decoding is safe even once the host does.
- */
-function decoded(value: string): string {
-	try {
-		return decodeURIComponent(value)
-	} catch {
-		return value
-	}
-}
-
 /** What the loader hands the page: the topic's page of threads, and the order it was read in. */
 type TagPageData = TagPageDto & Readonly<{ order: TagOrder }>
 
@@ -128,7 +116,7 @@ export const tagPage = defineWebPluginPage<TagPageData>({
 	carry: ['order'],
 	async loader({ url, params, page, api }) {
 		const order = tagOrderOf(url)
-		const query = new URLSearchParams({ name: decoded(params.name ?? '') })
+		const query = new URLSearchParams({ name: params.name ?? '' })
 		if (order !== 'active') query.set('order', order)
 		if (page > 1) query.set('page', String(page))
 		const result = api.orThrow(await api.call<TagPageDto>(`/ext/${EXT_ID}/threads?${query}`))

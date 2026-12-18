@@ -19,6 +19,22 @@ export function pluginApiFor(request: Request): WebPluginApi {
 	}
 }
 
+function decodeParam(value: string | undefined): string | undefined {
+	if (value === undefined) return undefined
+	try {
+		return decodeURIComponent(value)
+	} catch {
+		return value
+	}
+}
+
+/** `matchPath` hands back segments as the URL spells them; pages receive them decoded. */
+function decodeParams(
+	params: Readonly<Record<string, string | undefined>>,
+): Readonly<Record<string, string | undefined>> {
+	return Object.fromEntries(Object.entries(params).map(([key, value]) => [key, decodeParam(value)]))
+}
+
 function notFound(): never {
 	// oxlint-disable-next-line only-throw-error -- React Router's contract for an error response.
 	throw new Response(null, { status: 404 })
@@ -53,12 +69,13 @@ export async function loadPluginPage(request: Request, url: URL, detailOpen: boo
 	if (matched === null || (detailOpen && matched.page.list !== true)) notFound()
 
 	const { page } = matched
+	const params = decodeParams(matched.params)
 	const result = await withTimeout(
 		Promise.resolve(
 			page.loader?.({
 				request,
 				url,
-				params: matched.params,
+				params,
 				page: listPageOf(url, isDetailPath(url.pathname)),
 				api: pluginApiFor(request),
 			}),
@@ -68,7 +85,7 @@ export async function loadPluginPage(request: Request, url: URL, detailOpen: boo
 		extId: matched.pluginId,
 		path: page.path,
 		listPath,
-		params: matched.params,
+		params,
 		data: result?.data,
 		title: result?.title,
 		stage: pluginStageSpec(page),
