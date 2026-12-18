@@ -1,9 +1,11 @@
 // The host side of `@pluxum/sdk/web`'s bridge: plugin components reach the viewer, the thread on
 // screen, plugin actions and post shortcuts through these, never through app internals.
-import type { ExtActionState, PostHotkey, WebHostBridge } from '@pluxum/sdk/web'
+import type { ExtActionState, PostHotkey, ThreadHref, WebHostBridge } from '@pluxum/sdk/web'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useRouteLoaderData } from 'react-router'
 
+import { FoldListButton, useOpenThreadRef, useStageLinks } from '../components/stage/stage'
+import { ThreadList } from '../components/forum/rows'
 import type { loader as rootLoader } from '../root'
 import { useExtAction } from './ext-action'
 import { appHotkeys } from './hotkeys'
@@ -35,6 +37,10 @@ function useHostPostHotkey(
 	useHotkey(appHotkeys[id], run, { enabled: options.enabled, conflictBehavior: 'allow' })
 }
 
+function useHostThreadHref(): ThreadHref {
+	return useStageLinks().detail
+}
+
 /** One bridge for the whole page, so plugin hooks keep their order across renders. */
 export const webHostBridge: WebHostBridge = Object.freeze({
 	useViewer: useHostViewer,
@@ -42,4 +48,8 @@ export const webHostBridge: WebHostBridge = Object.freeze({
 	useExtAction: useHostExtAction,
 	useIsTargetPost,
 	usePostHotkey: useHostPostHotkey,
+	ThreadList,
+	useThreadHref: useHostThreadHref,
+	useOpenThreadRef,
+	FoldListButton,
 })

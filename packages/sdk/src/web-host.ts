@@ -1,7 +1,7 @@
 // What the host app hands frontend plugins: the viewer, the thread on screen, plugin actions and
 // post shortcuts. Plugins call these hooks instead of importing app internals (which the
 // isolation lint refuses). The host provides one bridge object for the whole page.
-import type { ThreadDetailDto, ViewerDto } from '@pluxum/domain'
+import type { CategoryDto, ThreadDetailDto, ThreadDto, ViewerDto } from '@pluxum/domain'
 import { createContext, createElement, useContext, type Context, type ReactNode } from 'react'
 
 export type JsonPrimitive = string | number | boolean | null
@@ -28,6 +28,27 @@ export type ThreadOnScreen = Pick<ThreadDetailDto, 'thread' | 'can'>
 /** Shortcuts that act on the floor under the pointer (or holding the focus). */
 export type PostHotkey = 'post.like' | 'post.accept'
 
+/** What a plugin hands the host's thread list: only the props pages of plugins use. */
+export interface ThreadListProps<T extends ThreadDto = ThreadDto> {
+	readonly items: readonly T[]
+	/** Where a thread opens: usually `useThreadHref()`'s result for the thread's `ref`. */
+	readonly hrefOf: (thread: T) => string
+	/** The thread open beside the list (`useOpenThreadRef()`), drawn as the current row. */
+	readonly activeRef?: string
+	readonly categoryOf?: (thread: T) => Pick<CategoryDto, 'slug' | 'name'> | undefined
+	/** Also shows the category on notes (a row's category is always shown). */
+	readonly showNoteCategory?: boolean
+	/** Which time a row shows: the last reply's (default) or the thread's start. */
+	readonly time?: 'last' | 'created'
+	readonly className?: string
+}
+
+/** The host's rows of threads, as a component; plugin list pages render theirs through it. */
+export type ThreadListComponent = <T extends ThreadDto>(props: ThreadListProps<T>) => ReactNode
+
+/** Opens a thread beside the list on screen (or on its own page when none is open). */
+export type ThreadHref = (threadRef: string, postRef?: string | number) => string
+
 export interface WebHostBridge {
 	readonly useViewer: () => ViewerDto | null
 	readonly useThread: () => ThreadOnScreen | null
@@ -38,6 +59,11 @@ export interface WebHostBridge {
 		run: () => void,
 		options: Readonly<{ enabled: boolean }>,
 	) => void
+	readonly ThreadList: ThreadListComponent
+	readonly useThreadHref: () => ThreadHref
+	readonly useOpenThreadRef: () => string | undefined
+	/** The button that folds the list away beside an open thread. */
+	readonly FoldListButton: () => ReactNode
 }
 
 const IDLE_ACTION: ExtActionState = Object.freeze({
@@ -56,6 +82,11 @@ const DETACHED_BRIDGE: WebHostBridge = Object.freeze({
 	useExtAction: () => IDLE_ACTION,
 	useIsTargetPost: () => false,
 	usePostHotkey: () => undefined,
+	ThreadList: () => null,
+	useThreadHref: () => (threadRef: string, postRef?: string | number) =>
+		postRef === undefined ? `/t/${threadRef}` : `/t/${threadRef}/${postRef}`,
+	useOpenThreadRef: () => undefined,
+	FoldListButton: () => null,
 })
 
 export const WebHostContext: Context<WebHostBridge> = createContext<WebHostBridge>(DETACHED_BRIDGE)
@@ -95,4 +126,27 @@ export function usePostHotkey(
 ): void {
 	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
 	useContext(WebHostContext).usePostHotkey(id, run, options)
+}
+
+/** The host's thread rows (title, author, counts, category). */
+export function ThreadList<T extends ThreadDto>(props: ThreadListProps<T>): ReactNode {
+	const Host = useContext(WebHostContext).ThreadList
+	return createElement<ThreadListProps<T>>(Host, props)
+}
+
+/** Links that open a thread beside the list on screen; keeps the list's carried query. */
+export function useThreadHref(): ThreadHref {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useThreadHref()
+}
+
+/** The reference of the thread open beside the list (or about to be), if any. */
+export function useOpenThreadRef(): string | undefined {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useOpenThreadRef()
+}
+
+/** Folds the list away beside an open thread; draw it in the list's own head. */
+export function FoldListButton(): ReactNode {
+	return createElement(useContext(WebHostContext).FoldListButton)
 }
