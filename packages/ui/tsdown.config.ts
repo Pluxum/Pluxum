@@ -14,6 +14,7 @@ export default defineConfig({
 			'@heroui/react',
 			'@lingui/core',
 			'@lingui/react',
+			'@pluxum/domain',
 			'@tanstack/react-hotkeys',
 			'lucide-react',
 			'react-router',

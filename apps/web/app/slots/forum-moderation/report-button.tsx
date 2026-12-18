@@ -7,7 +7,7 @@ import { Button, FormError, DialogModal } from '@pluxum/ui'
 import { useExtAction } from '../../lib/ext-action'
 import type { SlotProps } from '../slots'
 import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '../../routes/ext-action'
+import type { ExtActionResult } from '@pluxum/sdk/web'
 
 const EXT_ID = 'forum-moderation'
 const REASON_MAX = 500

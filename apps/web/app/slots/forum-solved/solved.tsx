@@ -11,7 +11,7 @@ import { appHotkeys } from '../../lib/hotkeys'
 import { useIsTargetPost } from '../../lib/target-post'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '../../routes/ext-action'
+import type { ExtActionResult } from '@pluxum/sdk/web'
 import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-solved'

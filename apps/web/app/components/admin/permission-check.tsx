@@ -8,7 +8,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { scopeName, sourceText, tierName, useRoleName } from '../../lib/admin'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { apiErrorTextOfBody } from '@pluxum/ui'
 import { Button, FormError, Panel, Tag, NativeSelect } from '@pluxum/ui'
 import { NodeSelect, ScopeSelect, Segmented, UserPicker, type PickedUser } from './fields'
 

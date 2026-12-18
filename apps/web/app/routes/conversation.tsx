@@ -18,7 +18,7 @@ import {
 	DialogModal,
 	type MenuItem,
 } from '@pluxum/ui'
-import { apiErrorTextOfBody } from '../lib/api-errors'
+import { apiErrorTextOfBody } from '@pluxum/ui'
 import { formatDateTime } from '../lib/format'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import {

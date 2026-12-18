@@ -5,7 +5,7 @@ import { useRouteLoaderData } from 'react-router'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { apiErrorTextOfBody } from '@pluxum/ui'
 
 import { FormError, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
 import { isLocaleId, LOCALES, type LocaleId } from '../../lib/locale'

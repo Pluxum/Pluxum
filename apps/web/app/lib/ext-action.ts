@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useFetcher } from 'react-router'
 
-import type { ExtActionResult } from '../routes/ext-action'
+import type { ExtActionResult } from '@pluxum/sdk/web'
 
 type JsonPrimitive = string | number | boolean | null
 type JsonValue =

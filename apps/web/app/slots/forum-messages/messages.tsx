@@ -6,7 +6,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button, FormError, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { apiErrorTextOfBody } from '@pluxum/ui'
 import {
 	MessagesError,
 	messagesApi,

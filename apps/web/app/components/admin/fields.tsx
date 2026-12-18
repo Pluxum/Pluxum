@@ -6,7 +6,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 
 import type { Expiry } from '../../lib/admin'
-import { getForumJson } from '../../lib/query'
+import { getForumJson } from '@pluxum/ui'
 import { NativeSelect } from '@pluxum/ui'
 
 export type PickedUser = Pick<AdminUserDto, 'id' | 'handle' | 'displayName'>

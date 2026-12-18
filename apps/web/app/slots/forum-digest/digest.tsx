@@ -8,7 +8,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { StageLink } from '../../components/stage/stage'
 import { IconButton, FormError, Notice, Panel, SectionLabel } from '@pluxum/ui'
-import { getForumJson, postExtJson } from '../../lib/query'
+import { getForumJson, postExtJson } from '@pluxum/ui'
 import { isUnverified } from '../forum-accounts/unverified-notice'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'

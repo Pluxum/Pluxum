@@ -14,7 +14,7 @@ import {
 	ConfirmDialog,
 	DialogModal,
 } from '@pluxum/ui'
-import { postExtJson } from '../../lib/query'
+import { postExtJson } from '@pluxum/ui'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'

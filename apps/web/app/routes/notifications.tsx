@@ -30,7 +30,7 @@ import {
 	Pager,
 } from '@pluxum/ui'
 import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
-import { postExtJson } from '../lib/query'
+import { postExtJson } from '@pluxum/ui'
 import { defineStage } from '../lib/stage'
 import { i18nOfRoot } from '../lib/i18n'
 import { loginHref } from '../lib/login'

@@ -29,6 +29,7 @@
 		"@heroui/react": "catalog:frontend",
 		"@lingui/core": "catalog:frontend",
 		"@lingui/react": "catalog:frontend",
+		"@pluxum/domain": "workspace:*",
 		"@tanstack/react-hotkeys": "catalog:frontend",
 		"lucide-react": "catalog:frontend",
 		"react": "catalog:frontend",

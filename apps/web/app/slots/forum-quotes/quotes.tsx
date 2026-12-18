@@ -16,7 +16,7 @@ import {
 import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import { Button, FormError, MetaItem, MetaList, DialogModal } from '@pluxum/ui'
 import { previewTarget, type PreviewTarget } from '../../lib/preview'
-import { getForumJson } from '../../lib/query'
+import { getForumJson } from '@pluxum/ui'
 import { STREAM_LABEL } from '../../lib/stream'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'

@@ -2,7 +2,7 @@ import { isRecord } from '@pluxum/domain'
 import { useEffect, useState } from 'react'
 import type { I18n } from '@lingui/core'
 import { t } from '@lingui/core/macro'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { apiErrorTextOfBody } from '@pluxum/ui'
 
 export const EXT_ID = 'forum-attachments'
 

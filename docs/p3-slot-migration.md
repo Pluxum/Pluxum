@@ -43,14 +43,30 @@ the host. The slot components are wrapped in the plugin's `PluginErrorBoundary` 
 
 ## What a moved component imports instead of app internals
 
-Everything the app offers reaches plugins through `WebHostBridge` (`packages/sdk/src/web-host.ts`, exported from
-`@pluxum/sdk/web`, host side in `apps/web/app/lib/web-host.ts`). Today: `useViewer`, `useExtensionRunning(extId)`,
-`useThread`, `useExtAction`, `useIsTargetPost`, `usePostHotkey`, `ThreadList`, `useThreadHref`, `useOpenThreadRef`,
-`FoldListButton`, `loadEditorHost`. UI primitives come from `@pluxum/ui` (including `StageLink`), pure helpers on
-DTOs from `@pluxum/domain` (`isUnread`, `avatarUrlOf`, `resolveNotificationHref`, ...).
+Already provided, so **do not add them again** (old import in a slot folder on the left):
 
-Need something else (`lib/query`, `lib/api-errors`, `lib/composer-options`, `useStageNavigate`, ...)? Do not import
-it. Stop and ask Lead for the bridge member, or, if your card allows it, add it yourself:
+| Old import                                                                         | Use instead                                                         |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `useRouteLoaderData('root')?.meta`, `rootLoader` type                              | `useMeta()` from `@pluxum/sdk/web` (`MetaDto \| null`)              |
+| `lib/query`: `getForumJson`, `postForumJson`, `postExtJson`, `PostForumOptions`    | `@pluxum/ui` (same names)                                           |
+| `lib/api-errors`: `apiErrorText`, `apiErrorTextOfBody`                             | `@pluxum/ui` (same names)                                           |
+| `components/stage/stage`: `StageLink`, `useStageNavigate`                          | `@pluxum/ui` (same names)                                           |
+| `lib/thread-context`: `useThreadContext`                                           | `useThread()`                                                       |
+| `lib/ext-action`: `useExtAction`; `routes/ext-action`: `ExtActionResult`           | `useExtAction(extId)`; `ExtActionResult` (type)                     |
+| `lib/target-post`: `useIsTargetPost`                                               | `useIsTargetPost(floor)`                                            |
+| `lib/hotkeys`: `appHotkeys['post.like' / 'post.accept' / 'thread.markRead']`       | `usePostHotkey(id, run, { enabled })`                               |
+| `lib/composer-options`: `useComposerOptions`, its types                            | `useComposerOptions()`, `ComposerOptionsState` (type)               |
+| `meta.uiSlots.some(...)` to test another extension                                 | `useExtensionRunning(extId)`                                        |
+| `lib/query` `createQueryClient`, `lib/web-plugins`                                 | host only; do not use                                               |
+| `isUnread`, `avatarUrlOf`, `resolveNotificationHref`, `classifyNotificationTarget` | `@pluxum/domain`                                                    |
+| `components/forum/rows`, thread list and links                                     | `ThreadList`, `useThreadHref`, `useOpenThreadRef`, `FoldListButton` |
+| Tiptap suggestion popup (`components/composer/suggestion`)                         | `loadEditorHost()`, see Editor extensions                           |
+
+Everything else the folder reaches into the app for (`lib/locale`, `lib/preview`, `lib/media`, `lib/stream`,
+`lib/messages`, `lib/collections`, `lib/polls`, `hover-cards`, the root's `unreadNotifications`, ...) is used by one folder
+only: its worker adds the member itself, named `use<Feature><Thing>` (`useQuotesPreview`, `useNotificationsUnread`)
+so two workers never pick the same name. Pure data modules (`lib/polls`, `lib/collections`) move into the plugin
+with their folder; the app's own copies stay until nothing uses them. Do not import app internals. The recipe:
 
 1. SDK: a `useXxx` / component member on `WebHostBridge` with a doc comment, a safe value in `DETACHED_BRIDGE`
    (`null`, `false`, an idle object, a component returning `null`; never a throw), and a plain exported wrapper
@@ -86,10 +102,13 @@ registers `forum.registerUiSlots({ id, slots: [] })`.
 `xEditor: WebPluginEditorExtension = { extensions: (language, host) => [...host.createSuggestionExtension<T>({...})(language)] }`.
 It loads with the editor only, and only while `/meta` lists the extension in `composer.editor`.
 
-## i18n
+## i18n, lockfile and merge conflicts
 
-Messages stay Chinese (`t`, `Trans`, `msg`). After moving: `pnpm --dir apps/web i18n:extract` (only the reference
-paths in `en.po` / `zh-CN.po` change; commit them), then `pnpm --dir apps/web i18n:check`.
+Messages stay Chinese (`t`, `Trans`, `msg`). After moving, run `pnpm --dir apps/web i18n:extract` **without
+`--clean`** (only reference paths in `en.po` / `zh-CN.po` change) and commit the result. Never run `lingui extract
+--clean` or `i18n:check` to "fix" the catalogs in your branch. Lead re-runs extract once after merging all branches and
+takes the `.po` files from that run, so on a `.po` conflict take either side. In `pnpm-lock.yaml` keep only your
+package's importer hunk; on a conflict re-run `vp install` after the merge instead of editing by hand.
 
 ## Before you commit
 

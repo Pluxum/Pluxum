@@ -37,7 +37,7 @@ import { data } from 'react-router'
 import type { feedQuery } from './home'
 import type { ConversationDetail, ConversationList } from './messages'
 import type { CollectionPageDto } from './collections'
-import { apiErrorText } from './api-errors'
+import { apiErrorText } from '@pluxum/ui'
 import { localizeBody } from './notices'
 import { i18nFromRequest } from './i18n.server'
 

@@ -5,7 +5,7 @@ import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, FormError, Tag } from '@pluxum/ui'
-import { getForumJson } from '../../lib/query'
+import { getForumJson } from '@pluxum/ui'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'

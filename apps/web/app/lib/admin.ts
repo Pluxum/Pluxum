@@ -23,7 +23,7 @@ import { useState } from 'react'
 import { useRevalidator, useRouteLoaderData } from 'react-router'
 
 import type { loader as rootLoader } from '../root'
-import { apiErrorTextOfBody } from './api-errors'
+import { apiErrorTextOfBody } from '@pluxum/ui'
 import { roleLabel } from './roles'
 
 /** `guest` is everyone and `member` every account; neither is assigned to anyone. */

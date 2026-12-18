@@ -14,7 +14,7 @@ import {
 	Timestamp,
 	TextInputField,
 } from '@pluxum/ui'
-import { apiErrorTextOfBody } from '../../lib/api-errors'
+import { apiErrorTextOfBody } from '@pluxum/ui'
 import type { loader as rootLoader } from '../../root'
 
 type Account = Readonly<{

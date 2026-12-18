@@ -3,7 +3,7 @@
 // isolation lint refuses). The host provides one bridge object for the whole page.
 import type { I18n } from '@lingui/core'
 import type { Extensions } from '@tiptap/core'
-import type { CategoryDto, ThreadDetailDto, ThreadDto, ViewerDto } from '@pluxum/domain'
+import type { CategoryDto, MetaDto, ThreadDetailDto, ThreadDto, ViewerDto } from '@pluxum/domain'
 import { createContext, createElement, useContext, type Context, type ReactNode } from 'react'
 
 export type JsonPrimitive = string | number | boolean | null
@@ -27,8 +27,39 @@ export interface ExtActionState {
 
 export type ThreadOnScreen = Pick<ThreadDetailDto, 'thread' | 'can'>
 
-/** Shortcuts that act on the floor under the pointer (or holding the focus). */
-export type PostHotkey = 'post.like' | 'post.accept'
+/**
+ * Shortcuts a plugin registers: the ones that act on the floor under the pointer (or holding the
+ * focus), and the thread-level 「标为已读」 (`thread.markRead`).
+ */
+export type PostHotkey = 'post.like' | 'post.accept' | 'thread.markRead'
+
+/** What a plugin action answers through the host's `ext/:extId/:action` route. */
+export type ExtActionResult =
+	| Readonly<{ ok: true; value: unknown }>
+	| Readonly<{ ok: false; error: string }>
+
+export type ScheduleOptionMode = 'none' | 'scheduled' | 'capsule'
+
+/**
+ * The opening post's modifiers while a new topic is written (poll, bounty, live, schedule,
+ * anonymous), shared so they can exclude each other. Outside the new-topic page `inProvider` is
+ * false and every setter does nothing.
+ */
+export type ComposerOptionsState = Readonly<{
+	inProvider: boolean
+	scheduleMode: ScheduleOptionMode
+	hasPoll: boolean
+	hasBounty: boolean
+	hasLive: boolean
+	anonymous: boolean
+	title: string
+	setScheduleMode: (mode: ScheduleOptionMode) => void
+	setHasPoll: (on: boolean) => void
+	setHasBounty: (on: boolean) => void
+	setHasLive: (on: boolean) => void
+	setAnonymous: (on: boolean) => void
+	setTitle: (title: string) => void
+}>
 
 /** What a plugin hands the host's thread list: only the props pages of plugins use. */
 export interface ThreadListProps<T extends ThreadDto = ThreadDto> {
@@ -90,6 +121,10 @@ export interface WebPluginEditorHost {
 
 export interface WebHostBridge {
 	readonly useViewer: () => ViewerDto | null
+	/** The forum's `/meta` as the page was rendered with it (site, roles, limits, viewer). */
+	readonly useMeta: () => MetaDto | null
+	/** The new-topic page's shared modifiers; see `ComposerOptionsState`. */
+	readonly useComposerOptions: () => ComposerOptionsState
 	/** Whether the extension (`UiSlotDto.extId`) runs now, by `/meta`'s `extensions`. */
 	readonly useExtensionRunning: (extId: string) => boolean
 	readonly useThread: () => ThreadOnScreen | null
@@ -112,6 +147,24 @@ export interface WebHostBridge {
 	readonly loadEditorHost: () => Promise<WebPluginEditorHost>
 }
 
+const NOOP = (): undefined => undefined
+
+const DETACHED_COMPOSER_OPTIONS: ComposerOptionsState = Object.freeze({
+	inProvider: false,
+	scheduleMode: 'none',
+	hasPoll: false,
+	hasBounty: false,
+	hasLive: false,
+	anonymous: false,
+	title: '',
+	setScheduleMode: NOOP,
+	setHasPoll: NOOP,
+	setHasBounty: NOOP,
+	setHasLive: NOOP,
+	setAnonymous: NOOP,
+	setTitle: NOOP,
+})
+
 const IDLE_ACTION: ExtActionState = Object.freeze({
 	submit: () => undefined,
 	busy: false,
@@ -124,6 +177,8 @@ const IDLE_ACTION: ExtActionState = Object.freeze({
 /** Outside a host (tests, storybook-like renders): nothing signed in, nothing on screen. */
 const DETACHED_BRIDGE: WebHostBridge = Object.freeze({
 	useViewer: () => null,
+	useMeta: () => null,
+	useComposerOptions: () => DETACHED_COMPOSER_OPTIONS,
 	useExtensionRunning: () => false,
 	useThread: () => null,
 	useExtAction: () => IDLE_ACTION,
@@ -150,6 +205,18 @@ export function WebHostProvider(props: {
 export function useViewer(): ViewerDto | null {
 	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
 	return useContext(WebHostContext).useViewer()
+}
+
+/** The forum's `/meta`, or null while the API is down. */
+export function useMeta(): MetaDto | null {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useMeta()
+}
+
+/** The new-topic page's shared modifiers (poll, bounty, live, schedule, anonymous). */
+export function useComposerOptions(): ComposerOptionsState {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useComposerOptions()
 }
 
 /** Whether another extension runs (e.g. a feature that only works beside it). */

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import { useLingui } from '@lingui/react/macro'
 
-import { postExtJson } from '../../lib/query'
+import { postExtJson } from '@pluxum/ui'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 

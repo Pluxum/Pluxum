@@ -17,7 +17,7 @@ import {
 	KeyboardScope,
 	ConfirmDialog,
 } from '@pluxum/ui'
-import { getForumJson, postExtJson as postForumExtJson } from '../../lib/query'
+import { getForumJson, postExtJson as postForumExtJson } from '@pluxum/ui'
 import { useThreadContext } from '../../lib/thread-context'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'

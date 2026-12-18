@@ -2,10 +2,13 @@
 import { act, useContext, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { i18n } from '@lingui/core'
+import type { MetaDto } from '@pluxum/domain'
 import { describe, expect, it } from 'vitest'
 import {
 	FoldListButton,
+	useComposerOptions,
 	useExtensionRunning,
+	useMeta,
 	ThreadList,
 	useOpenThreadRef,
 	useThreadHref,
@@ -16,6 +19,57 @@ import {
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 
+const NOOP = () => undefined
+const DETACHED_OPTIONS: ReturnType<typeof useComposerOptions> = {
+	inProvider: false,
+	scheduleMode: 'none',
+	hasPoll: false,
+	hasBounty: false,
+	hasLive: false,
+	anonymous: false,
+	title: '',
+	setScheduleMode: NOOP,
+	setHasPoll: NOOP,
+	setHasBounty: NOOP,
+	setHasLive: NOOP,
+	setAnonymous: NOOP,
+	setTitle: NOOP,
+}
+
+const HOSTED_META: MetaDto = {
+	viewer: {
+		user: null,
+		roles: ['guest'],
+		permissions: [],
+		can: { manageCategories: false, manageRoles: false, postNote: false },
+		following: { available: false, any: false },
+	},
+	auth: { loginAvailable: true, provider: true, providerLabel: null, password: false },
+	search: { available: false },
+	limits: {
+		categoryNameMax: 1,
+		threadTitleMax: 1,
+		postBodyMax: 1,
+		noteBodyMax: 1,
+		displayNameMax: 1,
+		handleMax: 1,
+	},
+	content: { format: 'markdown' },
+	stream: null,
+	ghostUserId: null,
+	roleList: [],
+	uiSlots: [],
+	extensions: [],
+	site: {
+		name: 'Hosted',
+		tagline: '',
+		description: '',
+		defaultTheme: 'nord',
+		brand: { logo: null, icon: null, social: null },
+	},
+	footer: { groups: [], icons: [], notes: [], siteLinks: true },
+}
+
 function Probe() {
 	const href = useThreadHref()
 	return (
@@ -23,6 +77,8 @@ function Probe() {
 			<span data-href>{href('1001-a')}</span>
 			<span data-floor>{href('1001-a', 3)}</span>
 			<span data-open>{String(useOpenThreadRef())}</span>
+			<span data-meta>{String(useMeta()?.site.name)}</span>
+			<span data-compose>{String(useComposerOptions().inProvider)}</span>
 			<span data-running>{String(useExtensionRunning('forum-solved'))}</span>
 			<ThreadList items={[]} hrefOf={() => ''} />
 			<FoldListButton />
@@ -57,6 +113,8 @@ describe('@pluxum/sdk/web list bridge', () => {
 		expect(view.container.querySelector('[data-floor]')?.textContent).toBe('/t/1001-a/3')
 		expect(view.container.querySelector('[data-open]')?.textContent).toBe('undefined')
 		expect(view.container.querySelector('[data-running]')?.textContent).toBe('false')
+		expect(view.container.querySelector('[data-meta]')?.textContent).toBe('undefined')
+		expect(view.container.querySelector('[data-compose]')?.textContent).toBe('false')
 		view.unmount()
 	})
 
@@ -64,6 +122,8 @@ describe('@pluxum/sdk/web list bridge', () => {
 		const bridge: WebHostBridge = {
 			useViewer: () => null,
 			useExtensionRunning: (extId) => extId === 'forum-solved',
+			useMeta: () => HOSTED_META,
+			useComposerOptions: () => ({ ...DETACHED_OPTIONS, inProvider: true }),
 			useThread: () => null,
 			useExtAction: () => {
 				throw new Error('unused')
@@ -86,6 +146,8 @@ describe('@pluxum/sdk/web list bridge', () => {
 		)
 		expect(view.container.querySelector('[data-open]')?.textContent).toBe('7')
 		expect(view.container.querySelector('[data-running]')?.textContent).toBe('true')
+		expect(view.container.querySelector('[data-meta]')?.textContent).toBe('Hosted')
+		expect(view.container.querySelector('[data-compose]')?.textContent).toBe('true')
 		expect(view.container.querySelector('[data-list="0"]')).not.toBeNull()
 		expect(view.container.querySelector('[data-fold]')).not.toBeNull()
 		view.unmount()
