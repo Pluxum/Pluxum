@@ -1,14 +1,12 @@
 import { isRecord, type CategoryDto, type UserDto, type UserProfileDto } from '@pluxum/domain'
 import { BellRing, UserCheck, UserPlus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRouteLoaderData } from 'react-router'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, FormError, Panel, SectionLabel } from '@pluxum/ui'
-import { useExtAction } from '../../lib/ext-action'
+import { useExtAction, useViewer } from '@pluxum/sdk/web'
 import { getForumJson, postExtJson } from '@pluxum/ui'
-import type { loader as rootLoader } from '../../root'
 
 const EXT_ID = 'forum-follows'
 const SETTINGS_QUERY = [EXT_ID, 'settings'] as const
@@ -45,7 +43,8 @@ function stateOf(value: unknown): FollowState | null {
  */
 function useFollow(kind: 'user' | 'category', id: string, saved: FollowState | null) {
 	const action = useExtAction(EXT_ID)
-	const answered = action.data?.ok === true ? stateOf(action.data.value) : null
+	const answered =
+		isRecord(action.data) && action.data.ok === true ? stateOf(action.data.value) : null
 	let shown = answered !== null && answered.id === id ? answered : saved
 	const pending: unknown = action.json
 	const asked = isRecord(pending) && 'on' in pending ? pending.on === true : undefined
@@ -90,7 +89,7 @@ function FollowButton({
 /** `user.header`: how many people a member follows and has as followers, and the follow button. */
 export function UserFollow({ user, compact }: { user: UserDto; compact: boolean }) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const summary = summaryOf(user.ext?.[EXT_ID])
 	const { shown, error, toggle } = useFollow(
 		'user',
@@ -133,7 +132,7 @@ export function UserFollow({ user, compact }: { user: UserDto; compact: boolean 
 /** `category.header`: follow a category, so its new threads come up in 「关注」. */
 export function CategoryFollow({ category }: { category: CategoryDto }) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	// Without its state the button is left out; the category page works as before.
 	const loaded = useQuery({
 		queryKey: [EXT_ID, 'state', 'category', category.id],
@@ -177,7 +176,7 @@ const notifyOf = (body: unknown): boolean | null =>
 /** `user.profile.tabs` (own profile only): whether gaining a follower sends a notice. */
 export function FollowSettings({ profile }: { profile: UserProfileDto }) {
 	const { i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const isSelf = viewer?.user?.id === profile.user.id
 	const queryClient = useQueryClient()
 	const loaded = useQuery({
