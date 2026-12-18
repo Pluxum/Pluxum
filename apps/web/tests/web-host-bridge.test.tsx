@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ComposerOptionsProvider } from '../app/lib/composer-options'
 import { createI18n } from '../app/lib/i18n'
+import * as messages from '../app/lib/messages'
 import { webHostBridge } from '../app/lib/web-host'
+import { UserAvatar } from '../app/components/forum/user-avatar'
 
 function Probe() {
 	const meta = useMeta()
@@ -23,6 +25,16 @@ function Probe() {
 		</ul>
 	)
 }
+
+describe('web host bridge: pages', () => {
+	it("shares the host's one messages connection and member avatar with the inbox pages", () => {
+		expect(webHostBridge.useMessagesVersion).toBe(messages.useMessagesVersion)
+		expect(webHostBridge.useMessagesConnectionState).toBe(messages.useMessagesConnectionState)
+		expect(webHostBridge.useOpenMessagesConversation).toBe(messages.useOpenConversation)
+		expect(webHostBridge.setMessagesUnread).toBe(messages.setUnread)
+		expect(webHostBridge.UserAvatar).toBe(UserAvatar)
+	})
+})
 
 describe('web host bridge', () => {
 	let container: HTMLDivElement

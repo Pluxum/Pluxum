@@ -41,9 +41,6 @@ export default [
 		route('u/:userId', 'routes/user.tsx', [
 			route('t/:id', 'routes/thread.tsx', { id: 'routes/user-thread' }),
 		]),
-		route('messages', 'routes/messages.tsx', [route(':id', 'routes/conversation.tsx')]),
-		route('notifications', 'routes/notifications.tsx'),
-		route('moderation', 'routes/moderation.tsx'),
 		// The admin area; its layout turns away anyone without `admin.access`.
 		route('admin', 'routes/admin.tsx', [
 			index('routes/admin-index.ts'),

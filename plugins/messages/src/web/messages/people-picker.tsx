@@ -1,10 +1,20 @@
 import { X } from 'lucide-react'
-import { useDebouncedValue } from '@tanstack/react-pacer'
 import { useEffect, useState } from 'react'
 import { useLingui } from '@lingui/react/macro'
 
-import type { MessageUser } from '../../lib/messages'
-import { UserAvatar } from '../forum/user-avatar'
+import { UserAvatar } from '@pluxum/sdk/web'
+
+import type { MessageUser } from './types'
+
+/** The value once it has stayed the same for `wait` ms. */
+function useSettled<T>(value: T, wait: number): T {
+	const [settled, setSettled] = useState(value)
+	useEffect(() => {
+		const timer = setTimeout(() => setSettled(value), wait)
+		return () => clearTimeout(timer)
+	}, [value, wait])
+	return settled
+}
 
 /** Name suggestions come from Pluxum Mentions; without it, a typed handle is taken as it is. */
 async function suggest(query: string, signal: AbortSignal): Promise<MessageUser[] | null> {
@@ -60,7 +70,7 @@ export function PeoplePicker({
 	const [activeIdx, setActiveIdx] = useState(0)
 
 	// Asks once the typing pauses; answers for older text are dropped above.
-	const [settled] = useDebouncedValue(typedNow, { wait: 150 })
+	const settled = useSettled(typedNow, 150)
 	useEffect(() => {
 		if (settled === '') return undefined
 		const controller = new AbortController()

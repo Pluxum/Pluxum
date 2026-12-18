@@ -38,7 +38,21 @@ function installFakeApi() {
 		apiCalls.push(`${url.pathname}${url.search}`)
 		if (url.pathname === '/api/forum/meta') {
 			// The fixture fills no slot: a page-only extension is enabled by `extensions` alone.
-			return Promise.resolve(Response.json({ uiSlots: [], extensions: running }))
+			return Promise.resolve(
+				Response.json({
+					uiSlots: [],
+					extensions: running,
+					viewer: { user: { id: 'u1', handle: 'ann', displayName: 'Ann' } },
+				}),
+			)
+		}
+		if (url.pathname === '/api/forum/fixture/message') {
+			const id = url.searchParams.get('id') ?? ''
+			return Promise.resolve(
+				id === 'missing'
+					? Response.json({ error: { code: 'not_found', message: 'missing' } }, { status: 404 })
+					: Response.json({ body: `hello ${id}` }),
+			)
 		}
 		if (url.pathname === '/api/forum/fixture/rows') {
 			const order = url.searchParams.get('order')
@@ -124,6 +138,18 @@ describe('plugin page routes', () => {
 		])
 	})
 
+	it('serves a page and its own detail from the route of the URL depth', () => {
+		// One route per depth: a detail is the same page one segment deeper, so the page keeps its
+		// state (the component is the same at the same place) and its t/:id still hangs below it.
+		expect(matchedIds('/fixture-inbox')).toEqual(['routes/forum-stage', 'routes/plugin-page-1'])
+		expect(matchedIds('/fixture-inbox/5')).toEqual(['routes/forum-stage', 'routes/plugin-page-2'])
+		expect(matchedIds('/fixture-inbox/5/t/1')).toEqual([
+			'routes/forum-stage',
+			'routes/plugin-page-2',
+			'routes/plugin-page-2-thread',
+		])
+	})
+
 	it('lets every core route win over a plugin page', () => {
 		expect(matchedIds('/')).toEqual(['routes/forum-stage', 'routes/home'])
 		expect(matchedIds('/search')).toEqual(['routes/forum-stage', 'routes/search'])
@@ -163,6 +189,26 @@ describe('plugin page dispatch', () => {
 		// Only a list page opens details.
 		expect(resolvePluginPage('/fixture-about/t/12', null, specs)).toBeNull()
 		expect(resolvePluginPage('/fixture-nothing', null, specs)).toBeNull()
+	})
+
+	it('matches a page detail below a plain page, after every page that claims the URL itself', () => {
+		const specs = webPluginSpecs()
+		const open = resolvePluginPage('/fixture-inbox/5', null, specs)
+		expect(open?.page.path).toBe('/fixture-inbox')
+		expect(open?.pagePath).toBe('/fixture-inbox')
+		expect(open?.params).toEqual({})
+		expect(open?.detail?.params).toEqual({ id: '5' })
+		expect(open?.detailThreadId).toBeNull()
+		expect(resolvePluginPage('/fixture-inbox', null, specs)?.detail).toBeNull()
+		expect(resolvePluginPage('/fixture-inbox/5/', null, specs)?.detail?.params).toEqual({ id: '5' })
+		// Another page's own path wins the URL.
+		const own = resolvePluginPage('/fixture-inbox/pinned', null, specs)
+		expect(own?.page.path).toBe('/fixture-inbox/pinned')
+		expect(own?.detail).toBeNull()
+		// More than the detail's path, a list page's `detail` and threads of a plain page: nothing.
+		expect(resolvePluginPage('/fixture-inbox/5/6', null, specs)).toBeNull()
+		expect(resolvePluginPage('/fixture-feed/5', null, specs)).toBeNull()
+		expect(resolvePluginPage('/fixture-inbox/t/5', null, specs)).toBeNull()
 	})
 
 	it('serves only extensions /meta lists', () => {
@@ -246,6 +292,58 @@ describe('plugin page loader', () => {
 		expect(result.stage).toEqual({ layer: 'page', nav: true, wide: true })
 	})
 
+	it('hands the loaders the meta and the visitor language', async () => {
+		const result = await run('/fixture-inbox', {})
+		expect(result.data).toEqual({ rows: ['a', 'b'], viewer: 'ann' })
+		registerWebPlugin('fixture-language', {
+			pages: [
+				{
+					path: '/fixture-language',
+					loader: ({ i18n, meta }) => ({
+						data: { locale: i18n.locale, roles: meta.viewer.roles },
+						title: i18n.locale,
+					}),
+					component: () => null,
+				},
+			],
+		})
+		running = ['fixture-language']
+		const language = await run('/fixture-language', {})
+		expect(language.title).toMatch(/^[a-z]{2}/)
+		expect(language.data).toMatchObject({ locale: language.title })
+	})
+
+	it('runs the page loader and the detail loader together for a detail URL', async () => {
+		const result = await run('/fixture-inbox/5', {})
+		expect(result).toMatchObject({
+			extId: FIXTURE_EXT_ID,
+			path: '/fixture-inbox',
+			// The page itself, so the host keeps the page's boundary while details change.
+			listPath: '/fixture-inbox',
+			params: { id: '5' },
+			data: { rows: ['a', 'b'], viewer: 'ann' },
+			detail: { path: ':id', data: { body: 'hello 5' } },
+			title: 'Message 5',
+		})
+		expect(apiCalls).toContain('/api/forum/fixture/rows')
+		expect(apiCalls).toContain('/api/forum/fixture/message?id=5')
+		const own = await run('/fixture-inbox', {})
+		expect(own.detail).toBeNull()
+		expect(own.params).toEqual({})
+		expect(own.title).toBe('Fixture inbox')
+		// Parameters arrive decoded, like a page's.
+		expect((await run('/fixture-inbox/a%20b', {})).params).toEqual({ id: 'a b' })
+	})
+
+	it('answers 404 for a detail whose loader fails, a stopped extension and threads of a plain page', async () => {
+		expect(statusOf(await failureOf(run('/fixture-inbox/missing', {})))).toBe(404)
+		expect(statusOf(await failureOf(run('/fixture-inbox/5/t/1', { id: '1' })))).toBe(404)
+		expect(statusOf(await failureOf(run('/fixture-feed/5', {})))).toBe(404)
+		running = []
+		expect(statusOf(await failureOf(run('/fixture-inbox/5', {})))).toBe(404)
+		expect(statusOf(await failureOf(run('/fixture-inbox', {})))).toBe(404)
+	})
+
 	it('answers 404 for a stopped extension, an unknown URL and a detail of a plain page', async () => {
 		running = []
 		expect(statusOf(await failureOf(run('/fixture-list', {})))).toBe(404)
@@ -326,6 +424,38 @@ describe('plugin page stage', () => {
 		expect(stage).toMatchObject({ depth: 0, nav: true, wide: true, split: true, listPath: null })
 	})
 
+	it('keeps a page under its own detail on the page layer, as a page', async () => {
+		// The detail draws inside the page, so the stage does not deepen: the page decides how the
+		// two share the screen (and how a phone goes back) itself.
+		const closed = await run('/fixture-inbox', {})
+		const open = await run('/fixture-inbox/5', {})
+		expect(open.stage).toEqual(closed.stage)
+		expect(open.stage).toEqual({ layer: 'page', nav: true, wide: true })
+		for (const [loaderData, pathname] of [
+			[closed, '/fixture-inbox'],
+			[open, '/fixture-inbox/5'],
+		] as const) {
+			const stage = resolveStage(
+				[{ id: 'routes/plugin-page', pathname, handle: pluginPageHandle, loaderData }],
+				new URL(pathname, ORIGIN),
+			)
+			expect(stage).toMatchObject({
+				depth: 0,
+				nav: true,
+				wide: true,
+				split: true,
+				listPath: null,
+				detailKey: null,
+			})
+		}
+	})
+
+	it('reloads a plain page and its detail on any change', () => {
+		expect(pluginPageShouldRevalidate(args('/fixture-inbox', '/fixture-inbox/5'))).toBe(true)
+		expect(pluginPageShouldRevalidate(args('/fixture-inbox/5', '/fixture-inbox/6'))).toBe(true)
+		expect(pluginPageShouldRevalidate(args('/fixture-inbox/5', '/fixture-inbox'))).toBe(true)
+	})
+
 	it('keeps the list when only details change, and reloads for a carried parameter', () => {
 		expect(pluginPageShouldRevalidate(args('/fixture-list', '/fixture-list/t/5'))).toBe(false)
 		expect(
@@ -348,6 +478,9 @@ function Page() {
 	)
 }
 
+const routeLoader = ({ request, params }: { request: Request; params: { id?: string } }) =>
+	loadPluginPage(request, new URL(request.url), params.id !== undefined)
+
 describe('plugin page component', () => {
 	let container: HTMLDivElement
 
@@ -365,8 +498,7 @@ describe('plugin page component', () => {
 					path: '/:p1',
 					id: 'routes/plugin-page-1',
 					handle: pluginPageHandle,
-					loader: ({ request, params }) =>
-						loadPluginPage(request, new URL(request.url), params.id !== undefined),
+					loader: routeLoader,
 					Component: Page,
 					children: [
 						{
@@ -376,6 +508,14 @@ describe('plugin page component', () => {
 							Component: () => <p data-fixture="detail">thread</p>,
 						},
 					],
+				},
+				// The same module at the next depth, as routes.ts mounts it.
+				{
+					path: '/:p1/:p2',
+					id: 'routes/plugin-page-2',
+					handle: pluginPageHandle,
+					loader: routeLoader,
+					Component: Page,
 				},
 			],
 			{ initialEntries: [pathname] },
@@ -410,6 +550,61 @@ describe('plugin page component', () => {
 		expect(container.querySelector('[data-fixture="detail"]')).not.toBeNull()
 		expect(container.querySelector('[data-list-pane]')).toBe(list)
 		expect(container.querySelector('[data-detail-open="true"]')).not.toBeNull()
+		await act(async () => root.unmount())
+	})
+
+	it('draws a page detail inside the page, which keeps its pane while details change', async () => {
+		const { router, root } = await render('/fixture-inbox')
+		const pane = container.querySelector('[data-inbox-pane]')
+		expect(pane).not.toBeNull()
+		expect(container.querySelector('[data-detail-open="false"]')).not.toBeNull()
+		expect(container.querySelector('[data-fixture="inbox-detail"]')).toBeNull()
+		expect(container.querySelector('[data-viewer="ann"]')).not.toBeNull()
+
+		await act(async () => {
+			await router.navigate('/fixture-inbox/5')
+		})
+		const detail = container.querySelector('[data-fixture="inbox-detail"]')
+		expect(detail?.textContent).toBe('hello 5')
+		expect(detail?.getAttribute('data-id')).toBe('5')
+		// What the page handed `renderDetail` reaches the detail, like an outlet context.
+		expect(detail?.getAttribute('data-context')).toBe('ctx')
+		expect(container.querySelector('[data-detail-open="true"]')).not.toBeNull()
+		expect(container.querySelector('[data-open-id="5"]')).not.toBeNull()
+		// The route changed (depth 1 to depth 2) and the page's own DOM still stands.
+		expect(container.querySelector('[data-inbox-pane]')).toBe(pane)
+
+		await act(async () => {
+			await router.navigate('/fixture-inbox/6')
+		})
+		expect(container.querySelector('[data-fixture="inbox-detail"]')?.textContent).toBe('hello 6')
+		expect(container.querySelector('[data-inbox-pane]')).toBe(pane)
+
+		await act(async () => {
+			await router.navigate('/fixture-inbox')
+		})
+		expect(container.querySelector('[data-fixture="inbox-detail"]')).toBeNull()
+		expect(container.querySelector('[data-detail-open="false"]')).not.toBeNull()
+		expect(container.querySelector('[data-inbox-pane]')).toBe(pane)
+		await act(async () => root.unmount())
+	})
+
+	it('contains a crashing detail in its own boundary, leaving the page standing', async () => {
+		const quiet = console.error
+		console.error = () => undefined
+		const { router, root } = await render('/fixture-inbox')
+		await act(async () => {
+			await router.navigate('/fixture-inbox/boom')
+		})
+		console.error = quiet
+		expect(container.querySelector('[data-plugin-error="fixture-pages"]')).not.toBeNull()
+		expect(container.querySelector('[data-inbox-pane]')).not.toBeNull()
+		// The next detail starts clean.
+		await act(async () => {
+			await router.navigate('/fixture-inbox/7')
+		})
+		expect(container.querySelector('[data-plugin-error]')).toBeNull()
+		expect(container.querySelector('[data-fixture="inbox-detail"]')?.textContent).toBe('hello 7')
 		await act(async () => root.unmount())
 	})
 
