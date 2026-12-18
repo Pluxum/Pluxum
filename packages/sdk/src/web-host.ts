@@ -1,6 +1,8 @@
 // What the host app hands frontend plugins: the viewer, the thread on screen, plugin actions and
 // post shortcuts. Plugins call these hooks instead of importing app internals (which the
 // isolation lint refuses). The host provides one bridge object for the whole page.
+import type { I18n } from '@lingui/core'
+import type { Extensions } from '@tiptap/core'
 import type { CategoryDto, ThreadDetailDto, ThreadDto, ViewerDto } from '@pluxum/domain'
 import { createContext, createElement, useContext, type Context, type ReactNode } from 'react'
 
@@ -49,6 +51,43 @@ export type ThreadListComponent = <T extends ThreadDto>(props: ThreadListProps<T
 /** Opens a thread beside the list on screen (or on its own page when none is open). */
 export type ThreadHref = (threadRef: string, postRef?: string | number) => string
 
+/** What a `@`/`#`-style suggestion popup in the rich-text editor needs from the plugin. */
+export interface SuggestionExtensionConfig<T> {
+	/** The Tiptap extension's name; unique among the editor's extensions. */
+	readonly name: string
+	/** The character that opens the popup. */
+	readonly char: string
+	/** Matches the character right before `char` that suppresses the popup (an email, a URL). */
+	readonly disallowBefore: RegExp
+	readonly ariaLabel: (i18n: I18n) => string
+	/** Shown while the list is empty or loading; without it the popup hides while empty. */
+	readonly emptyText?: (i18n: I18n, loading: boolean) => string
+	readonly items: (query: string, signal: AbortSignal) => Promise<T[]>
+	readonly renderItem: (
+		item: T,
+		i18n: I18n,
+	) => Readonly<{
+		primary: string
+		primaryClassName?: string
+		secondary: string
+	}>
+	/** What choosing an item writes: a link, which the forum's Markdown renderer already shows. */
+	readonly linkFor: (item: T) => Readonly<{ text: string; href: string }>
+}
+
+/**
+ * Builds the editor extension for a suggestion popup (a keyboard / mouse list that inserts a
+ * link). It is an array so a host without an editor can hand back none.
+ */
+export type SuggestionExtensionFactory = <T>(
+	config: SuggestionExtensionConfig<T>,
+) => (i18n: I18n) => Extensions
+
+/** The pieces of the rich-text editor the host lends a plugin's `editor` entry. */
+export interface WebPluginEditorHost {
+	readonly createSuggestionExtension: SuggestionExtensionFactory
+}
+
 export interface WebHostBridge {
 	readonly useViewer: () => ViewerDto | null
 	readonly useThread: () => ThreadOnScreen | null
@@ -64,6 +103,11 @@ export interface WebHostBridge {
 	readonly useOpenThreadRef: () => string | undefined
 	/** The button that folds the list away beside an open thread. */
 	readonly FoldListButton: () => ReactNode
+	/**
+	 * Loads the editor pieces for plugins' `editor` entries (`WebPluginSpec.editor`). It is a
+	 * dynamic import in the host, so the editor's code stays out of pages without a text box.
+	 */
+	readonly loadEditorHost: () => Promise<WebPluginEditorHost>
 }
 
 const IDLE_ACTION: ExtActionState = Object.freeze({
@@ -87,6 +131,7 @@ const DETACHED_BRIDGE: WebHostBridge = Object.freeze({
 		postRef === undefined ? `/t/${threadRef}` : `/t/${threadRef}/${postRef}`,
 	useOpenThreadRef: () => undefined,
 	FoldListButton: () => null,
+	loadEditorHost: () => Promise.resolve({ createSuggestionExtension: () => () => [] }),
 })
 
 export const WebHostContext: Context<WebHostBridge> = createContext<WebHostBridge>(DETACHED_BRIDGE)

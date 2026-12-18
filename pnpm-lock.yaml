@@ -671,6 +671,9 @@ importers:
       '@heroui/react':
         specifier: catalog:frontend
         version: 3.2.7(@internationalized/date@3.12.4)(@react-aria/ssr@3.10.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@react-aria/utils@3.34.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@react-spectrum/provider@3.11.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-aria-components@1.22.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-aria@3.53.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
+      '@lingui/core':
+        specifier: catalog:frontend
+        version: 6.12.0(@babel/core@7.29.7(supports-color@10.2.2))
       '@rjsf/core':
         specifier: catalog:frontend
         version: 6.11.1(@rjsf/utils@6.11.1(react@19.3.1))(react@19.3.1)
@@ -680,6 +683,9 @@ importers:
       '@rjsf/validator-ajv8':
         specifier: catalog:frontend
         version: 6.11.1(@rjsf/utils@6.11.1(react@19.3.1))
+      '@tiptap/core':
+        specifier: catalog:frontend
+        version: 3.32.2(@tiptap/pm@3.32.2)
       '@types/node':
         specifier: catalog:tooling
         version: 26.6.6

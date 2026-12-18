@@ -338,9 +338,9 @@ msgstr "{threadCount} 主题"
 msgid "{threads} 主题"
 msgstr "{threads} 主题"
 
+#: ../../plugins/tags/src/web/tags/editor.ts
 #: ../../plugins/tags/src/web/tags/hot-tags.tsx
 #: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-tags/editor.ts
 msgid "{threads} 帖"
 msgstr "{threads} 帖"
 
@@ -2526,7 +2526,7 @@ msgstr "推送通知"
 msgid "提交举报"
 msgstr "提交举报"
 
-#: app/slots/forum-mentions/editor.ts
+#: ../../plugins/posts/src/web/mentions/editor.ts
 msgid "提到的人"
 msgstr "提到的人"
 
@@ -2828,7 +2828,7 @@ msgstr "新收藏夹的名称"
 msgid "新的验证邮件已发送，请查收邮箱。"
 msgstr "新的验证邮件已发送，请查收邮箱。"
 
-#: app/slots/forum-tags/editor.ts
+#: ../../plugins/tags/src/web/tags/editor.ts
 msgid "新话题"
 msgstr "新话题"
 
@@ -3148,8 +3148,8 @@ msgstr "来源：要点自动摘录"
 msgid "查找"
 msgstr "查找"
 
+#: ../../plugins/posts/src/web/mentions/editor.ts
 #: app/slots/forum-agents/agents.tsx
-#: app/slots/forum-mentions/editor.ts
 msgid "查找中…"
 msgstr "查找中…"
 
@@ -3351,7 +3351,7 @@ msgstr "没有找到"
 msgid "没有找到用户"
 msgstr "没有找到用户"
 
-#: app/slots/forum-mentions/editor.ts
+#: ../../plugins/posts/src/web/mentions/editor.ts
 msgid "没有找到这个人"
 msgstr "没有找到这个人"
 
@@ -4303,7 +4303,7 @@ msgstr "设置积分悬赏"
 msgid "访问天数"
 msgstr "访问天数"
 
-#: app/slots/forum-tags/editor.ts
+#: ../../plugins/tags/src/web/tags/editor.ts
 msgid "话题"
 msgstr "话题"
 

@@ -4,26 +4,7 @@ import { PluginKey } from '@tiptap/pm/state'
 import { matchesKeyboardEvent } from '@tanstack/react-hotkeys'
 import { Suggestion, type SuggestionKeyDownProps, type SuggestionProps } from '@tiptap/suggestion'
 import type { I18n } from '@lingui/core'
-
-export interface SuggestionExtensionConfig<T> {
-	readonly name: string
-	readonly char: string
-	/** Matches a character immediately before `char` that suppresses the popup (e.g. email or URL). */
-	readonly disallowBefore: RegExp
-	readonly ariaLabel: (i18n: I18n) => string
-	/** When set, shows an empty/loading message; when omitted, hides the popup while empty. */
-	readonly emptyText?: (i18n: I18n, loading: boolean) => string
-	readonly items: (query: string, signal: AbortSignal) => Promise<T[]>
-	readonly renderItem: (
-		item: T,
-		i18n: I18n,
-	) => Readonly<{
-		primary: string
-		primaryClassName?: string
-		secondary: string
-	}>
-	readonly linkFor: (item: T) => Readonly<{ text: string; href: string }>
-}
+import type { SuggestionExtensionConfig } from '@pluxum/sdk/web'
 
 function insertLink(editor: Editor, range: Range, text: string, href: string) {
 	editor

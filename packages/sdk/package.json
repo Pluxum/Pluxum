@@ -48,9 +48,17 @@
 		"oxc-parser": "catalog:tooling"
 	},
 	"peerDependencies": {
+		"@lingui/core": "catalog:frontend",
+		"@tiptap/core": "catalog:frontend",
 		"react": "catalog:frontend"
 	},
 	"peerDependenciesMeta": {
+		"@lingui/core": {
+			"optional": true
+		},
+		"@tiptap/core": {
+			"optional": true
+		},
 		"react": {
 			"optional": true
 		}
@@ -58,9 +66,11 @@
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
 		"@heroui/react": "catalog:frontend",
+		"@lingui/core": "catalog:frontend",
 		"@rjsf/core": "catalog:frontend",
 		"@rjsf/utils": "catalog:frontend",
 		"@rjsf/validator-ajv8": "catalog:frontend",
+		"@tiptap/core": "catalog:frontend",
 		"@types/node": "catalog:tooling",
 		"@types/pg": "catalog:tooling",
 		"@types/react": "catalog:frontend",

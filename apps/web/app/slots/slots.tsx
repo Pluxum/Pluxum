@@ -8,14 +8,20 @@ import type {
 	UserProfileDto,
 } from '@pluxum/domain'
 import type { Extensions } from '@tiptap/core'
-import { useCallback, useMemo, useState, type ComponentType, type ReactNode } from 'react'
+import {
+	useCallback,
+	useContext,
+	useMemo,
+	useState,
+	type ComponentType,
+	type ReactNode,
+} from 'react'
 import { useRouteLoaderData } from 'react-router'
-import type { I18n } from '@lingui/core'
 import { useLingui } from '@lingui/react/macro'
 
 import { type MenuItem } from '@pluxum/ui'
 import type { loader as rootLoader } from '../root'
-import { PluginErrorBoundary } from '@pluxum/sdk/web'
+import { PluginErrorBoundary, WebHostContext } from '@pluxum/sdk/web'
 import { webPluginSpec } from '../lib/web-plugins'
 import { AccountSettings } from './forum-accounts/account-settings'
 import { AttachmentsFooter } from './forum-attachments/attachments'
@@ -255,41 +261,34 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 }
 
 /**
- * `composer.editor`: what an extension adds to the rich-text editor. It hands over Tiptap
- * extensions (new marks, nodes, input rules, suggestion popups) that must only write Markdown the
- * forum's renderer already shows, such as links: the server stores and renders the Markdown, not
- * the editor's document. Each entry is loaded on demand together with the editor, so none of it
- * reaches pages without a text box.
+ * The editor extensions running plugins ask for, as a key and a loader for their Tiptap parts. A
+ * plugin takes part while `/meta` lists it in `composer.editor` and its web entry has an `editor`
+ * loader; that code is fetched together with the editor, so none of it reaches a page without a
+ * text box.
  */
-export type ComposerEditorExtension = Readonly<{ extensions: (i18n: I18n) => Extensions }>
-
-const EDITOR_EXTENSIONS: Readonly<Record<string, () => Promise<ComposerEditorExtension>>> = {
-	'forum-mentions': () => import('./forum-mentions/editor').then((module) => module.mentionsEditor),
-	'forum-tags': () => import('./forum-tags/editor').then((module) => module.tagsEditor),
-}
-
-/** The editor extensions running plugins ask for, as a key and a loader for their Tiptap parts. */
 export function useComposerEditorExtensions(): Readonly<{
 	key: string
 	load: () => Promise<Extensions>
 }> {
 	const { i18n } = useLingui()
+	const host = useContext(WebHostContext)
 	const filled = useRouteLoaderData<typeof rootLoader>('root')?.meta?.uiSlots ?? []
 	const ids = filled
-		.filter((entry) => entry.slot === 'composer.editor' && entry.extId in EDITOR_EXTENSIONS)
+		.filter((entry) => entry.slot === 'composer.editor' && webPluginSpec(entry.extId)?.editor)
 		.map((entry) => entry.extId)
 	const key = ids.join(',')
 	return useMemo(
 		() => ({
 			key,
 			load: async () => {
+				const editorHost = await host.loadEditorHost()
 				const loaded = await Promise.all(
 					key
 						.split(',')
 						.filter(Boolean)
 						.map(async (id) => {
 							try {
-								return (await EDITOR_EXTENSIONS[id]?.())?.extensions(i18n) ?? []
+								return (await webPluginSpec(id)?.editor?.())?.extensions(i18n, editorHost) ?? []
 							} catch {
 								// An extension that fails to load leaves the editor without it.
 								return []
@@ -299,7 +298,7 @@ export function useComposerEditorExtensions(): Readonly<{
 				return loaded.flat()
 			},
 		}),
-		[key, i18n],
+		[key, i18n, host],
 	)
 }
 
