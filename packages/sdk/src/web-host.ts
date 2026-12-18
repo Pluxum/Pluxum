@@ -3,7 +3,14 @@
 // isolation lint refuses). The host provides one bridge object for the whole page.
 import type { I18n } from '@lingui/core'
 import type { Extensions } from '@tiptap/core'
-import type { CategoryDto, MetaDto, ThreadDetailDto, ThreadDto, ViewerDto } from '@pluxum/domain'
+import type {
+	CategoryDto,
+	MetaDto,
+	ThreadDetailDto,
+	ThreadDto,
+	ViewerCategoryDto,
+	ViewerDto,
+} from '@pluxum/domain'
 import { createContext, createElement, useContext, type Context, type ReactNode } from 'react'
 
 export type JsonPrimitive = string | number | boolean | null
@@ -73,6 +80,8 @@ export interface ThreadListProps<T extends ThreadDto = ThreadDto> {
 	readonly showNoteCategory?: boolean
 	/** Which time a row shows: the last reply's (default) or the thread's start. */
 	readonly time?: 'last' | 'created'
+	/** What a row shows at its end (a button to take the thread out of a list the member owns). */
+	readonly trailingActionOf?: (thread: T) => ReactNode
 	readonly className?: string
 }
 
@@ -145,6 +154,10 @@ export interface WebHostBridge {
 	 * `enabled` false opens none (a visitor) and the count is 0.
 	 */
 	readonly useMessagesUnread: (enabled: boolean) => number
+	/** The categories the forum stage lists for this viewer (weather summarises them on the home page). */
+	readonly useWeatherCategories: () => readonly CategoryDto[]
+	/** The categories as the stage lists them, with what the viewer may do in each (where a fork can go). */
+	readonly useForksBoards: () => readonly ViewerCategoryDto[]
 	/**
 	 * Loads the editor pieces for plugins' `editor` entries (`WebPluginSpec.editor`). It is a
 	 * dynamic import in the host, so the editor's code stays out of pages without a text box.
@@ -195,6 +208,8 @@ const DETACHED_BRIDGE: WebHostBridge = Object.freeze({
 	useOpenThreadRef: () => undefined,
 	FoldListButton: () => null,
 	useMessagesUnread: () => 0,
+	useWeatherCategories: () => [],
+	useForksBoards: () => [],
 	loadEditorHost: () => Promise.resolve({ createSuggestionExtension: () => () => [] }),
 })
 
@@ -277,6 +292,18 @@ export function useOpenThreadRef(): string | undefined {
 export function useMessagesUnread(enabled: boolean): number {
 	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
 	return useContext(WebHostContext).useMessagesUnread(enabled)
+}
+
+/** The categories the forum stage lists for the viewer; none outside a host. */
+export function useWeatherCategories(): readonly CategoryDto[] {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useWeatherCategories()
+}
+
+/** The stage's categories with what the viewer may do in each; none outside a host. */
+export function useForksBoards(): readonly ViewerCategoryDto[] {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useForksBoards()
 }
 
 /** Folds the list away beside an open thread; draw it in the list's own head. */
