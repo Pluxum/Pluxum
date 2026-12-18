@@ -11,6 +11,7 @@ import { useComposerOptions } from './composer-options'
 import { useExtAction } from './ext-action'
 import { isExtensionRunning } from './extensions'
 import { appHotkeys } from './hotkeys'
+import { useUnreadMessages } from './messages'
 import { useIsTargetPost } from './target-post'
 import { useThreadContext } from './thread-context'
 
@@ -70,5 +71,6 @@ export const webHostBridge: WebHostBridge = Object.freeze({
 	useThreadHref: useHostThreadHref,
 	useOpenThreadRef,
 	FoldListButton,
+	useMessagesUnread: useUnreadMessages,
 	loadEditorHost,
 })

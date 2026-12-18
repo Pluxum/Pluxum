@@ -141,6 +141,11 @@ export interface WebHostBridge {
 	/** The button that folds the list away beside an open thread. */
 	readonly FoldListButton: () => ReactNode
 	/**
+	 * The signed-in member's unread private messages, kept live by the host's one connection;
+	 * `enabled` false opens none (a visitor) and the count is 0.
+	 */
+	readonly useMessagesUnread: (enabled: boolean) => number
+	/**
 	 * Loads the editor pieces for plugins' `editor` entries (`WebPluginSpec.editor`). It is a
 	 * dynamic import in the host, so the editor's code stays out of pages without a text box.
 	 */
@@ -189,6 +194,7 @@ const DETACHED_BRIDGE: WebHostBridge = Object.freeze({
 		postRef === undefined ? `/t/${threadRef}` : `/t/${threadRef}/${postRef}`,
 	useOpenThreadRef: () => undefined,
 	FoldListButton: () => null,
+	useMessagesUnread: () => 0,
 	loadEditorHost: () => Promise.resolve({ createSuggestionExtension: () => () => [] }),
 })
 
@@ -265,6 +271,12 @@ export function useThreadHref(): ThreadHref {
 export function useOpenThreadRef(): string | undefined {
 	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
 	return useContext(WebHostContext).useOpenThreadRef()
+}
+
+/** The signed-in member's unread private messages, live; 0 while `enabled` is false. */
+export function useMessagesUnread(enabled: boolean): number {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useMessagesUnread(enabled)
 }
 
 /** Folds the list away beside an open thread; draw it in the list's own head. */

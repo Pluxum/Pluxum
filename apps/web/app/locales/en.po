@@ -159,9 +159,9 @@ msgstr "{entity, select, category {Category} user {User} post {Post} thread {Thr
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 msgstr "{field, select, title {title} category_name {category name} category_description {category description} display_name {display name} search_query {search query} content {content} slug {slug} handle {username} report_reason {report reason} ban_reason {ban reason} resolution_note {resolution note} unban_note {unban note} collection_name {collection name} collection_description {collection description} poll_question {poll question} poll_option {poll option} annotation_quote {quoted text} annotation_body {annotation body} webhook_url {webhook URL} token_name {token name} other {content}}"
 
+#: ../../plugins/follows/src/web/follows/follow.tsx
 #: app/routes/collection.tsx
 #: app/slots/forum-collections/collections.tsx
-#: app/slots/forum-follows/follow.tsx
 msgid "{followers} 人关注"
 msgstr "{followers, plural, one {# follower} other {# followers}}"
 
@@ -412,7 +412,7 @@ msgstr "Time Capsules publish immediately with sealed content until unlock time.
 msgid "@user@mastodon.social"
 msgstr "@user@mastodon.social"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "<0>{followers}</0> 粉丝"
 msgstr "{followers, plural, one {<0>{followers}</0> Follower} other {<0>{followers}</0> Followers}}"
 
@@ -569,7 +569,7 @@ msgstr "Cross-site requests are not allowed"
 msgid "不截止"
 msgstr "Never"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgid "不接收"
 msgstr "Nobody"
 
@@ -1004,7 +1004,7 @@ msgstr "Show who voted"
 msgid "共 {queueTotal} 条"
 msgstr "{queueTotal, plural, one {# item} other {# items}}"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgctxt "count of people one follows"
 msgid "关注"
 msgstr "Following"
@@ -1014,17 +1014,17 @@ msgctxt "home feed tab"
 msgid "关注"
 msgstr "Following"
 
+#: ../../plugins/follows/src/web/follows/follow.tsx
 #: app/routes/collection.tsx
-#: app/slots/forum-follows/follow.tsx
 msgctxt "verb"
 msgid "关注"
 msgstr "Follow"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "关注提醒"
 msgstr "Follow notifications"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "关注版块"
 msgstr "Follow category"
 
@@ -1436,7 +1436,7 @@ msgstr "Reason"
 msgid "原文"
 msgstr "Original"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "发到 <0>{email}</0>"
 msgstr "Sent to <0>{email}</0>"
 
@@ -1545,7 +1545,7 @@ msgstr "Couldn’t send. Try again."
 msgid "发送失败，请重试。"
 msgstr "Couldn’t send. Try again."
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "发送测试"
 msgstr "Send a test"
 
@@ -1594,11 +1594,11 @@ msgstr "Disable Wiki collaboration?"
 msgid "取消「有用」"
 msgstr "Remove “Helpful”"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "取消关注"
 msgstr "Unfollow"
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "取消关注版块"
 msgstr "Unfollow category"
 
@@ -1791,7 +1791,7 @@ msgstr "Insert row below"
 msgid "在右侧插入列"
 msgstr "Insert column to the right"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "在当前设备接收推送"
 msgstr "Push notifications on this device"
 
@@ -2081,8 +2081,8 @@ msgstr "Reported"
 msgid "已举报，等待处理"
 msgstr "Already reported"
 
+#: ../../plugins/follows/src/web/follows/follow.tsx
 #: app/routes/collection.tsx
-#: app/slots/forum-follows/follow.tsx
 msgid "已关注"
 msgstr "Following"
 
@@ -2090,7 +2090,7 @@ msgstr "Following"
 msgid "已关注的远程账号"
 msgstr "Following Remote Accounts"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "已发送"
 msgstr "Sent"
 
@@ -2398,7 +2398,7 @@ msgstr "Members can collaboratively edit with full revision history"
 msgid "我"
 msgstr "You"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgid "我关注的人"
 msgstr "People I follow"
 
@@ -2426,7 +2426,7 @@ msgstr "Closes"
 msgid "截止时间要在 {days} 天以内"
 msgstr "The poll must close within {days} days"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgid "所有人"
 msgstr "Everyone"
 
@@ -2513,11 +2513,11 @@ msgstr "The order must be an integer"
 msgid "接口不存在"
 msgstr "Endpoint not found"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "推送订阅失败，请重试"
 msgstr "Push failed. Try again"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "推送通知"
 msgstr "Push notifications"
 
@@ -2634,6 +2634,10 @@ msgid "操作失败"
 msgstr "Action failed"
 
 #: ../../packages/ui/src/forum-json.ts
+#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-accounts/account-settings.tsx
@@ -2641,10 +2645,6 @@ msgstr "Action failed"
 #: app/slots/forum-attachments/avatar.tsx
 #: app/slots/forum-attachments/shared.ts
 #: app/slots/forum-digest/digest.tsx
-#: app/slots/forum-follows/follow.tsx
-#: app/slots/forum-mail/mail-settings.tsx
-#: app/slots/forum-messages/messages.tsx
-#: app/slots/forum-push/push-settings.tsx
 msgid "操作失败，请重试"
 msgstr "Failed. Try again"
 
@@ -2666,7 +2666,7 @@ msgstr "Filter threads and replies by category or topic-only"
 msgid "收到 {0} 条新现场发言"
 msgstr "{0, plural, one {# new live reply received} other {# new live replies received}}"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "收到回复或提及时发送邮件"
 msgstr "Email on replies or mentions"
 
@@ -3313,7 +3313,7 @@ msgstr "The post and replies will be kept."
 msgid "此操作将删除被举报目标并标记举报为已处理，无法撤销。"
 msgstr "This will delete the reported content and mark the report resolved. This cannot be undone."
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "此浏览器不支持推送"
 msgstr "This browser does not support push"
 
@@ -3400,7 +3400,7 @@ msgstr "Lively"
 msgid "浏览最新讨论"
 msgstr "Browse latest discussions"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "浏览器已拒绝通知权限"
 msgstr "The browser blocked notifications"
 
@@ -3415,7 +3415,7 @@ msgstr "Message"
 msgid "添加"
 msgstr "Add"
 
-#: app/slots/forum-push/push-settings.tsx
+#: ../../plugins/push/src/web/push/push-settings.tsx
 msgid "添加到主屏幕后可开启"
 msgstr "Add the forum to your Home Screen to turn this on"
 
@@ -3792,19 +3792,19 @@ msgstr "Community"
 msgid "禁止"
 msgstr "Deny"
 
+#: ../../plugins/messages/src/web/messages/messages.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/routes/messages.tsx
-#: app/slots/forum-messages/messages.tsx
 msgid "私信"
 msgstr "Messages"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgctxt "verb"
 msgid "私信"
 msgstr "Message"
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgid "私信（{unread} 条未读）"
 msgstr "Messages ({unread} unread)"
 
@@ -3894,7 +3894,7 @@ msgstr "Site"
 msgid "站点图标"
 msgstr "Site icon"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "站点默认语言"
 msgstr "Site default"
 
@@ -4044,9 +4044,9 @@ msgid "网络请求失败"
 msgstr "Network request failed"
 
 #: ../../packages/ui/src/forum-json.ts
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 #: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-attachments/shared.ts
-#: app/slots/forum-mail/mail-settings.tsx
 msgid "网络错误，请重试"
 msgstr "Network error. Try again"
 
@@ -4186,7 +4186,7 @@ msgstr "Opening note (optional)"
 msgid "被举报作者："
 msgstr "Reported author: "
 
-#: app/slots/forum-follows/follow.tsx
+#: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "被关注时通知"
 msgstr "Notify when followed"
 
@@ -4417,7 +4417,7 @@ msgstr "Please choose a valid future date and time"
 msgid "读取文件失败。"
 msgstr "Failed to read the file."
 
-#: app/slots/forum-messages/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages.tsx
 msgid "谁可以给我发私信"
 msgstr "Who can message me"
 
@@ -4450,7 +4450,7 @@ msgstr "Account grant"
 msgid "账号授权（{scope}，{pattern}）"
 msgstr "Account grant ({scope}, {pattern})"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "账号未验证邮箱，无法接收邮件。"
 msgstr "No verified email on account."
 
@@ -4680,11 +4680,11 @@ msgstr "Wildcards"
 msgid "通配符…"
 msgstr "Wildcard…"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "邮件提醒"
 msgstr "Email notifications"
 
-#: app/slots/forum-mail/mail-settings.tsx
+#: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "邮件语言"
 msgstr "Email language"
 
