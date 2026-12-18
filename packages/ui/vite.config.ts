@@ -7,7 +7,7 @@ export default defineConfig({
 	run: {
 		tasks: {
 			compile: buildTask('vp pack'),
-			'check-tests': { command: 'vp test run', dependsOn: ['compile'], cache: checkCache },
+			'check-tests': { command: 'vitest run', dependsOn: ['compile'], cache: checkCache },
 			'check-types': {
 				command:
 					'tsc -p tsconfig.build.json --noEmit --pretty false && tsc -p tsconfig.json --noEmit --pretty false',

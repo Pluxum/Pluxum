@@ -94,6 +94,22 @@ export default defineConfig({
 				],
 				cache: false,
 			},
+			// The type check and the tests load the packages' `dist` (this config imports
+			// `@pluxum/runtime/web` from it), so they wait for the builds instead of racing them.
+			'check-types': {
+				command: 'react-router typegen && tsc --noEmit --pretty false',
+				dependsOn: [
+					{ task: 'compile', from: ['dependencies', 'devDependencies', 'peerDependencies'] },
+				],
+				cache: false,
+			},
+			'check-tests': {
+				command: 'vitest run',
+				dependsOn: [
+					{ task: 'compile', from: ['dependencies', 'devDependencies', 'peerDependencies'] },
+				],
+				cache: false,
+			},
 		},
 	},
 	// Lingui's `t`/`<Trans>` macros are compiled by its Babel plugin (run through rolldown); the

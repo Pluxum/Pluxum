@@ -44,7 +44,7 @@ vp run verify         # governance, lint, types, tests, production builds
 
 ### Tests
 
-Run a package's tests from its own folder with `vp test run`, or run `vp run verify` for workspace governance checks, `vp check` (Oxfmt + Oxlint with type checking), all package tests, and the production build.
+Run a package's tests from its own folder with `vp run check-tests` (packages that need happy-dom call the project-local `vitest run`, because the Vitest bundled in Vite+ cannot resolve project dependencies), or run `vp run verify` for workspace governance checks, `vp check` (Oxfmt + Oxlint with type checking), all package tests, and the production build.
 
 ### Languages
 
