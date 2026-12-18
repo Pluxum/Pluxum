@@ -1,5 +1,6 @@
 // Plugin pages (`WebPluginSpec.pages`) as the host serves them. Pure and browser-safe: the route
 // dispatches with it on the server, and the browser revalidates a page's list with it.
+import { msg } from '@lingui/core/macro'
 import {
 	collectWebPluginPages,
 	matchPluginPage,
@@ -39,13 +40,15 @@ export function pluginStageSpec(page: ResolvedPluginPage['page']): StageSpec {
 	if (page.list !== true) {
 		return { layer: 'page', nav: page.nav === true, wide: page.wide === true }
 	}
-	const label = page.backLabel ?? '返回列表'
 	return {
 		layer: 'list',
 		nav: page.nav === true,
 		carry: page.carry ?? [],
-		// Not a catalog message: the plugin supplies the final text (the id is the fallback).
-		backLabel: { id: label, message: label },
+		// A plugin's own label is its final text, not a catalog message; the default is the core's.
+		backLabel:
+			page.backLabel === undefined
+				? msg`返回列表`
+				: { id: page.backLabel, message: page.backLabel },
 	}
 }
 

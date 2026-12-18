@@ -4536,6 +4536,7 @@ msgstr "Go back"
 msgid "返回主页"
 msgstr "Back to profile"
 
+#: app/lib/plugin-pages.ts
 #: app/routes/category.tsx
 #: app/routes/collection.tsx
 msgid "返回列表"
