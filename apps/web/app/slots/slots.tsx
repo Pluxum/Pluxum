@@ -32,7 +32,6 @@ import { OutlineSidebar } from './forum-outline/outline'
 import { MarkThreadRead } from './forum-reads/mark-read'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
-import { HotTags } from './forum-tags/hot-tags'
 import { SaveAction } from './forum-collections/collections'
 import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
 import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
@@ -158,7 +157,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'thread.sidebar': QuotedBySidebar,
 		'post.embeds': QuoteCards,
 	},
-	'forum-tags': { 'home.sidebar': HotTags },
 	'forum-collections': { 'post.actions': SaveAction },
 	'forum-polls': {
 		'post.footer': PollFooter,

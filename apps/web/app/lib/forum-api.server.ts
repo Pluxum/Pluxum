@@ -36,7 +36,6 @@ import { data } from 'react-router'
 
 import type { feedQuery } from './home'
 import type { ConversationDetail, ConversationList } from './messages'
-import type { TagOrder, TagPageDto } from './tags'
 import type { CollectionPageDto } from './collections'
 import { apiErrorText } from './api-errors'
 import { localizeBody } from './notices'
@@ -471,16 +470,6 @@ export const forumApi = {
 		call<CollectionPageDto>(
 			request,
 			withQuery('/ext/forum-collections/get', { id, page: pageIfAfterFirst(page) }),
-		),
-	/** One page of a topic (Pluxum Tags); 404 while the plugin is stopped or the topic is unknown. */
-	tagThreads: (request: Request, name: string, order: TagOrder, page: number) =>
-		call<TagPageDto>(
-			request,
-			withQuery('/ext/forum-tags/threads', {
-				name,
-				order: order !== 'active' ? order : undefined,
-				page: pageIfAfterFirst(page),
-			}),
 		),
 	/** The signed-in member's conversations (Pluxum Messages). */
 	conversations: (request: Request) => call<ConversationList>(request, '/ext/forum-messages/list'),

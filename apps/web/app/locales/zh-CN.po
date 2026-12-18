@@ -119,7 +119,7 @@ msgstr "{count} 人已订阅"
 msgid "{count} 天"
 msgstr "{count} 天"
 
-#: app/routes/tag.tsx
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 msgid "{count} 帖"
 msgstr "{count} 帖"
 
@@ -338,9 +338,9 @@ msgstr "{threadCount} 主题"
 msgid "{threads} 主题"
 msgstr "{threads} 主题"
 
+#: ../../plugins/tags/src/web/tags/hot-tags.tsx
 #: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-tags/editor.ts
-#: app/slots/forum-tags/hot-tags.tsx
 msgid "{threads} 帖"
 msgstr "{threads} 帖"
 
@@ -1105,8 +1105,8 @@ msgstr "最新"
 msgid "最新活跃讨论"
 msgstr "最新活跃讨论"
 
+#: ../../plugins/tags/src/web/tags/types.ts
 #: app/lib/home.ts
-#: app/lib/tags.ts
 msgid "最近回复"
 msgstr "最近回复"
 
@@ -1710,9 +1710,9 @@ msgstr "命令面板"
 msgid "品牌"
 msgstr "品牌"
 
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/routes/category.tsx
 #: app/routes/collection.tsx
-#: app/routes/tag.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "回到第一页"
@@ -2500,8 +2500,8 @@ msgstr "按角色筛选"
 msgid "授予"
 msgstr "授予"
 
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/routes/home.tsx
-#: app/routes/tag.tsx
 msgid "排序"
 msgstr "排序"
 
@@ -2792,8 +2792,8 @@ msgstr "新主题标题"
 msgid "新加入"
 msgstr "新加入"
 
+#: ../../plugins/tags/src/web/tags/types.ts
 #: app/lib/home.ts
-#: app/lib/tags.ts
 msgid "新发布"
 msgstr "新发布"
 
@@ -3092,9 +3092,9 @@ msgstr "本帖 {amount} 积分悬赏已颁发给获胜回答"
 msgid "本站暂不开放注册"
 msgstr "本站暂不开放注册"
 
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/routes/category.tsx
 #: app/routes/collection.tsx
-#: app/routes/tag.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "本页无内容"
@@ -3470,8 +3470,8 @@ msgstr "点赞"
 msgid "热门"
 msgstr "热门"
 
+#: ../../plugins/tags/src/web/tags/hot-tags.tsx
 #: app/components/shell/rail/rail-hot-tags.tsx
-#: app/slots/forum-tags/hot-tags.tsx
 msgid "热门话题"
 msgstr "热门话题"
 
@@ -4307,10 +4307,6 @@ msgstr "访问天数"
 msgid "话题"
 msgstr "话题"
 
-#: app/routes/tag.tsx
-msgid "话题 {name}"
-msgstr "话题 {name}"
-
 #: app/lib/api-errors.ts
 msgid "该主题已有悬赏"
 msgstr "该主题已有悬赏"
@@ -4343,7 +4339,7 @@ msgstr "该版块未开启「有用」"
 msgid "该联邦域名已被屏蔽"
 msgstr "该联邦域名已被屏蔽"
 
-#: app/routes/tag.tsx
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 msgid "该话题下暂无帖子"
 msgstr "该话题下暂无帖子"
 
@@ -4542,7 +4538,6 @@ msgstr "返回主页"
 
 #: app/routes/category.tsx
 #: app/routes/collection.tsx
-#: app/routes/tag.tsx
 msgid "返回列表"
 msgstr "返回列表"
 
@@ -4558,12 +4553,12 @@ msgstr "返回私信列表"
 msgid "返回结果"
 msgstr "返回结果"
 
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
 #: app/routes/collection.tsx
 #: app/routes/moderation.tsx
 #: app/routes/notifications.tsx
-#: app/routes/tag.tsx
 #: app/routes/verify-email.tsx
 msgid "返回首页"
 msgstr "返回首页"

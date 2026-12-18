@@ -119,7 +119,7 @@ msgstr "{count, plural, one {# subscriber} other {# subscribers}}"
 msgid "{count} 天"
 msgstr "{count, plural, one {# day} other {# days}}"
 
-#: app/routes/tag.tsx
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 msgid "{count} 帖"
 msgstr "{count, plural, one {# post} other {# posts}}"
 
@@ -338,9 +338,9 @@ msgstr "{threadCount, plural, one {# thread} other {# threads}}"
 msgid "{threads} 主题"
 msgstr "{threads, plural, one {# thread} other {# threads}}"
 
+#: ../../plugins/tags/src/web/tags/hot-tags.tsx
 #: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-tags/editor.ts
-#: app/slots/forum-tags/hot-tags.tsx
 msgid "{threads} 帖"
 msgstr "{threads, plural, one {# post} other {# posts}}"
 
@@ -1105,8 +1105,8 @@ msgstr "Latest"
 msgid "最新活跃讨论"
 msgstr "Latest active discussions"
 
+#: ../../plugins/tags/src/web/tags/types.ts
 #: app/lib/home.ts
-#: app/lib/tags.ts
 msgid "最近回复"
 msgstr "Recent replies"
 
@@ -1710,9 +1710,9 @@ msgstr "Command palette"
 msgid "品牌"
 msgstr "Brand"
 
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/routes/category.tsx
 #: app/routes/collection.tsx
-#: app/routes/tag.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "回到第一页"
@@ -2500,8 +2500,8 @@ msgstr "Filter by role"
 msgid "授予"
 msgstr "Grant"
 
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/routes/home.tsx
-#: app/routes/tag.tsx
 msgid "排序"
 msgstr "Sort"
 
@@ -2792,8 +2792,8 @@ msgstr "New topic title"
 msgid "新加入"
 msgstr "New members"
 
+#: ../../plugins/tags/src/web/tags/types.ts
 #: app/lib/home.ts
-#: app/lib/tags.ts
 msgid "新发布"
 msgstr "Newly posted"
 
@@ -3092,9 +3092,9 @@ msgstr "This thread's {amount}-point bounty has been awarded to the winning repl
 msgid "本站暂不开放注册"
 msgstr "Sign-ups are closed"
 
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/routes/category.tsx
 #: app/routes/collection.tsx
-#: app/routes/tag.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "本页无内容"
@@ -3470,8 +3470,8 @@ msgstr "Like"
 msgid "热门"
 msgstr "Hot"
 
+#: ../../plugins/tags/src/web/tags/hot-tags.tsx
 #: app/components/shell/rail/rail-hot-tags.tsx
-#: app/slots/forum-tags/hot-tags.tsx
 msgid "热门话题"
 msgstr "Trending topics"
 
@@ -4307,10 +4307,6 @@ msgstr "Days visited"
 msgid "话题"
 msgstr "Topics"
 
-#: app/routes/tag.tsx
-msgid "话题 {name}"
-msgstr "Topic {name}"
-
 #: app/lib/api-errors.ts
 msgid "该主题已有悬赏"
 msgstr "This thread already has a bounty"
@@ -4343,7 +4339,7 @@ msgstr "“Useful” is disabled here"
 msgid "该联邦域名已被屏蔽"
 msgstr "This federated domain is blocked"
 
-#: app/routes/tag.tsx
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 msgid "该话题下暂无帖子"
 msgstr "No posts in this topic yet"
 
@@ -4542,7 +4538,6 @@ msgstr "Back to profile"
 
 #: app/routes/category.tsx
 #: app/routes/collection.tsx
-#: app/routes/tag.tsx
 msgid "返回列表"
 msgstr "Back to list"
 
@@ -4558,12 +4553,12 @@ msgstr "Back to messages"
 msgid "返回结果"
 msgstr "Back to results"
 
+#: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
 #: app/routes/collection.tsx
 #: app/routes/moderation.tsx
 #: app/routes/notifications.tsx
-#: app/routes/tag.tsx
 #: app/routes/verify-email.tsx
 msgid "返回首页"
 msgstr "Back to home"
