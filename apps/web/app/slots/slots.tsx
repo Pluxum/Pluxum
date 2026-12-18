@@ -25,12 +25,9 @@ import { PluginErrorBoundary, WebHostContext } from '@pluxum/sdk/web'
 import { webPluginSpec } from '../lib/web-plugins'
 import { AccountSettings } from './forum-accounts/account-settings'
 import { UnverifiedNotice } from './forum-accounts/unverified-notice'
-import { AttachmentsFooter } from './forum-attachments/attachments'
-import { AvatarEditor } from './forum-attachments/avatar'
 import { MailSettings } from './forum-mail/mail-settings'
 import { PushSettings } from './forum-push/push-settings'
 import { MessageSettings, MessagesButton, MessageUserButton } from './forum-messages/messages'
-import { UploadButton } from './forum-attachments/upload'
 import { CategoryFollow, FollowSettings, UserFollow } from './forum-follows/follow'
 import { ReportAction } from './forum-moderation/report-button'
 import { UserBanManagement, UserBanTab } from './forum-moderation/user-ban-tab'
@@ -44,11 +41,6 @@ import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum
 import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
 import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
 import { PresenceHeader, PresenceReporter } from './forum-presence/presence'
-import {
-	AnnotationFooter,
-	AnnotationLayer,
-	AnnotationToggle,
-} from './forum-annotations/annotations'
 import { ForkAction, ForkedFromBanner, ForkedToFooter } from './forum-forks/forks'
 import { WikiAction, WikiBadge, WikiFooter } from './forum-wiki/wiki'
 import { TrustBadge, TrustHeartbeat, TrustTab } from './forum-trust/trust'
@@ -65,22 +57,7 @@ import {
 	AnonymousRevealFooter,
 	AnonymousToolbarToggle,
 } from './forum-anonymous/anonymous'
-import {
-	AwardBountyAction,
-	BountyBadge,
-	BountyBanner,
-	BountyToolbarButton,
-	PointsBadge,
-	PointsTab,
-} from './forum-bounty/bounty'
 import { FediverseTab } from './forum-activitypub/activitypub'
-import {
-	AgentsSettingsTab,
-	BotBadge,
-	SimilarThreadsHint,
-	ThreadSummarySidebar,
-	TranslateAction,
-} from './forum-agents/agents'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -181,11 +158,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'category.badges': WeatherBadge,
 		'home.sidebar': WeatherSummary,
 	},
-	'forum-attachments': {
-		'post.footer': AttachmentsFooter,
-		'composer.toolbar': UploadButton,
-		'user.profile.tabs': AvatarEditor,
-	},
 	'forum-notifications': {
 		'shell.actions': NotificationBell,
 	},
@@ -205,11 +177,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 	},
 	'forum-accounts': { 'user.profile.tabs': AccountSettings, 'shell.notice': UnverifiedNotice },
 	'forum-presence': { 'thread.header': PresenceHeader, 'thread.view': PresenceReporter },
-	'forum-annotations': {
-		'thread.header': AnnotationToggle,
-		'post.footer': AnnotationFooter,
-		'thread.view': AnnotationLayer,
-	},
 	'forum-forks': {
 		'post.actions': ForkAction,
 		'post.before': ForkedFromBanner,
@@ -246,23 +213,8 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'thread.badges': AnonymousBadge,
 		'post.footer': AnonymousRevealFooter,
 	},
-	'forum-bounty': {
-		'composer.toolbar': BountyToolbarButton,
-		'post.actions': AwardBountyAction,
-		'thread.badges': BountyBadge,
-		'post.after': BountyBanner,
-		'user.header': PointsBadge,
-		'user.profile.tabs': PointsTab,
-	},
 	'forum-activitypub': {
 		'user.profile.tabs': FediverseTab,
-	},
-	'forum-agents': {
-		'user.header': BotBadge,
-		'user.profile.tabs': AgentsSettingsTab,
-		'thread.sidebar': ThreadSummarySidebar,
-		'post.actions': TranslateAction,
-		'composer.toolbar': SimilarThreadsHint,
 	},
 }
 

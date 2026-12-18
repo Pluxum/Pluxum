@@ -38,6 +38,11 @@ export type ExtActionResult =
 	| Readonly<{ ok: true; value: unknown }>
 	| Readonly<{ ok: false; error: string }>
 
+/** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
+export type InsertAttachment = (
+	item: Readonly<{ kind: 'image' | 'link'; text: string; href: string }>,
+) => void
+
 export type ScheduleOptionMode = 'none' | 'scheduled' | 'capsule'
 
 /**
