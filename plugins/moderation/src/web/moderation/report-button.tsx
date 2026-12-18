@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button, FormError, DialogModal } from '@pluxum/ui'
-import { useExtAction } from '../../lib/ext-action'
-import type { SlotProps } from '../slots'
-import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '@pluxum/sdk/web'
+import type { PostDto } from '@pluxum/domain'
+import { useExtAction, useViewer } from '@pluxum/sdk/web'
+import { Button, FormError, DialogModal, type MenuItem } from '@pluxum/ui'
+import { actionOk } from '../action-result'
 
 const EXT_ID = 'forum-moderation'
 const REASON_MAX = 500
@@ -20,20 +18,26 @@ const PRESET_REASONS = [
 ] as const
 
 /** `post.actions`: a "举报" item in the post's menu for signed-in members, and its dialog. */
-export function ReportAction({ post, setMenuItems }: SlotProps['post.actions']) {
+export function ReportAction({
+	post,
+	setMenuItems,
+}: {
+	post: PostDto
+	setMenuItems: (items: readonly MenuItem[]) => void
+}) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const action = useExtAction(EXT_ID)
 	const [open, setOpen] = useState(false)
 	const [reason, setReason] = useState('')
-	const [acknowledgedData, setAcknowledgedData] = useState<ExtActionResult | undefined>(undefined)
+	const [acknowledgedData, setAcknowledgedData] = useState<unknown>(undefined)
 
 	const available = viewer?.user != null && !post.deleted
 	const submitting = action.busy
-	const succeeded = !submitting && action.data?.ok === true
+	const succeeded = !submitting && actionOk(action.data) === true
 	const isOpen = open && !(succeeded && action.data !== acknowledgedData)
 	const error =
-		action.errorData !== null && action.data !== acknowledgedData ? action.error : undefined
+		action.error !== undefined && action.data !== acknowledgedData ? action.error : undefined
 
 	const latestData = action.data
 	const openDialog = useCallback(() => {

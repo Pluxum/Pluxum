@@ -13,8 +13,8 @@ msgstr "“{tooLargeName}” is over {maxSize}."
 
 #. placeholder {0}: item.count
 #. placeholder {0}: item.replyCount
+#: ../../plugins/digest/src/web/digest/digest.tsx
 #: app/slots/forum-agents/agents.tsx
-#: app/slots/forum-digest/digest.tsx
 msgid "{0} 回复"
 msgstr "{0, plural, one {# reply} other {# replies}}"
 
@@ -182,11 +182,11 @@ msgid "{hours, plural, other {#小时后}}"
 msgstr "{hours, plural, one {in # hour} other {in # hours}}"
 
 #: ../../packages/ui/src/api-errors.ts
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "{hours} 小时"
 msgstr "{hours, plural, one {# hour} other {# hours}}"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "{hours} 小时 {mins} 分钟"
 msgstr "{hours}h {mins}m"
 
@@ -206,7 +206,7 @@ msgstr "{label} ({mode})"
 msgid "{members} 人"
 msgstr "{members} members"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "{mins} 分钟"
 msgstr "{mins, plural, one {# min} other {# mins}}"
 
@@ -314,7 +314,7 @@ msgstr "{seconds, plural, one {in # second} other {in # seconds}}"
 msgid "{seconds} 秒"
 msgstr "{seconds, plural, one {# second} other {# seconds}}"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "{secs} 秒"
 msgstr "{secs, plural, one {# sec} other {# secs}}"
 
@@ -408,7 +408,7 @@ msgstr "Scheduled topics stay hidden until publish time and are published automa
 msgid "「时间胶囊」立即建立主题但严格封存正文，直到到期自动解封。"
 msgstr "Time Capsules publish immediately with sealed content until unlock time."
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "@user@mastodon.social"
 msgstr "@user@mastodon.social"
 
@@ -416,11 +416,11 @@ msgstr "@user@mastodon.social"
 msgid "<0>{followers}</0> 粉丝"
 msgstr "{followers, plural, one {<0>{followers}</0> Follower} other {<0>{followers}</0> Followers}}"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "1 小时"
 msgstr "1 hour"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "24 小时"
 msgstr "24 hours"
 
@@ -428,11 +428,11 @@ msgstr "24 hours"
 msgid "24 小时 {posts} 帖"
 msgstr "{posts, plural, one {# post} other {# posts}} in 24h"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "30 天"
 msgstr "30 days"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "7 天"
 msgstr "7 days"
 
@@ -468,23 +468,23 @@ msgstr "MCP Streamable HTTP Endpoint"
 msgid "PNG、JPEG、WebP 或 GIF"
 msgstr "PNG, JPEG, WebP or GIF"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "TL0 新手"
 msgstr "TL0 New Member"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "TL1 基本成员"
 msgstr "TL1 Basic"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "TL1 解锁外链权限"
 msgstr "TL1 unlocks external links"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "TL2 活跃成员"
 msgstr "TL2 Member"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "TL3 核心成员"
 msgstr "TL3 Regular"
 
@@ -729,7 +729,7 @@ msgstr "Thread bar"
 msgid "主题操作"
 msgstr "Thread actions"
 
-#: app/slots/forum-moderation/report-button.tsx
+#: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "举报"
 msgstr "Report"
 
@@ -737,7 +737,7 @@ msgstr "Report"
 msgid "举报人："
 msgstr "Reporter: "
 
-#: app/slots/forum-moderation/report-button.tsx
+#: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "举报内容"
 msgstr "Report content"
 
@@ -769,7 +769,7 @@ msgstr "people liked this"
 msgid "人觉得有用"
 msgstr "people found this useful"
 
-#: app/slots/forum-moderation/report-button.tsx
+#: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "人身攻击或骚扰"
 msgstr "Personal attacks or harassment"
 
@@ -846,7 +846,7 @@ msgstr "A time capsule you subscribed to has unlocked"
 msgid "你的信任等级已提升至 TL{level}"
 msgstr "Your trust level has been upgraded to TL{level}"
 
-#: app/slots/forum-digest/digest.tsx
+#: ../../plugins/digest/src/web/digest/digest.tsx
 msgid "你离开期间"
 msgstr "While you were away"
 
@@ -877,15 +877,15 @@ msgstr "Save title"
 msgid "保存资料"
 msgstr "Save profile"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "信任等级"
 msgstr "Trust Level"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "信任等级信息加载失败"
 msgstr "Failed to load trust level details"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "信任等级设定"
 msgstr "Trust level override"
 
@@ -1348,16 +1348,16 @@ msgstr "Spoiler block"
 msgid "加入于"
 msgstr "Joined"
 
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/forum/post.tsx
 #: app/components/palette/command-palette.tsx
-#: app/slots/forum-activitypub/activitypub.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-notifications/bell.tsx
-#: app/slots/forum-trust/trust.tsx
 msgid "加载中…"
 msgstr "Loading…"
 
@@ -1376,7 +1376,7 @@ msgstr "Failed to load, please try again"
 msgid "加载失败，请重试。"
 msgstr "Failed to load. Please try again."
 
-#: app/slots/forum-digest/digest.tsx
+#: ../../plugins/digest/src/web/digest/digest.tsx
 msgid "动态"
 msgstr "Notes"
 
@@ -1428,7 +1428,7 @@ msgstr "Up to {max} posts per collection"
 msgid "单独授权"
 msgstr "Account grants"
 
-#: app/slots/forum-moderation/report-button.tsx
+#: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "原因"
 msgstr "Reason"
 
@@ -1496,7 +1496,7 @@ msgstr "Start the first thread"
 msgid "发帖"
 msgstr "New thread"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "发帖与回复"
 msgstr "Posts & replies"
 
@@ -1554,12 +1554,13 @@ msgstr "Send a test"
 msgid "发送重设链接"
 msgstr "Send reset link"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "取关"
 msgstr "Unfollow"
 
 #: ../../packages/ui/src/overlay.tsx
 #: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 #: app/components/admin/role-form.tsx
@@ -1578,7 +1579,6 @@ msgstr "Unfollow"
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-forks/forks.tsx
-#: app/slots/forum-moderation/report-button.tsx
 #: app/slots/forum-quotes/quotes.tsx
 msgid "取消"
 msgstr "Cancel"
@@ -1800,7 +1800,7 @@ msgstr "Push notifications on this device"
 msgid "在用户名旁显示徽章"
 msgstr "Show a badge beside names"
 
-#: app/slots/forum-moderation/report-button.tsx
+#: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "垃圾广告或恶意推广"
 msgstr "Spam or malicious promotion"
 
@@ -1856,7 +1856,7 @@ msgstr "Copy translation"
 msgid "复制链接"
 msgstr "Copy link"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "外链权限已解锁"
 msgstr "External links unlocked"
 
@@ -2001,15 +2001,15 @@ msgstr "Navigation menu"
 msgid "封存中"
 msgstr "Sealed"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "封禁原因"
 msgstr "Reason for ban"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "封禁原因："
 msgstr "Reason for ban: "
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "封禁时长"
 msgstr "Ban duration"
 
@@ -2017,16 +2017,16 @@ msgstr "Ban duration"
 msgid "封禁时长必须大于 0"
 msgstr "The ban duration must be greater than 0"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "封禁状态管理"
 msgstr "Ban Management"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "封禁至"
 msgstr "Ban ends"
 
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 #: app/routes/moderation.tsx
-#: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "封禁账号"
 msgstr "Ban account"
 
@@ -2074,7 +2074,7 @@ msgstr "Show more"
 msgid "展开剩余 {hidden} 条回复"
 msgstr "{hidden, plural, one {Show # more reply} other {Show # more replies}}"
 
-#: app/slots/forum-moderation/report-button.tsx
+#: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "已举报"
 msgstr "Reported"
 
@@ -2087,7 +2087,7 @@ msgstr "Already reported"
 msgid "已关注"
 msgstr "Following"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "已关注的远程账号"
 msgstr "Following Remote Accounts"
 
@@ -2119,7 +2119,7 @@ msgstr "Short link copied"
 msgid "已复制链接"
 msgstr "Link copied"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "已封禁"
 msgstr "Banned"
 
@@ -2131,7 +2131,7 @@ msgstr "Spoiler revealed, click to hide"
 msgid "已截止"
 msgstr "Closed"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "已接受"
 msgstr "Accepted"
 
@@ -2217,7 +2217,7 @@ msgstr "Post search is currently unavailable"
 msgid "平稳"
 msgstr "Steady"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "应用等级"
 msgstr "Apply Level"
 
@@ -2309,7 +2309,7 @@ msgstr "Pending Scheduled Posts"
 msgid "待处理"
 msgstr "Open"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "待确认"
 msgstr "Pending"
 
@@ -2336,7 +2336,7 @@ msgstr "Summarize"
 msgid "恢复默认"
 msgstr "Reset"
 
-#: app/slots/forum-moderation/report-button.tsx
+#: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "恶意灌水或偏离主题"
 msgstr "Flooding or off-topic"
 
@@ -2522,8 +2522,8 @@ msgstr "Push failed. Try again"
 msgid "推送通知"
 msgstr "Push notifications"
 
+#: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: app/routes/moderation.tsx
-#: app/slots/forum-moderation/report-button.tsx
 msgid "提交举报"
 msgstr "Submit report"
 
@@ -2636,12 +2636,12 @@ msgstr "Action failed"
 
 #: ../../packages/ui/src/forum-json.ts
 #: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/digest/src/web/digest/digest.tsx
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-attachments/avatar.tsx
 #: app/slots/forum-attachments/shared.ts
-#: app/slots/forum-digest/digest.tsx
 #: app/slots/forum-follows/follow.tsx
 #: app/slots/forum-mail/mail-settings.tsx
 #: app/slots/forum-messages/messages.tsx
@@ -2695,10 +2695,10 @@ msgstr "Failed to load collections. Please try again."
 msgid "收藏夹操作"
 msgstr "Collection actions"
 
+#: ../../plugins/digest/src/web/digest/digest.tsx
 #: app/components/forum/note-card.tsx
 #: app/components/forum/post.tsx
 #: app/slots/forum-agents/agents.tsx
-#: app/slots/forum-digest/digest.tsx
 msgid "收起"
 msgstr "Collapse"
 
@@ -2882,7 +2882,7 @@ msgstr "Couldn’t read image"
 msgid "日均 {usual} 帖"
 msgstr "{usual}/day avg"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "时长：{durationText}。原因：{trimmedReason}"
 msgstr "Duration: {durationText}. Reason: {trimmedReason}"
 
@@ -3302,7 +3302,7 @@ msgstr "Searching members…"
 msgid "正在现场讨论中"
 msgstr "Live discussion in progress"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "正常"
 msgstr "Active"
 
@@ -3318,11 +3318,11 @@ msgstr "This will delete the reported content and mark the report resolved. This
 msgid "此浏览器不支持推送"
 msgstr "This browser does not support push"
 
-#: app/slots/forum-digest/digest.tsx
+#: ../../plugins/digest/src/web/digest/digest.tsx
 msgid "每周摘要邮件"
 msgstr "Weekly Digest Email"
 
-#: app/slots/forum-digest/digest.tsx
+#: ../../plugins/digest/src/web/digest/digest.tsx
 msgid "每周自动汇总论坛高热话题发送到你的绑定邮箱"
 msgstr "Automatically email weekly community highlights to your linked email address"
 
@@ -3332,7 +3332,7 @@ msgstr "Automatically email weekly community highlights to your linked email add
 msgid "永久"
 msgstr "Permanent"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "永久封禁"
 msgstr "Permanent ban"
 
@@ -3733,11 +3733,11 @@ msgstr "Resolve report and delete content?"
 msgid "确认密码"
 msgstr "Confirm password"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "确认封禁"
 msgstr "Confirm Ban"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "确认封禁该账号？"
 msgstr "Ban this account?"
 
@@ -3754,11 +3754,11 @@ msgstr "Confirm new password"
 msgid "确认结束"
 msgstr "Confirm End"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "确认解封"
 msgstr "Confirm Unban"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "确认解除封禁？"
 msgstr "Unban this account?"
 
@@ -3944,16 +3944,16 @@ msgstr "Admin"
 msgid "管理员"
 msgstr "Admin"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "管理员不可封禁"
 msgstr "Admins cannot be banned"
 
 #. placeholder {0}: status.computedLevel
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "管理员指定（自动计算为 TL{0}）"
 msgstr "Admin override (auto-computed: TL{0})"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "管理员设定："
 msgstr "Admin Override:"
 
@@ -4099,12 +4099,12 @@ msgstr "Translate Post (#{0})"
 msgid "翻译失败"
 msgstr "Translation failed"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "联邦关注者"
 msgstr "Fediverse Followers"
 
 #. placeholder {0}: status.followersCount
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "联邦关注者 {0}"
 msgstr "{0} Fediverse followers"
 
@@ -4112,19 +4112,19 @@ msgstr "{0} Fediverse followers"
 msgid "联邦功能当前未启用"
 msgstr "ActivityPub federation is disabled"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "联邦标识："
 msgstr "Fediverse handle:"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "联邦社交"
 msgstr "Fediverse"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "联邦社交关注管理"
 msgstr "Fediverse Follow Management"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "联邦社交状态加载失败"
 msgstr "Failed to load Fediverse status"
 
@@ -4136,7 +4136,7 @@ msgstr "Capsule Unlocked"
 msgid "自动引用原楼层摘要"
 msgstr "Automatically quotes the original post"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "自动计算"
 msgstr "Auto-computed"
 
@@ -4167,7 +4167,7 @@ msgstr "Draft sync is currently unavailable; closing the composer dock will lose
 msgid "草稿同步当前不可用，切换回复目标将丢弃未发送的内容。"
 msgstr "Draft sync is currently unavailable; switching reply targets will discard your unsent text."
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "获得反馈"
 msgstr "Helpful reactions"
 
@@ -4233,7 +4233,7 @@ msgstr "This role ID is taken"
 msgid "角色标识需以小写字母开头，只能包含小写字母、数字和连字符（2–32 个字符）"
 msgstr "A role ID starts with a lowercase letter and has 2–32 lowercase letters, digits and hyphens"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "解封备注（可选）"
 msgstr "Note on unbanning (optional)"
 
@@ -4241,12 +4241,12 @@ msgstr "Note on unbanning (optional)"
 msgid "解封提醒我"
 msgstr "Remind me at unlock"
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "解除后该成员将恢复正常发帖与互动权限。"
 msgstr "Once unbanned, this member will regain normal posting and interaction access."
 
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 #: app/routes/moderation.tsx
-#: app/slots/forum-moderation/user-ban-tab.tsx
 msgid "解除封禁"
 msgstr "Unban"
 
@@ -4300,7 +4300,7 @@ msgstr "Set new password"
 msgid "设置积分悬赏"
 msgstr "Configure Points Bounty"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "访问天数"
 msgstr "Days visited"
 
@@ -4394,7 +4394,7 @@ msgstr "The request could not be parsed."
 msgid "请求参数无效"
 msgstr "Invalid request parameters"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "请求失败"
 msgstr "Request failed"
 
@@ -4455,16 +4455,16 @@ msgstr "Account grant ({scope}, {pattern})"
 msgid "账号未验证邮箱，无法接收邮件。"
 msgstr "No verified email on account."
 
-#: app/slots/forum-moderation/user-ban-tab.tsx
+#: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "账号状态"
 msgstr "Account status"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "跨站关注"
 msgstr "Follow Remote"
 
 #. placeholder {0}: status.followingCount
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "跨站关注 {0}"
 msgstr "Following {0} remote accounts"
 
@@ -4565,11 +4565,11 @@ msgstr "Back to results"
 msgid "返回首页"
 msgstr "Back to home"
 
-#: app/slots/forum-activitypub/activitypub.tsx
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 msgid "远程联邦账号"
 msgstr "Remote Fediverse handle"
 
-#: app/slots/forum-moderation/report-button.tsx
+#: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "违法或不当内容"
 msgstr "Illegal or inappropriate content"
 
@@ -4703,7 +4703,7 @@ msgstr "Invalid email address"
 msgid "邮箱密码登录已停用"
 msgstr "Email and password sign-in is turned off"
 
-#: app/slots/forum-digest/digest.tsx
+#: ../../plugins/digest/src/web/digest/digest.tsx
 msgid "邮箱尚未验证，验证后才会实际投递每周摘要邮件。"
 msgstr "Your email is unverified. Weekly digests will only be delivered after verification."
 
@@ -4788,16 +4788,16 @@ msgstr "Reset password"
 msgid "重设链接格式无效或已损坏，请确认链接完整后重试或重新申请。"
 msgstr "This reset link is invalid or malformed. Check that the full URL was copied or request a new link."
 
+#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/forum/role-manager.tsx
 #: app/components/palette/command-palette.tsx
-#: app/slots/forum-activitypub/activitypub.tsx
 #: app/slots/forum-agents/agents.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-collections/collections.tsx
 #: app/slots/forum-notifications/bell.tsx
-#: app/slots/forum-trust/trust.tsx
 msgid "重试"
 msgstr "Retry"
 
@@ -4830,11 +4830,11 @@ msgstr "Question (optional)"
 msgid "阅读"
 msgstr "Reading"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "阅读主题"
 msgstr "Topics read"
 
-#: app/slots/forum-trust/trust.tsx
+#: ../../plugins/trust/src/web/trust/trust.tsx
 msgid "阅读时长"
 msgstr "Read time"
 

@@ -1,7 +1,7 @@
 import type { UserBanStatusDto, UserProfileDto } from '@pluxum/domain'
 import { Ban, ShieldCheck } from 'lucide-react'
+import { useExtAction, useViewer } from '@pluxum/sdk/web'
 import { useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
@@ -15,8 +15,7 @@ import {
 	Timestamp,
 	ConfirmDialog,
 } from '@pluxum/ui'
-import { useExtAction } from '../../lib/ext-action'
-import type { loader as rootLoader } from '../../root'
+import { actionOk } from '../action-result'
 
 const EXT_ID = 'forum-moderation'
 const REASON_MAX = 500
@@ -50,7 +49,7 @@ export function banStatusOf(value: unknown): UserBanStatusDto {
 /** `user.profile.tabs` (status): shows only prominent ban banner when banned (+ unban action for staff). */
 export function UserBanTab({ profile }: { profile: UserProfileDto }) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const banStatus = banStatusOf(profile.ext[EXT_ID])
 	const isStaff = viewer?.permissions.includes('moderation.ban') ?? false
 	const isSelf = viewer?.user?.id === profile.user.id
@@ -104,7 +103,7 @@ export function UserBanTab({ profile }: { profile: UserProfileDto }) {
 /** Staff account-management ban/unban panel mounted inside the "管理账号" dialog. */
 export function UserBanManagement({ profile }: { profile: UserProfileDto }) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const banStatus = banStatusOf(profile.ext[EXT_ID])
 	const isStaff = viewer?.permissions.includes('moderation.ban') ?? false
 	const isSelf = viewer?.user?.id === profile.user.id
@@ -170,7 +169,7 @@ function BanForm({ userId }: { userId: string }) {
 	const [handledData, setHandledData] = useState(action.data)
 	const { busy: submitting, error } = action
 
-	if (!submitting && action.data?.ok === true && action.data !== handledData) {
+	if (!submitting && actionOk(action.data) === true && action.data !== handledData) {
 		setHandledData(action.data)
 		setConfirming(false)
 		setReason('')
@@ -263,7 +262,7 @@ function UnbanForm({ userId }: { userId: string }) {
 	const [handledData, setHandledData] = useState(action.data)
 	const { busy: submitting, error } = action
 
-	if (!submitting && action.data?.ok === true && action.data !== handledData) {
+	if (!submitting && actionOk(action.data) === true && action.data !== handledData) {
 		setHandledData(action.data)
 		setConfirming(false)
 		setNote('')
