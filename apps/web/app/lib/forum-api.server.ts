@@ -125,7 +125,7 @@ function parseJson(raw: string): unknown {
 	}
 }
 
-type CallInit = Readonly<{ method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown }>
+export type CallInit = Readonly<{ method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown }>
 
 type DispatchResult =
 	| Readonly<{ ok: true; response: Response; raw: string; body: unknown }>
@@ -177,7 +177,11 @@ async function dispatchJson(
  * One API call on behalf of the incoming page request. Expected failures come back as values so
  * that loaders can turn them into a status page and actions into a form message.
  */
-async function call<T>(request: Request, path: string, init: CallInit = {}): Promise<ApiResult<T>> {
+export async function call<T>(
+	request: Request,
+	path: string,
+	init: CallInit = {},
+): Promise<ApiResult<T>> {
 	// The visitor's session travels with the call, and so does the browser's Origin: forum-api
 	// refuses writes that a page on another site made the browser send.
 	const dispatched = await dispatchJson(request, `/api/forum${path}`, {

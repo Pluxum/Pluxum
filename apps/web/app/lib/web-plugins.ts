@@ -39,3 +39,11 @@ export function webPluginSpec(extId: string): WebPluginSpec | undefined {
 export function webPluginSpecs(): ReadonlyMap<string, WebPluginSpec> {
 	return specs
 }
+
+/**
+ * Adds a spec outside the built-in packages' `./web` entries (installed plugins, tests). The
+ * first claim on an extension ID wins, as in `loadWebPlugins`.
+ */
+export function registerWebPlugin(extId: string, spec: WebPluginSpec): void {
+	if (!specs.has(extId)) specs.set(extId, spec)
+}
