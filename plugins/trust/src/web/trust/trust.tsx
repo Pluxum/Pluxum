@@ -1,16 +1,23 @@
-import { isRecord } from '@pluxum/domain'
+import { isRecord, type ThreadDto, type UserDto, type UserProfileDto } from '@pluxum/domain'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { ShieldCheck } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { useRevalidator, useRouteLoaderData } from 'react-router'
+import { useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Button, FormError, Panel, SectionLabel, Tag, NativeSelect } from '@pluxum/ui'
-import { getForumJson, postExtJson } from '@pluxum/ui'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
+import { useViewer } from '@pluxum/sdk/web'
+import {
+	Button,
+	FormError,
+	Panel,
+	SectionLabel,
+	Tag,
+	NativeSelect,
+	getForumJson,
+	postExtJson,
+} from '@pluxum/ui'
 
 const EXT_ID = 'forum-trust'
 const HEARTBEAT_SECONDS = 30
@@ -127,7 +134,7 @@ function formatReadDuration(i18n: I18n, totalSeconds: number): string {
 }
 
 /** `user.header`: shows member's TL0–TL3 trust badge beside their name. */
-export function TrustBadge({ user, compact }: SlotProps['user.header']) {
+export function TrustBadge({ user, compact }: { user: UserDto; compact: boolean }) {
 	const { i18n } = useLingui()
 	const ext = userTrustOf(user.ext ?? {})
 	if (ext === null) return null
@@ -136,8 +143,8 @@ export function TrustBadge({ user, compact }: SlotProps['user.header']) {
 }
 
 /** `thread.view`: periodically records reading time while signed-in user reads a thread. */
-export function TrustHeartbeat({ thread }: SlotProps['thread.view']) {
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+export function TrustHeartbeat({ thread }: { thread: ThreadDto; atEnd: boolean }) {
+	const viewer = useViewer()?.user ?? null
 
 	useEffect(() => {
 		if (viewer === null) return undefined
@@ -156,9 +163,9 @@ export function TrustHeartbeat({ thread }: SlotProps['thread.view']) {
 }
 
 /** `user.profile.tabs`: shows trust progression metrics and admin override control. */
-export function TrustTab({ profile }: SlotProps['user.profile.tabs']) {
+export function TrustTab({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const isAdmin =
 		viewer?.permissions.includes('trust.manage') === true ||
 		viewer?.roles.includes('admin') === true

@@ -47,7 +47,6 @@ import {
 	AnnotationToggle,
 } from './forum-annotations/annotations'
 import { ForkAction, ForkedFromBanner, ForkedToFooter } from './forum-forks/forks'
-import { TrustBadge, TrustHeartbeat, TrustTab } from './forum-trust/trust'
 import {
 	AwardBountyAction,
 	BountyBadge,
@@ -189,11 +188,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.actions': ForkAction,
 		'post.before': ForkedFromBanner,
 		'post.footer': ForkedToFooter,
-	},
-	'forum-trust': {
-		'user.header': TrustBadge,
-		'thread.view': TrustHeartbeat,
-		'user.profile.tabs': TrustTab,
 	},
 	'forum-bounty': {
 		'composer.toolbar': BountyToolbarButton,
