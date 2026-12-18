@@ -21,7 +21,12 @@ import { useLingui } from '@lingui/react/macro'
 
 import { type MenuItem } from '@pluxum/ui'
 import type { loader as rootLoader } from '../root'
-import { PluginErrorBoundary, WebHostContext } from '@pluxum/sdk/web'
+import {
+	PluginErrorBoundary,
+	WebHostContext,
+	type ReplaceableComponentProps,
+} from '@pluxum/sdk/web'
+import { Replaceable } from '../lib/replaceable'
 import { webPluginSpec } from '../lib/web-plugins'
 
 export type { InsertAttachment } from '@pluxum/sdk/web'
@@ -397,20 +402,21 @@ export function CategoryHeaderSlots({
 	))
 }
 
-/** Buttons running extensions add to the composer's toolbar. */
-export function ComposerToolbarSlots({
+function BuiltInComposerToolbar({
 	insert,
 	opening,
 	openingKind,
-}: {
-	insert: InsertAttachment
-	opening: boolean
-	openingKind?: 'topic' | 'note'
-}) {
+}: ReplaceableComponentProps['Composer.Toolbar']) {
 	return useFilled('composer.toolbar').map(([extId, Component]) => (
 		<Component key={extId} insert={insert} opening={opening} openingKind={openingKind} />
 	))
 }
+
+/**
+ * Buttons running extensions add to the composer's toolbar. An extension may replace the whole
+ * cluster (`Composer.Toolbar`), wrapping the built-in one it receives as `Default`.
+ */
+export const ComposerToolbarSlots = Replaceable('Composer.Toolbar', BuiltInComposerToolbar)
 
 /** Whether any running extension provides sections in the given profile group. */
 export function useHasProfileSection(section: ProfileSection): boolean {

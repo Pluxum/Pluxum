@@ -3,7 +3,7 @@ import { act, useContext, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { i18n } from '@lingui/core'
 import type { MetaDto } from '@pluxum/domain'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
 	FoldListButton,
 	useComposerOptions,
@@ -20,7 +20,12 @@ import {
 	useThreadHref,
 	WebHostContext,
 	WebHostProvider,
+	defineWebPlugin,
+	REPLACEABLE_COMPONENTS,
+	type ReplaceableComponentProps,
+	type ReplacementProps,
 	type WebHostBridge,
+	type WebPluginReplacements,
 } from '../src/web'
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
@@ -241,5 +246,27 @@ describe('@pluxum/sdk/web list bridge', () => {
 			[...hosted.container.querySelectorAll('[data-unread]')].map((node) => node.textContent),
 		).toEqual(['4', '0'])
 		hosted.unmount()
+	})
+})
+
+describe('replaceable component types', () => {
+	it('types each replacement by the component it replaces, with the built-in as Default', () => {
+		expectTypeOf<keyof ReplaceableComponentProps>().toEqualTypeOf<
+			(typeof REPLACEABLE_COMPONENTS)[number]
+		>()
+		expectTypeOf<ReplacementProps<'Avatar'>['Default']>().toEqualTypeOf<
+			React.ComponentType<ReplaceableComponentProps['Avatar']>
+		>()
+		const spec = defineWebPlugin({
+			replace: {
+				Avatar: ({ user, Default }) => (user.handle === 'ann' ? null : <Default user={user} />),
+				'Composer.Toolbar': ({ opening }) => (opening ? <b /> : null),
+			},
+		})
+		expectTypeOf(spec.replace).toExtend<WebPluginReplacements | undefined>()
+		// @ts-expect-error -- `Avatar` receives a user, not a post
+		defineWebPlugin({ replace: { Avatar: ({ post }: { post: unknown }) => <b>{String(post)}</b> } })
+		// @ts-expect-error -- only the six replaceable components take a replacement
+		defineWebPlugin({ replace: { Sidebar: () => null } })
 	})
 })
