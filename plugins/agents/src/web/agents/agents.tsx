@@ -1,7 +1,14 @@
-import { isRecord } from '@pluxum/domain'
+import {
+	isRecord,
+	type PostDto,
+	type ThreadDto,
+	type UserDto,
+	type UserProfileDto,
+} from '@pluxum/domain'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useThread, useViewer } from '@pluxum/sdk/web'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
 	Bot,
@@ -17,9 +24,7 @@ import {
 	Webhook,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 
-import { StageLink } from '../../components/stage/stage'
 import {
 	Button,
 	FormError,
@@ -31,11 +36,10 @@ import {
 	NativeSelect,
 	ConfirmDialog,
 	DialogModal,
+	StageLink,
+	type MenuItem,
 } from '@pluxum/ui'
 import { getForumJson, postExtJson } from '@pluxum/ui'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-agents'
 const ALL_TOKEN_SCOPES = ['read', 'write', 'mcp'] as const
@@ -228,7 +232,7 @@ function SecretReveal({
 }
 
 /** `user.header`: identifies Bot accounts with an accent badge and optional model label. */
-export function BotBadge({ user, compact }: SlotProps['user.header']) {
+export function BotBadge({ user, compact }: { user: UserDto; compact: boolean }) {
 	const ext = user.ext?.[EXT_ID]
 	if (!isRecord(ext) || ext.bot !== true) return null
 	const model =
@@ -256,9 +260,9 @@ export function BotBadge({ user, compact }: SlotProps['user.header']) {
  * `user.profile.tabs` (own profile only): create AI Bots, manage Personal Access Tokens,
  * configure HMAC-SHA256 webhooks, and copy the MCP Streamable HTTP endpoint.
  */
-export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
+export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+	const viewer = useViewer()?.user ?? null
 	const isSelf = viewer?.id === profile.user.id
 	const queryClient = useQueryClient()
 
@@ -785,7 +789,7 @@ export function AgentsSettingsTab({ profile }: SlotProps['user.profile.tabs']) {
 }
 
 /** `thread.sidebar`: on-demand thread summary (LLM or deterministic extractive fallback). */
-export function ThreadSummarySidebar({ thread }: SlotProps['thread.sidebar']) {
+export function ThreadSummarySidebar({ thread }: { thread: ThreadDto }) {
 	const { t, i18n } = useLingui()
 	const mutation = useMutation({
 		mutationFn: async () => {
@@ -842,9 +846,15 @@ export function ThreadSummarySidebar({ thread }: SlotProps['thread.sidebar']) {
 }
 
 /** `post.actions`: translates an individual post into the chosen target language, and offers mobile/narrow AI summary on post #1. */
-export function TranslateAction({ post, setMenuItems }: SlotProps['post.actions']) {
+export function TranslateAction({
+	post,
+	setMenuItems,
+}: {
+	post: PostDto
+	setMenuItems: (items: readonly MenuItem[]) => void
+}) {
 	const { t, i18n } = useLingui()
-	const context = useThreadContext()
+	const context = useThread()
 	const [open, setOpen] = useState(false)
 	const [summaryOpen, setSummaryOpen] = useState(false)
 	const [targetLang, setTargetLang] = useState('en')
@@ -1022,7 +1032,13 @@ export function TranslateAction({ post, setMenuItems }: SlotProps['post.actions'
 }
 
 /** `composer.toolbar`: checks for similar or already-solved threads while drafting a new topic. */
-export function SimilarThreadsHint({ opening, openingKind }: SlotProps['composer.toolbar']) {
+export function SimilarThreadsHint({
+	opening,
+	openingKind,
+}: {
+	opening: boolean
+	openingKind?: 'topic' | 'note'
+}) {
 	const { t } = useLingui()
 	const [open, setOpen] = useState(false)
 	const [query, setQuery] = useState('')
