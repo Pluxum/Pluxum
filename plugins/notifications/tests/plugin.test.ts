@@ -148,6 +148,19 @@ describe('ForumNotificationsPlugin', () => {
 		expect((await client(harness, alice.id).get(UNREAD_COUNT)).body).toEqual({ count: 1 })
 	})
 
+	it('summarizes a reply written in Markdown as plain text', async () => {
+		await using env = await setUp()
+		const { harness, core, alice, bob, thread } = env
+		;(
+			await core.createPost(await core.principalOf(bob.id), {
+				threadId: thread.id,
+				body: '[@Alice Admin](/u/alice) **thanks**, see [the guide](https://example.com/guide) and `code`',
+			})
+		).unwrap()
+		const page: NotificationPageDto = (await client(harness, alice.id).get(LIST)).body
+		expect(page.items[0]?.body).toBe('@Alice Admin thanks , see the guide and code')
+	})
+
 	it('persists direct core.deliverNotification calls idempotently and supports pagination & unread filtering', async () => {
 		await using env = await setUp()
 		const { harness, core, alice, bob } = env
