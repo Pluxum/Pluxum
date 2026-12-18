@@ -1,0 +1,76 @@
+// The server half of plugin pages: the host's in-process forum API as a page loader receives it
+// (`WebPluginApi`), and the dispatch routes/plugin-page.tsx runs on every visit.
+import type { WebPluginApi } from '@pluxum/sdk/web'
+import { isDetailPath } from '@pluxum/ui'
+import { data } from 'react-router'
+
+import { call, forumApi, orThrow, type CallInit } from './forum-api.server'
+import { pluginPagePath, pluginStageSpec, resolvePluginPage } from './plugin-pages'
+import { listPageOf, pagePathOf } from './stage'
+import { loadWebPlugins } from './web-plugins'
+
+/** A page's loader that takes longer than this fails the page instead of holding the request. */
+export const PAGE_LOADER_TIMEOUT_MS = 10_000
+
+export function pluginApiFor(request: Request): WebPluginApi {
+	return {
+		call: <T>(path: string, init?: CallInit) => call<T>(request, path, init),
+		orThrow,
+	}
+}
+
+function notFound(): never {
+	// oxlint-disable-next-line only-throw-error -- React Router's contract for an error response.
+	throw new Response(null, { status: 404 })
+}
+
+async function withTimeout<T>(work: Promise<T>): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined
+	const timeout = new Promise<never>((_, reject) => {
+		timer = setTimeout(
+			() => reject(data('Page timed out', { status: 504 })),
+			PAGE_LOADER_TIMEOUT_MS,
+		)
+	})
+	try {
+		return await Promise.race([work, timeout])
+	} finally {
+		clearTimeout(timer)
+	}
+}
+
+/**
+ * Picks the plugin page for a visit and runs its loader. 404 for a URL no page claims, for a
+ * page whose extension `/meta` does not list (stopped), and for a thread beside a page that is not
+ * a list. `detailOpen`: the visit is a thread (`t/:id`) beside the page.
+ */
+export async function loadPluginPage(request: Request, url: URL, detailOpen: boolean) {
+	const [meta] = await Promise.all([forumApi.meta(request), loadWebPlugins()])
+	const enabled = new Set(orThrow(meta).uiSlots.map((slot) => slot.extId))
+
+	const listPath = pluginPagePath(pagePathOf(url), detailOpen)
+	const matched = resolvePluginPage(listPath, enabled)
+	if (matched === null || (detailOpen && matched.page.list !== true)) notFound()
+
+	const { page } = matched
+	const result = await withTimeout(
+		Promise.resolve(
+			page.loader?.({
+				request,
+				url,
+				params: matched.params,
+				page: listPageOf(url, isDetailPath(url.pathname)),
+				api: pluginApiFor(request),
+			}),
+		),
+	)
+	return {
+		extId: matched.pluginId,
+		path: page.path,
+		listPath,
+		params: matched.params,
+		data: result?.data,
+		title: result?.title,
+		stage: pluginStageSpec(page),
+	}
+}

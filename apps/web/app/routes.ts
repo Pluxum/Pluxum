@@ -1,4 +1,28 @@
-import { type RouteConfig, index, layout, route } from '@react-router/dev/routes'
+import {
+	type RouteConfig,
+	type RouteConfigEntry,
+	index,
+	layout,
+	route,
+} from '@react-router/dev/routes'
+
+/** Most path segments of a plugin page; see `PLUGIN_PAGE_DEPTH` in app/lib/plugin-pages.ts. */
+const PLUGIN_PAGE_DEPTH = 4
+
+// Pages of plugins (`WebPluginSpec.pages`), served by routes/plugin-page.tsx. A router cannot hang
+// the thread detail under a splat, so there is one list route per path depth (`:p1`, `:p1/:p2`, …)
+// with the detail below it, exactly like a core list. Dynamic segments rank under every core route
+// (which all start with a fixed word), so a core page always wins and a URL no plugin page claims
+// falls to a 404 from the loader.
+function pluginPageRoutes(): RouteConfigEntry[] {
+	return Array.from({ length: PLUGIN_PAGE_DEPTH }, (_, at) => {
+		const depth = at + 1
+		const path = Array.from({ length: depth }, (_segment, segment) => `:p${segment + 1}`).join('/')
+		return route(path, 'routes/plugin-page.tsx', { id: `routes/plugin-page-${depth}` }, [
+			route('t/:id', 'routes/thread.tsx', { id: `routes/plugin-page-${depth}-thread` }),
+		])
+	})
+}
 
 // Every page sits inside the stage layout, which owns the category column, so the frame is the
 // same from the overview to a thread. Every list route (`handle.stage.layer === 'list'`) opens
@@ -42,6 +66,7 @@ export default [
 		route('login', 'routes/login.tsx'),
 		route('reset-password', 'routes/reset-password.tsx'),
 		route('verify-email', 'routes/verify-email.tsx'),
+		...pluginPageRoutes(),
 	]),
 	route('t/:id/:floor?', 'routes/thread-shortlink.ts'),
 	route('manifest.webmanifest', 'routes/manifest.ts'),

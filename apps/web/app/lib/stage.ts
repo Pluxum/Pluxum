@@ -55,7 +55,18 @@ export function defineStage<const T extends StageSpec>(spec: T): Readonly<{ stag
 	return { stage: spec }
 }
 
-export type StageMatch = Readonly<{ id: string; pathname: string; handle: unknown }>
+export type StageMatch = Readonly<{
+	id: string
+	pathname: string
+	handle: unknown
+	loaderData?: unknown
+}>
+
+/**
+ * `handle` of a route whose stage spec is not known until it loads (a plugin's page): its loader
+ * returns the spec as `stage`, in the same shape `defineStage` produces.
+ */
+export const stageFromLoader = { stageFromLoader: true } as const
 
 export type ResolvedStage = Readonly<{
 	depth: StageDepth
@@ -81,9 +92,15 @@ function isStageSpec(value: unknown): value is StageSpec {
 	return value.layer === 'page' || value.layer === 'list' || value.layer === 'detail'
 }
 
-function specOf(handle: unknown): StageSpec | undefined {
-	if (typeof handle !== 'object' || handle === null || !('stage' in handle)) return undefined
-	return isStageSpec(handle.stage) ? handle.stage : undefined
+function specOf(match: StageMatch): StageSpec | undefined {
+	const { handle, loaderData } = match
+	if (typeof handle !== 'object' || handle === null) return undefined
+	if ('stage' in handle) return isStageSpec(handle.stage) ? handle.stage : undefined
+	if (!('stageFromLoader' in handle) || handle.stageFromLoader !== true) return undefined
+	if (typeof loaderData !== 'object' || loaderData === null || !('stage' in loaderData)) {
+		return undefined
+	}
+	return isStageSpec(loaderData.stage) ? loaderData.stage : undefined
 }
 
 function trimSlash(pathname: string): string {
@@ -143,7 +160,7 @@ export function resolveStage(matches: readonly StageMatch[], url: URL): Resolved
 	let detail: StageMatch | undefined
 	let page: StagePageSpec | undefined
 	for (const match of matches) {
-		const spec = specOf(match.handle)
+		const spec = specOf(match)
 		if (spec === undefined) continue
 		if (spec.layer === 'list') list = { match, spec }
 		else if (spec.layer === 'detail') detail = match
