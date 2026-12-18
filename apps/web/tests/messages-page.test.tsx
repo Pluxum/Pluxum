@@ -285,6 +285,23 @@ describe('messages page component', () => {
 		await act(async () => root.unmount())
 	})
 
+	it('settles the conversation’s notification when it marks the conversation read, if the inbox runs', async () => {
+		running = ['forum-messages', 'forum-notifications']
+		const { root } = await draw('/messages/c1')
+		expect(posts).toContainEqual({
+			path: '/api/forum/ext/forum-notifications/mark-read-path',
+			body: { path: '/messages/c1' },
+		})
+		await act(async () => root.unmount())
+	})
+
+	it('leaves the notification inbox alone while it is stopped', async () => {
+		running = ['forum-messages']
+		const { root } = await draw('/messages/c1')
+		expect(posts.some((post) => post.path.includes('forum-notifications'))).toBe(false)
+		await act(async () => root.unmount())
+	})
+
 	it('sends a message through the plugin and shows it at once', async () => {
 		const { root } = await draw('/messages/c1')
 		const field = container.querySelector<HTMLTextAreaElement>('textarea')
