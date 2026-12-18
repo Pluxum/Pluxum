@@ -4,6 +4,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import {
 	useMessagesConnectionState,
+	useExtensionRunning,
 	useOpenMessagesConversation,
 	UserAvatar,
 	useSetMessagesUnread,
@@ -17,6 +18,7 @@ import {
 	DialogModal,
 	formatDateTime,
 	FormError,
+	postExtJson,
 	StageLink,
 	Tag,
 	useStageNavigate,
@@ -46,6 +48,9 @@ function merged(current: readonly MessageDto[], incoming: readonly MessageDto[])
 	return [...current, ...fresh].toSorted((a, b) => a.seq - b.seq)
 }
 
+/** The notification inbox's extension: its notice of a message is settled by reading it. */
+const NOTIFICATIONS_EXT_ID = 'forum-notifications'
+
 /** A time line between messages more than this far apart. */
 const GAP_MS = 10 * 60_000
 
@@ -68,6 +73,7 @@ function OpenConversation({
 }) {
 	const { viewerId, refresh } = context
 	const setUnread = useSetMessagesUnread()
+	const notificationsOn = useExtensionRunning(NOTIFICATIONS_EXT_ID)
 	const id = loaderData.conversation.id
 	// A different conversation (or a reload of this one) starts from what the loader brought.
 	const [shown, setShown] = useState(loaderData)
@@ -102,6 +108,12 @@ function OpenConversation({
 			void (async () => {
 				try {
 					setUnread((await messagesApi.read(id, newest)).unread)
+					// The "sent you a message" notice is settled by reading what it points to.
+					if (notificationsOn) {
+						await postExtJson(NOTIFICATIONS_EXT_ID, 'mark-read-path', {
+							path: `/messages/${id}`,
+						}).catch(() => undefined)
+					}
 					refresh()
 				} catch {
 					// Still unread; the next message or visit marks it.
@@ -112,7 +124,7 @@ function OpenConversation({
 		document.addEventListener('visibilitychange', mark)
 		return () => document.removeEventListener('visibilitychange', mark)
 		// oxlint-disable-next-line react-hooks/exhaustive-deps -- refresh is a fresh closure each render; reading again per message is enough.
-	}, [id, newest, setUnread])
+	}, [id, newest, setUnread, notificationsOn])
 
 	// Follows new messages to the bottom unless the reader scrolled up to read older ones.
 	useLayoutEffect(() => {

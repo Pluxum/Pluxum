@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
@@ -30,6 +30,8 @@ export function ReportAction({
 	const action = useExtAction(EXT_ID)
 	const [open, setOpen] = useState(false)
 	const [reason, setReason] = useState('')
+	const detail = useRef<HTMLTextAreaElement>(null)
+	const [picked, setPicked] = useState(0)
 	const [acknowledgedData, setAcknowledgedData] = useState<unknown>(undefined)
 
 	const available = viewer?.user != null && !post.deleted
@@ -56,6 +58,13 @@ export function ReportAction({
 				: { id: 'report', label: t`举报`, onAction: openDialog },
 		])
 	}, [available, succeeded, openDialog, setMenuItems, t])
+	// After a preset the caret waits on the line below it.
+	useEffect(() => {
+		const field = detail.current
+		if (picked === 0 || field === null) return
+		field.focus()
+		field.setSelectionRange(field.value.length, field.value.length)
+	}, [picked])
 
 	if (!available) return null
 
@@ -95,12 +104,17 @@ export function ReportAction({
 			<div className="flex flex-wrap gap-1.5">
 				{PRESET_REASONS.map((descriptor) => {
 					const preset = i18n._(descriptor)
-					const selected = reason.trim() === preset
+					// The reason is the preset on its own line, then what the member adds below it.
+					const selected = reason.split('\n')[0]?.trim() === preset
 					return (
 						<button
 							key={preset}
 							type="button"
-							onClick={() => setReason(preset)}
+							onClick={() => {
+								// Start a new line for the member's own words, so they never run on from the preset.
+								setReason(`${preset}\n`)
+								setPicked((count) => count + 1)
+							}}
 							className={`rounded-[2px] border px-2 py-1 text-meta transition-colors ${
 								selected
 									? 'border-accent bg-selected text-ink-strong font-bold'
@@ -117,6 +131,7 @@ export function ReportAction({
 					<Trans>原因</Trans>
 				</span>
 				<textarea
+					ref={detail}
 					value={reason}
 					onChange={(event) => setReason(event.currentTarget.value)}
 					maxLength={REASON_MAX}

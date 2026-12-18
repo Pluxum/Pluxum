@@ -3,7 +3,6 @@ import type { ForumApiService } from '@pluxum/api'
 import { answeredAuthorOf, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
 import {
 	failure,
-	hideSpoilersInSource,
 	isEntityId,
 	isNoticeKey,
 	normalizePage,
@@ -11,7 +10,7 @@ import {
 	noticeFields,
 	parseQueryInt,
 	placeholderUser,
-	plainExcerpt,
+	markdownExcerpt,
 	type ForumNotification,
 	type NoticeDetail,
 	type NotificationDto,
@@ -99,6 +98,12 @@ export const MarkReadResult = z.object({
 })
 export type MarkReadResult = z.infer<typeof MarkReadResult>
 
+export const MarkReadAtResult = z.object({
+	marked: z.number().int().min(0),
+	unreadCount: z.number().int().min(0),
+})
+export type MarkReadAtResult = z.infer<typeof MarkReadAtResult>
+
 export const MarkAllReadResult = z.object({
 	marked: z.number().int().min(0),
 	unreadCount: z.literal(0),
@@ -118,8 +123,12 @@ const MarkReadInput = z.object({
 	id: z.string().max(64),
 })
 
+const MarkReadPathInput = z.object({
+	path: z.string().min(1).max(300),
+})
+
 function summarizeReplyBody(raw: string, maxChars: number): string | undefined {
-	return plainExcerpt(hideSpoilersInSource(raw), maxChars) || undefined
+	return markdownExcerpt(raw, maxChars) || undefined
 }
 
 function optionalEntityId(value: string | undefined): string | null {
@@ -134,7 +143,7 @@ function optionalEntityId(value: string | undefined): string | null {
  * - `postHooks` (`forum-notifications.replies`) emitting a notification via `core.deliverNotification`
  *   when someone replies to another user's thread;
  * - `uiSlots` (`shell.actions`) so the top-bar notification bell hides when this plugin stops;
- * - `extActions` under `/api/forum/ext/forum-notifications/{list,unread-count,mark-read,mark-all-read}`.
+ * - `extActions` under `/api/forum/ext/forum-notifications/{list,unread-count,mark-read,mark-read-path,mark-all-read}`.
  */
 export class ForumNotificationsPlugin extends definePlugin({
 	id: 'notifications',
@@ -217,6 +226,15 @@ export class ForumNotificationsPlugin extends definePlugin({
 			input: MarkReadInput,
 			output: MarkReadResult,
 			handle: ({ principal, input }) => this.markRead(principal, input.id),
+		})
+		api.registerExtAction({
+			extId: NOTIFICATIONS_EXT_ID,
+			action: 'mark-read-path',
+			method: 'POST',
+			login: true,
+			input: MarkReadPathInput,
+			output: MarkReadAtResult,
+			handle: ({ principal, input }) => this.markReadAt(principal, input.path),
 		})
 		api.registerExtAction({
 			extId: NOTIFICATIONS_EXT_ID,
@@ -413,6 +431,34 @@ export class ForumNotificationsPlugin extends definePlugin({
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'notification' }))
 		}
 		return Result.ok(outcome)
+	}
+
+	/**
+	 * Marks the signed-in principal's unread notifications that lead to `path` as read: a page that
+	 * shows what a notification is about (an open conversation) settles it without a click on it.
+	 */
+	private async markReadAt(
+		principal: Principal,
+		path: string,
+	): Promise<ForumResult<MarkReadAtResult>> {
+		const userId = principal.userId
+		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		const updated = await this.ctx.db
+			.update(notifications)
+			.set({ readAt: new Date() })
+			.where(
+				and(
+					eq(notifications.recipientId, userId),
+					eq(notifications.path, path),
+					isNull(notifications.readAt),
+				),
+			)
+			.returning({ id: notifications.id })
+		const [unreadRow] = await this.ctx.db
+			.select({ value: count() })
+			.from(notifications)
+			.where(and(eq(notifications.recipientId, userId), isNull(notifications.readAt)))
+		return Result.ok({ marked: updated.length, unreadCount: unreadRow?.value ?? 0 })
 	}
 
 	/** Marks all unread notifications of the signed-in principal as read. */

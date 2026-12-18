@@ -77,6 +77,7 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 	const adminOn = effectiveMeta?.viewer.permissions.includes('admin.access') === true
 	const unreadMessages = useUnreadMessages(messagesOn)
 	const unreadNotifications = root?.unreadNotifications ?? 0
+	const pendingReports = root?.pendingReports ?? 0
 	const categoryCount = categories.length
 
 	return (
@@ -227,6 +228,11 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 											}
 										/>
 										<span className="min-w-0 flex-1 truncate">{t`审核`}</span>
+										{pendingReports > 0 && (
+											<span className="bg-accent text-page min-w-5 shrink-0 rounded-[2px] px-1.5 text-center text-micro leading-5 font-bold tabular-nums">
+												{pendingReports > 99 ? '99+' : pendingReports}
+											</span>
+										)}
 									</StageLink>
 								</li>
 							)}
