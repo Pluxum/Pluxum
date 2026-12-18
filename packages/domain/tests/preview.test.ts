@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest'
+
+import { previewTarget } from '@pluxum/domain'
+
+const ORIGIN = 'https://forum.example'
+
+describe('previewTarget', () => {
+	it('recognises threads, floors and profiles on this origin', () => {
+		expect(previewTarget('/c/general/t/1019?cpage=2', ORIGIN)).toEqual({
+			kind: 'thread',
+			ref: '1019',
+			floor: null,
+		})
+		expect(previewTarget(`${ORIGIN}/t/1001-hello/3`, ORIGIN)).toEqual({
+			kind: 'thread',
+			ref: '1001-hello',
+			floor: 3,
+		})
+		expect(previewTarget('/c/a/t/7#post-12', ORIGIN)).toEqual({
+			kind: 'thread',
+			ref: '7',
+			floor: 12,
+		})
+		expect(previewTarget('/u/alice', ORIGIN)).toEqual({ kind: 'user', handle: 'alice' })
+	})
+
+	it('ignores everything else', () => {
+		expect(previewTarget('https://other.example/t/1', ORIGIN)).toBeNull()
+		expect(previewTarget('/search?q=a', ORIGIN)).toBeNull()
+		expect(previewTarget('/c/general', ORIGIN)).toBeNull()
+		expect(previewTarget('/api/forum/ext/forum-attachments/files/x', ORIGIN)).toBeNull()
+	})
+})

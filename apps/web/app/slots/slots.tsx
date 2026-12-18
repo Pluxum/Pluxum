@@ -23,41 +23,18 @@ import { type MenuItem } from '@pluxum/ui'
 import type { loader as rootLoader } from '../root'
 import { PluginErrorBoundary, WebHostContext } from '@pluxum/sdk/web'
 import { webPluginSpec } from '../lib/web-plugins'
-import { AccountSettings } from './forum-accounts/account-settings'
-import { UnverifiedNotice } from './forum-accounts/unverified-notice'
 import { MailSettings } from './forum-mail/mail-settings'
 import { PushSettings } from './forum-push/push-settings'
 import { MessageSettings, MessagesButton, MessageUserButton } from './forum-messages/messages'
 import { CategoryFollow, FollowSettings, UserFollow } from './forum-follows/follow'
-import { ReportAction } from './forum-moderation/report-button'
-import { UserBanManagement, UserBanTab } from './forum-moderation/user-ban-tab'
-import { NotificationBell } from './forum-notifications/bell'
 import { OutlineSidebar } from './forum-outline/outline'
 import { MarkThreadRead } from './forum-reads/mark-read'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
-import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
 import { ProfileCollections, SaveAction } from './forum-collections/collections'
-import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
 import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
 import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
 import { PresenceHeader, PresenceReporter } from './forum-presence/presence'
 import { ForkAction, ForkedFromBanner, ForkedToFooter } from './forum-forks/forks'
-import { WikiAction, WikiBadge, WikiFooter } from './forum-wiki/wiki'
-import { TrustBadge, TrustHeartbeat, TrustTab } from './forum-trust/trust'
-import { AwayRecapBanner, DigestSettings } from './forum-digest/digest'
-import { LiveAction, LiveBadge, LiveHeader, LiveToolbarToggle } from './forum-live/live'
-import {
-	CapsuleBadge,
-	CapsuleFooter,
-	ScheduleTab,
-	ScheduleToolbarButton,
-} from './forum-schedule/schedule'
-import {
-	AnonymousBadge,
-	AnonymousRevealFooter,
-	AnonymousToolbarToggle,
-} from './forum-anonymous/anonymous'
-import { FediverseTab } from './forum-activitypub/activitypub'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -140,34 +117,15 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.after': SolutionPin,
 		'thread.badges': SolvedBadge,
 	},
-	'forum-quotes': {
-		'post.actions': ForwardAction,
-		'thread.sidebar': QuotedBySidebar,
-		'post.embeds': QuoteCards,
-	},
 	'forum-collections': { 'post.actions': SaveAction, 'user.profile.tabs': ProfileCollections },
-	'forum-polls': {
-		'post.footer': PollFooter,
-		'composer.toolbar': PollToolbarButton,
-		'post.actions': AddPollAction,
-		'thread.badges': PollBadge,
-	},
 	'forum-revive': { 'thread.badges': RevivedBadge, 'post.before': RevivalDivider },
 	'forum-weather': {
 		'category.header': WeatherHeader,
 		'category.badges': WeatherBadge,
 		'home.sidebar': WeatherSummary,
 	},
-	'forum-notifications': {
-		'shell.actions': NotificationBell,
-	},
 	'forum-reads': { 'thread.view': MarkThreadRead },
 	'forum-outline': { 'thread.sidebar': OutlineSidebar },
-	'forum-moderation': {
-		'post.actions': ReportAction,
-		'user.profile.tabs': UserBanTab,
-		'user.manage': UserBanManagement,
-	},
 	'forum-mail': { 'user.profile.tabs': MailSettings },
 	'forum-push': { 'user.profile.tabs': PushSettings },
 	'forum-messages': {
@@ -175,46 +133,11 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'user.header': MessageUserButton,
 		'user.profile.tabs': MessageSettings,
 	},
-	'forum-accounts': { 'user.profile.tabs': AccountSettings, 'shell.notice': UnverifiedNotice },
 	'forum-presence': { 'thread.header': PresenceHeader, 'thread.view': PresenceReporter },
 	'forum-forks': {
 		'post.actions': ForkAction,
 		'post.before': ForkedFromBanner,
 		'post.footer': ForkedToFooter,
-	},
-	'forum-wiki': {
-		'post.actions': WikiAction,
-		'thread.badges': WikiBadge,
-		'post.footer': WikiFooter,
-	},
-	'forum-trust': {
-		'user.header': TrustBadge,
-		'thread.view': TrustHeartbeat,
-		'user.profile.tabs': TrustTab,
-	},
-	'forum-digest': {
-		'home.banner': AwayRecapBanner,
-		'user.profile.tabs': DigestSettings,
-	},
-	'forum-live': {
-		'thread.badges': LiveBadge,
-		'thread.header': LiveHeader,
-		'post.actions': LiveAction,
-		'composer.toolbar': LiveToolbarToggle,
-	},
-	'forum-schedule': {
-		'composer.toolbar': ScheduleToolbarButton,
-		'thread.badges': CapsuleBadge,
-		'post.footer': CapsuleFooter,
-		'user.profile.tabs': ScheduleTab,
-	},
-	'forum-anonymous': {
-		'composer.toolbar': AnonymousToolbarToggle,
-		'thread.badges': AnonymousBadge,
-		'post.footer': AnonymousRevealFooter,
-	},
-	'forum-activitypub': {
-		'user.profile.tabs': FediverseTab,
 	},
 }
 

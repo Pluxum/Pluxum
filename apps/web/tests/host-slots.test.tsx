@@ -2,12 +2,14 @@
 // notice above every page, a member's collections tab and the staff's ban panel.
 import { I18nProvider } from '@lingui/react'
 import type { UiSlotDto, UserProfileDto } from '@pluxum/domain'
+import { WebHostProvider } from '@pluxum/sdk/web'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider, useRouteLoaderData } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { createI18n } from '../app/lib/i18n'
+import { webHostBridge } from '../app/lib/web-host'
 import { loadWebPlugins } from '../app/lib/web-plugins'
 import { ShellNoticeSlots, UserManageSlots, useHasProfileSection } from '../app/slots/slots'
 
@@ -63,7 +65,9 @@ describe('host slots', () => {
 		await act(async () => {
 			root.render(
 				<I18nProvider i18n={createI18n()}>
-					<RouterProvider router={router} />
+					<WebHostProvider bridge={webHostBridge}>
+						<RouterProvider router={router} />
+					</WebHostProvider>
 				</I18nProvider>,
 			)
 		})
