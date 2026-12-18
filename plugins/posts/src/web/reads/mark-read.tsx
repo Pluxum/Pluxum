@@ -1,8 +1,7 @@
 import { isUnread, READS_EXT_ID, type ThreadDto } from '@pluxum/domain'
-import { useHotkey } from '@tanstack/react-hotkeys'
 import { useEffect, useState } from 'react'
 
-import { appHotkeys } from '../../lib/hotkeys'
+import { usePostHotkey } from '@pluxum/sdk/web'
 import { postExtJson } from '@pluxum/ui'
 
 function markRead(threadId: string, signal?: AbortSignal): Promise<unknown> {
@@ -27,8 +26,8 @@ export function MarkThreadRead({ thread, atEnd }: { thread: ThreadDto; atEnd: bo
 		if (atEnd && unread && !marked) void markRead(threadId, controller.signal)
 		return () => controller.abort()
 	}, [atEnd, unread, marked, threadId])
-	useHotkey(
-		appHotkeys['thread.markRead'],
+	usePostHotkey(
+		'thread.markRead',
 		() => {
 			setMarkedFor(threadId)
 			void markRead(threadId)

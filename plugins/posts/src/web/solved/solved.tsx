@@ -1,18 +1,21 @@
 import type { PostDto, ThreadDto } from '@pluxum/domain'
 import { CircleCheck } from 'lucide-react'
-import { useHotkey } from '@tanstack/react-hotkeys'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useRouteLoaderData } from 'react-router'
+import { Link } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { MetaItem, MetaList, Tag, ConfirmDialog, ErrorDialog } from '@pluxum/ui'
-import { useExtAction } from '../../lib/ext-action'
-import { appHotkeys } from '../../lib/hotkeys'
-import { useIsTargetPost } from '../../lib/target-post'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
-import type { ExtActionResult } from '@pluxum/sdk/web'
-import type { SlotProps } from '../slots'
+import { ConfirmDialog, ErrorDialog, type MenuItem, MetaItem, MetaList, Tag } from '@pluxum/ui'
+import { useExtAction, useIsTargetPost, usePostHotkey, useThread, useViewer } from '@pluxum/sdk/web'
+
+/** What the `thread.badges` slot hands its components. */
+type ThreadBadgesProps = Readonly<{ thread: ThreadDto; tagClassName?: string }>
+/** What the `post.after` slot hands its components. */
+type PostAfterProps = Readonly<{ post: PostDto; thread: ThreadDto }>
+/** What the `post.actions` slot hands its components. */
+type PostActionsProps = Readonly<{
+	post: PostDto
+	setMenuItems: (items: readonly MenuItem[]) => void
+}>
 
 const EXT_ID = 'forum-solved'
 
@@ -52,7 +55,7 @@ function isAccepted(post: PostDto): boolean {
 }
 
 /** `thread.badges`: 「已解决」 on a topic with an accepted answer. */
-export function SolvedBadge({ thread, tagClassName }: SlotProps['thread.badges']) {
+export function SolvedBadge({ thread, tagClassName }: ThreadBadgesProps) {
 	if (solutionOf(thread) === null) return null
 	return (
 		<Tag tone="success" icon={CircleCheck} className={tagClassName}>
@@ -74,7 +77,7 @@ export function AcceptedMark({ post }: { post: PostDto }) {
 }
 
 /** `post.after`: under the opening post, the accepted answer's opening words and a way to it. */
-export function SolutionPin({ post, thread }: SlotProps['post.after']) {
+export function SolutionPin({ post, thread }: PostAfterProps) {
 	const { t } = useLingui()
 	const solution = solutionOf(thread)
 	if (post.number !== 1 || solution === null) return null
@@ -101,6 +104,11 @@ export function SolutionPin({ post, thread }: SlotProps['post.after']) {
 	)
 }
 
+/** Whether an action answered `{ ok: true }`; the bridge hands the answer over untyped. */
+function isOk(data: unknown): boolean {
+	return typeof data === 'object' && data !== null && 'ok' in data && data.ok === true
+}
+
 function openBountyAmountOf(thread: ThreadDto): number | null {
 	const value = thread.ext['forum-bounty']
 	if (typeof value !== 'object' || value === null) return null
@@ -120,14 +128,14 @@ function openBountyAmountOf(thread: ThreadDto): number | null {
  * `post.actions`: 「采纳为答案」 / 「取消采纳」 in a reply's menu, for the topic's author and for
  * moderators. Notes and the opening post have no such item.
  */
-export function AcceptAction({ post, setMenuItems }: SlotProps['post.actions']) {
+export function AcceptAction({ post, setMenuItems }: PostActionsProps) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
-	const context = useThreadContext()
+	const viewer = useViewer()
+	const context = useThread()
 	const action = useExtAction(EXT_ID)
 	const { submit } = action
 	const [confirmBounty, setConfirmBounty] = useState(false)
-	const [dismissedError, setDismissedError] = useState<ExtActionResult | null>(null)
+	const [dismissedError, setDismissedError] = useState<unknown>(null)
 	const accepted = isAccepted(post)
 	const userId = viewer?.user?.id
 	const available =
@@ -141,14 +149,16 @@ export function AcceptAction({ post, setMenuItems }: SlotProps['post.actions']) 
 		context !== null && !accepted && post.author.id !== context.thread.author.id
 			? openBountyAmountOf(context.thread)
 			: null
-	const { busy, error, errorData } = action
+	const { busy, error } = action
+	// The failed answer itself, while idle: dismissing it hides the dialog until the next failure.
+	const errorData: unknown = error === undefined ? null : action.data
 
 	const [wasBusy, setWasBusy] = useState(false)
 	if (busy && !wasBusy) {
 		setWasBusy(true)
 	} else if (!busy && wasBusy) {
 		setWasBusy(false)
-		if (action.data?.ok === true && confirmBounty) setConfirmBounty(false)
+		if (isOk(action.data) && confirmBounty) setConfirmBounty(false)
 	}
 
 	const executeToggle = useCallback(
@@ -166,9 +176,8 @@ export function AcceptAction({ post, setMenuItems }: SlotProps['post.actions']) 
 
 	// A accepts (or un-accepts) the floor under the pointer, as the menu item does.
 	const target = useIsTargetPost(post.number)
-	useHotkey(appHotkeys['post.accept'], requestToggle, {
+	usePostHotkey('post.accept', requestToggle, {
 		enabled: available && target && !busy && !confirmBounty,
-		conflictBehavior: 'allow',
 	})
 
 	useEffect(() => {

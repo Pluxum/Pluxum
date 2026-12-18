@@ -3,7 +3,11 @@ import { Hourglass } from 'lucide-react'
 import { useLingui } from '@lingui/react/macro'
 
 import { Tag } from '@pluxum/ui'
-import type { SlotProps } from '../slots'
+
+/** What the `thread.badges` slot hands its components. */
+type ThreadBadgesProps = Readonly<{ thread: ThreadDto; tagClassName?: string }>
+/** What the `post.before` slot hands its components. */
+type PostBeforeProps = Readonly<{ post: PostDto; thread: ThreadDto }>
 
 const EXT_ID = 'forum-revive'
 
@@ -16,7 +20,7 @@ function dormantDaysOf(entity: ThreadDto | PostDto): number | null {
 }
 
 /** `thread.badges`: 「沉睡 N 天」 for a week after a reply woke the thread. */
-export function RevivedBadge({ thread, tagClassName }: SlotProps['thread.badges']) {
+export function RevivedBadge({ thread, tagClassName }: ThreadBadgesProps) {
 	const { t } = useLingui()
 	const days = dormantDaysOf(thread)
 	if (days === null) return null
@@ -28,7 +32,7 @@ export function RevivedBadge({ thread, tagClassName }: SlotProps['thread.badges'
 }
 
 /** `post.before`: a divider above the reply that woke the thread, 「N 天后的回复」. */
-export function RevivalDivider({ post }: SlotProps['post.before']) {
+export function RevivalDivider({ post }: PostBeforeProps) {
 	const { t } = useLingui()
 	const days = dormantDaysOf(post)
 	if (days === null) return null
