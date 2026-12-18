@@ -1,10 +1,8 @@
 import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { GitFork } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { StageLink, useStageNavigate } from '../../components/stage/stage'
 import {
 	Button,
 	FormError,
@@ -13,12 +11,20 @@ import {
 	NativeSelect,
 	ConfirmDialog,
 	DialogModal,
+	type MenuItem,
+	postExtJson,
+	StageLink,
+	useStageNavigate,
 } from '@pluxum/ui'
-import { postExtJson } from '@pluxum/ui'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
-import type { loader as forumStageLoader } from '../../routes/forum-stage'
-import type { SlotProps } from '../slots'
+import { useForksBoards, useThread, useViewer } from '@pluxum/sdk/web'
+
+/** What the slots hand their components. */
+type PostActionsProps = Readonly<{
+	post: PostDto
+	setMenuItems: (items: readonly MenuItem[]) => void
+}>
+type PostBeforeProps = Readonly<{ post: PostDto; thread: ThreadDto }>
+type PostFooterProps = Readonly<{ post: PostDto }>
 
 const EXT_ID = 'forum-forks'
 
@@ -66,11 +72,11 @@ function forkedToOf(post: PostDto): ForkLink[] {
 }
 
 /** `post.actions`: adds "分叉为新主题" in a post's menu and submits to `ext/forum-forks/create`. */
-export function ForkAction({ post, setMenuItems }: SlotProps['post.actions']) {
+export function ForkAction({ post, setMenuItems }: PostActionsProps) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
-	const boards = useRouteLoaderData<typeof forumStageLoader>('routes/forum-stage')?.categories ?? []
-	const context = useThreadContext()
+	const viewer = useViewer()?.user ?? null
+	const boards = useForksBoards()
+	const context = useThread()
 	const navigate = useStageNavigate()
 	const writableBoards = boards.filter((b) => b.kind === 'board' && b.can.createThread)
 	const [open, setOpen] = useState(false)
@@ -241,7 +247,7 @@ export function ForkAction({ post, setMenuItems }: SlotProps['post.actions']) {
 }
 
 /** `post.before`: above post #1, indicates the source post when this thread was forked. */
-export function ForkedFromBanner({ post, thread }: SlotProps['post.before']) {
+export function ForkedFromBanner({ post, thread }: PostBeforeProps) {
 	if (post.number !== 1) return null
 	const source = forkedFromOf(thread)
 	if (source === null) return null
@@ -266,7 +272,7 @@ export function ForkedFromBanner({ post, thread }: SlotProps['post.before']) {
 }
 
 /** `post.footer`: lists threads forked from this floor. */
-export function ForkedToFooter({ post }: SlotProps['post.footer']) {
+export function ForkedToFooter({ post }: PostFooterProps) {
 	const links = forkedToOf(post)
 	if (links.length === 0) return null
 	return (

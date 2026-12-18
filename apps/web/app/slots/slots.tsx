@@ -39,7 +39,6 @@ import {
 	AnnotationLayer,
 	AnnotationToggle,
 } from './forum-annotations/annotations'
-import { ForkAction, ForkedFromBanner, ForkedToFooter } from './forum-forks/forks'
 import { WikiAction, WikiBadge, WikiFooter } from './forum-wiki/wiki'
 import { TrustBadge, TrustHeartbeat, TrustTab } from './forum-trust/trust'
 import { AwayRecapBanner, DigestSettings } from './forum-digest/digest'
@@ -172,11 +171,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'thread.header': AnnotationToggle,
 		'post.footer': AnnotationFooter,
 		'thread.view': AnnotationLayer,
-	},
-	'forum-forks': {
-		'post.actions': ForkAction,
-		'post.before': ForkedFromBanner,
-		'post.footer': ForkedToFooter,
 	},
 	'forum-wiki': {
 		'post.actions': WikiAction,
