@@ -1,7 +1,7 @@
 // Plugin page matching. Kept apart from `./index.ts` (which reaches for Node and Vite) so the
 // browser bundle can import it: the host matches pages on the server to dispatch them and in
 // the browser to revalidate their lists.
-import type { WebPluginPageSpec, WebPluginSpec } from '@pluxum/sdk/web'
+import type { WebPluginPageDetailSpec, WebPluginPageSpec, WebPluginSpec } from '@pluxum/sdk/web'
 import { matchPath } from 'react-router'
 
 export interface RegisteredWebPluginPage {
@@ -9,12 +9,43 @@ export interface RegisteredWebPluginPage {
 	readonly page: WebPluginPageSpec
 }
 
+/** The page's own detail (`WebPluginPageSpec.detail`) a URL opened. */
+export interface MatchedPluginPageDetail {
+	readonly spec: WebPluginPageDetailSpec
+	/** The page path's parameters and the detail path's. */
+	readonly params: Readonly<Record<string, string | undefined>>
+}
+
 export interface MatchedPluginPage {
 	readonly pluginId: string
 	readonly page: WebPluginPageSpec
+	/** The page path's parameters (a detail's own are in `detail.params`). */
 	readonly params: Readonly<Record<string, string | undefined>>
 	readonly listPath: string | null
 	readonly detailThreadId: string | null
+	/** The URL of the page itself: the one a `detail` or a thread detail belongs to. */
+	readonly pagePath: string
+	readonly detail: MatchedPluginPageDetail | null
+}
+
+/** Most segments of a page path, or of a page path with its detail; see `PLUGIN_PAGE_DEPTH` in apps/web. */
+const MAX_SEGMENTS = 4
+
+function segmentsOf(pattern: string): string[] {
+	return pattern.split('/').filter((segment) => segment !== '')
+}
+
+/** Whether a page's `detail` can be served: a plain page, a path the routes reach, never `t/…`. */
+function servesDetail(page: WebPluginPageSpec): page is WebPluginPageSpec & {
+	readonly detail: WebPluginPageDetailSpec
+} {
+	if (page.detail === undefined || page.list === true) return false
+	const detail = segmentsOf(page.detail.path)
+	return (
+		detail.length > 0 &&
+		detail[0] !== 't' &&
+		segmentsOf(page.path).length + detail.length <= MAX_SEGMENTS
+	)
 }
 
 function normalizePathname(pathname: string): string {
@@ -26,7 +57,9 @@ function normalizePathname(pathname: string): string {
 
 /**
  * Resolves the active plugin page using React Router `matchPath`, including nested `t/:id`
- * thread details when the plugin page declares `list: true`.
+ * thread details when the plugin page declares `list: true`. A page's own `detail` is tried only
+ * after every page's own path (and thread detail) failed to claim the URL, so a detail never
+ * takes a URL another page serves.
  */
 export function matchPluginPage(
 	pathname: string,
@@ -44,6 +77,8 @@ export function matchPluginPage(
 				params: directMatch.params,
 				listPath: entry.page.list === true ? cleanPath : null,
 				detailThreadId: null,
+				pagePath: cleanPath,
+				detail: null,
 			}
 		}
 
@@ -60,7 +95,28 @@ export function matchPluginPage(
 					params: detailMatch.params,
 					listPath,
 					detailThreadId: threadId,
+					pagePath: listPath,
+					detail: null,
 				}
+			}
+		}
+	}
+
+	for (const entry of pages) {
+		if (!servesDetail(entry.page)) continue
+		const pagePattern = normalizePathname(entry.page.path)
+		const detailPattern = `${pagePattern === '/' ? '' : pagePattern}/${entry.page.detail.path.replace(/^\//, '')}`
+		const detailMatch = matchPath({ path: detailPattern, end: true }, cleanPath)
+		const pageMatch = matchPath({ path: pagePattern, end: false }, cleanPath)
+		if (detailMatch && pageMatch) {
+			return {
+				pluginId: entry.pluginId,
+				page: entry.page,
+				params: pageMatch.params,
+				listPath: null,
+				detailThreadId: null,
+				pagePath: pageMatch.pathnameBase,
+				detail: { spec: entry.page.detail, params: detailMatch.params },
 			}
 		}
 	}

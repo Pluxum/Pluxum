@@ -9,6 +9,7 @@ import { pluginPagePath, pluginStageSpec, resolvePluginPage } from './plugin-pag
 import { listPageOf, pagePathOf } from './stage'
 import { loadWebPlugins } from './web-plugins'
 import { runningExtensionSet } from './extensions'
+import { i18nFromRequest } from './i18n.server'
 
 /** A page's loader that takes longer than this fails the page instead of holding the request. */
 export const PAGE_LOADER_TIMEOUT_MS = 10_000
@@ -59,37 +60,49 @@ async function withTimeout<T>(work: Promise<T>): Promise<T> {
 /**
  * Picks the plugin page for a visit and runs its loader. 404 for a URL no page claims, for a
  * page whose extension `/meta` does not list (stopped), and for a thread beside a page that is not
- * a list. `detailOpen`: the visit is a thread (`t/:id`) beside the page.
+ * a list. `detailOpen`: the visit is a thread (`t/:id`) beside the page. A visit to the page's own
+ * `detail` runs the page's loader and the detail's together, each against its own timeout.
  */
 export async function loadPluginPage(request: Request, url: URL, detailOpen: boolean) {
-	const [meta] = await Promise.all([forumApi.meta(request), loadWebPlugins()])
-	const enabled = runningExtensionSet(orThrow(meta))
+	const [metaResult] = await Promise.all([forumApi.meta(request), loadWebPlugins()])
+	const meta = orThrow(metaResult)
+	const enabled = runningExtensionSet(meta)
 
-	const listPath = pluginPagePath(pagePathOf(url), detailOpen)
-	const matched = resolvePluginPage(listPath, enabled)
+	const visitPath = pluginPagePath(pagePathOf(url), detailOpen)
+	const matched = resolvePluginPage(visitPath, enabled)
 	if (matched === null || (detailOpen && matched.page.list !== true)) notFound()
 
 	const { page } = matched
-	const params = decodeParams(matched.params)
-	const result = await withTimeout(
-		Promise.resolve(
-			page.loader?.({
-				request,
-				url,
-				params,
-				page: listPageOf(url, isDetailPath(url.pathname)),
-				api: pluginApiFor(request),
-			}),
-		),
-	)
+	const pageParams = decodeParams(matched.params)
+	const detailParams = matched.detail === null ? null : decodeParams(matched.detail.params)
+	const i18n = await i18nFromRequest(request)
+	const args = {
+		request,
+		url,
+		page: listPageOf(url, isDetailPath(url.pathname)),
+		api: pluginApiFor(request),
+		meta,
+		i18n,
+	}
+	const [result, detailResult] = await Promise.all([
+		withTimeout(Promise.resolve(page.loader?.({ ...args, params: pageParams }))),
+		matched.detail === null || detailParams === null
+			? undefined
+			: withTimeout(
+					Promise.resolve(matched.detail.spec.loader?.({ ...args, params: detailParams })),
+				),
+	])
 	return {
 		extId: matched.pluginId,
 		path: page.path,
-		listPath,
-		params,
+		// The list a thread opens beside, or the page itself under its own detail.
+		listPath: matched.detail === null ? visitPath : matched.pagePath,
+		params: detailParams ?? pageParams,
 		data: result?.data,
-		title: result?.title,
-		description: result?.description,
+		detail:
+			matched.detail === null ? null : { path: matched.detail.spec.path, data: detailResult?.data },
+		title: detailResult?.title ?? result?.title,
+		description: detailResult?.description ?? result?.description,
 		stage: pluginStageSpec(page),
 	}
 }

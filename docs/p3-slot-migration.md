@@ -88,7 +88,20 @@ backend plugin names its slots in `registerUiSlots`; the frontend renders only w
 A page is `WebPluginSpec.pages: [defineWebPluginPage({ path, list, nav, carry, loader, component })]`, see
 `plugins/tags/src/web/tags/tag-page.tsx`. The loader runs on the server with the in-process forum API
 (`api.call('/ext/<id>/...')`, `api.orThrow`); params arrive decoded; `?cpage` is the list's page beside an open thread.
-Use `list: true` for a thread list that opens threads beside it.
+Use `list: true` for a thread list that opens threads beside it. The loader also receives `meta` (the
+`/meta` the host read) and `i18n` (the visitor's language, for `title`: ``t(i18n)`通知` ``).
+
+A page that is a list of its own things with a detail (`/messages` and `/messages/:id`) declares
+`detail: { path: ':id', loader, component }` (not with `list`; `defineWebPluginPage<TData, TDetail, TContext>`
+types the three). The host cannot nest a detail route below a page, because a page one segment deeper
+(`/tags/:name`) is the same URL shape and only the loaders know which is meant, so a detail URL is served by the
+route of its own depth and the one loader runs the page's loader and the detail's together. The page draws the
+detail itself: `props.renderDetail?.(context)` (null on the page's own URL), and `context` reaches the detail as
+`props.context`, as an outlet context does. The page component stays mounted while details change (it is the same
+component at the same place) but its loader reruns with every detail, so keep what must not reset in state.
+The stage stays the page's own (`layer: 'page'`): the detail does not deepen it, so the page lays out list and detail
+on desktop and phone itself (`detailOpen`, and its own back link). A page's own path wins a URL over another page's
+detail; the page and detail paths together have at most 4 segments and the detail never starts with `t`.
 
 A route in `apps/web/app/routes/*.tsx` that belongs to a plugin (`collection.tsx`, `messages.tsx`,
 `conversation.tsx`, `moderation.tsx`, ...) becomes a plugin page in the same change: move the
