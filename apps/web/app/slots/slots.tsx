@@ -25,12 +25,9 @@ import { PluginErrorBoundary, WebHostContext } from '@pluxum/sdk/web'
 import { webPluginSpec } from '../lib/web-plugins'
 import { AccountSettings } from './forum-accounts/account-settings'
 import { UnverifiedNotice } from './forum-accounts/unverified-notice'
-import { AttachmentsFooter } from './forum-attachments/attachments'
-import { AvatarEditor } from './forum-attachments/avatar'
 import { MailSettings } from './forum-mail/mail-settings'
 import { PushSettings } from './forum-push/push-settings'
 import { MessageSettings, MessagesButton, MessageUserButton } from './forum-messages/messages'
-import { UploadButton } from './forum-attachments/upload'
 import { CategoryFollow, FollowSettings, UserFollow } from './forum-follows/follow'
 import { ReportAction } from './forum-moderation/report-button'
 import { UserBanManagement, UserBanTab } from './forum-moderation/user-ban-tab'
@@ -180,11 +177,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'category.header': WeatherHeader,
 		'category.badges': WeatherBadge,
 		'home.sidebar': WeatherSummary,
-	},
-	'forum-attachments': {
-		'post.footer': AttachmentsFooter,
-		'composer.toolbar': UploadButton,
-		'user.profile.tabs': AvatarEditor,
 	},
 	'forum-notifications': {
 		'shell.actions': NotificationBell,
