@@ -251,10 +251,10 @@ msgstr "{newCount} 条新内容"
 msgid "{newReplies} 条新回复"
 msgstr "{newReplies} 条新回复"
 
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/components/forum/rows.tsx
 #: app/components/hover/hover-cards.tsx
 #: app/routes/thread.tsx
-#: app/slots/forum-quotes/quotes.tsx
 msgid "{noteAuthor} 的动态"
 msgstr "{noteAuthor} 的动态"
 
@@ -504,7 +504,7 @@ msgstr "Wiki"
 msgid "Wiki 协作主楼"
 msgstr "Wiki 协作主楼"
 
-#: app/slots/forum-quotes/quotes.tsx
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/slots/forum-solved/solved.tsx
 msgid "一位成员"
 msgstr "一位成员"
@@ -1380,6 +1380,7 @@ msgstr "加载失败，请重试。"
 msgid "动态"
 msgstr "动态"
 
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/lib/stream.ts
 #: app/routes/search.tsx
 #: app/routes/user.tsx
@@ -1395,8 +1396,8 @@ msgstr "动态不能采纳答案"
 msgid "动态不需要标题"
 msgstr "动态不需要标题"
 
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/components/forum/note-card.tsx
-#: app/slots/forum-quotes/quotes.tsx
 msgid "动态内容"
 msgstr "动态内容"
 
@@ -1452,9 +1453,9 @@ msgstr "发动态"
 msgid "发布"
 msgstr "发布"
 
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/components/forum/note-card.tsx
 #: app/routes/thread-new.tsx
-#: app/slots/forum-quotes/quotes.tsx
 msgctxt "verb"
 msgid "发布"
 msgstr "发布"
@@ -1563,6 +1564,7 @@ msgstr "取关"
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/admin/rows.tsx
 #: app/components/composer/rich-editor.tsx
@@ -1579,7 +1581,6 @@ msgstr "取关"
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-forks/forks.tsx
-#: app/slots/forum-quotes/quotes.tsx
 msgid "取消"
 msgstr "取消"
 
@@ -4191,7 +4192,7 @@ msgstr "被举报作者："
 msgid "被关注时通知"
 msgstr "被关注时通知"
 
-#: app/slots/forum-quotes/quotes.tsx
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 msgid "被引用"
 msgstr "被引用"
 
@@ -4361,7 +4362,7 @@ msgstr "说明"
 msgid "说明为什么从该楼延伸讨论…"
 msgstr "说明为什么从该楼延伸讨论…"
 
-#: app/slots/forum-quotes/quotes.tsx
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 msgid "说点什么…"
 msgstr "说点什么…"
 
@@ -4497,7 +4498,7 @@ msgstr "转为主题帖"
 msgid "转为主题帖需要一个标题"
 msgstr "转为主题帖需要一个标题"
 
-#: app/slots/forum-quotes/quotes.tsx
+#: ../../plugins/quotes/src/web/quotes/quotes.tsx
 msgid "转发"
 msgstr "转发"
 

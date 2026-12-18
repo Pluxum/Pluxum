@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { previewTarget } from '../app/lib/preview'
+import { previewTarget } from '@pluxum/domain'
 
 const ORIGIN = 'https://forum.example'
 

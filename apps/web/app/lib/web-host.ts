@@ -1,10 +1,21 @@
 // The host side of `@pluxum/sdk/web`'s bridge: plugin components reach the viewer, the thread on
 // screen, plugin actions and post shortcuts through these, never through app internals.
-import type { ExtActionState, PostHotkey, ThreadHref, WebHostBridge } from '@pluxum/sdk/web'
+import type {
+	ExtActionState,
+	PostHotkey,
+	QuotesComposerProps,
+	QuotesPreviewCard,
+	QuotesPreviewTarget,
+	ThreadHref,
+	WebHostBridge,
+} from '@pluxum/sdk/web'
 import { useHotkey } from '@tanstack/react-hotkeys'
+import { useQuery } from '@tanstack/react-query'
+import { createElement, lazy, Suspense } from 'react'
 import { useRouteLoaderData } from 'react-router'
 
 import { UserAvatar } from '../components/forum/user-avatar'
+import { CARD_STALE_MS, loadCard, previewCacheKey } from '../components/hover/hover-cards'
 import { FoldListButton, useOpenThreadRef, useStageLinks } from '../components/stage/stage'
 import { ThreadList } from '../components/forum/rows'
 import type { loader as rootLoader } from '../root'
@@ -53,6 +64,26 @@ function useHostThreadHref(): ThreadHref {
 	return useStageLinks().detail
 }
 
+function useHostQuotesPreview(target: QuotesPreviewTarget): QuotesPreviewCard | undefined {
+	const full = { kind: 'thread', ref: target.ref, floor: target.floor } as const
+	const card = useQuery({
+		queryKey: ['hover-card', previewCacheKey(full)],
+		queryFn: ({ signal }) => loadCard(full, signal),
+		staleTime: CARD_STALE_MS,
+		retry: false,
+	}).data
+	return card?.kind === 'thread' ? card : undefined
+}
+
+/** The comment box is Tiptap's: it loads when a dialog first asks for it. */
+const LazyComposer = lazy(() =>
+	import('../components/composer/composer').then((module) => ({ default: module.Composer })),
+)
+
+function HostQuotesComposer(props: QuotesComposerProps) {
+	return createElement(Suspense, { fallback: null }, createElement(LazyComposer, props))
+}
+
 function useHostNotificationsUnread(): number {
 	return useRouteLoaderData<typeof rootLoader>('root')?.unreadNotifications ?? 0
 }
@@ -80,6 +111,8 @@ export const webHostBridge: WebHostBridge = Object.freeze({
 	useThreadHref: useHostThreadHref,
 	useOpenThreadRef,
 	FoldListButton,
+	useQuotesPreview: useHostQuotesPreview,
+	QuotesComposer: HostQuotesComposer,
 	useNotificationsUnread: useHostNotificationsUnread,
 	useNotificationsNarrow: useHostNotificationsNarrow,
 	NotificationsUserAvatar: UserAvatar,

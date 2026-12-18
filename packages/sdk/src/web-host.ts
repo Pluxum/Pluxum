@@ -98,6 +98,35 @@ export interface UserAvatarProps {
 /** A member's avatar as the host draws it (an attached picture, a generated drawing, Ghost's art). */
 export type UserAvatarComponent = (props: UserAvatarProps) => ReactNode
 
+/** The thread, or one of its floors, that a quote card or the forward box shows. */
+export interface QuotesPreviewTarget {
+	readonly ref: string
+	/** The floor linked to; null for the thread itself (or its opening post). */
+	readonly floor: number | null
+}
+
+/** What the host's preview of a thread link has loaded: the words of the card. */
+export interface QuotesPreviewCard {
+	/** Null for a note: it has no title and is named by its author. */
+	readonly title: string | null
+	/** Null for the stream of notes. */
+	readonly category: string | null
+	readonly author: string
+	readonly replies: number
+	readonly excerpt: string
+}
+
+/** What the host's comment box takes from the forward dialog. */
+export interface QuotesComposerProps {
+	readonly name: string
+	readonly label: string
+	readonly hideLabel?: boolean
+	readonly maxLength?: number
+	readonly rows?: number
+	readonly placeholder?: string
+	readonly autoFocus?: boolean
+}
+
 /** What a `@`/`#`-style suggestion popup in the rich-text editor needs from the plugin. */
 export interface SuggestionExtensionConfig<T> {
 	/** The Tiptap extension's name; unique among the editor's extensions. */
@@ -157,6 +186,13 @@ export interface WebHostBridge {
 	/** The button that folds the list away beside an open thread. */
 	readonly FoldListButton: () => ReactNode
 	/**
+	 * The card of a thread link, shared with the host's hover cards (same cache): undefined while
+	 * it loads, or when the thread is gone or hidden.
+	 */
+	readonly useQuotesPreview: (target: QuotesPreviewTarget) => QuotesPreviewCard | undefined
+	/** The host's comment box (rich text while posts are Markdown); it loads its editor on demand. */
+	readonly QuotesComposer: (props: QuotesComposerProps) => ReactNode
+	/**
 	 * The unread notification count the root loader fetched (0 when signed out or while the
 	 * notifications plugin is stopped); the bell's badge.
 	 */
@@ -214,6 +250,8 @@ const DETACHED_BRIDGE: WebHostBridge = Object.freeze({
 		postRef === undefined ? `/t/${threadRef}` : `/t/${threadRef}/${postRef}`,
 	useOpenThreadRef: () => undefined,
 	FoldListButton: () => null,
+	useQuotesPreview: () => undefined,
+	QuotesComposer: () => null,
 	useNotificationsUnread: () => 0,
 	useNotificationsNarrow: () => false,
 	NotificationsUserAvatar: () => null,
@@ -293,6 +331,17 @@ export function useThreadHref(): ThreadHref {
 export function useOpenThreadRef(): string | undefined {
 	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
 	return useContext(WebHostContext).useOpenThreadRef()
+}
+
+/** The card of a thread link, from the host's cache; undefined while loading or outside a host. */
+export function useQuotesPreview(target: QuotesPreviewTarget): QuotesPreviewCard | undefined {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useQuotesPreview(target)
+}
+
+/** The host's comment box for the forward dialog; draws nothing outside a host. */
+export function QuotesComposer(props: QuotesComposerProps): ReactNode {
+	return createElement(useContext(WebHostContext).QuotesComposer, props)
 }
 
 /** The unread notification count (0 outside a host, signed out, or with the plugin stopped). */

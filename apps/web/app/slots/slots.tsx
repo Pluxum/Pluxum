@@ -33,7 +33,6 @@ import { CategoryFollow, FollowSettings, UserFollow } from './forum-follows/foll
 import { OutlineSidebar } from './forum-outline/outline'
 import { MarkThreadRead } from './forum-reads/mark-read'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
-import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
 import { ProfileCollections, SaveAction } from './forum-collections/collections'
 import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
 import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
@@ -140,11 +139,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'post.footer': AcceptedMark,
 		'post.after': SolutionPin,
 		'thread.badges': SolvedBadge,
-	},
-	'forum-quotes': {
-		'post.actions': ForwardAction,
-		'thread.sidebar': QuotedBySidebar,
-		'post.embeds': QuoteCards,
 	},
 	'forum-collections': { 'post.actions': SaveAction, 'user.profile.tabs': ProfileCollections },
 	'forum-revive': { 'thread.badges': RevivedBadge, 'post.before': RevivalDivider },
