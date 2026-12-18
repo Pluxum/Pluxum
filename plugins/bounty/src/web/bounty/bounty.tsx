@@ -1,12 +1,18 @@
-import { isRecord, type ThreadDto } from '@pluxum/domain'
+import {
+	isRecord,
+	type PostDto,
+	type ThreadDto,
+	type UserDto,
+	type UserProfileDto,
+} from '@pluxum/domain'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { Award, Coins } from 'lucide-react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
-import { useRevalidator, useRouteLoaderData } from 'react-router'
+import { useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useExtensionRunning } from '@pluxum/sdk/web'
+import { useComposerOptions, useExtensionRunning, useThread, useViewer } from '@pluxum/sdk/web'
 
 import {
 	Button,
@@ -18,12 +24,9 @@ import {
 	Timestamp,
 	ConfirmDialog,
 	DialogModal,
+	type MenuItem,
 } from '@pluxum/ui'
-import { useComposerOptions } from '../../lib/composer-options'
 import { getForumJson, postExtJson } from '@pluxum/ui'
-import { useThreadContext } from '../../lib/thread-context'
-import type { loader as rootLoader } from '../../root'
-import type { SlotProps } from '../slots'
 
 const EXT_ID = 'forum-bounty'
 
@@ -127,9 +130,15 @@ function ledgerReasonLabel(i18n: I18n, reason: string): string {
 }
 
 /** `composer.toolbar`: lets new threads attach an escrowed points bounty. */
-export function BountyToolbarButton({ opening, openingKind }: SlotProps['composer.toolbar']) {
+export function BountyToolbarButton({
+	opening,
+	openingKind,
+}: {
+	opening: boolean
+	openingKind?: 'topic' | 'note'
+}) {
 	const { t } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer?.user ?? null
+	const viewer = useViewer()?.user ?? null
 	const options = useComposerOptions()
 	const [open, setOpen] = useState(false)
 	const [amountInput, setAmountInput] = useState('20')
@@ -293,7 +302,13 @@ export function BountyToolbarButton({ opening, openingKind }: SlotProps['compose
 }
 
 /** `thread.badges`: "悬赏 N 积分" / "已结赏" badge on thread rows & detail header. */
-export function BountyBadge({ thread, tagClassName }: SlotProps['thread.badges']) {
+export function BountyBadge({
+	thread,
+	tagClassName,
+}: {
+	thread: ThreadDto
+	tagClassName?: string
+}) {
 	const bounty = bountyOf(thread)
 	if (bounty === null) return null
 	const amount = bounty.amount
@@ -315,7 +330,7 @@ export function BountyBadge({ thread, tagClassName }: SlotProps['thread.badges']
 }
 
 /** `post.after`: under opening post #1, highlights active or awarded bounty terms. */
-export function BountyBanner({ post, thread }: SlotProps['post.after']) {
+export function BountyBanner({ post, thread }: { post: PostDto; thread: ThreadDto }) {
 	const bounty = bountyOf(thread)
 	if (post.number !== 1 || bounty === null) return null
 	const amount = bounty.amount
@@ -364,12 +379,17 @@ export function BountyBanner({ post, thread }: SlotProps['post.after']) {
 }
 
 /** `post.actions`: lets the bounty sponsor manually award open bounty to any reply. */
-export function AwardBountyAction({ post, setMenuItems }: SlotProps['post.actions']) {
+export function AwardBountyAction({
+	post,
+	setMenuItems,
+}: {
+	post: PostDto
+	setMenuItems: (items: readonly MenuItem[]) => void
+}) {
 	const { t, i18n } = useLingui()
-	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
-	const viewer = meta?.viewer?.user ?? null
+	const viewer = useViewer()?.user ?? null
 	const solvedActive = useExtensionRunning('forum-solved')
-	const context = useThreadContext()
+	const context = useThread()
 	const revalidator = useRevalidator()
 	const [confirming, setConfirming] = useState(false)
 
@@ -443,7 +463,7 @@ export function AwardBountyAction({ post, setMenuItems }: SlotProps['post.action
 }
 
 /** `user.header`: points balance tag on profile and hover cards. */
-export function PointsBadge({ user }: SlotProps['user.header']) {
+export function PointsBadge({ user }: { user: UserDto }) {
 	const ext = user.ext?.[EXT_ID]
 	if (!isRecord(ext) || typeof ext.balance !== 'number') return null
 	const balance = ext.balance
@@ -455,9 +475,9 @@ export function PointsBadge({ user }: SlotProps['user.header']) {
 }
 
 /** `user.profile.tabs`: wallet balance, earned/spent summary, and recent ledger for self/admin. */
-export function PointsTab({ profile }: SlotProps['user.profile.tabs']) {
+export function PointsTab({ profile }: { profile: UserProfileDto }) {
 	const { i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const canView = viewer?.user?.id === profile.user.id || viewer?.roles.includes('admin') === true
 
 	const query = useQuery({

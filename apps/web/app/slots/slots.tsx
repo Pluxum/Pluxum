@@ -62,14 +62,6 @@ import {
 	AnonymousRevealFooter,
 	AnonymousToolbarToggle,
 } from './forum-anonymous/anonymous'
-import {
-	AwardBountyAction,
-	BountyBadge,
-	BountyBanner,
-	BountyToolbarButton,
-	PointsBadge,
-	PointsTab,
-} from './forum-bounty/bounty'
 import { FediverseTab } from './forum-activitypub/activitypub'
 import {
 	AgentsSettingsTab,
@@ -237,14 +229,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'composer.toolbar': AnonymousToolbarToggle,
 		'thread.badges': AnonymousBadge,
 		'post.footer': AnonymousRevealFooter,
-	},
-	'forum-bounty': {
-		'composer.toolbar': BountyToolbarButton,
-		'post.actions': AwardBountyAction,
-		'thread.badges': BountyBadge,
-		'post.after': BountyBanner,
-		'user.header': PointsBadge,
-		'user.profile.tabs': PointsTab,
 	},
 	'forum-activitypub': {
 		'user.profile.tabs': FediverseTab,
