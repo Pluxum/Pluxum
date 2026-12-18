@@ -1,4 +1,4 @@
-import { isRecord, type UserDto } from '@pluxum/domain'
+import { isRecord } from '@pluxum/domain'
 import { useEffect, useState } from 'react'
 import type { I18n } from '@lingui/core'
 import { t } from '@lingui/core/macro'
@@ -101,13 +101,6 @@ export function attachmentsOf(value: unknown): AttachmentItem[] {
 
 export function attachmentOf(value: unknown): AttachmentItem | null {
 	return itemOf(value)
-}
-
-/** The custom avatar of a user while forum-attachments runs; undefined means the monogram. */
-export function avatarUrlOf(user: UserDto): string | undefined {
-	const data = user.ext?.[EXT_ID]
-	if (!isRecord(data) || typeof data.avatarUrl !== 'string') return undefined
-	return data.avatarUrl.startsWith(`/api/forum/ext/${EXT_ID}/files/`) ? data.avatarUrl : undefined
 }
 
 export function formatSize(bytes: number): string {

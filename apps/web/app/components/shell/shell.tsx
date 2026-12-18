@@ -7,8 +7,7 @@ import { Link, useLocation } from 'react-router'
 import { PaletteTrigger } from '../palette/palette-trigger'
 import { StageMotionSync, useStage } from '../stage/stage'
 import { Notice } from '@pluxum/ui'
-import { ShellSlots } from '../../slots/slots'
-import { UnverifiedNotice } from '../../slots/forum-accounts/unverified-notice'
+import { ShellNoticeSlots, ShellSlots } from '../../slots/slots'
 import { siteOf } from '../../lib/site'
 import { BrandMark } from './logo-mark'
 import { MobileNavButton } from './mobile-nav-drawer'
@@ -83,7 +82,7 @@ export function Shell({ meta, children }: { meta: MetaDto | null; children: Reac
 						{loginError}
 					</Notice>
 				)}
-				<UnverifiedNotice meta={meta} className={isSplitStage ? 'mx-4 mt-3 lg:mx-6' : 'mb-4'} />
+				<ShellNoticeSlots meta={meta} className={isSplitStage ? 'mx-4 mt-3 lg:mx-6' : 'mb-4'} />
 				{children}
 			</main>
 			{!isSplitStage ? (

@@ -1,10 +1,9 @@
-import type { ThreadDto } from '@pluxum/domain'
+import { isUnread, READS_EXT_ID, type ThreadDto } from '@pluxum/domain'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useEffect, useState } from 'react'
 
 import { appHotkeys } from '../../lib/hotkeys'
 import { postExtJson } from '../../lib/query'
-import { isUnread, READS_EXT_ID } from './state'
 
 function markRead(threadId: string, signal?: AbortSignal): Promise<unknown> {
 	return postExtJson(READS_EXT_ID, 'mark', { threadId }, { signal }).catch(() => {

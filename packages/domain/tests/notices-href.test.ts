@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { classifyNotificationTarget, resolveNotificationHref } from '../app/routes/notifications'
+import { classifyNotificationTarget, resolveNotificationHref } from '@pluxum/domain'
 
-describe('notifications route, slot & API helpers', () => {
+describe('notification links', () => {
 	it('resolves safe internal notification paths and falls back to thread/post links', () => {
 		expect(
 			resolveNotificationHref({

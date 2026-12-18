@@ -1,0 +1,32 @@
+import { isRecord } from './content.ts'
+import type { ThreadDto, UserDto } from './dto.ts'
+
+// Readers of what extensions attach to DTOs (`ext[<extension ID>]`), for the host's own displays
+// (an unread dot in a thread list, a member's avatar) and the plugin that owns the data alike.
+// The data crosses the API untyped, so each reader checks its shape.
+
+export const READS_EXT_ID = 'forum-reads'
+
+/** The moment the viewer has read the thread up to, or undefined when the extension says nothing. */
+export function readThroughOf(thread: Pick<ThreadDto, 'ext'>): string | undefined {
+	const value = thread.ext[READS_EXT_ID]
+	if (typeof value !== 'object' || value === null || !('readThrough' in value)) return undefined
+	return typeof value.readThrough === 'string' ? value.readThrough : undefined
+}
+
+/** Whether the thread has activity the viewer has not read. Without the extension nothing is unread. */
+export function isUnread(thread: Pick<ThreadDto, 'ext' | 'lastPostAt'>): boolean {
+	const readThrough = readThroughOf(thread)
+	return readThrough !== undefined && thread.lastPostAt > readThrough
+}
+
+const ATTACHMENTS_EXT_ID = 'forum-attachments'
+
+/** The custom avatar of a user while forum-attachments runs; undefined means the monogram. */
+export function avatarUrlOf(user: UserDto): string | undefined {
+	const data = user.ext?.[ATTACHMENTS_EXT_ID]
+	if (!isRecord(data) || typeof data.avatarUrl !== 'string') return undefined
+	return data.avatarUrl.startsWith(`/api/forum/ext/${ATTACHMENTS_EXT_ID}/files/`)
+		? data.avatarUrl
+		: undefined
+}

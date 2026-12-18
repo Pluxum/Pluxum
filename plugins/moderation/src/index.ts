@@ -345,7 +345,7 @@ export class ForumModerationPlugin extends definePlugin({
 
 		forum.registerUiSlots({
 			id: MODERATION_EXT_ID,
-			slots: ['post.actions', 'user.profile.tabs'],
+			slots: ['post.actions', 'user.profile.tabs', 'user.manage'],
 		})
 
 		api.registerExtAction({

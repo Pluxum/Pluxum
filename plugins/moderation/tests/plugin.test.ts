@@ -392,6 +392,7 @@ describe('ForumModerationPlugin', () => {
 			expect.arrayContaining([
 				{ slot: 'post.actions', extId: MODERATION_EXT_ID },
 				{ slot: 'user.profile.tabs', extId: MODERATION_EXT_ID },
+				{ slot: 'user.manage', extId: MODERATION_EXT_ID },
 			]),
 		)
 		// Active ban was preloaded from the database at setup()

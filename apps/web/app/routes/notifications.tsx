@@ -1,4 +1,9 @@
-import type { NotificationDto } from '@pluxum/domain'
+import {
+	classifyNotificationTarget,
+	resolveNotificationHref,
+	type NotificationDto,
+	type NotificationTargetKind,
+} from '@pluxum/domain'
 import { Bell, BellOff, LogIn } from 'lucide-react'
 import { data, Form, useFetcher, useNavigation, useRouteLoaderData } from 'react-router'
 import type { MessageDescriptor } from '@lingui/core'
@@ -27,18 +32,11 @@ import {
 import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
 import { postExtJson } from '../lib/query'
 import { defineStage } from '../lib/stage'
-import {
-	classifyNotificationTarget,
-	resolveNotificationHref,
-	type NotificationTargetKind,
-} from '../slots/forum-notifications/href'
 import { i18nOfRoot } from '../lib/i18n'
 import { loginHref } from '../lib/login'
 import type { loader as rootLoader } from '../root'
 import { i18nFromRequest } from '../lib/i18n.server'
 import { pageTitle } from '../lib/site'
-
-export { classifyNotificationTarget, resolveNotificationHref }
 
 const NOTIFICATION_ACTION_LABELS: Readonly<Record<NotificationTargetKind, MessageDescriptor>> = {
 	post: msg`查看帖子`,

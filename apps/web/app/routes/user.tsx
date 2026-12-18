@@ -51,10 +51,9 @@ import {
 	listShouldRevalidate,
 } from '../lib/stage'
 import type { loader as rootLoader } from '../root'
-import { ProfileCollections } from '../slots/forum-collections/collections'
-import { UserBanManagement } from '../slots/forum-moderation/user-ban-tab'
 import {
 	ProfileSlots,
+	UserManageSlots,
 	type SettingsSection,
 	useAvailableSettingsSections,
 	useHasProfileSection,
@@ -174,10 +173,7 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 		loaderData
 	const [searchParams] = useSearchParams()
 	const forum = useRouteLoaderData<typeof rootLoader>('root')?.meta
-	const collectionsOn =
-		forum?.uiSlots.some(
-			(slot) => slot.slot === 'user.profile.tabs' && slot.extId === 'forum-collections',
-		) === true
+	const collectionsOn = useHasProfileSection('collections')
 	const isSelf = forum?.viewer.user?.id === user.id
 	const hasAbout = useHasProfileSection('about')
 	const availableSettingsSections = useAvailableSettingsSections(isSelf, can.edit)
@@ -330,7 +326,7 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 										{/* Its own view-transition name: switching tabs moves only this (`tab` motion). */}
 										<div className="[view-transition-name:stage-tab-content]">
 											{tab === 'collections' ? (
-												<ProfileCollections profile={loaderData} />
+												<ProfileSlots profile={loaderData} section="collections" />
 											) : tab === 'about' ? (
 												<div className="flex flex-col gap-6 pt-2">
 													<ProfileSlots profile={loaderData} section="about" />
@@ -406,7 +402,7 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 						</Button>
 					}
 				>
-					{canBan && <UserBanManagement profile={loaderData} />}
+					{canBan && <UserManageSlots profile={loaderData} />}
 					{manageRoles && <RoleManager userId={user.id} roles={roleList} />}
 				</DialogModal>
 			)}

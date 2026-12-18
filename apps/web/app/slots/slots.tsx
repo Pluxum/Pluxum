@@ -24,6 +24,7 @@ import type { loader as rootLoader } from '../root'
 import { PluginErrorBoundary, WebHostContext } from '@pluxum/sdk/web'
 import { webPluginSpec } from '../lib/web-plugins'
 import { AccountSettings } from './forum-accounts/account-settings'
+import { UnverifiedNotice } from './forum-accounts/unverified-notice'
 import { AttachmentsFooter } from './forum-attachments/attachments'
 import { AvatarEditor } from './forum-attachments/avatar'
 import { MailSettings } from './forum-mail/mail-settings'
@@ -32,13 +33,13 @@ import { MessageSettings, MessagesButton, MessageUserButton } from './forum-mess
 import { UploadButton } from './forum-attachments/upload'
 import { CategoryFollow, FollowSettings, UserFollow } from './forum-follows/follow'
 import { ReportAction } from './forum-moderation/report-button'
-import { UserBanTab } from './forum-moderation/user-ban-tab'
+import { UserBanManagement, UserBanTab } from './forum-moderation/user-ban-tab'
 import { NotificationBell } from './forum-notifications/bell'
 import { OutlineSidebar } from './forum-outline/outline'
 import { MarkThreadRead } from './forum-reads/mark-read'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './forum-solved/solved'
 import { ForwardAction, QuoteCards, QuotedBySidebar } from './forum-quotes/quotes'
-import { SaveAction } from './forum-collections/collections'
+import { ProfileCollections, SaveAction } from './forum-collections/collections'
 import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './forum-polls/polls'
 import { RevivalDivider, RevivedBadge } from './forum-revive/revive'
 import { WeatherBadge, WeatherHeader, WeatherSummary } from './forum-weather/weather'
@@ -125,6 +126,10 @@ export type SlotProps = {
 	}
 	'user.profile.tabs': { profile: UserProfileDto }
 	'shell.actions': { meta: MetaDto | null }
+	/** Above every page's content: a notice about the signed-in member; `className` places it. */
+	'shell.notice': { meta: MetaDto | null; className?: string }
+	/** In the staff's "管理账号" dialog on a member's profile (account-level actions such as a ban). */
+	'user.manage': { profile: UserProfileDto }
 	/** Once per page: an extension that turns links in posts into cards (it needs no props). */
 	'post.embeds': { meta: MetaDto | null }
 	/** Beside the home feed on wide screens, under the community panel (weather summary, hot topics). */
@@ -163,7 +168,7 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'thread.sidebar': QuotedBySidebar,
 		'post.embeds': QuoteCards,
 	},
-	'forum-collections': { 'post.actions': SaveAction },
+	'forum-collections': { 'post.actions': SaveAction, 'user.profile.tabs': ProfileCollections },
 	'forum-polls': {
 		'post.footer': PollFooter,
 		'composer.toolbar': PollToolbarButton,
@@ -189,6 +194,7 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 	'forum-moderation': {
 		'post.actions': ReportAction,
 		'user.profile.tabs': UserBanTab,
+		'user.manage': UserBanManagement,
 	},
 	'forum-mail': { 'user.profile.tabs': MailSettings },
 	'forum-push': { 'user.profile.tabs': PushSettings },
@@ -197,7 +203,7 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 		'user.header': MessageUserButton,
 		'user.profile.tabs': MessageSettings,
 	},
-	'forum-accounts': { 'user.profile.tabs': AccountSettings },
+	'forum-accounts': { 'user.profile.tabs': AccountSettings, 'shell.notice': UnverifiedNotice },
 	'forum-presence': { 'thread.header': PresenceHeader, 'thread.view': PresenceReporter },
 	'forum-annotations': {
 		'thread.header': AnnotationToggle,
@@ -336,11 +342,12 @@ const SLOT_LAST: Partial<Record<MountedSlot, readonly string[]>> = {
 
 const USER_HEADER_BADGE_EXTS = new Set(['forum-trust', 'forum-bounty', 'forum-agents'])
 
-export type ProfileSection = 'status' | 'about' | 'settings'
+export type ProfileSection = 'status' | 'collections' | 'about' | 'settings'
 export type SettingsSection = 'profile' | 'notifications' | 'security' | 'schedule' | 'developer'
 
 const PROFILE_SECTIONS: Readonly<Record<ProfileSection, readonly string[]>> = {
 	status: ['forum-moderation'],
+	collections: ['forum-collections'],
 	about: ['forum-trust', 'forum-bounty', 'forum-activitypub'],
 	settings: [
 		'forum-attachments',
@@ -648,6 +655,26 @@ export function ThreadSidebarSlots({ thread }: { thread: ThreadDto }) {
 export function ShellSlots({ meta }: { meta: MetaDto | null }) {
 	return useFilled('shell.actions').map(([extId, Component]) => (
 		<Component key={extId} meta={meta} />
+	))
+}
+
+/** Notices running extensions show above the page's content (an unconfirmed address). */
+export function ShellNoticeSlots({
+	meta,
+	className,
+}: {
+	meta: MetaDto | null
+	className?: string
+}) {
+	return useFilled('shell.notice').map(([extId, Component]) => (
+		<Component key={extId} meta={meta} className={className} />
+	))
+}
+
+/** What running extensions add to the staff's account-management dialog on a profile. */
+export function UserManageSlots({ profile }: { profile: UserProfileDto }) {
+	return useFilled('user.manage').map(([extId, Component]) => (
+		<Component key={extId} profile={profile} />
 	))
 }
 

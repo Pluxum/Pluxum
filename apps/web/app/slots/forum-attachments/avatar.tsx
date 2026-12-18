@@ -1,11 +1,11 @@
-import type { UserProfileDto } from '@pluxum/domain'
+import { avatarUrlOf, type UserProfileDto } from '@pluxum/domain'
 import { ImageUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, Panel, SectionLabel, ConfirmDialog } from '@pluxum/ui'
-import { avatarUrlOf, base64Of, callAction, formatSize, useUploadLimits } from './shared'
+import { base64Of, callAction, formatSize, useUploadLimits } from './shared'
 
 const AVATAR_PIXELS = 256
 
