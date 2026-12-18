@@ -8,12 +8,17 @@ import { FoldListButton, useOpenThreadRef, useStageLinks } from '../components/s
 import { ThreadList } from '../components/forum/rows'
 import type { loader as rootLoader } from '../root'
 import { useExtAction } from './ext-action'
+import { isExtensionRunning } from './extensions'
 import { appHotkeys } from './hotkeys'
 import { useIsTargetPost } from './target-post'
 import { useThreadContext } from './thread-context'
 
 function useHostViewer() {
 	return useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer ?? null
+}
+
+function useHostExtensionRunning(extId: string): boolean {
+	return isExtensionRunning(useRouteLoaderData<typeof rootLoader>('root')?.meta, extId)
 }
 
 function useHostExtAction(extId: string): ExtActionState {
@@ -49,6 +54,7 @@ function loadEditorHost() {
 /** One bridge for the whole page, so plugin hooks keep their order across renders. */
 export const webHostBridge: WebHostBridge = Object.freeze({
 	useViewer: useHostViewer,
+	useExtensionRunning: useHostExtensionRunning,
 	useThread: useThreadContext,
 	useExtAction: useHostExtAction,
 	useIsTargetPost,

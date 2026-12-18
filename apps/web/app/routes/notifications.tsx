@@ -37,6 +37,7 @@ import { loginHref } from '../lib/login'
 import type { loader as rootLoader } from '../root'
 import { i18nFromRequest } from '../lib/i18n.server'
 import { pageTitle } from '../lib/site'
+import { isExtensionRunning } from '../lib/extensions'
 
 const NOTIFICATION_ACTION_LABELS: Readonly<Record<NotificationTargetKind, MessageDescriptor>> = {
 	post: msg`查看帖子`,
@@ -71,9 +72,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	const forumMeta = orThrow(await forumApi.meta(request))
 	const { unreadOnly } = parseNotificationsUrl(new URL(request.url))
 	const page = pageParam(request)
-	const slotEnabled = forumMeta.uiSlots.some(
-		(slot) => slot.slot === 'shell.actions' && slot.extId === 'forum-notifications',
-	)
+	const slotEnabled = isExtensionRunning(forumMeta, 'forum-notifications')
 
 	if (!slotEnabled) {
 		return {

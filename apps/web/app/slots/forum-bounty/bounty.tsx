@@ -6,6 +6,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useState } from 'react'
 import { useRevalidator, useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useExtensionRunning } from '@pluxum/sdk/web'
 
 import {
 	Button,
@@ -367,9 +368,7 @@ export function AwardBountyAction({ post, setMenuItems }: SlotProps['post.action
 	const { t, i18n } = useLingui()
 	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
 	const viewer = meta?.viewer?.user ?? null
-	const solvedActive =
-		meta?.uiSlots.some((slot) => slot.slot === 'post.actions' && slot.extId === 'forum-solved') ===
-		true
+	const solvedActive = useExtensionRunning('forum-solved')
 	const context = useThreadContext()
 	const revalidator = useRevalidator()
 	const [confirming, setConfirming] = useState(false)

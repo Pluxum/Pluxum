@@ -90,6 +90,8 @@ export interface WebPluginEditorHost {
 
 export interface WebHostBridge {
 	readonly useViewer: () => ViewerDto | null
+	/** Whether the extension (`UiSlotDto.extId`) runs now, by `/meta`'s `extensions`. */
+	readonly useExtensionRunning: (extId: string) => boolean
 	readonly useThread: () => ThreadOnScreen | null
 	readonly useExtAction: (extId: string) => ExtActionState
 	readonly useIsTargetPost: (floor: number) => boolean
@@ -122,6 +124,7 @@ const IDLE_ACTION: ExtActionState = Object.freeze({
 /** Outside a host (tests, storybook-like renders): nothing signed in, nothing on screen. */
 const DETACHED_BRIDGE: WebHostBridge = Object.freeze({
 	useViewer: () => null,
+	useExtensionRunning: () => false,
 	useThread: () => null,
 	useExtAction: () => IDLE_ACTION,
 	useIsTargetPost: () => false,
@@ -147,6 +150,12 @@ export function WebHostProvider(props: {
 export function useViewer(): ViewerDto | null {
 	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
 	return useContext(WebHostContext).useViewer()
+}
+
+/** Whether another extension runs (e.g. a feature that only works beside it). */
+export function useExtensionRunning(extId: string): boolean {
+	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
+	return useContext(WebHostContext).useExtensionRunning(extId)
 }
 
 export function useThread(): ThreadOnScreen | null {

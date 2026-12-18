@@ -38,6 +38,7 @@ import { SiteFooterCompact } from '../site-footer'
 import { UserMenu } from '../user-menu'
 import { RailHotTags } from './rail-hot-tags'
 import { RAIL_LABEL, RailCategoryItem, RailNavItem, RailTooltip } from './rail-item'
+import { isExtensionRunning } from '../../../lib/extensions'
 
 const RICH_CATEGORY_THRESHOLD = 6
 
@@ -114,17 +115,13 @@ export function ForumRail({
 	const moderationOn =
 		meta != null &&
 		meta.viewer.permissions.includes('moderation.reports') &&
-		meta.uiSlots.some((slot) => slot.extId === 'forum-moderation')
+		isExtensionRunning(meta, 'forum-moderation')
 	const adminOn = meta?.viewer.permissions.includes('admin.access') === true
 	const stream = meta?.stream ?? null
-	const notificationsOn =
-		signedIn &&
-		meta.uiSlots.some(
-			(slot) => slot.slot === 'shell.actions' && slot.extId === 'forum-notifications',
-		)
-	const messagesOn = signedIn && meta.uiSlots.some((slot) => slot.extId === MESSAGES_EXT_ID)
+	const notificationsOn = signedIn && isExtensionRunning(meta, 'forum-notifications')
+	const messagesOn = signedIn && isExtensionRunning(meta, MESSAGES_EXT_ID)
 	const unreadMessages = useUnreadMessages(messagesOn)
-	const tagsOn = meta?.uiSlots.some((slot) => slot.extId === 'forum-tags') === true
+	const tagsOn = isExtensionRunning(meta, 'forum-tags')
 	const richCategories = categories.length <= RICH_CATEGORY_THRESHOLD
 
 	return (

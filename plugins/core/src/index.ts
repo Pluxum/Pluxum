@@ -1023,6 +1023,14 @@ export class ForumCorePlugin extends definePlugin({
 	}
 
 	/**
+	 * IDs of the running extensions that registered through `registerUiSlots`, with or without
+	 * slots (`MetaDto.extensions`): the frontend serves an extension's pages only while it is here.
+	 */
+	runningExtensions(): string[] {
+		return this.uiSlotContributions.ids()
+	}
+
+	/**
 	 * Puts links in the site footer while the contributor runs: text links in a titled column
 	 * and/or icon links. Plain data, so the plugin needs no frontend code. The returned disposer
 	 * must be handed to the contributor's `ctx.onDispose`. Throws on an invalid or duplicate ID, an

@@ -62,6 +62,7 @@ import {
 import { badgeRoles, roleLabel } from '../lib/roles'
 import { RoleDot, RoleManager } from '../components/forum/role-manager'
 import { pageTitle } from '../lib/site'
+import { isExtensionRunning } from '../lib/extensions'
 
 /** `?tab=notes` lists the member's notes instead of their topics; threads opened beside keep it. */
 const PROFILE_CARRY = ['tab'] as const
@@ -201,7 +202,7 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 	const roleList = forum?.roleList ?? []
 	const shownRoles = badgeRoles(roles, roleList)
 	const manageRoles = forum?.viewer.can.manageRoles === true && !ghost && !isSelf
-	const moderationOn = forum?.uiSlots.some((slot) => slot.extId === 'forum-moderation') === true
+	const moderationOn = isExtensionRunning(forum, 'forum-moderation')
 	const canBan =
 		moderationOn &&
 		(forum?.viewer.permissions.includes('moderation.ban') ?? false) &&
