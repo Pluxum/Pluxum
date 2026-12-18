@@ -3,7 +3,6 @@ import type { ForumApiService } from '@pluxum/api'
 import { answeredAuthorOf, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
 import {
 	failure,
-	hideSpoilersInSource,
 	isEntityId,
 	isNoticeKey,
 	normalizePage,
@@ -11,7 +10,7 @@ import {
 	noticeFields,
 	parseQueryInt,
 	placeholderUser,
-	plainExcerpt,
+	markdownExcerpt,
 	type ForumNotification,
 	type NoticeDetail,
 	type NotificationDto,
@@ -119,7 +118,7 @@ const MarkReadInput = z.object({
 })
 
 function summarizeReplyBody(raw: string, maxChars: number): string | undefined {
-	return plainExcerpt(hideSpoilersInSource(raw), maxChars) || undefined
+	return markdownExcerpt(raw, maxChars) || undefined
 }
 
 function optionalEntityId(value: string | undefined): string | null {

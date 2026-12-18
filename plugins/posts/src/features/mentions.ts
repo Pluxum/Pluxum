@@ -1,10 +1,9 @@
 import { Feature } from './feature.ts'
 import {
-	hideSpoilersInSource,
 	noticeDetail,
 	noticeFields,
 	placeholderUser,
-	plainExcerpt,
+	markdownExcerpt,
 	type ForumNotification,
 	type ThreadKind,
 	type UserDto,
@@ -41,7 +40,7 @@ export function mentionNoticeId(postId: string, recipientId: string): string {
 }
 
 function excerptOf(body: string): string | undefined {
-	return plainExcerpt(hideSpoilersInSource(body), EXCERPT_CHARS) || undefined
+	return markdownExcerpt(body, EXCERPT_CHARS) || undefined
 }
 
 /**
