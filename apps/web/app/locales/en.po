@@ -587,8 +587,8 @@ msgid "不支持的文件类型（支持 {types}）"
 msgstr "Unsupported file type (supported: {types})"
 
 #: app/routes/notifications.tsx
-msgid "不支持的通知操作"
-msgstr "Unsupported notification action"
+#~ msgid "不支持的通知操作"
+#~ msgstr "Unsupported notification action"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "不能关注自己"
@@ -946,8 +946,8 @@ msgstr "Base role (site)"
 msgid "全站角色"
 msgstr "Role (site)"
 
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 msgid "全部"
 msgstr "All"
 
@@ -963,7 +963,7 @@ msgstr "Mark all as read"
 msgid "全部权限"
 msgstr "All permissions"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "全部标为已读"
 msgstr "Mark all as read"
 
@@ -979,7 +979,7 @@ msgstr "All roles"
 msgid "全部退出"
 msgstr "Log out everywhere"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "全部通知"
 msgstr "All notifications"
 
@@ -2645,6 +2645,7 @@ msgstr "Action failed"
 #: ../../plugins/follows/src/web/follows/follow.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
 #: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: ../../plugins/push/src/web/push/push-settings.tsx
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
@@ -2961,7 +2962,7 @@ msgstr "No collections yet. Create one below"
 msgid "暂无映射记录"
 msgstr "No alias mappings recorded"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "暂无未读"
 msgstr "No unread notifications"
 
@@ -2984,7 +2985,7 @@ msgid "暂无讨论"
 msgstr "No discussions yet"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "暂无通知"
 msgstr "No notifications yet"
 
@@ -3067,11 +3068,11 @@ msgid "未知的角色"
 msgstr "Unknown role"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "未读"
 msgstr "Unread"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "未读通知"
 msgstr "Unread notifications"
 
@@ -3160,16 +3161,16 @@ msgstr "Searching…"
 msgid "查找相似或已解决讨论"
 msgstr "Find Similar or Solved Discussions"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看主页"
 msgstr "View profile"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看全部通知"
 msgstr "View all notifications"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看帖子"
 msgstr "View post"
 
@@ -3177,7 +3178,7 @@ msgstr "View post"
 msgid "查看待发布队列"
 msgstr "View scheduled queue"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看收藏夹"
 msgstr "View collection"
 
@@ -3185,11 +3186,11 @@ msgstr "View collection"
 msgid "查看目标"
 msgstr "View target"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看私信"
 msgstr "View message"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看详情"
 msgstr "View details"
 
@@ -3201,8 +3202,8 @@ msgstr "Checking…"
 msgid "查重"
 msgstr "Similar"
 
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/lib/hotkeys.ts
-#: app/routes/notifications.tsx
 msgid "标为已读"
 msgstr "Mark as read"
 
@@ -3625,13 +3626,13 @@ msgstr "Dismissed by staff"
 msgid "留空则按名称生成"
 msgstr "Leave empty to generate it from the name"
 
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/components/shell/user-menu.tsx
 #: app/routes/login.tsx
 #: app/routes/messages.tsx
 #: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 #: app/routes/thread.tsx
 msgid "登录"
 msgstr "Log in"
@@ -4368,10 +4369,10 @@ msgid "说点什么…"
 msgstr "Say something…"
 
 #: ../../packages/ui/src/api-errors.ts
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/routes/admin.tsx
 #: app/routes/messages.tsx
 #: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 msgid "请先登录"
 msgstr "Please log in first"
 
@@ -4560,7 +4561,6 @@ msgstr "Back to results"
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
 #: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 #: app/routes/verify-email.tsx
 msgid "返回首页"
 msgstr "Back to home"
@@ -4650,9 +4650,9 @@ msgid "通用"
 msgstr "General"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
-#: app/routes/notifications.tsx
 msgid "通知"
 msgstr "Notifications"
 
@@ -4665,10 +4665,10 @@ msgid "通知与隐私"
 msgstr "Notifications & Privacy"
 
 #: app/routes/notifications.tsx
-msgid "通知功能未启用"
-msgstr "Notifications are not enabled"
+#~ msgid "通知功能未启用"
+#~ msgstr "Notifications are not enabled"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "通知筛选"
 msgstr "Notification filter"
 

@@ -587,8 +587,8 @@ msgid "不支持的文件类型（支持 {types}）"
 msgstr "不支持的文件类型（支持 {types}）"
 
 #: app/routes/notifications.tsx
-msgid "不支持的通知操作"
-msgstr "不支持的通知操作"
+#~ msgid "不支持的通知操作"
+#~ msgstr "不支持的通知操作"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "不能关注自己"
@@ -946,8 +946,8 @@ msgstr "全站基础身份"
 msgid "全站角色"
 msgstr "全站角色"
 
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 msgid "全部"
 msgstr "全部"
 
@@ -963,7 +963,7 @@ msgstr "全部已读"
 msgid "全部权限"
 msgstr "全部权限"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "全部标为已读"
 msgstr "全部标为已读"
 
@@ -979,7 +979,7 @@ msgstr "全部角色"
 msgid "全部退出"
 msgstr "全部退出"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "全部通知"
 msgstr "全部通知"
 
@@ -2645,6 +2645,7 @@ msgstr "操作失败"
 #: ../../plugins/follows/src/web/follows/follow.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
 #: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: ../../plugins/push/src/web/push/push-settings.tsx
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
@@ -2961,7 +2962,7 @@ msgstr "暂无收藏夹，可在下方新建"
 msgid "暂无映射记录"
 msgstr "暂无映射记录"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "暂无未读"
 msgstr "暂无未读"
 
@@ -2984,7 +2985,7 @@ msgid "暂无讨论"
 msgstr "暂无讨论"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "暂无通知"
 msgstr "暂无通知"
 
@@ -3067,11 +3068,11 @@ msgid "未知的角色"
 msgstr "未知的角色"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "未读"
 msgstr "未读"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "未读通知"
 msgstr "未读通知"
 
@@ -3160,16 +3161,16 @@ msgstr "查找中…"
 msgid "查找相似或已解决讨论"
 msgstr "查找相似或已解决讨论"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看主页"
 msgstr "查看主页"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看全部通知"
 msgstr "查看全部通知"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看帖子"
 msgstr "查看帖子"
 
@@ -3177,7 +3178,7 @@ msgstr "查看帖子"
 msgid "查看待发布队列"
 msgstr "查看待发布队列"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看收藏夹"
 msgstr "查看收藏夹"
 
@@ -3185,11 +3186,11 @@ msgstr "查看收藏夹"
 msgid "查看目标"
 msgstr "查看目标"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看私信"
 msgstr "查看私信"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看详情"
 msgstr "查看详情"
 
@@ -3201,8 +3202,8 @@ msgstr "查询中…"
 msgid "查重"
 msgstr "查重"
 
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/lib/hotkeys.ts
-#: app/routes/notifications.tsx
 msgid "标为已读"
 msgstr "标为已读"
 
@@ -3625,13 +3626,13 @@ msgstr "由管理人员驳回"
 msgid "留空则按名称生成"
 msgstr "留空则按名称生成"
 
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/components/shell/user-menu.tsx
 #: app/routes/login.tsx
 #: app/routes/messages.tsx
 #: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 #: app/routes/thread.tsx
 msgid "登录"
 msgstr "登录"
@@ -4368,10 +4369,10 @@ msgid "说点什么…"
 msgstr "说点什么…"
 
 #: ../../packages/ui/src/api-errors.ts
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/routes/admin.tsx
 #: app/routes/messages.tsx
 #: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 msgid "请先登录"
 msgstr "请先登录"
 
@@ -4560,7 +4561,6 @@ msgstr "返回结果"
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
 #: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 #: app/routes/verify-email.tsx
 msgid "返回首页"
 msgstr "返回首页"
@@ -4650,9 +4650,9 @@ msgid "通用"
 msgstr "通用"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
-#: app/routes/notifications.tsx
 msgid "通知"
 msgstr "通知"
 
@@ -4665,10 +4665,10 @@ msgid "通知与隐私"
 msgstr "通知与隐私"
 
 #: app/routes/notifications.tsx
-msgid "通知功能未启用"
-msgstr "通知功能未启用"
+#~ msgid "通知功能未启用"
+#~ msgstr "通知功能未启用"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "通知筛选"
 msgstr "通知筛选"
 

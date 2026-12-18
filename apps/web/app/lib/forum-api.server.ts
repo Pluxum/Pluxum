@@ -18,7 +18,6 @@ import type {
 	ModerationQueuePageDto,
 	ModerationQueueStatus,
 	ModerationReportDto,
-	NotificationPageDto,
 	PageDto,
 	PostDto,
 	RecentThreadsDto,
@@ -274,21 +273,6 @@ export function buildSearchApiPath(query: SearchRequest): string {
 	})
 }
 
-export type NotificationsQuery = Readonly<{
-	page?: number
-	pageSize?: number
-	unreadOnly?: boolean
-}>
-
-/** Builds the `/ext/forum-notifications/list?...` API path from a `NotificationsQuery`. */
-export function buildNotificationsApiPath(query: NotificationsQuery = {}): string {
-	return withQuery('/ext/forum-notifications/list', {
-		unreadOnly: query.unreadOnly === true,
-		page: pageIfAfterFirst(query.page),
-		pageSize: query.pageSize,
-	})
-}
-
 export type ModerationQueueQuery = Readonly<{
 	status?: ModerationQueueStatus
 	page?: number
@@ -330,32 +314,12 @@ export const forumApi = {
 	community: (request: Request) => call<CommunityDto>(request, '/community'),
 	search: (request: Request, query: SearchRequest) =>
 		call<SearchPageDto>(request, buildSearchApiPath(query)),
-	notifications: (request: Request, query: NotificationsQuery = {}) =>
-		call<NotificationPageDto>(request, buildNotificationsApiPath(query)),
 	unreadNotificationsCount: async (
 		request: Request,
 	): Promise<ApiResult<Readonly<{ count: number }>>> => {
 		if (!hasForumSessionCookie(request)) return { ok: true, value: { count: 0 } }
 		return call<Readonly<{ count: number }>>(request, '/ext/forum-notifications/unread-count')
 	},
-	markNotificationRead: (request: Request, id: string) =>
-		call<Readonly<{ id: string; read: true; readAt: string; unreadCount: number }>>(
-			request,
-			'/ext/forum-notifications/mark-read',
-			{
-				method: 'POST',
-				body: { id },
-			},
-		),
-	markAllNotificationsRead: (request: Request) =>
-		call<Readonly<{ marked: number; unreadCount: 0 }>>(
-			request,
-			'/ext/forum-notifications/mark-all-read',
-			{
-				method: 'POST',
-				body: {},
-			},
-		),
 	moderationQueue: (request: Request, query: ModerationQueueQuery = {}) =>
 		call<ModerationQueuePageDto>(request, buildModerationQueueApiPath(query)),
 	moderationLogs: (request: Request, query: ModerationLogsQuery = {}) =>
