@@ -43,16 +43,20 @@ export function withViewTransition(update: () => void, motion = 'state'): void {
 		flushSync(update)
 	})
 	activeTransition = transition
-	void transition.finished.finally(() => {
-		if (token !== activeMotionToken) return
-		activeTransition = null
-		if (root.dataset.stageMotion === motion) {
-			if (savedMotion === undefined) delete root.dataset.stageMotion
-			else root.dataset.stageMotion = savedMotion
-		}
-		hasSavedMotion = false
-		savedMotion = undefined
-	})
+	// `finished` rejects when the browser aborts the transition (the page went to the background, or
+	// another transition took over): the motion is restored all the same, and nobody awaits it.
+	void transition.finished
+		.finally(() => {
+			if (token !== activeMotionToken) return
+			activeTransition = null
+			if (root.dataset.stageMotion === motion) {
+				if (savedMotion === undefined) delete root.dataset.stageMotion
+				else root.dataset.stageMotion = savedMotion
+			}
+			hasSavedMotion = false
+			savedMotion = undefined
+		})
+		.catch(() => undefined)
 }
 
 /**
