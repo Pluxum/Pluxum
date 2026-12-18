@@ -5,7 +5,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import type { PostDto } from '@pluxum/domain'
 import { useExtAction, useViewer } from '@pluxum/sdk/web'
 import { Button, FormError, DialogModal, type MenuItem } from '@pluxum/ui'
-import { actionOk } from '../action-result'
+import { actionOk } from '../action-result.ts'
 
 const EXT_ID = 'forum-moderation'
 const REASON_MAX = 500

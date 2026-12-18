@@ -12,7 +12,7 @@ import {
 	contentTypeOf,
 	formatSize,
 	useUploadLimits,
-} from './shared'
+} from './shared.ts'
 
 /**
  * `composer.toolbar`: uploads files into the post, images shown in place and other files as links.

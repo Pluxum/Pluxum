@@ -14,7 +14,7 @@ import {
 	postExtJson,
 	type MenuItem,
 } from '@pluxum/ui'
-import { actionOk } from '../action-result'
+import { actionOk } from '../action-result.ts'
 
 const EXT_ID = 'forum-live'
 

@@ -31,7 +31,7 @@ import {
 	pollRequestOf,
 	type PollDraft,
 } from '@pluxum/domain'
-import { actionOk } from '../action-result'
+import { actionOk } from '../action-result.ts'
 
 type Poll = Readonly<{
 	question: string

@@ -2,7 +2,7 @@
 // The host mounts it only while `/meta` lists forum-presence.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { PresenceHeader, PresenceReporter } from './web/presence/presence'
+import { PresenceHeader, PresenceReporter } from './web/presence/presence.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-presence': {

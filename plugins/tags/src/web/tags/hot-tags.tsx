@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Panel, StageLink } from '@pluxum/ui'
 
-import { tagSummariesOf } from './types'
+import { tagSummariesOf } from './types.ts'
 
 const EXT_ID = 'forum-tags'
 const HOT_STALE_MS = 60_000

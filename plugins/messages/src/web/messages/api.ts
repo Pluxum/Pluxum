@@ -8,7 +8,7 @@ import {
 	type ConversationList,
 	type MessageAllow,
 	type MessageDto,
-} from './types'
+} from './types.ts'
 
 const BASE = `/api/forum/ext/${MESSAGES_EXT_ID}`
 

@@ -26,9 +26,9 @@ import {
 	useStageNavigate,
 } from '@pluxum/ui'
 
-import { MessagesError, messagesApi } from './api'
-import { Conversation } from './conversation'
-import { PeoplePicker } from './people-picker'
+import { MessagesError, messagesApi } from './api.ts'
+import { Conversation } from './conversation.tsx'
+import { PeoplePicker } from './people-picker.tsx'
 import {
 	conversationName,
 	MESSAGES_EXT_ID,
@@ -37,7 +37,7 @@ import {
 	type ConversationDto,
 	type ConversationList,
 	type MessageUser,
-} from './types'
+} from './types.ts'
 
 /** What the page shows: the viewer's conversations, or the sign-in prompt (`viewerId` null). */
 export type MessagesPageData = Readonly<{

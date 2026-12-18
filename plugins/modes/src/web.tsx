@@ -6,16 +6,16 @@ import {
 	AnonymousBadge,
 	AnonymousRevealFooter,
 	AnonymousToolbarToggle,
-} from './web/anonymous/anonymous'
-import { LiveAction, LiveBadge, LiveHeader, LiveToolbarToggle } from './web/live/live'
-import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './web/polls/polls'
+} from './web/anonymous/anonymous.tsx'
+import { LiveAction, LiveBadge, LiveHeader, LiveToolbarToggle } from './web/live/live.tsx'
+import { AddPollAction, PollBadge, PollFooter, PollToolbarButton } from './web/polls/polls.tsx'
 import {
 	CapsuleBadge,
 	CapsuleFooter,
 	ScheduleTab,
 	ScheduleToolbarButton,
-} from './web/schedule/schedule'
-import { WikiAction, WikiBadge, WikiFooter } from './web/wiki/wiki'
+} from './web/schedule/schedule.tsx'
+import { WikiAction, WikiBadge, WikiFooter } from './web/wiki/wiki.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-anonymous': {

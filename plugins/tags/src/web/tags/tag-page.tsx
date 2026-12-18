@@ -19,7 +19,7 @@ import {
 	StageLink,
 } from '@pluxum/ui'
 
-import { TAG_ORDERS, tagOrderOf, type TagOrder, type TagPageDto } from './types'
+import { TAG_ORDERS, tagOrderOf, type TagOrder, type TagPageDto } from './types.ts'
 
 const EXT_ID = 'forum-tags'
 

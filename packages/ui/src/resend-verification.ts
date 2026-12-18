@@ -1,7 +1,7 @@
 import { useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 
-import { postForumJson } from './forum-json'
+import { postForumJson } from './forum-json.ts'
 
 /** Sends a verification-email resend request with a 60-second cooldown and error feedback. */
 export function useResendVerification() {

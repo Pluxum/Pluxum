@@ -2,8 +2,8 @@
 // an extension's components only while `/meta` lists it.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { AccountSettings } from './web/accounts/account-settings'
-import { UnverifiedNotice } from './web/accounts/unverified-notice'
+import { AccountSettings } from './web/accounts/account-settings.tsx'
+import { UnverifiedNotice } from './web/accounts/unverified-notice.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-accounts': {

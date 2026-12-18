@@ -8,7 +8,7 @@ import {
 	SimilarThreadsHint,
 	ThreadSummarySidebar,
 	TranslateAction,
-} from './web/agents/agents'
+} from './web/agents/agents.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-agents': {

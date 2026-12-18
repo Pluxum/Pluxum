@@ -3,8 +3,8 @@ import { useRef, useState } from 'react'
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components'
 import { useLingui } from '@lingui/react/macro'
 
-import { IconButton } from './button'
-import { KeyboardScope } from './keyboard-scope'
+import { IconButton } from './button.tsx'
+import { KeyboardScope } from './keyboard-scope.tsx'
 
 /**
  * Accessible mobile bottom sheet built on React Aria's `ModalOverlay` and `Modal`.

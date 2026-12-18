@@ -3,7 +3,7 @@ import { ChevronDown, Eye, EyeOff } from 'lucide-react'
 import { useContext, useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useLingui } from '@lingui/react/macro'
 
-import { PluxumUiContext } from './context'
+import { PluxumUiContext } from './context.ts'
 
 type FieldBase = {
 	name: string

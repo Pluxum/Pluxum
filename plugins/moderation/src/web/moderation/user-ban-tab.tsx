@@ -15,7 +15,7 @@ import {
 	Timestamp,
 	ConfirmDialog,
 } from '@pluxum/ui'
-import { actionOk } from '../action-result'
+import { actionOk } from '../action-result.ts'
 
 const EXT_ID = 'forum-moderation'
 const REASON_MAX = 500

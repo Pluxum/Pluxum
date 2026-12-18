@@ -15,7 +15,7 @@ import {
 	StageLink,
 	useStageNavigate,
 } from '@pluxum/ui'
-import { MessagesError, messagesApi, type MessageAllow } from './api'
+import { MessagesError, messagesApi, type MessageAllow } from './api.ts'
 
 /** `shell.actions`: the inbox of private messages, with the unread count kept live. */
 export function MessagesButton({ meta }: { meta: MetaDto | null }) {

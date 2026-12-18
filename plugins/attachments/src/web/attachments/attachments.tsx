@@ -2,7 +2,7 @@ import type { PostDto } from '@pluxum/domain'
 import { Download, FileText } from 'lucide-react'
 import { useLingui } from '@lingui/react/macro'
 
-import { attachmentsOf, EXT_ID, formatSize } from './shared'
+import { attachmentsOf, EXT_ID, formatSize } from './shared.ts'
 
 /**
  * `post.footer`: previews of linked images the text does not show itself (older posts linked them),

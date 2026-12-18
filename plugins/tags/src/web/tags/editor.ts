@@ -3,7 +3,7 @@ import { isTagName, tagKey, tagPath } from '@pluxum/domain'
 import type { WebPluginEditorExtension } from '@pluxum/sdk/web'
 import { t } from '@lingui/core/macro'
 
-import { tagSummariesOf, type TagSummary } from './types'
+import { tagSummariesOf, type TagSummary } from './types.ts'
 
 const EXT_ID = 'forum-tags'
 

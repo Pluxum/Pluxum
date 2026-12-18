@@ -2,7 +2,7 @@
 // an extension's components only while `/meta` lists it.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { AwayRecapBanner, DigestSettings } from './web/digest/digest'
+import { AwayRecapBanner, DigestSettings } from './web/digest/digest.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-digest': {

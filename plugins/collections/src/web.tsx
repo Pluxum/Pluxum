@@ -3,8 +3,8 @@
 // serves them only while `/meta` lists forum-collections.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { collectionPage } from './web/collections/collection-page'
-import { ProfileCollections, SaveAction } from './web/collections/collections'
+import { collectionPage } from './web/collections/collection-page.tsx'
+import { ProfileCollections, SaveAction } from './web/collections/collections.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-collections': {
