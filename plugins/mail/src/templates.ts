@@ -1,8 +1,16 @@
-import { isNoticeKey, type ForumNotification, type NoticeKey } from '@pluxum/domain'
+import {
+	DEFAULT_LOCALE,
+	isNoticeKey,
+	LOCALES,
+	type ForumNotification,
+	type LocaleId,
+	type NoticeKey,
+} from '@pluxum/domain'
 
-export const MAIL_LOCALES = ['zh-CN', 'en'] as const
-export type MailLocale = (typeof MAIL_LOCALES)[number]
-export const DEFAULT_MAIL_LOCALE: MailLocale = 'zh-CN'
+/** The languages a mail is written in: exactly the interface languages. */
+export const MAIL_LOCALES = [LOCALES[0].id, LOCALES[1].id] as const
+export type MailLocale = LocaleId
+export const DEFAULT_MAIL_LOCALE: MailLocale = DEFAULT_LOCALE
 
 const TOKENS = /\{([^{}]*)\}/gu
 

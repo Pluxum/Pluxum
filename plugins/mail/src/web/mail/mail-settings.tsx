@@ -1,4 +1,4 @@
-import type { UserProfileDto } from '@pluxum/domain'
+import { isLocaleId, LOCALES, type LocaleId, type UserProfileDto } from '@pluxum/domain'
 import { Mail, MailX } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { I18n } from '@lingui/core'
@@ -8,21 +8,6 @@ import { apiErrorTextOfBody } from '@pluxum/ui'
 
 import { FormError, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
 import { useViewer } from '@pluxum/sdk/web'
-
-/**
- * The languages a mail can be written in: the ones the mail plugin has templates for, each under
- * its own name (never translated).
- */
-const LOCALES = [
-	{ id: 'zh-CN', label: '简体中文' },
-	{ id: 'en', label: 'English' },
-] as const
-
-type LocaleId = (typeof LOCALES)[number]['id']
-
-function isLocaleId(value: unknown): value is LocaleId {
-	return LOCALES.some((locale) => locale.id === value)
-}
 
 const EXT_ID = 'forum-mail'
 const MAIL_QUERY = [EXT_ID, 'address'] as const
