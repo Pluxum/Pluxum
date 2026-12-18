@@ -25,7 +25,13 @@ export function loader({ request, params, url }: Route.LoaderArgs) {
 
 export function meta({ loaderData, matches }: Route.MetaArgs): Route.MetaDescriptors {
 	const root = matches[0].loaderData
-	return [{ title: pageTitle(root, loaderData?.title) }]
+	const description = loaderData?.description
+	return [
+		{ title: pageTitle(root, loaderData?.title) },
+		...(description === undefined || description === ''
+			? []
+			: [{ name: 'description', content: description }]),
+	]
 }
 
 /**

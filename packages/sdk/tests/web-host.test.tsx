@@ -140,6 +140,8 @@ describe('@pluxum/sdk/web list bridge', () => {
 			useOpenThreadRef: () => '7',
 			FoldListButton: () => <button data-fold type="button" />,
 			useMessagesUnread: () => 0,
+			useWeatherCategories: () => [],
+			useForksBoards: () => [],
 			loadEditorHost: () => Promise.resolve({ createSuggestionExtension: () => () => [] }),
 		}
 		const view = mount(
