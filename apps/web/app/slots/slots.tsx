@@ -58,13 +58,6 @@ import {
 	AnonymousToolbarToggle,
 } from './forum-anonymous/anonymous'
 import { FediverseTab } from './forum-activitypub/activitypub'
-import {
-	AgentsSettingsTab,
-	BotBadge,
-	SimilarThreadsHint,
-	ThreadSummarySidebar,
-	TranslateAction,
-} from './forum-agents/agents'
 
 /** Puts an uploaded file where the visitor is writing: an image in place, or a link. */
 export type InsertAttachment = (
@@ -222,13 +215,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 	},
 	'forum-activitypub': {
 		'user.profile.tabs': FediverseTab,
-	},
-	'forum-agents': {
-		'user.header': BotBadge,
-		'user.profile.tabs': AgentsSettingsTab,
-		'thread.sidebar': ThreadSummarySidebar,
-		'post.actions': TranslateAction,
-		'composer.toolbar': SimilarThreadsHint,
 	},
 }
 
