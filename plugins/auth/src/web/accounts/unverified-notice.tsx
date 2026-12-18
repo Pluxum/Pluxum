@@ -1,15 +1,8 @@
-import type { MetaDto } from '@pluxum/domain'
+import { isUnverified, type MetaDto } from '@pluxum/domain'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { StageLink } from '../../components/stage/stage'
-import { Notice } from '@pluxum/ui'
-import { useResendVerification } from '../../lib/resend-verification'
-
-/** Whether Pluxum Accounts marks the signed-in member as still having to confirm their address. */
-export function isUnverified(meta: MetaDto | null): boolean {
-	const ext = meta?.viewer.user?.ext?.['forum-accounts']
-	return typeof ext === 'object' && ext !== null && 'unverified' in ext && ext.unverified === true
-}
+import { Notice, StageLink } from '@pluxum/ui'
+import { useResendVerification } from './resend-verification'
 
 /** Above every page while the signed-in member's address is not confirmed, with a resend & settings link. */
 export function UnverifiedNotice({

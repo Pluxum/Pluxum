@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { avatarUrlOf, isUnread, readThroughOf, type ThreadDto, type UserDto } from '@pluxum/domain'
+import {
+	avatarUrlOf,
+	isUnread,
+	isUnverified,
+	readThroughOf,
+	type MetaDto,
+	type ThreadDto,
+	type UserDto,
+} from '@pluxum/domain'
 
 function thread(ext: ThreadDto['ext'], lastPostAt = '2026-12-02T00:00:00.000Z') {
 	return { ext, lastPostAt }
@@ -43,5 +51,20 @@ describe('forum-attachments avatars', () => {
 		).toBeUndefined()
 		expect(avatarUrlOf(user({ 'forum-attachments': {} }))).toBeUndefined()
 		expect(avatarUrlOf(user({}))).toBeUndefined()
+	})
+})
+
+const metaOf = (ext: UserDto['ext'] | undefined) =>
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the viewer's user matters here
+	({ viewer: { user: ext === undefined ? null : { ext } } }) as unknown as MetaDto
+
+describe('forum-accounts data', () => {
+	it('knows a member whose address is not confirmed', () => {
+		expect(isUnverified(metaOf({ 'forum-accounts': { unverified: true } }))).toBe(true)
+		expect(isUnverified(metaOf({ 'forum-accounts': { unverified: false } }))).toBe(false)
+		expect(isUnverified(metaOf({ 'forum-accounts': null }))).toBe(false)
+		expect(isUnverified(metaOf({}))).toBe(false)
+		expect(isUnverified(metaOf(undefined))).toBe(false)
+		expect(isUnverified(null)).toBe(false)
 	})
 })

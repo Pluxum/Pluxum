@@ -631,7 +631,7 @@ msgstr "Discard & Close"
 msgid "两次输入的密码不一致"
 msgstr "Passwords do not match"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "两次输入的新密码不一致"
 msgstr "New passwords do not match"
 
@@ -854,6 +854,7 @@ msgstr "While you were away"
 msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
 msgstr "Use a plx_... token generated below as a Bearer token to call posting and search tools."
 
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/admin/rows.tsx
 #: app/components/admin/save-bar.tsx
@@ -861,7 +862,6 @@ msgstr "Use a plx_... token generated below as a Bearer token to call posting an
 #: app/routes/admin-site.tsx
 #: app/routes/collection.tsx
 #: app/routes/conversation.tsx
-#: app/slots/forum-accounts/account-settings.tsx
 msgid "保存"
 msgstr "Save"
 
@@ -893,19 +893,19 @@ msgstr "Trust level override"
 msgid "信息流"
 msgstr "Feed"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "修改"
 msgstr "Change"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "修改于"
 msgstr "Changed"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "修改密码"
 msgstr "Change password"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "修改密码后，其他已登录设备将自动退出登录。"
 msgstr "Changing your password will sign out all other logged-in devices."
 
@@ -913,7 +913,7 @@ msgstr "Changing your password will sign out all other logged-in devices."
 msgid "修改标题"
 msgstr "Rename thread"
 
-#: app/slots/forum-accounts/unverified-notice.tsx
+#: ../../plugins/auth/src/web/accounts/unverified-notice.tsx
 msgid "修改邮箱"
 msgstr "Change email"
 
@@ -1529,7 +1529,7 @@ msgstr "New chat"
 msgid "发送"
 msgstr "Send"
 
-#: app/slots/forum-accounts/unverified-notice.tsx
+#: ../../plugins/auth/src/web/accounts/unverified-notice.tsx
 msgid "发送中…"
 msgstr "Sending…"
 
@@ -1537,6 +1537,7 @@ msgstr "Sending…"
 msgid "发送失败，网络异常或服务器未响应，请重试。"
 msgstr "Send failed due to a network error or no server response. Please try again."
 
+#: ../../plugins/auth/src/web/accounts/resend-verification.ts
 #: app/lib/resend-verification.ts
 msgid "发送失败，请重试"
 msgstr "Couldn’t send. Try again."
@@ -1558,6 +1559,7 @@ msgid "取关"
 msgstr "Unfollow"
 
 #: ../../packages/ui/src/overlay.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 #: app/components/admin/role-form.tsx
@@ -1573,7 +1575,6 @@ msgstr "Unfollow"
 #: app/routes/thread-new.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
-#: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-bounty/bounty.tsx
 #: app/slots/forum-forks/forks.tsx
@@ -1967,8 +1968,8 @@ msgstr "Moderation view"
 msgid "审核队列"
 msgstr "Moderation queue"
 
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 #: app/routes/login.tsx
-#: app/slots/forum-accounts/account-settings.tsx
 msgid "密码"
 msgstr "Password"
 
@@ -1976,7 +1977,7 @@ msgstr "Password"
 msgid "密码不能超过 {max} 个字符"
 msgstr "Password can be at most {max} characters"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "密码已修改，其他设备已退出"
 msgstr "Password changed; other devices were signed out"
 
@@ -2094,7 +2095,7 @@ msgstr "Following Remote Accounts"
 msgid "已发送"
 msgstr "Sent"
 
-#: app/slots/forum-accounts/unverified-notice.tsx
+#: ../../plugins/auth/src/web/accounts/unverified-notice.tsx
 msgid "已发送，{cooldown} 秒后可重发"
 msgstr "Sent, resend in {cooldown}s"
 
@@ -2284,7 +2285,7 @@ msgstr "Your unsent reply will be discarded when the reply box closes."
 msgid "当前可用积分"
 msgstr "Current Balance"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "当前密码"
 msgstr "Current password"
 
@@ -2634,9 +2635,9 @@ msgid "操作失败"
 msgstr "Action failed"
 
 #: ../../packages/ui/src/forum-json.ts
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 #: app/routes/conversation.tsx
 #: app/routes/messages.tsx
-#: app/slots/forum-accounts/account-settings.tsx
 #: app/slots/forum-annotations/annotations.tsx
 #: app/slots/forum-attachments/avatar.tsx
 #: app/slots/forum-attachments/shared.ts
@@ -2797,8 +2798,8 @@ msgstr "New members"
 msgid "新发布"
 msgstr "Newly posted"
 
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 #: app/routes/reset-password.tsx
-#: app/slots/forum-accounts/account-settings.tsx
 msgid "新密码"
 msgstr "New password"
 
@@ -2832,7 +2833,7 @@ msgstr "A new verification email has been sent. Please check your inbox."
 msgid "新话题"
 msgstr "New topic"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "新邮箱"
 msgstr "New email"
 
@@ -2989,7 +2990,7 @@ msgstr "No notifications yet"
 msgid "暗色"
 msgstr "Dark"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "更换"
 msgstr "Change"
 
@@ -3001,7 +3002,7 @@ msgstr "Change avatar"
 msgid "更换邮箱"
 msgstr "Change email"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "更换邮箱后，需前往新邮箱点击验证链接确认后才能恢复全部权限。"
 msgstr "After changing your email, verify the new address via the link we send to restore full access."
 
@@ -3080,7 +3081,7 @@ msgstr "Mail isn’t set up; contact an admin"
 msgid "未配置邮件，请联系管理员重设。"
 msgstr "Mail isn’t set up; contact an admin."
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "未验证"
 msgstr "Unverified"
 
@@ -3384,11 +3385,11 @@ msgstr "No extra roles"
 msgid "注册"
 msgstr "Sign up"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "注销后不可恢复，已发内容将匿名保留。"
 msgstr "This can’t be undone; your posts will remain anonymous."
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "注销账号"
 msgstr "Delete account"
 
@@ -3660,7 +3661,7 @@ msgstr "Sign-in unavailable"
 msgid "登录未完成，请重试"
 msgstr "Sign-in incomplete. Try again"
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "登录账号"
 msgstr "Sign-in"
 
@@ -3744,8 +3745,8 @@ msgstr "Ban this account?"
 msgid "确认撤销"
 msgstr "Confirm Revoke"
 
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 #: app/routes/reset-password.tsx
-#: app/slots/forum-accounts/account-settings.tsx
 msgid "确认新密码"
 msgstr "Confirm new password"
 
@@ -4044,7 +4045,7 @@ msgid "网络请求失败"
 msgstr "Network request failed"
 
 #: ../../packages/ui/src/forum-json.ts
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 #: app/slots/forum-attachments/shared.ts
 #: app/slots/forum-mail/mail-settings.tsx
 msgid "网络错误，请重试"
@@ -4139,9 +4140,9 @@ msgstr "Automatically quotes the original post"
 msgid "自动计算"
 msgstr "Auto-computed"
 
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
-#: app/slots/forum-accounts/account-settings.tsx
 msgid "至少 {passwordMin} 个字符"
 msgstr "At least {passwordMin} characters"
 
@@ -4688,9 +4689,9 @@ msgstr "Email notifications"
 msgid "邮件语言"
 msgstr "Email language"
 
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
-#: app/slots/forum-accounts/account-settings.tsx
 msgid "邮箱"
 msgstr "Email"
 
@@ -4706,7 +4707,7 @@ msgstr "Email and password sign-in is turned off"
 msgid "邮箱尚未验证，验证后才会实际投递每周摘要邮件。"
 msgstr "Your email is unverified. Weekly digests will only be delivered after verification."
 
-#: app/slots/forum-accounts/account-settings.tsx
+#: ../../plugins/auth/src/web/accounts/account-settings.tsx
 msgid "邮箱已更换"
 msgstr "Email changed"
 
@@ -4743,7 +4744,7 @@ msgstr "Failed to accept answer"
 msgid "重做"
 msgstr "Redo"
 
-#: app/slots/forum-accounts/unverified-notice.tsx
+#: ../../plugins/auth/src/web/accounts/unverified-notice.tsx
 msgid "重发验证邮件"
 msgstr "Resend verification email"
 
@@ -4898,7 +4899,7 @@ msgstr "Dismiss report"
 msgid "验证邮箱"
 msgstr "Verify email"
 
-#: app/slots/forum-accounts/unverified-notice.tsx
+#: ../../plugins/auth/src/web/accounts/unverified-notice.tsx
 msgid "验证邮箱后才能发帖和互动。"
 msgstr "Verify your email to post and interact."
 

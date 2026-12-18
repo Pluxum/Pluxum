@@ -1,4 +1,4 @@
-import { isRecord } from '@pluxum/domain'
+import { isRecord, isUnverified } from '@pluxum/domain'
 import { t as tm } from '@lingui/core/macro'
 import { Mail, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -9,7 +9,6 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { StageLink } from '../../components/stage/stage'
 import { IconButton, FormError, Notice, Panel, SectionLabel } from '@pluxum/ui'
 import { getForumJson, postExtJson } from '@pluxum/ui'
-import { isUnverified } from '../forum-accounts/unverified-notice'
 import type { loader as rootLoader } from '../../root'
 import type { SlotProps } from '../slots'
 

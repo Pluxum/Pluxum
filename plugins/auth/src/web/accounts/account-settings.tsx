@@ -1,10 +1,11 @@
 import type { UserProfileDto } from '@pluxum/domain'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { useRevalidator, useRouteLoaderData } from 'react-router'
+import { useRevalidator } from 'react-router'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
+import { useViewer } from '@pluxum/sdk/web'
 import {
 	Button,
 	FormError,
@@ -13,9 +14,8 @@ import {
 	SectionLabel,
 	Timestamp,
 	TextInputField,
+	apiErrorTextOfBody,
 } from '@pluxum/ui'
-import { apiErrorTextOfBody } from '@pluxum/ui'
-import type { loader as rootLoader } from '../../root'
 
 type Account = Readonly<{
 	email: string
@@ -87,7 +87,7 @@ function text(form: FormData, name: string): string {
  */
 export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const isSelf = viewer?.user?.id === profile.user.id
 	const revalidator = useRevalidator()
 	const [me, setMe] = useState<Me | null>(null)
