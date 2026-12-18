@@ -4,9 +4,9 @@ import { createContext, useContext, useState, useSyncExternalStore } from 'react
 import type { ReactNode } from 'react'
 import { useLingui } from '@lingui/react/macro'
 
-import { formatDateTime, formatHumanTime } from './format'
-import { useUiTimeZone } from './context'
-import { StageLink } from './stage-link'
+import { formatDateTime, formatHumanTime } from './format.ts'
+import { useUiTimeZone } from './context.ts'
+import { StageLink } from './stage-link.tsx'
 
 /** Small inline label. `accent` marks the one thing worth noticing (pinned, own role). */
 export type TagTone = 'neutral' | 'accent' | 'warning' | 'danger' | 'success'

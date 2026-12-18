@@ -3,9 +3,9 @@
 // forum-attachments.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { AttachmentsFooter } from './web/attachments/attachments'
-import { AvatarEditor } from './web/attachments/avatar'
-import { UploadButton } from './web/attachments/upload'
+import { AttachmentsFooter } from './web/attachments/attachments.tsx'
+import { AvatarEditor } from './web/attachments/avatar.tsx'
+import { UploadButton } from './web/attachments/upload.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-attachments': {

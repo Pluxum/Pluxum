@@ -24,7 +24,7 @@ import {
 	COLLECTIONS_EXT_ID as EXT_ID,
 	collectionSummariesOf,
 	ownCollectionsOf,
-} from './types'
+} from './types.ts'
 
 /**
  * `post.actions`: 「收藏到…」 in the opening post's menu, for signed-in members. It opens a list

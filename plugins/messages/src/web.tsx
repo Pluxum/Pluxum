@@ -3,8 +3,8 @@
 // The host mounts it only while `/meta` lists forum-messages.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { MessageSettings, MessagesButton, MessageUserButton } from './web/messages/messages'
-import { messagesPage } from './web/messages/messages-page'
+import { MessageSettings, MessagesButton, MessageUserButton } from './web/messages/messages.tsx'
+import { messagesPage } from './web/messages/messages-page.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-messages': {

@@ -9,7 +9,7 @@ import {
 	BountyToolbarButton,
 	PointsBadge,
 	PointsTab,
-} from './web/bounty/bounty'
+} from './web/bounty/bounty.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-bounty': {

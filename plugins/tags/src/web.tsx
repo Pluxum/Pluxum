@@ -3,13 +3,13 @@
 // The editor's `#` suggestions load with the editor (`editor`).
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { HotTags } from './web/tags/hot-tags'
-import { tagPage } from './web/tags/tag-page'
+import { HotTags } from './web/tags/hot-tags.tsx'
+import { tagPage } from './web/tags/tag-page.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-tags': {
 		slots: { 'home.sidebar': HotTags },
 		pages: [tagPage],
-		editor: () => import('./web/tags/editor').then((module) => module.tagsEditor),
+		editor: () => import('./web/tags/editor.ts').then((module) => module.tagsEditor),
 	},
 })

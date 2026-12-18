@@ -5,9 +5,9 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { useFetcher } from 'react-router'
 import { Trans } from '@lingui/react/macro'
 
-import { Button, type ButtonSize, type ButtonTone } from './button'
-import { FormError } from './display'
-import { KeyboardScope } from './keyboard-scope'
+import { Button, type ButtonSize, type ButtonTone } from './button.tsx'
+import { FormError } from './display.tsx'
+import { KeyboardScope } from './keyboard-scope.tsx'
 
 export type MenuItem = Readonly<{
 	id: string

@@ -4,7 +4,7 @@ import { useLingui } from '@lingui/react/macro'
 
 import { UserAvatar } from '@pluxum/sdk/web'
 
-import type { MessageUser } from './types'
+import type { MessageUser } from './types.ts'
 
 /** The value once it has stayed the same for `wait` ms. */
 function useSettled<T>(value: T, wait: number): T {

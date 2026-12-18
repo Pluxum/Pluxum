@@ -4,8 +4,8 @@ import { useHotkey } from '@tanstack/react-hotkeys'
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import { useLingui } from '@lingui/react/macro'
 
-import { Button, IconButton } from './button'
-import { KeyboardScope } from './keyboard-scope'
+import { Button, IconButton } from './button.tsx'
+import { KeyboardScope } from './keyboard-scope.tsx'
 
 export type LightboxImage = Readonly<{ src: string; alt: string }>
 

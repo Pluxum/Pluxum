@@ -2,7 +2,7 @@
 // an extension's components only while `/meta` lists it.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { TrustBadge, TrustHeartbeat, TrustTab } from './web/trust/trust'
+import { TrustBadge, TrustHeartbeat, TrustTab } from './web/trust/trust.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-trust': {

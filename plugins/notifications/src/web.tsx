@@ -3,8 +3,8 @@
 // mounts an extension's components only while `/meta` lists it.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { NotificationBell } from './web/notifications/bell'
-import { notificationsPage } from './web/notifications/notifications-page'
+import { NotificationBell } from './web/notifications/bell.tsx'
+import { notificationsPage } from './web/notifications/notifications-page.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-notifications': {

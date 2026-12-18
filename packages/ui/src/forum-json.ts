@@ -4,7 +4,7 @@ import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
 import { isRecord } from '@pluxum/domain'
 
-import { apiErrorTextOfBody } from './api-errors'
+import { apiErrorTextOfBody } from './api-errors.ts'
 
 /**
  * Fetches JSON from the forum API; throws on a failed request, so Query keeps no answer. The

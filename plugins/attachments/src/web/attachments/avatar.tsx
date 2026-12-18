@@ -5,7 +5,7 @@ import { useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, Panel, SectionLabel, ConfirmDialog } from '@pluxum/ui'
-import { base64Of, callAction, formatSize, useUploadLimits } from './shared'
+import { base64Of, callAction, formatSize, useUploadLimits } from './shared.ts'
 
 const AVATAR_PIXELS = 256
 

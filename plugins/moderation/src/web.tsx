@@ -2,9 +2,9 @@
 // mounts an extension's components only while `/meta` lists it.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { moderationPage } from './web/moderation/moderation-page'
-import { ReportAction } from './web/moderation/report-button'
-import { UserBanManagement, UserBanTab } from './web/moderation/user-ban-tab'
+import { moderationPage } from './web/moderation/moderation-page.tsx'
+import { ReportAction } from './web/moderation/report-button.tsx'
+import { UserBanManagement, UserBanTab } from './web/moderation/user-ban-tab.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-moderation': {

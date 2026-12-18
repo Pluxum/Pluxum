@@ -37,7 +37,7 @@ import {
 	COLLECTION_NAME_MAX,
 	COLLECTIONS_EXT_ID as EXT_ID,
 	type CollectionPageDto,
-} from './types'
+} from './types.ts'
 
 /** What a failed rename or follow says, and which of the two failed (the rename's shows in its dialog). */
 type Failure = Readonly<{ intent: 'update' | 'follow'; message: string }>

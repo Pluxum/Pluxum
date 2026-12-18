@@ -5,11 +5,11 @@ import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { pageCount } from './format'
-import { isDetailPath, LIST_PAGE_PARAM } from './stage-path'
-import { StageLink, useStageNavigate } from './stage-link'
-import { Button } from './button'
-import { KeyboardScope } from './keyboard-scope'
+import { pageCount } from './format.ts'
+import { isDetailPath, LIST_PAGE_PARAM } from './stage-path.ts'
+import { StageLink, useStageNavigate } from './stage-link.tsx'
+import { Button } from './button.tsx'
+import { KeyboardScope } from './keyboard-scope.tsx'
 
 /** Builds a pagination href preserving `pathname` and orthogonal query parameters. */
 export function buildPageHref(

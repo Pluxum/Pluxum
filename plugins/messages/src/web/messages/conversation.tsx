@@ -24,10 +24,10 @@ import {
 	type MenuItem,
 } from '@pluxum/ui'
 
-import { MessagesError, messagesApi } from './api'
-import { MessageBody } from './message-body'
-import type { MessagesOutlet } from './messages-page'
-import { PeoplePicker } from './people-picker'
+import { MessagesError, messagesApi } from './api.ts'
+import { MessageBody } from './message-body.tsx'
+import type { MessagesOutlet } from './messages-page.tsx'
+import { PeoplePicker } from './people-picker.tsx'
 import {
 	conversationName,
 	MESSAGE_BODY_MAX,
@@ -36,7 +36,7 @@ import {
 	type ConversationDto,
 	type MessageDto,
 	type MessageUser,
-} from './types'
+} from './types.ts'
 
 /** Adds messages that are not shown yet, keeping the order of `seq`. */
 function merged(current: readonly MessageDto[], incoming: readonly MessageDto[]): MessageDto[] {

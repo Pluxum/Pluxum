@@ -2,7 +2,7 @@
 // an extension's components only while `/meta` lists it.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { ForwardAction, QuoteCards, QuotedBySidebar } from './web/quotes/quotes'
+import { ForwardAction, QuoteCards, QuotedBySidebar } from './web/quotes/quotes.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-quotes': {
