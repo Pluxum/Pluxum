@@ -574,8 +574,8 @@ msgid "不接收"
 msgstr "Nobody"
 
 #: app/routes/moderation.tsx
-msgid "不支持的审核操作"
-msgstr "Unsupported moderation action"
+#~ msgid "不支持的审核操作"
+#~ msgstr "Unsupported moderation action"
 
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
@@ -587,8 +587,8 @@ msgid "不支持的文件类型（支持 {types}）"
 msgstr "Unsupported file type (supported: {types})"
 
 #: app/routes/notifications.tsx
-msgid "不支持的通知操作"
-msgstr "Unsupported notification action"
+#~ msgid "不支持的通知操作"
+#~ msgstr "Unsupported notification action"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "不能关注自己"
@@ -677,7 +677,7 @@ msgctxt "thread"
 msgid "主题"
 msgstr "Threads"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "主题 #{targetRef}"
 msgstr "Thread #{targetRef}"
 
@@ -685,7 +685,7 @@ msgstr "Thread #{targetRef}"
 msgid "主题与语言"
 msgstr "Theme and language"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "主题举报"
 msgstr "Thread report"
 
@@ -733,7 +733,7 @@ msgstr "Thread actions"
 msgid "举报"
 msgstr "Report"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报人："
 msgstr "Reporter: "
 
@@ -741,15 +741,15 @@ msgstr "Reporter: "
 msgid "举报内容"
 msgstr "Report content"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报列表"
 msgstr "Reports"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报状态筛选"
 msgstr "Report status filter"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报队列"
 msgstr "Report queue"
 
@@ -822,11 +822,11 @@ msgstr "Token owner account"
 msgid "令牌权限范围"
 msgstr "Token scopes"
 
-#: app/routes/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 msgid "会话"
 msgstr "Conversations"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "会话操作"
 msgstr "Conversation actions"
 
@@ -856,12 +856,12 @@ msgstr "Use a plx_... token generated below as a Bearer token to call posting an
 
 #: ../../plugins/auth/src/web/accounts/account-settings.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/admin/rows.tsx
 #: app/components/admin/save-bar.tsx
 #: app/components/forum/post.tsx
 #: app/routes/admin-site.tsx
-#: app/routes/conversation.tsx
 msgid "保存"
 msgstr "Save"
 
@@ -946,8 +946,8 @@ msgstr "Base role (site)"
 msgid "全站角色"
 msgstr "Role (site)"
 
-#: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "全部"
 msgstr "All"
 
@@ -963,7 +963,7 @@ msgstr "Mark all as read"
 msgid "全部权限"
 msgstr "All permissions"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "全部标为已读"
 msgstr "Mark all as read"
 
@@ -979,7 +979,7 @@ msgstr "All roles"
 msgid "全部退出"
 msgstr "Log out everywhere"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "全部通知"
 msgstr "All notifications"
 
@@ -1000,7 +1000,7 @@ msgstr "Public"
 msgid "公开投票人"
 msgstr "Show who voted"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "共 {queueTotal} 条"
 msgstr "{queueTotal, plural, one {# item} other {# items}}"
 
@@ -1035,10 +1035,10 @@ msgstr "Follow people or categories to see their posts here."
 #: ../../packages/ui/src/bottom-sheet.tsx
 #: ../../packages/ui/src/lightbox.tsx
 #: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 #: app/components/dock/composer-dock.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/shell/shortcut-sheet.tsx
-#: app/routes/conversation.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "关闭"
@@ -1123,7 +1123,7 @@ msgstr "Write an annotation for the selected text…"
 msgid "写回复…"
 msgstr "Write a reply…"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "写消息…"
 msgstr "Write a message…"
 
@@ -1221,7 +1221,7 @@ msgstr "Create Forked Topic"
 msgid "创建版块"
 msgstr "Create category"
 
-#: app/routes/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 msgid "创建群聊"
 msgstr "Create group"
 
@@ -1238,12 +1238,12 @@ msgstr "Delete"
 msgid "删除 Webhook 订阅？"
 msgstr "Delete webhook subscription?"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: app/routes/thread.tsx
 msgid "删除主题"
 msgstr "Delete thread"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "删除内容"
 msgstr "Delete content"
 
@@ -1522,11 +1522,11 @@ msgstr "Reply reward"
 msgid "发起悬赏托管"
 msgstr "Bounty escrowed"
 
-#: app/routes/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 msgid "发起聊天"
 msgstr "New chat"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "发送"
 msgstr "Send"
 
@@ -1542,7 +1542,7 @@ msgstr "Send failed due to a network error or no server response. Please try aga
 msgid "发送失败，请重试"
 msgstr "Couldn’t send. Try again."
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "发送失败，请重试。"
 msgstr "Couldn’t send. Try again."
 
@@ -1564,6 +1564,8 @@ msgstr "Unfollow"
 #: ../../plugins/bounty/src/web/bounty/bounty.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
@@ -1574,9 +1576,7 @@ msgstr "Unfollow"
 #: app/components/forum/post.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/routes/admin-site.tsx
-#: app/routes/conversation.tsx
 #: app/routes/home.tsx
-#: app/routes/messages.tsx
 #: app/routes/thread-new.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
@@ -1808,27 +1808,27 @@ msgstr "Spam or malicious promotion"
 msgid "基本资料"
 msgstr "Profile"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理举报"
 msgstr "Resolve report"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理备注"
 msgstr "Resolution note"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理并删除主题"
 msgstr "Resolve and delete thread"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理并删除内容"
 msgstr "Resolve and delete content"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "备注：{resolutionNote}"
 msgstr "Note: {resolutionNote}"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "备注（可选）"
 msgstr "Note (optional)"
 
@@ -1945,26 +1945,26 @@ msgstr "Allowed"
 msgid "实际禁止"
 msgstr "Denied"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/user-menu.tsx
-#: app/routes/moderation.tsx
 msgid "审核"
 msgstr "Moderation"
 
 #: app/routes/moderation.tsx
-msgid "审核功能未启用"
-msgstr "Moderation is not enabled"
+#~ msgid "审核功能未启用"
+#~ msgstr "Moderation is not enabled"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核日志"
 msgstr "Moderation log"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核视图"
 msgstr "Moderation view"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核队列"
 msgstr "Moderation queue"
 
@@ -2025,12 +2025,12 @@ msgstr "Ban Management"
 msgid "封禁至"
 msgstr "Ban ends"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
-#: app/routes/moderation.tsx
 msgid "封禁账号"
 msgstr "Ban account"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "将「{removeName}」移出群聊？"
 msgstr "Remove \"{removeName}\" from this group chat?"
 
@@ -2103,7 +2103,7 @@ msgstr "Sent, resend in {cooldown}s"
 msgid "已吊销"
 msgstr "Revoked"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已处理"
 msgstr "Resolved"
 
@@ -2192,7 +2192,7 @@ msgstr "Locked"
 msgid "已附加投票、悬赏或现场模式时不可设为定时或胶囊"
 msgstr "Scheduling is unavailable when a poll, bounty, or live mode is attached"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已驳回"
 msgstr "Dismissed"
 
@@ -2205,7 +2205,7 @@ msgctxt "post"
 msgid "帖子"
 msgstr "Post"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "帖子举报"
 msgstr "Post report"
 
@@ -2241,7 +2241,7 @@ msgstr "Enable selection annotations"
 msgid "开启现场模式"
 msgstr "Start Live Mode"
 
-#: app/routes/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 msgid "开始"
 msgstr "Start"
 
@@ -2305,7 +2305,7 @@ msgstr "Current filters are too narrow. Try resetting them and searching again."
 msgid "待发布的定时内容"
 msgstr "Pending Scheduled Posts"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "待处理"
 msgstr "Open"
 
@@ -2386,7 +2386,7 @@ msgstr "Bounty active"
 msgid "成员"
 msgstr "Member"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "成员列表"
 msgstr "Members"
 
@@ -2394,8 +2394,8 @@ msgstr "Members"
 msgid "成员可直接编辑并保留修订历史"
 msgstr "Members can collaboratively edit with full revision history"
 
-#: app/routes/conversation.tsx
-#: app/routes/messages.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 msgid "我"
 msgstr "You"
 
@@ -2522,8 +2522,8 @@ msgstr "Push failed. Try again"
 msgid "推送通知"
 msgstr "Push notifications"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
-#: app/routes/moderation.tsx
 msgid "提交举报"
 msgstr "Submit report"
 
@@ -2643,10 +2643,12 @@ msgstr "Action failed"
 #: ../../plugins/digest/src/web/digest/digest.tsx
 #: ../../plugins/follows/src/web/follows/follow.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 #: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: ../../plugins/push/src/web/push/push-settings.tsx
-#: app/routes/conversation.tsx
-#: app/routes/messages.tsx
 msgid "操作失败，请重试"
 msgstr "Failed. Try again"
 
@@ -2912,7 +2914,7 @@ msgstr "Show password"
 msgid "暂无主题"
 msgstr "No threads yet"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无举报"
 msgstr "No reports"
 
@@ -2932,7 +2934,7 @@ msgstr "No annotations yet"
 msgid "暂无动态"
 msgstr "No notes yet"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无审核日志"
 msgstr "No moderation log yet"
 
@@ -2940,7 +2942,7 @@ msgstr "No moderation log yet"
 msgid "暂无帖子"
 msgstr "No posts yet"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无待处理举报"
 msgstr "No open reports"
 
@@ -2960,7 +2962,7 @@ msgstr "No collections yet. Create one below"
 msgid "暂无映射记录"
 msgstr "No alias mappings recorded"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "暂无未读"
 msgstr "No unread notifications"
 
@@ -2974,7 +2976,7 @@ msgstr "Unavailable"
 msgid "暂无版块"
 msgstr "No categories yet"
 
-#: app/routes/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 msgid "暂无私信"
 msgstr "No messages yet"
 
@@ -2983,7 +2985,7 @@ msgid "暂无讨论"
 msgstr "No discussions yet"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "暂无通知"
 msgstr "No notifications yet"
 
@@ -3007,7 +3009,7 @@ msgstr "Change email"
 msgid "更换邮箱后，需前往新邮箱点击验证链接确认后才能恢复全部权限。"
 msgstr "After changing your email, verify the new address via the link we send to restore full access."
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "更早的消息"
 msgstr "Earlier messages"
 
@@ -3045,7 +3047,7 @@ msgstr "Internal server error"
 msgid "期限"
 msgstr "Duration"
 
-#: app/components/messages/people-picker.tsx
+#: ../../plugins/messages/src/web/messages/people-picker.tsx
 msgid "未找到匹配成员"
 msgstr "No matching members found"
 
@@ -3066,11 +3068,11 @@ msgid "未知的角色"
 msgstr "Unknown role"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "未读"
 msgstr "Unread"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "未读通知"
 msgstr "Unread notifications"
 
@@ -3159,16 +3161,16 @@ msgstr "Searching…"
 msgid "查找相似或已解决讨论"
 msgstr "Find Similar or Solved Discussions"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看主页"
 msgstr "View profile"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看全部通知"
 msgstr "View all notifications"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看帖子"
 msgstr "View post"
 
@@ -3176,19 +3178,19 @@ msgstr "View post"
 msgid "查看待发布队列"
 msgstr "View scheduled queue"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看收藏夹"
 msgstr "View collection"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "查看目标"
 msgstr "View target"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看私信"
 msgstr "View message"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看详情"
 msgstr "View details"
 
@@ -3200,8 +3202,8 @@ msgstr "Checking…"
 msgid "查重"
 msgstr "Similar"
 
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/lib/hotkeys.ts
-#: app/routes/notifications.tsx
 msgid "标为已读"
 msgstr "Mark as read"
 
@@ -3209,7 +3211,7 @@ msgstr "Mark as read"
 msgid "标志"
 msgstr "Logo"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "标记已处理"
 msgstr "Mark resolved"
 
@@ -3295,7 +3297,7 @@ msgstr "Loading roles…"
 msgid "正在搜索帖子…"
 msgstr "Searching posts…"
 
-#: app/components/messages/people-picker.tsx
+#: ../../plugins/messages/src/web/messages/people-picker.tsx
 msgid "正在查找成员…"
 msgstr "Searching members…"
 
@@ -3311,7 +3313,7 @@ msgstr "Active"
 msgid "正文和回复会一并保留。"
 msgstr "The post and replies will be kept."
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "此操作将删除被举报目标并标记举报为已处理，无法撤销。"
 msgstr "This will delete the reported content and mark the report resolved. This cannot be undone."
 
@@ -3366,7 +3368,7 @@ msgstr "Not granted"
 msgid "没有权限"
 msgstr "Permission denied"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "没有权限访问审核队列"
 msgstr "You do not have access to the moderation queue"
 
@@ -3406,14 +3408,14 @@ msgstr "Browse latest discussions"
 msgid "浏览器已拒绝通知权限"
 msgstr "The browser blocked notifications"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "消息内容"
 msgstr "Message"
 
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: app/components/admin/members.tsx
 #: app/routes/admin-user.tsx
-#: app/routes/conversation.tsx
 msgid "添加"
 msgstr "Add"
 
@@ -3421,8 +3423,8 @@ msgstr "Add"
 msgid "添加到主屏幕后可开启"
 msgstr "Add the forum to your Home Screen to turn this on"
 
-#: app/components/messages/people-picker.tsx
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/messages/src/web/messages/people-picker.tsx
 msgid "添加成员"
 msgstr "Add people"
 
@@ -3459,7 +3461,7 @@ msgstr "Guest"
 msgid "游客和成员是自动拥有的角色，不能手动分配"
 msgstr "Guest and member are implied roles and cannot be assigned"
 
-#: app/routes/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 msgid "点击上方「发起聊天」开始对话"
 msgstr "Click \"New chat\" above to start a conversation"
 
@@ -3604,19 +3606,19 @@ msgstr "Start with a lowercase letter; use a-z, 0-9, -, _; no trailing symbol"
 msgid "用途说明（可选）"
 msgstr "Description (optional)"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由 <0>{resolverName}</0> 处理"
 msgstr "Resolved by <0>{resolverName}</0>"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由 <0>{resolverName}</0> 驳回"
 msgstr "Dismissed by <0>{resolverName}</0>"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由管理人员处理"
 msgstr "Resolved by staff"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由管理人员驳回"
 msgstr "Dismissed by staff"
 
@@ -3624,13 +3626,13 @@ msgstr "Dismissed by staff"
 msgid "留空则按名称生成"
 msgstr "Leave empty to generate it from the name"
 
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/components/shell/user-menu.tsx
 #: app/routes/login.tsx
-#: app/routes/messages.tsx
-#: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 #: app/routes/thread.tsx
 msgid "登录"
 msgstr "Log in"
@@ -3684,7 +3686,7 @@ msgstr "Target time"
 msgid "目标版块"
 msgstr "Target category"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "目标用户："
 msgstr "Target user: "
 
@@ -3722,11 +3724,11 @@ msgstr "Confirm Cancel"
 msgid "确认吊销"
 msgstr "Confirm Revoke"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "确认处理并删除主题？"
 msgstr "Resolve report and delete thread?"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "确认处理并删除内容？"
 msgstr "Resolve report and delete content?"
 
@@ -3794,10 +3796,10 @@ msgstr "Community"
 msgid "禁止"
 msgstr "Deny"
 
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 #: ../../plugins/messages/src/web/messages/messages.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
-#: app/routes/messages.tsx
 msgid "私信"
 msgstr "Messages"
 
@@ -3811,8 +3813,8 @@ msgid "私信（{unread} 条未读）"
 msgstr "Messages ({unread} unread)"
 
 #: app/routes/messages.tsx
-msgid "私信功能未启用"
-msgstr "Messages are not turned on"
+#~ msgid "私信功能未启用"
+#~ msgstr "Messages are not turned on"
 
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/collections/src/web/collections/collections.tsx
@@ -3852,14 +3854,14 @@ msgid "移动到其他版块"
 msgstr "Move to another category"
 
 #: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
-#: app/routes/conversation.tsx
 msgid "移除"
 msgstr "Remove"
 
 #. placeholder {0}: user.displayName
-#: app/components/messages/people-picker.tsx
+#: ../../plugins/messages/src/web/messages/people-picker.tsx
 msgid "移除 {0}"
 msgstr "Remove {0}"
 
@@ -4061,7 +4063,7 @@ msgctxt "menu action"
 msgid "置顶"
 msgstr "Pin"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "群主"
 msgstr "Owner"
 
@@ -4069,17 +4071,17 @@ msgstr "Owner"
 msgid "群聊最多 {max} 人"
 msgstr "A group can have at most {max} people"
 
-#: app/routes/conversation.tsx
-#: app/routes/messages.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 msgid "群聊名称"
 msgstr "Group name"
 
-#: app/routes/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 msgid "群聊名称（可选）"
 msgstr "Group name (optional)"
 
 #. placeholder {0}: members.length
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "群聊成员 ({0})"
 msgstr "Group members ({0})"
 
@@ -4184,7 +4186,7 @@ msgstr "Inline code"
 msgid "补充说明（可选）"
 msgstr "Opening note (optional)"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "被举报作者："
 msgstr "Reported author: "
 
@@ -4246,8 +4248,8 @@ msgstr "Remind me at unlock"
 msgid "解除后该成员将恢复正常发帖与互动权限。"
 msgstr "Once unbanned, this member will regain normal posting and interaction access."
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
-#: app/routes/moderation.tsx
 msgid "解除封禁"
 msgstr "Unban"
 
@@ -4367,10 +4369,10 @@ msgid "说点什么…"
 msgstr "Say something…"
 
 #: ../../packages/ui/src/api-errors.ts
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/routes/admin.tsx
-#: app/routes/messages.tsx
-#: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 msgid "请先登录"
 msgstr "Please log in first"
 
@@ -4509,7 +4511,7 @@ msgstr "Type keywords to search"
 msgid "输入关键词排查重复主题"
 msgstr "Enter keywords to check for duplicate discussions"
 
-#: app/components/messages/people-picker.tsx
+#: ../../plugins/messages/src/web/messages/people-picker.tsx
 msgid "输入昵称或用户名"
 msgstr "Type a name or username"
 
@@ -4546,7 +4548,7 @@ msgstr "Back to list"
 msgid "返回登录"
 msgstr "Back to sign in"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "返回私信列表"
 msgstr "Back to messages"
 
@@ -4555,11 +4557,10 @@ msgid "返回结果"
 msgstr "Back to results"
 
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
-#: app/routes/moderation.tsx
-#: app/routes/notifications.tsx
 #: app/routes/verify-email.tsx
 msgid "返回首页"
 msgstr "Back to home"
@@ -4572,7 +4573,7 @@ msgstr "Remote Fediverse handle"
 msgid "违法或不当内容"
 msgstr "Illegal or inappropriate content"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "连接中断，正在重连…"
 msgstr "Connection lost, reconnecting…"
 
@@ -4580,7 +4581,7 @@ msgstr "Connection lost, reconnecting…"
 msgid "退出"
 msgstr "Log out"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgctxt "leave a group"
 msgid "退出"
 msgstr "Leave"
@@ -4593,11 +4594,11 @@ msgstr "Log out everywhere"
 msgid "退出所有设备？"
 msgstr "Log out everywhere?"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "退出群聊"
 msgstr "Leave group"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "退出这个群聊？"
 msgstr "Leave this group?"
 
@@ -4609,7 +4610,7 @@ msgstr "Selected text does not match the post body"
 msgid "选择"
 msgstr "select"
 
-#: app/routes/messages.tsx
+#: ../../plugins/messages/src/web/messages/messages-page.tsx
 msgid "选择一个会话"
 msgstr "Pick a conversation"
 
@@ -4649,9 +4650,9 @@ msgid "通用"
 msgstr "General"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
-#: app/routes/notifications.tsx
 msgid "通知"
 msgstr "Notifications"
 
@@ -4664,10 +4665,10 @@ msgid "通知与隐私"
 msgstr "Notifications & Privacy"
 
 #: app/routes/notifications.tsx
-msgid "通知功能未启用"
-msgstr "Notifications are not enabled"
+#~ msgid "通知功能未启用"
+#~ msgstr "Notifications are not enabled"
 
-#: app/routes/notifications.tsx
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "通知筛选"
 msgstr "Notification filter"
 
@@ -4751,11 +4752,11 @@ msgstr "Resend verification email"
 msgid "重发验证邮件（{cooldown}s）"
 msgstr "Resend verification email ({cooldown}s)"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "重命名"
 msgstr "Rename"
 
-#: app/routes/conversation.tsx
+#: ../../plugins/messages/src/web/messages/conversation.tsx
 msgid "重命名群聊"
 msgstr "Rename group"
 
@@ -4886,11 +4887,11 @@ msgstr "The colour must look like #rrggbb"
 msgid "首页内容切换"
 msgstr "Home content"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "驳回"
 msgstr "Dismiss"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "驳回举报"
 msgstr "Dismiss report"
 

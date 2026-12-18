@@ -14,11 +14,6 @@ import type {
 	CommunityDto,
 	FloorLocationDto,
 	MetaDto,
-	ModerationLogPageDto,
-	ModerationQueuePageDto,
-	ModerationQueueStatus,
-	ModerationReportDto,
-	NotificationPageDto,
 	PageDto,
 	PostDto,
 	RecentThreadsDto,
@@ -35,7 +30,6 @@ import { t } from '@lingui/core/macro'
 import { data } from 'react-router'
 
 import type { feedQuery } from './home'
-import type { ConversationDetail, ConversationList } from './messages'
 import { apiErrorText } from '@pluxum/ui'
 import { localizeBody } from './notices'
 import { i18nFromRequest } from './i18n.server'
@@ -274,49 +268,6 @@ export function buildSearchApiPath(query: SearchRequest): string {
 	})
 }
 
-export type NotificationsQuery = Readonly<{
-	page?: number
-	pageSize?: number
-	unreadOnly?: boolean
-}>
-
-/** Builds the `/ext/forum-notifications/list?...` API path from a `NotificationsQuery`. */
-export function buildNotificationsApiPath(query: NotificationsQuery = {}): string {
-	return withQuery('/ext/forum-notifications/list', {
-		unreadOnly: query.unreadOnly === true,
-		page: pageIfAfterFirst(query.page),
-		pageSize: query.pageSize,
-	})
-}
-
-export type ModerationQueueQuery = Readonly<{
-	status?: ModerationQueueStatus
-	page?: number
-	pageSize?: number
-}>
-
-/** Builds the `/ext/forum-moderation/queue?...` API path from a `ModerationQueueQuery`. */
-export function buildModerationQueueApiPath(query: ModerationQueueQuery = {}): string {
-	return withQuery('/ext/forum-moderation/queue', {
-		status: query.status !== undefined && query.status !== 'open' ? query.status : undefined,
-		page: pageIfAfterFirst(query.page),
-		pageSize: query.pageSize,
-	})
-}
-
-export type ModerationLogsQuery = Readonly<{
-	page?: number
-	pageSize?: number
-}>
-
-/** Builds the `/ext/forum-moderation/logs?...` API path from a `ModerationLogsQuery`. */
-export function buildModerationLogsApiPath(query: ModerationLogsQuery = {}): string {
-	return withQuery('/ext/forum-moderation/logs', {
-		page: pageIfAfterFirst(query.page),
-		pageSize: query.pageSize,
-	})
-}
-
 export const forumApi = {
 	meta: (request: Request) => call<MetaDto>(request, '/meta'),
 	categories: async (request: Request): Promise<ApiResult<{ items: ViewerCategoryDto[] }>> => {
@@ -330,49 +281,12 @@ export const forumApi = {
 	community: (request: Request) => call<CommunityDto>(request, '/community'),
 	search: (request: Request, query: SearchRequest) =>
 		call<SearchPageDto>(request, buildSearchApiPath(query)),
-	notifications: (request: Request, query: NotificationsQuery = {}) =>
-		call<NotificationPageDto>(request, buildNotificationsApiPath(query)),
 	unreadNotificationsCount: async (
 		request: Request,
 	): Promise<ApiResult<Readonly<{ count: number }>>> => {
 		if (!hasForumSessionCookie(request)) return { ok: true, value: { count: 0 } }
 		return call<Readonly<{ count: number }>>(request, '/ext/forum-notifications/unread-count')
 	},
-	markNotificationRead: (request: Request, id: string) =>
-		call<Readonly<{ id: string; read: true; readAt: string; unreadCount: number }>>(
-			request,
-			'/ext/forum-notifications/mark-read',
-			{
-				method: 'POST',
-				body: { id },
-			},
-		),
-	markAllNotificationsRead: (request: Request) =>
-		call<Readonly<{ marked: number; unreadCount: 0 }>>(
-			request,
-			'/ext/forum-notifications/mark-all-read',
-			{
-				method: 'POST',
-				body: {},
-			},
-		),
-	moderationQueue: (request: Request, query: ModerationQueueQuery = {}) =>
-		call<ModerationQueuePageDto>(request, buildModerationQueueApiPath(query)),
-	moderationLogs: (request: Request, query: ModerationLogsQuery = {}) =>
-		call<ModerationLogPageDto>(request, buildModerationLogsApiPath(query)),
-	resolveReport: (
-		request: Request,
-		body: Readonly<{
-			reportId: string
-			decision: 'resolved' | 'dismissed'
-			deleteTarget?: boolean
-			note?: string
-		}>,
-	) =>
-		call<ModerationReportDto>(request, '/ext/forum-moderation/resolve', {
-			method: 'POST',
-			body,
-		}),
 	createCategory: (
 		request: Request,
 		body: Readonly<{ name: string; slug?: string; description?: string }>,
@@ -464,10 +378,6 @@ export const forumApi = {
 			method: 'PATCH',
 			body,
 		}),
-	/** The signed-in member's conversations (Pluxum Messages). */
-	conversations: (request: Request) => call<ConversationList>(request, '/ext/forum-messages/list'),
-	conversation: (request: Request, id: string) =>
-		call<ConversationDetail>(request, `/ext/forum-messages/get?id=${encodeURIComponent(id)}`),
 	extAction: (request: Request, extId: string, action: string, body: unknown) =>
 		call<unknown>(request, `/ext/${encodeURIComponent(extId)}/${encodeURIComponent(action)}`, {
 			method: 'POST',

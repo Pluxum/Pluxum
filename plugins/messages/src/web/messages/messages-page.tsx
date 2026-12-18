@@ -1,44 +1,49 @@
-import { LogIn, MessageCircleOff, MessagesSquare, PenSquare, Users } from 'lucide-react'
+import { loginHref } from '@pluxum/domain'
+import { LogIn, MessagesSquare, PenSquare, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Outlet, useMatch, useRouteLoaderData, type ShouldRevalidateFunction } from 'react-router'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import type { Route } from './+types/messages'
-import { PeoplePicker } from '../components/messages/people-picker'
-import { UserAvatar } from '../components/forum/user-avatar'
-import { StageLink, useStageNavigate } from '../components/stage/stage'
 import {
+	defineWebPluginPage,
+	useMessagesVersion,
+	useMeta,
+	UserAvatar,
+	useSetMessagesUnread,
+	type WebPluginPageProps,
+} from '@pluxum/sdk/web'
+import {
+	apiErrorTextOfBody,
 	Button,
 	ButtonAnchor,
+	DialogModal,
 	EmptyState,
 	FormError,
 	PageHeader,
 	Panel,
+	StageLink,
 	Timestamp,
-	DialogModal,
+	useStageNavigate,
 } from '@pluxum/ui'
-import { apiErrorTextOfBody } from '@pluxum/ui'
-import { forumApi, orThrow } from '../lib/forum-api.server'
-import { i18nOfRoot } from '../lib/i18n'
-import { loginHref } from '../lib/login'
+
+import { MessagesError, messagesApi } from './api'
+import { Conversation } from './conversation'
+import { PeoplePicker } from './people-picker'
 import {
 	conversationName,
 	MESSAGES_EXT_ID,
-	MessagesError,
-	messagesApi,
 	otherMember,
-	setUnread,
-	useMessagesVersion,
+	type ConversationDetail,
 	type ConversationDto,
+	type ConversationList,
 	type MessageUser,
-} from '../lib/messages'
-import { pageTitle } from '../lib/site'
-import { defineStage } from '../lib/stage'
-import type { loader as rootLoader } from '../root'
-import { isExtensionRunning } from '../lib/extensions'
+} from './types'
 
-export const handle = defineStage({ layer: 'page', nav: true, wide: true })
+/** What the page shows: the viewer's conversations, or the sign-in prompt (`viewerId` null). */
+export type MessagesPageData = Readonly<{
+	viewerId: string | null
+	list: ConversationList | null
+}>
 
 /** What the open conversation tells the list around it. */
 export type MessagesOutlet = Readonly<{
@@ -47,38 +52,24 @@ export type MessagesOutlet = Readonly<{
 	refresh: () => void
 }>
 
-export function meta({ matches }: Route.MetaArgs): Route.MetaDescriptors {
-	return [{ title: pageTitle(matches[0].loaderData, tm(i18nOfRoot(matches[0].loaderData))`私信`) }]
-}
-
-export async function loader({ request }: Route.LoaderArgs) {
-	const forum = orThrow(await forumApi.meta(request))
-	const available = isExtensionRunning(forum, MESSAGES_EXT_ID)
-	if (!available) return { available, viewerId: null, list: null }
-	const viewerId = forum.viewer.user?.id ?? null
-	if (viewerId === null) return { available, viewerId, list: null }
-	return { available, viewerId, list: orThrow(await forumApi.conversations(request)) }
-}
-
-// Opening another conversation keeps the list; it reloads itself when something arrives.
-export const shouldRevalidate: ShouldRevalidateFunction = ({
-	currentUrl,
-	nextUrl,
-	formMethod,
-	defaultShouldRevalidate,
-}) =>
-	formMethod === undefined &&
-	currentUrl.pathname.startsWith('/messages') &&
-	nextUrl.pathname.startsWith('/messages')
-		? false
-		: defaultShouldRevalidate
-
-export default function Messages({ loaderData }: Route.ComponentProps) {
+function Messages({
+	data,
+	params,
+	renderDetail,
+}: WebPluginPageProps<MessagesPageData, MessagesOutlet>) {
 	const { t } = useLingui()
-	const auth = useRouteLoaderData<typeof rootLoader>('root')?.meta?.auth
-	const { available, viewerId } = loaderData
-	const open = useMatch('/messages/:id')?.params.id
-	const [list, setList] = useState(loaderData.list)
+	const auth = useMeta()?.auth
+	const setUnread = useSetMessagesUnread()
+	const { viewerId } = data
+	const open = renderDetail === null ? undefined : params.id
+	const [list, setList] = useState(data.list)
+	// Every visit brings the list again (the page's loader runs with each conversation): take it
+	// over, then let the live connection keep it current.
+	const [loaded, setLoaded] = useState(data.list)
+	if (data.list !== loaded) {
+		setLoaded(data.list)
+		setList(data.list)
+	}
 	const [starting, setStarting] = useState(false)
 	const version = useMessagesVersion()
 	const [refreshes, setRefreshes] = useState(0)
@@ -99,16 +90,8 @@ export default function Messages({ loaderData }: Route.ComponentProps) {
 		return () => {
 			live = false
 		}
-	}, [version, refreshes])
+	}, [version, refreshes, setUnread])
 
-	if (!available) {
-		return (
-			<>
-				<PageHeader title={t`私信`} />
-				<EmptyState icon={MessageCircleOff} title={t`私信功能未启用`} />
-			</>
-		)
-	}
 	if (viewerId === null || list === null) {
 		return (
 			<>
@@ -174,7 +157,7 @@ export default function Messages({ loaderData }: Route.ComponentProps) {
 								<Trans>选择一个会话</Trans>
 							</p>
 						) : (
-							<Outlet context={outlet} />
+							renderDetail?.(outlet)
 						)}
 					</section>
 				</Panel>
@@ -324,3 +307,39 @@ function StartDialog({
 		</DialogModal>
 	)
 }
+
+/**
+ * `/messages` and `/messages/:id`: the conversations beside the open one (one at a time on a
+ * phone). The page keeps the list and starts conversations; the detail is the conversation.
+ * 404 while Pluxum Messages is stopped.
+ */
+export const messagesPage = defineWebPluginPage<
+	MessagesPageData,
+	ConversationDetail | null,
+	MessagesOutlet
+>({
+	path: '/messages',
+	nav: true,
+	wide: true,
+	async loader({ api, meta, i18n }) {
+		const title = tm(i18n)`私信`
+		const viewerId = meta.viewer.user?.id ?? null
+		if (viewerId === null) return { data: { viewerId, list: null }, title }
+		const list = api.orThrow(await api.call<ConversationList>(`/ext/${MESSAGES_EXT_ID}/list`))
+		return { data: { viewerId, list }, title }
+	},
+	component: Messages,
+	detail: {
+		path: ':id',
+		async loader({ params, api, meta }) {
+			// A visitor sees the sign-in prompt, which has no conversation to show.
+			if (meta.viewer.user === null) return { data: null }
+			const query = new URLSearchParams({ id: params.id ?? '' })
+			const detail = api.orThrow(
+				await api.call<ConversationDetail>(`/ext/${MESSAGES_EXT_ID}/get?${query}`),
+			)
+			return { data: detail }
+		},
+		component: Conversation,
+	},
+})
