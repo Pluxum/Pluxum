@@ -1818,6 +1818,12 @@ importers:
 
   plugins/push:
     dependencies:
+      '@lingui/core':
+        specifier: catalog:frontend
+        version: 6.12.0(@babel/core@7.29.7(supports-color@10.2.2))
+      '@lingui/react':
+        specifier: catalog:frontend
+        version: 6.12.0(@babel/core@7.29.7(supports-color@10.2.2))(react@19.3.1)
       '@pluxum/api':
         specifier: workspace:*
         version: link:../api
@@ -1833,6 +1839,9 @@ importers:
       '@pluxum/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
+      '@pluxum/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       better-result:
         specifier: catalog:backend
         version: 3.0.1
@@ -1852,6 +1861,12 @@ importers:
       '@types/node':
         specifier: catalog:tooling
         version: 26.6.6
+      '@types/react':
+        specifier: catalog:frontend
+        version: 19.3.0
+      react:
+        specifier: catalog:frontend
+        version: 19.3.1
       typescript:
         specifier: catalog:tooling
         version: 7.0.2

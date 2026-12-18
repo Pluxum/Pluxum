@@ -1,10 +1,9 @@
 import type { UserProfileDto } from '@pluxum/domain'
 import { useEffect, useState } from 'react'
-import { useRouteLoaderData } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { Button, FormError, Panel, SectionLabel } from '@pluxum/ui'
-import type { loader as rootLoader } from '../../root'
+import { useViewer } from '@pluxum/sdk/web'
 
 const BASE = '/api/forum/ext/forum-push'
 
@@ -77,7 +76,7 @@ type View =
 /** `user.profile.tabs` (own profile only): push notices on this device. */
 export function PushSettings({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const viewer = useViewer()
 	const isSelf = viewer?.user?.id === profile.user.id
 	const [view, setView] = useState<View>({ kind: 'loading' })
 	const [busy, setBusy] = useState(false)
