@@ -128,7 +128,9 @@ export default defineConfig({
 		}),
 	],
 	ssr: {
-		external: WEB_SSR_EXTERNALS.filter((id) => !BUILT_IN_PLUGINS.has(id)),
+		// `@pluxum/ui` carries Lingui macros, which only Vite's babel pass compiles, so dev transforms
+		// its source like a built-in plugin's; production loads its packed `dist`.
+		external: WEB_SSR_EXTERNALS.filter((id) => !BUILT_IN_PLUGINS.has(id) && id !== '@pluxum/ui'),
 	},
 	environments: {
 		client: {
