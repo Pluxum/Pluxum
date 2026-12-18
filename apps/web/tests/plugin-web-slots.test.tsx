@@ -1,7 +1,8 @@
 // Which slots each moved extension serves from its package's web entry, and what its plain
 // components draw through the host bridge.
 import { I18nProvider } from '@lingui/react'
-import type { PostDto, ThreadDto } from '@pluxum/domain'
+import type { PostDto, ThreadDto, UserProfileDto } from '@pluxum/domain'
+import type { MenuItem } from '@pluxum/ui'
 import { WebHostProvider } from '@pluxum/sdk/web'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -20,6 +21,7 @@ const SERVED: Readonly<Record<string, readonly string[]>> = {
 	'forum-activitypub': ['user.profile.tabs'],
 	'forum-digest': ['home.banner', 'user.profile.tabs'],
 	'forum-accounts': ['shell.notice', 'user.profile.tabs'],
+	'forum-moderation': ['post.actions', 'user.manage', 'user.profile.tabs'],
 	'forum-anonymous': ['composer.toolbar', 'post.footer', 'thread.badges'],
 	'forum-wiki': ['post.actions', 'post.footer', 'thread.badges'],
 	'forum-live': ['composer.toolbar', 'post.actions', 'thread.badges', 'thread.header'],
@@ -43,6 +45,11 @@ function threadOf(ext: Record<string, unknown>): ThreadDto {
 function postOf(number: number, ext: Record<string, unknown>): PostDto {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only `number` and `ext` matter to these components
 	return { id: 'p1', number, ext } as unknown as PostDto
+}
+
+function profileOf(ext: Record<string, unknown>): UserProfileDto {
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only `user`, `roles` and `ext` matter to these components
+	return { user: { id: 'u-ann' }, roles: [], ext } as unknown as UserProfileDto
 }
 
 function slotOf(extId: string, name: string) {
@@ -126,5 +133,47 @@ describe('moved slot components', () => {
 		const reply = await render({ uiSlots: [], viewer }, <Toggle opening={false} />)
 		expect(container.textContent).toBe('')
 		await act(async () => reply.unmount())
+	})
+
+	it('shows the ban banner of a banned member to staff only as the plugin reports it', async () => {
+		const Tab = slotOf('forum-moderation', 'user.profile.tabs')
+		const viewer = {
+			user: { id: 'u-me', handle: 'me', displayName: 'Me' },
+			roles: ['moderator'],
+			permissions: ['moderation.ban'],
+		}
+		const banned = await render(
+			{ uiSlots: [], viewer },
+			<Tab profile={profileOf({ 'forum-moderation': { banned: true, reason: '广告' } })} />,
+		)
+		expect(container.textContent).toContain('已封禁')
+		expect(container.textContent).toContain('广告')
+		await act(async () => banned.unmount())
+
+		const clean = await render({ uiSlots: [], viewer }, <Tab profile={profileOf({})} />)
+		expect(container.textContent).toBe('')
+		await act(async () => clean.unmount())
+	})
+
+	it('adds 「举报」 to the post menu of a signed-in member only', async () => {
+		const Report = slotOf('forum-moderation', 'post.actions')
+		const user = { id: 'u-me', handle: 'me', displayName: 'Me' }
+		const seen: Array<readonly MenuItem[]> = []
+		const post = { ...postOf(2, {}), deleted: false }
+
+		const member = await render(
+			{ uiSlots: [], viewer: { user, roles: [], permissions: [] } },
+			<Report post={post} setMenuItems={(items: readonly MenuItem[]) => seen.push(items)} />,
+		)
+		expect(seen.at(-1)?.map((item) => item.label)).toEqual(['举报'])
+		await act(async () => member.unmount())
+
+		seen.length = 0
+		const guest = await render(
+			{ uiSlots: [], viewer: { user: null, roles: [], permissions: [] } },
+			<Report post={post} setMenuItems={(items: readonly MenuItem[]) => seen.push(items)} />,
+		)
+		expect(seen.at(-1)).toEqual([])
+		await act(async () => guest.unmount())
 	})
 })

@@ -30,8 +30,6 @@ import { PushSettings } from './forum-push/push-settings'
 import { MessageSettings, MessagesButton, MessageUserButton } from './forum-messages/messages'
 import { UploadButton } from './forum-attachments/upload'
 import { CategoryFollow, FollowSettings, UserFollow } from './forum-follows/follow'
-import { ReportAction } from './forum-moderation/report-button'
-import { UserBanManagement, UserBanTab } from './forum-moderation/user-ban-tab'
 import { NotificationBell } from './forum-notifications/bell'
 import { OutlineSidebar } from './forum-outline/outline'
 import { MarkThreadRead } from './forum-reads/mark-read'
@@ -166,11 +164,6 @@ const EXTENSIONS: Readonly<Record<string, SlotComponents>> = {
 	},
 	'forum-reads': { 'thread.view': MarkThreadRead },
 	'forum-outline': { 'thread.sidebar': OutlineSidebar },
-	'forum-moderation': {
-		'post.actions': ReportAction,
-		'user.profile.tabs': UserBanTab,
-		'user.manage': UserBanManagement,
-	},
 	'forum-mail': { 'user.profile.tabs': MailSettings },
 	'forum-push': { 'user.profile.tabs': PushSettings },
 	'forum-messages': {
