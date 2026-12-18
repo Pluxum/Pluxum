@@ -1,9 +1,12 @@
 import type {
 	ModerationLogDto,
+	ModerationLogPageDto,
+	ModerationQueuePageDto,
 	ModerationQueueStatus,
 	ModerationReportDto,
 	ModerationReportStatus,
 } from '@pluxum/domain'
+import { loginHref } from '@pluxum/domain'
 import {
 	ArrowUpRight,
 	ClipboardList,
@@ -11,44 +14,37 @@ import {
 	LogIn,
 	ShieldAlert,
 	ShieldCheck,
-	ShieldOff,
 	Trash2,
 } from 'lucide-react'
 import { useState } from 'react'
-import { data, useFetcher, useRouteLoaderData } from 'react-router'
+import { useRevalidator } from 'react-router'
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import type { Route } from './+types/moderation'
-import { UserAvatar } from '../components/forum/user-avatar'
-import { StageLink } from '../components/stage/stage'
+import { defineWebPluginPage, useMeta, UserAvatar, type WebPluginPageProps } from '@pluxum/sdk/web'
 import {
 	Button,
 	ButtonAnchor,
 	ButtonLink,
+	ConfirmDialog,
 	EmptyState,
 	FormError,
 	MetaItem,
 	MetaList,
 	PageHeader,
+	Pager,
 	Panel,
+	postExtJson,
 	SegmentIndicator,
 	SegmentNav,
+	StageLink,
 	Tag,
 	Timestamp,
 	type TagTone,
-	ConfirmDialog,
-	Pager,
 } from '@pluxum/ui'
-import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
-import { defineStage } from '../lib/stage'
-import { i18nOfRoot } from '../lib/i18n'
-import { loginHref } from '../lib/login'
-import type { loader as rootLoader } from '../root'
-import { i18nFromRequest } from '../lib/i18n.server'
-import { pageTitle } from '../lib/site'
-import { isExtensionRunning } from '../lib/extensions'
+
+const EXT_ID = 'forum-moderation'
 
 export type ModerationTab = 'queue' | 'logs'
 
@@ -136,191 +132,22 @@ export function formatModerationLogAction(
 		: { label: i18n._(known.label), tone: known.tone }
 }
 
-export const handle = defineStage({ layer: 'page', nav: true })
+/** What the page shows: who may see it, and the tab's page of reports or of log entries. */
+export type ModerationPageData = Readonly<{
+	access: 'signed-out' | 'denied' | 'staff'
+	tab: ModerationTab
+	status: ModerationQueueStatus
+	queue: ModerationQueuePageDto | null
+	logs: ModerationLogPageDto | null
+}>
 
-export function meta({ matches }: Route.MetaArgs): Route.MetaDescriptors {
-	return [
-		{ title: pageTitle(matches[0].loaderData, tm(i18nOfRoot(matches[0].loaderData))`审核队列`) },
-	]
-}
-
-export async function loader({ request }: Route.LoaderArgs) {
-	const forumMeta = orThrow(await forumApi.meta(request))
-	const parsed = parseModerationUrl(new URL(request.url))
-	const page = pageParam(request)
-	const pluginActive = isExtensionRunning(forumMeta, 'forum-moderation')
-
-	if (!pluginActive) {
-		return {
-			available: false as const,
-			loggedIn: forumMeta.viewer.user !== null,
-			authorized: false as const,
-			loginAvailable: forumMeta.auth.loginAvailable,
-			...parsed,
-			queue: null,
-			logs: null,
-		}
-	}
-
-	if (forumMeta.viewer.user === null) {
-		return {
-			available: true as const,
-			loggedIn: false as const,
-			authorized: false as const,
-			loginAvailable: forumMeta.auth.loginAvailable,
-			...parsed,
-			queue: null,
-			logs: null,
-		}
-	}
-
-	const isStaff = forumMeta.viewer.permissions.includes('moderation.reports')
-	if (!isStaff) {
-		return {
-			available: true as const,
-			loggedIn: true as const,
-			authorized: false as const,
-			loginAvailable: forumMeta.auth.loginAvailable,
-			...parsed,
-			queue: null,
-			logs: null,
-		}
-	}
-
-	if (parsed.tab === 'logs') {
-		const logsResult = await forumApi.moderationLogs(request, { page })
-		if (!logsResult.ok) {
-			if (logsResult.status === 404 || logsResult.error.code === 'unavailable') {
-				return {
-					available: false as const,
-					loggedIn: true as const,
-					authorized: false as const,
-					loginAvailable: forumMeta.auth.loginAvailable,
-					...parsed,
-					queue: null,
-					logs: null,
-				}
-			}
-			if (logsResult.status === 403 || logsResult.error.code === 'forbidden') {
-				return {
-					available: true as const,
-					loggedIn: true as const,
-					authorized: false as const,
-					loginAvailable: forumMeta.auth.loginAvailable,
-					...parsed,
-					queue: null,
-					logs: null,
-				}
-			}
-			orThrow(logsResult)
-		}
-		return {
-			available: true as const,
-			loggedIn: true as const,
-			authorized: true as const,
-			loginAvailable: forumMeta.auth.loginAvailable,
-			...parsed,
-			queue: null,
-			logs: logsResult.ok ? logsResult.value : null,
-		}
-	}
-
-	const queueResult = await forumApi.moderationQueue(request, { status: parsed.status, page })
-	if (!queueResult.ok) {
-		if (queueResult.status === 404 || queueResult.error.code === 'unavailable') {
-			return {
-				available: false as const,
-				loggedIn: true as const,
-				authorized: false as const,
-				loginAvailable: forumMeta.auth.loginAvailable,
-				...parsed,
-				queue: null,
-				logs: null,
-			}
-		}
-		if (queueResult.status === 403 || queueResult.error.code === 'forbidden') {
-			return {
-				available: true as const,
-				loggedIn: true as const,
-				authorized: false as const,
-				loginAvailable: forumMeta.auth.loginAvailable,
-				...parsed,
-				queue: null,
-				logs: null,
-			}
-		}
-		orThrow(queueResult)
-	}
-
-	return {
-		available: true as const,
-		loggedIn: true as const,
-		authorized: true as const,
-		loginAvailable: forumMeta.auth.loginAvailable,
-		...parsed,
-		queue: queueResult.ok ? queueResult.value : null,
-		logs: null,
-	}
-}
-
-type ActionResponse =
-	| Readonly<{ ok: true; reportId: string; error?: undefined }>
-	| Readonly<{ ok: false; reportId?: string; error: string }>
-
-export async function action({ request }: Route.ActionArgs) {
-	const i18n = await i18nFromRequest(request)
-	const form = await request.formData()
-	const intent = textField(form, 'intent')
-
-	if (intent === 'resolve') {
-		const reportId = textField(form, 'reportId')
-		const mode = textField(form, 'mode')
-		const rawNote = textField(form, 'note').trim()
-		const decision = mode === 'dismiss' ? ('dismissed' as const) : ('resolved' as const)
-		const deleteTarget = mode === 'resolve-delete'
-
-		const result = await forumApi.resolveReport(request, {
-			reportId,
-			decision,
-			deleteTarget,
-			...(rawNote === '' ? {} : { note: rawNote }),
-		})
-		if (!result.ok) {
-			const failure: ActionResponse = { ok: false, reportId, error: result.error.message }
-			return data(failure, { status: result.status })
-		}
-		const success: ActionResponse = { ok: true, reportId }
-		return success
-	}
-
-	const failure: ActionResponse = { ok: false, error: tm(i18n)`不支持的审核操作` }
-	return data(failure, { status: 400 })
-}
-
-export default function ModerationRoute({ loaderData, actionData }: Route.ComponentProps) {
-	const rootAuth = useRouteLoaderData<typeof rootLoader>('root')?.meta?.auth
+function ModerationPage({ data }: WebPluginPageProps<ModerationPageData>) {
+	const auth = useMeta()?.auth
 	const { t, i18n } = useLingui()
-	const { available, loggedIn, authorized, loginAvailable, tab, status, queue, logs } = loaderData
+	const { access, tab, status, queue, logs } = data
 	const queueTotal = queue?.total ?? 0
 
-	if (!available) {
-		return (
-			<>
-				<PageHeader title={t`审核队列`} />
-				<EmptyState
-					icon={ShieldOff}
-					title={t`审核功能未启用`}
-					action={
-						<ButtonLink to="/" tone="secondary" size="sm">
-							<Trans>返回首页</Trans>
-						</ButtonLink>
-					}
-				/>
-			</>
-		)
-	}
-
-	if (!loggedIn) {
+	if (access === 'signed-out') {
 		return (
 			<>
 				<PageHeader title={t`审核队列`} />
@@ -328,8 +155,8 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 					icon={LogIn}
 					title={t`请先登录`}
 					action={
-						loginAvailable ? (
-							<ButtonAnchor href={loginHref(rootAuth, '/moderation')} tone="primary" size="sm">
+						auth?.loginAvailable === true ? (
+							<ButtonAnchor href={loginHref(auth, '/moderation')} tone="primary" size="sm">
 								<Trans>登录</Trans>
 							</ButtonAnchor>
 						) : undefined
@@ -339,7 +166,7 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 		)
 	}
 
-	if (!authorized) {
+	if (access === 'denied') {
 		return (
 			<>
 				<PageHeader title={t`审核队列`} />
@@ -355,9 +182,6 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 			</>
 		)
 	}
-
-	const globalError =
-		actionData?.ok === false && actionData.reportId === undefined ? actionData.error : undefined
 
 	return (
 		<>
@@ -401,12 +225,6 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 				}
 			/>
 
-			{globalError !== undefined && (
-				<div className="mb-6">
-					<FormError message={globalError} />
-				</div>
-			)}
-
 			{tab === 'queue' && queue !== null && (
 				<section aria-label={t`举报列表`}>
 					<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -448,15 +266,7 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 					) : (
 						<div className="flex flex-col gap-3">
 							{queue.items.map((report) => (
-								<ReportCard
-									key={report.id}
-									report={report}
-									error={
-										actionData?.ok === false && actionData.reportId === report.id
-											? actionData.error
-											: undefined
-									}
-								/>
+								<ReportCard key={report.id} report={report} />
 							))}
 						</div>
 					)}
@@ -483,29 +293,51 @@ export default function ModerationRoute({ loaderData, actionData }: Route.Compon
 	)
 }
 
-function ReportCard({
-	report,
-	error: routeError,
-}: {
-	report: ModerationReportDto
-	error: string | undefined
-}) {
+type ResolveMode = 'dismiss' | 'resolve' | 'resolve-delete'
+
+function ReportCard({ report }: { report: ModerationReportDto }) {
 	const { t, i18n } = useLingui()
-	const fetcher = useFetcher<ActionResponse>()
+	const revalidator = useRevalidator()
 	const [note, setNote] = useState('')
 	const [confirmDelete, setConfirmDelete] = useState(false)
-	const isSubmittingThis = fetcher.state !== 'idle'
-	const submittingMode = isSubmittingThis ? fetcher.formData?.get('mode') : null
-	const fetcherError =
-		fetcher.state === 'idle' && fetcher.data?.ok === false ? fetcher.data.error : undefined
-	const error = fetcherError ?? routeError
+	const [submittingMode, setSubmittingMode] = useState<ResolveMode | null>(null)
+	const [error, setError] = useState<string | undefined>()
+	const isSubmittingThis = submittingMode !== null
 	const statusMeta = REPORT_STATUS_META[report.status]
 	const resolutionNote = report.resolutionNote ?? ''
 	const resolverName = report.resolvedBy?.displayName ?? ''
 	const targetHref = resolveReportTargetHref(report)
 
+	/** Settles the report through the plugin, then reloads the page; throws the API's own message. */
+	async function submit(mode: ResolveMode) {
+		const trimmed = note.trim()
+		setSubmittingMode(mode)
+		setError(undefined)
+		try {
+			await postExtJson(
+				EXT_ID,
+				'resolve',
+				{
+					reportId: report.id,
+					decision: mode === 'dismiss' ? 'dismissed' : 'resolved',
+					deleteTarget: mode === 'resolve-delete',
+					...(trimmed === '' ? {} : { note: trimmed }),
+				},
+				{ i18n },
+			)
+			await revalidator.revalidate()
+		} catch (caught) {
+			const message =
+				caught instanceof Error && caught.message !== '' ? caught.message : t`操作失败，请重试`
+			setError(message)
+			throw new Error(message, { cause: caught })
+		} finally {
+			setSubmittingMode(null)
+		}
+	}
+
 	const submitDecision = (mode: 'dismiss' | 'resolve') => {
-		void fetcher.submit({ intent: 'resolve', reportId: report.id, mode, note }, { method: 'post' })
+		void submit(mode).catch(() => undefined)
 	}
 
 	return (
@@ -661,12 +493,7 @@ function ReportCard({
 						}
 						body={t`此操作将删除被举报目标并标记举报为已处理，无法撤销。`}
 						confirmLabel={report.targetType === 'thread' ? t`删除主题` : t`删除内容`}
-						fields={{
-							intent: 'resolve',
-							reportId: report.id,
-							mode: 'resolve-delete',
-							note,
-						}}
+						onConfirm={() => submit('resolve-delete')}
 					/>
 				</div>
 			)}
@@ -719,3 +546,38 @@ function LogRow({ entry }: { entry: ModerationLogDto }) {
 		</li>
 	)
 }
+
+/**
+ * `/moderation`: the report queue and the audit log for staff (`moderation.reports`), filtered and
+ * paged by the URL (`?tab=logs`, `?status=`, `?page=`). 404 while Pluxum Moderation is stopped.
+ */
+export const moderationPage = defineWebPluginPage<ModerationPageData>({
+	path: '/moderation',
+	nav: true,
+	async loader({ url, page, api, meta, i18n }) {
+		const title = tm(i18n)`审核队列`
+		const parsed = parseModerationUrl(url)
+		const base = { tab: parsed.tab, status: parsed.status, queue: null, logs: null }
+		if (meta.viewer.user === null) return { data: { ...base, access: 'signed-out' }, title }
+		if (!meta.viewer.permissions.includes('moderation.reports')) {
+			return { data: { ...base, access: 'denied' }, title }
+		}
+		const query = new URLSearchParams()
+		if (parsed.tab === 'queue' && parsed.status !== 'open') query.set('status', parsed.status)
+		if (page > 1) query.set('page', String(page))
+		const suffix = query.size === 0 ? '' : `?${query}`
+		if (parsed.tab === 'logs') {
+			const result = await api.call<ModerationLogPageDto>(`/ext/${EXT_ID}/logs${suffix}`)
+			if (!result.ok && (result.status === 403 || result.error.code === 'forbidden')) {
+				return { data: { ...base, access: 'denied' }, title }
+			}
+			return { data: { ...base, access: 'staff', logs: api.orThrow(result) }, title }
+		}
+		const result = await api.call<ModerationQueuePageDto>(`/ext/${EXT_ID}/queue${suffix}`)
+		if (!result.ok && (result.status === 403 || result.error.code === 'forbidden')) {
+			return { data: { ...base, access: 'denied' }, title }
+		}
+		return { data: { ...base, access: 'staff', queue: api.orThrow(result) }, title }
+	},
+	component: ModerationPage,
+})

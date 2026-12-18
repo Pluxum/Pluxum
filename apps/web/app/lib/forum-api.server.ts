@@ -14,10 +14,6 @@ import type {
 	CommunityDto,
 	FloorLocationDto,
 	MetaDto,
-	ModerationLogPageDto,
-	ModerationQueuePageDto,
-	ModerationQueueStatus,
-	ModerationReportDto,
 	PageDto,
 	PostDto,
 	RecentThreadsDto,
@@ -273,34 +269,6 @@ export function buildSearchApiPath(query: SearchRequest): string {
 	})
 }
 
-export type ModerationQueueQuery = Readonly<{
-	status?: ModerationQueueStatus
-	page?: number
-	pageSize?: number
-}>
-
-/** Builds the `/ext/forum-moderation/queue?...` API path from a `ModerationQueueQuery`. */
-export function buildModerationQueueApiPath(query: ModerationQueueQuery = {}): string {
-	return withQuery('/ext/forum-moderation/queue', {
-		status: query.status !== undefined && query.status !== 'open' ? query.status : undefined,
-		page: pageIfAfterFirst(query.page),
-		pageSize: query.pageSize,
-	})
-}
-
-export type ModerationLogsQuery = Readonly<{
-	page?: number
-	pageSize?: number
-}>
-
-/** Builds the `/ext/forum-moderation/logs?...` API path from a `ModerationLogsQuery`. */
-export function buildModerationLogsApiPath(query: ModerationLogsQuery = {}): string {
-	return withQuery('/ext/forum-moderation/logs', {
-		page: pageIfAfterFirst(query.page),
-		pageSize: query.pageSize,
-	})
-}
-
 export const forumApi = {
 	meta: (request: Request) => call<MetaDto>(request, '/meta'),
 	categories: async (request: Request): Promise<ApiResult<{ items: ViewerCategoryDto[] }>> => {
@@ -320,23 +288,6 @@ export const forumApi = {
 		if (!hasForumSessionCookie(request)) return { ok: true, value: { count: 0 } }
 		return call<Readonly<{ count: number }>>(request, '/ext/forum-notifications/unread-count')
 	},
-	moderationQueue: (request: Request, query: ModerationQueueQuery = {}) =>
-		call<ModerationQueuePageDto>(request, buildModerationQueueApiPath(query)),
-	moderationLogs: (request: Request, query: ModerationLogsQuery = {}) =>
-		call<ModerationLogPageDto>(request, buildModerationLogsApiPath(query)),
-	resolveReport: (
-		request: Request,
-		body: Readonly<{
-			reportId: string
-			decision: 'resolved' | 'dismissed'
-			deleteTarget?: boolean
-			note?: string
-		}>,
-	) =>
-		call<ModerationReportDto>(request, '/ext/forum-moderation/resolve', {
-			method: 'POST',
-			body,
-		}),
 	createCategory: (
 		request: Request,
 		body: Readonly<{ name: string; slug?: string; description?: string }>,

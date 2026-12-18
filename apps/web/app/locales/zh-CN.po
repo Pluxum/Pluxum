@@ -574,8 +574,8 @@ msgid "不接收"
 msgstr "不接收"
 
 #: app/routes/moderation.tsx
-msgid "不支持的审核操作"
-msgstr "不支持的审核操作"
+#~ msgid "不支持的审核操作"
+#~ msgstr "不支持的审核操作"
 
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
@@ -677,7 +677,7 @@ msgctxt "thread"
 msgid "主题"
 msgstr "主题"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "主题 #{targetRef}"
 msgstr "主题 #{targetRef}"
 
@@ -685,7 +685,7 @@ msgstr "主题 #{targetRef}"
 msgid "主题与语言"
 msgstr "主题与语言"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "主题举报"
 msgstr "主题举报"
 
@@ -733,7 +733,7 @@ msgstr "主题操作"
 msgid "举报"
 msgstr "举报"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报人："
 msgstr "举报人："
 
@@ -741,15 +741,15 @@ msgstr "举报人："
 msgid "举报内容"
 msgstr "举报内容"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报列表"
 msgstr "举报列表"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报状态筛选"
 msgstr "举报状态筛选"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报队列"
 msgstr "举报队列"
 
@@ -946,8 +946,8 @@ msgstr "全站基础身份"
 msgid "全站角色"
 msgstr "全站角色"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
-#: app/routes/moderation.tsx
 msgid "全部"
 msgstr "全部"
 
@@ -1000,7 +1000,7 @@ msgstr "公开可见"
 msgid "公开投票人"
 msgstr "公开投票人"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "共 {queueTotal} 条"
 msgstr "共 {queueTotal} 条"
 
@@ -1238,12 +1238,12 @@ msgstr "删除"
 msgid "删除 Webhook 订阅？"
 msgstr "删除 Webhook 订阅？"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: app/routes/thread.tsx
 msgid "删除主题"
 msgstr "删除主题"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "删除内容"
 msgstr "删除内容"
 
@@ -1809,27 +1809,27 @@ msgstr "垃圾广告或恶意推广"
 msgid "基本资料"
 msgstr "基本资料"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理举报"
 msgstr "处理举报"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理备注"
 msgstr "处理备注"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理并删除主题"
 msgstr "处理并删除主题"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理并删除内容"
 msgstr "处理并删除内容"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "备注：{resolutionNote}"
 msgstr "备注：{resolutionNote}"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "备注（可选）"
 msgstr "备注（可选）"
 
@@ -1946,26 +1946,26 @@ msgstr "实际允许"
 msgid "实际禁止"
 msgstr "实际禁止"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/user-menu.tsx
-#: app/routes/moderation.tsx
 msgid "审核"
 msgstr "审核"
 
 #: app/routes/moderation.tsx
-msgid "审核功能未启用"
-msgstr "审核功能未启用"
+#~ msgid "审核功能未启用"
+#~ msgstr "审核功能未启用"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核日志"
 msgstr "审核日志"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核视图"
 msgstr "审核视图"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核队列"
 msgstr "审核队列"
 
@@ -2026,8 +2026,8 @@ msgstr "封禁状态管理"
 msgid "封禁至"
 msgstr "封禁至"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
-#: app/routes/moderation.tsx
 msgid "封禁账号"
 msgstr "封禁账号"
 
@@ -2104,7 +2104,7 @@ msgstr "已发送，{cooldown} 秒后可重发"
 msgid "已吊销"
 msgstr "已吊销"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已处理"
 msgstr "已处理"
 
@@ -2193,7 +2193,7 @@ msgstr "已锁定"
 msgid "已附加投票、悬赏或现场模式时不可设为定时或胶囊"
 msgstr "已附加投票、悬赏或现场模式时不可设为定时或胶囊"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已驳回"
 msgstr "已驳回"
 
@@ -2206,7 +2206,7 @@ msgctxt "post"
 msgid "帖子"
 msgstr "帖子"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "帖子举报"
 msgstr "帖子举报"
 
@@ -2306,7 +2306,7 @@ msgstr "当前筛选条件较严格，可尝试重置筛选后重新搜索"
 msgid "待发布的定时内容"
 msgstr "待发布的定时内容"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "待处理"
 msgstr "待处理"
 
@@ -2523,8 +2523,8 @@ msgstr "推送订阅失败，请重试"
 msgid "推送通知"
 msgstr "推送通知"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
-#: app/routes/moderation.tsx
 msgid "提交举报"
 msgstr "提交举报"
 
@@ -2645,6 +2645,7 @@ msgstr "操作失败"
 #: ../../plugins/follows/src/web/follows/follow.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
 #: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: ../../plugins/push/src/web/push/push-settings.tsx
 #: app/routes/conversation.tsx
@@ -2914,7 +2915,7 @@ msgstr "显示密码"
 msgid "暂无主题"
 msgstr "暂无主题"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无举报"
 msgstr "暂无举报"
 
@@ -2934,7 +2935,7 @@ msgstr "暂无划词批注"
 msgid "暂无动态"
 msgstr "暂无动态"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无审核日志"
 msgstr "暂无审核日志"
 
@@ -2942,7 +2943,7 @@ msgstr "暂无审核日志"
 msgid "暂无帖子"
 msgstr "暂无帖子"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无待处理举报"
 msgstr "暂无待处理举报"
 
@@ -3182,7 +3183,7 @@ msgstr "查看待发布队列"
 msgid "查看收藏夹"
 msgstr "查看收藏夹"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "查看目标"
 msgstr "查看目标"
 
@@ -3211,7 +3212,7 @@ msgstr "标为已读"
 msgid "标志"
 msgstr "标志"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "标记已处理"
 msgstr "标记已处理"
 
@@ -3313,7 +3314,7 @@ msgstr "正常"
 msgid "正文和回复会一并保留。"
 msgstr "正文和回复会一并保留。"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "此操作将删除被举报目标并标记举报为已处理，无法撤销。"
 msgstr "此操作将删除被举报目标并标记举报为已处理，无法撤销。"
 
@@ -3368,7 +3369,7 @@ msgstr "没有授予"
 msgid "没有权限"
 msgstr "没有权限"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "没有权限访问审核队列"
 msgstr "没有权限访问审核队列"
 
@@ -3606,19 +3607,19 @@ msgstr "用户名需小写字母开头，仅含小写字母、数字、-、_，�
 msgid "用途说明（可选）"
 msgstr "用途说明（可选）"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由 <0>{resolverName}</0> 处理"
 msgstr "由 <0>{resolverName}</0> 处理"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由 <0>{resolverName}</0> 驳回"
 msgstr "由 <0>{resolverName}</0> 驳回"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由管理人员处理"
 msgstr "由管理人员处理"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由管理人员驳回"
 msgstr "由管理人员驳回"
 
@@ -3626,13 +3627,13 @@ msgstr "由管理人员驳回"
 msgid "留空则按名称生成"
 msgstr "留空则按名称生成"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/components/shell/user-menu.tsx
 #: app/routes/login.tsx
 #: app/routes/messages.tsx
-#: app/routes/moderation.tsx
 #: app/routes/thread.tsx
 msgid "登录"
 msgstr "登录"
@@ -3686,7 +3687,7 @@ msgstr "目标时间"
 msgid "目标版块"
 msgstr "目标版块"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "目标用户："
 msgstr "目标用户："
 
@@ -3724,11 +3725,11 @@ msgstr "确认取消"
 msgid "确认吊销"
 msgstr "确认吊销"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "确认处理并删除主题？"
 msgstr "确认处理并删除主题？"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "确认处理并删除内容？"
 msgstr "确认处理并删除内容？"
 
@@ -4186,7 +4187,7 @@ msgstr "行内代码"
 msgid "补充说明（可选）"
 msgstr "补充说明（可选）"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "被举报作者："
 msgstr "被举报作者："
 
@@ -4248,8 +4249,8 @@ msgstr "解封提醒我"
 msgid "解除后该成员将恢复正常发帖与互动权限。"
 msgstr "解除后该成员将恢复正常发帖与互动权限。"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
-#: app/routes/moderation.tsx
 msgid "解除封禁"
 msgstr "解除封禁"
 
@@ -4369,10 +4370,10 @@ msgid "说点什么…"
 msgstr "说点什么…"
 
 #: ../../packages/ui/src/api-errors.ts
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/routes/admin.tsx
 #: app/routes/messages.tsx
-#: app/routes/moderation.tsx
 msgid "请先登录"
 msgstr "请先登录"
 
@@ -4557,10 +4558,10 @@ msgid "返回结果"
 msgstr "返回结果"
 
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
-#: app/routes/moderation.tsx
 #: app/routes/verify-email.tsx
 msgid "返回首页"
 msgstr "返回首页"
@@ -4887,11 +4888,11 @@ msgstr "颜色必须是 #rrggbb 格式"
 msgid "首页内容切换"
 msgstr "首页内容切换"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "驳回"
 msgstr "驳回"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "驳回举报"
 msgstr "驳回举报"
 

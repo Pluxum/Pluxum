@@ -574,8 +574,8 @@ msgid "不接收"
 msgstr "Nobody"
 
 #: app/routes/moderation.tsx
-msgid "不支持的审核操作"
-msgstr "Unsupported moderation action"
+#~ msgid "不支持的审核操作"
+#~ msgstr "Unsupported moderation action"
 
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
@@ -677,7 +677,7 @@ msgctxt "thread"
 msgid "主题"
 msgstr "Threads"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "主题 #{targetRef}"
 msgstr "Thread #{targetRef}"
 
@@ -685,7 +685,7 @@ msgstr "Thread #{targetRef}"
 msgid "主题与语言"
 msgstr "Theme and language"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "主题举报"
 msgstr "Thread report"
 
@@ -733,7 +733,7 @@ msgstr "Thread actions"
 msgid "举报"
 msgstr "Report"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报人："
 msgstr "Reporter: "
 
@@ -741,15 +741,15 @@ msgstr "Reporter: "
 msgid "举报内容"
 msgstr "Report content"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报列表"
 msgstr "Reports"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报状态筛选"
 msgstr "Report status filter"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报队列"
 msgstr "Report queue"
 
@@ -946,8 +946,8 @@ msgstr "Base role (site)"
 msgid "全站角色"
 msgstr "Role (site)"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
-#: app/routes/moderation.tsx
 msgid "全部"
 msgstr "All"
 
@@ -1000,7 +1000,7 @@ msgstr "Public"
 msgid "公开投票人"
 msgstr "Show who voted"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "共 {queueTotal} 条"
 msgstr "{queueTotal, plural, one {# item} other {# items}}"
 
@@ -1238,12 +1238,12 @@ msgstr "Delete"
 msgid "删除 Webhook 订阅？"
 msgstr "Delete webhook subscription?"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: app/routes/thread.tsx
 msgid "删除主题"
 msgstr "Delete thread"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "删除内容"
 msgstr "Delete content"
 
@@ -1809,27 +1809,27 @@ msgstr "Spam or malicious promotion"
 msgid "基本资料"
 msgstr "Profile"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理举报"
 msgstr "Resolve report"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理备注"
 msgstr "Resolution note"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理并删除主题"
 msgstr "Resolve and delete thread"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理并删除内容"
 msgstr "Resolve and delete content"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "备注：{resolutionNote}"
 msgstr "Note: {resolutionNote}"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "备注（可选）"
 msgstr "Note (optional)"
 
@@ -1946,26 +1946,26 @@ msgstr "Allowed"
 msgid "实际禁止"
 msgstr "Denied"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/user-menu.tsx
-#: app/routes/moderation.tsx
 msgid "审核"
 msgstr "Moderation"
 
 #: app/routes/moderation.tsx
-msgid "审核功能未启用"
-msgstr "Moderation is not enabled"
+#~ msgid "审核功能未启用"
+#~ msgstr "Moderation is not enabled"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核日志"
 msgstr "Moderation log"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核视图"
 msgstr "Moderation view"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核队列"
 msgstr "Moderation queue"
 
@@ -2026,8 +2026,8 @@ msgstr "Ban Management"
 msgid "封禁至"
 msgstr "Ban ends"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
-#: app/routes/moderation.tsx
 msgid "封禁账号"
 msgstr "Ban account"
 
@@ -2104,7 +2104,7 @@ msgstr "Sent, resend in {cooldown}s"
 msgid "已吊销"
 msgstr "Revoked"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已处理"
 msgstr "Resolved"
 
@@ -2193,7 +2193,7 @@ msgstr "Locked"
 msgid "已附加投票、悬赏或现场模式时不可设为定时或胶囊"
 msgstr "Scheduling is unavailable when a poll, bounty, or live mode is attached"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已驳回"
 msgstr "Dismissed"
 
@@ -2206,7 +2206,7 @@ msgctxt "post"
 msgid "帖子"
 msgstr "Post"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "帖子举报"
 msgstr "Post report"
 
@@ -2306,7 +2306,7 @@ msgstr "Current filters are too narrow. Try resetting them and searching again."
 msgid "待发布的定时内容"
 msgstr "Pending Scheduled Posts"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "待处理"
 msgstr "Open"
 
@@ -2523,8 +2523,8 @@ msgstr "Push failed. Try again"
 msgid "推送通知"
 msgstr "Push notifications"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
-#: app/routes/moderation.tsx
 msgid "提交举报"
 msgstr "Submit report"
 
@@ -2645,6 +2645,7 @@ msgstr "Action failed"
 #: ../../plugins/follows/src/web/follows/follow.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
 #: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: ../../plugins/push/src/web/push/push-settings.tsx
 #: app/routes/conversation.tsx
@@ -2914,7 +2915,7 @@ msgstr "Show password"
 msgid "暂无主题"
 msgstr "No threads yet"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无举报"
 msgstr "No reports"
 
@@ -2934,7 +2935,7 @@ msgstr "No annotations yet"
 msgid "暂无动态"
 msgstr "No notes yet"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无审核日志"
 msgstr "No moderation log yet"
 
@@ -2942,7 +2943,7 @@ msgstr "No moderation log yet"
 msgid "暂无帖子"
 msgstr "No posts yet"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无待处理举报"
 msgstr "No open reports"
 
@@ -3182,7 +3183,7 @@ msgstr "View scheduled queue"
 msgid "查看收藏夹"
 msgstr "View collection"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "查看目标"
 msgstr "View target"
 
@@ -3211,7 +3212,7 @@ msgstr "Mark as read"
 msgid "标志"
 msgstr "Logo"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "标记已处理"
 msgstr "Mark resolved"
 
@@ -3313,7 +3314,7 @@ msgstr "Active"
 msgid "正文和回复会一并保留。"
 msgstr "The post and replies will be kept."
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "此操作将删除被举报目标并标记举报为已处理，无法撤销。"
 msgstr "This will delete the reported content and mark the report resolved. This cannot be undone."
 
@@ -3368,7 +3369,7 @@ msgstr "Not granted"
 msgid "没有权限"
 msgstr "Permission denied"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "没有权限访问审核队列"
 msgstr "You do not have access to the moderation queue"
 
@@ -3606,19 +3607,19 @@ msgstr "Start with a lowercase letter; use a-z, 0-9, -, _; no trailing symbol"
 msgid "用途说明（可选）"
 msgstr "Description (optional)"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由 <0>{resolverName}</0> 处理"
 msgstr "Resolved by <0>{resolverName}</0>"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由 <0>{resolverName}</0> 驳回"
 msgstr "Dismissed by <0>{resolverName}</0>"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由管理人员处理"
 msgstr "Resolved by staff"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由管理人员驳回"
 msgstr "Dismissed by staff"
 
@@ -3626,13 +3627,13 @@ msgstr "Dismissed by staff"
 msgid "留空则按名称生成"
 msgstr "Leave empty to generate it from the name"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/components/shell/user-menu.tsx
 #: app/routes/login.tsx
 #: app/routes/messages.tsx
-#: app/routes/moderation.tsx
 #: app/routes/thread.tsx
 msgid "登录"
 msgstr "Log in"
@@ -3686,7 +3687,7 @@ msgstr "Target time"
 msgid "目标版块"
 msgstr "Target category"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "目标用户："
 msgstr "Target user: "
 
@@ -3724,11 +3725,11 @@ msgstr "Confirm Cancel"
 msgid "确认吊销"
 msgstr "Confirm Revoke"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "确认处理并删除主题？"
 msgstr "Resolve report and delete thread?"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "确认处理并删除内容？"
 msgstr "Resolve report and delete content?"
 
@@ -4186,7 +4187,7 @@ msgstr "Inline code"
 msgid "补充说明（可选）"
 msgstr "Opening note (optional)"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "被举报作者："
 msgstr "Reported author: "
 
@@ -4248,8 +4249,8 @@ msgstr "Remind me at unlock"
 msgid "解除后该成员将恢复正常发帖与互动权限。"
 msgstr "Once unbanned, this member will regain normal posting and interaction access."
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
-#: app/routes/moderation.tsx
 msgid "解除封禁"
 msgstr "Unban"
 
@@ -4369,10 +4370,10 @@ msgid "说点什么…"
 msgstr "Say something…"
 
 #: ../../packages/ui/src/api-errors.ts
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/routes/admin.tsx
 #: app/routes/messages.tsx
-#: app/routes/moderation.tsx
 msgid "请先登录"
 msgstr "Please log in first"
 
@@ -4557,10 +4558,10 @@ msgid "返回结果"
 msgstr "Back to results"
 
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/tags/src/web/tags/tag-page.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
-#: app/routes/moderation.tsx
 #: app/routes/verify-email.tsx
 msgid "返回首页"
 msgstr "Back to home"
@@ -4887,11 +4888,11 @@ msgstr "The colour must look like #rrggbb"
 msgid "首页内容切换"
 msgstr "Home content"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "驳回"
 msgstr "Dismiss"
 
-#: app/routes/moderation.tsx
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "驳回举报"
 msgstr "Dismiss report"
 
