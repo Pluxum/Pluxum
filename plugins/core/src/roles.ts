@@ -734,14 +734,14 @@ export class RoleStore {
 		await this.db.transaction(async (tx) => {
 			// Roles that inherited from it inherit from what it inherited instead.
 			const heirs = (await tx.select().from(roles)).filter((row) => row.parents.includes(roleId))
-			await Promise.all(
-				heirs.map((row) => {
-					const parents = [
-						...new Set(row.parents.flatMap((id) => (id === roleId ? current.parents : [id]))),
-					]
-					return tx.update(roles).set({ parents }).where(eq(roles.id, row.id))
-				}),
-			)
+			// Sequential: a transaction's connection runs one query at a time (pg 9 refuses overlap).
+			for (const row of heirs) {
+				const parents = [
+					...new Set(row.parents.flatMap((id) => (id === roleId ? current.parents : [id]))),
+				]
+				// oxlint-disable-next-line no-await-in-loop -- one query at a time on the transaction client.
+				await tx.update(roles).set({ parents }).where(eq(roles.id, row.id))
+			}
 			await tx.delete(roles).where(eq(roles.id, roleId))
 		})
 		await this.load()
