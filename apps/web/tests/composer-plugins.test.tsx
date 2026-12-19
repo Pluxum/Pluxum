@@ -1,7 +1,7 @@
 // The web entries of attachments, posts (bounty, annotations) and agents: which slots each registers, and
 // how their components behave through the host bridge (viewer, thread on screen, running extensions).
 import { I18nProvider } from '@lingui/react'
-import { webPlugins as attachments } from '@pluxum/attachments/web'
+import { webPlugins as attachments } from '@pluxum/media/web'
 import { webPlugins as posts } from '@pluxum/posts/web'
 import type { PostDto } from '@pluxum/domain'
 import { WebHostProvider } from '@pluxum/sdk/web'

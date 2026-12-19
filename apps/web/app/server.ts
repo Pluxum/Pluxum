@@ -1,7 +1,12 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AGENTS_MIGRATIONS_DIR, ForumAgentsPlugin } from '@pluxum/agents'
+import {
+	ACTIVITYPUB_MIGRATIONS_DIR,
+	AGENTS_MIGRATIONS_DIR,
+	ForumActivityPubPlugin,
+	ForumAgentsPlugin,
+} from '@pluxum/integrations'
 import {
 	ACCOUNTS_MIGRATIONS_DIR,
 	CORE_MIGRATIONS_DIR,
@@ -17,9 +22,12 @@ import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '@pluxum/digest'
 import { FOLLOWS_MIGRATIONS_DIR, ForumFollowsPlugin } from '@pluxum/follows'
 import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumSearchPlugin, SEARCH_MIGRATIONS_DIR } from '@pluxum/search'
-import { ForumOgPlugin, OG_WORKER_FILE } from '@pluxum/og'
-import { ACTIVITYPUB_MIGRATIONS_DIR, ForumActivityPubPlugin } from '@pluxum/activitypub'
-import { ATTACHMENTS_MIGRATIONS_DIR, ForumAttachmentsPlugin } from '@pluxum/attachments'
+import {
+	ATTACHMENTS_MIGRATIONS_DIR,
+	ForumAttachmentsPlugin,
+	ForumOgPlugin,
+	OG_WORKER_FILE,
+} from '@pluxum/media'
 import {
 	ANNOTATIONS_MIGRATIONS_DIR,
 	BOUNTY_MIGRATIONS_DIR,
