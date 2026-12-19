@@ -40,7 +40,6 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/sdk',
 	'@pluxum/sdk/web',
 	'@pluxum/tags',
-	'@pluxum/trust',
 	'@pluxum/ui',
 	'@takumi-rs/core',
 	'better-result',

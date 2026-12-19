@@ -182,11 +182,11 @@ msgid "{hours, plural, other {#小时后}}"
 msgstr "{hours, plural, other {#小时后}}"
 
 #: ../../packages/ui/src/api-errors.ts
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "{hours} 小时"
 msgstr "{hours} 小时"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "{hours} 小时 {mins} 分钟"
 msgstr "{hours} 小时 {mins} 分钟"
 
@@ -210,7 +210,7 @@ msgstr "{label}（{mode}）"
 msgid "{members} 人"
 msgstr "{members} 人"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "{mins} 分钟"
 msgstr "{mins} 分钟"
 
@@ -318,7 +318,7 @@ msgstr "{seconds, plural, other {#秒后}}"
 msgid "{seconds} 秒"
 msgstr "{seconds} 秒"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "{secs} 秒"
 msgstr "{secs} 秒"
 
@@ -472,23 +472,23 @@ msgstr "MCP Streamable HTTP 接口"
 msgid "PNG、JPEG、WebP 或 GIF"
 msgstr "PNG、JPEG、WebP 或 GIF"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL0 新手"
 msgstr "TL0 新手"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL1 基本成员"
 msgstr "TL1 基本成员"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL1 解锁外链权限"
 msgstr "TL1 解锁外链权限"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL2 活跃成员"
 msgstr "TL2 活跃成员"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL3 核心成员"
 msgstr "TL3 核心成员"
 
@@ -881,15 +881,15 @@ msgstr "保存标题"
 msgid "保存资料"
 msgstr "保存资料"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "信任等级"
 msgstr "信任等级"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "信任等级信息加载失败"
 msgstr "信任等级信息加载失败"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "信任等级设定"
 msgstr "信任等级设定"
 
@@ -1358,7 +1358,7 @@ msgstr "加入于"
 #: ../../plugins/collections/src/web/collections/collections.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/forum/post.tsx
 #: app/components/palette/command-palette.tsx
@@ -1501,7 +1501,7 @@ msgstr "发布第一个主题"
 msgid "发帖"
 msgstr "发帖"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "发帖与回复"
 msgstr "发帖与回复"
 
@@ -1860,7 +1860,7 @@ msgstr "复制译文"
 msgid "复制链接"
 msgstr "复制链接"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "外链权限已解锁"
 msgstr "外链权限已解锁"
 
@@ -2221,7 +2221,7 @@ msgstr "帖子搜索暂不可用"
 msgid "平稳"
 msgstr "平稳"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "应用等级"
 msgstr "应用等级"
 
@@ -3957,11 +3957,11 @@ msgid "管理员不可封禁"
 msgstr "管理员不可封禁"
 
 #. placeholder {0}: status.computedLevel
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "管理员指定（自动计算为 TL{0}）"
 msgstr "管理员指定（自动计算为 TL{0}）"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "管理员设定："
 msgstr "管理员设定："
 
@@ -4144,7 +4144,7 @@ msgstr "胶囊已解封"
 msgid "自动引用原楼层摘要"
 msgstr "自动引用原楼层摘要"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "自动计算"
 msgstr "自动计算"
 
@@ -4175,7 +4175,7 @@ msgstr "草稿同步当前不可用，关闭回复抽屉后已输入内容将丢
 msgid "草稿同步当前不可用，切换回复目标将丢弃未发送的内容。"
 msgstr "草稿同步当前不可用，切换回复目标将丢弃未发送的内容。"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "获得反馈"
 msgstr "获得反馈"
 
@@ -4308,7 +4308,7 @@ msgstr "设置新密码"
 msgid "设置积分悬赏"
 msgstr "设置积分悬赏"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "访问天数"
 msgstr "访问天数"
 
@@ -4401,7 +4401,7 @@ msgstr "请求内容无法解析。"
 msgid "请求参数无效"
 msgstr "请求参数无效"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "请求失败"
 msgstr "请求失败"
 
@@ -4799,7 +4799,7 @@ msgstr "重设链接格式无效或已损坏，请确认链接完整后重试或
 #: ../../plugins/collections/src/web/collections/collections.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/forum/role-manager.tsx
 #: app/components/palette/command-palette.tsx
@@ -4835,11 +4835,11 @@ msgstr "问题（可选）"
 msgid "阅读"
 msgstr "阅读"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "阅读主题"
 msgstr "阅读主题"
 
-#: ../../plugins/trust/src/web/trust/trust.tsx
+#: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "阅读时长"
 msgstr "阅读时长"
 

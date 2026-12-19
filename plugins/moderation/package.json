@@ -1,7 +1,7 @@
 {
 	"name": "@pluxum/moderation",
 	"version": "0.0.0",
-	"description": "Reports, moderation queue, audit log, word filter, bans and write limits for Pluxum.",
+	"description": "Reports, moderation queue, audit log, word filter, bans and write limits, plus automatic TL0-TL3 trust levels and capability gates for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {
 		"type": "git",
@@ -40,8 +40,10 @@
 		"@lingui/react": "catalog:frontend",
 		"@pluxum/core": "workspace:*",
 		"@pluxum/domain": "workspace:*",
+		"@pluxum/posts": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
 		"@pluxum/ui": "workspace:*",
+		"@tanstack/react-query": "catalog:frontend",
 		"better-result": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
 		"lucide-react": "catalog:frontend",

@@ -1,4 +1,3 @@
-import { resolve } from 'node:path'
 import type {
 	ForumApiService,
 	ForumApi,
@@ -22,6 +21,7 @@ import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
+import { migrationsDir } from '../migrations.ts'
 import { trustProfiles, trustTables } from './database.ts'
 
 type _EnsureServices = [ForumApi, ForumApiService, PostsApi]
@@ -29,7 +29,7 @@ type _EnsureServices = [ForumApi, ForumApiService, PostsApi]
 export { trustProfiles, trustSchema, trustTables, type TrustTables } from './database.ts'
 
 /** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const TRUST_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+export const TRUST_MIGRATIONS_DIR = migrationsDir('trust')
 
 export const TRUST_EXT_ID = 'forum-trust'
 export const TRUST_POLICY_ID = 'forum-trust.gates'
@@ -554,5 +554,3 @@ export class ForumTrustPlugin extends definePlugin({
 		}
 	}
 }
-
-export default ForumTrustPlugin

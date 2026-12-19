@@ -45,7 +45,6 @@
 		"@pluxum/runtime": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
 		"@pluxum/tags": "workspace:*",
-		"@pluxum/trust": "workspace:*",
 		"@pluxum/ui": "workspace:*",
 		"@pluxum/weather": "workspace:*",
 		"@react-aria/ssr": "catalog:frontend",

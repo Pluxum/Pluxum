@@ -32,11 +32,12 @@ import { COLLECTIONS_MIGRATIONS_DIR, ForumCollectionsPlugin } from '@pluxum/coll
 import {
 	ForumModerationPlugin,
 	ForumRatesPlugin,
+	ForumTrustPlugin,
 	MODERATION_MIGRATIONS_DIR,
+	TRUST_MIGRATIONS_DIR,
 } from '@pluxum/moderation'
 import { ForumQuotesPlugin, QUOTES_MIGRATIONS_DIR } from '@pluxum/quotes'
 import { ForumTagsPlugin, TAGS_MIGRATIONS_DIR } from '@pluxum/tags'
-import { ForumTrustPlugin, TRUST_MIGRATIONS_DIR } from '@pluxum/trust'
 import { ForumModesPlugin, MODES_MIGRATIONS_DIR } from '@pluxum/modes'
 import {
 	DIGEST_MIGRATIONS_DIR,

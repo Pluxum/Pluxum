@@ -6,7 +6,7 @@ import {
 	createTestRuntime,
 } from '@pluxum/runtime/testing'
 import { describe, expect, it } from 'vitest'
-import { ForumTrustPlugin, TRUST_EXT_ID, TRUST_MIGRATIONS_DIR } from '../src'
+import { ForumTrustPlugin, TRUST_EXT_ID, TRUST_MIGRATIONS_DIR } from '../../src/index.ts'
 
 const FakeAuth = createFakeAuthPlugin()
 
