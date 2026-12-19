@@ -1,5 +1,5 @@
 import { createPluginPackConfig } from '@pluxum/sdk/build'
-import { defineConfig } from 'vite-plus/pack'
+import { defineConfig } from 'tsdown'
 
 export default defineConfig(
 	createPluginPackConfig({

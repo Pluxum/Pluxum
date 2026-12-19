@@ -367,7 +367,7 @@ function detectIndent(raw: string): string {
 }
 
 /**
- * Vite+/tsdown pack plugin that:
+ * tsdown pack plugin that:
  * 1. Extracts `definePlugin(...)` metadata via `oxc-parser` and syncs `package.json#pluxum`;
  * 2. Fails the build if shared host modules were bundled instead of kept external;
  * 3. Rejects native `.node` binary addons in plugin output.
@@ -661,7 +661,7 @@ export interface PluginPackConfig {
 	readonly clean: true
 }
 
-/** Builds the standard tsdown/vp-pack config for a Pluxum plugin package. */
+/** Builds the standard tsdown config for a Pluxum plugin package. */
 export function createPluginPackConfig(options: PluginPackConfigOptions = {}): PluginPackConfig {
 	return {
 		tsconfig: './tsconfig.json',

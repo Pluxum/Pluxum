@@ -77,11 +77,11 @@ jobs:
 
       - name: Install dependencies
         if: steps.release-commit.outputs.current == 'true'
-        run: vp install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Version or publish packages
         if: steps.release-commit.outputs.current == 'true'
-        run: vp run tegami ci
+        run: pnpm run tegami ci
         env:
           GITHUB_TOKEN: ${{ github.token }}
           NPM_CONFIG_PROVENANCE: 'true'

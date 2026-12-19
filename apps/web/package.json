@@ -4,7 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "react-router dev",
-		"build": "vp run compile",
+		"build": "react-router build",
 		"start": "NODE_ENV=production node ./build/server/index.js",
 		"postinstall": "react-router typegen",
 		"i18n:extract": "lingui extract",
@@ -104,7 +104,6 @@
 		"tailwindcss": "catalog:frontend",
 		"typescript": "catalog:tooling",
 		"vite": "catalog:tooling",
-		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"
 	}
 }

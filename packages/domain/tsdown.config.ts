@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite-plus/pack'
+import { defineConfig } from 'tsdown'
 import getExePath from './node_modules/typescript/lib/getExePath.js'
 
 export default defineConfig({

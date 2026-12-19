@@ -31,9 +31,9 @@
 		"./package.json": "./package.json"
 	},
 	"scripts": {
-		"build": "vp run compile",
-		"test": "vp run check-tests",
-		"typecheck": "vp run check-types"
+		"build": "tsdown",
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit --pretty false"
 	},
 	"dependencies": {
 		"@lingui/core": "catalog:frontend",
@@ -55,8 +55,8 @@
 		"@types/node": "catalog:tooling",
 		"@types/react": "catalog:frontend",
 		"react": "catalog:frontend",
+		"tsdown": "catalog:tooling",
 		"typescript": "catalog:tooling",
-		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"
 	},
 	"pluxum": {

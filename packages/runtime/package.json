@@ -46,9 +46,9 @@
 		}
 	},
 	"scripts": {
-		"build": "vp run compile",
-		"typecheck": "vp run check-types",
-		"test": "vp run check-tests"
+		"build": "tsdown",
+		"typecheck": "tsc --noEmit --pretty false",
+		"test": "vitest run"
 	},
 	"dependencies": {
 		"@hono/node-server": "catalog:backend",
@@ -74,9 +74,9 @@
 		"@electric-sql/pglite-tools": "catalog:tooling",
 		"@types/node": "catalog:tooling",
 		"@types/pg": "catalog:tooling",
+		"tsdown": "catalog:tooling",
 		"typescript": "catalog:tooling",
 		"vite": "catalog:tooling",
-		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"
 	},
 	"peerDependencies": {

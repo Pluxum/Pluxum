@@ -10,7 +10,7 @@ RUN corepack enable
 WORKDIR /src/pluxum
 COPY . .
 RUN pnpm install --frozen-lockfile
-RUN pnpm exec vp run workspace:build
+RUN pnpm run build
 # The single-process app's production dependencies and workspace packages only, resolved from the lockfile.
 RUN pnpm --config.inject-workspace-packages=true --filter @pluxum/web \
 	deploy --prod --ignore-scripts /out/web

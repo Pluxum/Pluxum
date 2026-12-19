@@ -9,7 +9,8 @@ const execFileAsync = promisify(execFile)
 const SDK_ROOT = resolve(import.meta.dirname, '..')
 const WORKSPACE_ROOT = resolve(SDK_ROOT, '../..')
 const TMP_BASE = resolve(WORKSPACE_ROOT, 'node_modules/.cache/tmp')
-const VP_BIN = resolve(WORKSPACE_ROOT, 'node_modules/.bin/vp')
+const TSDOWN_BIN = resolve(SDK_ROOT, 'node_modules/.bin/tsdown')
+const OXLINT_BIN = resolve(WORKSPACE_ROOT, 'node_modules/.bin/oxlint')
 const OXLINT_DIST = resolve(SDK_ROOT, 'dist/oxlint.mjs')
 
 const tempDirs: string[] = []
@@ -26,7 +27,7 @@ async function linkSdkIntoFixture(fixtureDir: string): Promise<void> {
 	await mkdir(scopeDir, { recursive: true })
 	await symlink(SDK_ROOT, resolve(scopeDir, 'sdk'), 'dir')
 	await Promise.all(
-		['better-result', 'drizzle-orm', 'zod', 'vite-plus'].map(async (dep) => {
+		['better-result', 'drizzle-orm', 'zod', 'tsdown'].map(async (dep) => {
 			const target = resolve(SDK_ROOT, 'node_modules', dep)
 			const linkPath = resolve(fixtureDir, 'node_modules', dep)
 			await mkdir(dirname(linkPath), { recursive: true })
@@ -55,7 +56,7 @@ afterEach(async () => {
 	await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
 
-describe('P0.6: vp pack metadata extraction and Oxlint isolation rules', () => {
+describe('P0.6: tsdown pack metadata extraction and Oxlint isolation rules', () => {
 	it('extracts static metadata from definePlugin({...}) via oxc-parser without execution', () => {
 		const source = `
 			import { definePlugin as createPlugin } from '@pluxum/sdk'
@@ -84,7 +85,7 @@ describe('P0.6: vp pack metadata extraction and Oxlint isolation rules', () => {
 		})
 	})
 
-	it('runs vp pack with pluxumPackPlugin and updates package.json#pluxum automatically', async () => {
+	it('runs tsdown with pluxumPackPlugin and updates package.json#pluxum automatically', async () => {
 		const fixtureDir = await makeTempDir('pack-ok-')
 		await linkSdkIntoFixture(fixtureDir)
 		await mkdir(resolve(fixtureDir, 'src'), { recursive: true })
@@ -106,21 +107,19 @@ describe('P0.6: vp pack metadata extraction and Oxlint isolation rules', () => {
 			'utf8',
 		)
 		await writeFile(
-			resolve(fixtureDir, 'vite.config.ts'),
+			resolve(fixtureDir, 'tsdown.config.mjs'),
 			`
-import { defineConfig } from 'vite-plus'
+import { defineConfig } from 'tsdown'
 import { BACKEND_SHARED_MODULES } from '@pluxum/sdk'
 import { pluxumPackPlugin } from '@pluxum/sdk/build'
 
 export default defineConfig({
-	pack: {
-		entry: { server: 'src/server.ts' },
-		deps: { neverBundle: [...BACKEND_SHARED_MODULES], alwaysBundle: ['zod'] },
-		plugins: [pluxumPackPlugin({ entryFile: 'src/server.ts' })],
-		format: ['esm'],
-		dts: false,
-		clean: true,
-	},
+	entry: { server: 'src/server.ts' },
+	deps: { neverBundle: [...BACKEND_SHARED_MODULES], alwaysBundle: ['zod'] },
+	plugins: [pluxumPackPlugin({ entryFile: 'src/server.ts' })],
+	format: ['esm'],
+	dts: false,
+	clean: true,
 })
 `,
 			'utf8',
@@ -157,7 +156,7 @@ export default class DemoPlugin extends definePlugin({
 			'utf8',
 		)
 
-		await execFileAsync(VP_BIN, ['pack'], {
+		await execFileAsync(TSDOWN_BIN, [], {
 			cwd: fixtureDir,
 			env: { ...process.env, TMPDIR: TMP_BASE },
 		})
@@ -176,7 +175,7 @@ export default class DemoPlugin extends definePlugin({
 		})
 	})
 
-	it('rejects vp pack when a shared host module is bundled or a .node addon is imported', async () => {
+	it('rejects tsdown when a shared host module is bundled or a .node addon is imported', async () => {
 		const sharedDir = await makeTempDir('pack-shared-')
 		await linkSdkIntoFixture(sharedDir)
 		await mkdir(resolve(sharedDir, 'src'), { recursive: true })
@@ -185,19 +184,17 @@ export default class DemoPlugin extends definePlugin({
 			JSON.stringify({ name: 'pluxum-plugin-bad-shared', version: '0.1.0', type: 'module' }),
 		)
 		await writeFile(
-			resolve(sharedDir, 'vite.config.ts'),
+			resolve(sharedDir, 'tsdown.config.mjs'),
 			`
-import { defineConfig } from 'vite-plus'
+import { defineConfig } from 'tsdown'
 import { pluxumPackPlugin } from '@pluxum/sdk/build'
 
 export default defineConfig({
-	pack: {
-		entry: { server: 'src/server.ts' },
-		deps: { alwaysBundle: ['better-result'], neverBundle: ['@pluxum/sdk'] },
-		plugins: [pluxumPackPlugin({ entryFile: 'src/server.ts' })],
-		format: ['esm'],
-		dts: false,
-	},
+	entry: { server: 'src/server.ts' },
+	deps: { alwaysBundle: ['better-result'], neverBundle: ['@pluxum/sdk'] },
+	plugins: [pluxumPackPlugin({ entryFile: 'src/server.ts' })],
+	format: ['esm'],
+	dts: false,
 })
 `,
 		)
@@ -214,7 +211,7 @@ export default class BadSharedPlugin extends definePlugin({ id: 'bad-shared' }) 
 
 		let sharedErr = ''
 		try {
-			await execFileAsync(VP_BIN, ['pack'], {
+			await execFileAsync(TSDOWN_BIN, [], {
 				cwd: sharedDir,
 				env: { ...process.env, TMPDIR: TMP_BASE },
 			})
@@ -232,20 +229,18 @@ export default class BadSharedPlugin extends definePlugin({ id: 'bad-shared' }) 
 		)
 		await writeFile(resolve(nativeDir, 'src/addon.node'), 'not a real addon')
 		await writeFile(
-			resolve(nativeDir, 'vite.config.ts'),
+			resolve(nativeDir, 'tsdown.config.mjs'),
 			`
-import { defineConfig } from 'vite-plus'
+import { defineConfig } from 'tsdown'
 import { BACKEND_SHARED_MODULES } from '@pluxum/sdk'
 import { pluxumPackPlugin } from '@pluxum/sdk/build'
 
 export default defineConfig({
-	pack: {
-		entry: { server: 'src/server.ts' },
-		deps: { neverBundle: [...BACKEND_SHARED_MODULES] },
-		plugins: [pluxumPackPlugin({ entryFile: 'src/server.ts' })],
-		format: ['esm'],
-		dts: false,
-	},
+	entry: { server: 'src/server.ts' },
+	deps: { neverBundle: [...BACKEND_SHARED_MODULES] },
+	plugins: [pluxumPackPlugin({ entryFile: 'src/server.ts' })],
+	format: ['esm'],
+	dts: false,
 })
 `,
 		)
@@ -262,7 +257,7 @@ export default class BadNativePlugin extends definePlugin({ id: 'bad-native' }) 
 
 		let nativeErr = ''
 		try {
-			await execFileAsync(VP_BIN, ['pack'], {
+			await execFileAsync(TSDOWN_BIN, [], {
 				cwd: nativeDir,
 				env: { ...process.env, TMPDIR: TMP_BASE },
 			})
@@ -279,18 +274,14 @@ export default class BadNativePlugin extends definePlugin({ id: 'bad-native' }) 
 		await writeFile(resolve(lintDir, 'plugins/beta/src/secret.ts'), 'export const x = 1\n')
 		await writeFile(resolve(lintDir, 'plugins/beta/src/database.ts'), 'export const t = 2\n')
 		await writeFile(
-			resolve(lintDir, 'vite.config.ts'),
-			`
-export default {
-	lint: {
-		jsPlugins: [{ name: 'pluxum', specifier: ${JSON.stringify(OXLINT_DIST)} }],
-		rules: {
-			'pluxum/no-cross-plugin-internal-import': 'error',
-			'pluxum/no-cross-plugin-database-import': 'error',
-		},
-	},
-}
-`,
+			resolve(lintDir, '.oxlintrc.json'),
+			JSON.stringify({
+				jsPlugins: [{ name: 'pluxum', specifier: OXLINT_DIST }],
+				rules: {
+					'pluxum/no-cross-plugin-internal-import': 'error',
+					'pluxum/no-cross-plugin-database-import': 'error',
+				},
+			}),
 		)
 		await writeFile(
 			resolve(lintDir, 'plugins/alpha/src/index.ts'),
@@ -308,7 +299,7 @@ export const used = [x, t, helper]
 		let output = ''
 		let exitCode = 0
 		try {
-			const res = await execFileAsync(VP_BIN, ['lint', 'plugins/alpha/src/index.ts'], {
+			const res = await execFileAsync(OXLINT_BIN, ['plugins/alpha/src/index.ts'], {
 				cwd: lintDir,
 				env: { ...process.env, TMPDIR: TMP_BASE, NO_COLOR: '1' },
 			})

@@ -1,4 +1,4 @@
-import type { OxlintConfig } from 'vite-plus/lint'
+import type { OxlintConfig } from 'oxlint'
 import { createPluxumOxlintPluginEntry, pluxumOxlintRuleConfig } from './packages/sdk/src/oxlint.ts'
 
 type RuleMap = NonNullable<OxlintConfig['rules']>

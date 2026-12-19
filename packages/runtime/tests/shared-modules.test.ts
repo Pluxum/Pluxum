@@ -10,7 +10,7 @@ const WORKSPACE_ROOT = resolve(RUNTIME_ROOT, '../..')
 const SDK_ROOT = resolve(WORKSPACE_ROOT, 'packages/sdk')
 const PROJECTS_PARENT = resolve(WORKSPACE_ROOT, '..')
 const TMP_BASE = resolve(WORKSPACE_ROOT, 'node_modules/.cache/tmp')
-const VP_BIN = resolve(WORKSPACE_ROOT, 'node_modules/.bin/vp')
+const TSDOWN_BIN = resolve(SDK_ROOT, 'node_modules/.bin/tsdown')
 
 const cleanupDirs: string[] = []
 
@@ -20,7 +20,7 @@ async function linkDeps(targetDir: string): Promise<void> {
 	await symlink(RUNTIME_ROOT, resolve(targetDir, 'node_modules/@pluxum/runtime'), 'dir')
 
 	await Promise.all(
-		['better-result', 'drizzle-orm', 'zod', 'vite-plus'].map(async (dep) => {
+		['better-result', 'drizzle-orm', 'zod', 'tsdown'].map(async (dep) => {
 			const source = resolve(SDK_ROOT, 'node_modules', dep)
 			const dest = resolve(targetDir, 'node_modules', dep)
 			await mkdir(dirname(dest), { recursive: true })
@@ -67,21 +67,19 @@ describe('P0.4: Node 24 module.registerHooks() single-instance shared modules', 
 			'utf8',
 		)
 		await writeFile(
-			resolve(buildDir, 'vite.config.ts'),
+			resolve(buildDir, 'tsdown.config.mjs'),
 			`
-import { defineConfig } from 'vite-plus'
+import { defineConfig } from 'tsdown'
 import { BACKEND_SHARED_MODULES } from '@pluxum/sdk'
 import { pluxumPackPlugin } from '@pluxum/sdk/build'
 
 export default defineConfig({
-	pack: {
-		entry: { server: 'src/server.ts' },
-		deps: { neverBundle: [...BACKEND_SHARED_MODULES], alwaysBundle: ['zod'] },
-		plugins: [pluxumPackPlugin({ entryFile: 'src/server.ts' })],
-		format: ['esm'],
-		dts: false,
-		clean: true,
-	},
+	entry: { server: 'src/server.ts' },
+	deps: { neverBundle: [...BACKEND_SHARED_MODULES], alwaysBundle: ['zod'] },
+	plugins: [pluxumPackPlugin({ entryFile: 'src/server.ts' })],
+	format: ['esm'],
+	dts: false,
+	clean: true,
 })
 `,
 			'utf8',
@@ -138,7 +136,7 @@ export default class HelloPlugin extends definePlugin({
 			'utf8',
 		)
 
-		await execFileAsync(VP_BIN, ['pack'], {
+		await execFileAsync(TSDOWN_BIN, [], {
 			cwd: buildDir,
 			env: { ...process.env, TMPDIR: TMP_BASE },
 		})

@@ -2,23 +2,23 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev": "pitchfork start web",
-		"dev:local": "pnpm --dir apps/web dev",
-		"build": "vp run workspace:build",
-		"test": "vp run workspace:test",
-		"check": "vp check",
-		"fix": "vp check --fix",
-		"verify": "vp run workspace:verify",
-		"postinstall": "pnpm --dir packages/sdk exec vp pack && pnpm --dir packages/runtime exec vp pack",
-		"hooks:install": "hk install --mise",
-		"dev:status": "pitchfork status web",
-		"dev:logs": "pitchfork logs web --follow",
-		"dev:stop": "pitchfork stop web"
+		"dev": "pnpm --dir apps/web dev",
+		"build": "pnpm -r run build",
+		"test": "pnpm -r run test",
+		"typecheck": "pnpm -r run typecheck",
+		"check": "oxfmt -c oxfmt.config.ts --check && oxlint -c oxlint.config.ts --type-aware --type-check",
+		"fix": "oxfmt -c oxfmt.config.ts && oxlint -c oxlint.config.ts --type-aware --type-check --fix",
+		"governance": "node scripts/check-workspace-governance.mjs",
+		"verify": "pnpm run governance && pnpm run check && pnpm run build && pnpm run test && pnpm --filter @pluxum/web run typecheck",
+		"tegami": "node scripts/tegami.mjs",
+		"postinstall": "pnpm --dir packages/sdk exec tsdown && pnpm --dir packages/runtime exec tsdown"
 	},
 	"devDependencies": {
+		"oxfmt": "catalog:tooling",
+		"oxlint": "catalog:tooling",
+		"oxlint-tsgolint": "catalog:tooling",
 		"tegami": "catalog:tooling",
 		"typescript": "catalog:tooling",
-		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"
 	},
 	"engines": {
