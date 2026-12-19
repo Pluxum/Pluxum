@@ -1,9 +1,8 @@
-// The web entries of attachments, bounty, annotations and agents: which slots each registers, and
+// The web entries of attachments, posts (bounty, annotations) and agents: which slots each registers, and
 // how their components behave through the host bridge (viewer, thread on screen, running extensions).
 import { I18nProvider } from '@lingui/react'
-import { webPlugins as annotations } from '@pluxum/annotations/web'
 import { webPlugins as attachments } from '@pluxum/attachments/web'
-import { webPlugins as bounty } from '@pluxum/bounty/web'
+import { webPlugins as posts } from '@pluxum/posts/web'
 import type { PostDto } from '@pluxum/domain'
 import { WebHostProvider } from '@pluxum/sdk/web'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -40,8 +39,8 @@ const SLOTS: Readonly<Record<string, readonly string[]>> = {
 
 const Footer = attachments['forum-attachments'].slots['post.footer']
 const Upload = attachments['forum-attachments'].slots['composer.toolbar']
-const BountyToggle = bounty['forum-bounty'].slots['composer.toolbar']
-const AnnotationsToggle = annotations['forum-annotations'].slots['thread.header']
+const BountyToggle = posts['forum-bounty'].slots['composer.toolbar']
+const AnnotationsToggle = posts['forum-annotations'].slots['thread.header']
 
 const AUTHOR = { id: 'u-ann', handle: 'ann', displayName: 'Ann' }
 

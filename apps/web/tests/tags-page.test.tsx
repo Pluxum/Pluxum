@@ -1,4 +1,4 @@
-// The topic page now served from `@pluxum/tags/web`: the route table, the loader against the
+// The topic page now served from `@pluxum/posts/web`: the route table, the loader against the
 // host's in-process API, the stage it declares, and the page drawn through the host bridge.
 import { I18nProvider } from '@lingui/react'
 import type { RouteConfigEntry } from '@react-router/dev/routes'

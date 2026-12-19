@@ -82,7 +82,7 @@ msgstr "{actor} accepted your answer in \"{title}\" and awarded {amount} points"
 msgid "{actor} 采纳了你的回答"
 msgstr "{actor} accepted your answer"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "{amount} 积分奖励给最佳回答"
 msgstr "{amount} pts for the accepted answer"
 
@@ -90,7 +90,7 @@ msgstr "{amount} pts for the accepted answer"
 msgid "{author} 的动态"
 msgstr "{author}'s note"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "{balance} 积分"
 msgstr "{balance} pts"
 
@@ -106,7 +106,7 @@ msgstr "{categoryCount, plural, one {# category} other {# categories}}"
 msgid "{categoryName} 主题列表"
 msgstr "{categoryName} threads"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "{count} 个帖子"
 msgstr "{count, plural, one {# post} other {# posts}}"
 
@@ -119,11 +119,11 @@ msgstr "{count, plural, one {# subscriber} other {# subscribers}}"
 msgid "{count} 天"
 msgstr "{count, plural, one {# day} other {# days}}"
 
-#: ../../plugins/tags/src/web/tags/tag-page.tsx
+#: ../../plugins/posts/src/tags/web/tag-page.tsx
 msgid "{count} 帖"
 msgstr "{count, plural, one {# post} other {# posts}}"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "{count} 条划词批注"
 msgstr "{count, plural, one {# annotation} other {# annotations}}"
 
@@ -159,8 +159,8 @@ msgstr "{entity, select, category {Category} user {User} post {Post} thread {Thr
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 msgstr "{field, select, title {title} category_name {category name} category_description {category description} display_name {display name} search_query {search query} content {content} slug {slug} handle {username} report_reason {report reason} ban_reason {ban reason} resolution_note {resolution note} unban_note {unban note} collection_name {collection name} collection_description {collection description} poll_question {poll question} poll_option {poll option} annotation_quote {quoted text} annotation_body {annotation body} webhook_url {webhook URL} token_name {token name} other {content}}"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 #: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "{followers} 人关注"
 msgstr "{followers, plural, one {# follower} other {# followers}}"
@@ -255,7 +255,7 @@ msgstr "{newCount} new"
 msgid "{newReplies} 条新回复"
 msgstr "{newReplies} new"
 
-#: ../../plugins/quotes/src/web/quotes/quotes.tsx
+#: ../../plugins/posts/src/quotes/web/quotes.tsx
 #: app/components/forum/rows.tsx
 #: app/components/hover/hover-cards.tsx
 #: app/routes/thread.tsx
@@ -282,7 +282,7 @@ msgstr "{postCount, plural, one {# post} other {# posts}}"
 msgid "{posts} 回复"
 msgstr "{posts, plural, one {# reply} other {# replies}}"
 
-#: ../../plugins/weather/src/web/weather/weather.tsx
+#: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "{posts} 帖"
 msgstr "{posts, plural, one {# post} other {# posts}}"
 
@@ -342,9 +342,9 @@ msgstr "{threadCount, plural, one {# thread} other {# threads}}"
 msgid "{threads} 主题"
 msgstr "{threads, plural, one {# thread} other {# threads}}"
 
-#: ../../plugins/collections/src/web/collections/collections.tsx
-#: ../../plugins/tags/src/web/tags/editor.ts
-#: ../../plugins/tags/src/web/tags/hot-tags.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
+#: ../../plugins/posts/src/tags/web/editor.ts
+#: ../../plugins/posts/src/tags/web/hot-tags.tsx
 msgid "{threads} 帖"
 msgstr "{threads, plural, one {# post} other {# posts}}"
 
@@ -388,7 +388,7 @@ msgstr "{voters, plural, one {# voter} other {# voters}}"
 msgid "{votes} 票"
 msgstr "{votes, plural, one {# vote} other {# votes}}"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "{walletBalance} 积分"
 msgstr "{walletBalance} pts"
 
@@ -428,7 +428,7 @@ msgstr "1 hour"
 msgid "24 小时"
 msgstr "24 hours"
 
-#: ../../plugins/weather/src/web/weather/weather.tsx
+#: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "24 小时 {posts} 帖"
 msgstr "{posts, plural, one {# post} other {# posts}} in 24h"
 
@@ -509,7 +509,7 @@ msgid "Wiki 协作主楼"
 msgstr "Wiki opening post"
 
 #: ../../plugins/posts/src/web/solved/solved.tsx
-#: ../../plugins/quotes/src/web/quotes/quotes.tsx
+#: ../../plugins/posts/src/quotes/web/quotes.tsx
 msgid "一位成员"
 msgstr "A member"
 
@@ -651,7 +651,7 @@ msgstr "Personal Access Token (shown once)"
 msgid "个人资料"
 msgstr "Profile"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "为分支讨论起个标题"
 msgstr "Enter a title for the forked discussion"
 
@@ -698,7 +698,7 @@ msgstr "Thread report"
 msgid "主题侧栏"
 msgstr "Thread sidebar"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "主题删除退回悬赏"
 msgstr "Bounty refunded (topic deleted)"
 
@@ -777,7 +777,7 @@ msgstr "people found this useful"
 msgid "人身攻击或骚扰"
 msgstr "Personal attacks or harassment"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "仅删除收藏夹，不影响其中的帖子。"
 msgstr "Posts inside won’t be deleted."
 
@@ -802,11 +802,11 @@ msgid "仍要切换"
 msgstr "Switch anyway"
 
 #. placeholder {0}: post.number
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "从 #{0} 楼分叉出新主题"
 msgstr "Fork new topic from #{0}"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "从收藏夹移出"
 msgstr "Remove from collection"
 
@@ -859,7 +859,7 @@ msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调�
 msgstr "Use a plx_... token generated below as a Bearer token to call posting and search tools."
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/messages/src/web/messages/conversation.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/admin/rows.tsx
@@ -995,8 +995,8 @@ msgstr "Announcements"
 msgid "公开"
 msgstr "Public"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "公开可见"
 msgstr "Public"
 
@@ -1018,7 +1018,7 @@ msgctxt "home feed tab"
 msgid "关注"
 msgstr "Following"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/follows/src/web/follows/follow.tsx
 msgctxt "verb"
 msgid "关注"
@@ -1053,7 +1053,7 @@ msgstr "Close"
 msgid "关闭主题"
 msgstr "Close thread"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "关闭划词批注"
 msgstr "Disable selection annotations"
 
@@ -1109,7 +1109,7 @@ msgstr "Latest"
 msgid "最新活跃讨论"
 msgstr "Latest active discussions"
 
-#: ../../plugins/tags/src/web/tags/types.ts
+#: ../../plugins/posts/src/tags/web/types.ts
 #: app/lib/home.ts
 msgid "最近回复"
 msgstr "Recent replies"
@@ -1119,7 +1119,7 @@ msgstr "Recent replies"
 msgid "写下你的回复"
 msgstr "Write your reply"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "写下针对这段文字的批注…"
 msgstr "Write an annotation for the selected text…"
 
@@ -1155,17 +1155,17 @@ msgstr "Category members"
 msgid "分区角色"
 msgstr "Category role"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "分叉为新主题"
 msgstr "Fork into new topic"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "分叉主题："
 msgstr "Forked topics:"
 
 #. placeholder {0}: source.title
 #. placeholder {1}: source.postNumber
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "分叉自 <0>{0} #{1}</0>"
 msgstr "Forked from <0>{0} #{1}</0>"
 
@@ -1193,11 +1193,11 @@ msgstr "Switch category"
 msgid "切换版块，当前：{categoryName}"
 msgstr "Switch category, current: {categoryName}"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "划词"
 msgstr "Annotate"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "划词批注"
 msgstr "Inline Annotations"
 
@@ -1217,7 +1217,7 @@ msgstr "Create"
 msgid "创建 Bot"
 msgstr "Create Bot"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "创建分叉主题"
 msgstr "Create Forked Topic"
 
@@ -1230,8 +1230,8 @@ msgid "创建群聊"
 msgstr "Create group"
 
 #: ../../plugins/agents/src/web/agents/agents.tsx
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/forum/post.tsx
 #: app/routes/admin-site.tsx
@@ -1255,11 +1255,11 @@ msgstr "Delete content"
 msgid "删除列"
 msgstr "Delete column"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "删除批注"
 msgstr "Delete annotation"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "删除收藏夹？"
 msgstr "Delete this collection?"
 
@@ -1291,7 +1291,7 @@ msgstr "Delete role “{roleLabel}”?"
 msgid "删除这个主题？"
 msgstr "Delete this thread?"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "删除这条划词批注？"
 msgstr "Delete this annotation?"
 
@@ -1353,9 +1353,9 @@ msgid "加入于"
 msgstr "Joined"
 
 #: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/trust/src/web/trust/trust.tsx
@@ -1365,7 +1365,7 @@ msgstr "Joined"
 msgid "加载中…"
 msgstr "Loading…"
 
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "加载失败"
@@ -1384,7 +1384,7 @@ msgstr "Failed to load. Please try again."
 msgid "动态"
 msgstr "Notes"
 
-#: ../../plugins/quotes/src/web/quotes/quotes.tsx
+#: ../../plugins/posts/src/quotes/web/quotes.tsx
 #: app/lib/stream.ts
 #: app/routes/search.tsx
 #: app/routes/user.tsx
@@ -1400,7 +1400,7 @@ msgstr "A note cannot have an accepted answer"
 msgid "动态不需要标题"
 msgstr "A note does not need a title"
 
-#: ../../plugins/quotes/src/web/quotes/quotes.tsx
+#: ../../plugins/posts/src/quotes/web/quotes.tsx
 #: app/components/forum/note-card.tsx
 msgid "动态内容"
 msgstr "Note"
@@ -1457,7 +1457,7 @@ msgstr "Post a note"
 msgid "发布"
 msgstr "Publish"
 
-#: ../../plugins/quotes/src/web/quotes/quotes.tsx
+#: ../../plugins/posts/src/quotes/web/quotes.tsx
 #: app/components/forum/note-card.tsx
 #: app/routes/thread-new.tsx
 msgctxt "verb"
@@ -1470,7 +1470,7 @@ msgstr "Post"
 msgid "发布主题"
 msgstr "New thread"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "发布主题奖励"
 msgstr "New topic reward"
 
@@ -1509,7 +1509,7 @@ msgstr "Posts & replies"
 msgid "发帖超过 {minutes} 分钟，无法添加投票"
 msgstr "Polls can’t be added after {minutes} min"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "发表"
 msgstr "Post"
 
@@ -1518,11 +1518,11 @@ msgstr "Post"
 msgid "发表回复"
 msgstr "Post reply"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "发表回复奖励"
 msgstr "Reply reward"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "发起悬赏托管"
 msgstr "Bounty escrowed"
 
@@ -1563,17 +1563,17 @@ msgid "取关"
 msgstr "Unfollow"
 
 #: ../../packages/ui/src/overlay.tsx
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 #: ../../plugins/messages/src/web/messages/conversation.tsx
 #: ../../plugins/messages/src/web/messages/messages-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
-#: ../../plugins/quotes/src/web/quotes/quotes.tsx
+#: ../../plugins/posts/src/quotes/web/quotes.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/admin/rows.tsx
 #: app/components/composer/rich-editor.tsx
@@ -1623,7 +1623,7 @@ msgstr "Canceling will permanently remove this scheduled post before it is publi
 msgid "取消待发布的「{confirmingTitle}」？"
 msgstr "Cancel scheduled “{confirmingTitle}”?"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "取消悬赏"
 msgstr "Remove bounty"
 
@@ -1675,7 +1675,7 @@ msgstr "You can only manage roles and accounts that rank below you"
 msgid "只读"
 msgstr "Read-only"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "可在帖子「⋯」菜单中收藏"
 msgstr "Save posts from their “…” menu"
 
@@ -1691,7 +1691,7 @@ msgstr "CLI and MCP clients using this token will lose access immediately."
 msgid "吊销访问令牌「{tokenLabel}」？"
 msgstr "Revoke access token \"{tokenLabel}\"?"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: app/components/admin/role-form.tsx
 #: app/routes/admin-site.tsx
 #: app/routes/home.tsx
@@ -1715,8 +1715,8 @@ msgstr "Command palette"
 msgid "品牌"
 msgstr "Brand"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
-#: ../../plugins/tags/src/web/tags/tag-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
+#: ../../plugins/posts/src/tags/web/tag-page.tsx
 #: app/routes/category.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
@@ -1770,7 +1770,7 @@ msgstr "Reply"
 msgid "回复第 {number} 楼"
 msgstr "Reply to floor {number}"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "回答获选发放悬赏"
 msgstr "Bounty awarded"
 
@@ -1884,11 +1884,11 @@ msgstr "Avatars must be PNG, JPEG, WebP or GIF images"
 msgid "头像图片不能超过 {limit}"
 msgstr "The avatar cannot be larger than {limit}"
 
-#: ../../plugins/weather/src/web/weather/weather.tsx
+#: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "安静"
 msgstr "Quiet"
 
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "完成"
 msgstr "Done"
 
@@ -1921,7 +1921,7 @@ msgstr "Scheduled Publish / Time Capsule"
 msgid "定时发布或时间胶囊模式下不能开启现场模式"
 msgstr "Live mode cannot be enabled for scheduled posts or time capsules"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "定时发布或时间胶囊模式下不能附带悬赏"
 msgstr "Bounties cannot be attached to scheduled posts or time capsules"
 
@@ -2086,7 +2086,7 @@ msgstr "Reported"
 msgid "已举报，等待处理"
 msgstr "Already reported"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/follows/src/web/follows/follow.tsx
 msgid "已关注"
 msgstr "Following"
@@ -2147,11 +2147,11 @@ msgstr "Another role already has this weight"
 msgid "已有账号？登录"
 msgstr "Have an account? Sign in"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "已注销成员"
 msgstr "Deleted member"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "已结赏 {amount} 积分"
 msgstr "Awarded {amount} pts"
 
@@ -2217,7 +2217,7 @@ msgstr "Post report"
 msgid "帖子搜索暂不可用"
 msgstr "Post search is currently unavailable"
 
-#: ../../plugins/weather/src/web/weather/weather.tsx
+#: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "平稳"
 msgstr "Steady"
 
@@ -2237,7 +2237,7 @@ msgstr "Developers & Fediverse"
 msgid "开发者配置加载失败，部分列表可能不完整。"
 msgstr "Failed to load developer settings; some items may be incomplete."
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "开启划词批注"
 msgstr "Enable selection annotations"
 
@@ -2273,7 +2273,7 @@ msgstr "Current"
 msgid "当前不允许开启匿名树洞"
 msgstr "Anonymous mode is disabled here"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "当前余额"
 msgstr "Current Balance"
 
@@ -2285,7 +2285,7 @@ msgstr "The current content contains complex Markdown or raw HTML that may lose 
 msgid "当前内容尚未发送，取消后将收起回复框。"
 msgstr "Your unsent reply will be discarded when the reply box closes."
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "当前可用积分"
 msgstr "Current Balance"
 
@@ -2345,27 +2345,27 @@ msgstr "Reset"
 msgid "恶意灌水或偏离主题"
 msgstr "Flooding or off-topic"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "悬赏"
 msgstr "Bounty"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "悬赏 {amount} 积分"
 msgstr "Bounty {amount} pts"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "悬赏 {points} 积分"
 msgstr "Bounty {points} pts"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "悬赏已结束（积分已退回）"
 msgstr "Bounty expired (points refunded)"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "悬赏积分"
 msgstr "Bounty points"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "悬赏积分不能超过当前可用余额（{walletBalance} 积分）"
 msgstr "Bounty points cannot exceed your available balance ({walletBalance} pts)"
 
@@ -2373,15 +2373,15 @@ msgstr "Bounty points cannot exceed your available balance ({walletBalance} pts)
 msgid "悬赏积分需在 {min} 到 {max} 之间"
 msgstr "Bounty points must be between {min} and {max}"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "悬赏积分需在 10 到 500 之间"
 msgstr "Bounty points must be between 10 and 500"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "悬赏过期退回"
 msgstr "Bounty refunded (expired)"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "悬赏进行中"
 msgstr "Bounty active"
 
@@ -2416,7 +2416,7 @@ msgstr "My Account"
 msgid "我的选择"
 msgstr "My choice"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "截止："
 msgstr "Expires:"
 
@@ -2444,15 +2444,15 @@ msgstr "All replies will be deleted with it."
 msgid "执行"
 msgstr "run"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "批注"
 msgstr "Annotate"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "批注内容"
 msgstr "Annotation content"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "批注加载失败，请重试。"
 msgstr "Failed to load annotations. Please try again."
 
@@ -2506,7 +2506,7 @@ msgstr "Filter by role"
 msgid "授予"
 msgstr "Grant"
 
-#: ../../plugins/tags/src/web/tags/tag-page.tsx
+#: ../../plugins/posts/src/tags/web/tag-page.tsx
 #: app/routes/home.tsx
 msgid "排序"
 msgstr "Sort"
@@ -2640,11 +2640,11 @@ msgid "操作失败"
 msgstr "Action failed"
 
 #: ../../packages/ui/src/forum-json.ts
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 #: ../../plugins/attachments/src/web/attachments/avatar.tsx
 #: ../../plugins/attachments/src/web/attachments/shared.ts
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/digest/src/web/digest/digest.tsx
 #: ../../plugins/follows/src/web/follows/follow.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
@@ -2679,11 +2679,11 @@ msgstr "{0, plural, one {# new live reply received} other {# new live replies re
 msgid "收到回复或提及时发送邮件"
 msgstr "Email on replies or mentions"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "收到点赞或有用"
 msgstr "Received reaction"
 
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "收藏到…"
 msgstr "Save to…"
 
@@ -2695,11 +2695,11 @@ msgstr "Collections"
 #~ msgid "收藏夹 {name}"
 #~ msgstr "Collection {name}"
 
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "收藏夹加载失败，请重试。"
 msgstr "Failed to load collections. Please try again."
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "收藏夹操作"
 msgstr "Collection actions"
 
@@ -2730,8 +2730,8 @@ msgstr "Change vote"
 msgid "放大"
 msgstr "Zoom in"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 #: app/components/admin/save-bar.tsx
 msgid "放弃"
 msgstr "Discard"
@@ -2740,7 +2740,7 @@ msgstr "Discard"
 msgid "放弃修改"
 msgstr "Discard changes"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "放弃创建分叉主题？"
 msgstr "Discard forked thread draft?"
 
@@ -2748,7 +2748,7 @@ msgstr "Discard forked thread draft?"
 msgid "放弃回复"
 msgstr "Discard reply"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "放弃尚未发表的批注？"
 msgstr "Discard unpublished annotation?"
 
@@ -2793,7 +2793,7 @@ msgstr "Italic"
 msgid "新 Bot 初始访问令牌（仅显示一次）"
 msgstr "Initial Bot Access Token (shown once)"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "新主题标题"
 msgstr "New topic title"
 
@@ -2801,7 +2801,7 @@ msgstr "New topic title"
 msgid "新加入"
 msgstr "New members"
 
-#: ../../plugins/tags/src/web/tags/types.ts
+#: ../../plugins/posts/src/tags/web/types.ts
 #: app/lib/home.ts
 msgid "新发布"
 msgstr "Newly posted"
@@ -2811,7 +2811,7 @@ msgstr "Newly posted"
 msgid "新密码"
 msgstr "New password"
 
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "新建并收藏"
 msgstr "Create & Save"
 
@@ -2825,11 +2825,11 @@ msgstr "New category"
 msgid "新建角色"
 msgstr "New role"
 
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "新收藏夹"
 msgstr "New collection"
 
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "新收藏夹的名称"
 msgstr "Name of the new collection"
 
@@ -2837,7 +2837,7 @@ msgstr "Name of the new collection"
 msgid "新的验证邮件已发送，请查收邮箱。"
 msgstr "A new verification email has been sent. Please check your inbox."
 
-#: ../../plugins/tags/src/web/tags/editor.ts
+#: ../../plugins/posts/src/tags/web/editor.ts
 msgid "新话题"
 msgstr "New topic"
 
@@ -2886,7 +2886,7 @@ msgstr "Unable to reach remote Fediverse account"
 msgid "无法读取该图片"
 msgstr "Couldn’t read image"
 
-#: ../../plugins/weather/src/web/weather/weather.tsx
+#: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "日均 {usual} 帖"
 msgstr "{usual}/day avg"
 
@@ -2931,7 +2931,7 @@ msgstr "Nothing followed yet"
 msgid "暂无内容"
 msgstr "Nothing here yet"
 
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "暂无划词批注"
 msgstr "No annotations yet"
 
@@ -2943,7 +2943,7 @@ msgstr "No notes yet"
 msgid "暂无审核日志"
 msgstr "No moderation log yet"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "暂无帖子"
 msgstr "No posts yet"
 
@@ -2955,11 +2955,11 @@ msgstr "No open reports"
 msgid "暂无成员"
 msgstr "No members"
 
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "暂无收藏夹"
 msgstr "No collections yet"
 
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "暂无收藏夹，可在下方新建"
 msgstr "No collections yet. Create one below"
 
@@ -2971,7 +2971,7 @@ msgstr "No alias mappings recorded"
 msgid "暂无未读"
 msgstr "No unread notifications"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "暂无法读取"
 msgstr "Unavailable"
 
@@ -3026,11 +3026,11 @@ msgstr "Numbered list"
 msgid "有效"
 msgstr "Active"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "有效天数"
 msgstr "Duration (days)"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "有效天数需在 1 到 30 天之间"
 msgstr "Duration must be between 1 and 30 days"
 
@@ -3093,7 +3093,7 @@ msgstr "Mail isn’t set up; contact an admin."
 msgid "未验证"
 msgstr "Unverified"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "本帖 {amount} 积分悬赏已颁发给获胜回答"
 msgstr "This thread's {amount}-point bounty has been awarded to the winning reply"
 
@@ -3101,8 +3101,8 @@ msgstr "This thread's {amount}-point bounty has been awarded to the winning repl
 msgid "本站暂不开放注册"
 msgstr "Sign-ups are closed"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
-#: ../../plugins/tags/src/web/tags/tag-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
+#: ../../plugins/posts/src/tags/web/tag-page.tsx
 #: app/routes/category.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
@@ -3199,7 +3199,7 @@ msgstr "View message"
 msgid "查看详情"
 msgstr "View details"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "查询中…"
 msgstr "Checking…"
 
@@ -3401,7 +3401,7 @@ msgstr "This can’t be undone; your posts will remain anonymous."
 msgid "注销账号"
 msgstr "Delete account"
 
-#: ../../plugins/weather/src/web/weather/weather.tsx
+#: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "活跃"
 msgstr "Lively"
 
@@ -3479,12 +3479,12 @@ msgstr "Like"
 msgid "热门"
 msgstr "Hot"
 
-#: ../../plugins/tags/src/web/tags/hot-tags.tsx
+#: ../../plugins/posts/src/tags/web/hot-tags.tsx
 #: app/components/shell/rail/rail-hot-tags.tsx
 msgid "热门话题"
 msgstr "Trending topics"
 
-#: ../../plugins/weather/src/web/weather/weather.tsx
+#: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "热闹"
 msgstr "Buzzing"
 
@@ -3527,7 +3527,7 @@ msgstr "Base role (category)"
 msgid "版块内的角色"
 msgstr "Role (category)"
 
-#: ../../plugins/weather/src/web/weather/weather.tsx
+#: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "版块天气"
 msgstr "Category weather"
 
@@ -3687,7 +3687,7 @@ msgstr "reply"
 msgid "目标时间"
 msgstr "Target time"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "目标版块"
 msgstr "Target category"
 
@@ -3774,15 +3774,15 @@ msgstr "Unban this account?"
 msgid "确认采纳并发奖"
 msgstr "Accept & Award Bounty"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "确认附带悬赏"
 msgstr "Attach Bounty"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "确认颁发"
 msgstr "Confirm Award"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "确认颁发 {amount} 积分悬赏？"
 msgstr "Award {amount} pts bounty?"
 
@@ -3821,8 +3821,8 @@ msgstr "Messages ({unread} unread)"
 #~ msgid "私信功能未启用"
 #~ msgstr "Messages are not turned on"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "私密"
 msgstr "Private"
 
@@ -3830,19 +3830,19 @@ msgstr "Private"
 msgid "积分不足（需要 {required}，当前 {balance}）"
 msgstr "Insufficient points (need {required}, balance {balance})"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "积分与悬赏流水"
 msgstr "Points & Bounty Ledger"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "积分将立即发放给 #{floorNumber} 楼答主 {winnerName}，操作不可撤回。"
 msgstr "Points will be transferred immediately to #{floorNumber} author {winnerName}. This action cannot be undone."
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "积分流水加载失败，请重试"
 msgstr "Failed to load points ledger. Please try again."
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "移出"
 msgstr "Remove"
 
@@ -3931,7 +3931,7 @@ msgstr "and {rest} more"
 msgid "筛选权限"
 msgstr "Filter permissions"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "简介"
@@ -3973,11 +3973,11 @@ msgstr "Manage account"
 msgid "粗体"
 msgstr "Bold"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "累计支出"
 msgstr "Total Spent"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "累计获得"
 msgstr "Total Earned"
 
@@ -4014,7 +4014,7 @@ msgstr "Inherits from"
 msgid "综合讨论"
 msgstr "General discussion"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: app/components/forum/post.tsx
 #: app/routes/admin-site.tsx
 msgid "编辑"
@@ -4028,7 +4028,7 @@ msgstr "Edited {editedAt}"
 msgid "编辑内容"
 msgstr "Edit content"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "编辑收藏夹"
 msgstr "Edit collection"
 
@@ -4048,7 +4048,7 @@ msgstr "Zoom out"
 msgid "缺少举报目标"
 msgstr "The report has no target"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "网络请求失败"
 msgstr "Network request failed"
 
@@ -4140,7 +4140,7 @@ msgstr "Failed to load Fediverse status"
 msgid "胶囊已解封"
 msgstr "Capsule Unlocked"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "自动引用原楼层摘要"
 msgstr "Automatically quotes the original post"
 
@@ -4187,7 +4187,7 @@ msgstr "Failed to load menu data"
 msgid "行内代码"
 msgstr "Inline code"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "补充说明（可选）"
 msgstr "Opening note (optional)"
 
@@ -4199,7 +4199,7 @@ msgstr "Reported author: "
 msgid "被关注时通知"
 msgstr "Notify when followed"
 
-#: ../../plugins/quotes/src/web/quotes/quotes.tsx
+#: ../../plugins/posts/src/quotes/web/quotes.tsx
 msgid "被引用"
 msgstr "Quoted by"
 
@@ -4304,7 +4304,7 @@ msgstr "Settings sections"
 msgid "设置新密码"
 msgstr "Set new password"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "设置积分悬赏"
 msgstr "Configure Points Bounty"
 
@@ -4312,7 +4312,7 @@ msgstr "Configure Points Bounty"
 msgid "访问天数"
 msgstr "Days visited"
 
-#: ../../plugins/tags/src/web/tags/editor.ts
+#: ../../plugins/posts/src/tags/web/editor.ts
 msgid "话题"
 msgstr "Topics"
 
@@ -4348,7 +4348,7 @@ msgstr "“Useful” is disabled here"
 msgid "该联邦域名已被屏蔽"
 msgstr "This federated domain is blocked"
 
-#: ../../plugins/tags/src/web/tags/tag-page.tsx
+#: ../../plugins/posts/src/tags/web/tag-page.tsx
 msgid "该话题下暂无帖子"
 msgstr "No posts in this topic yet"
 
@@ -4365,11 +4365,11 @@ msgstr "Language"
 msgid "说明"
 msgstr "Description"
 
-#: ../../plugins/forks/src/web/forks/forks.tsx
+#: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "说明为什么从该楼延伸讨论…"
 msgstr "Describe why you are branching out from this floor…"
 
-#: ../../plugins/quotes/src/web/quotes/quotes.tsx
+#: ../../plugins/posts/src/quotes/web/quotes.tsx
 msgid "说点什么…"
 msgstr "Say something…"
 
@@ -4504,7 +4504,7 @@ msgstr "Convert to thread"
 msgid "转为主题帖需要一个标题"
 msgstr "Converting to a thread needs a title"
 
-#: ../../plugins/quotes/src/web/quotes/quotes.tsx
+#: ../../plugins/posts/src/quotes/web/quotes.tsx
 msgid "转发"
 msgstr "Repost"
 
@@ -4528,7 +4528,7 @@ msgstr "Enter a title"
 msgid "近 {days} 天活跃"
 msgstr "Active in the last {days, plural, one {# day} other {# days}}"
 
-#: ../../plugins/weather/src/web/weather/weather.tsx
+#: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "近 24 小时各版块都很安静"
 msgstr "All categories have been quiet in the last 24h"
 
@@ -4561,9 +4561,9 @@ msgstr "Back to messages"
 msgid "返回结果"
 msgstr "Back to results"
 
-#: ../../plugins/collections/src/web/collections/collection-page.tsx
+#: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
-#: ../../plugins/tags/src/web/tags/tag-page.tsx
+#: ../../plugins/posts/src/tags/web/tag-page.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
 #: app/routes/verify-email.tsx
@@ -4733,7 +4733,7 @@ msgstr "Accepting post #{floorNumber} ({authorName}) as the solution will immedi
 msgid "采纳为答案"
 msgstr "Accept as answer"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "采纳最佳回答时自动发放积分；到期未采纳将全额退回。"
 msgstr "Points are automatically awarded when an answer is accepted, or refunded if the bounty expires."
 
@@ -4795,8 +4795,8 @@ msgstr "This reset link is invalid or malformed. Check that the full URL was cop
 
 #: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
 #: ../../plugins/agents/src/web/agents/agents.tsx
-#: ../../plugins/annotations/src/web/annotations/annotations.tsx
-#: ../../plugins/collections/src/web/collections/collections.tsx
+#: ../../plugins/posts/src/annotations/web/annotations.tsx
+#: ../../plugins/posts/src/collections/web/collections.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/trust/src/web/trust/trust.tsx
@@ -4872,7 +4872,7 @@ msgstr "Footer links"
 msgid "页面不存在"
 msgstr "Page not found"
 
-#: ../../plugins/bounty/src/web/bounty/bounty.tsx
+#: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "颁发 {amount} 积分悬赏"
 msgstr "Award {amount} pts bounty"
 

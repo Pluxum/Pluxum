@@ -1,4 +1,3 @@
-import { resolve } from 'node:path'
 import { definePlugin } from '@pluxum/sdk'
 import { FEATURE_IDS, ForumPostsConfig, type FeatureId } from './config.ts'
 import { postsTables } from './database.ts'
@@ -10,6 +9,7 @@ import { ReactionsFeature, type ReactionChangeEvent } from './features/reactions
 import { ReadsFeature } from './features/reads.ts'
 import { ReviveFeature } from './features/revive.ts'
 import { SolvedFeature, type SolutionChangeEvent } from './features/solved.ts'
+import { migrationsDirOf } from './migrations-dir.ts'
 
 export {
 	FEATURE_IDS,
@@ -26,9 +26,19 @@ export * from './features/reactions.ts'
 export * from './features/reads.ts'
 export * from './features/revive.ts'
 export * from './features/solved.ts'
+export * from './quotes/index.ts'
+// Both solved and quotes export an `excerptOf`: the unqualified name stays with solved (the older
+// export of this package), the quotes one is available as `quoteExcerptOf`.
+export { excerptOf } from './features/solved.ts'
+export { excerptOf as quoteExcerptOf } from './quotes/index.ts'
+export * from './annotations/index.ts'
+export * from './forks/index.ts'
+export * from './tags/index.ts'
+export * from './collections/index.ts'
+export * from './bounty/index.ts'
+export * from './weather/index.ts'
 
-/** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const POSTS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+export const POSTS_MIGRATIONS_DIR = migrationsDirOf('posts')
 
 /** The `posts` service: what other plugins (trust, bounty, digest, agents) use. */
 export type PostsApi = Readonly<{
@@ -73,6 +83,9 @@ declare module '@pluxum/sdk' {
  *
  * Each feature has a switch in the config; data of a switched-off feature stays stored. The ext
  * IDs (`forum-reactions`, …) are those of the plugins this one replaced.
+ *
+ * This package also holds the plugins quotes, annotations, forks, tags, collections, bounty and
+ * weather, each with its own class, ID and schema; they are exported from here too.
  */
 export class ForumPostsPlugin extends definePlugin({
 	id: 'posts',

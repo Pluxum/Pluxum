@@ -13,32 +13,41 @@ import {
 	ForumFooterPlugin,
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
-import { BOUNTY_MIGRATIONS_DIR, ForumBountyPlugin } from '@pluxum/bounty'
 import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '@pluxum/digest'
 import { FOLLOWS_MIGRATIONS_DIR, ForumFollowsPlugin } from '@pluxum/follows'
-import { FORKS_MIGRATIONS_DIR, ForumForksPlugin } from '@pluxum/forks'
 import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumSearchPlugin, SEARCH_MIGRATIONS_DIR } from '@pluxum/search'
 import { ForumOgPlugin, OG_WORKER_FILE } from '@pluxum/og'
 import { ACTIVITYPUB_MIGRATIONS_DIR, ForumActivityPubPlugin } from '@pluxum/activitypub'
 import { ATTACHMENTS_MIGRATIONS_DIR, ForumAttachmentsPlugin } from '@pluxum/attachments'
-import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
-import { ANNOTATIONS_MIGRATIONS_DIR, ForumAnnotationsPlugin } from '@pluxum/annotations'
-import { COLLECTIONS_MIGRATIONS_DIR, ForumCollectionsPlugin } from '@pluxum/collections'
+import {
+	ANNOTATIONS_MIGRATIONS_DIR,
+	BOUNTY_MIGRATIONS_DIR,
+	COLLECTIONS_MIGRATIONS_DIR,
+	FORKS_MIGRATIONS_DIR,
+	ForumAnnotationsPlugin,
+	ForumBountyPlugin,
+	ForumCollectionsPlugin,
+	ForumForksPlugin,
+	ForumPostsPlugin,
+	ForumQuotesPlugin,
+	ForumTagsPlugin,
+	ForumWeatherPlugin,
+	POSTS_MIGRATIONS_DIR,
+	QUOTES_MIGRATIONS_DIR,
+	TAGS_MIGRATIONS_DIR,
+} from '@pluxum/posts'
 import { ForumMessagesPlugin, MESSAGES_MIGRATIONS_DIR } from '@pluxum/messages'
 import {
 	ForumModerationPlugin,
 	ForumRatesPlugin,
 	MODERATION_MIGRATIONS_DIR,
 } from '@pluxum/moderation'
-import { ForumQuotesPlugin, QUOTES_MIGRATIONS_DIR } from '@pluxum/quotes'
-import { ForumTagsPlugin, TAGS_MIGRATIONS_DIR } from '@pluxum/tags'
 import { ForumTrustPlugin, TRUST_MIGRATIONS_DIR } from '@pluxum/trust'
 import { ForumMailPlugin, MAIL_MIGRATIONS_DIR } from '@pluxum/mail'
 import { ForumModesPlugin, MODES_MIGRATIONS_DIR } from '@pluxum/modes'
 import { ForumNotificationsPlugin, NOTIFICATIONS_MIGRATIONS_DIR } from '@pluxum/notifications'
 import { ForumPushPlugin, PUSH_MIGRATIONS_DIR } from '@pluxum/push'
-import { ForumWeatherPlugin } from '@pluxum/weather'
 import {
 	createPgRuntimeDatabase,
 	createPgliteRuntimeDatabase,

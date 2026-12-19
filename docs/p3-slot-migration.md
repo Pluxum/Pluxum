@@ -2,7 +2,7 @@
 
 Checklist for one slot folder. The golden samples are the commits to copy from:
 `471dd2a` (reactions into `plugins/posts`, slot only), `579d9da` + `62e472f` + `26c0235` (tags into
-`plugins/tags`, list page plus host bridge), `c063b7a` (how plugin pages are dispatched). Design:
+`plugins/posts` (tags), list page plus host bridge), `c063b7a` (how plugin pages are dispatched). Design:
 `PLUXUM_PLATFORM_PLAN.md`, P3. Change no visuals and no behaviour; only move code.
 
 ## Where a folder goes
@@ -86,7 +86,7 @@ backend plugin names its slots in `registerUiSlots`; the frontend renders only w
 ## Pages
 
 A page is `WebPluginSpec.pages: [defineWebPluginPage({ path, list, nav, carry, loader, component })]`, see
-`plugins/tags/src/web/tags/tag-page.tsx`. The loader runs on the server with the in-process forum API
+`plugins/posts/src/tags/web/tag-page.tsx`. The loader runs on the server with the in-process forum API
 (`api.call('/ext/<id>/...')`, `api.orThrow`); params arrive decoded; `?cpage` is the list's page beside an open thread.
 Use `list: true` for a thread list that opens threads beside it. The loader also receives `meta` (the
 `/meta` the host read) and `i18n` (the visitor's language, for `title`: ``t(i18n)`通知` ``).

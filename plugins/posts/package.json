@@ -1,7 +1,7 @@
 {
 	"name": "@pluxum/posts",
 	"version": "0.0.0",
-	"description": "Interactions for Pluxum: reactions, accepted answers, unread markers, drafts, revived threads, @mentions and the floor timeline.",
+	"description": "Interactions and post-adjacent features for Pluxum: reactions, accepted answers, unread markers, drafts, revived threads, @mentions, the floor timeline, quote-reposts, inline annotations, forks, topics (#话题#), collections, bounties with a points wallet, and category weather.",
 	"license": "AGPL-3.0-only",
 	"repository": {
 		"type": "git",
@@ -14,6 +14,7 @@
 		"migrations",
 		"src/web.tsx",
 		"src/web",
+		"src/*/web",
 		"!**/*.map"
 	],
 	"exports": {
@@ -42,6 +43,7 @@
 		"@pluxum/domain": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
 		"@pluxum/ui": "workspace:*",
+		"@tanstack/react-query": "catalog:frontend",
 		"better-result": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
 		"lucide-react": "catalog:frontend",
@@ -53,7 +55,9 @@
 		"@pluxum/runtime": "workspace:*",
 		"@types/node": "catalog:tooling",
 		"@types/react": "catalog:frontend",
+		"@types/react-dom": "catalog:frontend",
 		"react": "catalog:frontend",
+		"react-dom": "catalog:frontend",
 		"tsdown": "catalog:tooling",
 		"typescript": "catalog:tooling",
 		"vitest": "catalog:test"
@@ -84,6 +88,7 @@
 		"access": "public"
 	},
 	"peerDependencies": {
-		"react": "catalog:frontend"
+		"react": "catalog:frontend",
+		"react-dom": "catalog:frontend"
 	}
 }

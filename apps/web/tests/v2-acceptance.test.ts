@@ -25,7 +25,12 @@ import {
 	MODERATION_MIGRATIONS_DIR,
 } from '@pluxum/moderation'
 import { ForumNotificationsPlugin, NOTIFICATIONS_MIGRATIONS_DIR } from '@pluxum/notifications'
-import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
+import {
+	ForumPostsPlugin,
+	ForumTagsPlugin,
+	POSTS_MIGRATIONS_DIR,
+	TAGS_MIGRATIONS_DIR,
+} from '@pluxum/posts'
 import {
 	createPgliteRuntimeDatabase,
 	type RedisManagerLike,
@@ -34,7 +39,6 @@ import {
 import { PLUGIN_EPOCH_HEADER } from '@pluxum/runtime/http'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { ForumSearchPlugin, SEARCH_MIGRATIONS_DIR } from '@pluxum/search'
-import { ForumTagsPlugin, TAGS_MIGRATIONS_DIR } from '@pluxum/tags'
 import { RouterContextProvider } from 'react-router'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'

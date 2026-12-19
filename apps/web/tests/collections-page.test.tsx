@@ -1,4 +1,4 @@
-// The collection page now served from `@pluxum/collections/web`: the route table, the loader against
+// The collection page now served from `@pluxum/posts/web`: the route table, the loader against
 // the host's in-process API, and the page drawn through the host bridge, with its owner actions.
 import { I18nProvider } from '@lingui/react'
 import type { RouteConfigEntry } from '@react-router/dev/routes'
