@@ -1,14 +1,21 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@lingui/conf'
 import { formatter } from '@lingui/format-po'
 
-// Frontend plugin code lives in `plugins/<id>/src/web`; the host extracts its messages too, so
-// moving a slot folder into its plugin package needs no change here.
-const PLUGINS = new URL('../../plugins/', import.meta.url)
-const pluginWebDirs = readdirSync(PLUGINS)
-	.filter((id) => existsSync(new URL(`${id}/src/web`, PLUGINS)))
+// Frontend plugin code lives in `web` folders under `plugins/<package>/src`: `src/web` or, in a
+// package that merges several features, `src/<feature>/web`. Every one is scanned, so moving a
+// folder inside a package needs no change here.
+const PLUGINS = fileURLToPath(new URL('../../plugins/', import.meta.url))
+const pluginWebDirs = readdirSync(PLUGINS, { recursive: true, withFileTypes: true })
+	.filter((entry) => entry.isDirectory() && entry.name === 'web')
+	.map((entry) => relative(PLUGINS, join(entry.parentPath, entry.name)))
+	.filter((path) => /^[^/]+\/src\//.test(path))
+	// A `web` folder inside another one is already covered.
+	.filter((path, _index, all) => !all.some((other) => path.startsWith(`${other}/`)))
 	.toSorted()
-	.map((id) => `<rootDir>/../../plugins/${id}/src/web`)
+	.map((path) => `<rootDir>/../../plugins/${path}`)
 
 // Source strings are written in Chinese: the message id IS the zh-CN text, so zh-CN needs no
 // translation file content and an untranslated message in any locale falls back to Chinese.
