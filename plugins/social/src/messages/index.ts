@@ -1,4 +1,3 @@
-import { resolve } from 'node:path'
 import type { ForumApiService, ForumResult } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import {
@@ -22,13 +21,14 @@ import {
 	messagesTables,
 	type MessagesTables,
 } from './database.ts'
+import { migrationsDir } from '../migrations.ts'
 import { MessageHub, Presence, RateWindow } from './hub.ts'
 
 export { messagesSchema, messagesTables, type MessagesTables } from './database.ts'
 export { MessageHub, Presence, RateWindow } from './hub.ts'
 
 /** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const MESSAGES_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+export const MESSAGES_MIGRATIONS_DIR = migrationsDir('messages')
 
 /** The extension's ID: its segment of the ext ingress and its UI slot key. */
 export const MESSAGES_EXT_ID = 'forum-messages'
@@ -1008,5 +1008,3 @@ export class ForumMessagesPlugin extends definePlugin({
 		})
 	}
 }
-
-export default ForumMessagesPlugin

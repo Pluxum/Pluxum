@@ -1,12 +1,12 @@
 {
-	"name": "@pluxum/messages",
+	"name": "@pluxum/social",
 	"version": "0.0.0",
-	"description": "Private messages and small group chats in Pluxum.",
+	"description": "Following people and categories, private messages and small group chats, and live thread presence with typing indicators for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/itzdrli/Pluxum.git",
-		"directory": "plugins/messages"
+		"directory": "plugins/social"
 	},
 	"type": "module",
 	"files": [
@@ -42,6 +42,7 @@
 		"@pluxum/domain": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
 		"@pluxum/ui": "workspace:*",
+		"@tanstack/react-query": "catalog:frontend",
 		"better-result": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
 		"lucide-react": "catalog:frontend",
@@ -59,12 +60,13 @@
 		"vitest": "catalog:test"
 	},
 	"pluxum": {
-		"id": "messages",
+		"id": "follows",
 		"engine": "^1.0.0",
 		"inject": [
 			"forum",
 			"api"
-		]
+		],
+		"legacyExtId": "forum-follows"
 	},
 	"publishConfig": {
 		"exports": {

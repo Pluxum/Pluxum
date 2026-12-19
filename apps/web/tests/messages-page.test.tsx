@@ -1,4 +1,4 @@
-// The inbox now served from `@pluxum/messages/web`: `/messages` as a page with the conversation
+// The inbox now served from `@pluxum/social/web`: `/messages` as a page with the conversation
 // at `/messages/:id` as its detail. The route table, the loaders against the host's in-process API,
 // and the pages drawn through the host bridge, on the host's one live connection.
 import type { UserDto } from '@pluxum/domain'

@@ -11,7 +11,7 @@ import {
 	GROUP_MEMBERS_MAX,
 	MESSAGES_EXT_ID,
 	MESSAGES_MIGRATIONS_DIR,
-} from '../src/index.ts'
+} from '../../src/index.ts'
 
 const FakeAuth = createFakeAuthPlugin()
 

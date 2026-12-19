@@ -269,5 +269,3 @@ export class ForumPresencePlugin extends definePlugin({
 		return Result.ok(this.snapshot(threadId, Date.now(), principal.userId, anonymous))
 	}
 }
-
-export default ForumPresencePlugin

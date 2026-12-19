@@ -1,6 +1,6 @@
 // Private messages (Pluxum Messages) in the browser: one live connection per tab. A long poll runs
 // while anything on the page listens (the rail and drawer badges, the inbox page of
-// `@pluxum/messages`, which reaches it through the host bridge); it carries the conversation that is
+// `@pluxum/social`, which reaches it through the host bridge); it carries the conversation that is
 // open, so its new messages arrive at once, and it keeps the unread count.
 import type { MessagesLiveMessage } from '@pluxum/sdk/web'
 import { useEffect, useRef, useSyncExternalStore } from 'react'

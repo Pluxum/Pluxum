@@ -1,10 +1,9 @@
-// The profile and header slots of @pluxum/{follows,mail,push,messages}/web, drawn through the host
+// The profile and header slots of @pluxum/{social,mail,push}/web, drawn through the host
 // bridge with the forum API stubbed: who sees what, and the unread count of the live connection.
 import { I18nProvider } from '@lingui/react'
-import { webPlugins as followsPlugins } from '@pluxum/follows/web'
 import { webPlugins as mailPlugins } from '@pluxum/mail/web'
-import { webPlugins as messagesPlugins } from '@pluxum/messages/web'
 import { webPlugins as pushPlugins } from '@pluxum/push/web'
+import { webPlugins as socialPlugins } from '@pluxum/social/web'
 import type { MetaDto, UserDto, UserProfileDto } from '@pluxum/domain'
 import { WebHostProvider, type WebPluginSpec } from '@pluxum/sdk/web'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -20,10 +19,9 @@ const ann: UserDto = { id: 'u1', handle: 'ann', displayName: 'Ann' }
 const bob: UserDto = { id: 'u2', handle: 'bob', displayName: 'Bob' }
 
 const specs: Readonly<Record<string, WebPluginSpec>> = {
-	...followsPlugins,
 	...mailPlugins,
-	...messagesPlugins,
 	...pushPlugins,
+	...socialPlugins,
 }
 
 /** A slot component by extension and slot; the test states the props the slot hands it. */

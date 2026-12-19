@@ -1,10 +1,10 @@
-import { resolve } from 'node:path'
 import type { ForumApiService, Followed, ForumApi, ForumResult } from '@pluxum/core'
 import { failure, isEntityId, noticeDetail, noticeFields, type Principal } from '@pluxum/domain'
 import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, count, desc, eq, inArray, or } from 'drizzle-orm'
 import { z } from 'zod'
+import { migrationsDir } from '../migrations.ts'
 import { follows, followSettings, followsTables } from './database.ts'
 
 type _EnsureServices = [ForumApi, ForumApiService]
@@ -18,7 +18,7 @@ export {
 } from './database.ts'
 
 /** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const FOLLOWS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+export const FOLLOWS_MIGRATIONS_DIR = migrationsDir('follows')
 
 /** The extension's ID: the key of its data in a user's `ext` and its segment of the ext ingress. */
 export const FOLLOWS_EXT_ID = 'forum-follows'
@@ -348,5 +348,3 @@ export class ForumFollowsPlugin extends definePlugin({
 		}
 	}
 }
-
-export default ForumFollowsPlugin

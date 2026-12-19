@@ -161,7 +161,7 @@ msgstr "{field, select, title {title} category_name {category name} category_des
 
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/collections/src/web/collections/collections.tsx
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 msgid "{followers} 人关注"
 msgstr "{followers, plural, one {# follower} other {# followers}}"
 
@@ -242,7 +242,7 @@ msgstr "The {name} contains characters that are not allowed"
 msgid "{name}必须是文本"
 msgstr "The {name} must be text"
 
-#: ../../plugins/presence/src/web/presence/presence.tsx
+#: ../../plugins/social/src/web/presence/presence.tsx
 msgid "{names} 正在回复…"
 msgstr "{names} typing…"
 
@@ -376,7 +376,7 @@ msgstr "{unreadCount} unread"
 msgid "{userName} 的主页"
 msgstr "{userName}'s profile"
 
-#: ../../plugins/presence/src/web/presence/presence.tsx
+#: ../../plugins/social/src/web/presence/presence.tsx
 msgid "{viewerCount} 人正在看"
 msgstr "{viewerCount, plural, one {# viewer} other {# viewers}}"
 
@@ -416,7 +416,7 @@ msgstr "Time Capsules publish immediately with sealed content until unlock time.
 msgid "@user@mastodon.social"
 msgstr "@user@mastodon.social"
 
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 msgid "<0>{followers}</0> 粉丝"
 msgstr "{followers, plural, one {<0>{followers}</0> Follower} other {<0>{followers}</0> Followers}}"
 
@@ -573,7 +573,7 @@ msgstr "Cross-site requests are not allowed"
 msgid "不截止"
 msgstr "Never"
 
-#: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/social/src/web/messages/messages.tsx
 msgid "不接收"
 msgstr "Nobody"
 
@@ -826,11 +826,11 @@ msgstr "Token owner account"
 msgid "令牌权限范围"
 msgstr "Token scopes"
 
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "会话"
 msgstr "Conversations"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "会话操作"
 msgstr "Conversation actions"
 
@@ -860,7 +860,7 @@ msgstr "Use a plx_... token generated below as a Bearer token to call posting an
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/admin/rows.tsx
 #: app/components/admin/save-bar.tsx
@@ -1008,7 +1008,7 @@ msgstr "Show who voted"
 msgid "共 {queueTotal} 条"
 msgstr "{queueTotal, plural, one {# item} other {# items}}"
 
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 msgctxt "count of people one follows"
 msgid "关注"
 msgstr "Following"
@@ -1019,16 +1019,16 @@ msgid "关注"
 msgstr "Following"
 
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 msgctxt "verb"
 msgid "关注"
 msgstr "Follow"
 
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 msgid "关注提醒"
 msgstr "Follow notifications"
 
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 msgid "关注版块"
 msgstr "Follow category"
 
@@ -1039,7 +1039,7 @@ msgstr "Follow people or categories to see their posts here."
 #: ../../packages/ui/src/bottom-sheet.tsx
 #: ../../packages/ui/src/lightbox.tsx
 #: ../../plugins/agents/src/web/agents/agents.tsx
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/components/dock/composer-dock.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/shell/shortcut-sheet.tsx
@@ -1127,7 +1127,7 @@ msgstr "Write an annotation for the selected text…"
 msgid "写回复…"
 msgstr "Write a reply…"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "写消息…"
 msgstr "Write a message…"
 
@@ -1225,7 +1225,7 @@ msgstr "Create Forked Topic"
 msgid "创建版块"
 msgstr "Create category"
 
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "创建群聊"
 msgstr "Create group"
 
@@ -1526,11 +1526,11 @@ msgstr "Reply reward"
 msgid "发起悬赏托管"
 msgstr "Bounty escrowed"
 
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "发起聊天"
 msgstr "New chat"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "发送"
 msgstr "Send"
 
@@ -1546,7 +1546,7 @@ msgstr "Send failed due to a network error or no server response. Please try aga
 msgid "发送失败，请重试"
 msgstr "Couldn’t send. Try again."
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "发送失败，请重试。"
 msgstr "Couldn’t send. Try again."
 
@@ -1568,8 +1568,8 @@ msgstr "Unfollow"
 #: ../../plugins/bounty/src/web/bounty/bounty.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/forks/src/web/forks/forks.tsx
-#: ../../plugins/messages/src/web/messages/conversation.tsx
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
@@ -1599,11 +1599,11 @@ msgstr "Disable Wiki collaboration?"
 msgid "取消「有用」"
 msgstr "Remove “Helpful”"
 
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 msgid "取消关注"
 msgstr "Unfollow"
 
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 msgid "取消关注版块"
 msgstr "Unfollow category"
 
@@ -2034,7 +2034,7 @@ msgstr "Ban ends"
 msgid "封禁账号"
 msgstr "Ban account"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "将「{removeName}」移出群聊？"
 msgstr "Remove \"{removeName}\" from this group chat?"
 
@@ -2087,7 +2087,7 @@ msgid "已举报，等待处理"
 msgstr "Already reported"
 
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 msgid "已关注"
 msgstr "Following"
 
@@ -2245,7 +2245,7 @@ msgstr "Enable selection annotations"
 msgid "开启现场模式"
 msgstr "Start Live Mode"
 
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "开始"
 msgstr "Start"
 
@@ -2391,7 +2391,7 @@ msgstr "Bounty active"
 msgid "成员"
 msgstr "Member"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "成员列表"
 msgstr "Members"
 
@@ -2399,12 +2399,12 @@ msgstr "Members"
 msgid "成员可直接编辑并保留修订历史"
 msgstr "Members can collaboratively edit with full revision history"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "我"
 msgstr "You"
 
-#: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/social/src/web/messages/messages.tsx
 msgid "我关注的人"
 msgstr "People I follow"
 
@@ -2432,7 +2432,7 @@ msgstr "Closes"
 msgid "截止时间要在 {days} 天以内"
 msgstr "The poll must close within {days} days"
 
-#: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/social/src/web/messages/messages.tsx
 msgid "所有人"
 msgstr "Everyone"
 
@@ -2646,11 +2646,11 @@ msgstr "Action failed"
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/digest/src/web/digest/digest.tsx
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
-#: ../../plugins/messages/src/web/messages/conversation.tsx
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
-#: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: ../../plugins/push/src/web/push/push-settings.tsx
@@ -2981,7 +2981,7 @@ msgstr "Unavailable"
 msgid "暂无版块"
 msgstr "No categories yet"
 
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "暂无私信"
 msgstr "No messages yet"
 
@@ -3014,7 +3014,7 @@ msgstr "Change email"
 msgid "更换邮箱后，需前往新邮箱点击验证链接确认后才能恢复全部权限。"
 msgstr "After changing your email, verify the new address via the link we send to restore full access."
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "更早的消息"
 msgstr "Earlier messages"
 
@@ -3052,7 +3052,7 @@ msgstr "Internal server error"
 msgid "期限"
 msgstr "Duration"
 
-#: ../../plugins/messages/src/web/messages/people-picker.tsx
+#: ../../plugins/social/src/web/messages/people-picker.tsx
 msgid "未找到匹配成员"
 msgstr "No matching members found"
 
@@ -3302,7 +3302,7 @@ msgstr "Loading roles…"
 msgid "正在搜索帖子…"
 msgstr "Searching posts…"
 
-#: ../../plugins/messages/src/web/messages/people-picker.tsx
+#: ../../plugins/social/src/web/messages/people-picker.tsx
 msgid "正在查找成员…"
 msgstr "Searching members…"
 
@@ -3413,11 +3413,11 @@ msgstr "Browse latest discussions"
 msgid "浏览器已拒绝通知权限"
 msgstr "The browser blocked notifications"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "消息内容"
 msgstr "Message"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: app/components/admin/members.tsx
 #: app/routes/admin-user.tsx
@@ -3428,8 +3428,8 @@ msgstr "Add"
 msgid "添加到主屏幕后可开启"
 msgstr "Add the forum to your Home Screen to turn this on"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
-#: ../../plugins/messages/src/web/messages/people-picker.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/people-picker.tsx
 msgid "添加成员"
 msgstr "Add people"
 
@@ -3466,7 +3466,7 @@ msgstr "Guest"
 msgid "游客和成员是自动拥有的角色，不能手动分配"
 msgstr "Guest and member are implied roles and cannot be assigned"
 
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "点击上方「发起聊天」开始对话"
 msgstr "Click \"New chat\" above to start a conversation"
 
@@ -3631,7 +3631,7 @@ msgstr "Dismissed by staff"
 msgid "留空则按名称生成"
 msgstr "Leave empty to generate it from the name"
 
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/components/palette/command-palette.tsx
@@ -3801,19 +3801,19 @@ msgstr "Community"
 msgid "禁止"
 msgstr "Deny"
 
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
-#: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 msgid "私信"
 msgstr "Messages"
 
-#: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/social/src/web/messages/messages.tsx
 msgctxt "verb"
 msgid "私信"
 msgstr "Message"
 
-#: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/social/src/web/messages/messages.tsx
 msgid "私信（{unread} 条未读）"
 msgstr "Messages ({unread} unread)"
 
@@ -3859,14 +3859,14 @@ msgid "移动到其他版块"
 msgstr "Move to another category"
 
 #: ../../plugins/attachments/src/web/attachments/avatar.tsx
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
 msgid "移除"
 msgstr "Remove"
 
 #. placeholder {0}: user.displayName
-#: ../../plugins/messages/src/web/messages/people-picker.tsx
+#: ../../plugins/social/src/web/messages/people-picker.tsx
 msgid "移除 {0}"
 msgstr "Remove {0}"
 
@@ -4068,7 +4068,7 @@ msgctxt "menu action"
 msgid "置顶"
 msgstr "Pin"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "群主"
 msgstr "Owner"
 
@@ -4076,17 +4076,17 @@ msgstr "Owner"
 msgid "群聊最多 {max} 人"
 msgstr "A group can have at most {max} people"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "群聊名称"
 msgstr "Group name"
 
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "群聊名称（可选）"
 msgstr "Group name (optional)"
 
 #. placeholder {0}: members.length
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "群聊成员 ({0})"
 msgstr "Group members ({0})"
 
@@ -4195,7 +4195,7 @@ msgstr "Opening note (optional)"
 msgid "被举报作者："
 msgstr "Reported author: "
 
-#: ../../plugins/follows/src/web/follows/follow.tsx
+#: ../../plugins/social/src/web/follows/follow.tsx
 msgid "被关注时通知"
 msgstr "Notify when followed"
 
@@ -4374,7 +4374,7 @@ msgid "说点什么…"
 msgstr "Say something…"
 
 #: ../../packages/ui/src/api-errors.ts
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/routes/admin.tsx
@@ -4425,7 +4425,7 @@ msgstr "Please choose a valid future date and time"
 msgid "读取文件失败。"
 msgstr "Failed to read the file."
 
-#: ../../plugins/messages/src/web/messages/messages.tsx
+#: ../../plugins/social/src/web/messages/messages.tsx
 msgid "谁可以给我发私信"
 msgstr "Who can message me"
 
@@ -4516,7 +4516,7 @@ msgstr "Type keywords to search"
 msgid "输入关键词排查重复主题"
 msgstr "Enter keywords to check for duplicate discussions"
 
-#: ../../plugins/messages/src/web/messages/people-picker.tsx
+#: ../../plugins/social/src/web/messages/people-picker.tsx
 msgid "输入昵称或用户名"
 msgstr "Type a name or username"
 
@@ -4553,7 +4553,7 @@ msgstr "Back to list"
 msgid "返回登录"
 msgstr "Back to sign in"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "返回私信列表"
 msgstr "Back to messages"
 
@@ -4578,7 +4578,7 @@ msgstr "Remote Fediverse handle"
 msgid "违法或不当内容"
 msgstr "Illegal or inappropriate content"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "连接中断，正在重连…"
 msgstr "Connection lost, reconnecting…"
 
@@ -4586,7 +4586,7 @@ msgstr "Connection lost, reconnecting…"
 msgid "退出"
 msgstr "Log out"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgctxt "leave a group"
 msgid "退出"
 msgstr "Leave"
@@ -4599,11 +4599,11 @@ msgstr "Log out everywhere"
 msgid "退出所有设备？"
 msgstr "Log out everywhere?"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "退出群聊"
 msgstr "Leave group"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "退出这个群聊？"
 msgstr "Leave this group?"
 
@@ -4615,7 +4615,7 @@ msgstr "Selected text does not match the post body"
 msgid "选择"
 msgstr "select"
 
-#: ../../plugins/messages/src/web/messages/messages-page.tsx
+#: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "选择一个会话"
 msgstr "Pick a conversation"
 
@@ -4757,11 +4757,11 @@ msgstr "Resend verification email"
 msgid "重发验证邮件（{cooldown}s）"
 msgstr "Resend verification email ({cooldown}s)"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "重命名"
 msgstr "Rename"
 
-#: ../../plugins/messages/src/web/messages/conversation.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "重命名群聊"
 msgstr "Rename group"
 

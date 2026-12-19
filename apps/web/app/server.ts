@@ -15,9 +15,14 @@ import {
 } from '@pluxum/core'
 import { BOUNTY_MIGRATIONS_DIR, ForumBountyPlugin } from '@pluxum/bounty'
 import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '@pluxum/digest'
-import { FOLLOWS_MIGRATIONS_DIR, ForumFollowsPlugin } from '@pluxum/follows'
+import {
+	FOLLOWS_MIGRATIONS_DIR,
+	ForumFollowsPlugin,
+	ForumMessagesPlugin,
+	ForumPresencePlugin,
+	MESSAGES_MIGRATIONS_DIR,
+} from '@pluxum/social'
 import { FORKS_MIGRATIONS_DIR, ForumForksPlugin } from '@pluxum/forks'
-import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumSearchPlugin, SEARCH_MIGRATIONS_DIR } from '@pluxum/search'
 import { ForumOgPlugin, OG_WORKER_FILE } from '@pluxum/og'
 import { ACTIVITYPUB_MIGRATIONS_DIR, ForumActivityPubPlugin } from '@pluxum/activitypub'
@@ -25,7 +30,6 @@ import { ATTACHMENTS_MIGRATIONS_DIR, ForumAttachmentsPlugin } from '@pluxum/atta
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import { ANNOTATIONS_MIGRATIONS_DIR, ForumAnnotationsPlugin } from '@pluxum/annotations'
 import { COLLECTIONS_MIGRATIONS_DIR, ForumCollectionsPlugin } from '@pluxum/collections'
-import { ForumMessagesPlugin, MESSAGES_MIGRATIONS_DIR } from '@pluxum/messages'
 import {
 	ForumModerationPlugin,
 	ForumRatesPlugin,

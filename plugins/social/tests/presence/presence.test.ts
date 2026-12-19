@@ -5,7 +5,7 @@ import {
 	createTestRuntime,
 } from '@pluxum/runtime/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ForumPresencePlugin, TYPING_TTL_MS, VIEWER_TTL_MS } from '../src'
+import { ForumPresencePlugin, TYPING_TTL_MS, VIEWER_TTL_MS } from '../../src/index.ts'
 
 const FakeAuth = createFakeAuthPlugin()
 
