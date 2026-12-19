@@ -13,7 +13,7 @@ msgstr "“{tooLargeName}” is over {maxSize}."
 
 #. placeholder {0}: item.count
 #. placeholder {0}: item.replyCount
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/digest/src/web/digest/digest.tsx
 msgid "{0} 回复"
 msgstr "{0, plural, one {# reply} other {# replies}}"
@@ -412,7 +412,7 @@ msgstr "Scheduled topics stay hidden until publish time and are published automa
 msgid "「时间胶囊」立即建立主题但严格封存正文，直到到期自动解封。"
 msgstr "Time Capsules publish immediately with sealed content until unlock time."
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "@user@mastodon.social"
 msgstr "@user@mastodon.social"
 
@@ -440,11 +440,11 @@ msgstr "30 days"
 msgid "7 天"
 msgstr "7 days"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "AI Bot 账号"
 msgstr "AI Bot Accounts"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "AI 摘要"
 msgstr "AI Summary"
 
@@ -452,11 +452,11 @@ msgstr "AI Summary"
 msgid "AI 服务尚未配置或暂不可用"
 msgstr "AI service is not configured or unavailable"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "Bot"
 msgstr "Bot"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "Bot 名称"
 msgstr "Bot name"
 
@@ -464,7 +464,7 @@ msgstr "Bot name"
 msgid "Markdown 源码"
 msgstr "Markdown source"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "MCP Streamable HTTP 接口"
 msgstr "MCP Streamable HTTP Endpoint"
 
@@ -492,11 +492,11 @@ msgstr "TL2 Member"
 msgid "TL3 核心成员"
 msgstr "TL3 Regular"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "Webhook 地址"
 msgstr "Webhook URL"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "Webhook 签名密钥（仅显示一次）"
 msgstr "Webhook Signing Secret (shown once)"
 
@@ -639,11 +639,11 @@ msgstr "Passwords do not match"
 msgid "两次输入的新密码不一致"
 msgstr "New passwords do not match"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "个人访问令牌 (PAT)"
 msgstr "Personal Access Tokens (PAT)"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "个人访问令牌（仅显示一次）"
 msgstr "Personal Access Token (shown once)"
 
@@ -757,7 +757,7 @@ msgstr "Report status filter"
 msgid "举报队列"
 msgstr "Report queue"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "事件 Webhook"
 msgstr "Event Webhooks"
 
@@ -814,15 +814,15 @@ msgstr "Remove from collection"
 msgid "代码块"
 msgstr "Code block"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "令牌名称（如 CLI / MCP）"
 msgstr "Token name (e.g. CLI / MCP)"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "令牌所属账号"
 msgstr "Token owner account"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "令牌权限范围"
 msgstr "Token scopes"
 
@@ -854,7 +854,7 @@ msgstr "Your trust level has been upgraded to TL{level}"
 msgid "你离开期间"
 msgstr "While you were away"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
 msgstr "Use a plx_... token generated below as a Bearer token to call posting and search tools."
 
@@ -955,7 +955,7 @@ msgstr "Role (site)"
 msgid "全部"
 msgstr "All"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "全部 (*)"
 msgstr "All (*)"
 
@@ -1038,7 +1038,7 @@ msgstr "Follow people or categories to see their posts here."
 
 #: ../../packages/ui/src/bottom-sheet.tsx
 #: ../../packages/ui/src/lightbox.tsx
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/messages/src/web/messages/conversation.tsx
 #: app/components/dock/composer-dock.tsx
 #: app/components/forum/post-history.tsx
@@ -1213,7 +1213,7 @@ msgstr "Composer"
 msgid "创建"
 msgstr "Create"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "创建 Bot"
 msgstr "Create Bot"
 
@@ -1229,7 +1229,7 @@ msgstr "Create category"
 msgid "创建群聊"
 msgstr "Create group"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/annotations/src/web/annotations/annotations.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: app/components/admin/role-form.tsx
@@ -1238,7 +1238,7 @@ msgstr "Create group"
 msgid "删除"
 msgstr "Delete"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "删除 Webhook 订阅？"
 msgstr "Delete webhook subscription?"
 
@@ -1352,7 +1352,7 @@ msgstr "Spoiler block"
 msgid "加入于"
 msgstr "Joined"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 #: ../../plugins/annotations/src/web/annotations/annotations.tsx
 #: ../../plugins/bounty/src/web/bounty/bounty.tsx
 #: ../../plugins/collections/src/web/collections/collections.tsx
@@ -1558,7 +1558,7 @@ msgstr "Send a test"
 msgid "发送重设链接"
 msgstr "Send reset link"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "取关"
 msgstr "Unfollow"
 
@@ -1679,15 +1679,15 @@ msgstr "Read-only"
 msgid "可在帖子「⋯」菜单中收藏"
 msgstr "Save posts from their “…” menu"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "吊销"
 msgstr "Revoke"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "吊销后使用该令牌的 CLI / MCP 客户端将立即失效。"
 msgstr "CLI and MCP clients using this token will lose access immediately."
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "吊销访问令牌「{tokenLabel}」？"
 msgstr "Revoke access token \"{tokenLabel}\"?"
 
@@ -1836,11 +1836,11 @@ msgstr "Note: {resolutionNote}"
 msgid "备注（可选）"
 msgstr "Note (optional)"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "复制"
 msgstr "Copy"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "复制地址"
 msgstr "Copy URL"
 
@@ -1852,7 +1852,7 @@ msgstr "Copy link to this floor"
 msgid "复制短链"
 msgstr "Copy short link"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "复制译文"
 msgstr "Copy translation"
 
@@ -2091,7 +2091,7 @@ msgstr "Already reported"
 msgid "已关注"
 msgstr "Following"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "已关注的远程账号"
 msgstr "Following Remote Accounts"
 
@@ -2103,7 +2103,7 @@ msgstr "Sent"
 msgid "已发送，{cooldown} 秒后可重发"
 msgstr "Sent, resend in {cooldown}s"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "已吊销"
 msgstr "Revoked"
 
@@ -2111,7 +2111,7 @@ msgstr "Revoked"
 msgid "已处理"
 msgstr "Resolved"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "已复制"
 msgstr "Copied"
 
@@ -2135,7 +2135,7 @@ msgstr "Spoiler revealed, click to hide"
 msgid "已截止"
 msgstr "Closed"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "已接受"
 msgstr "Accepted"
 
@@ -2155,7 +2155,7 @@ msgstr "Deleted member"
 msgid "已结赏 {amount} 积分"
 msgstr "Awarded {amount} pts"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "已缓存"
 msgstr "Cached"
 
@@ -2163,7 +2163,7 @@ msgstr "Cached"
 msgid "已编辑"
 msgstr "edited"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "已解决"
 msgstr "Solved"
@@ -2225,7 +2225,7 @@ msgstr "Steady"
 msgid "应用等级"
 msgstr "Apply Level"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "开发者与 AI 接入"
 msgstr "Developers & AI Integrations"
 
@@ -2233,7 +2233,7 @@ msgstr "Developers & AI Integrations"
 msgid "开发者与联邦"
 msgstr "Developers & Fediverse"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "开发者配置加载失败，部分列表可能不完整。"
 msgstr "Failed to load developer settings; some items may be incomplete."
 
@@ -2249,7 +2249,7 @@ msgstr "Start Live Mode"
 msgid "开始"
 msgstr "Start"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "开始翻译"
 msgstr "Translate"
 
@@ -2314,7 +2314,7 @@ msgstr "Pending Scheduled Posts"
 msgid "待处理"
 msgstr "Open"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "待确认"
 msgstr "Pending"
 
@@ -2329,11 +2329,11 @@ msgstr "Forgot password"
 msgid "快捷键"
 msgstr "Keyboard shortcuts"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "总结中…"
 msgstr "Summarizing…"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "总结讨论"
 msgstr "Summarize"
 
@@ -2408,7 +2408,7 @@ msgstr "You"
 msgid "我关注的人"
 msgstr "People I follow"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "我的账号"
 msgstr "My Account"
 
@@ -2703,7 +2703,7 @@ msgstr "Failed to load collections. Please try again."
 msgid "收藏夹操作"
 msgstr "Collection actions"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/digest/src/web/digest/digest.tsx
 #: app/components/forum/note-card.tsx
 #: app/components/forum/post.tsx
@@ -2789,7 +2789,7 @@ msgstr "The text attachment contains invalid binary characters"
 msgid "斜体"
 msgstr "Italic"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "新 Bot 初始访问令牌（仅显示一次）"
 msgstr "Initial Bot Access Token (shown once)"
 
@@ -3022,7 +3022,7 @@ msgstr "Earlier messages"
 msgid "有序列表"
 msgstr "Numbered list"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "有效"
 msgstr "Active"
 
@@ -3056,7 +3056,7 @@ msgstr "Duration"
 msgid "未找到匹配成员"
 msgstr "No matching members found"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "未找到相似讨论，可以放心发帖。"
 msgstr "No similar discussions found."
 
@@ -3137,7 +3137,7 @@ msgstr "Check"
 msgid "权限节点格式无效"
 msgstr "Invalid permission node"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "权限范围："
 msgstr "Scopes: "
 
@@ -3145,24 +3145,24 @@ msgstr "Scopes: "
 msgid "条回复"
 msgstr "replies"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "来源：LLM 总结"
 msgstr "Source: LLM summary"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "来源：要点自动摘录"
 msgstr "Source: Extractive highlights"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "查找"
 msgstr "Search"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/posts/src/web/mentions/editor.ts
 msgid "查找中…"
 msgstr "Searching…"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "查找相似或已解决讨论"
 msgstr "Find Similar or Solved Discussions"
 
@@ -3203,7 +3203,7 @@ msgstr "View details"
 msgid "查询中…"
 msgstr "Checking…"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "查重"
 msgstr "Similar"
 
@@ -3286,7 +3286,7 @@ msgstr "Floor timeline"
 msgid "概览"
 msgstr "Overview"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "模型标签（可选）"
 msgstr "Model label (optional)"
 
@@ -3437,7 +3437,7 @@ msgstr "Add people"
 msgid "添加投票"
 msgstr "Add a poll"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "添加订阅"
 msgstr "Add Webhook"
 
@@ -3568,11 +3568,11 @@ msgstr "Live session ended with recap generated"
 msgid "现场帖"
 msgstr "Live"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "生成令牌"
 msgstr "Generate Token"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "生成摘要失败"
 msgstr "Failed to generate summary"
 
@@ -3607,7 +3607,7 @@ msgstr "A username needs at least {min} characters"
 msgid "用户名需小写字母开头，仅含小写字母、数字、-、_，不能以符号结尾"
 msgstr "Start with a lowercase letter; use a-z, 0-9, -, _; no trailing symbol"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "用途说明（可选）"
 msgstr "Description (optional)"
 
@@ -3695,11 +3695,11 @@ msgstr "Target category"
 msgid "目标用户："
 msgstr "Target user: "
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "目标语言"
 msgstr "Target language"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "相似讨论关键词"
 msgstr "Keywords for similar discussions"
 
@@ -3717,7 +3717,7 @@ msgstr "OK"
 msgid "确认"
 msgstr "Confirm"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "确认删除"
 msgstr "Confirm Delete"
 
@@ -3725,7 +3725,7 @@ msgstr "Confirm Delete"
 msgid "确认取消"
 msgstr "Confirm Cancel"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "确认吊销"
 msgstr "Confirm Revoke"
 
@@ -3937,7 +3937,7 @@ msgstr "Filter permissions"
 msgid "简介"
 msgstr "Description"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "简体中文"
 msgstr "Simplified Chinese"
 
@@ -4090,29 +4090,29 @@ msgstr "Group name (optional)"
 msgid "群聊成员 ({0})"
 msgstr "Group members ({0})"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "翻译"
 msgstr "Translate"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "翻译中…"
 msgstr "Translating…"
 
 #. placeholder {0}: post.number
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "翻译内容 (#{0})"
 msgstr "Translate Post (#{0})"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "翻译失败"
 msgstr "Translation failed"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "联邦关注者"
 msgstr "Fediverse Followers"
 
 #. placeholder {0}: status.followersCount
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "联邦关注者 {0}"
 msgstr "{0} Fediverse followers"
 
@@ -4120,19 +4120,19 @@ msgstr "{0} Fediverse followers"
 msgid "联邦功能当前未启用"
 msgstr "ActivityPub federation is disabled"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "联邦标识："
 msgstr "Fediverse handle:"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "联邦社交"
 msgstr "Fediverse"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "联邦社交关注管理"
 msgstr "Fediverse Follow Management"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "联邦社交状态加载失败"
 msgstr "Failed to load Fediverse status"
 
@@ -4270,11 +4270,11 @@ msgstr "Scheduled time cannot be more than {days} days ahead"
 msgid "计划时间必须晚于现在"
 msgstr "Scheduled time must be in the future"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "订阅事件"
 msgstr "Subscribed events"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "订阅事件："
 msgstr "Events: "
 
@@ -4466,12 +4466,12 @@ msgstr "No verified email on account."
 msgid "账号状态"
 msgstr "Account status"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "跨站关注"
 msgstr "Follow Remote"
 
 #. placeholder {0}: status.followingCount
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "跨站关注 {0}"
 msgstr "Following {0} remote accounts"
 
@@ -4512,7 +4512,7 @@ msgstr "Repost"
 msgid "输入关键词开始搜索"
 msgstr "Type keywords to search"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "输入关键词排查重复主题"
 msgstr "Enter keywords to check for duplicate discussions"
 
@@ -4570,7 +4570,7 @@ msgstr "Back to results"
 msgid "返回首页"
 msgstr "Back to home"
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "远程联邦账号"
 msgstr "Remote Fediverse handle"
 
@@ -4769,7 +4769,7 @@ msgstr "Rename group"
 msgid "重新发送验证邮件"
 msgstr "Resend verification email"
 
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "重新生成"
 msgstr "Regenerate"
 
@@ -4793,8 +4793,8 @@ msgstr "Reset password"
 msgid "重设链接格式无效或已损坏，请确认链接完整后重试或重新申请。"
 msgstr "This reset link is invalid or malformed. Check that the full URL was copied or request a new link."
 
-#: ../../plugins/activitypub/src/web/activitypub/activitypub.tsx
-#: ../../plugins/agents/src/web/agents/agents.tsx
+#: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/annotations/src/web/annotations/annotations.tsx
 #: ../../plugins/collections/src/web/collections/collections.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx

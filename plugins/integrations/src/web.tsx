@@ -1,16 +1,18 @@
-// Frontend entry of @pluxum/agents: the bot badge, the agents settings tab, the thread summary,
-// translation and the similar-threads hint. The host mounts them only while `/meta` lists forum-agents.
+// Frontend entry of @pluxum/integrations: one spec per extension ID this package serves. The host
+// mounts an extension's components only while `/meta` lists it.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
+import { FediverseTab } from './activitypub/web/activitypub/activitypub.tsx'
 import {
 	AgentsSettingsTab,
 	BotBadge,
 	SimilarThreadsHint,
 	ThreadSummarySidebar,
 	TranslateAction,
-} from './web/agents/agents.tsx'
+} from './agents/web/agents/agents.tsx'
 
 export const webPlugins = defineWebPlugins({
+	'forum-activitypub': { slots: { 'user.profile.tabs': FediverseTab } },
 	'forum-agents': {
 		slots: {
 			'user.header': BotBadge,

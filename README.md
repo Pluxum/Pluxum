@@ -16,16 +16,16 @@ A plugin-first forum powered by the Pluxum runtime, Hono, and React Router 8 in 
 
 ## Layout
 
-| Path                         | Role                                                                                                          |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `apps/web/`                  | Single-process forum app: React Router SSR, HeroUI, Hono API ingress, and `PluxumRuntime` boot.               |
-| `packages/domain/`           | Shared forum types, rules, admin contracts, and error keys.                                                   |
-| `packages/sdk/`              | Plugin authoring SDK (`definePlugin`, `pluginSchema`), tsdown metadata plugin, and Oxlint isolation rules.    |
-| `packages/runtime/`          | `@pluxum/runtime`: plugin loader, lifecycle, migrations, config/secrets, jobs, cache/rates, storage, HTTP.    |
-| `packages/ui/`               | Shared UI primitives (`@pluxum/ui`).                                                                          |
-| `plugins/`                   | Built-in forum feature plugins (`core` with the API, sign-in and footer, `posts`, `search`, `media`, etc.).   |
-| `compose.dev.yaml`           | Local PostgreSQL 19 (`pluxum-postgres` on `127.0.0.1:5433`) and Valkey (`pluxum-valkey` on `127.0.0.1:6380`). |
-| `compose.yaml`, `Dockerfile` | Single-image production stack. See [docs/deploy.md](docs/deploy.md).                                          |
+| Path                         | Role                                                                                                                        |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/`                  | Single-process forum app: React Router SSR, HeroUI, Hono API ingress, and `PluxumRuntime` boot.                             |
+| `packages/domain/`           | Shared forum types, rules, admin contracts, and error keys.                                                                 |
+| `packages/sdk/`              | Plugin authoring SDK (`definePlugin`, `pluginSchema`), tsdown metadata plugin, and Oxlint isolation rules.                  |
+| `packages/runtime/`          | `@pluxum/runtime`: plugin loader, lifecycle, migrations, config/secrets, jobs, cache/rates, storage, HTTP.                  |
+| `packages/ui/`               | Shared UI primitives (`@pluxum/ui`).                                                                                        |
+| `plugins/`                   | Built-in forum feature plugins (`core` with the API, sign-in and footer, `posts`, `search`, `media`, `integrations`, etc.). |
+| `compose.dev.yaml`           | Local PostgreSQL 19 (`pluxum-postgres` on `127.0.0.1:5433`) and Valkey (`pluxum-valkey` on `127.0.0.1:6380`).               |
+| `compose.yaml`, `Dockerfile` | Single-image production stack. See [docs/deploy.md](docs/deploy.md).                                                        |
 
 ## Develop
 

@@ -6,8 +6,8 @@ import {
 	ACTIVITYPUB_MIGRATIONS_DIR,
 	ForumActivityPubPlugin,
 	setActivityPubFetchForTest,
-} from '../src'
-import { signRequestHeaders } from '../src/signatures.ts'
+} from '../../src/index.ts'
+import { signRequestHeaders } from '../../src/activitypub/signatures.ts'
 
 const FakeAuth = createFakeAuthPlugin({ publicOrigin: 'https://forum.example' })
 

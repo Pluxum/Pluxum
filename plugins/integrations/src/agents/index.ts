@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
 	publicHttpUrl,
@@ -28,8 +29,11 @@ export {
 	type AgentsTables,
 } from './database.ts'
 
-/** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const AGENTS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+const devMigrationsDir = resolve(import.meta.dirname, '../../migrations/agents')
+const distMigrationsDir = resolve(import.meta.dirname, '../migrations/agents')
+export const AGENTS_MIGRATIONS_DIR = existsSync(distMigrationsDir)
+	? distMigrationsDir
+	: devMigrationsDir
 
 export const AGENTS_EXT_ID = 'forum-agents'
 export const LLM_API_KEY_SECRET = 'llm-api-key'
@@ -272,7 +276,7 @@ function mcpJsonRpcError(id: unknown, code: number, message: string, status = 20
 
 /**
  * AI Bot accounts, Personal Access Tokens (`plx_...`), signed outgoing webhooks, Streamable HTTP
- * MCP server (`/api/forum/mcp`), and AI thread/post helpers (`@pluxum/agents`).
+ * MCP server (`/api/forum/mcp`), and AI thread/post helpers (`@pluxum/integrations`).
  */
 export class ForumAgentsPlugin extends definePlugin({
 	id: 'agents',

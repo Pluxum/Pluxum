@@ -1,19 +1,19 @@
 {
-	"name": "@pluxum/activitypub",
+	"name": "@pluxum/integrations",
 	"version": "0.0.0",
-	"description": "ActivityPub / Fediverse federation with WebFinger, NodeInfo, and HTTP Signatures for Pluxum.",
+	"description": "Integrations for Pluxum: ActivityPub / Fediverse federation with WebFinger, NodeInfo and HTTP Signatures, plus AI bot accounts, Personal Access Tokens, outgoing webhooks, the Streamable HTTP MCP server and AI helpers.",
 	"license": "AGPL-3.0-only",
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/itzdrli/Pluxum.git",
-		"directory": "plugins/activitypub"
+		"directory": "plugins/integrations"
 	},
 	"type": "module",
 	"files": [
 		"dist",
 		"migrations",
 		"src/web.tsx",
-		"src/web",
+		"src/*/web",
 		"!**/*.map"
 	],
 	"exports": {
@@ -51,6 +51,7 @@
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
+		"@pluxum/posts": "workspace:*",
 		"@pluxum/runtime": "workspace:*",
 		"@types/node": "catalog:tooling",
 		"@types/react": "catalog:frontend",

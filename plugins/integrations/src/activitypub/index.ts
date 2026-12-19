@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
 	publicHttpUrl,
@@ -42,8 +43,11 @@ export {
 	type ActivityPubTables,
 } from './database.ts'
 
-/** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const ACTIVITYPUB_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+const devMigrationsDir = resolve(import.meta.dirname, '../../migrations/activitypub')
+const distMigrationsDir = resolve(import.meta.dirname, '../migrations/activitypub')
+export const ACTIVITYPUB_MIGRATIONS_DIR = existsSync(distMigrationsDir)
+	? distMigrationsDir
+	: devMigrationsDir
 
 export const ACTIVITYPUB_EXT_ID = 'forum-activitypub'
 export const ACTIVITYPUB_HOOK_ID = 'forum-activitypub.federate'
@@ -95,7 +99,7 @@ export function setActivityPubFetchForTest(fn: FetchLike | undefined): void {
 type _RequiredServices = readonly [ForumApi, ForumApiService, ForumAuth]
 
 /**
- * ActivityPub / Fediverse federation (`@pluxum/activitypub`).
+ * ActivityPub / Fediverse federation (`@pluxum/integrations`).
  * Exposes WebFinger, NodeInfo 2.0, ActivityStreams Actor/Outbox/Notes, RSA-2048 signed
  * inbox & outbound deliveries, and keeps non-public category content strictly isolated.
  */

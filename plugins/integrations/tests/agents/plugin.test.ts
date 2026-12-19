@@ -12,7 +12,7 @@ import { PgSecretStore } from '@pluxum/runtime'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { definePlugin } from '@pluxum/sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AGENTS_MIGRATIONS_DIR, ForumAgentsPlugin, LLM_API_KEY_SECRET } from '../src'
+import { AGENTS_MIGRATIONS_DIR, ForumAgentsPlugin, LLM_API_KEY_SECRET } from '../../src/index.ts'
 
 class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 	override setup(): ForumAuth {
