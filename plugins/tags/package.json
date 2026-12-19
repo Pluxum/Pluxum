@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/tags",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Topics (#话题#) for Pluxum threads.",
 	"license": "AGPL-3.0-only",
 	"repository": {

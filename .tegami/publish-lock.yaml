@@ -1,0 +1,125 @@
+core:changelogs:
+  - content: "---\npackages:\n  \"@pluxum/api\":\n    type: minor\n  \"@pluxum/attachments\":\n    type: minor\n  \"@pluxum/auth\":\n    type: minor\n  \"@pluxum/core\":\n    type: minor\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/follows\":\n    type: minor\n  \"@pluxum/footer\":\n    type: minor\n  \"@pluxum/mail\":\n    type: minor\n  \"@pluxum/moderation\":\n    type: minor\n  \"@pluxum/notifications\":\n    type: minor\n  \"@pluxum/og\":\n    type: minor\n  \"@pluxum/posts\":\n    type: minor\n  \"@pluxum/reactions\":\n    type: minor\n  \"@pluxum/reads\":\n    type: minor\n  \"@pluxum/redis\":\n    type: minor\n  \"@pluxum/search\":\n    type: minor\n  \"@pluxum/solved\":\n    type: minor\n---\n\n## First release on npm\n\nThe Pluxum forum plugins and their shared domain package are published as\n`@pluxum/*`, all on one version. Install them into a Pluxel host alongside the\n`@pluxel/*` packages they declare as peers. Each package ships its built plugin,\nWorkbench artifacts and type declarations.\n"
+    filename: first-npm-release.md
+    v: 0.0.0
+core:packages:
+  - id: npm:@pluxum/runtime
+    updated: true
+  - id: npm:@pluxum/ui
+    updated: true
+  - id: npm:@pluxum/agents
+    updated: true
+  - id: npm:@pluxum/annotations
+    updated: true
+  - id: npm:@pluxum/sdk
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/api
+    updated: true
+  - id: npm:@pluxum/activitypub
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/attachments
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/auth
+    updated: true
+  - id: npm:@pluxum/bounty
+    updated: true
+  - id: npm:@pluxum/collections
+    updated: true
+  - id: npm:@pluxum/digest
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/footer
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/follows
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/core
+    updated: true
+  - id: npm:@pluxum/forks
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/mail
+    updated: true
+  - id: npm:@pluxum/messages
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/moderation
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/domain
+    updated: true
+  - id: npm:@pluxum/modes
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/og
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/notifications
+    updated: true
+  - id: npm:@pluxum/presence
+    updated: true
+  - id: npm:@pluxum/push
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/posts
+    updated: true
+  - id: npm:@pluxum/tags
+    updated: true
+  - id: npm:@pluxum/quotes
+    updated: true
+  - id: npm:@pluxum/trust
+    updated: true
+  - id: npm:@pluxum/weather
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/search
+    updated: true
+npm:packages:
+  - id: npm:@pluxum/runtime
+  - id: npm:@pluxum/ui
+  - id: npm:@pluxum/agents
+  - id: npm:@pluxum/annotations
+  - id: npm:@pluxum/sdk
+  - id: npm:@pluxum/api
+  - id: npm:@pluxum/activitypub
+  - id: npm:@pluxum/attachments
+  - id: npm:@pluxum/auth
+  - id: npm:@pluxum/bounty
+  - id: npm:@pluxum/collections
+  - id: npm:@pluxum/digest
+  - id: npm:@pluxum/footer
+  - id: npm:@pluxum/follows
+  - id: npm:@pluxum/core
+  - id: npm:@pluxum/forks
+  - id: npm:@pluxum/mail
+  - id: npm:@pluxum/messages
+  - id: npm:@pluxum/moderation
+  - id: npm:@pluxum/domain
+  - id: npm:@pluxum/modes
+  - id: npm:@pluxum/og
+  - id: npm:@pluxum/notifications
+  - id: npm:@pluxum/presence
+  - id: npm:@pluxum/push
+  - id: npm:@pluxum/posts
+  - id: npm:@pluxum/tags
+  - id: npm:@pluxum/quotes
+  - id: npm:@pluxum/trust
+  - id: npm:@pluxum/weather
+  - id: npm:@pluxum/search

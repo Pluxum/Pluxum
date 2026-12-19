@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/agents",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "AI bot accounts, Personal Access Tokens, outgoing webhooks, Streamable HTTP MCP server, and AI helpers for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {

@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/activitypub",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "ActivityPub / Fediverse federation with WebFinger, NodeInfo, and HTTP Signatures for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {

@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/auth",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Sign-in for Pluxum: OpenID Connect with server-side sessions in Redis, and email and password accounts.",
 	"license": "AGPL-3.0-only",
 	"repository": {

@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/posts",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Interactions for Pluxum: reactions, accepted answers, unread markers, drafts, revived threads, @mentions and the floor timeline.",
 	"license": "AGPL-3.0-only",
 	"repository": {

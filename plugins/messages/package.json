@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/messages",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Private messages and small group chats in Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {

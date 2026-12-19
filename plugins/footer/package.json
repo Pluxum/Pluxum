@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/footer",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Configurable site footer links and notes for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {

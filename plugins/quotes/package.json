@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/quotes",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Quote-reposts and backlinks between Pluxum posts.",
 	"license": "AGPL-3.0-only",
 	"repository": {

@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/core",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Pluxum forum core: users, roles, categories, threads, posts, the extension registries, Markdown rendering and the cache.",
 	"license": "AGPL-3.0-only",
 	"repository": {

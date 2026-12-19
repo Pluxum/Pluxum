@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/modes",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Thread modes for Pluxum: polls, wiki floors, live threads, scheduled posts and time capsules, and treehole aliases.",
 	"license": "AGPL-3.0-only",
 	"repository": {

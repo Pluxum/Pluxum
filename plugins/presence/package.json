@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/presence",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Live thread presence and typing indicators for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {
