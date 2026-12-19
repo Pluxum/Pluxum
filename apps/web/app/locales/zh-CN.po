@@ -7,7 +7,7 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: zh-CN\n"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "“{tooLargeName}”超过 {maxSize}。"
 msgstr "“{tooLargeName}”超过 {maxSize}。"
 
@@ -18,7 +18,7 @@ msgstr "“{tooLargeName}”超过 {maxSize}。"
 msgid "{0} 回复"
 msgstr "{0} 回复"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "{accepted}，单个不超过 {maxSize}"
 msgstr "{accepted}，单个不超过 {maxSize}"
 
@@ -468,7 +468,7 @@ msgstr "Markdown 源码"
 msgid "MCP Streamable HTTP 接口"
 msgstr "MCP Streamable HTTP 接口"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "PNG、JPEG、WebP 或 GIF"
 msgstr "PNG、JPEG、WebP 或 GIF"
 
@@ -529,15 +529,15 @@ msgstr "上一页"
 msgid "上传"
 msgstr "上传"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "上传中…"
 msgstr "上传中…"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "上传失败，请重试"
 msgstr "上传失败，请重试"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "上传头像"
 msgstr "上传头像"
 
@@ -1065,7 +1065,7 @@ msgstr "关闭发布主题"
 msgid "关闭提示"
 msgstr "关闭提示"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "关闭错误提示"
 msgstr "关闭错误提示"
 
@@ -1775,8 +1775,8 @@ msgid "回答获选发放悬赏"
 msgstr "回答获选发放悬赏"
 
 #: ../../packages/ui/src/lightbox.tsx
-#: ../../plugins/attachments/src/web/attachments/attachments.tsx
-#: ../../plugins/attachments/src/web/attachments/shared.ts
+#: ../../plugins/media/src/attachments/web/attachments/attachments.tsx
+#: ../../plugins/media/src/attachments/web/attachments/shared.ts
 msgid "图片"
 msgstr "图片"
 
@@ -1868,11 +1868,11 @@ msgstr "外链权限已解锁"
 msgid "多选"
 msgstr "多选"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "头像"
 msgstr "头像"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "头像不能超过 {maxSize}"
 msgstr "头像不能超过 {maxSize}"
 
@@ -2641,8 +2641,8 @@ msgstr "操作失败"
 
 #: ../../packages/ui/src/forum-json.ts
 #: ../../plugins/annotations/src/web/annotations/annotations.tsx
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
-#: ../../plugins/attachments/src/web/attachments/shared.ts
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/shared.ts
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/digest/src/web/digest/digest.tsx
@@ -2777,7 +2777,7 @@ msgstr "放弃正在编写的回复？"
 msgid "文件内容无法解析"
 msgstr "文件内容无法解析"
 
-#: ../../plugins/attachments/src/web/attachments/shared.ts
+#: ../../plugins/media/src/attachments/web/attachments/shared.ts
 msgid "文件过大"
 msgstr "文件过大"
 
@@ -2882,7 +2882,7 @@ msgstr "无法开启现场模式"
 msgid "无法访问远程联邦账号"
 msgstr "无法访问远程联邦账号"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "无法读取该图片"
 msgstr "无法读取该图片"
 
@@ -3002,7 +3002,7 @@ msgstr "暗色"
 msgid "更换"
 msgstr "更换"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "更换头像"
 msgstr "更换头像"
 
@@ -3858,7 +3858,7 @@ msgstr "移动"
 msgid "移动到其他版块"
 msgstr "移动到其他版块"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 #: ../../plugins/messages/src/web/messages/conversation.tsx
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
@@ -3874,11 +3874,11 @@ msgstr "移除 {0}"
 msgid "移除「{name}」的单独授权？"
 msgstr "移除「{name}」的单独授权？"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "移除后将恢复为系统默认头像。"
 msgstr "移除后将恢复为系统默认头像。"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "移除当前头像？"
 msgstr "移除当前头像？"
 
@@ -4053,7 +4053,7 @@ msgid "网络请求失败"
 msgstr "网络请求失败"
 
 #: ../../packages/ui/src/forum-json.ts
-#: ../../plugins/attachments/src/web/attachments/shared.ts
+#: ../../plugins/media/src/attachments/web/attachments/shared.ts
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "网络错误，请重试"
@@ -4413,7 +4413,7 @@ msgstr "请求方法不支持"
 msgid "请输入有效的链接地址（支持 https:// 或 / 站内路径）"
 msgstr "请输入有效的链接地址（支持 https:// 或 / 站内路径）"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "请选择图片"
 msgstr "请选择图片"
 
@@ -4421,7 +4421,7 @@ msgstr "请选择图片"
 msgid "请选择未来的有效时间"
 msgstr "请选择未来的有效时间"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "读取文件失败。"
 msgstr "读取文件失败。"
 
@@ -4843,8 +4843,8 @@ msgstr "阅读主题"
 msgid "阅读时长"
 msgstr "阅读时长"
 
-#: ../../plugins/attachments/src/web/attachments/attachments.tsx
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/attachments.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "附件"
 msgstr "附件"
 

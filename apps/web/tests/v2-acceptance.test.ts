@@ -18,7 +18,7 @@ import {
 	ATTACHMENTS_EXT_ID,
 	ATTACHMENTS_MIGRATIONS_DIR,
 	ForumAttachmentsPlugin,
-} from '@pluxum/attachments'
+} from '@pluxum/media'
 import {
 	ForumModerationPlugin,
 	ForumRatesPlugin,

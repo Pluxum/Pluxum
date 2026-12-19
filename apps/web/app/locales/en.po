@@ -7,7 +7,7 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "“{tooLargeName}”超过 {maxSize}。"
 msgstr "“{tooLargeName}” is over {maxSize}."
 
@@ -18,7 +18,7 @@ msgstr "“{tooLargeName}” is over {maxSize}."
 msgid "{0} 回复"
 msgstr "{0, plural, one {# reply} other {# replies}}"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "{accepted}，单个不超过 {maxSize}"
 msgstr "{accepted}; up to {maxSize} each"
 
@@ -468,7 +468,7 @@ msgstr "Markdown source"
 msgid "MCP Streamable HTTP 接口"
 msgstr "MCP Streamable HTTP Endpoint"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "PNG、JPEG、WebP 或 GIF"
 msgstr "PNG, JPEG, WebP or GIF"
 
@@ -529,15 +529,15 @@ msgstr "Previous page"
 msgid "上传"
 msgstr "Upload"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "上传中…"
 msgstr "Uploading…"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "上传失败，请重试"
 msgstr "Upload failed. Try again"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "上传头像"
 msgstr "Upload avatar"
 
@@ -1065,7 +1065,7 @@ msgstr "Close new thread"
 msgid "关闭提示"
 msgstr "Dismiss notice"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "关闭错误提示"
 msgstr "Dismiss error"
 
@@ -1775,8 +1775,8 @@ msgid "回答获选发放悬赏"
 msgstr "Bounty awarded"
 
 #: ../../packages/ui/src/lightbox.tsx
-#: ../../plugins/attachments/src/web/attachments/attachments.tsx
-#: ../../plugins/attachments/src/web/attachments/shared.ts
+#: ../../plugins/media/src/attachments/web/attachments/attachments.tsx
+#: ../../plugins/media/src/attachments/web/attachments/shared.ts
 msgid "图片"
 msgstr "Image"
 
@@ -1868,11 +1868,11 @@ msgstr "External links unlocked"
 msgid "多选"
 msgstr "Multiple choice"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "头像"
 msgstr "Avatar"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "头像不能超过 {maxSize}"
 msgstr "Avatar max {maxSize}"
 
@@ -2641,8 +2641,8 @@ msgstr "Action failed"
 
 #: ../../packages/ui/src/forum-json.ts
 #: ../../plugins/annotations/src/web/annotations/annotations.tsx
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
-#: ../../plugins/attachments/src/web/attachments/shared.ts
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/shared.ts
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/digest/src/web/digest/digest.tsx
@@ -2777,7 +2777,7 @@ msgstr "Discard reply in progress?"
 msgid "文件内容无法解析"
 msgstr "The file content could not be read"
 
-#: ../../plugins/attachments/src/web/attachments/shared.ts
+#: ../../plugins/media/src/attachments/web/attachments/shared.ts
 msgid "文件过大"
 msgstr "File too large"
 
@@ -2882,7 +2882,7 @@ msgstr "Unable to start Live mode"
 msgid "无法访问远程联邦账号"
 msgstr "Unable to reach remote Fediverse account"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "无法读取该图片"
 msgstr "Couldn’t read image"
 
@@ -3002,7 +3002,7 @@ msgstr "Dark"
 msgid "更换"
 msgstr "Change"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "更换头像"
 msgstr "Change avatar"
 
@@ -3858,7 +3858,7 @@ msgstr "Move"
 msgid "移动到其他版块"
 msgstr "Move to another category"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 #: ../../plugins/messages/src/web/messages/conversation.tsx
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
@@ -3874,11 +3874,11 @@ msgstr "Remove {0}"
 msgid "移除「{name}」的单独授权？"
 msgstr "Remove the account grant “{name}”?"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "移除后将恢复为系统默认头像。"
 msgstr "Removing it restores the default system avatar."
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "移除当前头像？"
 msgstr "Remove current avatar?"
 
@@ -4053,7 +4053,7 @@ msgid "网络请求失败"
 msgstr "Network request failed"
 
 #: ../../packages/ui/src/forum-json.ts
-#: ../../plugins/attachments/src/web/attachments/shared.ts
+#: ../../plugins/media/src/attachments/web/attachments/shared.ts
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "网络错误，请重试"
@@ -4413,7 +4413,7 @@ msgstr "Method not supported"
 msgid "请输入有效的链接地址（支持 https:// 或 / 站内路径）"
 msgstr "Please enter a valid URL (supports https:// or site-relative / paths)"
 
-#: ../../plugins/attachments/src/web/attachments/avatar.tsx
+#: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "请选择图片"
 msgstr "Choose an image"
 
@@ -4421,7 +4421,7 @@ msgstr "Choose an image"
 msgid "请选择未来的有效时间"
 msgstr "Please choose a valid future date and time"
 
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "读取文件失败。"
 msgstr "Failed to read the file."
 
@@ -4843,8 +4843,8 @@ msgstr "Topics read"
 msgid "阅读时长"
 msgstr "Read time"
 
-#: ../../plugins/attachments/src/web/attachments/attachments.tsx
-#: ../../plugins/attachments/src/web/attachments/upload.tsx
+#: ../../plugins/media/src/attachments/web/attachments/attachments.tsx
+#: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "附件"
 msgstr "Attachments"
 

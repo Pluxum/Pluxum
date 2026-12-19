@@ -20,7 +20,7 @@ import {
 	ForumAttachmentsPlugin,
 	type AttachmentItem,
 	type AvatarActionResult,
-} from '../src'
+} from '../../src/index.ts'
 
 // 1x1 transparent PNG
 const TINY_PNG = Buffer.from(

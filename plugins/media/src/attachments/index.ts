@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { failure, isEntityId, sniffRasterImage, type Principal } from '@pluxum/domain'
 import type { ExtFileObject, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
@@ -10,8 +11,11 @@ import { attachments, attachmentsTables, postAttachments, userAvatars } from './
 
 export { attachmentsSchema, attachmentsTables, type AttachmentsTables } from './database.ts'
 
-/** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const ATTACHMENTS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+const devMigrationsDir = resolve(import.meta.dirname, '../../migrations/attachments')
+const distMigrationsDir = resolve(import.meta.dirname, '../migrations/attachments')
+export const ATTACHMENTS_MIGRATIONS_DIR = existsSync(distMigrationsDir)
+	? distMigrationsDir
+	: devMigrationsDir
 
 /** The extension's ID: key in `ext`, UI slot contributor ID and `/api/forum/ext/:extId` segment. */
 export const ATTACHMENTS_EXT_ID = 'forum-attachments'

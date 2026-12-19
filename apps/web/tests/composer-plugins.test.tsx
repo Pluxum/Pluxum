@@ -2,7 +2,7 @@
 // how their components behave through the host bridge (viewer, thread on screen, running extensions).
 import { I18nProvider } from '@lingui/react'
 import { webPlugins as annotations } from '@pluxum/annotations/web'
-import { webPlugins as attachments } from '@pluxum/attachments/web'
+import { webPlugins as attachments } from '@pluxum/media/web'
 import { webPlugins as bounty } from '@pluxum/bounty/web'
 import type { PostDto } from '@pluxum/domain'
 import { WebHostProvider } from '@pluxum/sdk/web'

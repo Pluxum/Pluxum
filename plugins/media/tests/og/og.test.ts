@@ -11,7 +11,7 @@ import { createPgliteRuntimeDatabase, PluxumRuntime, RuntimeWorkersManager } fro
 import { createIngressPlugin, createPluxumHttpApp } from '@pluxum/runtime/http'
 import { definePlugin } from '@pluxum/sdk'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ForumOgPlugin, OG_EXT_ID, OG_WORKER_FILE, threadCardPath } from '../src'
+import { ForumOgPlugin, OG_EXT_ID, OG_WORKER_FILE, threadCardPath } from '../../src/index.ts'
 
 class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 	override setup(): ForumAuth {

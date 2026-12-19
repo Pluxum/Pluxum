@@ -37,7 +37,7 @@ export function pageTitle(root: RootData, ...parts: ReadonlyArray<string | undef
 	)
 }
 
-/** The extension that draws thread social cards (`@pluxum/og`). */
+/** The extension that draws thread social cards (`@pluxum/media`). */
 const OG_EXT_ID = 'forum-og'
 
 type SocialRoot = Readonly<{ origin?: string; meta: Pick<MetaDto, 'uiSlots'> | null }> | undefined

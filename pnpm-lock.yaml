@@ -343,9 +343,6 @@ importers:
       '@pluxum/annotations':
         specifier: workspace:*
         version: link:../../plugins/annotations
-      '@pluxum/attachments':
-        specifier: workspace:*
-        version: link:../../plugins/attachments
       '@pluxum/bounty':
         specifier: workspace:*
         version: link:../../plugins/bounty
@@ -370,6 +367,9 @@ importers:
       '@pluxum/mail':
         specifier: workspace:*
         version: link:../../plugins/mail
+      '@pluxum/media':
+        specifier: workspace:*
+        version: link:../../plugins/media
       '@pluxum/messages':
         specifier: workspace:*
         version: link:../../plugins/messages
@@ -382,9 +382,6 @@ importers:
       '@pluxum/notifications':
         specifier: workspace:*
         version: link:../../plugins/notifications
-      '@pluxum/og':
-        specifier: workspace:*
-        version: link:../../plugins/og
       '@pluxum/posts':
         specifier: workspace:*
         version: link:../../plugins/posts
@@ -975,67 +972,6 @@ importers:
         specifier: catalog:test
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
 
-  plugins/attachments:
-    dependencies:
-      '@lingui/core':
-        specifier: catalog:frontend
-        version: 6.12.0(@babel/core@7.29.7(supports-color@10.2.2))
-      '@lingui/react':
-        specifier: catalog:frontend
-        version: 6.12.0(@babel/core@7.29.7(supports-color@10.2.2))(react@19.3.1)
-      '@pluxum/core':
-        specifier: workspace:*
-        version: link:../core
-      '@pluxum/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
-      '@pluxum/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
-      '@pluxum/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      better-result:
-        specifier: catalog:backend
-        version: 3.0.1
-      drizzle-orm:
-        specifier: catalog:backend
-        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
-      lucide-react:
-        specifier: catalog:frontend
-        version: 1.72.0(@types/react@19.3.0)(react@19.3.1)
-      react-router:
-        specifier: catalog:frontend
-        version: 8.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      zod:
-        specifier: catalog:validation
-        version: 4.6.7
-    devDependencies:
-      '@electric-sql/pglite':
-        specifier: 0.6.0
-        version: 0.6.0
-      '@pluxum/runtime':
-        specifier: workspace:*
-        version: link:../../packages/runtime
-      '@types/node':
-        specifier: catalog:tooling
-        version: 26.6.6
-      '@types/react':
-        specifier: catalog:frontend
-        version: 19.3.0
-      react:
-        specifier: catalog:frontend
-        version: 19.3.1
-      tsdown:
-        specifier: catalog:tooling
-        version: 0.23.10(@vue/language-core@3.3.14)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))
-      typescript:
-        specifier: catalog:tooling
-        version: 7.0.2
-      vitest:
-        specifier: catalog:test
-        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
-
   plugins/bounty:
     dependencies:
       '@lingui/core':
@@ -1493,6 +1429,70 @@ importers:
         specifier: catalog:test
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
 
+  plugins/media:
+    dependencies:
+      '@lingui/core':
+        specifier: catalog:frontend
+        version: 6.12.0(@babel/core@7.29.7(supports-color@10.2.2))
+      '@lingui/react':
+        specifier: catalog:frontend
+        version: 6.12.0(@babel/core@7.29.7(supports-color@10.2.2))(react@19.3.1)
+      '@pluxum/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pluxum/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@pluxum/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@pluxum/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@takumi-rs/core':
+        specifier: catalog:backend
+        version: 2.19.0(csstype@3.2.3)(react@19.3.1)
+      better-result:
+        specifier: catalog:backend
+        version: 3.0.1
+      drizzle-orm:
+        specifier: catalog:backend
+        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      lucide-react:
+        specifier: catalog:frontend
+        version: 1.72.0(@types/react@19.3.0)(react@19.3.1)
+      react-router:
+        specifier: catalog:frontend
+        version: 8.5.4(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      zod:
+        specifier: catalog:validation
+        version: 4.6.7
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.6.0
+        version: 0.6.0
+      '@pluxum/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+      '@types/node':
+        specifier: catalog:tooling
+        version: 26.6.6
+      '@types/react':
+        specifier: catalog:frontend
+        version: 19.3.0
+      react:
+        specifier: catalog:frontend
+        version: 19.3.1
+      tsdown:
+        specifier: catalog:tooling
+        version: 0.23.10(@vue/language-core@3.3.14)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))
+      typescript:
+        specifier: catalog:tooling
+        version: 7.0.2
+      vitest:
+        specifier: catalog:test
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
+
   plugins/messages:
     dependencies:
       '@lingui/core':
@@ -1730,46 +1730,6 @@ importers:
       react:
         specifier: catalog:frontend
         version: 19.3.1
-      tsdown:
-        specifier: catalog:tooling
-        version: 0.23.10(@vue/language-core@3.3.14)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))
-      typescript:
-        specifier: catalog:tooling
-        version: 7.0.2
-      vitest:
-        specifier: catalog:test
-        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/browser-preview@5.0.5)(@vitest/ui@5.0.5)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
-
-  plugins/og:
-    dependencies:
-      '@pluxum/core':
-        specifier: workspace:*
-        version: link:../core
-      '@pluxum/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
-      '@pluxum/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
-      '@takumi-rs/core':
-        specifier: catalog:backend
-        version: 2.19.0(csstype@3.2.3)(react@19.3.1)
-      better-result:
-        specifier: catalog:backend
-        version: 3.0.1
-      zod:
-        specifier: catalog:validation
-        version: 4.6.7
-    devDependencies:
-      '@electric-sql/pglite':
-        specifier: 0.6.0
-        version: 0.6.0
-      '@pluxum/runtime':
-        specifier: workspace:*
-        version: link:../../packages/runtime
-      '@types/node':
-        specifier: catalog:tooling
-        version: 26.6.6
       tsdown:
         specifier: catalog:tooling
         version: 0.23.10(@vue/language-core@3.3.14)(typescript@7.0.2)(vue-tsc@3.3.14(typescript@7.0.2))
