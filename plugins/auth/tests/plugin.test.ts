@@ -154,13 +154,14 @@ describe('ForumAuthPlugin without a session store', () => {
 	})
 })
 
-// Live checks against the dev valkey; set FORUM_TEST_REDIS_URL to enable.
+// Live checks against the dev valkey; set FORUM_TEST_REDIS_URL to enable. They use database 13:
+// 0–2 of the same Valkey belong to the running forum, 13–15 are for live tests.
 const liveUrl = process.env.FORUM_TEST_REDIS_URL
 
 async function startLive(config: Record<string, unknown> = {}) {
 	const issuer = await createMockIssuer()
 	vi.stubGlobal('fetch', issuer.fetch)
-	const redis = new RuntimeRedisManager([{ id: 'session', url: liveUrl ?? '' }])
+	const redis = new RuntimeRedisManager([{ id: 'session', url: liveUrl ?? '', database: 13 }])
 	await redis.connect()
 	const { harness, core, auth } = await startAuth({
 		redis,
