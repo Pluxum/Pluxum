@@ -1,6 +1,5 @@
 import { resolve } from 'node:path'
-import type { ForumApiService } from '@pluxum/api'
-import type { ForumResult } from '@pluxum/core'
+import type { ForumApiService, ForumResult } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import {
 	failure,

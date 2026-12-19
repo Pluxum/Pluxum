@@ -16,7 +16,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 export const coreSchema = pluginSchema('core')
-export const CORE_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+export const CORE_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations/core')
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 

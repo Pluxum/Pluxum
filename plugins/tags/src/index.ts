@@ -1,6 +1,5 @@
 import { resolve } from 'node:path'
-import type { ForumApiService } from '@pluxum/api'
-import type { ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
+import type { ForumApiService, ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import { failure, isEntityId, tagKey, tagsIn, TAG_NAME_MAX, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'

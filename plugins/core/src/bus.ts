@@ -17,6 +17,9 @@ export type BusChannel =
 	| `presence:${string}`
 	| `live:${string}`
 
+/** The longest a long poll waits: under Cloudflare's and the proxies' idle timeouts. */
+export const ACTIVITY_WAIT_MAX_MS = 25_000
+
 export type WaitOutcome = 'message' | 'timeout' | 'aborted' | 'full'
 
 type Waiter = Readonly<{ channels: readonly BusChannel[]; wake: (outcome: WaitOutcome) => void }>

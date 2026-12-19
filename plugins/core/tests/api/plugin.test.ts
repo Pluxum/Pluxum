@@ -1,6 +1,11 @@
-import { ForumApiPlugin } from '@pluxum/api'
-import { type Authentication, type ForumAuth, type Logout } from '@pluxum/auth'
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import {
+	CORE_MIGRATIONS_DIR,
+	ForumApiPlugin,
+	ForumCorePlugin,
+	type Authentication,
+	type ForumAuth,
+	type Logout,
+} from '../../src/index.ts'
 import type {
 	CategoryDto,
 	CategoryThreadsDto,
@@ -34,7 +39,7 @@ const CLEARED: Logout = { setCookie: 'session=; Max-Age=0', providerUrl: null }
 
 /**
  * Stand-in identity provider: the `x-test-user` header names the account a request acts as
- * (`down` plays a session store that cannot be reached). The real flows are tested in `@pluxum/auth`.
+ * (`down` plays a session store that cannot be reached). The real flows are tested in the auth tests.
  */
 class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 	/** Toggled by a test to play a configured token hash. */

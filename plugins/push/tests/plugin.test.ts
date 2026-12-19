@@ -1,6 +1,5 @@
 import { createDecipheriv, createECDH, createHmac } from 'node:crypto'
-import { ForumApiPlugin } from '@pluxum/api'
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { ForumApiPlugin, CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import {
 	createFakeAuthPlugin,
 	createForumTestClient as client,

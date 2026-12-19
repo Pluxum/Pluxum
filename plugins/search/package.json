@@ -37,8 +37,6 @@
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
-		"@pluxum/api": "workspace:*",
-		"@pluxum/auth": "workspace:*",
 		"@pluxum/domain": "workspace:*",
 		"@pluxum/runtime": "workspace:*",
 		"@types/node": "catalog:tooling",

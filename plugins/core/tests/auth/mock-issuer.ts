@@ -1,5 +1,5 @@
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
-import { pkceChallenge } from '../src/crypto'
+import { pkceChallenge } from '../../src/auth/crypto.ts'
 
 export const ISSUER = 'https://idp.test'
 export const CLIENT_ID = 'forum-client'

@@ -2,19 +2,21 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AGENTS_MIGRATIONS_DIR, ForumAgentsPlugin } from '@pluxum/agents'
-import { ForumApiPlugin } from '@pluxum/api'
-import { ACCOUNTS_MIGRATIONS_DIR, ForumAccountsPlugin, ForumAuthPlugin } from '@pluxum/auth'
-import { BOUNTY_MIGRATIONS_DIR, ForumBountyPlugin } from '@pluxum/bounty'
 import {
+	ACCOUNTS_MIGRATIONS_DIR,
 	CORE_MIGRATIONS_DIR,
+	ForumAccountsPlugin,
+	ForumApiPlugin,
+	ForumAuthPlugin,
 	ForumCachePlugin,
 	ForumCorePlugin,
+	ForumFooterPlugin,
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
+import { BOUNTY_MIGRATIONS_DIR, ForumBountyPlugin } from '@pluxum/bounty'
 import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '@pluxum/digest'
 import { FOLLOWS_MIGRATIONS_DIR, ForumFollowsPlugin } from '@pluxum/follows'
 import { FORKS_MIGRATIONS_DIR, ForumForksPlugin } from '@pluxum/forks'
-import { ForumFooterPlugin } from '@pluxum/footer'
 import { ForumPresencePlugin } from '@pluxum/presence'
 import { ForumSearchPlugin, SEARCH_MIGRATIONS_DIR } from '@pluxum/search'
 import { ForumOgPlugin, OG_WORKER_FILE } from '@pluxum/og'

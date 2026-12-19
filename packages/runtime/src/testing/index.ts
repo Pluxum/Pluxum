@@ -115,7 +115,7 @@ export function createFakeAuthPlugin(options: FakeAuthOptions = {}): PluxumPlugi
 			? options.publicOrigin
 			: () => options.publicOrigin ?? null
 
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `@pluxum/runtime` stays decoupled from `@pluxum/auth` so `Services['auth']` may not be in scope for every consumer
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `@pluxum/runtime` stays decoupled from `@pluxum/core` (auth) so `Services['auth']` may not be in scope for every consumer
 	class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' as never }) {
 		override setup(): never {
 			const mailers: unknown[] = []

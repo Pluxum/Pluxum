@@ -1,7 +1,11 @@
 import { resolve } from 'node:path'
-import type { ForumApiService } from '@pluxum/api'
-import type { ForumAuth } from '@pluxum/auth'
-import type { ForumResult, PostBeforeWriteEvent, PostHookRejection } from '@pluxum/core'
+import type {
+	ForumApiService,
+	ForumAuth,
+	ForumResult,
+	PostBeforeWriteEvent,
+	PostHookRejection,
+} from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import {
 	failure,

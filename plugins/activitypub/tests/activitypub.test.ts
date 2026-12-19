@@ -1,6 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto'
-import { ForumApiPlugin } from '@pluxum/api'
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { ForumApiPlugin, CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import { createFakeAuthPlugin, createTestRuntime } from '@pluxum/runtime/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import {

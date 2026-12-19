@@ -1,5 +1,4 @@
-import { ForumApiPlugin } from '@pluxum/api'
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import { ForumApiPlugin, CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type { ForumNotification, NotificationPageDto } from '@pluxum/domain'
 import {
 	createFakeAuthPlugin,

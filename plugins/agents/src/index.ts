@@ -1,8 +1,14 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
-import { publicHttpUrl, type ForumApiService } from '@pluxum/api'
-import type { Authentication, ForumAuthService } from '@pluxum/auth'
-import type { ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
+import {
+	publicHttpUrl,
+	type ForumApiService,
+	type Authentication,
+	type ForumAuthService,
+	type ForumApi,
+	type ForumResult,
+	type PostAfterWriteEvent,
+} from '@pluxum/core'
 import { failure, isEntityId, isRecord, LIMITS, plainExcerpt, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'

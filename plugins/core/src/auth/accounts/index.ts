@@ -1,4 +1,4 @@
-import { GHOST_SUBJECT } from '@pluxum/core'
+import { GHOST_SUBJECT } from '../../removals.ts'
 import {
 	errorDetail,
 	failure,

@@ -1,6 +1,6 @@
 // Shared pieces of every forum route: the error shape, core results and input validation.
 import { sValidator } from '@hono/standard-validator'
-import type { ForumResult } from '@pluxum/core'
+import type { ForumResult } from '../index.ts'
 import {
 	failure as keyed,
 	FORUM_ERROR_HTTP_STATUS,

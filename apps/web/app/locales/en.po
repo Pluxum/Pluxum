@@ -635,7 +635,7 @@ msgstr "Discard & Close"
 msgid "两次输入的密码不一致"
 msgstr "Passwords do not match"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "两次输入的新密码不一致"
 msgstr "New passwords do not match"
 
@@ -858,7 +858,7 @@ msgstr "While you were away"
 msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
 msgstr "Use a plx_... token generated below as a Bearer token to call posting and search tools."
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/messages/src/web/messages/conversation.tsx
 #: app/components/admin/role-form.tsx
@@ -897,19 +897,19 @@ msgstr "Trust level override"
 msgid "信息流"
 msgstr "Feed"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "修改"
 msgstr "Change"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "修改于"
 msgstr "Changed"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "修改密码"
 msgstr "Change password"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "修改密码后，其他已登录设备将自动退出登录。"
 msgstr "Changing your password will sign out all other logged-in devices."
 
@@ -917,7 +917,7 @@ msgstr "Changing your password will sign out all other logged-in devices."
 msgid "修改标题"
 msgstr "Rename thread"
 
-#: ../../plugins/auth/src/web/accounts/unverified-notice.tsx
+#: ../../plugins/core/src/auth/web/accounts/unverified-notice.tsx
 msgid "修改邮箱"
 msgstr "Change email"
 
@@ -1534,7 +1534,7 @@ msgstr "New chat"
 msgid "发送"
 msgstr "Send"
 
-#: ../../plugins/auth/src/web/accounts/unverified-notice.tsx
+#: ../../plugins/core/src/auth/web/accounts/unverified-notice.tsx
 msgid "发送中…"
 msgstr "Sending…"
 
@@ -1564,7 +1564,7 @@ msgstr "Unfollow"
 
 #: ../../packages/ui/src/overlay.tsx
 #: ../../plugins/annotations/src/web/annotations/annotations.tsx
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/bounty/src/web/bounty/bounty.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/forks/src/web/forks/forks.tsx
@@ -1972,7 +1972,7 @@ msgstr "Moderation view"
 msgid "审核队列"
 msgstr "Moderation queue"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/login.tsx
 msgid "密码"
 msgstr "Password"
@@ -1981,7 +1981,7 @@ msgstr "Password"
 msgid "密码不能超过 {max} 个字符"
 msgstr "Password can be at most {max} characters"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "密码已修改，其他设备已退出"
 msgstr "Password changed; other devices were signed out"
 
@@ -2099,7 +2099,7 @@ msgstr "Following Remote Accounts"
 msgid "已发送"
 msgstr "Sent"
 
-#: ../../plugins/auth/src/web/accounts/unverified-notice.tsx
+#: ../../plugins/core/src/auth/web/accounts/unverified-notice.tsx
 msgid "已发送，{cooldown} 秒后可重发"
 msgstr "Sent, resend in {cooldown}s"
 
@@ -2289,7 +2289,7 @@ msgstr "Your unsent reply will be discarded when the reply box closes."
 msgid "当前可用积分"
 msgstr "Current Balance"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "当前密码"
 msgstr "Current password"
 
@@ -2643,7 +2643,7 @@ msgstr "Action failed"
 #: ../../plugins/annotations/src/web/annotations/annotations.tsx
 #: ../../plugins/attachments/src/web/attachments/avatar.tsx
 #: ../../plugins/attachments/src/web/attachments/shared.ts
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/collections/src/web/collections/collection-page.tsx
 #: ../../plugins/digest/src/web/digest/digest.tsx
 #: ../../plugins/follows/src/web/follows/follow.tsx
@@ -2806,7 +2806,7 @@ msgstr "New members"
 msgid "新发布"
 msgstr "Newly posted"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/reset-password.tsx
 msgid "新密码"
 msgstr "New password"
@@ -2841,7 +2841,7 @@ msgstr "A new verification email has been sent. Please check your inbox."
 msgid "新话题"
 msgstr "New topic"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "新邮箱"
 msgstr "New email"
 
@@ -2998,7 +2998,7 @@ msgstr "No notifications yet"
 msgid "暗色"
 msgstr "Dark"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "更换"
 msgstr "Change"
 
@@ -3010,7 +3010,7 @@ msgstr "Change avatar"
 msgid "更换邮箱"
 msgstr "Change email"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "更换邮箱后，需前往新邮箱点击验证链接确认后才能恢复全部权限。"
 msgstr "After changing your email, verify the new address via the link we send to restore full access."
 
@@ -3089,7 +3089,7 @@ msgstr "Mail isn’t set up; contact an admin"
 msgid "未配置邮件，请联系管理员重设。"
 msgstr "Mail isn’t set up; contact an admin."
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "未验证"
 msgstr "Unverified"
 
@@ -3393,11 +3393,11 @@ msgstr "No extra roles"
 msgid "注册"
 msgstr "Sign up"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "注销后不可恢复，已发内容将匿名保留。"
 msgstr "This can’t be undone; your posts will remain anonymous."
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "注销账号"
 msgstr "Delete account"
 
@@ -3669,7 +3669,7 @@ msgstr "Sign-in unavailable"
 msgid "登录未完成，请重试"
 msgstr "Sign-in incomplete. Try again"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "登录账号"
 msgstr "Sign-in"
 
@@ -3753,7 +3753,7 @@ msgstr "Ban this account?"
 msgid "确认撤销"
 msgstr "Confirm Revoke"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/reset-password.tsx
 msgid "确认新密码"
 msgstr "Confirm new password"
@@ -4054,7 +4054,7 @@ msgstr "Network request failed"
 
 #: ../../packages/ui/src/forum-json.ts
 #: ../../plugins/attachments/src/web/attachments/shared.ts
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/mail/src/web/mail/mail-settings.tsx
 msgid "网络错误，请重试"
 msgstr "Network error. Try again"
@@ -4148,7 +4148,7 @@ msgstr "Automatically quotes the original post"
 msgid "自动计算"
 msgstr "Auto-computed"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
 msgid "至少 {passwordMin} 个字符"
@@ -4694,7 +4694,7 @@ msgstr "Email notifications"
 msgid "邮件语言"
 msgstr "Email language"
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
 msgid "邮箱"
@@ -4712,7 +4712,7 @@ msgstr "Email and password sign-in is turned off"
 msgid "邮箱尚未验证，验证后才会实际投递每周摘要邮件。"
 msgstr "Your email is unverified. Weekly digests will only be delivered after verification."
 
-#: ../../plugins/auth/src/web/accounts/account-settings.tsx
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "邮箱已更换"
 msgstr "Email changed"
 
@@ -4749,7 +4749,7 @@ msgstr "Failed to accept answer"
 msgid "重做"
 msgstr "Redo"
 
-#: ../../plugins/auth/src/web/accounts/unverified-notice.tsx
+#: ../../plugins/core/src/auth/web/accounts/unverified-notice.tsx
 msgid "重发验证邮件"
 msgstr "Resend verification email"
 
@@ -4904,7 +4904,7 @@ msgstr "Dismiss report"
 msgid "验证邮箱"
 msgstr "Verify email"
 
-#: ../../plugins/auth/src/web/accounts/unverified-notice.tsx
+#: ../../plugins/core/src/auth/web/accounts/unverified-notice.tsx
 msgid "验证邮箱后才能发帖和互动。"
 msgstr "Verify your email to post and interact."
 

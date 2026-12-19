@@ -125,7 +125,13 @@ import {
 	type PostBeforeWriteEvent,
 	type PostHookContribution,
 } from './hooks.ts'
-import { ActivityBus, channelsOf, type BusChannel, type WaitOutcome } from './bus.ts'
+import {
+	ACTIVITY_WAIT_MAX_MS,
+	ActivityBus,
+	channelsOf,
+	type BusChannel,
+	type WaitOutcome,
+} from './bus.ts'
 import { digest, ForumCacheRegistry, type ForumCacheContribution } from './cache.ts'
 import { FollowGraphRegistry, type FollowGraphContribution } from './follow-graph.ts'
 import { forumApi, type ForumApi } from './forum-api.ts'
@@ -214,6 +220,7 @@ export type {
 	ExtendableEntity,
 	UiSlotContribution,
 } from './extensions.ts'
+export { ACTIVITY_WAIT_MAX_MS } from './bus.ts'
 export type { BusChannel, WaitOutcome } from './bus.ts'
 export { answeredAuthorOf, threadPlace } from './hooks.ts'
 export type {
@@ -276,8 +283,6 @@ const ANONYMOUS_ACTOR = '匿名成员'
 
 /** `activitySince` stops counting here; a client shows more as 「99+」. */
 const ACTIVITY_COUNT_MAX = 100
-/** The longest a long poll waits: under Cloudflare's and the proxies' idle timeouts. */
-export const ACTIVITY_WAIT_MAX_MS = 25_000
 /** Long polls held at once; past it they answer at once and the client polls on a timer. */
 const ACTIVITY_WAITERS_MAX = 5_000
 
@@ -4267,3 +4272,8 @@ export type { ForumApi } from './forum-api.ts'
 // Plugins shipped in this package beside the core, each still started and stopped on its own.
 export { ForumMarkdownPlugin, MARKDOWN_RENDERER_ID, renderMarkdown } from './plugins/markdown.ts'
 export { CACHE_CONTRIBUTION_ID, ForumCacheConfig, ForumCachePlugin } from './plugins/cache.ts'
+
+// Plugins merged into this package; each keeps its own folder and the exports of its old package.
+export * from './api/index.ts'
+export * from './auth/index.ts'
+export * from './footer/index.ts'

@@ -1,7 +1,5 @@
 import { resolve } from 'node:path'
-import type { ForumApiService } from '@pluxum/api'
-import type { ForumAuth } from '@pluxum/auth'
-import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
+import type { ForumApiService, ForumAuth, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import {
 	isEntityId,

@@ -217,7 +217,7 @@ export async function accountsCall<T>(
 	if (!dispatched.ok) return { result: dispatched, setCookie: null }
 	const setCookies = dispatched.response.headers.getSetCookie()
 	return {
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the accounts plugin answers these shapes; see plugins/auth/src/accounts.
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the accounts plugin answers these shapes; see plugins/core/src/auth/accounts.
 		result: { ok: true, value: dispatched.body as T },
 		setCookie: setCookies[0] ?? dispatched.response.headers.get('set-cookie'),
 	}

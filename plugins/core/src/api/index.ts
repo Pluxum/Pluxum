@@ -1,5 +1,3 @@
-import { type AuthFailure, type ForumAccounts, type Logout } from '@pluxum/auth'
-import { ACTIVITY_WAIT_MAX_MS, type ActivityWait } from '@pluxum/core'
 import {
 	failure as keyed,
 	GUEST,
@@ -14,6 +12,9 @@ import { definePlugin, type HttpIngress, type RawScope } from '@pluxum/sdk'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+import type { AuthFailure, ForumAccounts, Logout } from '../auth/index.ts'
+import { ACTIVITY_WAIT_MAX_MS } from '../bus.ts'
+import type { ActivityWait } from '../index.ts'
 import {
 	ExtActionRegistry,
 	ExtFileRegistry,

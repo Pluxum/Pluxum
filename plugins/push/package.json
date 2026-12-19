@@ -38,8 +38,6 @@
 	"dependencies": {
 		"@lingui/core": "catalog:frontend",
 		"@lingui/react": "catalog:frontend",
-		"@pluxum/api": "workspace:*",
-		"@pluxum/auth": "workspace:*",
 		"@pluxum/core": "workspace:*",
 		"@pluxum/domain": "workspace:*",
 		"@pluxum/sdk": "workspace:*",

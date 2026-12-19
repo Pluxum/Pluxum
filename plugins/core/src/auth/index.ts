@@ -6,7 +6,6 @@ import {
 	type ErrorKey,
 	type ErrorParams,
 } from '@pluxum/domain'
-import '@pluxum/core'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { z } from 'zod'

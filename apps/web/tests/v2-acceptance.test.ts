@@ -4,19 +4,21 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
-import { ForumApiPlugin } from '@pluxum/api'
 import {
-	ATTACHMENTS_EXT_ID,
-	ATTACHMENTS_MIGRATIONS_DIR,
-	ForumAttachmentsPlugin,
-} from '@pluxum/attachments'
-import { ACCOUNTS_MIGRATIONS_DIR, ForumAccountsPlugin, ForumAuthPlugin } from '@pluxum/auth'
-import {
+	ForumApiPlugin,
+	ACCOUNTS_MIGRATIONS_DIR,
+	ForumAccountsPlugin,
+	ForumAuthPlugin,
 	CORE_MIGRATIONS_DIR,
 	ForumCachePlugin,
 	ForumCorePlugin,
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
+import {
+	ATTACHMENTS_EXT_ID,
+	ATTACHMENTS_MIGRATIONS_DIR,
+	ForumAttachmentsPlugin,
+} from '@pluxum/attachments'
 import {
 	ForumModerationPlugin,
 	ForumRatesPlugin,
@@ -58,7 +60,7 @@ afterEach(async () => {
 })
 
 /**
- * Pure in-memory implementation of the Redis Lua scripts used by `@pluxum/auth` `SessionStore`.
+ * Pure in-memory implementation of the Redis Lua scripts used by the `@pluxum/core` auth `SessionStore`.
  * Keeps Vitest integration runs isolated from any local or production Redis/Valkey instance.
  */
 function createMemorySessionRedis(): RedisManagerLike {

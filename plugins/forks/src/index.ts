@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { resolve } from 'node:path'
-import type { ForumApiService } from '@pluxum/api'
-import type { ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
+import type { ForumApiService, ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import {
 	failure,
 	isEntityId,

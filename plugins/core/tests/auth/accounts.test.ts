@@ -1,10 +1,12 @@
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin, type ForumApi } from '@pluxum/core'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
 	ACCOUNTS_MIGRATIONS_DIR,
+	CORE_MIGRATIONS_DIR,
+	ForumCorePlugin,
+	type ForumApi,
 	ForumAccountsPlugin,
 	type ForumAccounts,
 	type AuthResult,
@@ -13,9 +15,9 @@ import {
 	type ForumAuth,
 	type Logout,
 	type TransactionalMailer,
-} from '../src'
-import { clientAddress } from '../src/accounts/client-address'
-import { hashPassword, needsRehash, verifyPassword } from '../src/accounts/password'
+} from '../../src/index.ts'
+import { clientAddress } from '../../src/auth/accounts/client-address.ts'
+import { hashPassword, needsRehash, verifyPassword } from '../../src/auth/accounts/password.ts'
 
 const ORIGIN = 'https://forum.test'
 

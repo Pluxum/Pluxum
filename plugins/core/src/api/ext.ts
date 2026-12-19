@@ -1,4 +1,4 @@
-import type { ForumResult } from '@pluxum/core'
+import type { ForumResult } from '../index.ts'
 import type { Principal } from '@pluxum/domain'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 

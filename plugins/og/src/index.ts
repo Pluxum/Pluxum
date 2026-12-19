@@ -1,8 +1,7 @@
 import { createHash } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import type { ExtFileObject, ForumApiService } from '@pluxum/api'
-import type { ForumResult } from '@pluxum/core'
+import type { ExtFileObject, ForumApiService, ForumResult } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import { failure, GUEST } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
@@ -67,7 +66,7 @@ function parseEnvFontFiles(raw: string | undefined): string[] {
 	return parsed.map((entry: string) => entry.trim())
 }
 
-// Keep `@pluxum/core/types` and `@pluxum/api` imported as types so Services augmentation stays visible.
+// Keep `@pluxum/core/types` and `@pluxum/core` imported as types so Services augmentation stays visible.
 type _RequiredServices = readonly [ForumApi, ForumApiService]
 
 /**

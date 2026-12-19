@@ -1,7 +1,7 @@
 {
 	"name": "@pluxum/core",
 	"version": "0.0.0",
-	"description": "Pluxum forum core: users, roles, categories, threads, posts, the extension registries, Markdown rendering and the cache.",
+	"description": "Pluxum forum core: users, roles, categories, threads, posts, the extension registries, Markdown rendering and the cache, plus the HTTP API, sign-in (OpenID Connect and email accounts) and the site footer.",
 	"license": "AGPL-3.0-only",
 	"repository": {
 		"type": "git",
@@ -12,6 +12,8 @@
 	"files": [
 		"dist",
 		"migrations",
+		"src/web.tsx",
+		"src/*/web",
 		"!**/*.map"
 	],
 	"exports": {
@@ -25,6 +27,11 @@
 			"types": "./src/types.ts",
 			"default": "./dist/types.mjs"
 		},
+		"./web": {
+			"development": "./src/web.tsx",
+			"types": "./src/web.tsx",
+			"default": "./src/web.tsx"
+		},
 		"./migrations": "./migrations",
 		"./package.json": "./package.json"
 	},
@@ -34,20 +41,30 @@
 		"typecheck": "tsc --noEmit --pretty false"
 	},
 	"dependencies": {
+		"@hono/standard-validator": "catalog:backend",
+		"@lingui/core": "catalog:frontend",
+		"@lingui/react": "catalog:frontend",
 		"@pluxum/domain": "workspace:*",
+		"@pluxum/runtime": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
+		"@pluxum/ui": "workspace:*",
+		"@standard-schema/spec": "catalog:backend",
 		"better-result": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
+		"hono": "catalog:backend",
+		"jose": "catalog:prod",
 		"lru-cache": "catalog:backend",
 		"marked": "catalog:backend",
+		"react-router": "catalog:frontend",
 		"sanitize-html": "catalog:backend",
 		"zod": "catalog:validation"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
-		"@pluxum/runtime": "workspace:*",
 		"@types/node": "catalog:tooling",
+		"@types/react": "catalog:frontend",
 		"@types/sanitize-html": "catalog:tooling",
+		"react": "catalog:frontend",
 		"tsdown": "catalog:tooling",
 		"typescript": "catalog:tooling",
 		"vitest": "catalog:test"
@@ -67,9 +84,17 @@
 				"types": "./dist/types.d.mts",
 				"default": "./dist/types.mjs"
 			},
+			"./web": {
+				"development": "./src/web.tsx",
+				"types": "./src/web.tsx",
+				"default": "./src/web.tsx"
+			},
 			"./migrations": "./migrations",
 			"./package.json": "./package.json"
 		},
 		"access": "public"
+	},
+	"peerDependencies": {
+		"react": "catalog:frontend"
 	}
 }

@@ -1,5 +1,4 @@
-import type { ForumApiService } from '@pluxum/api'
-import { ACTIVITY_WAIT_MAX_MS, type ForumResult } from '@pluxum/core'
+import { type ForumApiService, ACTIVITY_WAIT_MAX_MS, type ForumResult } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import { isEntityId, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
@@ -49,7 +48,7 @@ type ThreadPresence = {
 	version: number
 }
 
-// Keep `@pluxum/core/types` and `@pluxum/api` imported as types so Services augmentation stays visible.
+// Keep `@pluxum/core/types` and `@pluxum/core` imported as types so Services augmentation stays visible.
 type _RequiredServices = readonly [ForumApi, ForumApiService]
 
 /**

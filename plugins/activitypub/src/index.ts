@@ -1,8 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
-import { publicHttpUrl, type ForumApiService } from '@pluxum/api'
-import type { ForumAuth } from '@pluxum/auth'
-import type { ForumResult, PostAfterWriteEvent } from '@pluxum/core'
+import {
+	publicHttpUrl,
+	type ForumApiService,
+	type ForumAuth,
+	type ForumResult,
+	type PostAfterWriteEvent,
+} from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import {
 	errorDetail,

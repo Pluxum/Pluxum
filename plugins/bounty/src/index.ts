@@ -1,6 +1,5 @@
 import { resolve } from 'node:path'
-import type { ForumApiService } from '@pluxum/api'
-import type { ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
+import type { ForumApiService, ForumApi, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import { failure, isEntityId, noticeDetail, noticeFields, type Principal } from '@pluxum/domain'
 import type { PostsApi } from '@pluxum/posts'
 import { definePlugin, deterministicUuid, type PluginDatabase } from '@pluxum/sdk'

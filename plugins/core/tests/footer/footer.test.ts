@@ -1,7 +1,6 @@
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { expect, it } from 'vitest'
-import { ForumFooterPlugin } from '../src'
+import { CORE_MIGRATIONS_DIR, ForumCorePlugin, ForumFooterPlugin } from '../../src/index.ts'
 
 it('keeps the core footer in step with its config and withdraws it when stopped', async () => {
 	await using harness = await createTestRuntime()

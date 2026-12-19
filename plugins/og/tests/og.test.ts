@@ -1,7 +1,11 @@
 import { existsSync } from 'node:fs'
-import { ForumApiPlugin } from '@pluxum/api'
-import type { Authentication, ForumAuth } from '@pluxum/auth'
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import {
+	ForumApiPlugin,
+	type Authentication,
+	type ForumAuth,
+	CORE_MIGRATIONS_DIR,
+	ForumCorePlugin,
+} from '@pluxum/core'
 import type { MetaDto } from '@pluxum/domain'
 import { createPgliteRuntimeDatabase, PluxumRuntime, RuntimeWorkersManager } from '@pluxum/runtime'
 import { createIngressPlugin, createPluxumHttpApp } from '@pluxum/runtime/http'

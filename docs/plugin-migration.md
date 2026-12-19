@@ -1,7 +1,7 @@
 # Migrating a plugin from Pluxel to the Pluxum runtime
 
 Recipe for one feature plugin under `plugins/*`. `plugins/posts` is the finished example to copy from;
-`plugins/core`, `plugins/auth` and `plugins/api` are the built-ins it depends on. Design background:
+`plugins/core` (which also holds the HTTP API, sign-in and footer plugins) is the built-in it depends on. Design background:
 `PLUXUM_PLATFORM_PLAN.md` §3, §5, §7, §8 and §14.2. Where the plan and the code differ, follow the code.
 
 **Done means:** no `@pluxel/*` import left in the plugin; same HTTP paths, ext IDs, config keys, secret
@@ -40,8 +40,8 @@ ships `migrations`, and declares:
 ```
 
 Dependencies: `@pluxum/sdk`, `better-result`, `drizzle-orm`, `zod` from the catalogs, plus the `@pluxum/*`
-packages you import. `@pluxum/runtime` (and `@pluxum/auth` if the tests stand in for it) are dev
-dependencies. `legacyExtId` holds a single ID and is optional; posts serves seven and omits it. What
+packages you import. `@pluxum/runtime` is a dev
+dependency. `legacyExtId` holds a single ID and is optional; posts serves seven and omits it. What
 keeps URLs working is the `extId` strings in the code: do not change them.
 
 ## Plugin class
@@ -189,7 +189,7 @@ export type DraftState = z.infer<typeof DraftState>
 
 A `GET` input is the query string, so it has only string properties. File downloads use
 `this.api.registerExtFile({ extId, read })`. For routes that are neither, inject `ingress` and call
-`this.ctx.onDispose(this.ingress.mount(prefix, honoApp))`, as `plugins/auth/src/accounts` does.
+`this.ctx.onDispose(this.ingress.mount(prefix, honoApp))`, as `plugins/core/src/auth/accounts` does.
 
 ### Stored files
 

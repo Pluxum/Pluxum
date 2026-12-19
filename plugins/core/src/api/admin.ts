@@ -1,7 +1,8 @@
 // `/api/forum/admin/*`: site settings, categories, accounts, roles and grants for /admin.
 // The caller acts as themselves: every route needs `admin.access`, and each change also passes
 // the core's own check (`category.manage`, `roles.manage`, weight limits, lockout guards).
-import { BRAND_ASSET_RULES, type ForumApi } from '@pluxum/core'
+import { BRAND_ASSET_RULES } from '../brand.ts'
+import type { ForumApi } from '../forum-api.ts'
 import {
 	BRAND_ASSET_KINDS,
 	failure as keyed,

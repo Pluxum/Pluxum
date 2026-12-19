@@ -6,8 +6,8 @@ import { pluginSchema } from '@pluxum/sdk'
 import { index, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 export const accountsSchema = pluginSchema('accounts')
-const devMigrationsDir = resolve(import.meta.dirname, '../../migrations')
-const distMigrationsDir = resolve(import.meta.dirname, '../migrations')
+const devMigrationsDir = resolve(import.meta.dirname, '../../../migrations/auth')
+const distMigrationsDir = resolve(import.meta.dirname, '../migrations/auth')
 export const ACCOUNTS_MIGRATIONS_DIR = existsSync(distMigrationsDir)
 	? distMigrationsDir
 	: devMigrationsDir

@@ -3,6 +3,6 @@ import { defineConfig } from 'tsdown'
 
 export default defineConfig(
 	createPluginPackConfig({
-		neverBundle: ['@pluxum/api', '@pluxum/auth', '@pluxum/core', '@pluxum/domain', 'nodemailer'],
+		neverBundle: ['@pluxum/core', '@pluxum/domain', 'nodemailer'],
 	}),
 )

@@ -1,7 +1,5 @@
 import { resolve } from 'node:path'
-import type { ForumApiService } from '@pluxum/api'
-import type { ForumAuthService } from '@pluxum/auth'
-import type { ForumApi, ForumResult } from '@pluxum/core'
+import type { ForumApiService, ForumAuthService, ForumApi, ForumResult } from '@pluxum/core'
 import { failure, GUEST, isEntityId, type Principal } from '@pluxum/domain'
 import type { PostsApi } from '@pluxum/posts'
 import { definePlugin } from '@pluxum/sdk'

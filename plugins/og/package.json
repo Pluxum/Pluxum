@@ -32,7 +32,6 @@
 		"typecheck": "tsc --noEmit --pretty false"
 	},
 	"dependencies": {
-		"@pluxum/api": "workspace:*",
 		"@pluxum/core": "workspace:*",
 		"@pluxum/domain": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
@@ -42,7 +41,6 @@
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
-		"@pluxum/auth": "workspace:*",
 		"@pluxum/runtime": "workspace:*",
 		"@types/node": "catalog:tooling",
 		"tsdown": "catalog:tooling",

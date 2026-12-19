@@ -1,4 +1,4 @@
-import type { ForumApiService } from '@pluxum/api'
+import type { ForumApiService } from '@pluxum/core'
 import type { PluginContext, PluginDatabase, PluginJobs, PluginLogger, Services } from '@pluxum/sdk'
 import type { ForumModesConfig } from '../config.ts'
 import type { ModesTables } from '../database.ts'

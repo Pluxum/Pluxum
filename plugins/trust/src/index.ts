@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
-import type { ForumApiService } from '@pluxum/api'
 import type {
+	ForumApiService,
 	ForumApi,
 	ForumResult,
 	PostAdmitEvent,

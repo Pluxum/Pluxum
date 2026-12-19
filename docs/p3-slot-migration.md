@@ -11,7 +11,7 @@ Checklist for one slot folder. The golden samples are the commits to copy from:
 
 | Folder(s)                                                         | Package                  |
 | ----------------------------------------------------------------- | ------------------------ |
-| accounts                                                          | `plugins/auth`           |
+| accounts                                                          | `plugins/core`           |
 | anonymous, live, polls, schedule, wiki                            | `plugins/modes`          |
 | mentions (done), outline, reactions (done), reads, revive, solved | `plugins/posts`          |
 | every other folder                                                | the package of that name |

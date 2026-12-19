@@ -1,6 +1,5 @@
 import { resolve } from 'node:path'
-import type { ForumApiService } from '@pluxum/api'
-import type { Followed, ForumApi, ForumResult } from '@pluxum/core'
+import type { ForumApiService, Followed, ForumApi, ForumResult } from '@pluxum/core'
 import { failure, isEntityId, noticeDetail, noticeFields, type Principal } from '@pluxum/domain'
 import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'

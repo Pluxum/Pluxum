@@ -6,7 +6,7 @@ import {
 	FOOTER_NOTE_MAX,
 	FOOTER_NOTES_MAX,
 	isFooterHref,
-} from '@pluxum/core'
+} from '../footer.ts'
 import { definePlugin } from '@pluxum/sdk'
 import { z } from 'zod'
 

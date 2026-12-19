@@ -1,7 +1,12 @@
 import { createHmac } from 'node:crypto'
-import { ForumApiPlugin } from '@pluxum/api'
-import type { Authentication, ForumAuth, RequestAuthenticator } from '@pluxum/auth'
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import {
+	ForumApiPlugin,
+	type Authentication,
+	type ForumAuth,
+	type RequestAuthenticator,
+	CORE_MIGRATIONS_DIR,
+	ForumCorePlugin,
+} from '@pluxum/core'
 import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import { PgSecretStore } from '@pluxum/runtime'
 import { createTestRuntime } from '@pluxum/runtime/testing'

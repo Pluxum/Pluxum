@@ -1,5 +1,4 @@
-import type { ForumApiService } from '@pluxum/api'
-import type { CategoryActivity } from '@pluxum/core'
+import type { ForumApiService, CategoryActivity } from '@pluxum/core'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { z } from 'zod'

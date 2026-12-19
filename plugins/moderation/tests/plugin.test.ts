@@ -1,6 +1,10 @@
-import type { Authentication, ForumAuth } from '@pluxum/auth'
-import { ForumApiPlugin } from '@pluxum/api'
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
+import {
+	type Authentication,
+	type ForumAuth,
+	ForumApiPlugin,
+	CORE_MIGRATIONS_DIR,
+	ForumCorePlugin,
+} from '@pluxum/core'
 import type {
 	MetaDto,
 	ModerationLogPageDto,

@@ -1,6 +1,10 @@
 import { resolve } from 'node:path'
-import type { ForumApiService } from '@pluxum/api'
-import { answeredAuthorOf, type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
+import {
+	type ForumApiService,
+	answeredAuthorOf,
+	type ForumResult,
+	type PostAfterWriteEvent,
+} from '@pluxum/core'
 import {
 	failure,
 	isEntityId,

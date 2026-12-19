@@ -1,10 +1,14 @@
-import { CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import { RuntimeRedisManager, type RedisManagerLike } from '@pluxum/runtime'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { type ForumAuth, ForumAuthPlugin } from '../src'
-import { sha256Hex } from '../src/crypto'
-import { CLIENT_ID, createMockIssuer, ISSUER, type MockUser } from './mock-issuer'
+import {
+	CORE_MIGRATIONS_DIR,
+	type ForumAuth,
+	ForumAuthPlugin,
+	ForumCorePlugin,
+} from '../../src/index.ts'
+import { sha256Hex } from '../../src/auth/crypto.ts'
+import { CLIENT_ID, createMockIssuer, ISSUER, type MockUser } from './mock-issuer.ts'
 
 const ORIGIN = 'https://forum.test'
 const COOKIE = '__Host-forum_session'

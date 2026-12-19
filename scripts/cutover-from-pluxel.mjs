@@ -275,11 +275,72 @@ export function computePluxelVaultNamespaceKey(nodeAddress) {
 	return `plugin-${createHash('sha256').update(buf).digest('hex')}`
 }
 
+const SOURCE_PLUGIN_ID_RE = /definePlugin\(\s*\{\s*id:\s*'([a-z0-9-]+)'/g
+
 /**
- * Discovers plugins in `plugins/*`, resolving both:
- *   - packages with `package.json#pluxum.id`
- *   - packages with `migrations/0000_baseline.sql` (handling multi-plugin packages such as
- *     `@pluxum/auth` whose `migrations/` belongs to `accounts` / `plugin_accounts`).
+ * Reads every baseline of one package: `migrations/0000_baseline.sql` and, for packages that hold
+ * several plugins, `migrations/<old-package-dir>/0000_baseline.sql`. Each baseline belongs to the
+ * plugin whose schema it creates, which is not always the package's own plugin ID.
+ */
+async function readBaselines(dirPath, pkgPluginId) {
+	const migrationsDir = resolve(dirPath, 'migrations')
+	const sections = [migrationsDir]
+	for (const entry of await readdir(migrationsDir, { withFileTypes: true }).catch(() => [])) {
+		if (entry.isDirectory()) sections.push(resolve(migrationsDir, entry.name))
+	}
+	const found = await Promise.all(
+		sections
+			.toSorted((a, b) => a.localeCompare(b))
+			.map(async (section) => {
+				const baselinePath = resolve(section, '0000_baseline.sql')
+				if (!existsSync(baselinePath)) return null
+				const sql = await readFile(baselinePath, 'utf8')
+				const schemaMatch =
+					sql.match(/CREATE\s+SCHEMA\s+IF\s+NOT\s+EXISTS\s+"(plugin_[a-z0-9_]+)"/i) ??
+					sql.match(/CREATE\s+TABLE\s+"(plugin_[a-z0-9_]+)"\./i)
+				const schemaName =
+					schemaMatch?.[1] ?? (pkgPluginId ? pluginIdToSchemaName(pkgPluginId) : null)
+				let dbPluginId = pkgPluginId
+				if (schemaName && (!dbPluginId || pluginIdToSchemaName(dbPluginId) !== schemaName)) {
+					// A schema other than the package plugin's own: `@pluxum/core`'s accounts migrations
+					// create "plugin_accounts".
+					dbPluginId = schemaName.slice('plugin_'.length).replaceAll('_', '-')
+				}
+				if (!dbPluginId || !schemaName) return null
+				return {
+					pluginId: dbPluginId,
+					schemaName,
+					filename: '0000_baseline.sql',
+					path: baselinePath,
+					sql,
+					sha256: sha256Hex(sql),
+				}
+			}),
+	)
+	const baselines = found.filter((baseline) => baseline !== null)
+	return baselines
+}
+
+/** The IDs of every `definePlugin({ id })` under a package's `src/`: a package may hold several. */
+async function readSourcePluginIds(dirPath) {
+	const files = await readdir(resolve(dirPath, 'src'), { recursive: true }).catch(() => [])
+	const ids = []
+	await runSequential(
+		files.filter((file) => /\.tsx?$/.test(file)).toSorted((a, b) => a.localeCompare(b)),
+		async (file) => {
+			const source = await readFile(resolve(dirPath, 'src', file), 'utf8')
+			for (const match of source.matchAll(SOURCE_PLUGIN_ID_RE)) ids.push(match[1])
+		},
+	)
+	return ids
+}
+
+/**
+ * Discovers plugins in `plugins/*`, resolving every plugin a package holds:
+ *   - the package's `package.json#pluxum.id` and each `definePlugin({ id })` in its `src/`
+ *     (`@pluxum/core` also holds `auth`, `accounts`, `api` and `footer`);
+ *   - baselines in `migrations/0000_baseline.sql` and `migrations/<dir>/0000_baseline.sql`,
+ *     attached to the plugin whose schema they create.
  */
 export async function discoverPlugins(repoRoot = defaultRepoRoot) {
 	const pluginsDir = resolve(repoRoot, 'plugins')
@@ -301,32 +362,9 @@ export async function discoverPlugins(repoRoot = defaultRepoRoot) {
 			const pluxumMeta = pkg.pluxum && typeof pkg.pluxum === 'object' ? pkg.pluxum : null
 			const pkgPluginId = typeof pluxumMeta?.id === 'string' ? pluxumMeta.id : null
 
-			const migrationsDir = resolve(dirPath, 'migrations')
-			const baselinePath = resolve(migrationsDir, '0000_baseline.sql')
-			let baseline = null
-			if (existsSync(baselinePath)) {
-				const sql = await readFile(baselinePath, 'utf8')
-				const schemaMatch =
-					sql.match(/CREATE\s+SCHEMA\s+IF\s+NOT\s+EXISTS\s+"(plugin_[a-z0-9_]+)"/i) ??
-					sql.match(/CREATE\s+TABLE\s+"(plugin_[a-z0-9_]+)"\./i)
-				const schemaName =
-					schemaMatch?.[1] ?? (pkgPluginId ? pluginIdToSchemaName(pkgPluginId) : null)
-				let dbPluginId = pkgPluginId
-				if (schemaName && (!dbPluginId || pluginIdToSchemaName(dbPluginId) !== schemaName)) {
-					// Handle multi-plugin packages like @pluxum/auth (pkg id "auth", migration schema "plugin_accounts")
-					dbPluginId = schemaName.slice('plugin_'.length).replaceAll('_', '-')
-				}
-				if (dbPluginId && schemaName) {
-					baseline = {
-						pluginId: dbPluginId,
-						schemaName,
-						filename: '0000_baseline.sql',
-						path: baselinePath,
-						sql,
-						sha256: sha256Hex(sql),
-					}
-				}
-			}
+			const baselines = await readBaselines(dirPath, pkgPluginId)
+			const baselineOf = (pluginId) =>
+				baselines.find((candidate) => candidate.pluginId === pluginId) ?? null
 
 			const pkgInfo = {
 				dirName,
@@ -335,26 +373,23 @@ export async function discoverPlugins(repoRoot = defaultRepoRoot) {
 				pkgPluginId,
 				legacyExtId: typeof pluxumMeta?.legacyExtId === 'string' ? pluxumMeta.legacyExtId : null,
 				migrated: pluxumMeta !== null,
-				baseline,
+				baseline: baselines[0] ?? null,
 			}
 			byPackageName.set(pkgName, pkgInfo)
 
-			if (pkgPluginId) {
-				byId.set(pkgPluginId, {
-					id: pkgPluginId,
+			const pluginIds = new Set([
+				...(pkgPluginId ? [pkgPluginId] : []),
+				...(pluxumMeta === null ? [] : await readSourcePluginIds(dirPath)),
+				...baselines.map((baseline) => baseline.pluginId),
+			])
+			for (const id of pluginIds) {
+				if (byId.has(id)) continue
+				byId.set(id, {
+					id,
 					packageName: pkgName,
 					dirName,
 					migrated: true,
-					baseline: baseline && baseline.pluginId === pkgPluginId ? baseline : null,
-				})
-			}
-			if (baseline && !byId.has(baseline.pluginId)) {
-				byId.set(baseline.pluginId, {
-					id: baseline.pluginId,
-					packageName: pkgName,
-					dirName,
-					migrated: true,
-					baseline,
+					baseline: baselineOf(id),
 				})
 			}
 		},
@@ -424,7 +459,8 @@ export function mapPluxelIdentity(ownerId, discovered) {
 				baseline: idInfo?.baseline ?? pkgInfo.baseline ?? null,
 			}
 		}
-		if (discovered.directories.has(slug)) {
+		// A package merged into another (`@pluxum/footer` now lives in `@pluxum/core`) keeps its plugin ID.
+		if (discovered.directories.has(slug) || discovered.byId.has(slug)) {
 			const idInfo = discovered.byId.get(slug)
 			return {
 				action: 'migrate',
