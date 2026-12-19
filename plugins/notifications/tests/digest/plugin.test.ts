@@ -6,7 +6,7 @@ import {
 	createTestRuntime,
 } from '@pluxum/runtime/testing'
 import { describe, expect, it } from 'vitest'
-import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '../src'
+import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '../../src/index.ts'
 
 const FakeAuth = createFakeAuthPlugin({ publicOrigin: 'https://forum.example' })
 

@@ -14,8 +14,8 @@ import {
 	MAIL_MIGRATIONS_DIR,
 	notificationMail,
 	SMTP_PASSWORD_KEY,
-} from '../src'
-import { MailQueue } from '../src/smtp.ts'
+} from '../../src/index.ts'
+import { MailQueue } from '../../src/mail/smtp.ts'
 import { startSmtpServer } from './smtp-server.ts'
 
 const FakeAuth = createFakeAuthPlugin({ publicOrigin: 'https://forum.test' })

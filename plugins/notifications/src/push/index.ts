@@ -1,10 +1,10 @@
-import { resolve } from 'node:path'
 import type { ForumApiService, ForumAuth, ForumResult } from '@pluxum/core'
 import { failure, type ForumNotification, type NoticeKey, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, desc, eq, notInArray } from 'drizzle-orm'
 import { z } from 'zod'
+import { migrationsDir } from '../migrations.ts'
 import { pushSubscriptions, pushTables } from './database.ts'
 import {
 	generateVapidKeys,
@@ -18,7 +18,7 @@ export { pushSchema, pushTables, type PushTables } from './database.ts'
 export { encryptPayload, generateVapidKeys, isPushEndpoint, vapidAuthorization } from './webpush.ts'
 
 /** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const PUSH_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+export const PUSH_MIGRATIONS_DIR = migrationsDir('push')
 
 /** The extension's ID: its segment of the ext ingress and its UI slot key. */
 export const PUSH_EXT_ID = 'forum-push'

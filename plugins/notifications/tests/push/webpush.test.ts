@@ -7,7 +7,7 @@ import {
 	sendPush,
 	vapidAuthorization,
 	type Fetch,
-} from '../src/webpush'
+} from '../../src/push/webpush.ts'
 
 const b64u = (text: string) => Buffer.from(text, 'base64url')
 

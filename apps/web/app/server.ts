@@ -14,7 +14,6 @@ import {
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
 import { BOUNTY_MIGRATIONS_DIR, ForumBountyPlugin } from '@pluxum/bounty'
-import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '@pluxum/digest'
 import {
 	FOLLOWS_MIGRATIONS_DIR,
 	ForumFollowsPlugin,
@@ -38,10 +37,17 @@ import {
 import { ForumQuotesPlugin, QUOTES_MIGRATIONS_DIR } from '@pluxum/quotes'
 import { ForumTagsPlugin, TAGS_MIGRATIONS_DIR } from '@pluxum/tags'
 import { ForumTrustPlugin, TRUST_MIGRATIONS_DIR } from '@pluxum/trust'
-import { ForumMailPlugin, MAIL_MIGRATIONS_DIR } from '@pluxum/mail'
 import { ForumModesPlugin, MODES_MIGRATIONS_DIR } from '@pluxum/modes'
-import { ForumNotificationsPlugin, NOTIFICATIONS_MIGRATIONS_DIR } from '@pluxum/notifications'
-import { ForumPushPlugin, PUSH_MIGRATIONS_DIR } from '@pluxum/push'
+import {
+	DIGEST_MIGRATIONS_DIR,
+	ForumDigestPlugin,
+	ForumMailPlugin,
+	ForumNotificationsPlugin,
+	ForumPushPlugin,
+	MAIL_MIGRATIONS_DIR,
+	NOTIFICATIONS_MIGRATIONS_DIR,
+	PUSH_MIGRATIONS_DIR,
+} from '@pluxum/notifications'
 import { ForumWeatherPlugin } from '@pluxum/weather'
 import {
 	createPgRuntimeDatabase,

@@ -1,7 +1,7 @@
 {
 	"name": "@pluxum/notifications",
 	"version": "0.0.0",
-	"description": "In-app notification inbox and reply notifications for Pluxum.",
+	"description": "In-app notification inbox and reply notifications, email notifications over SMTP, browser push notifications, and the while-you-were-away recap with the weekly email digest for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {
 		"type": "git",
@@ -40,11 +40,14 @@
 		"@lingui/react": "catalog:frontend",
 		"@pluxum/core": "workspace:*",
 		"@pluxum/domain": "workspace:*",
+		"@pluxum/posts": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
 		"@pluxum/ui": "workspace:*",
+		"@tanstack/react-query": "catalog:frontend",
 		"better-result": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
 		"lucide-react": "catalog:frontend",
+		"nodemailer": "catalog:backend",
 		"react-router": "catalog:frontend",
 		"zod": "catalog:validation"
 	},

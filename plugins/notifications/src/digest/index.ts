@@ -1,4 +1,3 @@
-import { resolve } from 'node:path'
 import type { ForumApiService, ForumAuthService, ForumApi, ForumResult } from '@pluxum/core'
 import { failure, GUEST, isEntityId, type Principal } from '@pluxum/domain'
 import type { PostsApi } from '@pluxum/posts'
@@ -6,6 +5,7 @@ import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
+import { migrationsDir } from '../migrations.ts'
 import { digestState, digestTables } from './database.ts'
 
 type _EnsureServices = [ForumApi, ForumApiService, ForumAuthService, PostsApi]
@@ -13,7 +13,7 @@ type _EnsureServices = [ForumApi, ForumApiService, ForumAuthService, PostsApi]
 export { digestSchema, digestState, digestTables, type DigestTables } from './database.ts'
 
 /** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const DIGEST_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+export const DIGEST_MIGRATIONS_DIR = migrationsDir('digest')
 
 export const DIGEST_EXT_ID = 'forum-digest'
 const HOUR_MS = 3_600_000
@@ -342,5 +342,3 @@ export class ForumDigestPlugin extends definePlugin({
 		return { sent, skipped }
 	}
 }
-
-export default ForumDigestPlugin

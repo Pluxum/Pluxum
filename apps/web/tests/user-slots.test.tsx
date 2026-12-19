@@ -1,8 +1,7 @@
-// The profile and header slots of @pluxum/{social,mail,push}/web, drawn through the host
+// The profile and header slots of @pluxum/{social,notifications}/web, drawn through the host
 // bridge with the forum API stubbed: who sees what, and the unread count of the live connection.
 import { I18nProvider } from '@lingui/react'
-import { webPlugins as mailPlugins } from '@pluxum/mail/web'
-import { webPlugins as pushPlugins } from '@pluxum/push/web'
+import { webPlugins as notificationsPlugins } from '@pluxum/notifications/web'
 import { webPlugins as socialPlugins } from '@pluxum/social/web'
 import type { MetaDto, UserDto, UserProfileDto } from '@pluxum/domain'
 import { WebHostProvider, type WebPluginSpec } from '@pluxum/sdk/web'
@@ -19,8 +18,7 @@ const ann: UserDto = { id: 'u1', handle: 'ann', displayName: 'Ann' }
 const bob: UserDto = { id: 'u2', handle: 'bob', displayName: 'Bob' }
 
 const specs: Readonly<Record<string, WebPluginSpec>> = {
-	...mailPlugins,
-	...pushPlugins,
+	...notificationsPlugins,
 	...socialPlugins,
 }
 

@@ -1,4 +1,3 @@
-import { resolve } from 'node:path'
 import type { ForumApiService, ForumAuth, ForumResult } from '@pluxum/core'
 import { failure, type ForumNotification, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
@@ -13,6 +12,7 @@ import {
 	notificationMail,
 	type MailSite,
 } from './compose.ts'
+import { migrationsDir } from '../migrations.ts'
 import { ForumMailConfig, isSendable } from './config.ts'
 import { mailPreferences, mailTables } from './database.ts'
 import { fromOf, MailQueue, smtpTransport, type MailSender } from './smtp.ts'
@@ -24,7 +24,7 @@ export { ForumMailConfig } from './config.ts'
 export { mailSchema, mailTables, type MailTables } from './database.ts'
 
 /** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const MAIL_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+export const MAIL_MIGRATIONS_DIR = migrationsDir('mail')
 
 /** The extension's ID: UI slot contributor ID and `/api/forum/ext/:extId` segment. */
 export const MAIL_EXT_ID = 'forum-mail'
@@ -253,5 +253,3 @@ export class ForumMailPlugin extends definePlugin({
 		return Result.ok(await this.stateOf(userId))
 	}
 }
-
-export default ForumMailPlugin
