@@ -5,7 +5,7 @@ import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 import { pluxumWebPluginsVite } from '@pluxum/runtime/web'
 import { reactRouterHonoServer } from 'react-router-hono-server/dev'
-import { defineConfig } from 'vite-plus'
+import { defineConfig } from 'vite'
 
 const devOrigin = process.env.FORUM_WEB_DEV_ORIGIN ?? process.env.FORUM_WEB_PUBLIC_ORIGIN
 
@@ -85,33 +85,6 @@ const BUILT_IN_PLUGINS = new Set(
 )
 
 export default defineConfig({
-	run: {
-		tasks: {
-			compile: {
-				command: 'react-router build',
-				dependsOn: [
-					{ task: 'compile', from: ['dependencies', 'devDependencies', 'peerDependencies'] },
-				],
-				cache: false,
-			},
-			// The type check and the tests load the packages' `dist` (this config imports
-			// `@pluxum/runtime/web` from it), so they wait for the builds instead of racing them.
-			'check-types': {
-				command: 'react-router typegen && tsc --noEmit --pretty false',
-				dependsOn: [
-					{ task: 'compile', from: ['dependencies', 'devDependencies', 'peerDependencies'] },
-				],
-				cache: false,
-			},
-			'check-tests': {
-				command: 'vitest run',
-				dependsOn: [
-					{ task: 'compile', from: ['dependencies', 'devDependencies', 'peerDependencies'] },
-				],
-				cache: false,
-			},
-		},
-	},
 	// Lingui's `t`/`<Trans>` macros are compiled by its Babel plugin (run through rolldown); the
 	// `lingui()` plugin makes `import('./x.po')` return the compiled catalog.
 	plugins: [

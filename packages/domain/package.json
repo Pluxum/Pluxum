@@ -21,13 +21,13 @@
 		}
 	},
 	"scripts": {
-		"build": "vp run compile",
-		"typecheck": "vp run check-types",
-		"test": "vp run check-tests"
+		"build": "tsdown",
+		"typecheck": "tsc --noEmit --pretty false",
+		"test": "vitest run"
 	},
 	"devDependencies": {
+		"tsdown": "catalog:tooling",
 		"typescript": "catalog:tooling",
-		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"
 	},
 	"publishConfig": {

@@ -1,4 +1,4 @@
-import type { OxfmtConfig } from 'vite-plus/fmt'
+import type { OxfmtConfig } from 'oxfmt'
 
 export default {
 	useTabs: true,

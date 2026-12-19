@@ -36,9 +36,9 @@
 		}
 	},
 	"scripts": {
-		"build": "vp run compile",
-		"typecheck": "vp run check-types",
-		"test": "vp run check-tests"
+		"build": "tsdown",
+		"typecheck": "tsc -p tsconfig.build.json --noEmit --pretty false && tsc -p tsconfig.json --noEmit --pretty false",
+		"test": "vitest run"
 	},
 	"dependencies": {
 		"@pluxum/domain": "workspace:*",
@@ -79,8 +79,8 @@
 		"pg": "catalog:backend",
 		"react": "catalog:frontend",
 		"react-dom": "catalog:frontend",
+		"tsdown": "catalog:tooling",
 		"typescript": "catalog:tooling",
-		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test",
 		"zod": "catalog:validation"
 	},

@@ -29,7 +29,7 @@
 在仓库根目录执行（需先完成工作区依赖安装与基础包构建）：
 
 ```sh
-vp run @pluxum/web#test
+pnpm --filter @pluxum/web test
 ```
 
 若仅运行该验收文件：
@@ -51,8 +51,7 @@ node scripts/verify-web-v2-acceptance.mjs --mode=dev
 先构建插件与 `@pluxum/web` 产物，再运行 `--mode=prod`：
 
 ```sh
-pnpm -r --filter "./plugins/*" --workspace-concurrency=2 exec vp pack
-vp run @pluxum/web#build
+pnpm --filter "@pluxum/web..." run build
 node scripts/verify-web-v2-acceptance.mjs --mode=prod
 ```
 

@@ -20,7 +20,7 @@ A plugin-first forum powered by the Pluxum runtime, Hono, and React Router 8 in 
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `apps/web/`                  | Single-process forum app: React Router SSR, HeroUI, Hono API ingress, and `PluxumRuntime` boot.               |
 | `packages/domain/`           | Shared forum types, rules, admin contracts, and error keys.                                                   |
-| `packages/sdk/`              | Plugin authoring SDK (`definePlugin`, `pluginSchema`), `vp pack` metadata plugin, and Oxlint isolation rules. |
+| `packages/sdk/`              | Plugin authoring SDK (`definePlugin`, `pluginSchema`), tsdown metadata plugin, and Oxlint isolation rules.    |
 | `packages/runtime/`          | `@pluxum/runtime`: plugin loader, lifecycle, migrations, config/secrets, jobs, cache/rates, storage, HTTP.    |
 | `packages/ui/`               | Shared UI primitives (`@pluxum/ui`).                                                                          |
 | `plugins/`                   | Built-in forum feature plugins (`core`, `api`, `auth`, `posts`, `search`, `og`, etc.).                        |
@@ -32,19 +32,18 @@ A plugin-first forum powered by the Pluxum runtime, Hono, and React Router 8 in 
 ```sh
 mise trust && mise install
 docker compose -f compose.dev.yaml up -d
-vp install
-vp run hooks:install  # Git hooks: format and lint on commit
-vp run dev            # single-process dev server (`web`, :3000) via Pitchfork
-vp run verify         # governance, lint, types, tests, production builds
+pnpm install
+pnpm dev              # single-process dev server (`apps/web`, :3000)
+pnpm run verify       # governance, lint, types, production builds, tests
 ```
 
-`vp run dev:local` runs the same `apps/web` Vite dev server in the foreground without Pitchfork.
+The toolchain is plain Vite 8, Vitest, tsdown, Oxlint and Oxfmt, driven by the root `package.json` scripts; `pnpm -r` builds packages in dependency order.
 
 `REDIS_CONNECTIONS` in `mise.toml` configures Valkey connections. `FORUM_TEST_REDIS_URL` enables live Redis tests. Local development uses embedded PGlite by default (`apps/web/.pluxum-data`), or native PostgreSQL 19 from `compose.dev.yaml` when `DATABASE_URL = "postgres://pluxum:pluxum@127.0.0.1:5433/pluxum"` is set in `mise.local.toml`. Machine-local public origins go in `mise.local.toml` (`FORUM_WEB_PUBLIC_ORIGIN`).
 
 ### Tests
 
-Run a package's tests from its own folder with `vp run check-tests` (packages that need happy-dom call the project-local `vitest run`, because the Vitest bundled in Vite+ cannot resolve project dependencies), or run `vp run verify` for workspace governance checks, `vp check` (Oxfmt + Oxlint with type checking), all package tests, and the production build.
+Run a package's tests from its own folder with `pnpm test` (after `pnpm run build` at the root, since tests load their dependencies' `dist`), or run `pnpm run verify` for workspace governance checks, `pnpm run check` (Oxfmt + Oxlint with type checking), the production build and all package tests.
 
 ### Languages
 

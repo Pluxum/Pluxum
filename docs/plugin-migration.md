@@ -5,20 +5,20 @@ Recipe for one feature plugin under `plugins/*`. `plugins/posts` is the finished
 `PLUXUM_PLATFORM_PLAN.md` §3, §5, §7, §8 and §14.2. Where the plan and the code differ, follow the code.
 
 **Done means:** no `@pluxel/*` import left in the plugin; same HTTP paths, ext IDs, config keys, secret
-keys and table structure as before; registered in `apps/web`; tests, `tsc` and `vp check` pass.
+keys and table structure as before; registered in `apps/web`; tests, `tsc` and `pnpm run check` pass.
 
 ## Steps
 
 1. Read `src/` end to end. List what it registers, what it exposes to other plugins
    (`rg "Forum<Name>Plugin" plugins host`), its timers, vault keys, `configs.onUpdate` and `workbench.ts`.
-2. Rewrite the package files (below), then run `vp install`.
+2. Rewrite the package files (below), then run `pnpm install`.
 3. Move `database.ts`, generate `migrations/0000_baseline.sql`, verify it.
 4. Move config, plugin class, features and schemas; delete `workbench.ts` / `workbench.md`.
 5. Rewrite the tests.
 6. Register it in `apps/web`.
 7. Run the checks, commit.
 
-A fresh worktree may need the local Pluxel overlay before `vp install` works (`@pluxel/*` versions that are
+A fresh worktree may need the local Pluxel overlay before `pnpm install` works (`@pluxel/*` versions that are
 not on npm): copy `.pnpmfile.cjs` and `.pluxel/` from a checkout that already installs. Both are
 gitignored. Commit only the importers your plugin and `apps/web` changed in `pnpm-lock.yaml`.
 
@@ -28,7 +28,7 @@ gitignored. Commit only the importers your plugin and `apps/web` changed in `pnp
 | ------------------ | --------------------------------------------------------------------------------------- |
 | `package.json`     | copy `plugins/posts/package.json`; set name, description, deps, `pluxum` block          |
 | `tsconfig.json`    | copy from `plugins/posts` (`experimentalDecorators: false`)                             |
-| `vite.config.ts`   | copy from `plugins/posts` (`compile` is `vp pack`, not `pluxel build`)                  |
+| `tsdown.config.ts` | copy from `plugins/posts` (`build` is `tsdown`, not `pluxel build`)                     |
 | `vitest.config.ts` | copy from `plugins/posts` (plain `defineConfig` from `vitest/config`)                   |
 | `tsdown.config.ts` | copy from `plugins/posts`; list your `@pluxum/*` and other shared deps in `neverBundle` |
 
@@ -99,7 +99,7 @@ declare module '@pluxum/sdk' {
   disposer, so consumers get this behaviour.
 - TypeScript only sees `Services['x']` if the providing package is part of the compilation. In a
   dependent, write `import type { PostsApi } from '@pluxum/posts'` somewhere you use the type. A bare
-  `import type {} from '...'` is deleted by `vp check --fix`.
+  `import type {} from '...'` is deleted by `pnpm run fix`.
 - Consume other plugins through the injected service only; never their classes or private members.
 - Larger plugins: keep feature classes and give them a small host object, as in
   `plugins/posts/src/features/feature.ts`.
@@ -230,13 +230,13 @@ export const POSTS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations'
 
 ### Generate the baseline
 
-drizzle-kit is not a repo dependency, and `vp dlx` cannot resolve `drizzle-orm`. Install both into a
-throwaway directory once. drizzle-kit loads the SDK's `dist`, so after `vp install` build that too, then
+drizzle-kit is not a repo dependency, and `pnpm dlx` cannot resolve `drizzle-orm`. Install both into a
+throwaway directory once. drizzle-kit loads the SDK's `dist`, so after `pnpm install` build that too, then
 generate from the plugin directory:
 
 ```sh
 KIT=$(mktemp -d) && (cd $KIT && echo '{"private":true}' > package.json && pnpm add drizzle-kit@0.31.11 drizzle-orm@0.45.4)
-(cd packages/sdk && ./node_modules/.bin/vp pack)
+(cd packages/sdk && ./node_modules/.bin/tsdown)
 cd plugins/posts
 $KIT/node_modules/.bin/drizzle-kit generate --dialect postgresql --schema ./src/database.ts --out migrations --name baseline
 rm -r migrations/meta
@@ -253,7 +253,7 @@ migrations stay out: production has run them.
 
 ## Register in the web app
 
-1. `apps/web/package.json`: add `"@pluxum/posts": "workspace:*"`, then `vp install`.
+1. `apps/web/package.json`: add `"@pluxum/posts": "workspace:*"`, then `pnpm install`.
 2. `apps/web/vite.config.ts`: add `'@pluxum/posts'` to both `WEB_SSR_EXTERNALS` and `BUILT_IN_PLUGINS`
    (production loads the packed `dist`; dev lets Vite transform the source).
 3. `apps/web/app/server.ts`, after the plugins it depends on:
@@ -295,16 +295,16 @@ await harness.close()
 ## Checks
 
 ```sh
-cd plugins/posts && npx vitest run && npx tsc --noEmit   # never `vp run workspace:test`
+cd plugins/posts && npx vitest run && npx tsc --noEmit   # not the whole workspace's tests
 cd apps/web && npx tsc --noEmit
-vp check --fix <changed files>                           # from the repo root; the pre-commit hook runs it
+pnpm exec oxfmt <changed files> && pnpm exec oxlint <changed files>   # from the repo root
 ```
 
-- While plugins are unmigrated, a whole-repo `vp check` reports many errors. Compare per directory before
+- While plugins are unmigrated, a whole-repo `pnpm run check` reports many errors. Compare per directory before
   and after: yours must drop to zero.
 - Plugins that depend on yours and are still on Pluxel gain errors (their `ForumXPlugin` import no longer
   has those methods). Name them in your report.
-- Plugins pack with `dts: false` (types come from `src`), so `vp pack` works under TypeScript 7.
+- Plugins pack with `dts: false` (types come from `src`), so tsdown works under TypeScript 7.
 
 ## Other pitfalls
 

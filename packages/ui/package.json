@@ -21,9 +21,9 @@
 		}
 	},
 	"scripts": {
-		"build": "vp run compile",
-		"typecheck": "vp run check-types",
-		"test": "vp run check-tests"
+		"build": "tsdown",
+		"typecheck": "tsc -p tsconfig.build.json --noEmit --pretty false && tsc -p tsconfig.json --noEmit --pretty false",
+		"test": "vitest run"
 	},
 	"dependencies": {
 		"@heroui/react": "catalog:frontend",
@@ -43,8 +43,8 @@
 		"@types/react": "catalog:frontend",
 		"@types/react-dom": "catalog:frontend",
 		"happy-dom": "catalog:test",
+		"tsdown": "catalog:tooling",
 		"typescript": "catalog:tooling",
-		"vite-plus": "catalog:tooling",
 		"vitest": "catalog:test"
 	},
 	"publishConfig": {

@@ -89,25 +89,18 @@ catalogs:
     '@types/sanitize-html': 2.16.2
     oxc-parser: ^0.157.0
     tegami: ^1.5.0
-    vite-plus: 1.4.0
+    oxfmt: 0.74.0
+    oxlint: 1.89.0
+    oxlint-tsgolint: 7.0.2004
+    tsdown: ^0.23.1
     '@types/node': ^26.6.6
     typescript: ^7.0.2
-    vite: npm:@voidzero-dev/vite-plus-core@1.4.0
+    vite: ^8.3.5
   prod:
     '@electric-sql/pglite': ^0.6.0
     jose: ^6.2.18
 overrides:
   '@electric-sql/pglite': 0.6.0
-  'vite@*': npm:@voidzero-dev/vite-plus-core@1.4.0
-
-# Vite+ Core uses its own version while bundling the compatible Vite engine.
-peerDependencyRules:
-  allowedVersions:
-    vite: 1.4.0
-    # vite-plus-core lists vue-tsc as an optional peer; nothing here type-checks Vue, so its
-    # Volar dependency's TypeScript <7 range does not apply to this TS 7 workspace.
-    '@volar/typescript>typescript': '7'
-    '@volar/language-service>typescript': '7'
 
 minimumReleaseAgeExclude:
   - lenis@1.3.30

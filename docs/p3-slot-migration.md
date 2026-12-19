@@ -28,7 +28,7 @@ stay in `apps/web/tests` (the plugin packages' Vitest has no happy-dom).
 - Dependencies, only what the moved code imports, all `catalog:` entries: `@pluxum/ui` (`workspace:*`),
   `@lingui/core`, `@lingui/react`, `lucide-react`, `@tanstack/react-query`, `react-router`; `react` and `@types/react`
   as devDependencies. These are the modules the import map shares (`FRONTEND_SHARED_MODULES`); anything else
-  needs Lead. Then `vp install` and commit only your package's importers hunk of `pnpm-lock.yaml`.
+  needs Lead. Then `pnpm install` and commit only your package's importers hunk of `pnpm-lock.yaml`.
 - `tsconfig.json`: add `src/**/*.tsx` to `include` and `"jsx": "react-jsx"`.
 - `apps/web/package.json` already depends on every built-in package; `lingui.config.ts` picks up
   `plugins/*/src/web` by itself. No change in either.
@@ -121,15 +121,15 @@ Messages stay Chinese (`t`, `Trans`, `msg`). After moving, run `pnpm --dir apps/
 `--clean`** (only reference paths in `en.po` / `zh-CN.po` change) and commit the result. Never run `lingui extract
 --clean` or `i18n:check` to "fix" the catalogs in your branch. Lead re-runs extract once after merging all branches and
 takes the `.po` files from that run, so on a `.po` conflict take either side. In `pnpm-lock.yaml` keep only your
-package's importer hunk; on a conflict re-run `vp install` after the merge instead of editing by hand.
+package's importer hunk; on a conflict re-run `pnpm install` after the merge instead of editing by hand.
 
 ## Before you commit
 
 - `grep -rn "slots/forum-" apps/web/app --include=*.ts --include=*.tsx | grep -v "^apps/web/app/slots/"` stays empty.
 - A test per moved page or bridge member (route table, loader, stopped plugin gives 404, rendered output), modelled on
   `apps/web/tests/tags-page.test.tsx` and `composer-editor.test.tsx`.
-- `vp check --fix`, `vp run governance:check`, the tests of the packages you touched, then `vp run verify`
-  (on a busy machine use `vp run --concurrency-limit=2 verify`). Report the real result.
+- `pnpm run fix`, `pnpm run governance`, the tests of the packages you touched, then `pnpm run verify`.
+  Report the real result.
 - One commit per folder or tightly related group; the message names the folder and the package.
 
 ## Replaceable components

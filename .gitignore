@@ -11,10 +11,8 @@ logs/
 .env.*.local
 !.env.example
 
-# Machine-local tool and hook overrides
+# Machine-local tool overrides
 mise.local.toml
-pitchfork.local.toml
-hk.local.pkl
 
 # React Router
 .react-router/

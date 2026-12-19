@@ -1,4 +1,4 @@
-// Versioning and publishing of the @pluxum/* packages, run as `vp run tegami <command>`.
+// Versioning and publishing of the @pluxum/* packages, run as `pnpm run tegami <command>`.
 // Every published package belongs to one group that shares a version and a release tag.
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
@@ -64,7 +64,7 @@ function formatDraft() {
 			])
 			const files = [...new Set(listed.flatMap(({ stdout }) => stdout.split('\0')))].filter(Boolean)
 			if (files.length === 0) return
-			await promisify(execFile)('vp', ['fmt', '--no-error-on-unmatched-pattern', ...files], {
+			await promisify(execFile)('oxfmt', ['--no-error-on-unmatched-pattern', ...files], {
 				cwd: this.cwd,
 			})
 		},
@@ -80,7 +80,10 @@ function buildBeforePublish() {
 		name: 'pluxum-build-before-publish',
 		enforce: 'pre',
 		async willPublish({ pkg }) {
-			await promisify(execFile)('vp', ['run', `${pkg.name}#compile`], { cwd: this.cwd })
+			// The package and everything it depends on, in dependency order.
+			await promisify(execFile)('pnpm', ['--filter', `${pkg.name}...`, 'run', 'build'], {
+				cwd: this.cwd,
+			})
 		},
 	}
 }
