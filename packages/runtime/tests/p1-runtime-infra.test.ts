@@ -237,6 +237,18 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 		expect(await a.get('logo.png')).toBeNull()
 	})
 
+	it('runs a worker task with the default thread limit', async () => {
+		const workerDir = await makeTempDir('pluxum-worker-default-')
+		const workerFile = resolve(workerDir, 'worker.mjs')
+		await writeFile(workerFile, `export function triple({ args }) { return Number(args[0]) * 3 }\n`)
+		const workers = new RuntimeWorkersManager({ entries: { demo: workerFile } })
+		try {
+			await expect(workers.forPlugin('demo').run('triple', 7)).resolves.toBe(21)
+		} finally {
+			await workers.close()
+		}
+	})
+
 	it('runs jobs/memoryEvery and cancels them when plugin stops, plus tinypool workers', async () => {
 		const workerDir = await makeTempDir('pluxum-worker-')
 		const workerFile = resolve(workerDir, 'worker.mjs')

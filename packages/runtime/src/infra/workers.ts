@@ -21,9 +21,12 @@ export class RuntimeWorkersManager {
 
 	private getOrCreatePool(): Tinypool {
 		if (!this.pool) {
+			// Tinypool takes an explicit `maxThreads: undefined` as the limit itself and then never
+			// starts a worker, so every task waits forever; leave the key out to get its default.
+			const { maxThreads } = this.options
 			this.pool = new Tinypool({
 				minThreads: this.options.minThreads ?? 0,
-				maxThreads: this.options.maxThreads,
+				...(maxThreads === undefined ? {} : { maxThreads }),
 			})
 		}
 		return this.pool
