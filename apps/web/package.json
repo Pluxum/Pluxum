@@ -6,7 +6,6 @@
 		"dev": "react-router dev",
 		"build": "react-router build",
 		"start": "NODE_ENV=production node ./build/server/index.js",
-		"postinstall": "react-router typegen",
 		"i18n:extract": "lingui extract",
 		"i18n:check": "lingui extract --clean && lingui compile --strict",
 		"typecheck": "react-router typegen && tsc --noEmit --pretty false",

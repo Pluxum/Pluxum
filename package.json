@@ -11,7 +11,7 @@
 		"governance": "node scripts/check-workspace-governance.mjs",
 		"verify": "pnpm run governance && pnpm run check && pnpm run build && pnpm run test && pnpm --filter @pluxum/web run typecheck",
 		"tegami": "node scripts/tegami.mjs",
-		"postinstall": "pnpm --dir packages/sdk exec tsdown && pnpm --dir packages/runtime exec tsdown"
+		"postinstall": "pnpm --filter \"@pluxum/runtime...\" run build && pnpm --dir apps/web exec react-router typegen"
 	},
 	"devDependencies": {
 		"oxfmt": "catalog:tooling",
