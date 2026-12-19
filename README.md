@@ -39,7 +39,7 @@ pnpm run verify       # governance, lint, types, production builds, tests
 
 The toolchain is plain Vite 8, Vitest, tsdown, Oxlint and Oxfmt, driven by the root `package.json` scripts; `pnpm -r` builds packages in dependency order.
 
-`REDIS_CONNECTIONS` in `mise.toml` configures Valkey connections. `FORUM_TEST_REDIS_URL` enables live Redis tests. Local development uses embedded PGlite by default (`apps/web/.pluxum-data`), or native PostgreSQL 19 from `compose.dev.yaml` when `DATABASE_URL = "postgres://pluxum:pluxum@127.0.0.1:5433/pluxum"` is set in `mise.local.toml`. Machine-local public origins go in `mise.local.toml` (`FORUM_WEB_PUBLIC_ORIGIN`).
+`REDIS_CONNECTIONS` in `mise.toml` configures Valkey connections. `FORUM_TEST_REDIS_URL` enables live Redis tests, which use databases 13–15 (the forum uses 0–2). Local development uses embedded PGlite by default (`apps/web/.pluxum-data`), or native PostgreSQL 19 from `compose.dev.yaml` when `DATABASE_URL = "postgres://pluxum:pluxum@127.0.0.1:5433/pluxum"` is set in `mise.local.toml`. Machine-local public origins go in `mise.local.toml` (`FORUM_WEB_PUBLIC_ORIGIN`).
 
 ### Tests
 

@@ -402,14 +402,15 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 		expect(keys).toEqual(['pluxum:plugin:plain:forum:sess:x', 'forum:sess:x'])
 	})
 
+	// Databases 13–15 are for live tests; 0–2 of the same Valkey belong to the running forum.
 	const liveRedisUrl = process.env.FORUM_TEST_REDIS_URL
 	describe.skipIf(!liveRedisUrl)('live Valkey / Redis integration', () => {
 		it('executes Lua scripts and Redis-backed cache & rate limiting', async () => {
 			const configs = liveRedisUrl
 				? [
-						{ id: 'default', url: liveRedisUrl, database: 0 },
-						{ id: 'cache', url: liveRedisUrl, database: 1 },
-						{ id: 'rates', url: liveRedisUrl, database: 2 },
+						{ id: 'default', url: liveRedisUrl, database: 13 },
+						{ id: 'cache', url: liveRedisUrl, database: 14 },
+						{ id: 'rates', url: liveRedisUrl, database: 15 },
 					]
 				: parseRedisConnectionsEnv(undefined)
 
