@@ -33,7 +33,7 @@ import { bans, moderationLogs, moderationTables, reports } from './database.ts'
 export { moderationSchema, moderationTables, type ModerationTables } from './database.ts'
 
 /** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const MODERATION_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+export const MODERATION_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations/moderation')
 
 /** The extension's ID: key in `user.ext`, UI slot contributor ID and `/api/forum/ext/:extId` segment. */
 export const MODERATION_EXT_ID = 'forum-moderation'
@@ -995,3 +995,6 @@ export default ForumModerationPlugin
 
 // Write limits, shipped beside moderation; still started, stopped and configured on its own.
 export * from './rates.ts'
+
+// Trust levels ship in this package; they are still their own plugin.
+export * from './trust/index.ts'

@@ -18,9 +18,13 @@ import {
 	ForumFooterPlugin,
 	ForumMarkdownPlugin,
 } from '@pluxum/core'
-import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '@pluxum/digest'
-import { FOLLOWS_MIGRATIONS_DIR, ForumFollowsPlugin } from '@pluxum/follows'
-import { ForumPresencePlugin } from '@pluxum/presence'
+import {
+	FOLLOWS_MIGRATIONS_DIR,
+	ForumFollowsPlugin,
+	ForumMessagesPlugin,
+	ForumPresencePlugin,
+	MESSAGES_MIGRATIONS_DIR,
+} from '@pluxum/social'
 import { ForumSearchPlugin, SEARCH_MIGRATIONS_DIR } from '@pluxum/search'
 import {
 	ATTACHMENTS_MIGRATIONS_DIR,
@@ -45,17 +49,24 @@ import {
 	QUOTES_MIGRATIONS_DIR,
 	TAGS_MIGRATIONS_DIR,
 } from '@pluxum/posts'
-import { ForumMessagesPlugin, MESSAGES_MIGRATIONS_DIR } from '@pluxum/messages'
 import {
 	ForumModerationPlugin,
 	ForumRatesPlugin,
+	ForumTrustPlugin,
 	MODERATION_MIGRATIONS_DIR,
+	TRUST_MIGRATIONS_DIR,
 } from '@pluxum/moderation'
-import { ForumTrustPlugin, TRUST_MIGRATIONS_DIR } from '@pluxum/trust'
-import { ForumMailPlugin, MAIL_MIGRATIONS_DIR } from '@pluxum/mail'
 import { ForumModesPlugin, MODES_MIGRATIONS_DIR } from '@pluxum/modes'
-import { ForumNotificationsPlugin, NOTIFICATIONS_MIGRATIONS_DIR } from '@pluxum/notifications'
-import { ForumPushPlugin, PUSH_MIGRATIONS_DIR } from '@pluxum/push'
+import {
+	DIGEST_MIGRATIONS_DIR,
+	ForumDigestPlugin,
+	ForumMailPlugin,
+	ForumNotificationsPlugin,
+	ForumPushPlugin,
+	MAIL_MIGRATIONS_DIR,
+	NOTIFICATIONS_MIGRATIONS_DIR,
+	PUSH_MIGRATIONS_DIR,
+} from '@pluxum/notifications'
 import {
 	createPgRuntimeDatabase,
 	createPgliteRuntimeDatabase,

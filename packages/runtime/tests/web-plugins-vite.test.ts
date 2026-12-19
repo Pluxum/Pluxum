@@ -27,7 +27,11 @@ function fakeRoot(): string {
 		exports: { '.': './x', './web': './w' },
 		pluxum: { id: 'tags' },
 	})
-	write('@pluxum/mail', { name: '@pluxum/mail', exports: { '.': './x' }, pluxum: { id: 'mail' } })
+	write('@pluxum/search', {
+		name: '@pluxum/search',
+		exports: { '.': './x' },
+		pluxum: { id: 'search' },
+	})
 	write('@pluxum/noid', { name: '@pluxum/noid', exports: { './web': './w' } })
 	return root
 }
@@ -36,7 +40,7 @@ describe('pluxumWebPluginsVite', () => {
 	it('keeps only packages with a ./web export and a plugin id, sorted by id', () => {
 		const root = fakeRoot()
 		const found = findWebPluginPackages(
-			['@pluxum/tags', '@pluxum/mail', '@pluxum/posts', '@pluxum/noid', '@pluxum/missing'],
+			['@pluxum/tags', '@pluxum/search', '@pluxum/posts', '@pluxum/noid', '@pluxum/missing'],
 			root,
 		)
 		expect(found).toEqual([

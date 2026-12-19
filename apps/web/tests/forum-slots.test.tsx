@@ -1,12 +1,12 @@
-// The slots of @pluxum/{presence,posts}/web (weather, forks), drawn through the host bridge with the forum
+// The slots of @pluxum/{social,posts}/web (presence, weather, forks), drawn through the host bridge with the forum
 // API stubbed: the live bar, the weather of categories (and the stage's category list it reads)
 // and the banners that link a fork to its source.
 import { I18nProvider } from '@lingui/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { PostDto, ThreadDto, UserDto, ViewerCategoryDto } from '@pluxum/domain'
 import { webPlugins as postsPlugins } from '@pluxum/posts/web'
-import { webPlugins as presencePlugins } from '@pluxum/presence/web'
 import { WebHostProvider, type WebPluginSpec } from '@pluxum/sdk/web'
+import { webPlugins as socialPlugins } from '@pluxum/social/web'
 import { act, type ComponentType, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
@@ -19,7 +19,7 @@ const ann: UserDto = { id: 'u1', handle: 'ann', displayName: 'Ann' }
 
 const specs: Readonly<Record<string, WebPluginSpec>> = {
 	...postsPlugins,
-	...presencePlugins,
+	...socialPlugins,
 }
 
 /** A slot component by extension and slot; the test states the props the slot hands it. */

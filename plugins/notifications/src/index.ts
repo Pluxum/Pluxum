@@ -31,7 +31,10 @@ import { notifications, notificationsTables } from './database.ts'
 export { notificationsSchema, notificationsTables, type NotificationsTables } from './database.ts'
 
 /** `src/` and `dist/` sit at the same depth, so one path serves both. */
-export const NOTIFICATIONS_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations')
+export const NOTIFICATIONS_MIGRATIONS_DIR = resolve(
+	import.meta.dirname,
+	'../migrations/notifications',
+)
 
 /** The extension's ID: UI slot contributor ID and `/api/forum/ext/:extId` segment. */
 export const NOTIFICATIONS_EXT_ID = 'forum-notifications'
@@ -496,3 +499,8 @@ function replyNotice(
 		? noticeDetail('notice.reply.note', { actor })
 		: noticeDetail('notice.reply.topic', { actor, title: event.threadTitle })
 }
+
+// Mail, browser push and the digest ship in this package; each is still its own plugin.
+export * from './mail/index.ts'
+export * from './push/index.ts'
+export * from './digest/index.ts'
