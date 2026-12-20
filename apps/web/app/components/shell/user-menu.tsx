@@ -4,13 +4,10 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import {
 	Ellipsis,
 	Globe,
-	Keyboard,
 	LogIn,
 	LogOut,
 	MonitorOff,
 	Palette,
-	PanelLeftClose,
-	PanelLeftOpen,
 	Settings,
 	ShieldCheck,
 	SlidersHorizontal,
@@ -32,8 +29,6 @@ import { UserAvatar } from '../forum/user-avatar'
 import { NARROW_QUERY, useMediaQuery } from '../../lib/media'
 import { roleLabel } from '../../lib/roles'
 import { LocaleSwitcher } from './locale-switcher'
-import { toggleRail, useRailPreference } from './rail-state'
-import { openShortcutSheet } from './shortcut-sheet'
 import { ThemeSwatches } from './theme-picker'
 import { loginHref } from '../../lib/login'
 import { isExtensionRunning } from '../../lib/extensions'
@@ -122,7 +117,6 @@ export function UserMenu({
 			showModeration={isStaff && moderationActive}
 			showAdmin={meta.viewer.permissions.includes('admin.access')}
 			variant={variant}
-			collapsed={collapsed}
 			compact={compact}
 		/>
 	)
@@ -137,7 +131,6 @@ function AccountMenu({
 	showModeration,
 	showAdmin,
 	variant,
-	collapsed,
 	compact,
 }: {
 	user: UserDto
@@ -146,20 +139,19 @@ function AccountMenu({
 	showModeration: boolean
 	showAdmin: boolean
 	variant: Variant
-	collapsed: boolean
 	compact: boolean
 }) {
 	const { t } = useLingui()
 	const name = user.displayName
 	const navigate = useNavigate()
 	const narrow = useMediaQuery(NARROW_QUERY)
-	const railPreference = useRailPreference()
-	const [menuOpen, setMenuOpen] = useState(false)
 	// Logging out is a plain form post to the API, which answers with a redirect. The menu items
 	// submit these forms, so it stays a full navigation that clears the session cookie.
 	const logout = useRef<HTMLFormElement>(null)
 	const logoutAll = useRef<HTMLFormElement>(null)
 	const [confirmLogoutAll, setConfirmLogoutAll] = useState(false)
+	// The left rail already exposes 审核 and 管理 (even when collapsed), so don't duplicate them there.
+	const includeStaffLinks = variant !== 'rail'
 	const items: ReadonlyArray<{
 		id: string
 		label: string
@@ -169,10 +161,10 @@ function AccountMenu({
 	}> = [
 		{ id: 'profile', label: t`个人资料`, icon: User, group: 'account' },
 		{ id: 'settings', label: t`设置`, icon: Settings, group: 'account' },
-		...(showModeration
+		...(includeStaffLinks && showModeration
 			? [{ id: 'moderation', label: t`审核`, icon: ShieldCheck, group: 'staff' as const }]
 			: []),
-		...(showAdmin
+		...(includeStaffLinks && showAdmin
 			? [{ id: 'admin', label: t`管理`, icon: SlidersHorizontal, group: 'staff' as const }]
 			: []),
 		{ id: 'logout', label: t`退出`, icon: LogOut, group: 'signout' },
@@ -273,11 +265,11 @@ function AccountMenu({
 	)
 
 	const railWidePopover = (
-		<div className="grid w-[436px] grid-cols-[196px_1fr]">
+		<div className="grid w-[420px] grid-cols-[176px_1fr]">
 			<div className="min-w-0">{menuList}</div>
 			<div className="border-line-soft bg-page/45 flex min-w-0 flex-col border-l">
 				<div className="border-line-soft border-b px-3.5 py-3">{header}</div>
-				<div className="border-line-soft flex flex-col gap-2.5 border-b px-3.5 py-3">
+				<div className="flex flex-1 flex-col justify-center gap-2.5 px-3.5 py-3">
 					<div className="flex items-center justify-between gap-3">
 						<span className="text-ink-weak flex items-center gap-2 text-meta">
 							<Palette aria-hidden size={14} className="text-ink-faint shrink-0" />
@@ -293,57 +285,12 @@ function AccountMenu({
 						<LocaleSwitcher />
 					</div>
 				</div>
-				<div className="flex flex-col gap-0.5 p-1.5">
-					<button
-						type="button"
-						onClick={() => {
-							setMenuOpen(false)
-							openShortcutSheet()
-						}}
-						className="text-ink-weak hover:bg-hover hover:text-ink-strong flex h-control w-full cursor-pointer items-center gap-2 rounded-[2px] px-2 text-meta"
-					>
-						<Keyboard aria-hidden size={14} className="text-ink-faint shrink-0" />
-						<span className="flex-1 text-left">
-							<Trans>快捷键</Trans>
-						</span>
-						<kbd className="border-line bg-page text-ink-faint rounded-[2px] border px-1 font-mono text-micro leading-4">
-							?
-						</kbd>
-					</button>
-					<button
-						type="button"
-						onClick={() => {
-							setMenuOpen(false)
-							toggleRail(railPreference)
-						}}
-						className="text-ink-weak hover:bg-hover hover:text-ink-strong flex h-control w-full cursor-pointer items-center gap-2 rounded-[2px] px-2 text-meta"
-					>
-						{collapsed ? (
-							<>
-								<PanelLeftOpen aria-hidden size={14} className="text-ink-faint shrink-0" />
-								<span className="flex-1 text-left">
-									<Trans>展开侧栏</Trans>
-								</span>
-							</>
-						) : (
-							<>
-								<PanelLeftClose aria-hidden size={14} className="text-ink-faint shrink-0" />
-								<span className="flex-1 text-left">
-									<Trans>收起侧栏</Trans>
-								</span>
-							</>
-						)}
-						<kbd className="border-line bg-page text-ink-faint rounded-[2px] border px-1 font-mono text-micro leading-4">
-							\
-						</kbd>
-					</button>
-				</div>
 			</div>
 		</div>
 	)
 
 	const dropdown = (
-		<Dropdown isOpen={menuOpen} onOpenChange={setMenuOpen}>
+		<Dropdown>
 			{variant === 'rail' ? (
 				// The rail's foot: who is signed in, the whole row opening the menu.
 				<Dropdown.Trigger
@@ -376,8 +323,9 @@ function AccountMenu({
 				<Dropdown.Popover
 					placement="right bottom"
 					offset={12}
-					className={`popover-motion overflow-hidden rounded-l-none border-l-0 p-0 ${
-						compact ? 'w-[280px] xl:w-[320px] 2xl:w-[380px]' : 'w-[436px]'
+					containerPadding={0}
+					className={`rail-account-popover bg-panel border-line overflow-hidden rounded-none border-t border-r border-b-0 border-l-0 p-0 shadow-none ${
+						compact ? 'w-[280px] xl:w-[320px] 2xl:w-[380px]' : 'w-[420px]'
 					}`}
 				>
 					{compact ? (
