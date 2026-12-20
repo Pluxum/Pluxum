@@ -169,8 +169,10 @@ function createMemoryRedis(): RedisManagerLike {
 		ping: async () => 1,
 		close: async () => {},
 		evalScript: async (script, input) => {
-			const decode = (reply: unknown) =>
-				(script.decode ? script.decode(reply) : reply) as never
+			if (!script.decode) {
+				throw new Error(`Script missing decode in memory redis: ${script.name}`)
+			}
+			const decode = script.decode
 			switch (script.name) {
 				case 'forum.session.create': {
 					const [hashKey = ''] = input.keys
@@ -304,7 +306,9 @@ describe('ForumAuthPlugin OIDC sudo re-authentication', () => {
 
 		// Missing or stale auth_time fails closed with stale.
 		issuer.options.authTime = null
-		const noAuthTimeUrl = (await auth.beginReauth(withSession(sessionId), '/admin/plugins')).unwrap()
+		const noAuthTimeUrl = (
+			await auth.beginReauth(withSession(sessionId), '/admin/plugins')
+		).unwrap()
 		const noAuthTimeCb = issuer.authorize(noAuthTimeUrl, { sub, name: 'Ada' })
 		const noAuthTime = await auth.completeCallback(
 			new Request(noAuthTimeCb, { headers: { cookie: `${COOKIE}=${sessionId}` } }),

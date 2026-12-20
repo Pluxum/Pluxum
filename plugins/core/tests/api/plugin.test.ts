@@ -137,7 +137,9 @@ class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 	completeCallback(request: Request) {
 		const params = new URL(request.url).searchParams
 		if (params.get('mode') === 'reauth-ok') {
-			return Promise.resolve(Result.ok({ kind: 'reauth' as const, returnTo: '/admin/plugins?sudo=ok' }))
+			return Promise.resolve(
+				Result.ok({ kind: 'reauth' as const, returnTo: '/admin/plugins?sudo=ok' }),
+			)
 		}
 		if (params.get('mode') === 'reauth-fail') {
 			return Promise.resolve(
@@ -150,7 +152,11 @@ class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 		}
 		return Promise.resolve(
 			params.has('code')
-				? Result.ok({ kind: 'login' as const, returnTo: '/t/42', setCookie: 'session=abc; HttpOnly' })
+				? Result.ok({
+						kind: 'login' as const,
+						returnTo: '/t/42',
+						setCookie: 'session=abc; HttpOnly',
+					})
 				: Result.err({ code: 'rejected' as const, message: '登录已取消' }),
 		)
 	}

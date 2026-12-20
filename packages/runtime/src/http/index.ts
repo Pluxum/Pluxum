@@ -993,8 +993,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		} catch {
 			body = null
 		}
-		const returnTo =
-			isPlainObject(body) && typeof body.returnTo === 'string' ? body.returnTo : null
+		const returnTo = isPlainObject(body) && typeof body.returnTo === 'string' ? body.returnTo : null
 		const result = await options.beginOidcSudo(c.req.raw, returnTo)
 		if (!result.ok) {
 			const status =
