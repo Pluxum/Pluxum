@@ -189,4 +189,23 @@ describe('ForumActivityPubPlugin', () => {
 			),
 		).toBe(true)
 	})
+
+	it('withdraws profile slot and disables endpoints when enabled is false', async () => {
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumActivityPubPlugin, {
+			migrations: ACTIVITYPUB_MIGRATIONS_DIR,
+			initialConfig: { enabled: false },
+		})
+		await harness.runtime.startAll()
+
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
+		expect(core.uiSlots().some((entry) => entry.extId === 'forum-activitypub')).toBe(false)
+
+		const wf = await harness.request('/.well-known/webfinger?resource=acct:alice@forum.example')
+		expect(wf.status).toBe(404)
+	})
 })

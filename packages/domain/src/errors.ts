@@ -169,6 +169,7 @@ export type ErrorSpecs = {
 	'activitypub.blocked_domain': undefined
 	'activitypub.remote_error': undefined
 	'ai.unavailable': undefined
+	'feature.disabled': undefined
 	// Moderation
 	'ban.cannot_post': undefined
 	'ban.cannot_act': undefined
@@ -371,6 +372,7 @@ export const ERROR_TEXT: Texts = {
 	'activitypub.blocked_domain': () => '该联邦域名已被屏蔽',
 	'activitypub.remote_error': () => '无法解析或访问远程联邦账号',
 	'ai.unavailable': () => 'AI 模型服务尚未配置或暂不可用',
+	'feature.disabled': () => '该功能当前未启用',
 	'ban.cannot_post': () => '账号已被封禁，无法发帖或编辑内容',
 	'ban.cannot_act': () => '账号已被封禁，无法执行此操作',
 	'ban.self': () => '不能封禁自己',

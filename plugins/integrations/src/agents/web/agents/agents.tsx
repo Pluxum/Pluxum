@@ -263,6 +263,37 @@ export function BotBadge({ user, compact }: { user: UserDto; compact: boolean })
 	)
 }
 
+type AgentFeatures = Readonly<{
+	aiAssist: boolean
+	similarThreads: boolean
+	bots: boolean
+	tokens: boolean
+	mcp: boolean
+	webhooks: boolean
+}>
+
+function parseFeatures(raw: unknown): AgentFeatures | null {
+	if (!isRecord(raw)) return null
+	if (
+		typeof raw.aiAssist !== 'boolean' ||
+		typeof raw.similarThreads !== 'boolean' ||
+		typeof raw.bots !== 'boolean' ||
+		typeof raw.tokens !== 'boolean' ||
+		typeof raw.mcp !== 'boolean' ||
+		typeof raw.webhooks !== 'boolean'
+	) {
+		return null
+	}
+	return {
+		aiAssist: raw.aiAssist,
+		similarThreads: raw.similarThreads,
+		bots: raw.bots,
+		tokens: raw.tokens,
+		mcp: raw.mcp,
+		webhooks: raw.webhooks,
+	}
+}
+
 /**
  * `user.profile.tabs` (own profile only): create AI Bots, manage Personal Access Tokens,
  * configure HMAC-SHA256 webhooks, and copy the MCP Streamable HTTP endpoint.
@@ -297,6 +328,14 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 		return () => window.clearTimeout(id)
 	}, [mcpCopied])
 
+	const featuresQuery = useQuery({
+		queryKey: [EXT_ID, 'features'],
+		queryFn: async ({ signal }) =>
+			parseFeatures(await getForumJson(`/ext/${EXT_ID}/features`, signal)),
+		enabled: isSelf,
+	})
+	const features = featuresQuery.data
+
 	const botsQuery = useQuery({
 		queryKey: [EXT_ID, 'bots'],
 		queryFn: async ({ signal }) => {
@@ -305,7 +344,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 				? raw.items.map(parseBot).filter((b): b is BotEntry => b !== null)
 				: []
 		},
-		enabled: isSelf,
+		enabled: isSelf && features?.bots === true,
 	})
 
 	const tokensQuery = useQuery({
@@ -316,7 +355,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 				? raw.items.map(parseToken).filter((item): item is TokenEntry => item !== null)
 				: []
 		},
-		enabled: isSelf,
+		enabled: isSelf && features?.tokens === true,
 	})
 
 	const hooksQuery = useQuery({
@@ -327,7 +366,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 				? raw.items.map(parseWebhook).filter((h): h is WebhookEntry => h !== null)
 				: []
 		},
-		enabled: isSelf,
+		enabled: isSelf && features?.webhooks === true,
 	})
 
 	const createBotMutation = useMutation({
@@ -396,11 +435,39 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 	})
 
 	if (!isSelf) return null
+	if (featuresQuery.isLoading) {
+		return (
+			<section aria-labelledby="agents-settings-heading">
+				<SectionLabel>
+					<span id="agents-settings-heading">
+						<Trans>开发者与 AI 接入</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="text-ink-weak px-4 py-3 text-meta">
+					<Trans>加载中…</Trans>
+				</Panel>
+			</section>
+		)
+	}
+	const enabled = features ?? {
+		aiAssist: true,
+		similarThreads: true,
+		bots: true,
+		tokens: true,
+		mcp: true,
+		webhooks: true,
+	}
+	if (!enabled.mcp && !enabled.bots && !enabled.tokens && !enabled.webhooks) {
+		return null
+	}
 
 	const bots = botsQuery.data ?? []
 	const tokens = tokensQuery.data ?? []
 	const hooks = hooksQuery.data ?? []
-	const loadError = botsQuery.isError || tokensQuery.isError || hooksQuery.isError
+	const loadError =
+		(enabled.bots && botsQuery.isError) ||
+		(enabled.tokens && tokensQuery.isError) ||
+		(enabled.webhooks && hooksQuery.isError)
 
 	const toggleTokenScope = (scope: string) => {
 		setTokenScopes((prev) => {
@@ -458,314 +525,331 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 					/>
 				)}
 
-				<div className="bg-control/50 flex flex-col gap-1.5 rounded-[2px] p-2.5 text-meta">
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<span className="text-ink-strong font-bold">
-							<Trans>MCP Streamable HTTP 接口</Trans>
+				{enabled.mcp && (
+					<div className="bg-control/50 flex flex-col gap-1.5 rounded-[2px] p-2.5 text-meta">
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<span className="text-ink-strong font-bold">
+								<Trans>MCP Streamable HTTP 接口</Trans>
+							</span>
+							<Button
+								size="sm"
+								tone="ghost"
+								onPress={() => {
+									if (typeof navigator.clipboard?.writeText !== 'function') return
+									const fullUrl = `${window.location.origin}/api/forum/mcp`
+									void (async () => {
+										try {
+											await navigator.clipboard.writeText(fullUrl)
+											setMcpCopied(true)
+										} catch {
+											// Clipboard write denied or unavailable.
+										}
+									})()
+								}}
+							>
+								{mcpCopied ? <Check aria-hidden /> : <Copy aria-hidden />}
+								{mcpCopied ? <Trans>已复制</Trans> : <Trans>复制地址</Trans>}
+							</Button>
+						</div>
+						<code className="text-ink break-all">POST /api/forum/mcp</code>
+						<span className="text-ink-weak">
+							{enabled.tokens ? (
+								<Trans>
+									使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。
+								</Trans>
+							) : (
+								<Trans>需启用访问令牌（PAT）并携带 plx_... Bearer Token 才可调用工具。</Trans>
+							)}
 						</span>
-						<Button
-							size="sm"
-							tone="ghost"
-							onPress={() => {
-								if (typeof navigator.clipboard?.writeText !== 'function') return
-								const fullUrl = `${window.location.origin}/api/forum/mcp`
-								void (async () => {
-									try {
-										await navigator.clipboard.writeText(fullUrl)
-										setMcpCopied(true)
-									} catch {
-										// Clipboard write denied or unavailable.
-									}
-								})()
+					</div>
+				)}
+
+				{enabled.bots && (
+					<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3 first:border-t-0 first:pt-0">
+						<div className="text-ink-strong flex items-center gap-1.5 text-ui font-bold">
+							<Bot aria-hidden size={15} />
+							<Trans>AI Bot 账号</Trans>
+						</div>
+						<form
+							onSubmit={(event) => {
+								event.preventDefault()
+								const name = botName.trim()
+								if (!name) return
+								createBotMutation.mutate({
+									displayName: name,
+									modelLabel: botModel.trim() || undefined,
+									description: botDesc.trim() || undefined,
+								})
 							}}
+							className="grid gap-2 md:grid-cols-[1fr_140px_1fr_auto]"
 						>
-							{mcpCopied ? <Check aria-hidden /> : <Copy aria-hidden />}
-							{mcpCopied ? <Trans>已复制</Trans> : <Trans>复制地址</Trans>}
-						</Button>
-					</div>
-					<code className="text-ink break-all">POST /api/forum/mcp</code>
-					<span className="text-ink-weak">
-						<Trans>使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。</Trans>
-					</span>
-				</div>
-
-				<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
-					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-bold">
-						<Bot aria-hidden size={15} />
-						<Trans>AI Bot 账号</Trans>
-					</div>
-					<form
-						onSubmit={(event) => {
-							event.preventDefault()
-							const name = botName.trim()
-							if (!name) return
-							createBotMutation.mutate({
-								displayName: name,
-								modelLabel: botModel.trim() || undefined,
-								description: botDesc.trim() || undefined,
-							})
-						}}
-						className="grid gap-2 md:grid-cols-[1fr_140px_1fr_auto]"
-					>
-						<input
-							type="text"
-							aria-label={t`Bot 名称`}
-							value={botName}
-							onChange={(e) => setBotName(e.target.value)}
-							placeholder={t`Bot 名称`}
-							className="input w-full"
-						/>
-						<input
-							type="text"
-							aria-label={t`模型标签（可选）`}
-							value={botModel}
-							onChange={(e) => setBotModel(e.target.value)}
-							placeholder={t`模型标签（可选）`}
-							className="input w-full"
-						/>
-						<input
-							type="text"
-							aria-label={t`用途说明（可选）`}
-							value={botDesc}
-							onChange={(e) => setBotDesc(e.target.value)}
-							placeholder={t`用途说明（可选）`}
-							className="input w-full"
-						/>
-						<Button
-							type="submit"
-							size="md"
-							tone="secondary"
-							isDisabled={createBotMutation.isPending || botName.trim() === ''}
-						>
-							<Plus aria-hidden />
-							<Trans>创建 Bot</Trans>
-						</Button>
-					</form>
-					{bots.length > 0 && (
-						<ul className="divide-y divide-line-soft text-meta">
-							{bots.map((bot) => (
-								<li
-									key={bot.userId}
-									className="flex flex-wrap items-center justify-between gap-2 py-1.5"
-								>
-									<div className="flex items-center gap-2">
-										<span className="text-ink-strong font-bold">{bot.displayName}</span>
-										<code className="text-ink-weak">@{bot.handle}</code>
-										{bot.modelLabel && <Tag tone="accent">{bot.modelLabel}</Tag>}
-									</div>
-									{bot.description && (
-										<span className="text-ink-weak min-w-0 break-words">{bot.description}</span>
-									)}
-								</li>
-							))}
-						</ul>
-					)}
-				</div>
-
-				<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
-					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-bold">
-						<KeyRound aria-hidden size={15} />
-						<Trans>个人访问令牌 (PAT)</Trans>
-					</div>
-					<form
-						onSubmit={(event) => {
-							event.preventDefault()
-							const name = tokenName.trim()
-							if (!name) return
-							createTokenMutation.mutate({
-								name,
-								botUserId: tokenOwner || undefined,
-								scopes: tokenScopes,
-							})
-						}}
-						className="flex flex-col gap-2"
-					>
-						<div className="flex flex-wrap items-center gap-2">
 							<input
 								type="text"
-								aria-label={t`令牌名称（如 CLI / MCP）`}
-								value={tokenName}
-								onChange={(e) => setTokenName(e.target.value)}
-								placeholder={t`令牌名称（如 CLI / MCP）`}
-								className="input min-w-0 basis-48 flex-1"
+								aria-label={t`Bot 名称`}
+								value={botName}
+								onChange={(e) => setBotName(e.target.value)}
+								placeholder={t`Bot 名称`}
+								className="input w-full"
 							/>
-							<NativeSelect
-								aria-label={t`令牌所属账号`}
-								value={tokenOwner}
-								onChange={(e) => setTokenOwner(e.target.value)}
-								className="w-40"
-							>
-								<option value="">{t`我的账号`}</option>
-								{bots.map((bot) => (
-									<option key={bot.userId} value={bot.userId}>
-										@{bot.handle}
-									</option>
-								))}
-							</NativeSelect>
+							<input
+								type="text"
+								aria-label={t`模型标签（可选）`}
+								value={botModel}
+								onChange={(e) => setBotModel(e.target.value)}
+								placeholder={t`模型标签（可选）`}
+								className="input w-full"
+							/>
+							<input
+								type="text"
+								aria-label={t`用途说明（可选）`}
+								value={botDesc}
+								onChange={(e) => setBotDesc(e.target.value)}
+								placeholder={t`用途说明（可选）`}
+								className="input w-full"
+							/>
 							<Button
 								type="submit"
 								size="md"
 								tone="secondary"
-								isPending={createTokenMutation.isPending}
-								isDisabled={createTokenMutation.isPending || tokenName.trim() === ''}
+								isDisabled={createBotMutation.isPending || botName.trim() === ''}
 							>
 								<Plus aria-hidden />
-								<Trans>生成令牌</Trans>
+								<Trans>创建 Bot</Trans>
 							</Button>
-						</div>
-						<div
-							role="group"
-							aria-label={t`令牌权限范围`}
-							className="text-ink-weak flex flex-wrap items-center gap-3 text-meta"
-						>
-							<span>
-								<Trans>权限范围：</Trans>
-							</span>
-							{ALL_TOKEN_SCOPES.map((scope) => (
-								<label key={scope} className="inline-flex cursor-pointer items-center gap-1.5">
-									<input
-										type="checkbox"
-										className="accent-accent size-3.5"
-										checked={tokenScopes.includes(scope)}
-										onChange={() => toggleTokenScope(scope)}
-									/>
-									<code className="text-ink">{scope}</code>
-								</label>
-							))}
-						</div>
-					</form>
-					{tokens.length > 0 && (
-						<ul className="divide-y divide-line-soft text-meta">
-							{tokens.map((item) => (
-								<li
-									key={item.id}
-									className="flex flex-wrap items-center justify-between gap-2 py-1.5"
-								>
-									<div className="flex flex-wrap items-center gap-2">
-										<span className="text-ink-strong font-bold">{item.name}</span>
-										<code className="text-ink-weak">{item.tokenPrefix}…</code>
-										{item.scopes.map((scope) => (
-											<Tag key={scope} tone="neutral">
-												{scope}
-											</Tag>
-										))}
-										{item.revokedAt !== null ? (
-											<Tag tone="danger">
-												<Trans>已吊销</Trans>
-											</Tag>
-										) : (
-											<Tag tone="success">
-												<Trans>有效</Trans>
-											</Tag>
+						</form>
+						{bots.length > 0 && (
+							<ul className="divide-y divide-line-soft text-meta">
+								{bots.map((bot) => (
+									<li
+										key={bot.userId}
+										className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+									>
+										<div className="flex items-center gap-2">
+											<span className="text-ink-strong font-bold">{bot.displayName}</span>
+											<code className="text-ink-weak">@{bot.handle}</code>
+											{bot.modelLabel && <Tag tone="accent">{bot.modelLabel}</Tag>}
+										</div>
+										{bot.description && (
+											<span className="text-ink-weak min-w-0 break-words">{bot.description}</span>
 										)}
-									</div>
-									<div className="flex items-center gap-2">
-										<Timestamp iso={item.createdAt} className="text-ink-weak" />
-										{item.revokedAt === null && (
+									</li>
+								))}
+							</ul>
+						)}
+					</div>
+				)}
+
+				{enabled.tokens && (
+					<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3 first:border-t-0 first:pt-0">
+						<div className="text-ink-strong flex items-center gap-1.5 text-ui font-bold">
+							<KeyRound aria-hidden size={15} />
+							<Trans>个人访问令牌 (PAT)</Trans>
+						</div>
+						<form
+							onSubmit={(event) => {
+								event.preventDefault()
+								const name = tokenName.trim()
+								if (!name) return
+								createTokenMutation.mutate({
+									name,
+									botUserId: tokenOwner || undefined,
+									scopes: tokenScopes,
+								})
+							}}
+							className="flex flex-col gap-2"
+						>
+							<div className="flex flex-wrap items-center gap-2">
+								<input
+									type="text"
+									aria-label={t`令牌名称（如 CLI / MCP）`}
+									value={tokenName}
+									onChange={(e) => setTokenName(e.target.value)}
+									placeholder={t`令牌名称（如 CLI / MCP）`}
+									className="input min-w-0 basis-48 flex-1"
+								/>
+								{enabled.bots && bots.length > 0 && (
+									<NativeSelect
+										aria-label={t`令牌所属账号`}
+										value={tokenOwner}
+										onChange={(e) => setTokenOwner(e.target.value)}
+										className="w-40"
+									>
+										<option value="">{t`我的账号`}</option>
+										{bots.map((bot) => (
+											<option key={bot.userId} value={bot.userId}>
+												@{bot.handle}
+											</option>
+										))}
+									</NativeSelect>
+								)}
+								<Button
+									type="submit"
+									size="md"
+									tone="secondary"
+									isPending={createTokenMutation.isPending}
+									isDisabled={createTokenMutation.isPending || tokenName.trim() === ''}
+								>
+									<Plus aria-hidden />
+									<Trans>生成令牌</Trans>
+								</Button>
+							</div>
+							<div
+								role="group"
+								aria-label={t`令牌权限范围`}
+								className="text-ink-weak flex flex-wrap items-center gap-3 text-meta"
+							>
+								<span>
+									<Trans>权限范围：</Trans>
+								</span>
+								{ALL_TOKEN_SCOPES.map((scope) => (
+									<label key={scope} className="inline-flex cursor-pointer items-center gap-1.5">
+										<input
+											type="checkbox"
+											className="accent-accent size-3.5"
+											checked={tokenScopes.includes(scope)}
+											onChange={() => toggleTokenScope(scope)}
+										/>
+										<code className="text-ink">{scope}</code>
+									</label>
+								))}
+							</div>
+						</form>
+						{tokens.length > 0 && (
+							<ul className="divide-y divide-line-soft text-meta">
+								{tokens.map((item) => (
+									<li
+										key={item.id}
+										className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+									>
+										<div className="flex flex-wrap items-center gap-2">
+											<span className="text-ink-strong font-bold">{item.name}</span>
+											<code className="text-ink-weak">{item.tokenPrefix}…</code>
+											{item.scopes.map((scope) => (
+												<Tag key={scope} tone="neutral">
+													{scope}
+												</Tag>
+											))}
+											{item.revokedAt !== null ? (
+												<Tag tone="danger">
+													<Trans>已吊销</Trans>
+												</Tag>
+											) : (
+												<Tag tone="success">
+													<Trans>有效</Trans>
+												</Tag>
+											)}
+										</div>
+										<div className="flex items-center gap-2">
+											<Timestamp iso={item.createdAt} className="text-ink-weak" />
+											{item.revokedAt === null && (
+												<Button
+													size="sm"
+													tone="ghost"
+													className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+													isPending={
+														revokeTokenMutation.isPending &&
+														revokeTokenMutation.variables === item.id
+													}
+													onPress={() => setConfirmRevokeToken(item)}
+												>
+													<Trans>吊销</Trans>
+												</Button>
+											)}
+										</div>
+									</li>
+								))}
+							</ul>
+						)}
+					</div>
+				)}
+
+				{enabled.webhooks && (
+					<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3 first:border-t-0 first:pt-0">
+						<div className="text-ink-strong flex items-center gap-1.5 text-ui font-bold">
+							<Webhook aria-hidden size={15} />
+							<Trans>事件 Webhook</Trans>
+						</div>
+						<form
+							onSubmit={(event) => {
+								event.preventDefault()
+								const url = hookUrl.trim()
+								if (!url) return
+								createHookMutation.mutate({ url, events: hookEvents })
+							}}
+							className="flex flex-col gap-2"
+						>
+							<div className="flex flex-wrap items-center gap-2">
+								<input
+									type="url"
+									aria-label={t`Webhook 地址`}
+									value={hookUrl}
+									onChange={(e) => setHookUrl(e.target.value)}
+									placeholder="https://hooks.example.com/pluxum"
+									className="input min-w-0 basis-48 flex-1"
+								/>
+								<Button
+									type="submit"
+									size="md"
+									tone="secondary"
+									isPending={createHookMutation.isPending}
+									isDisabled={createHookMutation.isPending || hookUrl.trim() === ''}
+								>
+									<Plus aria-hidden />
+									<Trans>添加订阅</Trans>
+								</Button>
+							</div>
+							<div
+								role="group"
+								aria-label={t`订阅事件`}
+								className="text-ink-weak flex flex-wrap items-center gap-x-3 gap-y-1 text-meta"
+							>
+								<span>
+									<Trans>订阅事件：</Trans>
+								</span>
+								{WEBHOOK_EVENTS.map((ev) => (
+									<label key={ev} className="inline-flex cursor-pointer items-center gap-1.5">
+										<input
+											type="checkbox"
+											className="accent-accent size-3.5"
+											checked={hookEvents.includes(ev)}
+											onChange={() => toggleHookEvent(ev)}
+										/>
+										<code className="text-ink">{ev === '*' ? t`全部 (*)` : ev}</code>
+									</label>
+								))}
+							</div>
+						</form>
+						{hooks.length > 0 && (
+							<ul className="divide-y divide-line-soft text-meta">
+								{hooks.map((hook) => (
+									<li
+										key={hook.id}
+										className="flex flex-wrap items-center justify-between gap-2 py-1.5"
+									>
+										<div className="flex min-w-0 items-center gap-2">
+											<code className="text-ink truncate">{hook.url}</code>
+											<Tag tone="neutral">{hook.events.join(', ')}</Tag>
+										</div>
+										<div className="flex items-center gap-1.5">
 											<Button
 												size="sm"
 												tone="ghost"
 												className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
 												isPending={
-													revokeTokenMutation.isPending && revokeTokenMutation.variables === item.id
+													deleteHookMutation.isPending && deleteHookMutation.variables === hook.id
 												}
-												onPress={() => setConfirmRevokeToken(item)}
+												onPress={() => setConfirmDeleteHook(hook)}
 											>
-												<Trans>吊销</Trans>
+												<Trash2 aria-hidden />
+												<Trans>删除</Trans>
 											</Button>
-										)}
-									</div>
-								</li>
-							))}
-						</ul>
-					)}
-				</div>
-
-				<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
-					<div className="text-ink-strong flex items-center gap-1.5 text-ui font-bold">
-						<Webhook aria-hidden size={15} />
-						<Trans>事件 Webhook</Trans>
+										</div>
+									</li>
+								))}
+							</ul>
+						)}
 					</div>
-					<form
-						onSubmit={(event) => {
-							event.preventDefault()
-							const url = hookUrl.trim()
-							if (!url) return
-							createHookMutation.mutate({ url, events: hookEvents })
-						}}
-						className="flex flex-col gap-2"
-					>
-						<div className="flex flex-wrap items-center gap-2">
-							<input
-								type="url"
-								aria-label={t`Webhook 地址`}
-								value={hookUrl}
-								onChange={(e) => setHookUrl(e.target.value)}
-								placeholder="https://hooks.example.com/pluxum"
-								className="input min-w-0 basis-48 flex-1"
-							/>
-							<Button
-								type="submit"
-								size="md"
-								tone="secondary"
-								isPending={createHookMutation.isPending}
-								isDisabled={createHookMutation.isPending || hookUrl.trim() === ''}
-							>
-								<Plus aria-hidden />
-								<Trans>添加订阅</Trans>
-							</Button>
-						</div>
-						<div
-							role="group"
-							aria-label={t`订阅事件`}
-							className="text-ink-weak flex flex-wrap items-center gap-x-3 gap-y-1 text-meta"
-						>
-							<span>
-								<Trans>订阅事件：</Trans>
-							</span>
-							{WEBHOOK_EVENTS.map((ev) => (
-								<label key={ev} className="inline-flex cursor-pointer items-center gap-1.5">
-									<input
-										type="checkbox"
-										className="accent-accent size-3.5"
-										checked={hookEvents.includes(ev)}
-										onChange={() => toggleHookEvent(ev)}
-									/>
-									<code className="text-ink">{ev === '*' ? t`全部 (*)` : ev}</code>
-								</label>
-							))}
-						</div>
-					</form>
-					{hooks.length > 0 && (
-						<ul className="divide-y divide-line-soft text-meta">
-							{hooks.map((hook) => (
-								<li
-									key={hook.id}
-									className="flex flex-wrap items-center justify-between gap-2 py-1.5"
-								>
-									<div className="flex min-w-0 items-center gap-2">
-										<code className="text-ink truncate">{hook.url}</code>
-										<Tag tone="neutral">{hook.events.join(', ')}</Tag>
-									</div>
-									<div className="flex items-center gap-1.5">
-										<Button
-											size="sm"
-											tone="ghost"
-											className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
-											isPending={
-												deleteHookMutation.isPending && deleteHookMutation.variables === hook.id
-											}
-											onPress={() => setConfirmDeleteHook(hook)}
-										>
-											<Trash2 aria-hidden />
-											<Trans>删除</Trans>
-										</Button>
-									</div>
-								</li>
-							))}
-						</ul>
-					)}
-				</div>
+				)}
 			</Panel>
 			{(() => {
 				const tokenLabel = confirmRevokeToken?.name ?? ''

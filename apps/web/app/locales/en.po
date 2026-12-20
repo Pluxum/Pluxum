@@ -1625,6 +1625,7 @@ msgstr "Joined"
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
@@ -2770,6 +2771,10 @@ msgstr "Developers & AI Integrations"
 #: app/routes/user.tsx
 msgid "开发者与联邦"
 msgstr "Developers & Fediverse"
+
+#: app/routes/user.tsx
+msgid "开发者接入"
+msgstr "Developer"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "开发者配置加载失败，部分列表可能不完整。"
@@ -5232,6 +5237,7 @@ msgid "联邦标识："
 msgstr "Fediverse handle:"
 
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
+#: app/routes/user.tsx
 msgid "联邦社交"
 msgstr "Fediverse"
 
@@ -5450,6 +5456,10 @@ msgstr "Topics"
 #: ../../packages/ui/src/api-errors.ts
 msgid "该主题已有悬赏"
 msgstr "This thread already has a bounty"
+
+#: ../../packages/ui/src/api-errors.ts
+msgid "该功能当前未启用"
+msgstr "This feature is currently disabled"
 
 #: app/components/forum/post.tsx
 msgid "该回复已删除"
@@ -6217,6 +6227,10 @@ msgstr "Integrations"
 #: app/routes/admin-overview.tsx
 msgid "需关注的插件"
 msgstr "Plugins to watch"
+
+#: ../../plugins/integrations/src/agents/web/agents/agents.tsx
+msgid "需启用访问令牌（PAT）并携带 plx_... Bearer Token 才可调用工具。"
+msgstr "Enable Personal Access Tokens (PAT) and pass a plx_... Bearer token to call tools."
 
 #: app/components/admin/plugin-config-form.tsx
 msgid "需要填写 JSON 数组"

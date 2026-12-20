@@ -44,17 +44,50 @@ const WEBHOOK_TIMEOUT_MS = 5_000
 const LLM_TIMEOUT_MS = 20_000
 
 export const ForumAgentsConfig = z.object({
+	enableAiAssist: z
+		.boolean()
+		.default(true)
+		.meta({ title: '启用 AI 总结与翻译', 'x-ui': { widget: 'switch' } }),
+	enableSimilarThreads: z
+		.boolean()
+		.default(true)
+		.meta({ title: '启用相似讨论推荐', 'x-ui': { widget: 'switch' } }),
+	enableBots: z
+		.boolean()
+		.default(true)
+		.meta({ title: '启用 AI Bot 账号', 'x-ui': { widget: 'switch' } }),
+	enableTokens: z
+		.boolean()
+		.default(true)
+		.meta({
+			title: '启用个人访问令牌（PAT）',
+			description: '关闭后将禁用令牌创建与 Bearer Token 认证（已创建的 Bot 令牌也会失效）',
+			'x-ui': { widget: 'switch' },
+		}),
+	enableMcp: z
+		.boolean()
+		.default(true)
+		.meta({ title: '启用 MCP 接口', 'x-ui': { widget: 'switch' } }),
+	enableWebhooks: z
+		.boolean()
+		.default(true)
+		.meta({ title: '启用事件 Webhook', 'x-ui': { widget: 'switch' } }),
 	llmBaseUrl: z.string().default('https://api.openai.com/v1').meta({
 		title: 'OpenAI 兼容 API Base URL',
 		description: '用于 AI 总结与翻译，默认为 OpenAI 官方接口地址',
 	}),
 	llmModel: z.string().default('gpt-4o-mini').meta({ title: 'LLM 模型名称' }),
-	enableAiAssist: z
-		.boolean()
-		.default(true)
-		.meta({ title: '启用 AI 总结与翻译', 'x-ui': { widget: 'switch' } }),
 })
 export type ForumAgentsConfig = z.infer<typeof ForumAgentsConfig>
+
+const FeaturesDto = z.object({
+	aiAssist: z.boolean(),
+	similarThreads: z.boolean(),
+	bots: z.boolean(),
+	tokens: z.boolean(),
+	mcp: z.boolean(),
+	webhooks: z.boolean(),
+})
 
 const EmptyInput = z.object({})
 
@@ -285,10 +318,16 @@ export class ForumAgentsPlugin extends definePlugin({
 	database: agentsTables,
 }) {
 	override setup(): void {
-		this.auth.registerRequestAuthenticator({
-			id: `${AGENTS_EXT_ID}.pat`,
-			authenticate: (request) => this.authenticatePat(request),
-		})
+		const config = this.ctx.config
+		const hasDevSettings =
+			config.enableBots || config.enableTokens || config.enableMcp || config.enableWebhooks
+
+		if (config.enableTokens) {
+			this.auth.registerRequestAuthenticator({
+				id: `${AGENTS_EXT_ID}.pat`,
+				authenticate: (request) => this.authenticatePat(request),
+			})
+		}
 
 		this.forum.registerUserRemoval({
 			id: `${AGENTS_EXT_ID}.removal`,
@@ -328,32 +367,55 @@ export class ForumAgentsPlugin extends definePlugin({
 			},
 		})
 
-		this.forum.registerUiSlots({
-			id: AGENTS_EXT_ID,
-			slots: [
-				'user.header',
-				'user.profile.tabs',
-				'thread.sidebar',
-				'post.actions',
-				'composer.toolbar',
-			],
-		})
+		// Keep `user.header` active so historical bot posts stay transparently labeled.
+		const slots: Array<
+			'user.header' | 'user.profile.tabs' | 'thread.sidebar' | 'post.actions' | 'composer.toolbar'
+		> = ['user.header']
+		if (hasDevSettings) slots.push('user.profile.tabs')
+		if (config.enableAiAssist) slots.push('thread.sidebar', 'post.actions')
+		if (config.enableSimilarThreads) slots.push('composer.toolbar')
+		this.forum.registerUiSlots({ id: AGENTS_EXT_ID, slots })
 
-		this.forum.registerPostHook({
-			id: `${AGENTS_EXT_ID}.webhooks`,
-			afterWrite: (event) => this.dispatchWebhooks(event),
-		})
+		if (config.enableWebhooks) {
+			this.forum.registerPostHook({
+				id: `${AGENTS_EXT_ID}.webhooks`,
+				afterWrite: (event) => this.dispatchWebhooks(event),
+			})
+		}
 
-		this.api.registerRawHandler({
-			id: `${AGENTS_EXT_ID}.mcp`,
-			scope: 'mcp',
-			handle: (request) => this.handleMcp(request),
-		})
+		if (config.enableMcp) {
+			this.api.registerRawHandler({
+				id: `${AGENTS_EXT_ID}.mcp`,
+				scope: 'mcp',
+				handle: (request) => this.handleMcp(request),
+			})
+		}
 
 		this.registerActions()
 	}
 
+	private features(): z.infer<typeof FeaturesDto> {
+		const config = this.ctx.config
+		return {
+			aiAssist: config.enableAiAssist,
+			similarThreads: config.enableSimilarThreads,
+			bots: config.enableBots,
+			tokens: config.enableTokens,
+			mcp: config.enableMcp,
+			webhooks: config.enableWebhooks,
+		}
+	}
+
 	private registerActions(): void {
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
+			action: 'features',
+			method: 'GET',
+			login: false,
+			input: EmptyInput,
+			output: FeaturesDto,
+			handle: () => Promise.resolve(Result.ok(this.features())),
+		})
 		this.api.registerExtAction({
 			extId: AGENTS_EXT_ID,
 			action: 'list-bots',
@@ -467,6 +529,7 @@ export class ForumAgentsPlugin extends definePlugin({
 	}
 
 	private async authenticatePat(request: Request): Promise<Authentication | null> {
+		if (!this.ctx.config.enableTokens) return null
 		const authHeader = request.headers.get('authorization')
 		if (!authHeader) return null
 		const match = /^Bearer\s+(.+)$/iu.exec(authHeader.trim())
@@ -500,6 +563,7 @@ export class ForumAgentsPlugin extends definePlugin({
 	}
 
 	private async dispatchWebhooks(event: PostAfterWriteEvent): Promise<void> {
+		if (!this.ctx.config.enableWebhooks) return
 		const rows = await this.ctx.db.select().from(webhooks).where(eq(webhooks.enabled, true))
 		const targets = rows.filter((hook) => {
 			if (!publicHttpUrl(hook.url)) return false
@@ -567,6 +631,7 @@ export class ForumAgentsPlugin extends definePlugin({
 	async listBots(principal: Principal): Promise<ForumResult<z.infer<typeof BotListOutput>>> {
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		if (!this.ctx.config.enableBots) return Result.ok({ items: [] })
 
 		const rows = await this.ctx.db
 			.select()
@@ -600,6 +665,7 @@ export class ForumAgentsPlugin extends definePlugin({
 	): Promise<ForumResult<z.infer<typeof CreateBotOutput>>> {
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		if (!this.ctx.config.enableBots) return Result.err(failure('forbidden', 'feature.disabled'))
 
 		const displayName = input.displayName.trim()
 		if (displayName === '') {
@@ -658,6 +724,7 @@ export class ForumAgentsPlugin extends definePlugin({
 	async listTokens(principal: Principal): Promise<ForumResult<z.infer<typeof TokenListOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		if (!this.ctx.config.enableTokens) return Result.ok({ items: [] })
 
 		const botIds = await this.ownedBotIds(userId)
 		const userIds = [userId, ...botIds]
@@ -686,6 +753,7 @@ export class ForumAgentsPlugin extends definePlugin({
 	): Promise<ForumResult<z.infer<typeof CreateTokenOutput>>> {
 		const callerId = principal.userId
 		if (callerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		if (!this.ctx.config.enableTokens) return Result.err(failure('forbidden', 'feature.disabled'))
 
 		const name = input.name.trim()
 		if (name === '') {
@@ -775,6 +843,7 @@ export class ForumAgentsPlugin extends definePlugin({
 	): Promise<ForumResult<z.infer<typeof WebhookListOutput>>> {
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		if (!this.ctx.config.enableWebhooks) return Result.ok({ items: [] })
 
 		const rows = await this.ctx.db
 			.select({
@@ -804,6 +873,7 @@ export class ForumAgentsPlugin extends definePlugin({
 	): Promise<ForumResult<z.infer<typeof CreateWebhookOutput>>> {
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		if (!this.ctx.config.enableWebhooks) return Result.err(failure('forbidden', 'feature.disabled'))
 
 		const url = input.url.trim()
 		if (!publicHttpUrl(url)) {
@@ -856,6 +926,7 @@ export class ForumAgentsPlugin extends definePlugin({
 	// ── MCP Streamable HTTP Server ──────────────────────────────────────────────────────────
 
 	private async handleMcp(request: Request): Promise<Response | null> {
+		if (!this.ctx.config.enableMcp) return mcpJsonRpcError(null, -32000, 'MCP is disabled', 404)
 		const pathname = new URL(request.url).pathname
 		if (!pathname.endsWith('/mcp')) return null
 		if (request.method !== 'POST') {
@@ -1027,6 +1098,9 @@ export class ForumAgentsPlugin extends definePlugin({
 		principal: Principal,
 		input: z.infer<typeof SimilarInput>,
 	): Promise<ForumResult<z.infer<typeof SimilarOutput>>> {
+		if (!this.ctx.config.enableSimilarThreads) {
+			return Result.err(failure('unavailable', 'feature.disabled'))
+		}
 		const query = input.query.trim()
 		if (query === '') return Result.ok({ items: [] })
 		const limit = Math.min(Math.max(input.limit ?? 5, 1), 15)
@@ -1131,6 +1205,9 @@ export class ForumAgentsPlugin extends definePlugin({
 		principal: Principal,
 		threadId: string,
 	): Promise<ForumResult<z.infer<typeof SummarizeOutput>>> {
+		if (!this.ctx.config.enableAiAssist) {
+			return Result.err(failure('unavailable', 'ai.unavailable'))
+		}
 		const detail = await this.forum.getThread(principal, threadId, { page: 1, pageSize: 20 })
 		if (detail.isErr()) return Result.err(detail.error)
 

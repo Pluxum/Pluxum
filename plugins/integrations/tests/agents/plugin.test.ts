@@ -400,4 +400,94 @@ describe('ForumAgentsPlugin', () => {
 		expect((await transOk2.json()).cached).toBe(true)
 		expect(llmCalls).toBe(1)
 	})
+
+	it('allows toggling bots, tokens, mcp, webhooks, similar threads, and AI assist independently', async () => {
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumAgentsPlugin, {
+			migrations: AGENTS_MIGRATIONS_DIR,
+			initialConfig: {
+				enableAiAssist: true,
+				enableSimilarThreads: false,
+				enableBots: false,
+				enableTokens: false,
+				enableMcp: false,
+				enableWebhooks: false,
+			},
+		})
+		await harness.runtime.startAll()
+
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
+		const adminUser = (
+			await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
+		).unwrap()
+		;(await core.grantRole(adminUser.id, 'admin')).unwrap()
+		const adminP = await core.principalOf(adminUser.id)
+		const talk = (await core.createCategory(adminP, { name: 'Talk', slug: 'talk' })).unwrap()
+		const thread = (
+			await core.createThread(adminP, { categoryId: talk.id, title: 'AI only', body: 'Hello' })
+		).unwrap()
+
+		const featuresRes = await harness.request('/api/forum/ext/forum-agents/features')
+		expect(featuresRes.status).toBe(200)
+		expect(await featuresRes.json()).toEqual({
+			aiAssist: true,
+			similarThreads: false,
+			bots: false,
+			tokens: false,
+			mcp: false,
+			webhooks: false,
+		})
+
+		const agentSlots = core
+			.uiSlots()
+			.filter((entry) => entry.extId === 'forum-agents')
+			.map((entry) => entry.slot)
+		expect(agentSlots).toContain('user.header')
+		expect(agentSlots).toContain('thread.sidebar')
+		expect(agentSlots).toContain('post.actions')
+		expect(agentSlots).not.toContain('user.profile.tabs')
+		expect(agentSlots).not.toContain('composer.toolbar')
+
+		const botRes = await harness.request('/api/forum/ext/forum-agents/create-bot', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', 'x-test-user': adminUser.id },
+			body: JSON.stringify({ displayName: 'No Bot' }),
+		})
+		expect(botRes.status).toBe(403)
+
+		const tokenRes = await harness.request('/api/forum/ext/forum-agents/create-token', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', 'x-test-user': adminUser.id },
+			body: JSON.stringify({ name: 'No Token' }),
+		})
+		expect(tokenRes.status).toBe(403)
+
+		const hookRes = await harness.request('/api/forum/ext/forum-agents/create-webhook', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', 'x-test-user': adminUser.id },
+			body: JSON.stringify({ url: 'https://example.com/hook' }),
+		})
+		expect(hookRes.status).toBe(403)
+
+		const similarRes = await harness.request('/api/forum/ext/forum-agents/similar?query=hello')
+		expect(similarRes.status).toBe(503)
+
+		const mcpRes = await harness.request('/api/forum/mcp', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' }),
+		})
+		expect(mcpRes.status).toBe(404)
+
+		const sumRes = await harness.request('/api/forum/ext/forum-agents/summarize', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ threadId: thread.id }),
+		})
+		expect(sumRes.status).toBe(200)
+	})
 })

@@ -177,6 +177,21 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 	const isSelf = forum?.viewer.user?.id === user.id
 	const hasAbout = useHasProfileSection('about')
 	const availableSettingsSections = useAvailableSettingsSections(isSelf, can.edit)
+	const profileSlotIds = new Set(
+		(forum?.uiSlots ?? [])
+			.filter((entry) => entry.slot === 'user.profile.tabs')
+			.map((entry) => entry.extId),
+	)
+	const hasAgentsSettings = profileSlotIds.has('forum-agents')
+	const hasActivityPubSettings = profileSlotIds.has('forum-activitypub')
+	const settingsSectionLabel = (sec: SettingsSection): string => {
+		if (sec === 'developer') {
+			if (hasAgentsSettings && hasActivityPubSettings) return i18n._(msg`开发者与联邦`)
+			if (hasActivityPubSettings) return i18n._(msg`联邦社交`)
+			return i18n._(msg`开发者接入`)
+		}
+		return i18n._(SETTINGS_SECTION_LABEL[sec])
+	}
 	const hasSettings = availableSettingsSections.length > 0
 	const rawSection = searchParams.get('section')
 	const activeSettingsSection =
@@ -375,7 +390,7 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 																				: 'text-ink-weak hover:bg-hover hover:text-ink-strong'
 																		}`}
 																	>
-																		{i18n._(SETTINGS_SECTION_LABEL[sec])}
+																		{settingsSectionLabel(sec)}
 																	</StageLink>
 																)
 															})}

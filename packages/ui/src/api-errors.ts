@@ -214,6 +214,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'activitypub.blocked_domain': (i18n) => t(i18n)`该联邦域名已被屏蔽`,
 	'activitypub.remote_error': (i18n) => t(i18n)`无法访问远程联邦账号`,
 	'ai.unavailable': (i18n) => t(i18n)`AI 服务尚未配置或暂不可用`,
+	'feature.disabled': (i18n) => t(i18n)`该功能当前未启用`,
 	'ban.cannot_post': (i18n) => t(i18n)`账号已封禁，无法发帖或编辑`,
 	'ban.cannot_act': (i18n) => t(i18n)`账号已封禁，无法操作`,
 	'ban.self': (i18n) => t(i18n)`不能封禁自己`,

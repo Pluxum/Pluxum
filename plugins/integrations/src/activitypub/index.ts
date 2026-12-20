@@ -53,7 +53,10 @@ export const ACTIVITYPUB_EXT_ID = 'forum-activitypub'
 export const ACTIVITYPUB_HOOK_ID = 'forum-activitypub.federate'
 
 export const ForumActivityPubConfig = z.object({
-	enabled: z.boolean().default(true).meta({ title: '启用 ActivityPub 联邦' }),
+	enabled: z
+		.boolean()
+		.default(true)
+		.meta({ title: '启用 ActivityPub 联邦', 'x-ui': { widget: 'switch' } }),
 	publicOrigin: z.string().default('').meta({
 		title: '对外公网 Origin（可选）',
 		description: '留空时自动沿用 Pluxum Auth 的公网地址',
@@ -124,14 +127,16 @@ export class ForumActivityPubPlugin extends definePlugin({
 				})
 			},
 		})
-		this.forum.registerUiSlots({
-			id: ACTIVITYPUB_EXT_ID,
-			slots: ['user.profile.tabs'],
-		})
-		this.forum.registerPostHook({
-			id: ACTIVITYPUB_HOOK_ID,
-			afterWrite: (event) => this.onPostWritten(event),
-		})
+		if (this.ctx.config.enabled) {
+			this.forum.registerUiSlots({
+				id: ACTIVITYPUB_EXT_ID,
+				slots: ['user.profile.tabs'],
+			})
+			this.forum.registerPostHook({
+				id: ACTIVITYPUB_HOOK_ID,
+				afterWrite: (event) => this.onPostWritten(event),
+			})
+		}
 		this.api.registerRawHandler({
 			id: `${ACTIVITYPUB_EXT_ID}.well-known`,
 			scope: 'well-known',
