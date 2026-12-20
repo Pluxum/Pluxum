@@ -232,6 +232,32 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 								</div>
 								<FoldListButton />
 							</PaneBar>
+							{!ghost && (
+								<div className="mb-2 flex items-center gap-3 text-meta">
+									<StageLink
+										to={`/u/${user.handle}`}
+										aria-current={tab !== 'notes' ? 'page' : undefined}
+										className={`rounded-[2px] px-2 py-1 transition-colors ${
+											tab !== 'notes'
+												? 'bg-control text-ink-strong font-bold'
+												: 'text-ink-weak hover:text-ink-strong'
+										}`}
+									>
+										<Trans context="thread">主题</Trans>
+									</StageLink>
+									<StageLink
+										to={`/u/${user.handle}?tab=notes`}
+										aria-current={tab === 'notes' ? 'page' : undefined}
+										className={`rounded-[2px] px-2 py-1 transition-colors ${
+											tab === 'notes'
+												? 'bg-control text-ink-strong font-bold'
+												: 'text-ink-weak hover:text-ink-strong'
+										}`}
+									>
+										<Trans context="tab: notes">动态</Trans>
+									</StageLink>
+								</div>
+							)}
 							<UserThreads
 								threads={threads}
 								categories={categories}

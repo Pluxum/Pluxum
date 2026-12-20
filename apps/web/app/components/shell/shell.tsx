@@ -25,7 +25,16 @@ const LOGIN_ERRORS: Readonly<Record<string, MessageDescriptor>> = {
 export const CONTENT_WIDTH = 'mx-auto w-full max-w-[1040px] px-4'
 
 /** Top bar, page column and footer around every page, error pages included. */
-export function Shell({ meta, children }: { meta: MetaDto | null; children: React.ReactNode }) {
+export function Shell({
+	meta,
+	standalone = false,
+	children,
+}: {
+	meta: MetaDto | null
+	/** Always render the standalone top bar & footer (used by the root ErrorBoundary so 401/403 pages keep navigation). */
+	standalone?: boolean
+	children: React.ReactNode
+}) {
 	const { t, i18n } = useLingui()
 	const location = useLocation()
 	const here = location.pathname + location.search
@@ -34,7 +43,8 @@ export function Shell({ meta, children }: { meta: MetaDto | null; children: Reac
 	const loginError = loginErrorMessage === undefined ? undefined : i18n._(loginErrorMessage)
 	// Which columns and how tall: every page declares its part through `handle.stage`.
 	const stage = useStage()
-	const isSplitStage = stage.split
+	const isSplitStage = !standalone && stage.split
+	const showNav = !standalone && stage.nav
 	const siteName = siteOf({ meta }).name
 	const mainClass = isSplitStage
 		? 'flex min-h-0 w-full flex-1 flex-col'
@@ -55,7 +65,7 @@ export function Shell({ meta, children }: { meta: MetaDto | null; children: Reac
 			    account, and each pane opens with a head of its own. Phones, and pages without the rail
 			    (error pages), keep it. */}
 			<header
-				className={`border-line-soft bg-sunken sticky top-0 z-30 shrink-0 border-b [view-transition-name:site-header] [@media(max-height:500px)_and_(pointer:coarse)]:static ${stage.nav ? 'lg:hidden' : ''}`}
+				className={`border-line-soft bg-sunken sticky top-0 z-30 shrink-0 border-b [view-transition-name:site-header] [@media(max-height:500px)_and_(pointer:coarse)]:static ${showNav ? 'lg:hidden' : ''}`}
 			>
 				{/* The bar's controls are a step larger than the page's, and it keeps more air at the edges. */}
 				<div className="h-bar flex w-full items-center pr-5 pl-5 [--h-control:40px] [--icon:20px] lg:pr-8 lg:pl-[22px]">
@@ -72,7 +82,7 @@ export function Shell({ meta, children }: { meta: MetaDto | null; children: Reac
 					<div className="ml-auto flex items-center gap-1">
 						<PaletteTrigger />
 						<ShellSlots meta={meta} />
-						<UserMenu meta={meta} here={here} />
+						<UserMenu meta={meta} here={here} hideGuestLogin={location.pathname === '/login'} />
 					</div>
 				</div>
 			</header>

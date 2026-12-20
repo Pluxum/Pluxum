@@ -228,7 +228,7 @@ export interface WebHostBridge {
 	 */
 	readonly useMessagesUnread: (enabled: boolean) => number
 	/** A number that grows whenever a message arrived anywhere on the live connection: lists reload on it. */
-	readonly useMessagesVersion: () => number
+	readonly useMessagesVersion: (enabled?: boolean) => number
 	/** Whether the live connection is up (`reconnecting`: the open conversation shows a notice). */
 	readonly useMessagesConnectionState: () => MessagesConnectionState
 	/**
@@ -423,9 +423,9 @@ export function useMessagesUnread(enabled: boolean): number {
 }
 
 /** Grows whenever a message arrived anywhere; 0 outside a host. */
-export function useMessagesVersion(): number {
+export function useMessagesVersion(enabled = true): number {
 	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
-	return useContext(WebHostContext).useMessagesVersion()
+	return useContext(WebHostContext).useMessagesVersion(enabled)
 }
 
 /** The live message connection's state; always connected outside a host. */

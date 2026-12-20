@@ -105,7 +105,7 @@ function BuiltInThreadRow({
 			</MetaItem>
 		),
 		category !== undefined && (
-			<MetaItem key="category" className="max-w-32 shrink-0 truncate">
+			<MetaItem key="category" className="max-w-48 shrink-0 truncate">
 				<StageLink
 					to={`/c/${category.slug}`}
 					prefetch="intent"

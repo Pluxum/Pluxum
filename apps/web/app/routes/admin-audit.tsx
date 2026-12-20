@@ -185,7 +185,17 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 													<Timestamp iso={entry.createdAt} />
 												</td>
 												<td className="px-3 py-2.5 whitespace-nowrap">
-													<span className="text-ink-strong">{entry.actorId ?? t`系统`}</span>
+													{entry.actorId ? (
+														<StageLink
+															to={`/admin/users/${encodeURIComponent(entry.actorId)}`}
+															title={entry.actorId}
+															className="text-accent font-mono text-meta hover:underline"
+														>
+															{entry.actorId}
+														</StageLink>
+													) : (
+														<span className="text-ink-strong">{t`系统`}</span>
+													)}
 												</td>
 												<td className="px-3 py-2.5 whitespace-nowrap">
 													<Tag tone="neutral" className="font-mono">

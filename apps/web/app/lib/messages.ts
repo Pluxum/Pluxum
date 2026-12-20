@@ -166,11 +166,11 @@ export function useUnreadMessages(enabled: boolean): number {
 	)
 }
 
-/** A number that grows whenever a message arrived anywhere: lists refetch on it. */
-export function useMessagesVersion(): number {
+/** A number that grows whenever a message arrived anywhere: lists refetch on it. `enabled` false opens no connection. */
+export function useMessagesVersion(enabled = true): number {
 	return useSyncExternalStore(
-		subscribe,
-		() => state.version,
+		enabled ? subscribe : () => () => undefined,
+		() => (enabled ? state.version : 0),
 		() => 0,
 	)
 }

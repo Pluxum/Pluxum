@@ -285,33 +285,45 @@ function CategoryForm({ category, onClose }: { category?: AdminCategoryDto; onCl
 	}
 
 	return (
-		<form onSubmit={(event) => void save(event)} className="flex flex-col gap-2">
-			<div className="flex flex-wrap gap-2">
-				<input
-					required
-					autoFocus
-					maxLength={limits?.categoryNameMax}
-					value={name}
-					onChange={(event) => setName(event.currentTarget.value)}
-					aria-label={t`名称`}
-					placeholder={t`名称`}
-					className="input min-w-0 flex-1 basis-40"
-				/>
-				<input
-					value={slug}
-					onChange={(event) => setSlug(event.currentTarget.value)}
-					aria-label={t`标识`}
-					placeholder={t`标识（地址）`}
-					className="input min-w-0 flex-1 basis-40"
-				/>
+		<form onSubmit={(event) => void save(event)} className="flex flex-col gap-3">
+			<div className="flex flex-wrap gap-3">
+				<label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+					<span className="text-ink-weak text-meta">
+						<Trans>名称</Trans>
+					</span>
+					<input
+						required
+						autoFocus
+						maxLength={limits?.categoryNameMax}
+						value={name}
+						onChange={(event) => setName(event.currentTarget.value)}
+						placeholder={t`综合讨论`}
+						className="input w-full"
+					/>
+				</label>
+				<label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+					<span className="text-ink-weak text-meta">
+						<Trans>标识（地址）</Trans>
+					</span>
+					<input
+						value={slug}
+						onChange={(event) => setSlug(event.currentTarget.value)}
+						placeholder="general"
+						className="input w-full"
+					/>
+				</label>
 			</div>
-			<input
-				value={description}
-				onChange={(event) => setDescription(event.currentTarget.value)}
-				aria-label={t`简介`}
-				placeholder={t`简介`}
-				className="input w-full"
-			/>
+			<label className="flex flex-col gap-1">
+				<span className="text-ink-weak text-meta">
+					<Trans>简介</Trans>
+				</span>
+				<input
+					value={description}
+					onChange={(event) => setDescription(event.currentTarget.value)}
+					placeholder={t`版块简介`}
+					className="input w-full"
+				/>
+			</label>
 			<FormError message={change.error} />
 			<div className="flex justify-end gap-2">
 				<Button size="sm" tone="ghost" type="button" onPress={onClose}>

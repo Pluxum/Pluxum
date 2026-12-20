@@ -9,6 +9,7 @@ type Floor = Readonly<{
 	number: string
 	author: string
 	time: string
+	deleted: boolean
 	/** The first heading of the floor, else the start of its text; empty for a deleted floor. */
 	gist: string
 	element: HTMLElement
@@ -19,6 +20,7 @@ const GIST_LENGTH = 40
 /** The floors of the posts on screen, in reading order. */
 function scanFloors(): Floor[] {
 	return [...document.querySelectorAll<HTMLElement>('li[data-floor]')].map((element) => {
+		const deleted = element.dataset.floorDeleted === '1'
 		const body = element.querySelector<HTMLElement>('.post-body')
 		const heading = body?.querySelector('h2, h3, h4')?.textContent?.trim()
 		const text = (heading ?? body?.textContent ?? '').replace(/\s+/g, ' ').trim()
@@ -26,7 +28,8 @@ function scanFloors(): Floor[] {
 			number: element.dataset.floor ?? '',
 			author: element.dataset.floorAuthor ?? '',
 			time: element.dataset.floorTime ?? '',
-			gist: Array.from(text).slice(0, GIST_LENGTH).join(''),
+			deleted,
+			gist: deleted ? '' : Array.from(text).slice(0, GIST_LENGTH).join(''),
 			element,
 		}
 	})
@@ -124,7 +127,12 @@ function Timeline() {
 						<li key={floor.number}>
 							<button
 								type="button"
-								onClick={() => {
+								onClick={(event) => {
+									// Close enclosing modal/bottom sheet (if opened from the sidebar toggle button)
+									// before scrolling so the target floor is visible right away.
+									event.currentTarget.dispatchEvent(
+										new CustomEvent('pluxum:close-thread-sidebar', { bubbles: true }),
+									)
 									const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 									floor.element.scrollIntoView({
 										behavior: reduced ? 'auto' : 'smooth',
@@ -151,10 +159,16 @@ function Timeline() {
 									<span className="min-w-0 flex-1 truncate">{floor.author}</span>
 									<Timestamp iso={floor.time} className="shrink-0 text-micro opacity-80" />
 								</span>
-								{floor.gist !== '' && (
-									<span className="text-ink-weak mt-0.5 block truncate text-micro">
-										{floor.gist}
+								{floor.deleted ? (
+									<span className="text-ink-faint mt-0.5 block truncate text-micro italic">
+										<Trans>已删除</Trans>
 									</span>
+								) : (
+									floor.gist !== '' && (
+										<span className="text-ink-weak mt-0.5 block truncate text-micro">
+											{floor.gist}
+										</span>
+									)
 								)}
 							</button>
 						</li>

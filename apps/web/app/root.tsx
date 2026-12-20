@@ -16,7 +16,7 @@ import { I18nProvider } from '@lingui/react'
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ArrowLeft, Home, Search, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, Home, LogIn, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import {
 	isRouteErrorResponse,
@@ -25,6 +25,7 @@ import {
 	Outlet,
 	Scripts,
 	ScrollRestoration,
+	useLocation,
 	useMatches,
 	useRouteLoaderData,
 } from 'react-router'
@@ -44,8 +45,9 @@ import { GlobalShortcuts } from './components/shell/shortcuts'
 import { ShortcutSheet } from './components/shell/shortcut-sheet'
 import { ActiveEditorsProvider } from './lib/active-editors'
 import { PaletteProvider } from './components/palette/command-palette'
-import { LightboxProvider, Button, ButtonLink, PluxumUiProvider } from '@pluxum/ui'
+import { LightboxProvider, Button, ButtonAnchor, ButtonLink, PluxumUiProvider } from '@pluxum/ui'
 import { forumApi } from './lib/forum-api.server'
+import { loginHref } from './lib/login'
 import { siteOf, threadCardsAvailable } from './lib/site'
 import { focusFromRequest } from './lib/focus'
 import { createI18n } from './lib/i18n'
@@ -223,6 +225,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 	// Present when only a page below failed; the shell then still knows who is browsing.
 	const root = useRouteLoaderData<typeof loader>('root')
+	const location = useLocation()
 	const { t } = useLingui()
 	let status: number | undefined
 	let details = t`出现错误`
@@ -241,8 +244,12 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 		stack = error.stack
 	}
 	const canSearch = root?.meta?.search.available === true
+	const needsLogin =
+		(status === 401 || status === 403) &&
+		root?.meta?.viewer.user == null &&
+		root?.meta?.auth.loginAvailable === true
 	return (
-		<Shell meta={root?.meta ?? null}>
+		<Shell meta={root?.meta ?? null} standalone>
 			<div className="flex flex-col items-center gap-3 py-16 text-center">
 				<TriangleAlert aria-hidden size={24} className="text-ink-weak" strokeWidth={1.75} />
 				<h1 className="text-ink-strong text-[32px] leading-none font-bold tabular-nums">
@@ -250,6 +257,15 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 				</h1>
 				<p className="text-ink max-w-md">{details}</p>
 				<div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+					{needsLogin && (
+						<ButtonAnchor
+							href={loginHref(root?.meta?.auth, `${location.pathname}${location.search}`)}
+							tone="primary"
+						>
+							<LogIn aria-hidden />
+							<Trans>登录</Trans>
+						</ButtonAnchor>
+					)}
 					<Button tone="ghost" onPress={() => window.history.back()}>
 						<ArrowLeft aria-hidden />
 						<Trans>返回上一页</Trans>

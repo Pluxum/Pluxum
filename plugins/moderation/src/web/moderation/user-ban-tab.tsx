@@ -1,7 +1,8 @@
 import type { UserBanStatusDto, UserProfileDto } from '@pluxum/domain'
 import { Ban, ShieldCheck } from 'lucide-react'
 import { useExtAction, useViewer } from '@pluxum/sdk/web'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useRevalidator } from 'react-router'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
@@ -162,11 +163,13 @@ export function UserBanManagement({ profile }: { profile: UserProfileDto }) {
 
 function BanForm({ userId }: { userId: string }) {
 	const { t, i18n } = useLingui()
+	const revalidator = useRevalidator()
 	const action = useExtAction(EXT_ID)
 	const [reason, setReason] = useState('')
 	const [duration, setDuration] = useState('24')
 	const [confirming, setConfirming] = useState(false)
 	const [handledData, setHandledData] = useState(action.data)
+	const revalidatedRef = useRef<unknown>(undefined)
 	const { busy: submitting, error } = action
 
 	if (!submitting && actionOk(action.data) === true && action.data !== handledData) {
@@ -174,6 +177,13 @@ function BanForm({ userId }: { userId: string }) {
 		setConfirming(false)
 		setReason('')
 	}
+
+	useEffect(() => {
+		if (!submitting && actionOk(action.data) === true && action.data !== revalidatedRef.current) {
+			revalidatedRef.current = action.data
+			void revalidator.revalidate()
+		}
+	}, [submitting, action.data, revalidator])
 
 	const durationText = i18n._(
 		(DURATION_OPTIONS.find((option) => option.value === duration) ?? DURATION_OPTIONS[1]).label,
@@ -256,10 +266,12 @@ function BanForm({ userId }: { userId: string }) {
 
 function UnbanForm({ userId }: { userId: string }) {
 	const { t } = useLingui()
+	const revalidator = useRevalidator()
 	const action = useExtAction(EXT_ID)
 	const [note, setNote] = useState('')
 	const [confirming, setConfirming] = useState(false)
 	const [handledData, setHandledData] = useState(action.data)
+	const revalidatedRef = useRef<unknown>(undefined)
 	const { busy: submitting, error } = action
 
 	if (!submitting && actionOk(action.data) === true && action.data !== handledData) {
@@ -267,6 +279,13 @@ function UnbanForm({ userId }: { userId: string }) {
 		setConfirming(false)
 		setNote('')
 	}
+
+	useEffect(() => {
+		if (!submitting && actionOk(action.data) === true && action.data !== revalidatedRef.current) {
+			revalidatedRef.current = action.data
+			void revalidator.revalidate()
+		}
+	}, [submitting, action.data, revalidator])
 
 	const executeUnban = () => {
 		const trimmed = note.trim()

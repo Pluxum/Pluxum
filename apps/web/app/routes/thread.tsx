@@ -86,6 +86,34 @@ export const handle = { ...defineStage({ layer: 'detail' }), socialImage: true }
 /** Floors by one author this close together read as one run. */
 const RUN_GAP_MS = 10 * 60_000
 
+function hasQuoteBacklinks(thread: ThreadDto): boolean {
+	const value = thread.ext['forum-quotes']
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'quotedBy' in value &&
+		typeof value.quotedBy === 'number' &&
+		value.quotedBy > 0
+	)
+}
+
+function threadSidebarLikelyHasContent(
+	uiSlots: ReadonlyArray<Readonly<{ slot: string; extId: string }>> | undefined,
+	thread: ThreadDto,
+	postCount: number,
+): boolean {
+	const exts = (uiSlots ?? [])
+		.filter((entry) => entry.slot === 'thread.sidebar')
+		.map((entry) => entry.extId)
+	if (exts.length === 0) return false
+	return exts.some((extId) => {
+		if (extId === 'forum-outline') return postCount >= 2
+		if (extId === 'forum-quotes') return hasQuoteBacklinks(thread)
+		if (extId === 'forum-agents') return thread.replyCount >= 2
+		return true
+	})
+}
+
 /** Whether a floor joins the previous one's run: same author, moments later, neither the opening. */
 function continuesFloor(previous: PostDto | undefined, post: PostDto): boolean {
 	if (previous === undefined || previous.number === 1 || previous.deleted || post.deleted)
@@ -310,7 +338,9 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 	const navigate = useStageNavigate()
 	const closeHref = stage.listHref ?? `/c/${category.slug}`
 	const location = useLocation()
-	const hasSidebar = useHasFilledSlot('thread.sidebar')
+	const hasSidebar =
+		useHasFilledSlot('thread.sidebar') &&
+		threadSidebarLikelyHasContent(forum?.uiSlots, thread, posts.items.length)
 	const isNarrow = useMediaQuery(NARROW_QUERY)
 	const [sidebarOpen, setSidebarOpen] = useState(false)
 	const [trackedSidebarThread, setTrackedSidebarThread] = useState(thread.id)
@@ -318,6 +348,12 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		setTrackedSidebarThread(thread.id)
 		setSidebarOpen(false)
 	}
+	useEffect(() => {
+		if (!sidebarOpen) return undefined
+		const close = () => setSidebarOpen(false)
+		document.addEventListener('pluxum:close-thread-sidebar', close)
+		return () => document.removeEventListener('pluxum:close-thread-sidebar', close)
+	}, [sidebarOpen])
 	// The title the rename form was opened for. A saved title differs from it, which closes the form.
 	const [renamingFrom, setRenamingFrom] = useState<string | undefined>(undefined)
 	const renaming = renamingFrom === thread.title

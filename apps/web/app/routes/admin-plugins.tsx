@@ -260,7 +260,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
 					sudoRequired: true,
-					message: t`需要重新验证身份（SUDO_REQUIRED）后才能启停此插件：${result.message}`,
+					message: t`需要重新验证身份后才能启停此插件：${result.message}`,
 				})
 				return
 			}
@@ -294,7 +294,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		)
 		if (!result.ok) {
 			if (result.sudoRequired) {
-				const message = t`需要重新验证身份（SUDO_REQUIRED）后才能删除密钥：${result.message}`
+				const message = t`需要重新验证身份后才能删除密钥：${result.message}`
 				setPluginFeedback(pluginId, {
 					tone: 'warning',
 					sudoRequired: true,
@@ -339,7 +339,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		)
 		if (!result.ok) {
 			if (result.sudoRequired) {
-				const message = t`需要重新验证身份（SUDO_REQUIRED）后才能保存敏感配置或密钥：${result.message}`
+				const message = t`需要重新验证身份后才能保存敏感配置或密钥：${result.message}`
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
 					sudoRequired: true,
@@ -609,7 +609,28 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 													tone={feedback.tone}
 													icon={feedback.sudoRequired ? ShieldAlert : undefined}
 												>
-													<span className="text-meta">{feedback.message}</span>
+													<div className="flex flex-wrap items-center justify-between gap-2">
+														<span className="text-meta">{feedback.message}</span>
+														{feedback.sudoRequired && !sudo.active && (canOidc || canPassword) && (
+															<Button
+																type="button"
+																size="sm"
+																tone="secondary"
+																isPending={canOidc && !canPassword ? sudoOidcPending : undefined}
+																onPress={() => {
+																	if (canOidc && !canPassword) {
+																		void startOidcSudo()
+																		return
+																	}
+																	setSudoError(undefined)
+																	setSudoOpen(true)
+																	window.scrollTo({ top: 0, behavior: 'smooth' })
+																}}
+															>
+																<Trans>验证身份</Trans>
+															</Button>
+														)}
+													</div>
 												</Notice>
 											</div>
 										)}

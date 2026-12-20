@@ -457,9 +457,20 @@ function StatCard({
 		>
 			<div className="flex items-center justify-between gap-2">
 				<span className="text-ink-faint text-meta">{label}</span>
-				<Tag tone={tone} className="tabular-nums">
-					{value}
-				</Tag>
+				{tone !== 'neutral' && (
+					<span
+						aria-hidden
+						className={`size-2 shrink-0 rounded-full ${
+							tone === 'success'
+								? 'bg-success'
+								: tone === 'danger'
+									? 'bg-danger'
+									: tone === 'warning'
+										? 'bg-warning'
+										: 'bg-accent'
+						}`}
+					/>
+				)}
 			</div>
 			<span className="text-ink-strong text-[22px] font-bold tabular-nums">{value}</span>
 		</StageLink>

@@ -254,6 +254,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 						aria-label={t`最新活跃讨论`}
 						className={mobileTab === 'recent' ? '' : 'max-lg:hidden'}
 					>
+						{feed.tab === 'latest' && <LatestOrderToggle feed={feed} />}
 						<HomeBannerSlots />
 						{!signedIn && <GuestWelcome root={root} />}
 						{canPostNote && (
@@ -263,7 +264,6 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 								aside={<NewThreadMenu categories={postable} tone="secondary" />}
 							/>
 						)}
-						{feed.tab === 'latest' && <LatestOrderToggle feed={feed} />}
 						<NewActivityPrompt
 							label={activity === null ? null : t`${newCount} 条新内容`}
 							onLoad={loadActivity}

@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { data, Form, Link, useNavigation, useRevalidator, useRouteLoaderData } from 'react-router'
 
 import type { Route } from './+types/verify-email'
-import { Button, FormError, Notice, PageHeader, useResendVerification } from '@pluxum/ui'
+import { Button, FormError, Notice, useResendVerification } from '@pluxum/ui'
 import { accountsCall, textField } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { defineStage } from '../lib/stage'
@@ -64,70 +64,70 @@ export default function VerifyEmailRoute({ loaderData, actionData }: Route.Compo
 	const resendMessage = resendSent ? t`新的验证邮件已发送，请查收邮箱。` : undefined
 
 	return (
-		<>
-			<PageHeader title={t`验证邮箱`} bar={false} />
-			<div className="mx-auto flex w-full max-w-sm flex-col gap-4 px-4 py-6">
-				{actionData?.verified === true ? (
-					<Notice tone="success">
-						<Trans>邮箱已验证</Trans>
+		<div className="mx-auto flex w-full max-w-sm flex-col gap-4 px-4 py-6">
+			<h1 className="text-ink-strong text-center text-[20px] leading-snug font-bold">
+				{t`验证邮箱`}
+			</h1>
+			{actionData?.verified === true ? (
+				<Notice tone="success">
+					<Trans>邮箱已验证</Trans>
+				</Notice>
+			) : loaderData.token === null ? (
+				<div className="flex flex-col gap-3">
+					<Notice tone="danger">
+						<Trans>验证链接无效或缺少验证令牌。</Trans>
 					</Notice>
-				) : loaderData.token === null ? (
-					<div className="flex flex-col gap-3">
-						<Notice tone="danger">
-							<Trans>验证链接无效或缺少验证令牌。</Trans>
-						</Notice>
-						{user !== null && (
-							<Button
-								tone="secondary"
-								isPending={resending}
-								isDisabled={cooldown > 0}
-								onPress={() => void resend()}
-								fullWidth
-							>
-								{cooldown > 0 ? t`重发验证邮件（${cooldown}s）` : t`重新发送验证邮件`}
-							</Button>
-						)}
-						{resendMessage !== undefined && <Notice tone="success">{resendMessage}</Notice>}
-						<FormError message={resendError} />
-					</div>
-				) : (
-					<Form method="post" className="flex flex-col gap-4">
-						<input type="hidden" name="token" value={loaderData.token} />
-						<FormError message={actionData?.error} />
-						<Button type="submit" tone="primary" isPending={busy} isDisabled={busy} fullWidth>
-							<Trans>确认验证邮箱</Trans>
-						</Button>
-						{actionData?.error !== undefined && user !== null && (
-							<Button
-								type="button"
-								tone="secondary"
-								isPending={resending}
-								isDisabled={cooldown > 0}
-								onPress={() => void resend()}
-								fullWidth
-							>
-								{cooldown > 0 ? t`重发验证邮件（${cooldown}s）` : t`重新发送验证邮件`}
-							</Button>
-						)}
-						{resendMessage !== undefined && <Notice tone="success">{resendMessage}</Notice>}
-						<FormError message={resendError} />
-					</Form>
-				)}
-				<div className="text-ink-weak flex flex-wrap items-center justify-between gap-2 text-meta">
-					<Link viewTransition to="/" className="hover:text-ink-strong">
-						<Trans>返回首页</Trans>
-					</Link>
 					{user !== null && (
-						<Link
-							viewTransition
-							to={`/u/${user.handle}?tab=settings&section=security`}
-							className="hover:text-ink-strong"
+						<Button
+							tone="secondary"
+							isPending={resending}
+							isDisabled={cooldown > 0}
+							onPress={() => void resend()}
+							fullWidth
 						>
-							<Trans>更换邮箱</Trans>
-						</Link>
+							{cooldown > 0 ? t`重发验证邮件（${cooldown}s）` : t`重新发送验证邮件`}
+						</Button>
 					)}
+					{resendMessage !== undefined && <Notice tone="success">{resendMessage}</Notice>}
+					<FormError message={resendError} />
 				</div>
+			) : (
+				<Form method="post" className="flex flex-col gap-4">
+					<input type="hidden" name="token" value={loaderData.token} />
+					<FormError message={actionData?.error} />
+					<Button type="submit" tone="primary" isPending={busy} isDisabled={busy} fullWidth>
+						<Trans>确认验证邮箱</Trans>
+					</Button>
+					{actionData?.error !== undefined && user !== null && (
+						<Button
+							type="button"
+							tone="secondary"
+							isPending={resending}
+							isDisabled={cooldown > 0}
+							onPress={() => void resend()}
+							fullWidth
+						>
+							{cooldown > 0 ? t`重发验证邮件（${cooldown}s）` : t`重新发送验证邮件`}
+						</Button>
+					)}
+					{resendMessage !== undefined && <Notice tone="success">{resendMessage}</Notice>}
+					<FormError message={resendError} />
+				</Form>
+			)}
+			<div className="text-ink-weak flex flex-wrap items-center justify-between gap-2 text-meta">
+				<Link viewTransition to="/" className="hover:text-ink-strong">
+					<Trans>返回首页</Trans>
+				</Link>
+				{user !== null && (
+					<Link
+						viewTransition
+						to={`/u/${user.handle}?tab=settings&section=security`}
+						className="hover:text-ink-strong"
+					>
+						<Trans>更换邮箱</Trans>
+					</Link>
+				)}
 			</div>
-		</>
+		</div>
 	)
 }

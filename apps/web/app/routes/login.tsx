@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { data, Form, Link, redirect, useNavigation } from 'react-router'
 
 import type { Route } from './+types/login'
-import { Button, ButtonAnchor, EmptyState, FormError, PageHeader, TextInputField } from '@pluxum/ui'
+import { Button, ButtonAnchor, EmptyState, FormError, TextInputField } from '@pluxum/ui'
 import {
 	accountsCall,
 	forumApi,
@@ -109,131 +109,136 @@ export default function LoginRoute({ loaderData, actionData }: Route.ComponentPr
 
 	if (options === null) {
 		return (
-			<>
-				<PageHeader title={title} bar={false} />
+			<div className="mx-auto flex w-full max-w-sm flex-col gap-4 px-4 py-6">
+				<h1 className="text-ink-strong text-center text-[20px] leading-snug font-bold">{title}</h1>
 				{providerHref !== null ? (
-					<div className="mx-auto flex w-full max-w-sm flex-col gap-4 px-4 py-6">
-						<ButtonAnchor href={providerHref} tone="primary" className="w-full">
-							{providerLabel ?? <Trans>用外部账号登录</Trans>}
-						</ButtonAnchor>
-					</div>
+					<ButtonAnchor href={providerHref} tone="primary" className="w-full">
+						{providerLabel ?? <Trans>用外部账号登录</Trans>}
+					</ButtonAnchor>
 				) : (
 					<EmptyState icon={LogIn} title={t`登录尚未配置`} />
 				)}
-			</>
+			</div>
 		)
 	}
 
 	const errorMessage = clientError ?? actionData?.error
 
 	return (
-		<>
-			<PageHeader title={title} bar={false} />
-			<div className="mx-auto flex w-full max-w-sm flex-col gap-5 px-4 py-6">
-				<Form
-					method="post"
-					className="flex flex-col gap-4"
-					onSubmit={(event) => {
-						if (!register) {
-							setClientError(undefined)
-							return
-						}
-						const form = new FormData(event.currentTarget)
-						if (form.get('password') !== form.get('confirmPassword')) {
-							event.preventDefault()
-							setClientError(t`两次输入的密码不一致`)
-							return
-						}
+		<div className="mx-auto flex w-full max-w-sm flex-col gap-5 px-4 py-6">
+			<h1 className="text-ink-strong text-center text-[20px] leading-snug font-bold">{title}</h1>
+			<Form
+				method="post"
+				className="flex flex-col gap-4"
+				onSubmit={(event) => {
+					if (!register) {
 						setClientError(undefined)
-					}}
-				>
-					<input type="hidden" name="intent" value={mode} />
-					<input type="hidden" name="returnTo" value={returnTo} />
+						return
+					}
+					const form = new FormData(event.currentTarget)
+					if (form.get('password') !== form.get('confirmPassword')) {
+						event.preventDefault()
+						setClientError(t`两次输入的密码不一致`)
+						return
+					}
+					setClientError(undefined)
+				}}
+			>
+				<input type="hidden" name="intent" value={mode} />
+				<input type="hidden" name="returnTo" value={returnTo} />
+				<TextInputField
+					name="email"
+					type="email"
+					label={t`邮箱`}
+					autoComplete="email"
+					required
+					maxLength={254}
+					autoFocus
+				/>
+				{register && (
 					<TextInputField
-						name="email"
-						type="email"
-						label={t`邮箱`}
-						autoComplete="email"
+						name="displayName"
+						label={t`昵称`}
+						autoComplete="nickname"
 						required
-						maxLength={254}
-						autoFocus
+						maxLength={40}
 					/>
-					{register && (
-						<TextInputField
-							name="displayName"
-							label={t`昵称`}
-							autoComplete="nickname"
-							required
-							maxLength={40}
-						/>
-					)}
+				)}
+				<TextInputField
+					name="password"
+					type="password"
+					label={t`密码`}
+					hint={register && passwordMin !== undefined ? t`至少 ${passwordMin} 个字符` : undefined}
+					autoComplete={register ? 'new-password' : 'current-password'}
+					required
+					minLength={register ? options.passwordMin : undefined}
+					maxLength={256}
+					onValueChange={() => {
+						if (clientError !== undefined) setClientError(undefined)
+					}}
+				/>
+				{register && (
 					<TextInputField
-						name="password"
+						name="confirmPassword"
 						type="password"
-						label={t`密码`}
-						hint={register && passwordMin !== undefined ? t`至少 ${passwordMin} 个字符` : undefined}
-						autoComplete={register ? 'new-password' : 'current-password'}
+						label={t`确认密码`}
+						autoComplete="new-password"
 						required
-						minLength={register ? options.passwordMin : undefined}
+						minLength={options.passwordMin}
 						maxLength={256}
 						onValueChange={() => {
 							if (clientError !== undefined) setClientError(undefined)
 						}}
 					/>
-					{register && (
-						<TextInputField
-							name="confirmPassword"
-							type="password"
-							label={t`确认密码`}
-							autoComplete="new-password"
-							required
-							minLength={options.passwordMin}
-							maxLength={256}
-							onValueChange={() => {
-								if (clientError !== undefined) setClientError(undefined)
-							}}
-						/>
-					)}
-					<FormError message={errorMessage} />
-					<Button type="submit" tone="primary" isPending={busy} isDisabled={busy} fullWidth>
-						{title}
-					</Button>
-				</Form>
-				<div className="text-ink-weak flex flex-wrap items-center justify-between gap-2 text-meta">
-					{options.registration &&
-						(register ? (
-							<Link
-								viewTransition
-								to={`/login?${back}`}
-								onClick={() => setClientError(undefined)}
-								className="hover:text-ink-strong"
-							>
-								<Trans>已有账号？登录</Trans>
-							</Link>
-						) : (
-							<Link
-								viewTransition
-								to={`/login?mode=register&${back}`}
-								onClick={() => setClientError(undefined)}
-								className="hover:text-ink-strong"
-							>
-								<Trans>没有账号？注册</Trans>
-							</Link>
-						))}
-					{!register && options.reset && (
-						<Link viewTransition to={`/reset-password?${back}`} className="hover:text-ink-strong">
-							<Trans>忘记密码</Trans>
+				)}
+				<FormError message={errorMessage} />
+				<Button type="submit" tone="primary" isPending={busy} isDisabled={busy} fullWidth>
+					{title}
+				</Button>
+			</Form>
+			<div className="text-ink-weak flex flex-wrap items-center justify-between gap-2 text-meta">
+				{options.registration &&
+					(register ? (
+						<Link
+							viewTransition
+							to={`/login?${back}`}
+							onClick={() => setClientError(undefined)}
+							className="hover:text-ink-strong"
+						>
+							<Trans>已有账号？登录</Trans>
 						</Link>
-					)}
-				</div>
-				{providerHref !== null && (
-					// A document navigation: the API redirects to the identity provider.
-					<ButtonAnchor href={providerHref}>
+					) : (
+						<Link
+							viewTransition
+							to={`/login?mode=register&${back}`}
+							onClick={() => setClientError(undefined)}
+							className="hover:text-ink-strong"
+						>
+							<Trans>没有账号？注册</Trans>
+						</Link>
+					))}
+				{!register && options.reset && (
+					<Link viewTransition to={`/reset-password?${back}`} className="hover:text-ink-strong">
+						<Trans>忘记密码</Trans>
+					</Link>
+				)}
+			</div>
+			{providerHref !== null && (
+				<>
+					<div className="flex items-center gap-3 text-meta text-ink-weak">
+						<span className="border-line-soft flex-1 border-t" />
+						<span>
+							<Trans>或</Trans>
+						</span>
+						<span className="border-line-soft flex-1 border-t" />
+					</div>
+					{/* A document navigation: the API redirects to the identity provider. */}
+					<ButtonAnchor href={providerHref} tone="secondary" className="w-full justify-center">
 						{/* The operator's text (Pluxum Auth › 登录按钮文字) is shown as written. */}
 						{providerLabel ?? <Trans>用外部账号登录</Trans>}
 					</ButtonAnchor>
-				)}
-			</div>
-		</>
+				</>
+			)}
+		</div>
 	)
 }

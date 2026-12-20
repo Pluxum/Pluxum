@@ -1,5 +1,5 @@
 import type { MetaDto, UserDto } from '@pluxum/domain'
-import { Dropdown, Popover } from '@heroui/react'
+import { Dropdown, Popover, Separator } from '@heroui/react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Ellipsis, LogIn, Palette } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
@@ -24,11 +24,13 @@ export function UserMenu({
 	here,
 	variant = 'bar',
 	collapsed = false,
+	hideGuestLogin = false,
 }: {
 	meta: MetaDto | null
 	here: string
 	variant?: Variant
 	collapsed?: boolean
+	hideGuestLogin?: boolean
 }) {
 	const { t, i18n } = useLingui()
 	const user = meta?.viewer.user
@@ -64,7 +66,7 @@ export function UserMenu({
 		return (
 			<>
 				<GuestThemeButton placement="bottom end" />
-				{meta?.auth.loginAvailable ? (
+				{hideGuestLogin ? null : meta?.auth.loginAvailable ? (
 					// A document navigation: the API may redirect to the identity provider.
 					<ButtonAnchor data-testid="viewer" href={signInHref} tone="primary">
 						<Trans>登录</Trans>
@@ -235,9 +237,7 @@ function AccountMenu({
 						const divider = prev !== undefined && prev.group !== item.group
 						return (
 							<Fragment key={item.id}>
-								{divider && (
-									<li role="separator" aria-hidden className="border-line my-1 border-t" />
-								)}
+								{divider && <Separator className="my-1" />}
 								<Dropdown.Item
 									id={item.id}
 									textValue={item.label}

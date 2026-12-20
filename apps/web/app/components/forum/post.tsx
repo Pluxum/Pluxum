@@ -124,6 +124,7 @@ export function PostCard({
 			data-floor={number}
 			data-floor-author={post.author.displayName}
 			data-floor-time={post.createdAt}
+			data-floor-deleted={post.deleted ? '1' : undefined}
 			// A list divided by lines; a run of floors by one author shares the first one's head.
 			className={`group relative flex scroll-mt-20 gap-3 px-4 lg:px-0 ${
 				continued ? 'pt-0.5 pb-3' : 'border-line-soft border-t pt-3 pb-3'

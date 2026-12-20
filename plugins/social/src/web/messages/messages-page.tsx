@@ -71,7 +71,7 @@ function Messages({
 		setList(data.list)
 	}
 	const [starting, setStarting] = useState(false)
-	const version = useMessagesVersion()
+	const version = useMessagesVersion(viewerId !== null)
 	const [refreshes, setRefreshes] = useState(0)
 
 	useEffect(() => {

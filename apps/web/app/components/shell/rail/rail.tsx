@@ -179,11 +179,7 @@ export function ForumRail({
 			</div>
 
 			<div className="shrink-0 space-y-1.5 px-3 pt-0.5 pb-3">
-				<PaletteTrigger
-					variant="rail"
-					collapsed={visuallyCollapsed}
-					active={pathname === '/search' || pathname.startsWith('/search/')}
-				/>
+				<PaletteTrigger variant="rail" collapsed={visuallyCollapsed} />
 				{signedIn && defaultBoard !== undefined && (
 					<RailTooltip
 						enabled={visuallyCollapsed}

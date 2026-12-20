@@ -199,13 +199,41 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 				<>
 					{detailOpen ? (
 						// The list's head beside a detail: the query, and the way to fold the list away.
-						<PaneBar className="gap-1!">
-							<Form method="get" action="/search" role="search" className="min-w-0 flex-1">
-								{hiddenFilters}
-								<SearchInput query={query} size="sm" />
-							</Form>
-							<FoldListButton />
-						</PaneBar>
+						<>
+							<PaneBar className="gap-1!">
+								<Form method="get" action="/search" role="search" className="min-w-0 flex-1">
+									{hiddenFilters}
+									<SearchInput query={query} size="sm" />
+								</Form>
+								<FoldListButton />
+							</PaneBar>
+							{(categoryId !== '' || threadsOnly || authorId !== undefined) && (
+								<div className="mb-3 flex flex-wrap items-center gap-1.5 text-meta">
+									{categoryId !== '' && (
+										<Tag tone="accent" className="max-w-full truncate">
+											{categoriesById.get(categoryId)?.name ?? categoryId}
+										</Tag>
+									)}
+									{threadsOnly && (
+										<Tag tone="accent">
+											<Trans>仅看主题</Trans>
+										</Tag>
+									)}
+									{authorId !== undefined && (
+										<Tag tone="accent">
+											<Trans>已按作者筛选</Trans>
+										</Tag>
+									)}
+									<StageLink
+										to={query !== '' ? `/search?q=${encodeURIComponent(query)}` : '/search'}
+										className="text-ink-weak hover:text-ink-strong ml-auto inline-flex items-center gap-0.5 hover:underline"
+									>
+										<X aria-hidden size={12} />
+										<Trans>重置</Trans>
+									</StageLink>
+								</div>
+							)}
+						</>
 					) : (
 						<>
 							<PageHeader title={t`搜索`} />

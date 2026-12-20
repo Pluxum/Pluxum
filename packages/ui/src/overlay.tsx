@@ -1,4 +1,4 @@
-import { AlertDialog, Dropdown, Modal } from '@heroui/react'
+import { AlertDialog, Dropdown, Modal, Separator } from '@heroui/react'
 import type { LucideIcon } from 'lucide-react'
 import { Ellipsis } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
@@ -58,9 +58,7 @@ export function ActionMenu({
 							const showDivider = prev !== undefined && groupOf(prev) !== groupOf(item)
 							return (
 								<Fragment key={item.id}>
-									{showDivider && (
-										<li role="separator" aria-hidden className="border-line my-1 border-t" />
-									)}
+									{showDivider && <Separator className="my-1" />}
 									<Dropdown.Item
 										id={item.id}
 										textValue={item.label}

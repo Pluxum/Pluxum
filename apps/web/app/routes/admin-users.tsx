@@ -5,8 +5,9 @@ import type { Route } from './+types/admin-users'
 import type { loader as stageLoader } from './forum-stage'
 import { ROW, Rows } from '../components/admin/rows'
 import { RoleDot } from '../components/forum/role-manager'
+import { UserAvatar } from '../components/forum/user-avatar'
 import { StageLink } from '../components/stage/stage'
-import { Button, Avatar, Tag, Timestamp, NativeSelect, Pager } from '@pluxum/ui'
+import { Button, Tag, Timestamp, NativeSelect, Pager } from '@pluxum/ui'
 import { IMPLIED_ROLES, useRoleName } from '../lib/admin'
 import { forumApi, orThrow, pageParam } from '../lib/forum-api.server'
 import type { loader as rootLoader } from '../root'
@@ -70,7 +71,7 @@ export default function AdminUsersRoute({ loaderData }: Route.ComponentProps) {
 				{users.items.map((user) => (
 					<li key={user.id}>
 						<StageLink to={`/admin/users/${user.id}`} className={`${ROW} hover:bg-hover`}>
-							<Avatar name={user.displayName} />
+							<UserAvatar user={user} />
 							<span className="min-w-0 flex-1 basis-40">
 								<span className="text-ink-strong block truncate font-bold">{user.displayName}</span>
 								<span className="text-ink-faint block truncate text-micro">@{user.handle}</span>

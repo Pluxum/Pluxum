@@ -203,6 +203,17 @@ function CommandPalette({
 	const hits = searching && hitState.query === settledText ? hitState.items : []
 	const waitingForSearch =
 		searching && (hitState.query !== settledText || settledText !== searchText)
+	const tooShortToSearch = searchAvailable && parsed.mode === 'all' && parsed.text.length === 1
+	const searchFallbackItem: Item | null =
+		searchAvailable && parsed.mode === 'all' && parsed.text.length >= 1
+			? {
+					id: 'search.full',
+					section: t`搜索`,
+					label: t`在搜索页中查找“${parsed.text}”`,
+					icon: Search,
+					run: () => go(`/search?q=${encodeURIComponent(parsed.text)}`),
+				}
+			: null
 
 	const go = useCallback(
 		(href: string, external = false) => {
@@ -344,6 +355,9 @@ function CommandPalette({
 			result.push({ title: commandTitle, items: matching(commands, 5) })
 			result.push({ title: categoryTitle, items: matching(categoryItems, 4) })
 			result.push({ title: threadTitle, items: threadItems })
+			if (searchFallbackItem !== null) {
+				result.push({ title: t`搜索`, items: [searchFallbackItem] })
+			}
 		}
 		return result.filter((section) => section.items.length > 0)
 	})()
@@ -463,6 +477,11 @@ function CommandPalette({
 											})}
 										</div>
 									))}
+									{tooShortToSearch && (
+										<p role="status" className="text-ink-weak px-4 py-2 text-meta">
+											{t`即时搜索至少需要 2 个字符，回车可前往完整搜索页。`}
+										</p>
+									)}
 									{waitingForSearch && (
 										<p role="status" className="text-ink-weak px-4 py-2 text-meta">
 											{t`正在搜索帖子…`}

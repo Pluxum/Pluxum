@@ -140,10 +140,13 @@ function WeatherLine({ weather, label }: { weather: Weather; label: string }) {
 	)
 }
 
-/** `category.badges`: the weather's badge beside a category in the rail and lists; details on hover. */
+/** `category.badges`: the weather's badge beside a category in the rail and lists; details on hover. Hidden when all categories are quiet to avoid visual noise. */
 export function WeatherBadge({ categoryId }: Readonly<{ categoryId: string }>) {
-	const weather = useWeather(categoryId)
-	if (weather === undefined) return null
+	const weatherMap = useAllWeather()
+	const weather = weatherMap?.get(categoryId)
+	if (weatherMap === undefined || weather === undefined) return null
+	const allQuiet = [...weatherMap.values()].every((item) => item.level === 'quiet')
+	if (allQuiet) return null
 	return <WeatherIcon weather={weather} />
 }
 
@@ -189,6 +192,8 @@ export function WeatherSummary() {
 			return rankDiff !== 0 ? rankDiff : b.weather.last24h - a.weather.last24h
 		})
 		.slice(0, MAX_SUMMARY_ITEMS)
+
+	if (highlights.length === 0) return null
 
 	return (
 		<section aria-labelledby="weather-summary-heading">

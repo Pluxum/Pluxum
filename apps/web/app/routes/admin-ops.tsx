@@ -22,6 +22,7 @@ import { useState } from 'react'
 import { data, useRevalidator } from 'react-router'
 
 import type { Route } from './+types/admin-ops'
+import { StageLink } from '../components/stage/stage'
 import { Button, Notice, Panel, SectionLabel, Tag, type TagTone } from '@pluxum/ui'
 import {
 	ADMIN_OPS_COMPONENT_KEYS,
@@ -116,8 +117,7 @@ function summarizeActionResult(payload: unknown): string | undefined {
 	if (typeof payload.detail === 'string' && payload.detail.trim() !== '') {
 		return payload.detail.trim()
 	}
-	if (Object.keys(payload).length === 0) return undefined
-	return JSON.stringify(payload)
+	return undefined
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -178,7 +178,7 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 					[key]: {
 						tone: 'warning',
 						sudoRequired: true,
-						message: t`需要重新验证身份（SUDO_REQUIRED）后才能执行此操作：${result.message}`,
+						message: t`需要重新验证身份后才能执行此操作：${result.message}`,
 					},
 				}))
 				return
@@ -407,7 +407,17 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 										tone={feedback.tone}
 										icon={feedback.sudoRequired ? ShieldAlert : undefined}
 									>
-										<span className="text-meta">{feedback.message}</span>
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<span className="text-meta">{feedback.message}</span>
+											{feedback.sudoRequired && (
+												<StageLink
+													to="/admin/plugins"
+													className="text-ink-strong text-meta font-bold underline"
+												>
+													<Trans>前往验证身份</Trans>
+												</StageLink>
+											)}
+										</div>
 									</Notice>
 								)}
 							</Panel>

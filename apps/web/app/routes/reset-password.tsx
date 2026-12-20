@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { data, Form, Link, redirect, useNavigation } from 'react-router'
 
 import type { Route } from './+types/reset-password'
-import { Button, ButtonLink, FormError, Notice, PageHeader, TextInputField } from '@pluxum/ui'
+import { Button, ButtonLink, FormError, Notice, TextInputField } from '@pluxum/ui'
 import { accountsCall, textField, type AccountOptions } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
@@ -88,102 +88,102 @@ export default function ResetPasswordRoute({ loaderData, actionData }: Route.Com
 	const backQs = returnTo !== '/' ? `?returnTo=${encodeURIComponent(returnTo)}` : ''
 
 	return (
-		<>
-			<PageHeader title={t`重设密码`} bar={false} />
-			<div className="mx-auto flex w-full max-w-sm flex-col gap-4 px-4 py-6">
-				{token !== null ? (
-					<Form
-						method="post"
-						className="flex flex-col gap-4"
-						onSubmit={(event) => {
-							const form = new FormData(event.currentTarget)
-							if (form.get('password') !== form.get('confirmPassword')) {
-								event.preventDefault()
-								setClientError(t`两次输入的密码不一致`)
-								return
-							}
-							setClientError(undefined)
-						}}
-					>
-						<input type="hidden" name="intent" value="reset" />
-						<input type="hidden" name="token" value={token} />
-						<input type="hidden" name="returnTo" value={returnTo} />
-						<TextInputField
-							name="password"
-							type="password"
-							label={t`新密码`}
-							hint={t`至少 ${passwordMin} 个字符`}
-							autoComplete="new-password"
-							required
-							minLength={passwordMin}
-							maxLength={256}
-							autoFocus
-							onValueChange={() => {
-								if (clientError !== undefined) setClientError(undefined)
-							}}
-						/>
-						<TextInputField
-							name="confirmPassword"
-							type="password"
-							label={t`确认新密码`}
-							autoComplete="new-password"
-							required
-							minLength={passwordMin}
-							maxLength={256}
-							onValueChange={() => {
-								if (clientError !== undefined) setClientError(undefined)
-							}}
-						/>
-						<FormError message={clientError ?? actionData?.error} />
-						<Button type="submit" tone="primary" isPending={busy} isDisabled={busy} fullWidth>
-							<Trans>设置新密码</Trans>
-						</Button>
-					</Form>
-				) : malformedToken ? (
-					<div className="flex flex-col gap-3">
-						<Notice tone="danger">
-							<Trans>重设链接格式无效或已损坏，请确认链接完整后重试或重新申请。</Trans>
-						</Notice>
-						{canRequest && (
-							<ButtonLink to={`/reset-password${backQs}`} tone="secondary" className="w-full">
-								<Trans>重新请求重设链接</Trans>
-							</ButtonLink>
-						)}
-					</div>
-				) : actionData?.sent === true ? (
-					<Notice tone="success">
-						<Trans>若邮箱已注册，重设链接已发送。</Trans>
-					</Notice>
-				) : canRequest ? (
-					<Form method="post" className="flex flex-col gap-4">
-						<input type="hidden" name="intent" value="request" />
-						<TextInputField
-							name="email"
-							type="email"
-							label={t`邮箱`}
-							autoComplete="email"
-							required
-							maxLength={254}
-							autoFocus
-						/>
-						<FormError message={actionData?.error} />
-						<Button type="submit" tone="primary" isPending={busy} isDisabled={busy} fullWidth>
-							<Trans>发送重设链接</Trans>
-						</Button>
-					</Form>
-				) : (
-					<Notice tone="info">
-						<Trans>未配置邮件，请联系管理员重设。</Trans>
-					</Notice>
-				)}
-				<Link
-					viewTransition
-					to={`/login${backQs}`}
-					className="text-ink-weak hover:text-ink-strong text-meta"
+		<div className="mx-auto flex w-full max-w-sm flex-col gap-4 px-4 py-6">
+			<h1 className="text-ink-strong text-center text-[20px] leading-snug font-bold">
+				{t`重设密码`}
+			</h1>
+			{token !== null ? (
+				<Form
+					method="post"
+					className="flex flex-col gap-4"
+					onSubmit={(event) => {
+						const form = new FormData(event.currentTarget)
+						if (form.get('password') !== form.get('confirmPassword')) {
+							event.preventDefault()
+							setClientError(t`两次输入的密码不一致`)
+							return
+						}
+						setClientError(undefined)
+					}}
 				>
-					<Trans>返回登录</Trans>
-				</Link>
-			</div>
-		</>
+					<input type="hidden" name="intent" value="reset" />
+					<input type="hidden" name="token" value={token} />
+					<input type="hidden" name="returnTo" value={returnTo} />
+					<TextInputField
+						name="password"
+						type="password"
+						label={t`新密码`}
+						hint={t`至少 ${passwordMin} 个字符`}
+						autoComplete="new-password"
+						required
+						minLength={passwordMin}
+						maxLength={256}
+						autoFocus
+						onValueChange={() => {
+							if (clientError !== undefined) setClientError(undefined)
+						}}
+					/>
+					<TextInputField
+						name="confirmPassword"
+						type="password"
+						label={t`确认新密码`}
+						autoComplete="new-password"
+						required
+						minLength={passwordMin}
+						maxLength={256}
+						onValueChange={() => {
+							if (clientError !== undefined) setClientError(undefined)
+						}}
+					/>
+					<FormError message={clientError ?? actionData?.error} />
+					<Button type="submit" tone="primary" isPending={busy} isDisabled={busy} fullWidth>
+						<Trans>设置新密码</Trans>
+					</Button>
+				</Form>
+			) : malformedToken ? (
+				<div className="flex flex-col gap-3">
+					<Notice tone="danger">
+						<Trans>重设链接格式无效或已损坏，请确认链接完整后重试或重新申请。</Trans>
+					</Notice>
+					{canRequest && (
+						<ButtonLink to={`/reset-password${backQs}`} tone="secondary" className="w-full">
+							<Trans>重新请求重设链接</Trans>
+						</ButtonLink>
+					)}
+				</div>
+			) : actionData?.sent === true ? (
+				<Notice tone="success">
+					<Trans>若邮箱已注册，重设链接已发送。</Trans>
+				</Notice>
+			) : canRequest ? (
+				<Form method="post" className="flex flex-col gap-4">
+					<input type="hidden" name="intent" value="request" />
+					<TextInputField
+						name="email"
+						type="email"
+						label={t`邮箱`}
+						autoComplete="email"
+						required
+						maxLength={254}
+						autoFocus
+					/>
+					<FormError message={actionData?.error} />
+					<Button type="submit" tone="primary" isPending={busy} isDisabled={busy} fullWidth>
+						<Trans>发送重设链接</Trans>
+					</Button>
+				</Form>
+			) : (
+				<Notice tone="info">
+					<Trans>未配置邮件，请联系管理员重设。</Trans>
+				</Notice>
+			)}
+			<Link
+				viewTransition
+				to={`/login${backQs}`}
+				className="text-ink-weak hover:text-ink-strong text-meta"
+			>
+				<Trans>返回登录</Trans>
+			</Link>
+		</div>
 	)
 }
