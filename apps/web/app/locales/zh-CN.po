@@ -1469,6 +1469,10 @@ msgstr "前往运维页"
 msgid "前往通知"
 msgstr "前往通知"
 
+#: app/routes/admin-ops.tsx
+msgid "前往验证身份"
+msgstr "前往验证身份"
+
 #: app/components/composer/rich-editor.tsx
 msgid "剧透"
 msgstr "剧透"
@@ -1565,6 +1569,10 @@ msgstr "单个收藏夹最多 {max} 帖"
 #: app/routes/admin-user.tsx
 msgid "单独授权"
 msgstr "单独授权"
+
+#: app/components/palette/command-palette.tsx
+msgid "即时搜索至少需要 2 个字符，回车可前往完整搜索页。"
+msgstr "即时搜索至少需要 2 个字符，回车可前往完整搜索页。"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "原因"
@@ -1978,6 +1986,11 @@ msgstr "在右侧插入列"
 msgid "在当前设备接收推送"
 msgstr "在当前设备接收推送"
 
+#. placeholder {0}: parsed.text
+#: app/components/palette/command-palette.tsx
+msgid "在搜索页中查找“{0}”"
+msgstr "在搜索页中查找“{0}”"
+
 #: app/components/admin/role-form.tsx
 msgid "在用户名旁显示徽章"
 msgstr "在用户名旁显示徽章"
@@ -2316,6 +2329,10 @@ msgstr "已关注"
 msgid "已关注的远程账号"
 msgstr "已关注的远程账号"
 
+#: ../../plugins/posts/src/web/outline/outline.tsx
+msgid "已删除"
+msgstr "已删除"
+
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "已发送"
 msgstr "已发送"
@@ -2363,6 +2380,10 @@ msgstr "已展开剧透，点击隐藏"
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "已截止"
 msgstr "已截止"
+
+#: app/routes/search.tsx
+msgid "已按作者筛选"
+msgstr "已按作者筛选"
 
 #: app/routes/admin-ops.tsx
 msgid "已接入操作"
@@ -2711,6 +2732,10 @@ msgstr "我的账号"
 msgid "我的选择"
 msgstr "我的选择"
 
+#: app/routes/login.tsx
+msgid "或"
+msgstr "或"
+
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "截止："
 msgstr "截止："
@@ -2897,6 +2922,7 @@ msgstr "插件配置保存接口尚未接入（/api/forum/admin/plugins/{0}/conf
 msgid "插入表格"
 msgstr "插入表格"
 
+#: app/components/palette/command-palette.tsx
 #: app/components/shell/site-footer.tsx
 #: app/lib/hotkeys.ts
 #: app/root.tsx
@@ -3696,7 +3722,6 @@ msgstr "标志"
 msgid "标记已处理"
 msgstr "标记已处理"
 
-#: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "标识"
 msgstr "标识"
@@ -4083,6 +4108,10 @@ msgstr "版块权限"
 msgid "版块标识已被使用"
 msgstr "版块标识已被使用"
 
+#: app/routes/admin-site.tsx
+msgid "版块简介"
+msgstr "版块简介"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "版块类型已变化，请重试"
 msgstr "版块类型已变化，请重试"
@@ -4189,6 +4218,7 @@ msgstr "留空则按名称生成"
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/components/shell/user-menu.tsx
+#: app/root.tsx
 #: app/routes/login.tsx
 #: app/routes/thread.tsx
 msgid "登录"
@@ -4619,6 +4649,7 @@ msgstr "继承的角色不存在，或会形成循环继承"
 msgid "继承自"
 msgstr "继承自"
 
+#: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "综合讨论"
 msgstr "综合讨论"
@@ -5509,6 +5540,7 @@ msgstr "重新请求重设链接"
 
 #: app/components/admin/plugin-config-form.tsx
 #: app/routes/admin-audit.tsx
+#: app/routes/search.tsx
 msgid "重置"
 msgstr "重置"
 
@@ -5611,23 +5643,23 @@ msgstr "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 
 #. placeholder {0}: result.message
 #: app/routes/admin-plugins.tsx
-msgid "需要重新验证身份（SUDO_REQUIRED）后才能保存敏感配置或密钥：{0}"
-msgstr "需要重新验证身份（SUDO_REQUIRED）后才能保存敏感配置或密钥：{0}"
+msgid "需要重新验证身份后才能保存敏感配置或密钥：{0}"
+msgstr "需要重新验证身份后才能保存敏感配置或密钥：{0}"
 
 #. placeholder {0}: result.message
 #: app/routes/admin-plugins.tsx
-msgid "需要重新验证身份（SUDO_REQUIRED）后才能删除密钥：{0}"
-msgstr "需要重新验证身份（SUDO_REQUIRED）后才能删除密钥：{0}"
+msgid "需要重新验证身份后才能删除密钥：{0}"
+msgstr "需要重新验证身份后才能删除密钥：{0}"
 
 #. placeholder {0}: result.message
 #: app/routes/admin-plugins.tsx
-msgid "需要重新验证身份（SUDO_REQUIRED）后才能启停此插件：{0}"
-msgstr "需要重新验证身份（SUDO_REQUIRED）后才能启停此插件：{0}"
+msgid "需要重新验证身份后才能启停此插件：{0}"
+msgstr "需要重新验证身份后才能启停此插件：{0}"
 
 #. placeholder {0}: result.message
 #: app/routes/admin-ops.tsx
-msgid "需要重新验证身份（SUDO_REQUIRED）后才能执行此操作：{0}"
-msgstr "需要重新验证身份（SUDO_REQUIRED）后才能执行此操作：{0}"
+msgid "需要重新验证身份后才能执行此操作：{0}"
+msgstr "需要重新验证身份后才能执行此操作：{0}"
 
 #: ../../packages/ui/src/pager.tsx
 msgid "页码"

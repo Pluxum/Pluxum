@@ -1469,6 +1469,10 @@ msgstr "Go to Operations"
 msgid "前往通知"
 msgstr "Go to notifications"
 
+#: app/routes/admin-ops.tsx
+msgid "前往验证身份"
+msgstr "Verify identity"
+
 #: app/components/composer/rich-editor.tsx
 msgid "剧透"
 msgstr "Spoiler"
@@ -1565,6 +1569,10 @@ msgstr "Up to {max} posts per collection"
 #: app/routes/admin-user.tsx
 msgid "单独授权"
 msgstr "Account grants"
+
+#: app/components/palette/command-palette.tsx
+msgid "即时搜索至少需要 2 个字符，回车可前往完整搜索页。"
+msgstr "Instant search requires at least 2 characters. Press Enter to open full search."
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "原因"
@@ -1978,6 +1986,11 @@ msgstr "Insert column to the right"
 msgid "在当前设备接收推送"
 msgstr "Push notifications on this device"
 
+#. placeholder {0}: parsed.text
+#: app/components/palette/command-palette.tsx
+msgid "在搜索页中查找“{0}”"
+msgstr "Search for “{0}”"
+
 #: app/components/admin/role-form.tsx
 msgid "在用户名旁显示徽章"
 msgstr "Show a badge beside names"
@@ -2316,6 +2329,10 @@ msgstr "Following"
 msgid "已关注的远程账号"
 msgstr "Following Remote Accounts"
 
+#: ../../plugins/posts/src/web/outline/outline.tsx
+msgid "已删除"
+msgstr "Deleted"
+
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "已发送"
 msgstr "Sent"
@@ -2363,6 +2380,10 @@ msgstr "Spoiler revealed, click to hide"
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "已截止"
 msgstr "Closed"
+
+#: app/routes/search.tsx
+msgid "已按作者筛选"
+msgstr "Filtered by author"
 
 #: app/routes/admin-ops.tsx
 msgid "已接入操作"
@@ -2711,6 +2732,10 @@ msgstr "My Account"
 msgid "我的选择"
 msgstr "My choice"
 
+#: app/routes/login.tsx
+msgid "或"
+msgstr "or"
+
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "截止："
 msgstr "Expires:"
@@ -2897,6 +2922,7 @@ msgstr "Plugin config endpoint is not connected (/api/forum/admin/plugins/{0}/co
 msgid "插入表格"
 msgstr "Insert table"
 
+#: app/components/palette/command-palette.tsx
 #: app/components/shell/site-footer.tsx
 #: app/lib/hotkeys.ts
 #: app/root.tsx
@@ -3696,7 +3722,6 @@ msgstr "Logo"
 msgid "标记已处理"
 msgstr "Mark resolved"
 
-#: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "标识"
 msgstr "Slug"
@@ -4083,6 +4108,10 @@ msgstr "Category permissions"
 msgid "版块标识已被使用"
 msgstr "That category slug is already in use"
 
+#: app/routes/admin-site.tsx
+msgid "版块简介"
+msgstr "Category description"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "版块类型已变化，请重试"
 msgstr "The category type changed. Please try again"
@@ -4189,6 +4218,7 @@ msgstr "Leave empty to generate it from the name"
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/components/shell/user-menu.tsx
+#: app/root.tsx
 #: app/routes/login.tsx
 #: app/routes/thread.tsx
 msgid "登录"
@@ -4619,6 +4649,7 @@ msgstr "An inherited role does not exist, or would make inheritance circular"
 msgid "继承自"
 msgstr "Inherits from"
 
+#: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "综合讨论"
 msgstr "General discussion"
@@ -5509,6 +5540,7 @@ msgstr "Request a new reset link"
 
 #: app/components/admin/plugin-config-form.tsx
 #: app/routes/admin-audit.tsx
+#: app/routes/search.tsx
 msgid "重置"
 msgstr "Reset"
 
@@ -5611,23 +5643,23 @@ msgstr "Trust level TL{minLevel} is required to post external links"
 
 #. placeholder {0}: result.message
 #: app/routes/admin-plugins.tsx
-msgid "需要重新验证身份（SUDO_REQUIRED）后才能保存敏感配置或密钥：{0}"
-msgstr "Re-authentication required (SUDO_REQUIRED) to save sensitive config or secrets: {0}"
+msgid "需要重新验证身份后才能保存敏感配置或密钥：{0}"
+msgstr "Re-authentication required to save sensitive config or secrets: {0}"
 
 #. placeholder {0}: result.message
 #: app/routes/admin-plugins.tsx
-msgid "需要重新验证身份（SUDO_REQUIRED）后才能删除密钥：{0}"
-msgstr "Re-authentication required (SUDO_REQUIRED) to delete secrets: {0}"
+msgid "需要重新验证身份后才能删除密钥：{0}"
+msgstr "Re-authentication required to delete secrets: {0}"
 
 #. placeholder {0}: result.message
 #: app/routes/admin-plugins.tsx
-msgid "需要重新验证身份（SUDO_REQUIRED）后才能启停此插件：{0}"
-msgstr "Re-authentication required (SUDO_REQUIRED) to toggle this plugin: {0}"
+msgid "需要重新验证身份后才能启停此插件：{0}"
+msgstr "Re-authentication required to toggle this plugin: {0}"
 
 #. placeholder {0}: result.message
 #: app/routes/admin-ops.tsx
-msgid "需要重新验证身份（SUDO_REQUIRED）后才能执行此操作：{0}"
-msgstr "Re-authentication required (SUDO_REQUIRED) to run this action: {0}"
+msgid "需要重新验证身份后才能执行此操作：{0}"
+msgstr "Re-authentication required to run this action: {0}"
 
 #: ../../packages/ui/src/pager.tsx
 msgid "页码"
