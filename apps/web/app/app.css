@@ -746,20 +746,41 @@
 		padding: 0;
 		font-size: 0.875em;
 	}
-	/* A section break inside a post: centred dots, so it never reads as the line between floors. */
+	/* A section break inside a post: short centred fading rules around a geometric diamond,
+	   clearly visible yet distinct from the full-width hairline between floors. */
 	.post-body hr {
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		border: 0;
-		height: auto;
+		height: 12px;
+		max-width: 24rem;
 		overflow: visible;
-		margin-block: 1.2em;
-		text-align: center;
-		color: var(--c-text-weak);
-		line-height: 1;
+		margin-block: 1.5em;
+		margin-inline: auto;
+		color: var(--c-text-faint);
+		background:
+			linear-gradient(
+					to right,
+					transparent,
+					color-mix(in srgb, var(--c-text-faint) 80%, transparent)
+				)
+				left center / calc(50% - 14px) 1px no-repeat,
+			linear-gradient(
+					to left,
+					transparent,
+					color-mix(in srgb, var(--c-text-faint) 80%, transparent)
+				)
+				right center / calc(50% - 14px) 1px no-repeat;
 	}
 	.post-body hr::before {
-		content: '· · ·';
-		letter-spacing: 0.6em;
-		margin-right: -0.6em;
+		content: '';
+		width: 7px;
+		height: 7px;
+		flex-shrink: 0;
+		border: 1.5px solid var(--c-text-faint);
+		border-radius: 1px;
+		transform: rotate(45deg);
 	}
 	/* Tables scroll sideways on their own rather than widening the post. */
 	.post-body table {
