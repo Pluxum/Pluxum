@@ -9,6 +9,8 @@ ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=1
 RUN corepack enable
 WORKDIR /src/pluxum
 COPY . .
+# Normalize modes so builds from restrictive-umask checkouts stay readable by `USER node`.
+RUN chmod -R a+rX .
 RUN pnpm install --frozen-lockfile
 RUN pnpm run build
 # The single-process app's production dependencies and workspace packages only, resolved from the lockfile.
