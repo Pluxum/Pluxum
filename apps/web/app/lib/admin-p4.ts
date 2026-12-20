@@ -155,6 +155,20 @@ export interface AdminSudoStatus {
 	readonly oidcLabel?: string | null
 }
 
+const OIDC_EN_PREFIX_RE =
+	/^(?:sign\s+in\s+with|log\s+in\s+with|login\s+with|continue\s+with)(?:\s+|$)/i
+const OIDC_ZH_WRAP_RE = /^(?:使用|通过)\s*(.+?)\s*(?:登录|登陆|验证)?$/
+
+/** Extracts the provider name from an OIDC login button label (e.g. "Sign in with FSAG" -> "FSAG"). */
+export function formatOidcProviderName(label: string | null | undefined): string {
+	const trimmed = label?.trim() ?? ''
+	if (trimmed === '') return 'OIDC'
+	const withoutEn = trimmed.replace(OIDC_EN_PREFIX_RE, '').trim()
+	const withoutZh = withoutEn.replace(OIDC_ZH_WRAP_RE, '$1').trim()
+	const cleaned = withoutZh.replace(/\s*(?:登录|登陆)$/, '').trim()
+	return cleaned || 'OIDC'
+}
+
 export const ADMIN_OPS_COMPONENT_KEYS = [
 	'db',
 	'redis',

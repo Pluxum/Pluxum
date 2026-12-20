@@ -33,6 +33,7 @@ import {
 } from '@pluxum/ui'
 import {
 	fetchAdminRuntimeJson,
+	formatOidcProviderName,
 	mutateAdminRuntimeJson,
 	type AdminPluginRecord,
 	type AdminPluginsResponse,
@@ -137,7 +138,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const sudoMethods = sudo.methods
 	const canPassword = sudoMethods === undefined ? true : sudoMethods.includes('password')
 	const canOidc = sudoMethods !== undefined && sudoMethods.includes('oidc')
-	const oidcLabel = sudo.oidcLabel?.trim() || 'OIDC'
+	const oidcLabel = formatOidcProviderName(sudo.oidcLabel)
 
 	const sudoCallbackNotice = useMemo((): {
 		tone: 'success' | 'warning' | 'danger'

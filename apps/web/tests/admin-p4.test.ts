@@ -18,6 +18,7 @@ import {
 	extractPluginConfigDefaults,
 	fetchAdminRuntimeJson,
 	formatAuditCsv,
+	formatOidcProviderName,
 	isSudoRequiredError,
 	mutateAdminRuntimeJson,
 	resolveAdminOpsActions,
@@ -315,6 +316,21 @@ describe('admin-p4 helpers', () => {
 				'/admin/plugins',
 			)
 			expect(ok).toEqual({ ok: true, available: true, value: { ok: true, epoch: 7 } })
+		})
+	})
+
+	describe('formatOidcProviderName', () => {
+		it('strips login button verb prefixes and falls back to OIDC', () => {
+			expect(formatOidcProviderName('Sign in with FSAG')).toBe('FSAG')
+			expect(formatOidcProviderName('Log in with Zitadel')).toBe('Zitadel')
+			expect(formatOidcProviderName('Continue with GitHub')).toBe('GitHub')
+			expect(formatOidcProviderName('使用 FSAG 登录')).toBe('FSAG')
+			expect(formatOidcProviderName('FSAG 登录')).toBe('FSAG')
+			expect(formatOidcProviderName('Zitadel')).toBe('Zitadel')
+			expect(formatOidcProviderName('')).toBe('OIDC')
+			expect(formatOidcProviderName(null)).toBe('OIDC')
+			expect(formatOidcProviderName(undefined)).toBe('OIDC')
+			expect(formatOidcProviderName('Sign in with ')).toBe('OIDC')
 		})
 	})
 
