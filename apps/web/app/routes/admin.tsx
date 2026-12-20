@@ -12,7 +12,7 @@ import { i18nFromRequest } from '../lib/i18n.server'
 import { pageTitle } from '../lib/site'
 import { defineStage } from '../lib/stage'
 
-export const handle = defineStage({ layer: 'page', nav: true })
+export const handle = defineStage({ layer: 'page', nav: true, wide: true })
 
 type Entry = Readonly<{ to: string; label: MessageDescriptor }>
 
@@ -74,15 +74,17 @@ export default function AdminRoute({ loaderData }: Route.ComponentProps) {
 			<PageHeader
 				title={t`管理`}
 				actions={
-					<SegmentNav
-						label={t`管理`}
-						name="admin-section"
-						items={SECTIONS.map((section) => ({
-							to: section.to,
-							active: section === current,
-							content: i18n._(section.label),
-						}))}
-					/>
+					<div className="max-w-full overflow-x-auto">
+						<SegmentNav
+							label={t`管理`}
+							name="admin-section"
+							items={SECTIONS.map((section) => ({
+								to: section.to,
+								active: section === current,
+								content: <span className="whitespace-nowrap">{i18n._(section.label)}</span>,
+							}))}
+						/>
+					</div>
 				}
 			/>
 			{pages.length > 0 && (

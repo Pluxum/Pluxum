@@ -2,15 +2,17 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
-	ChevronDown,
-	ChevronUp,
+	ArrowLeft,
+	ChevronRight,
 	KeyRound,
 	Puzzle,
 	RotateCw,
 	ShieldAlert,
+	SlidersHorizontal,
 	Trash2,
+	X,
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { data, useRevalidator } from 'react-router'
 
 import type { Route } from './+types/admin-plugins'
@@ -19,18 +21,19 @@ import {
 	type PluginConfigSubmitMeta,
 	type PluginConfigSubmitResult,
 } from '../components/admin/plugin-config-form'
-import { ROW } from '../components/admin/rows'
 import { StageLink } from '../components/stage/stage'
 import {
 	Button,
 	ConfirmDialog,
 	EmptyState,
+	IconButton,
 	NativeSelect,
 	Notice,
 	Panel,
 	Tag,
 	type TagTone,
 } from '@pluxum/ui'
+import { getPluginMeta, PLUGIN_CATEGORY_LABELS } from '../lib/admin-catalog'
 import {
 	fetchAdminRuntimeJson,
 	formatOidcProviderName,
@@ -42,18 +45,19 @@ import {
 } from '../lib/admin-p4'
 
 const STATUS_META: Readonly<
-	Record<AdminPluginStatus, { label: MessageDescriptor; tone: TagTone }>
+	Record<AdminPluginStatus, { label: MessageDescriptor; tone: TagTone; dot: string }>
 > = {
-	running: { label: msg`运行中`, tone: 'success' },
-	failed: { label: msg`失败`, tone: 'danger' },
-	'missing-deps': { label: msg`缺依赖`, tone: 'warning' },
-	stopped: { label: msg`已停止`, tone: 'neutral' },
-	registered: { label: msg`已注册`, tone: 'accent' },
+	running: { label: msg`运行中`, tone: 'success', dot: 'bg-success' },
+	failed: { label: msg`失败`, tone: 'danger', dot: 'bg-danger' },
+	'missing-deps': { label: msg`缺依赖`, tone: 'warning', dot: 'bg-warning' },
+	stopped: { label: msg`已停止`, tone: 'neutral', dot: 'bg-ink-faint' },
+	registered: { label: msg`已注册`, tone: 'accent', dot: 'bg-accent' },
 }
 
-const UNKNOWN_STATUS_META: { label: MessageDescriptor; tone: TagTone } = {
+const UNKNOWN_STATUS_META: { label: MessageDescriptor; tone: TagTone; dot: string } = {
 	label: msg`未知`,
 	tone: 'neutral',
+	dot: 'bg-ink-faint',
 }
 
 const PROTECTED_PLUGIN_IDS = new Set(['host-ingress', 'core'])
@@ -62,6 +66,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	const url = new URL(request.url)
 	const initialStatus = url.searchParams.get('status') ?? ''
 	const initialQuery = url.searchParams.get('q') ?? ''
+	const initialPlugin = url.searchParams.get('plugin') ?? ''
 	const sudoCallback = url.searchParams.get('sudo')
 	const [result, sudoResult] = await Promise.all([
 		fetchAdminRuntimeJson<AdminPluginsResponse>(request, '/admin/plugins'),
@@ -80,6 +85,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		sudoCallback,
 		initialStatus,
 		initialQuery,
+		initialPlugin,
 	}
 }
 
@@ -102,10 +108,19 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		sudoCallback,
 		initialStatus,
 		initialQuery,
+		initialPlugin,
 	} = loaderData
 	const [query, setQuery] = useState(initialQuery)
 	const [statusFilter, setStatusFilter] = useState(initialStatus)
-	const [expandedId, setExpandedId] = useState<string | null>(null)
+	const [configurableOnly, setConfigurableOnly] = useState(false)
+	const [selectedId, setSelectedId] = useState<string | null>(() =>
+		initialPlugin !== '' && plugins.some((p) => p.id === initialPlugin) ? initialPlugin : null,
+	)
+	// Keeps the closing plugin mounted briefly while the right panel slides out.
+	const [renderedId, setRenderedId] = useState<string | null>(selectedId)
+	const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+	const detailRef = useRef<HTMLDivElement>(null)
+
 	const [optimisticEnabled, setOptimisticEnabled] = useState<Record<string, boolean>>({})
 	const [togglingId, setTogglingId] = useState<string | null>(null)
 	const [deletingSecret, setDeletingSecret] = useState<{ pluginId: string; key: string } | null>(
@@ -120,6 +135,69 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const [sudoError, setSudoError] = useState<string | undefined>(undefined)
 	const [sudoCallbackDismissed, setSudoCallbackDismissed] = useState(false)
 	const sudoCallbackCode = sudoCallbackDismissed ? null : sudoCallback
+
+	const selectPlugin = useCallback((id: string | null) => {
+		if (closeTimerRef.current !== null) {
+			clearTimeout(closeTimerRef.current)
+			closeTimerRef.current = null
+		}
+		setSelectedId(id)
+		if (id !== null) {
+			setRenderedId(id)
+		} else {
+			closeTimerRef.current = setTimeout(() => {
+				setRenderedId(null)
+				closeTimerRef.current = null
+			}, 300)
+		}
+		if (typeof window !== 'undefined') {
+			const current = new URL(window.location.href)
+			if (id !== null) current.searchParams.set('plugin', id)
+			else current.searchParams.delete('plugin')
+			window.history.replaceState(
+				window.history.state,
+				'',
+				`${current.pathname}${current.search}${current.hash}`,
+			)
+		}
+	}, [])
+
+	useEffect(() => {
+		return () => {
+			if (closeTimerRef.current !== null) clearTimeout(closeTimerRef.current)
+		}
+	}, [])
+
+	// Sync URL changes (e.g. clicking a plugin link from Audit while already on /admin/plugins)
+	const [trackedInitialPlugin, setTrackedInitialPlugin] = useState(initialPlugin)
+	if (trackedInitialPlugin !== initialPlugin) {
+		setTrackedInitialPlugin(initialPlugin)
+		const matched =
+			initialPlugin !== '' && plugins.some((p) => p.id === initialPlugin) ? initialPlugin : null
+		if (matched !== null) {
+			setSelectedId(matched)
+			setRenderedId(matched)
+		}
+	}
+
+	useEffect(() => {
+		if (selectedId === null) return undefined
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== 'Escape') return
+			if (disablingPlugin !== null || deletingSecret !== null) return
+			const target = event.target
+			if (
+				target instanceof HTMLInputElement ||
+				target instanceof HTMLTextAreaElement ||
+				target instanceof HTMLSelectElement
+			) {
+				return
+			}
+			selectPlugin(null)
+		}
+		window.addEventListener('keydown', onKeyDown)
+		return () => window.removeEventListener('keydown', onKeyDown)
+	}, [selectedId, disablingPlugin, deletingSecret, selectPlugin])
 
 	useEffect(() => {
 		if (sudoCallback !== null && typeof window !== 'undefined') {
@@ -214,14 +292,28 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		const trimmed = query.trim().toLowerCase()
 		return plugins.filter((plugin) => {
 			if (statusFilter !== '' && plugin.status !== statusFilter) return false
+			const hasSchema = plugin.configSchema !== undefined && plugin.configSchema !== null
+			if (configurableOnly && !hasSchema) return false
 			if (trimmed === '') return true
+			const meta = getPluginMeta(plugin.id)
+			const title = meta ? i18n._(meta.title).toLowerCase() : ''
+			const description = meta ? i18n._(meta.description).toLowerCase() : ''
 			return (
 				plugin.id.toLowerCase().includes(trimmed) ||
+				title.includes(trimmed) ||
+				description.includes(trimmed) ||
 				(plugin.provides?.toLowerCase().includes(trimmed) ?? false) ||
 				(plugin.source?.toLowerCase().includes(trimmed) ?? false)
 			)
 		})
-	}, [plugins, query, statusFilter])
+	}, [plugins, query, statusFilter, configurableOnly, i18n])
+
+	const selectedPlugin =
+		selectedId !== null ? (plugins.find((p) => p.id === selectedId) ?? null) : null
+	const activeDetailPlugin =
+		selectedPlugin ??
+		(renderedId !== null ? (plugins.find((p) => p.id === renderedId) ?? null) : null)
+	const splitOpen = selectedPlugin !== null
 
 	const setPluginFeedback = (pluginId: string, feedback: PluginFeedback | undefined) => {
 		setFeedbackByPlugin((prev) => {
@@ -365,6 +457,199 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const filteredCount = filtered.length
 	const totalCount = plugins.length
 
+	const renderDetailPanel = (plugin: AdminPluginRecord) => {
+		const statusInfo = STATUS_META[plugin.status] ?? UNKNOWN_STATUS_META
+		const isProtected = PROTECTED_PLUGIN_IDS.has(plugin.id)
+		const hasSchema = plugin.configSchema !== undefined && plugin.configSchema !== null
+		const missingDeps = plugin.missingDependencies ?? []
+		const missingText = missingDeps.join(', ')
+		const secretKeys = plugin.secretKeys ?? []
+		const effectiveEnabled =
+			optimisticEnabled[plugin.id] ??
+			(plugin.enabled !== undefined ? plugin.enabled : plugin.status !== 'stopped')
+		const feedback = feedbackByPlugin[plugin.id]
+		const toggling = togglingId === plugin.id
+		const catalog = getPluginMeta(plugin.id)
+
+		return (
+			<Panel className="border-line-soft flex flex-col border">
+				<div className="border-line-soft flex flex-col gap-3 border-b px-5 py-4">
+					<div className="flex items-start gap-3">
+						<div className="min-w-0 flex-1">
+							<div className="flex flex-wrap items-center gap-2">
+								<h2 className="text-ink-strong text-heading font-bold">
+									{catalog ? i18n._(catalog.title) : plugin.id}
+								</h2>
+								<span className="text-ink-faint font-mono text-meta">{plugin.id}</span>
+								<Tag tone={statusInfo.tone}>{i18n._(statusInfo.label)}</Tag>
+								{isProtected && <Tag tone="accent">{t`核心`}</Tag>}
+								{catalog && (
+									<Tag tone="neutral">{i18n._(PLUGIN_CATEGORY_LABELS[catalog.category])}</Tag>
+								)}
+								{!effectiveEnabled && <Tag tone="neutral">{t`已禁用`}</Tag>}
+								{plugin.safeMode && <Tag tone="warning">{t`安全模式`}</Tag>}
+							</div>
+							{catalog && (
+								<p className="text-ink-weak mt-1.5 text-ui">{i18n._(catalog.description)}</p>
+							)}
+						</div>
+						<div className="flex shrink-0 items-center gap-1.5">
+							<Button
+								type="button"
+								size="sm"
+								tone={effectiveEnabled ? 'secondary' : 'primary'}
+								isPending={toggling}
+								isDisabled={(effectiveEnabled && isProtected) || (togglingId !== null && !toggling)}
+								onPress={() => {
+									if (effectiveEnabled) {
+										setDisablingPlugin(plugin)
+										return
+									}
+									void togglePlugin(plugin, true)
+								}}
+							>
+								{effectiveEnabled ? <Trans>停用</Trans> : <Trans>启用</Trans>}
+							</Button>
+							<IconButton size="sm" label={t`关闭详情（Esc）`} onPress={() => selectPlugin(null)}>
+								<X aria-hidden />
+							</IconButton>
+						</div>
+					</div>
+
+					<dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-meta sm:grid-cols-4">
+						<div>
+							<dt className="text-ink-faint text-micro">
+								<Trans>提供服务</Trans>
+							</dt>
+							<dd className="text-ink-strong truncate font-mono">{plugin.provides ?? '—'}</dd>
+						</div>
+						<div>
+							<dt className="text-ink-faint text-micro">
+								<Trans>来源</Trans>
+							</dt>
+							<dd className="text-ink-strong">
+								{plugin.source === 'builtin'
+									? t`内置`
+									: plugin.source === 'external'
+										? t`外部`
+										: (plugin.source ?? '—')}
+							</dd>
+						</div>
+						<div>
+							<dt className="text-ink-faint text-micro">
+								<Trans>插件版本</Trans>
+							</dt>
+							<dd className="text-ink-strong font-mono">
+								{plugin.version ? `v${plugin.version}` : '—'}
+							</dd>
+						</div>
+						<div>
+							<dt className="text-ink-faint text-micro">
+								<Trans>配置版本</Trans>
+							</dt>
+							<dd className="text-ink-strong font-mono">
+								{plugin.configRevision !== undefined && plugin.configRevision !== null
+									? `r${plugin.configRevision}`
+									: '—'}
+							</dd>
+						</div>
+					</dl>
+				</div>
+
+				<div className="flex flex-col gap-4 px-5 py-4">
+					{feedback && (
+						<Notice tone={feedback.tone} icon={feedback.sudoRequired ? ShieldAlert : undefined}>
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<span className="text-meta">{feedback.message}</span>
+								{feedback.sudoRequired && !sudo.active && (canOidc || canPassword) && (
+									<Button
+										type="button"
+										size="sm"
+										tone="secondary"
+										isPending={canOidc && !canPassword ? sudoOidcPending : undefined}
+										onPress={() => {
+											if (canOidc && !canPassword) {
+												void startOidcSudo()
+												return
+											}
+											setSudoError(undefined)
+											setSudoOpen(true)
+										}}
+									>
+										<Trans>验证身份</Trans>
+									</Button>
+								)}
+							</div>
+						</Notice>
+					)}
+
+					{plugin.error && (
+						<Notice tone="danger">
+							<span className="font-mono text-meta">{plugin.error}</span>
+						</Notice>
+					)}
+
+					{missingDeps.length > 0 && (
+						<Notice tone="warning">
+							<span className="text-meta">{t`缺少依赖：${missingText}`}</span>
+						</Notice>
+					)}
+
+					{hasSchema && plugin.configSchema ? (
+						<PluginConfigForm
+							key={plugin.id}
+							pluginId={plugin.id}
+							schema={plugin.configSchema}
+							initialValue={plugin.configValue ?? undefined}
+							configuredSecrets={plugin.secretKeys ?? []}
+							revision={plugin.configRevision}
+							onSubmit={(value, meta) => savePluginConfig(plugin, value, meta)}
+						/>
+					) : (
+						<Notice tone="info">
+							<Trans>此插件暂未声明可编辑的配置 Schema（只读状态）。</Trans>
+						</Notice>
+					)}
+
+					{secretKeys.length > 0 && (
+						<div className="border-line-soft flex flex-col gap-2 border-t pt-4">
+							<div className="flex items-center gap-2">
+								<KeyRound aria-hidden size={14} className="text-ink-weak" />
+								<span className="text-ink-strong text-meta font-bold">
+									<Trans>已配置密钥（只写）</Trans>
+								</span>
+							</div>
+							<ul className="divide-line-soft border-line-soft divide-y rounded-[2px] border">
+								{secretKeys.map((key) => (
+									<li
+										key={key}
+										className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+									>
+										<div className="flex items-center gap-2">
+											<span className="text-ink-strong font-mono text-meta">{key}</span>
+											<Tag tone="success">
+												<Trans>已设置</Trans>
+											</Tag>
+										</div>
+										<Button
+											type="button"
+											size="sm"
+											tone="ghost"
+											onPress={() => setDeletingSecret({ pluginId: plugin.id, key })}
+										>
+											<Trash2 aria-hidden size={13} />
+											<Trans>删除密钥</Trans>
+										</Button>
+									</li>
+								))}
+							</ul>
+						</div>
+					)}
+				</div>
+			</Panel>
+		)
+	}
+
 	return (
 		<div className="flex flex-col gap-4">
 			{safeMode && (
@@ -394,9 +679,9 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				/>
 			) : (
 				<>
-					<Panel className="border-line-soft flex flex-col gap-3 border p-3">
+					<Panel className="border-line-soft flex flex-col gap-2.5 border px-3.5 py-2.5">
 						<div className="flex flex-wrap items-center gap-2">
-							<KeyRound aria-hidden size={14} className="text-ink-weak" />
+							<KeyRound aria-hidden size={14} className="text-ink-weak shrink-0" />
 							<Tag tone={sudo.active ? 'success' : 'neutral'}>
 								{sudo.active ? t`已解锁` : t`未解锁`}
 							</Tag>
@@ -499,13 +784,13 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							value={query}
 							onChange={(event) => setQuery(event.currentTarget.value)}
 							aria-label={t`搜索插件`}
-							placeholder={t`搜索插件 ID 或服务`}
-							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-52 border outline-none"
+							placeholder={t`搜索插件名称、ID、简介或服务`}
+							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-56 border outline-none"
 						/>
 						<NativeSelect
 							value={statusFilter}
 							aria-label={t`按状态筛选`}
-							className="w-36"
+							className="w-32"
 							onChange={(event) => setStatusFilter(event.currentTarget.value)}
 						>
 							<option value="">{t`全部状态`}</option>
@@ -515,6 +800,19 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							<option value="stopped">{t`已停止`}</option>
 							<option value="registered">{t`已注册`}</option>
 						</NativeSelect>
+						<button
+							type="button"
+							aria-pressed={configurableOnly}
+							onClick={() => setConfigurableOnly((prev) => !prev)}
+							className={`flex h-control cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-meta whitespace-nowrap ${
+								configurableOnly
+									? 'border-accent bg-selected text-ink-strong font-bold'
+									: 'border-line bg-page text-ink-weak hover:border-ink-weak hover:text-ink-strong'
+							}`}
+						>
+							<SlidersHorizontal aria-hidden size={14} />
+							<Trans>仅可配置</Trans>
+						</button>
 						<span className="text-ink-faint ml-auto text-meta tabular-nums">
 							{t`${filteredCount} / ${totalCount} 个插件 · epoch ${epoch}`}
 						</span>
@@ -523,221 +821,184 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 					{filtered.length === 0 ? (
 						<EmptyState icon={Puzzle} title={t`没有匹配的插件`} />
 					) : (
-						<Panel as="ul" className="border-line-soft divide-line-soft divide-y border">
-							{filtered.map((plugin) => {
-								const statusInfo = STATUS_META[plugin.status] ?? UNKNOWN_STATUS_META
-								const isProtected = PROTECTED_PLUGIN_IDS.has(plugin.id)
-								const expanded = expandedId === plugin.id
-								const hasSchema = plugin.configSchema !== undefined && plugin.configSchema !== null
-								const missingDeps = plugin.missingDependencies ?? []
-								const missingText = missingDeps.join(', ')
-								const secretKeys = plugin.secretKeys ?? []
-								const effectiveEnabled =
-									optimisticEnabled[plugin.id] ??
-									(plugin.enabled !== undefined ? plugin.enabled : plugin.status !== 'stopped')
-								const feedback = feedbackByPlugin[plugin.id]
-								const toggling = togglingId === plugin.id
+						<div className="relative flex flex-col lg:flex-row lg:items-start">
+							{/* Animated left pane: full-width grid when idle, smoothly narrows into a sidebar list when a plugin is selected. */}
+							<div
+								className={`@container/plugins min-w-0 transition-[width] duration-300 ease-[var(--stage-ease)] motion-reduce:transition-none ${
+									splitOpen
+										? 'max-lg:hidden lg:w-[340px] lg:shrink-0 xl:w-[380px] 2xl:w-[410px]'
+										: 'w-full'
+								}`}
+							>
+								<ul
+									className={
+										splitOpen
+											? 'flex flex-col gap-1.5'
+											: 'grid grid-cols-1 gap-2.5 @[620px]/plugins:grid-cols-2 @[980px]/plugins:grid-cols-3'
+									}
+								>
+									{filtered.map((plugin) => {
+										const statusInfo = STATUS_META[plugin.status] ?? UNKNOWN_STATUS_META
+										const isProtected = PROTECTED_PLUGIN_IDS.has(plugin.id)
+										const isSelected = selectedId === plugin.id
+										const hasSchema =
+											plugin.configSchema !== undefined && plugin.configSchema !== null
+										const hasIssue =
+											Boolean(plugin.error) || (plugin.missingDependencies?.length ?? 0) > 0
+										const effectiveEnabled =
+											optimisticEnabled[plugin.id] ??
+											(plugin.enabled !== undefined ? plugin.enabled : plugin.status !== 'stopped')
+										const catalog = getPluginMeta(plugin.id)
+										const title = catalog ? i18n._(catalog.title) : plugin.id
+										const description = catalog ? i18n._(catalog.description) : undefined
 
-								return (
-									<li key={plugin.id} className="flex flex-col">
-										<div className={ROW}>
-											<div className="min-w-0 flex-1 basis-60">
-												<div className="flex flex-wrap items-center gap-2">
-													<span className="text-ink-strong font-mono font-bold">{plugin.id}</span>
-													<Tag tone={statusInfo.tone}>{i18n._(statusInfo.label)}</Tag>
-													{isProtected && <Tag tone="accent">{t`核心`}</Tag>}
-													{plugin.version && (
-														<span className="text-ink-faint font-mono text-micro">
-															v{plugin.version}
-														</span>
-													)}
-													{!effectiveEnabled && <Tag tone="neutral">{t`已禁用`}</Tag>}
-													{plugin.safeMode && <Tag tone="warning">{t`安全模式`}</Tag>}
-												</div>
-												<div className="text-ink-faint mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-meta">
-													{plugin.provides && (
-														<span className="font-mono">{t`提供：${plugin.provides}`}</span>
-													)}
-													{plugin.source && <span>{t`来源：${plugin.source}`}</span>}
-													{hasSchema && <span>{t`可配置`}</span>}
-												</div>
-											</div>
-											<div className="flex items-center gap-1">
-												<Button
+										if (splitOpen) {
+											return (
+												<li key={plugin.id}>
+													<button
+														type="button"
+														aria-current={isSelected ? 'true' : undefined}
+														onClick={() => selectPlugin(isSelected ? null : plugin.id)}
+														className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-[2px] border px-3 py-2.5 text-left ${
+															isSelected
+																? 'border-accent bg-selected/60 shadow-[inset_2px_0_0_var(--c-accent)]'
+																: 'border-line-soft bg-panel hover:border-line hover:bg-hover'
+														}`}
+													>
+														<span
+															aria-hidden
+															title={i18n._(statusInfo.label)}
+															className={`size-2 shrink-0 rounded-full ${hasIssue ? 'bg-danger' : statusInfo.dot}`}
+														/>
+														<div className="min-w-0 flex-1">
+															<div className="flex items-center gap-1.5">
+																<span className="text-ink-strong truncate font-bold">{title}</span>
+																<span className="text-ink-faint truncate font-mono text-micro">
+																	{plugin.id}
+																</span>
+															</div>
+															{description && (
+																<p className="text-ink-weak mt-0.5 truncate text-micro">
+																	{description}
+																</p>
+															)}
+														</div>
+														<div className="flex shrink-0 items-center gap-1">
+															{hasSchema && (
+																<SlidersHorizontal
+																	aria-hidden
+																	size={13}
+																	className="text-ink-faint"
+																/>
+															)}
+															<ChevronRight
+																aria-hidden
+																size={14}
+																className={
+																	isSelected
+																		? 'text-accent'
+																		: 'text-ink-faint group-hover:text-ink-weak'
+																}
+															/>
+														</div>
+													</button>
+												</li>
+											)
+										}
+
+										return (
+											<li key={plugin.id} className="flex">
+												<button
 													type="button"
-													size="sm"
-													tone={effectiveEnabled ? 'ghost' : 'secondary'}
-													isPending={toggling}
-													isDisabled={
-														(effectiveEnabled && isProtected) || (togglingId !== null && !toggling)
-													}
-													onPress={() => {
-														if (effectiveEnabled) {
-															setDisablingPlugin(plugin)
-															return
-														}
-														void togglePlugin(plugin, true)
-													}}
+													onClick={() => selectPlugin(plugin.id)}
+													className="border-line-soft bg-panel hover:border-line hover:bg-hover group flex w-full cursor-pointer flex-col gap-2.5 rounded-[2px] border p-4 text-left"
 												>
-													{effectiveEnabled ? <Trans>停用</Trans> : <Trans>启用</Trans>}
-												</Button>
-												<Button
-													type="button"
-													size="sm"
-													tone="ghost"
-													aria-expanded={expanded}
-													onPress={() => setExpandedId(expanded ? null : plugin.id)}
-												>
-													{expanded ? (
-														<>
-															<ChevronUp aria-hidden size={14} />
-															<Trans>收起</Trans>
-														</>
-													) : (
-														<>
-															<ChevronDown aria-hidden size={14} />
-															{hasSchema ? <Trans>配置</Trans> : <Trans>详情</Trans>}
-														</>
-													)}
-												</Button>
-											</div>
-										</div>
-
-										{feedback && (
-											<div className="px-3 pb-2.5">
-												<Notice
-													tone={feedback.tone}
-													icon={feedback.sudoRequired ? ShieldAlert : undefined}
-												>
-													<div className="flex flex-wrap items-center justify-between gap-2">
-														<span className="text-meta">{feedback.message}</span>
-														{feedback.sudoRequired && !sudo.active && (canOidc || canPassword) && (
-															<Button
-																type="button"
-																size="sm"
-																tone="secondary"
-																isPending={canOidc && !canPassword ? sudoOidcPending : undefined}
-																onPress={() => {
-																	if (canOidc && !canPassword) {
-																		void startOidcSudo()
-																		return
-																	}
-																	setSudoError(undefined)
-																	setSudoOpen(true)
-																	window.scrollTo({ top: 0, behavior: 'smooth' })
-																}}
-															>
-																<Trans>验证身份</Trans>
-															</Button>
-														)}
-													</div>
-												</Notice>
-											</div>
-										)}
-
-										{plugin.error && (
-											<div className="px-3 pb-2.5">
-												<Notice tone="danger">
-													<span className="font-mono text-meta">{plugin.error}</span>
-												</Notice>
-											</div>
-										)}
-
-										{missingDeps.length > 0 && (
-											<div className="px-3 pb-2.5">
-												<Notice tone="warning">
-													<span className="text-meta">{t`缺少依赖：${missingText}`}</span>
-												</Notice>
-											</div>
-										)}
-
-										{expanded && (
-											<div className="border-line-soft bg-page/40 flex flex-col gap-4 border-t px-4 py-4">
-												<dl className="grid grid-cols-1 gap-2 text-meta sm:grid-cols-2 lg:grid-cols-4">
-													<div>
-														<dt className="text-ink-faint">ID</dt>
-														<dd className="text-ink-strong font-mono">{plugin.id}</dd>
-													</div>
-													<div>
-														<dt className="text-ink-faint">
-															<Trans>状态</Trans>
-														</dt>
-														<dd className="text-ink-strong">{i18n._(statusInfo.label)}</dd>
-													</div>
-													<div>
-														<dt className="text-ink-faint">
-															<Trans>提供服务</Trans>
-														</dt>
-														<dd className="text-ink-strong font-mono">{plugin.provides ?? '—'}</dd>
-													</div>
-													<div>
-														<dt className="text-ink-faint">
-															<Trans>配置版本</Trans>
-														</dt>
-														<dd className="text-ink-strong font-mono">
-															{plugin.configRevision !== undefined && plugin.configRevision !== null
-																? `r${plugin.configRevision}`
-																: '—'}
-														</dd>
-													</div>
-												</dl>
-
-												{hasSchema && plugin.configSchema ? (
-													<PluginConfigForm
-														pluginId={plugin.id}
-														schema={plugin.configSchema}
-														initialValue={plugin.configValue ?? undefined}
-														configuredSecrets={plugin.secretKeys ?? []}
-														revision={plugin.configRevision}
-														onSubmit={(value, meta) => savePluginConfig(plugin, value, meta)}
-													/>
-												) : (
-													<Notice tone="info">
-														<Trans>此插件暂未声明可编辑的配置 Schema（只读状态）。</Trans>
-													</Notice>
-												)}
-												{secretKeys.length > 0 && (
-													<div className="border-line-soft flex flex-col gap-2 border-t pt-3">
-														<div className="flex items-center gap-2">
-															<KeyRound aria-hidden size={14} className="text-ink-weak" />
-															<span className="text-ink-strong text-meta font-bold">
-																<Trans>已配置密钥（只写）</Trans>
+													<div className="flex w-full items-start justify-between gap-2">
+														<div className="min-w-0 flex-1">
+															<div className="flex flex-wrap items-center gap-1.5">
+																<span className="text-ink-strong truncate text-title font-bold">
+																	{title}
+																</span>
+																{isProtected && <Tag tone="accent">{t`核心`}</Tag>}
+															</div>
+															<span className="text-ink-faint font-mono text-micro">
+																{plugin.id}
 															</span>
 														</div>
-														<ul className="divide-line-soft border-line-soft divide-y rounded-[2px] border">
-															{secretKeys.map((key) => (
-																<li
-																	key={key}
-																	className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-																>
-																	<div className="flex items-center gap-2">
-																		<span className="text-ink-strong font-mono text-meta">
-																			{key}
-																		</span>
-																		<Tag tone="success">
-																			<Trans>已设置</Trans>
-																		</Tag>
-																	</div>
-																	<Button
-																		type="button"
-																		size="sm"
-																		tone="ghost"
-																		onPress={() => setDeletingSecret({ pluginId: plugin.id, key })}
-																	>
-																		<Trash2 aria-hidden size={13} />
-																		<Trans>删除密钥</Trans>
-																	</Button>
-																</li>
-															))}
-														</ul>
+														<Tag tone={hasIssue ? 'danger' : statusInfo.tone}>
+															{i18n._(statusInfo.label)}
+														</Tag>
 													</div>
-												)}
-											</div>
-										)}
-									</li>
-								)
-							})}
-						</Panel>
+
+													<p className="text-ink-weak line-clamp-2 flex-1 text-meta">
+														{description ??
+															(plugin.provides
+																? t`提供服务：${plugin.provides}`
+																: t`内置运行时插件`)}
+													</p>
+
+													<div className="border-line-soft mt-auto flex w-full items-center justify-between gap-2 border-t pt-2.5 text-micro">
+														<div className="text-ink-faint flex min-w-0 items-center gap-2">
+															{catalog && (
+																<span>{i18n._(PLUGIN_CATEGORY_LABELS[catalog.category])}</span>
+															)}
+															{!effectiveEnabled && (
+																<span className="text-ink-weak">{t`已禁用`}</span>
+															)}
+															{plugin.error && (
+																<span className="text-danger truncate">{t`有错误`}</span>
+															)}
+														</div>
+														<span className="text-ink-weak group-hover:text-accent flex shrink-0 items-center gap-1 font-bold">
+															{hasSchema ? (
+																<>
+																	<SlidersHorizontal aria-hidden size={12} />
+																	<Trans>配置</Trans>
+																</>
+															) : (
+																<>
+																	<Trans>详情</Trans>
+																	<ChevronRight aria-hidden size={12} />
+																</>
+															)}
+														</span>
+													</div>
+												</button>
+											</li>
+										)
+									})}
+								</ul>
+							</div>
+
+							{/* Animated right pane: slides & fades in when a plugin is selected. */}
+							<div
+								ref={detailRef}
+								aria-hidden={!splitOpen}
+								inert={!splitOpen}
+								className={`min-w-0 transition-[opacity,transform,margin] duration-300 ease-[var(--stage-ease)] motion-reduce:transition-none ${
+									splitOpen
+										? 'flex-1 translate-x-0 opacity-100 lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] lg:ml-5 lg:max-h-[calc(100vh-var(--h-pane-bar)-32px)] lg:overflow-y-auto'
+										: 'pointer-events-none h-0 w-0 flex-none translate-x-4 overflow-hidden opacity-0 lg:ml-0'
+								}`}
+							>
+								{activeDetailPlugin && (
+									<div className="flex flex-col gap-3">
+										<div className="lg:hidden">
+											<Button
+												type="button"
+												size="sm"
+												tone="ghost"
+												onPress={() => selectPlugin(null)}
+											>
+												<ArrowLeft aria-hidden size={14} />
+												<Trans>返回插件列表</Trans>
+											</Button>
+										</div>
+										{renderDetailPanel(activeDetailPlugin)}
+									</div>
+								)}
+							</div>
+						</div>
 					)}
 				</>
 			)}

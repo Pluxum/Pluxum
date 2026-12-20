@@ -1,17 +1,37 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Download, FileClock } from 'lucide-react'
+import { ChevronDown, ChevronUp, Code2, Download, FileClock } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { data, Form, useNavigation } from 'react-router'
 
 import type { Route } from './+types/admin-audit'
 import { StageLink } from '../components/stage/stage'
-import { Button, EmptyState, Pager, Panel, Tag, Timestamp } from '@pluxum/ui'
+import {
+	Button,
+	EmptyState,
+	formatDateTime,
+	NativeSelect,
+	Pager,
+	Panel,
+	Tag,
+	Timestamp,
+	useUiTimeZone,
+} from '@pluxum/ui'
+import { resolveAuditActors } from '../lib/admin-actors.server'
+import {
+	AUDIT_ACTION_CATALOG,
+	AUDIT_TARGET_TYPES,
+	describeAuditAction,
+	formatAuditDetailPairs,
+	formatAuditSummary,
+	formatAuditTarget,
+	shortenId,
+	type AuditActorInfo,
+} from '../lib/admin-catalog'
 import {
 	buildAuditCsvUrl,
 	buildAuditQueryString,
 	downloadTextFile,
 	fetchAdminRuntimeJson,
-	summarizeAuditDetail,
 	type AdminAuditEntry,
 	type AdminAuditResponse,
 } from '../lib/admin-p4'
@@ -33,31 +53,39 @@ export async function loader({ request }: Route.LoaderArgs) {
 	if (!result.ok && result.available) {
 		throw data(result.message, { status: result.status })
 	}
+	const audit = result.ok
+		? result.value
+		: {
+				items: [] as readonly AdminAuditEntry[],
+				total: 0,
+				page: filter.page,
+				pageSize: DEFAULT_PAGE_SIZE,
+			}
+	const actors = audit.items.length > 0 ? await resolveAuditActors(request, audit.items) : {}
 	return {
 		available: result.ok,
 		filter,
-		audit: result.ok
-			? result.value
-			: {
-					items: [] as readonly AdminAuditEntry[],
-					total: 0,
-					page: filter.page,
-					pageSize: DEFAULT_PAGE_SIZE,
-				},
+		audit,
+		actors,
 	}
 }
 
 export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
+	const timeZone = useUiTimeZone()
 	const navigation = useNavigation()
-	const { available, filter, audit } = loaderData
+	const { available, filter, audit, actors } = loaderData
 	const [expandedId, setExpandedId] = useState<string | null>(null)
+	const [rawJsonId, setRawJsonId] = useState<string | null>(null)
 	const searching = navigation.location?.pathname === '/admin/audit'
 	const items = audit.items
 	const total = audit.total
 	const page = audit.page ?? filter.page
 	const pageSize = audit.pageSize ?? DEFAULT_PAGE_SIZE
 	const hasFilter = filter.action !== '' || filter.targetType !== '' || filter.actorId !== ''
+	const knownTargetTypeValues = new Set(AUDIT_TARGET_TYPES.map((item) => item.value))
+	const hasCustomTargetType =
+		filter.targetType !== '' && !knownTargetTypeValues.has(filter.targetType)
 
 	const exportJson = () => {
 		downloadTextFile(
@@ -76,20 +104,36 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 					key={`action:${filter.action}`}
 					type="text"
 					name="action"
+					list="audit-action-suggestions"
 					defaultValue={filter.action}
 					aria-label={t`操作类型`}
-					placeholder={t`操作类型（如 config.update）`}
-					className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-48 border outline-none"
+					placeholder={t`操作类型（如 config.update 或 plugin.*）`}
+					className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-56 border outline-none"
 				/>
-				<input
+				<datalist id="audit-action-suggestions">
+					{AUDIT_ACTION_CATALOG.map((item) => (
+						<option key={item.action} value={item.action}>
+							{i18n._(item.label)}
+						</option>
+					))}
+				</datalist>
+
+				<NativeSelect
 					key={`targetType:${filter.targetType}`}
-					type="text"
 					name="targetType"
 					defaultValue={filter.targetType}
 					aria-label={t`目标类型`}
-					placeholder={t`目标类型`}
-					className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent w-40 border outline-none"
-				/>
+					className="w-36"
+				>
+					<option value="">{t`全部目标`}</option>
+					{AUDIT_TARGET_TYPES.map((item) => (
+						<option key={item.value} value={item.value}>
+							{i18n._(item.label)}
+						</option>
+					))}
+					{hasCustomTargetType && <option value={filter.targetType}>{filter.targetType}</option>}
+				</NativeSelect>
+
 				<input
 					key={`actorId:${filter.actorId}`}
 					type="text"
@@ -97,8 +141,9 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 					defaultValue={filter.actorId}
 					aria-label={t`操作人 ID`}
 					placeholder={t`操作人 ID`}
-					className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent w-40 border outline-none"
+					className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent w-44 border outline-none"
 				/>
+
 				<Button type="submit" tone="secondary" isPending={searching}>
 					<Trans>筛选</Trans>
 				</Button>
@@ -107,6 +152,7 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 						<Trans>重置</Trans>
 					</StageLink>
 				)}
+
 				<div className="ml-auto flex items-center gap-2">
 					<span className="text-ink-faint text-meta tabular-nums">{t`${total} 条记录`}</span>
 					<Button
@@ -151,22 +197,22 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 						<table className="w-full text-left text-ui">
 							<thead className="border-line-soft text-ink-faint border-b text-meta">
 								<tr>
-									<th className="px-3 py-2 font-normal">
+									<th className="px-3.5 py-2.5 font-normal">
 										<Trans>时间</Trans>
 									</th>
-									<th className="px-3 py-2 font-normal">
+									<th className="px-3.5 py-2.5 font-normal">
 										<Trans>操作人</Trans>
 									</th>
-									<th className="px-3 py-2 font-normal">
+									<th className="px-3.5 py-2.5 font-normal">
 										<Trans>操作</Trans>
 									</th>
-									<th className="px-3 py-2 font-normal">
-										<Trans>目标</Trans>
+									<th className="px-3.5 py-2.5 font-normal">
+										<Trans>目标对象</Trans>
 									</th>
-									<th className="px-3 py-2 font-normal">
+									<th className="px-3.5 py-2.5 font-normal">
 										<Trans>摘要</Trans>
 									</th>
-									<th className="px-3 py-2 text-right font-normal">
+									<th className="px-3.5 py-2.5 text-right font-normal">
 										<Trans>详情</Trans>
 									</th>
 								</tr>
@@ -174,63 +220,229 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 							<tbody className="divide-line-soft divide-y">
 								{items.map((entry) => {
 									const expanded = expandedId === entry.id
-									const hasDetail =
-										entry.detail !== undefined &&
-										entry.detail !== null &&
-										Object.keys(entry.detail).length > 0
+									const showingRaw = rawJsonId === entry.id
+									const actionMeta = describeAuditAction(i18n, entry.action)
+									const actor: AuditActorInfo | undefined = entry.actorId
+										? actors[entry.actorId]
+										: undefined
+									const target = formatAuditTarget(entry, i18n, actors)
+									const exactTime = formatDateTime(entry.createdAt, i18n.locale, timeZone)
+									const detailPairs = formatAuditDetailPairs(entry, i18n, timeZone)
+									const hasRawDetail = entry.detail !== undefined && entry.detail !== null
+
 									return (
 										<Fragment key={entry.id}>
-											<tr>
-												<td className="text-ink-faint px-3 py-2.5 text-micro whitespace-nowrap">
-													<Timestamp iso={entry.createdAt} />
+											<tr className={expanded ? 'bg-selected/25' : 'hover:bg-hover/50'}>
+												<td className="px-3.5 py-3 align-top whitespace-nowrap">
+													<Timestamp
+														iso={entry.createdAt}
+														className="text-ink-strong block text-meta"
+													/>
+													{exactTime && (
+														<span className="text-ink-faint mt-0.5 block text-micro tabular-nums">
+															{exactTime}
+														</span>
+													)}
 												</td>
-												<td className="px-3 py-2.5 whitespace-nowrap">
+												<td className="px-3.5 py-3 align-top whitespace-nowrap">
 													{entry.actorId ? (
-														<StageLink
-															to={`/admin/users/${encodeURIComponent(entry.actorId)}`}
-															title={entry.actorId}
-															className="text-accent font-mono text-meta hover:underline"
-														>
-															{entry.actorId}
-														</StageLink>
+														actor ? (
+															<StageLink
+																to={`/admin/users/${encodeURIComponent(actor.id)}`}
+																title={actor.id}
+																className="group block"
+															>
+																<span className="text-ink-strong group-hover:text-accent block font-bold">
+																	{actor.displayName}
+																</span>
+																<span className="text-ink-faint block text-micro">
+																	@{actor.handle}
+																</span>
+															</StageLink>
+														) : (
+															<StageLink
+																to={`/admin/users/${encodeURIComponent(entry.actorId)}`}
+																title={entry.actorId}
+																className="text-accent font-mono text-meta hover:underline"
+															>
+																{shortenId(entry.actorId)}
+															</StageLink>
+														)
 													) : (
-														<span className="text-ink-strong">{t`系统`}</span>
+														<span className="text-ink-strong">
+															<Trans>系统</Trans>
+														</span>
 													)}
 												</td>
-												<td className="px-3 py-2.5 whitespace-nowrap">
-													<Tag tone="neutral" className="font-mono">
-														{entry.action}
-													</Tag>
-												</td>
-												<td className="text-ink-weak px-3 py-2.5 font-mono text-meta whitespace-nowrap">
-													{entry.targetType ?? '—'}
-													{entry.targetId ? `:${entry.targetId}` : ''}
-												</td>
-												<td className="text-ink max-w-sm truncate px-3 py-2.5">
-													{summarizeAuditDetail(entry)}
-												</td>
-												<td className="px-3 py-2.5 text-right whitespace-nowrap">
-													{hasDetail ? (
-														<Button
-															type="button"
-															size="sm"
-															tone="ghost"
-															aria-expanded={expanded}
-															onPress={() => setExpandedId(expanded ? null : entry.id)}
+												<td className="px-3.5 py-3 align-top whitespace-nowrap">
+													<span title={entry.action}>
+														<Tag
+															tone={actionMeta.tone}
+															className={!actionMeta.known ? 'font-mono' : ''}
 														>
-															{expanded ? <Trans>收起</Trans> : <Trans>展开</Trans>}
-														</Button>
-													) : (
-														<span className="text-ink-faint text-micro">—</span>
+															{actionMeta.label}
+														</Tag>
+													</span>
+													{actionMeta.known && (
+														<span className="text-ink-faint mt-1 block font-mono text-micro">
+															{entry.action}
+														</span>
 													)}
+												</td>
+												<td className="px-3.5 py-3 align-top whitespace-nowrap">
+													{target ? (
+														<div>
+															<span className="text-ink-faint block text-micro">
+																{target.kindLabel}
+															</span>
+															{target.to ? (
+																<StageLink
+																	to={target.to}
+																	title={entry.targetId ?? undefined}
+																	className="text-ink-strong hover:text-accent font-bold"
+																>
+																	{target.primary}
+																</StageLink>
+															) : (
+																<span className="text-ink-strong font-mono text-meta">
+																	{target.primary}
+																</span>
+															)}
+															{target.secondary && (
+																<span className="text-ink-faint block text-micro">
+																	{target.secondary}
+																</span>
+															)}
+														</div>
+													) : (
+														<span className="text-ink-faint">—</span>
+													)}
+												</td>
+												<td className="text-ink min-w-[220px] px-3.5 py-3 align-top text-ui">
+													{formatAuditSummary(entry, i18n, timeZone)}
+												</td>
+												<td className="px-3.5 py-3 text-right align-top whitespace-nowrap">
+													<Button
+														type="button"
+														size="sm"
+														tone="ghost"
+														aria-expanded={expanded}
+														onPress={() => {
+															setExpandedId(expanded ? null : entry.id)
+															if (expanded && rawJsonId === entry.id) setRawJsonId(null)
+														}}
+													>
+														{expanded ? (
+															<>
+																<ChevronUp aria-hidden size={14} />
+																<Trans>收起</Trans>
+															</>
+														) : (
+															<>
+																<ChevronDown aria-hidden size={14} />
+																<Trans>详情</Trans>
+															</>
+														)}
+													</Button>
 												</td>
 											</tr>
-											{expanded && hasDetail && (
-												<tr className="bg-page/40">
-													<td colSpan={6} className="px-3 py-3">
-														<pre className="border-line bg-page text-ink overflow-x-auto rounded-[2px] border p-3 font-mono text-micro">
-															{JSON.stringify(entry.detail, null, 2)}
-														</pre>
+											{expanded && (
+												<tr className="bg-page/45">
+													<td colSpan={6} className="px-4 py-4">
+														<div className="flex flex-col gap-3">
+															<dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 text-meta sm:grid-cols-2 lg:grid-cols-4">
+																<div>
+																	<dt className="text-ink-faint text-micro">
+																		<Trans>操作代码</Trans>
+																	</dt>
+																	<dd className="text-ink-strong font-mono">{entry.action}</dd>
+																</div>
+																<div>
+																	<dt className="text-ink-faint text-micro">
+																		<Trans>记录编号</Trans>
+																	</dt>
+																	<dd
+																		className="text-ink-strong truncate font-mono"
+																		title={entry.id}
+																	>
+																		{entry.id}
+																	</dd>
+																</div>
+																<div>
+																	<dt className="text-ink-faint text-micro">
+																		<Trans>操作人标识</Trans>
+																	</dt>
+																	<dd
+																		className="text-ink-strong truncate font-mono"
+																		title={entry.actorId ?? undefined}
+																	>
+																		{entry.actorId ?? t`系统`}
+																	</dd>
+																</div>
+																<div>
+																	<dt className="text-ink-faint text-micro">
+																		<Trans>目标标识</Trans>
+																	</dt>
+																	<dd
+																		className="text-ink-strong truncate font-mono"
+																		title={
+																			entry.targetType
+																				? `${entry.targetType}:${entry.targetId ?? ''}`
+																				: undefined
+																		}
+																	>
+																		{entry.targetType
+																			? `${entry.targetType}${entry.targetId ? `:${entry.targetId}` : ''}`
+																			: '—'}
+																	</dd>
+																</div>
+															</dl>
+
+															{detailPairs.length > 0 && (
+																<div className="border-line-soft border-t pt-3">
+																	<p className="text-ink-faint mb-2 text-micro">
+																		<Trans>详细信息</Trans>
+																	</p>
+																	<dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-meta sm:grid-cols-2 lg:grid-cols-3">
+																		{detailPairs.map((pair) => (
+																			<div key={pair.key} className="min-w-0">
+																				<dt className="text-ink-faint text-micro">{pair.label}</dt>
+																				<dd
+																					className={`text-ink-strong break-words ${pair.mono ? 'font-mono' : ''}`}
+																				>
+																					{pair.value}
+																				</dd>
+																			</div>
+																		))}
+																	</dl>
+																</div>
+															)}
+
+															{hasRawDetail && (
+																<div className="border-line-soft flex flex-col gap-2 border-t pt-2.5">
+																	<div>
+																		<Button
+																			type="button"
+																			size="sm"
+																			tone="ghost"
+																			onPress={() => setRawJsonId(showingRaw ? null : entry.id)}
+																		>
+																			<Code2 aria-hidden size={14} />
+																			{showingRaw ? (
+																				<Trans>隐藏原始 JSON</Trans>
+																			) : (
+																				<Trans>查看原始 JSON</Trans>
+																			)}
+																		</Button>
+																	</div>
+																	{showingRaw && (
+																		<pre className="border-line bg-page text-ink overflow-x-auto rounded-[2px] border p-3 font-mono text-micro">
+																			{JSON.stringify(entry.detail, null, 2)}
+																		</pre>
+																	)}
+																</div>
+															)}
+														</div>
 													</td>
 												</tr>
 											)}

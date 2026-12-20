@@ -1,11 +1,30 @@
 import type { MetaDto, UserDto } from '@pluxum/domain'
 import { Dropdown, Popover, Separator } from '@heroui/react'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Ellipsis, LogIn, Palette } from 'lucide-react'
+import {
+	Ellipsis,
+	Globe,
+	LogIn,
+	LogOut,
+	MonitorOff,
+	Palette,
+	Settings,
+	ShieldCheck,
+	SlidersHorizontal,
+	User,
+	type LucideIcon,
+} from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { ButtonAnchor, IconButton, BottomSheet, KeyboardScope, ConfirmDialog } from '@pluxum/ui'
+import {
+	ButtonAnchor,
+	IconButton,
+	BottomSheet,
+	KeyboardScope,
+	ConfirmDialog,
+	Tag,
+} from '@pluxum/ui'
 import { UserAvatar } from '../forum/user-avatar'
 import { NARROW_QUERY, useMediaQuery } from '../../lib/media'
 import { roleLabel } from '../../lib/roles'
@@ -131,15 +150,20 @@ function AccountMenu({
 	const items: ReadonlyArray<{
 		id: string
 		label: string
-		group: 'nav' | 'signout'
+		icon: LucideIcon
+		group: 'account' | 'staff' | 'signout'
 		danger?: boolean
 	}> = [
-		{ id: 'profile', label: t`个人资料`, group: 'nav' },
-		{ id: 'settings', label: t`设置`, group: 'nav' },
-		...(showModeration ? [{ id: 'moderation', label: t`审核`, group: 'nav' as const }] : []),
-		...(showAdmin ? [{ id: 'admin', label: t`管理`, group: 'nav' as const }] : []),
-		{ id: 'logout', label: t`退出`, group: 'signout' },
-		{ id: 'logout-all', label: t`退出所有设备`, group: 'signout', danger: true },
+		{ id: 'profile', label: t`个人资料`, icon: User, group: 'account' },
+		{ id: 'settings', label: t`设置`, icon: Settings, group: 'account' },
+		...(showModeration
+			? [{ id: 'moderation', label: t`审核`, icon: ShieldCheck, group: 'staff' as const }]
+			: []),
+		...(showAdmin
+			? [{ id: 'admin', label: t`管理`, icon: SlidersHorizontal, group: 'staff' as const }]
+			: []),
+		{ id: 'logout', label: t`退出`, icon: LogOut, group: 'signout' },
+		{ id: 'logout-all', label: t`退出所有设备`, icon: MonitorOff, group: 'signout', danger: true },
 	]
 	const act = (key: string) => {
 		if (key === 'profile') void navigate(`/u/${user.handle}`, { viewTransition: true })
@@ -154,10 +178,17 @@ function AccountMenu({
 		'hover:bg-hover active:bg-pressed size-control flex cursor-pointer items-center justify-center rounded-[2px] outline-none data-[focus-visible=true]:outline-2 data-[focus-visible=true]:outline-[var(--c-accent)] focus-visible:outline-2 focus-visible:outline-[var(--c-accent)]'
 	const header = (
 		<div className="flex min-w-0 items-center gap-2.5">
-			<UserAvatar user={user} />
-			<div className="min-w-0">
-				<p className="text-ink-strong truncate font-bold">{name}</p>
-				{role !== undefined && <p className="text-ink-weak text-meta">{role}</p>}
+			<UserAvatar user={user} size="lg" />
+			<div className="min-w-0 flex-1">
+				<div className="flex min-w-0 items-center gap-1.5">
+					<p className="text-ink-strong truncate font-bold">{name}</p>
+					{role !== undefined && (
+						<Tag tone="neutral" className="h-[18px] px-1.5 text-micro">
+							{role}
+						</Tag>
+					)}
+				</div>
+				<p className="text-ink-faint truncate text-micro">@{user.handle}</p>
 			</div>
 		</div>
 	)
@@ -228,43 +259,53 @@ function AccountMenu({
 			)}
 			<Dropdown.Popover
 				placement={variant === 'bar' ? 'bottom end' : collapsed ? 'right bottom' : 'top start'}
-				className="min-w-52"
+				className="min-w-60 overflow-hidden p-0"
 			>
-				<div className="border-line border-b px-3 py-2.5">{header}</div>
-				<Dropdown.Menu aria-label={t`账号`} onAction={(key) => act(String(key))}>
+				<div className="border-line-soft border-b px-3.5 py-3">{header}</div>
+				<Dropdown.Menu aria-label={t`账号`} onAction={(key) => act(String(key))} className="p-1.5">
 					{items.map((item, index) => {
 						const prev = index > 0 ? items[index - 1] : undefined
 						const divider = prev !== undefined && prev.group !== item.group
+						const Icon = item.icon
 						return (
 							<Fragment key={item.id}>
-								{divider && <Separator className="my-1" />}
+								{divider && <Separator className="my-1.5" />}
 								<Dropdown.Item
 									id={item.id}
 									textValue={item.label}
 									variant={item.danger ? 'danger' : 'default'}
-									className={
+									className={`flex items-center gap-2.5 px-2 py-1.5 ${
 										item.danger
 											? 'text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]'
-											: undefined
-									}
+											: ''
+									}`}
 								>
-									{item.label}
+									<Icon
+										aria-hidden
+										size={15}
+										className={`shrink-0 ${item.danger ? 'opacity-85' : 'text-ink-weak'}`}
+									/>
+									<span className="min-w-0 flex-1 truncate">{item.label}</span>
 								</Dropdown.Item>
 							</Fragment>
 						)
 					})}
 				</Dropdown.Menu>
-				<div className="border-line flex items-center justify-between gap-3 border-t px-3 py-2.5">
-					<span className="text-ink-weak text-meta">
-						<Trans context="colour theme">主题</Trans>
-					</span>
-					<ThemeSwatches />
-				</div>
-				<div className="border-line flex items-center justify-between gap-3 border-t px-3 py-2.5">
-					<span className="text-ink-weak text-meta">
-						<Trans>语言</Trans>
-					</span>
-					<LocaleSwitcher />
+				<div className="border-line-soft bg-page/45 flex flex-col gap-2 border-t px-3.5 py-2.5">
+					<div className="flex items-center justify-between gap-3">
+						<span className="text-ink-weak flex items-center gap-2 text-meta">
+							<Palette aria-hidden size={14} className="text-ink-faint shrink-0" />
+							<Trans context="colour theme">主题</Trans>
+						</span>
+						<ThemeSwatches />
+					</div>
+					<div className="flex items-center justify-between gap-3">
+						<span className="text-ink-weak flex items-center gap-2 text-meta">
+							<Globe aria-hidden size={14} className="text-ink-faint shrink-0" />
+							<Trans>语言</Trans>
+						</span>
+						<LocaleSwitcher />
+					</div>
 				</div>
 			</Dropdown.Popover>
 		</Dropdown>
@@ -290,7 +331,13 @@ function NarrowAccountMenu({
 	triggerClass: string
 	user: UserDto
 	header: React.ReactNode
-	items: ReadonlyArray<{ id: string; label: string; group: 'nav' | 'signout'; danger?: boolean }>
+	items: ReadonlyArray<{
+		id: string
+		label: string
+		icon: LucideIcon
+		group: 'account' | 'staff' | 'signout'
+		danger?: boolean
+	}>
 	onAction: (key: string) => void
 }) {
 	const { t } = useLingui()
@@ -318,15 +365,16 @@ function NarrowAccountMenu({
 				{(close) => (
 					<>
 						<div className="border-line border-b px-4 pt-2 pb-3">{header}</div>
-						<ul className="divide-line divide-y">
+						<ul className="divide-line-soft divide-y">
 							{items.map((item, index) => {
 								const prev = index > 0 ? items[index - 1] : undefined
 								const sectionBreak = prev !== undefined && prev.group !== item.group
+								const Icon = item.icon
 								return (
 									<li key={item.id} className={sectionBreak ? 'border-t-4 border-t-line-soft' : ''}>
 										<button
 											type="button"
-											className={`hover:bg-hover active:bg-pressed flex h-12 w-full cursor-pointer items-center px-4 text-left text-ui ${
+											className={`hover:bg-hover active:bg-pressed flex h-12 w-full cursor-pointer items-center gap-3 px-4 text-left text-ui ${
 												item.danger
 													? 'text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]'
 													: 'text-ink'
@@ -336,23 +384,32 @@ function NarrowAccountMenu({
 												onAction(item.id)
 											}}
 										>
-											{item.label}
+											<Icon
+												aria-hidden
+												size={16}
+												className={`shrink-0 ${item.danger ? 'opacity-85' : 'text-ink-weak'}`}
+											/>
+											<span className="min-w-0 flex-1 truncate">{item.label}</span>
 										</button>
 									</li>
 								)
 							})}
 						</ul>
-						<div className="border-line flex items-center justify-between gap-3 border-t px-4 py-3">
-							<span className="text-ink-weak text-meta">
-								<Trans context="colour theme">主题</Trans>
-							</span>
-							<ThemeSwatches />
-						</div>
-						<div className="border-line flex items-center justify-between gap-3 border-t px-4 py-3">
-							<span className="text-ink-weak text-meta">
-								<Trans>语言</Trans>
-							</span>
-							<LocaleSwitcher />
+						<div className="border-line-soft bg-page/45 flex flex-col gap-3 border-t px-4 py-3">
+							<div className="flex items-center justify-between gap-3">
+								<span className="text-ink-weak flex items-center gap-2 text-meta">
+									<Palette aria-hidden size={15} className="text-ink-faint shrink-0" />
+									<Trans context="colour theme">主题</Trans>
+								</span>
+								<ThemeSwatches />
+							</div>
+							<div className="flex items-center justify-between gap-3">
+								<span className="text-ink-weak flex items-center gap-2 text-meta">
+									<Globe aria-hidden size={15} className="text-ink-faint shrink-0" />
+									<Trans>语言</Trans>
+								</span>
+								<LocaleSwitcher />
+							</div>
 						</div>
 					</>
 				)}

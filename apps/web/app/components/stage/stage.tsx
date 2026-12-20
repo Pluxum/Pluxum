@@ -244,7 +244,7 @@ export function StageSplit({
 					</div>
 					<span
 						title={label}
-						className="text-ink-weak mt-2 max-h-[8em] overflow-hidden text-meta tracking-widest text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"
+						className="text-ink-weak mt-2 min-h-0 flex-1 overflow-hidden pb-4 text-meta tracking-widest text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"
 					>
 						{short ?? label}
 					</span>
