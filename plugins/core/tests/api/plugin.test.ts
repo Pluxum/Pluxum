@@ -3,6 +3,7 @@ import {
 	ForumApiPlugin,
 	ForumCorePlugin,
 	type Authentication,
+	type AuthFailure,
 	type ForumAuth,
 	type Logout,
 } from '../../src/index.ts'
@@ -73,6 +74,26 @@ class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 		return Promise.resolve(null)
 	}
 
+	registerPasswordPresence(): () => void {
+		return () => {}
+	}
+
+	hasPassword(): Promise<boolean> {
+		return Promise.resolve(false)
+	}
+
+	registerReauthHandler(): () => void {
+		return () => {}
+	}
+
+	sudoMethods(): Promise<readonly ('password' | 'passkey' | 'oidc')[]> {
+		return Promise.resolve(['oidc'])
+	}
+
+	beginReauth(): Promise<Result<string, AuthFailure>> {
+		return Promise.resolve(Result.ok('https://idp.test/authorize?prompt=login&max_age=0'))
+	}
+
 	adminSubjects(): readonly string[] {
 		return []
 	}
@@ -109,6 +130,27 @@ class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 		return Promise.resolve(
 			new URL(request.url).searchParams.has('code')
 				? Result.ok({ returnTo: '/t/42', setCookie: 'session=abc; HttpOnly' })
+				: Result.err({ code: 'rejected' as const, message: '登录已取消' }),
+		)
+	}
+
+	completeCallback(request: Request) {
+		const params = new URL(request.url).searchParams
+		if (params.get('mode') === 'reauth-ok') {
+			return Promise.resolve(Result.ok({ kind: 'reauth' as const, returnTo: '/admin/plugins?sudo=ok' }))
+		}
+		if (params.get('mode') === 'reauth-fail') {
+			return Promise.resolve(
+				Result.err({
+					code: 'rejected' as const,
+					message: '身份验证失败',
+					returnTo: '/admin/plugins?sudo=mismatch',
+				}),
+			)
+		}
+		return Promise.resolve(
+			params.has('code')
+				? Result.ok({ kind: 'login' as const, returnTo: '/t/42', setCookie: 'session=abc; HttpOnly' })
 				: Result.err({ code: 'rejected' as const, message: '登录已取消' }),
 		)
 	}
@@ -533,6 +575,17 @@ describe('ForumApiPlugin', () => {
 		expect(await redirected(guest.send('GET', '/auth/callback?error=access_denied'))).toEqual({
 			status: 303,
 			location: '/?login=rejected',
+			cookie: null,
+		})
+		// Re-auth callbacks return to the admin page without overwriting the session cookie.
+		expect(await redirected(guest.send('GET', '/auth/callback?mode=reauth-ok'))).toEqual({
+			status: 303,
+			location: '/admin/plugins?sudo=ok',
+			cookie: null,
+		})
+		expect(await redirected(guest.send('GET', '/auth/callback?mode=reauth-fail'))).toEqual({
+			status: 303,
+			location: '/admin/plugins?sudo=mismatch',
 			cookie: null,
 		})
 

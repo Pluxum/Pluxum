@@ -80,6 +80,15 @@ export type SudoVerificationResult =
 	| { readonly ok: true; readonly method: SudoMethod }
 	| { readonly ok: false; readonly status?: number; readonly message: string }
 
+export interface AdminSudoMethodsInfo {
+	readonly methods: readonly SudoMethod[]
+	readonly oidcLabel?: string | null
+}
+
+export type OidcSudoStartResult =
+	| { readonly ok: true; readonly url: string }
+	| { readonly ok: false; readonly status?: number; readonly message: string }
+
 /** Built-in plugins the host cannot run without; the admin API refuses to disable them. */
 export const PROTECTED_PLUGIN_IDS: ReadonlySet<string> = new Set(['host-ingress', 'core'])
 
@@ -120,6 +129,18 @@ export interface CreatePluxumHttpAppOptions {
 	 * login). Without it that route answers 501 and no sudo grant can be obtained over HTTP.
 	 */
 	readonly verifySudo?: (request: Request, body: unknown) => Promise<SudoVerificationResult>
+	/**
+	 * Returns which sudo re-authentication methods are available for the signed-in admin
+	 * (e.g. `['password']`, `['oidc']`), plus an optional OIDC provider button label.
+	 */
+	readonly getAdminSudoMethods?: (request: Request) => Promise<AdminSudoMethodsInfo | null>
+	/**
+	 * Starts an OIDC `prompt=login` / `max_age=0` re-authentication flow for `POST /api/forum/admin/sudo/oidc`.
+	 */
+	readonly beginOidcSudo?: (
+		request: Request,
+		returnTo: string | null,
+	) => Promise<OidcSudoStartResult>
 	/** Optional host-injected ops actions invoked via `POST /api/forum/admin/ops/:action`. */
 	readonly opsHandlers?: Readonly<Record<string, OpsActionHandler>>
 }
@@ -933,7 +954,56 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		const status = sessionId
 			? options.runtime.getSudo().status(sessionId)
 			: { active: false, remainingMs: 0 }
-		return c.json(status)
+		if (!options.getAdminSudoMethods) {
+			return c.json(status)
+		}
+		const info = await options.getAdminSudoMethods(c.req.raw)
+		if (!info) {
+			return c.json(status)
+		}
+		return c.json({
+			...status,
+			methods: info.methods,
+			...(info.oidcLabel === undefined ? {} : { oidcLabel: info.oidcLabel }),
+		})
+	})
+
+	app.post(`${adminBase}/sudo/oidc`, async (c) => {
+		if (!options.beginOidcSudo || !options.getAdminSessionId) {
+			return c.json(
+				{
+					error: {
+						code: 'not_implemented',
+						message: 'OIDC sudo re-authentication is not configured on this host',
+					},
+				},
+				501,
+			)
+		}
+		const sessionId = await options.getAdminSessionId(c.req.raw)
+		if (!sessionId) {
+			return c.json(
+				{ error: { code: 'unauthorized', message: 'Sudo needs a browser session' } },
+				401,
+			)
+		}
+		let body: unknown = null
+		try {
+			body = await c.req.json()
+		} catch {
+			body = null
+		}
+		const returnTo =
+			isPlainObject(body) && typeof body.returnTo === 'string' ? body.returnTo : null
+		const result = await options.beginOidcSudo(c.req.raw, returnTo)
+		if (!result.ok) {
+			const status =
+				result.status === 400 || result.status === 401 || result.status === 503
+					? result.status
+					: 403
+			return c.json({ error: { code: 'sudo_oidc_failed', message: result.message } }, status)
+		}
+		return c.json({ url: result.url })
 	})
 
 	app.post(`${adminBase}/sudo`, async (c) => {

@@ -334,9 +334,14 @@ export class ForumApiPlugin extends definePlugin({
 			return redirect(started.value)
 		})
 		app.get('/auth/callback', async (c) => {
-			const login = await auth.completeLogin(c.req.raw)
-			if (login.isErr()) return redirect(`/?login=${login.error.code}`)
-			return redirect(login.value.returnTo, login.value.setCookie)
+			const outcome = await auth.completeCallback(c.req.raw)
+			if (outcome.isErr()) {
+				return redirect(outcome.error.returnTo ?? `/?login=${outcome.error.code}`)
+			}
+			if (outcome.value.kind === 'reauth') {
+				return redirect(outcome.value.returnTo)
+			}
+			return redirect(outcome.value.returnTo, outcome.value.setCookie)
 		})
 		app.post('/auth/logout', async (c) => {
 			this.requireSameOrigin(c.req.raw)

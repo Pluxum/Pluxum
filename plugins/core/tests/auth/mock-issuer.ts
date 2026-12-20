@@ -43,6 +43,7 @@ export async function createMockIssuer() {
 		nameInIdToken: true,
 		tamperNonce: false,
 		clientSecret: undefined as string | undefined,
+		authTime: undefined as number | null | undefined,
 	}
 
 	const sign = (claims: Record<string, unknown>) =>
@@ -75,9 +76,16 @@ export async function createMockIssuer() {
 			return json({ error: 'invalid_client' }, 401)
 		}
 		const { user } = grant
+		const authTime =
+			options.authTime === undefined
+				? Math.floor(Date.now() / 1000)
+				: options.authTime === null
+					? undefined
+					: options.authTime
 		const idToken = await sign({
 			sub: user.sub,
 			nonce: options.tamperNonce ? 'someone-else' : grant.nonce,
+			...(authTime === undefined ? {} : { auth_time: authTime }),
 			...(user.name === undefined || !options.nameInIdToken ? {} : { name: user.name }),
 			...(options.nameInIdToken ? emailClaims(user) : {}),
 			...(user.sid === undefined ? {} : { sid: user.sid }),

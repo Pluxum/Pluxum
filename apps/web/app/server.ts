@@ -18,6 +18,7 @@ import {
 	ForumCorePlugin,
 	ForumFooterPlugin,
 	ForumMarkdownPlugin,
+	type ForumAuth,
 } from '@pluxum/core'
 import {
 	FOLLOWS_MIGRATIONS_DIR,
@@ -286,6 +287,53 @@ async function bootWebHost(): Promise<HostBootState> {
 		return authentication.status === 'authenticated' ? authentication.userId : null
 	}
 
+	// Bind the OIDC re-auth completion handler to the active auth service (re-binding automatically
+	// if the auth plugin is restarted).
+	let boundAuth: ForumAuth | undefined
+	const bindReauthHandler = () => {
+		const auth = runtime.getService('auth')
+		if (!auth || auth === boundAuth) return
+		boundAuth = auth
+		auth.registerReauthHandler(async (event) => {
+			if (!event.ok) {
+				await runtime.recordAudit({
+					actorId: event.userId,
+					action: 'sudo.denied',
+					targetType: 'sudo',
+					targetId: event.userId,
+					detail: { method: event.method, reason: event.reason },
+				})
+				return { ok: false, reason: 'denied' }
+			}
+			const sessionId = adminSessionKey(event.userId, event.request)
+			if (!sessionId) return { ok: false, reason: 'unauthorized' }
+			const forum = runtime.getService('forum')
+			if (!forum || !forum.can(await forum.principalOf(event.userId), 'admin.access')) {
+				await runtime.recordAudit({
+					actorId: event.userId,
+					action: 'sudo.denied',
+					targetType: 'sudo',
+					targetId: event.userId,
+					detail: { method: event.method, reason: 'forbidden' },
+				})
+				return { ok: false, reason: 'forbidden' }
+			}
+			const granted = runtime.getSudo().grant(sessionId, event.method)
+			await runtime.recordAudit({
+				actorId: event.userId,
+				action: 'sudo.grant',
+				targetType: 'sudo',
+				targetId: event.userId,
+				detail: {
+					method: event.method,
+					authTime: event.authTime ?? null,
+					expiresAt: granted.expiresAt ?? null,
+				},
+			})
+			return { ok: true }
+		})
+	}
+
 	const { app: httpApp, ingress } = createPluxumHttpApp({
 		runtime,
 		// Secret writes need a live sudo grant on the caller's own browser session.
@@ -295,9 +343,37 @@ async function bootWebHost(): Promise<HostBootState> {
 			return userId ? adminSessionKey(userId, request) : null
 		},
 		isAdminRequestAuthenticated: async (request) => (await authenticatedUserId(request)) !== null,
+		getAdminSudoMethods: async (request) => {
+			const auth = runtime.getService('auth')
+			if (!auth) return null
+			const userId = await authenticatedUserId(request)
+			if (!userId) return null
+			return {
+				methods: await auth.sudoMethods(userId),
+				oidcLabel: auth.providerLabel(),
+			}
+		},
+		beginOidcSudo: async (request, returnTo) => {
+			const auth = runtime.getService('auth')
+			if (!auth) {
+				return { ok: false, status: 503, message: 'Auth service unavailable' }
+			}
+			bindReauthHandler()
+			const started = await auth.beginReauth(request, returnTo)
+			if (started.isErr()) {
+				const status =
+					started.error.code === 'unavailable'
+						? 503
+						: started.error.code === 'unauthenticated'
+							? 401
+							: 400
+				return { ok: false, status, message: started.error.message }
+			}
+			return { ok: true, url: started.value }
+		},
 		// Password re-authentication for sudo grants (verified through core/auth -> accounts).
-		// Rate-limited per user inside the accounts verifier; OIDC prompt=login re-auth can be added
-		// alongside this handler once an OIDC provider is wired for sudo.
+		// Rate-limited per user inside the accounts verifier; OIDC prompt=login re-auth is handled
+		// via `beginOidcSudo` + `bindReauthHandler`.
 		verifySudo: async (request, body) => {
 			const auth = runtime.getService('auth')
 			if (!auth) {
@@ -415,6 +491,7 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 
 	await runtime.startAll()
+	bindReauthHandler()
 
 	const apiFetch = createInProcessFetch(httpApp)
 	setInProcessApiFetch((request) => apiFetch(request))

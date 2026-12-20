@@ -140,6 +140,30 @@ class FakeAuth extends definePlugin({
 		return verifier ? verifier(userId, password) : null
 	}
 
+	registerPasswordPresence(): () => void {
+		return () => {}
+	}
+
+	hasPassword(): Promise<boolean> {
+		return Promise.resolve(false)
+	}
+
+	registerReauthHandler(): () => void {
+		return () => {}
+	}
+
+	sudoMethods(): Promise<readonly ('password' | 'passkey' | 'oidc')[]> {
+		return Promise.resolve([])
+	}
+
+	beginReauth(): Promise<AuthResult<string>> {
+		return Promise.resolve(Result.err({ code: 'unavailable', message: 'not configured' }))
+	}
+
+	completeCallback() {
+		return Promise.resolve(Result.err({ code: 'unavailable' as const, message: 'not configured' }))
+	}
+
 	passwordLoginAvailable(): boolean {
 		for (const check of this.passwordLogins) {
 			if (check()) return true

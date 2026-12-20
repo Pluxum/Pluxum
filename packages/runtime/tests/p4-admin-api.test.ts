@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { RuntimeDatabase, SqlResult } from '../src/db/driver.ts'
 import { MAX_AUDIT_LOG_LIMIT } from '../src/audit/store.ts'
-import { createPluxumHttpApp, type SudoVerificationResult } from '../src/http/index.ts'
+import {
+	createPluxumHttpApp,
+	type CreatePluxumHttpAppOptions,
+	type SudoVerificationResult,
+} from '../src/http/index.ts'
 import { MemoryPluginRegistryStore } from '../src/installer/registry-store.ts'
 import { PluxumRuntime, RESTART_SUGGESTED_RELOAD_THRESHOLD } from '../src/lifecycle/container.ts'
 import {
@@ -677,6 +681,8 @@ describe('Pluxum admin HTTP APIs (P4 hardening)', () => {
 		readonly secretStore?: MemorySecretStore
 		readonly registryStore?: MemoryPluginRegistryStore
 		readonly verifySudo?: (request: Request, body: unknown) => Promise<SudoVerificationResult>
+		readonly getAdminSudoMethods?: CreatePluxumHttpAppOptions['getAdminSudoMethods']
+		readonly beginOidcSudo?: CreatePluxumHttpAppOptions['beginOidcSudo']
 		readonly opsHandlers?: Readonly<Record<string, () => unknown>>
 		readonly extraPlugins?: readonly Parameters<PluxumRuntime['registerBuiltIn']>[0][]
 	}
@@ -705,6 +711,8 @@ describe('Pluxum admin HTTP APIs (P4 hardening)', () => {
 			isAdminRequestAuthenticated: (request) => request.headers.has('x-signed-in'),
 			getAdminSessionId: (request) => request.headers.get('x-admin-session'),
 			verifySudo: options.verifySudo,
+			getAdminSudoMethods: options.getAdminSudoMethods,
+			beginOidcSudo: options.beginOidcSudo,
 			opsHandlers: options.opsHandlers,
 		})
 		return { runtime, app }
@@ -818,6 +826,57 @@ describe('Pluxum admin HTTP APIs (P4 hardening)', () => {
 			const audit = await runtime.getAuditStore().list({ action: 'sudo.*' })
 			expect(audit.entries.map((e) => e.action).toSorted()).toEqual(['sudo.denied', 'sudo.grant'])
 			expect(JSON.stringify(audit.entries)).not.toContain('correct horse')
+		} finally {
+			await runtime.close()
+		}
+	})
+
+	it('reports sudo methods on GET /sudo and initiates OIDC re-auth via POST /sudo/oidc', async () => {
+		const unconfigured = await setupHardenedApp()
+		try {
+			const res = await unconfigured.app.request('/api/forum/admin/sudo/oidc', {
+				method: 'POST',
+				headers: jsonHeaders,
+				body: JSON.stringify({ returnTo: '/admin/plugins' }),
+			})
+			expect(res.status).toBe(501)
+		} finally {
+			await unconfigured.runtime.close()
+		}
+
+		const { runtime, app } = await setupHardenedApp({
+			getAdminSudoMethods: async () => ({ methods: ['oidc'], oidcLabel: 'Zitadel' }),
+			beginOidcSudo: async (_request, returnTo) => ({
+				ok: true,
+				url: `https://idp.test/authorize?prompt=login&max_age=0&returnTo=${encodeURIComponent(returnTo ?? '')}`,
+			}),
+		})
+		try {
+			const statusRes = await app.request('/api/forum/admin/sudo', { headers: jsonHeaders })
+			expect(statusRes.status).toBe(200)
+			expect(await readJsonRecord(statusRes)).toEqual({
+				active: false,
+				remainingMs: 0,
+				methods: ['oidc'],
+				oidcLabel: 'Zitadel',
+			})
+
+			const noSession = await app.request('/api/forum/admin/sudo/oidc', {
+				method: 'POST',
+				headers: { 'x-admin-actor': 'admin-h', 'content-type': 'application/json' },
+				body: JSON.stringify({ returnTo: '/admin/plugins' }),
+			})
+			expect(noSession.status).toBe(401)
+
+			const startRes = await app.request('/api/forum/admin/sudo/oidc', {
+				method: 'POST',
+				headers: jsonHeaders,
+				body: JSON.stringify({ returnTo: '/admin/plugins' }),
+			})
+			expect(startRes.status).toBe(200)
+			expect(await readJsonRecord(startRes)).toEqual({
+				url: 'https://idp.test/authorize?prompt=login&max_age=0&returnTo=%2Fadmin%2Fplugins',
+			})
 		} finally {
 			await runtime.close()
 		}

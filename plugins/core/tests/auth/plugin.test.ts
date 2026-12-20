@@ -158,6 +158,206 @@ describe('ForumAuthPlugin without a session store', () => {
 	})
 })
 
+function createMemoryRedis(): RedisManagerLike {
+	const hashes = new Map<string, Map<string, string>>()
+	const strings = new Map<string, string>()
+	return {
+		available: true,
+		connectionIds: () => ['session'],
+		has: (id = 'session') => id === 'session',
+		getClient: () => undefined,
+		ping: async () => 1,
+		close: async () => {},
+		evalScript: async (script, input) => {
+			const decode = (reply: unknown) =>
+				(script.decode ? script.decode(reply) : reply) as never
+			switch (script.name) {
+				case 'forum.session.create': {
+					const [hashKey = ''] = input.keys
+					const [, userId = '', sid = '', createdAt = '', expiresAt = '', , ua = ''] = input.args
+					hashes.set(
+						hashKey,
+						new Map([
+							['userId', userId],
+							['sid', sid],
+							['createdAt', createdAt],
+							['seenAt', createdAt],
+							['expiresAt', expiresAt],
+							['ua', ua],
+						]),
+					)
+					return decode(1)
+				}
+				case 'forum.session.touch': {
+					const [hashKey = ''] = input.keys
+					const [now = '0'] = input.args
+					const entry = hashes.get(hashKey)
+					if (!entry) return decode(null)
+					if (Number(entry.get('expiresAt') ?? '0') - Number(now) <= 0) {
+						hashes.delete(hashKey)
+						return decode(null)
+					}
+					entry.set('seenAt', now)
+					return decode(entry.get('userId') ?? null)
+				}
+				case 'forum.login-state.put': {
+					const [key = ''] = input.keys
+					const [value = ''] = input.args
+					strings.set(key, value)
+					return decode(1)
+				}
+				case 'forum.login-state.take': {
+					const [key = ''] = input.keys
+					const value = strings.get(key) ?? null
+					strings.delete(key)
+					return decode(value)
+				}
+				default:
+					throw new Error(`Unexpected script in memory redis: ${script.name}`)
+			}
+		},
+	}
+}
+
+describe('ForumAuthPlugin OIDC sudo re-authentication', () => {
+	it('reports sudo methods accurately and completes OIDC prompt=login re-auth without replacing the session', async () => {
+		const issuer = await createMockIssuer()
+		vi.stubGlobal('fetch', issuer.fetch)
+		const sub = subject()
+		await using env = await startAuth({
+			redis: createMemoryRedis(),
+			config: configured({ adminSubjects: [sub] }),
+		})
+		const { auth, core } = env
+
+		const loginStart = (await auth.beginLogin('/')).unwrap()
+		const loginCallback = issuer.authorize(loginStart, { sub, name: 'Ada' })
+		const loginResult = (await auth.completeCallback(new Request(loginCallback))).unwrap()
+		expect(loginResult.kind).toBe('login')
+		if (loginResult.kind !== 'login') throw new Error('expected login')
+		const sessionId = sessionIdOf(loginResult.setCookie)
+		const authCheck = await auth.authenticate(withSession(sessionId))
+		if (authCheck.status !== 'authenticated') throw new Error('expected authenticated session')
+		const userId = authCheck.userId
+
+		// OIDC user without local password reports ['oidc'].
+		expect(await auth.sudoMethods(userId)).toEqual(['oidc'])
+		const withdrawPresence = auth.registerPasswordPresence(async () => true)
+		expect(await auth.sudoMethods(userId)).toEqual(['password', 'oidc'])
+		withdrawPresence()
+		expect(await auth.sudoMethods(userId)).toEqual(['oidc'])
+
+		// Local user reports [] without password presence, ['password'] with it, never 'oidc'.
+		const localUser = (
+			await core.ensureUser({ subject: `local:${crypto.randomUUID()}`, displayName: 'Local' })
+		).unwrap()
+		expect(await auth.sudoMethods(localUser.id)).toEqual([])
+		const localSession = sessionIdOf(await auth.openSession(localUser.id, 'vitest'))
+		const localReauth = await auth.beginReauth(withSession(localSession), '/admin/plugins')
+		expect(localReauth.isErr() && localReauth.error.code).toBe('rejected')
+
+		const events: Array<{ ok: boolean; reason?: string; method: string; userId: string }> = []
+		auth.registerReauthHandler((event) => {
+			events.push({
+				ok: event.ok,
+				reason: event.ok ? undefined : event.reason,
+				method: event.method,
+				userId: event.userId,
+			})
+			return { ok: true }
+		})
+
+		// Successful re-auth sends prompt=login & max_age=0 and keeps existing cookie intact.
+		const reauthUrl = (
+			await auth.beginReauth(withSession(sessionId), '/admin/plugins?status=running')
+		).unwrap()
+		const parsedReauth = new URL(reauthUrl)
+		expect(parsedReauth.searchParams.get('prompt')).toBe('login')
+		expect(parsedReauth.searchParams.get('max_age')).toBe('0')
+		expect(parsedReauth.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/forum/auth/callback`)
+
+		const reauthCallback = issuer.authorize(reauthUrl, { sub, name: 'Ada' })
+		const completed = (
+			await auth.completeCallback(
+				new Request(reauthCallback, { headers: { cookie: `${COOKIE}=${sessionId}` } }),
+			)
+		).unwrap()
+		expect(completed).toEqual({
+			kind: 'reauth',
+			returnTo: '/admin/plugins?status=running&sudo=ok',
+		})
+		expect(events).toEqual([{ ok: true, reason: undefined, method: 'oidc', userId }])
+
+		// Replaying a reauth state fails.
+		const replay = await auth.completeCallback(
+			new Request(reauthCallback, { headers: { cookie: `${COOKIE}=${sessionId}` } }),
+		)
+		expect(replay.isErr()).toBe(true)
+
+		// Wrong subject at IdP fails with mismatch and does not grant sudo.
+		const mismatchUrl = (await auth.beginReauth(withSession(sessionId), '/admin/plugins')).unwrap()
+		const mismatchCb = issuer.authorize(mismatchUrl, { sub: subject(), name: 'Other' })
+		const mismatch = await auth.completeCallback(
+			new Request(mismatchCb, { headers: { cookie: `${COOKIE}=${sessionId}` } }),
+		)
+		expect(mismatch.isErr() && mismatch.error.returnTo).toBe('/admin/plugins?sudo=mismatch')
+
+		// Missing or stale auth_time fails closed with stale.
+		issuer.options.authTime = null
+		const noAuthTimeUrl = (await auth.beginReauth(withSession(sessionId), '/admin/plugins')).unwrap()
+		const noAuthTimeCb = issuer.authorize(noAuthTimeUrl, { sub, name: 'Ada' })
+		const noAuthTime = await auth.completeCallback(
+			new Request(noAuthTimeCb, { headers: { cookie: `${COOKIE}=${sessionId}` } }),
+		)
+		expect(noAuthTime.isErr() && noAuthTime.error.returnTo).toBe('/admin/plugins?sudo=stale')
+
+		issuer.options.authTime = Math.floor(Date.now() / 1000) - 300
+		const staleUrl = (await auth.beginReauth(withSession(sessionId), '/admin/plugins')).unwrap()
+		const staleCb = issuer.authorize(staleUrl, { sub, name: 'Ada' })
+		const stale = await auth.completeCallback(
+			new Request(staleCb, { headers: { cookie: `${COOKIE}=${sessionId}` } }),
+		)
+		expect(stale.isErr() && stale.error.returnTo).toBe('/admin/plugins?sudo=stale')
+		issuer.options.authTime = undefined
+
+		// Different browser session cannot redeem another session's reauth callback.
+		const otherSession = sessionIdOf(await auth.openSession(userId, 'other-browser'))
+		const sessionUrl = (await auth.beginReauth(withSession(sessionId), '/admin/plugins')).unwrap()
+		const sessionCb = issuer.authorize(sessionUrl, { sub, name: 'Ada' })
+		const wrongSession = await auth.completeCallback(
+			new Request(sessionCb, { headers: { cookie: `${COOKIE}=${otherSession}` } }),
+		)
+		expect(wrongSession.isErr() && wrongSession.error.returnTo).toBe('/admin/plugins?sudo=expired')
+
+		// Provider cancellation redirects back to returnTo with sudo=canceled.
+		const cancelUrl = (await auth.beginReauth(withSession(sessionId), '/admin/plugins')).unwrap()
+		const cancelState = new URL(cancelUrl).searchParams.get('state')
+		const canceled = await auth.completeCallback(
+			new Request(`${ORIGIN}/api/forum/auth/callback?error=access_denied&state=${cancelState}`, {
+				headers: { cookie: `${COOKIE}=${sessionId}` },
+			}),
+		)
+		expect(canceled.isErr() && canceled.error.returnTo).toBe('/admin/plugins?sudo=canceled')
+
+		// completeLogin refuses a reauth state and never opens a new session.
+		const guardUrl = (await auth.beginReauth(withSession(sessionId), '/admin/plugins')).unwrap()
+		const guardCb = issuer.authorize(guardUrl, { sub, name: 'Ada' })
+		const blocked = await auth.completeLogin(
+			new Request(guardCb, { headers: { cookie: `${COOKIE}=${sessionId}` } }),
+		)
+		expect(blocked.isErr() && blocked.error.code).toBe('rejected')
+
+		expect(events.map((e) => (e.ok ? 'ok' : e.reason))).toEqual([
+			'ok',
+			'mismatch',
+			'stale',
+			'stale',
+			'expired',
+			'canceled',
+		])
+	})
+})
+
 // Live checks against the dev valkey; set FORUM_TEST_REDIS_URL to enable. They use database 13:
 // 0–2 of the same Valkey belong to the running forum, 13–15 are for live tests.
 const liveUrl = process.env.FORUM_TEST_REDIS_URL

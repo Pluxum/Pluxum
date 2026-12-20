@@ -966,8 +966,16 @@ msgid "修改密码后，其他已登录设备将自动退出登录。"
 msgstr "修改密码后，其他已登录设备将自动退出登录。"
 
 #: app/routes/admin-plugins.tsx
+msgid "修改或删除密钥前需通过 {oidcLabel} 重新验证身份。"
+msgstr "修改或删除密钥前需通过 {oidcLabel} 重新验证身份。"
+
+#: app/routes/admin-plugins.tsx
 msgid "修改或删除密钥前需重新验证密码。"
 msgstr "修改或删除密钥前需重新验证密码。"
+
+#: app/routes/admin-plugins.tsx
+msgid "修改或删除密钥前需重新验证身份。"
+msgstr "修改或删除密钥前需重新验证身份。"
 
 #: app/routes/thread.tsx
 msgid "修改标题"
@@ -2340,6 +2348,10 @@ msgstr "已复制短链"
 msgid "已复制链接"
 msgstr "已复制链接"
 
+#: app/routes/admin-plugins.tsx
+msgid "已完成身份验证，密钥操作已临时解锁。"
+msgstr "已完成身份验证，密钥操作已临时解锁。"
+
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "已封禁"
 msgstr "已封禁"
@@ -2421,6 +2433,10 @@ msgstr "已设现场帖"
 #: app/routes/admin-plugins.tsx
 msgid "已设置"
 msgstr "已设置"
+
+#: app/routes/admin-plugins.tsx
+msgid "已通过 {oidcLabel} 重新验证，修改或删除密钥已临时解锁。"
+msgstr "已通过 {oidcLabel} 重新验证，修改或删除密钥已临时解锁。"
 
 #: app/routes/admin-plugins.tsx
 msgid "已配置密钥（只写）"
@@ -2571,6 +2587,10 @@ msgstr "当前筛选条件较严格，可尝试重置筛选后重新搜索"
 #: app/routes/admin-plugins.tsx
 msgid "当前账号密码"
 msgstr "当前账号密码"
+
+#: app/routes/admin-plugins.tsx
+msgid "当前账号未绑定本地密码，且暂无可用的外部重新验证方式。"
+msgstr "当前账号未绑定本地密码，且暂无可用的外部重新验证方式。"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "待发布的定时内容"
@@ -3254,6 +3274,10 @@ msgstr "无法从名称生成标识，请手动填写"
 #: ../../plugins/modes/src/web/wiki/wiki.tsx
 msgid "无法切换 Wiki 协作"
 msgstr "无法切换 Wiki 协作"
+
+#: app/routes/admin-plugins.tsx
+msgid "无法发起 OIDC 验证，请重试"
+msgstr "无法发起 OIDC 验证，请重试"
 
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "无法开启现场模式"
@@ -5116,6 +5140,22 @@ msgstr "跳转到指定页"
 msgid "跳转到指定页（第 {page} / {pages} 页）"
 msgstr "跳转到指定页（第 {page} / {pages} 页）"
 
+#: app/routes/admin-plugins.tsx
+msgid "身份已验证，修改或删除密钥已临时解锁。"
+msgstr "身份已验证，修改或删除密钥已临时解锁。"
+
+#: app/routes/admin-plugins.tsx
+msgid "身份提供商暂时不可用，请稍后重试。"
+msgstr "身份提供商暂时不可用，请稍后重试。"
+
+#: app/routes/admin-plugins.tsx
+msgid "身份验证失败，请重试。"
+msgstr "身份验证失败，请重试。"
+
+#: app/routes/admin-plugins.tsx
+msgid "身份验证已取消。"
+msgstr "身份验证已取消。"
+
 #: app/routes/thread.tsx
 msgid "转为主题帖"
 msgstr "转为主题帖"
@@ -5338,6 +5378,10 @@ msgstr "通知与隐私"
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "通知筛选"
 msgstr "通知筛选"
+
+#: app/routes/admin-plugins.tsx
+msgid "通过 {oidcLabel} 验证"
+msgstr "通过 {oidcLabel} 验证"
 
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
@@ -5624,6 +5668,22 @@ msgstr "驳回"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "驳回举报"
 msgstr "驳回举报"
+
+#: app/routes/admin-plugins.tsx
+msgid "验证失败：当前账号没有管理员权限。"
+msgstr "验证失败：当前账号没有管理员权限。"
+
+#: app/routes/admin-plugins.tsx
+msgid "验证失败：登录的身份提供商账号与当前账号不一致。"
+msgstr "验证失败：登录的身份提供商账号与当前账号不一致。"
+
+#: app/routes/admin-plugins.tsx
+msgid "验证失败：身份提供商未返回有效的最新认证时间（auth_time）。"
+msgstr "验证失败：身份提供商未返回有效的最新认证时间（auth_time）。"
+
+#: app/routes/admin-plugins.tsx
+msgid "验证请求已过期或会话已变更，请重试。"
+msgstr "验证请求已过期或会话已变更，请重试。"
 
 #: app/routes/admin-plugins.tsx
 msgid "验证身份"

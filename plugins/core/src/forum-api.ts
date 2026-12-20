@@ -72,6 +72,7 @@ const METHODS = [
 	'threadCategorySlugs',
 	'ensureUser',
 	'findUserBySubject',
+	'findUserSubject',
 	'listGlobalAdminSubjects',
 	'setContactEmail',
 	'contactEmail',

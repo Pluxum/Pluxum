@@ -966,8 +966,16 @@ msgid "修改密码后，其他已登录设备将自动退出登录。"
 msgstr "Changing your password will sign out all other logged-in devices."
 
 #: app/routes/admin-plugins.tsx
+msgid "修改或删除密钥前需通过 {oidcLabel} 重新验证身份。"
+msgstr "Re-authenticate with {oidcLabel} before changing or deleting secrets."
+
+#: app/routes/admin-plugins.tsx
 msgid "修改或删除密钥前需重新验证密码。"
 msgstr "Re-enter your password before changing or deleting secrets."
+
+#: app/routes/admin-plugins.tsx
+msgid "修改或删除密钥前需重新验证身份。"
+msgstr "Re-authenticate before changing or deleting secrets."
 
 #: app/routes/thread.tsx
 msgid "修改标题"
@@ -2340,6 +2348,10 @@ msgstr "Short link copied"
 msgid "已复制链接"
 msgstr "Link copied"
 
+#: app/routes/admin-plugins.tsx
+msgid "已完成身份验证，密钥操作已临时解锁。"
+msgstr "Identity verified. Secret actions are temporarily unlocked."
+
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "已封禁"
 msgstr "Banned"
@@ -2421,6 +2433,10 @@ msgstr "Live Mode set"
 #: app/routes/admin-plugins.tsx
 msgid "已设置"
 msgstr "Set"
+
+#: app/routes/admin-plugins.tsx
+msgid "已通过 {oidcLabel} 重新验证，修改或删除密钥已临时解锁。"
+msgstr "Verified via {oidcLabel}. Changing or deleting secrets is temporarily unlocked."
 
 #: app/routes/admin-plugins.tsx
 msgid "已配置密钥（只写）"
@@ -2571,6 +2587,10 @@ msgstr "Current filters are too narrow. Try resetting them and searching again."
 #: app/routes/admin-plugins.tsx
 msgid "当前账号密码"
 msgstr "Current account password"
+
+#: app/routes/admin-plugins.tsx
+msgid "当前账号未绑定本地密码，且暂无可用的外部重新验证方式。"
+msgstr "This account has no local password and no external re-authentication method is available."
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "待发布的定时内容"
@@ -3254,6 +3274,10 @@ msgstr "A slug could not be made from the name; please enter one"
 #: ../../plugins/modes/src/web/wiki/wiki.tsx
 msgid "无法切换 Wiki 协作"
 msgstr "Unable to toggle Wiki mode"
+
+#: app/routes/admin-plugins.tsx
+msgid "无法发起 OIDC 验证，请重试"
+msgstr "Unable to start OIDC verification. Please try again."
 
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "无法开启现场模式"
@@ -5116,6 +5140,22 @@ msgstr "Jump to page"
 msgid "跳转到指定页（第 {page} / {pages} 页）"
 msgstr "Jump to page (page {page} of {pages})"
 
+#: app/routes/admin-plugins.tsx
+msgid "身份已验证，修改或删除密钥已临时解锁。"
+msgstr "Identity verified. Changing or deleting secrets is temporarily unlocked."
+
+#: app/routes/admin-plugins.tsx
+msgid "身份提供商暂时不可用，请稍后重试。"
+msgstr "The identity provider is temporarily unavailable. Please try again later."
+
+#: app/routes/admin-plugins.tsx
+msgid "身份验证失败，请重试。"
+msgstr "Identity verification failed. Please try again."
+
+#: app/routes/admin-plugins.tsx
+msgid "身份验证已取消。"
+msgstr "Identity verification was canceled."
+
 #: app/routes/thread.tsx
 msgid "转为主题帖"
 msgstr "Convert to thread"
@@ -5338,6 +5378,10 @@ msgstr "Notifications & Privacy"
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "通知筛选"
 msgstr "Notification filter"
+
+#: app/routes/admin-plugins.tsx
+msgid "通过 {oidcLabel} 验证"
+msgstr "Verify with {oidcLabel}"
 
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
@@ -5624,6 +5668,22 @@ msgstr "Dismiss"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "驳回举报"
 msgstr "Dismiss report"
+
+#: app/routes/admin-plugins.tsx
+msgid "验证失败：当前账号没有管理员权限。"
+msgstr "Verification failed: this account does not have admin access."
+
+#: app/routes/admin-plugins.tsx
+msgid "验证失败：登录的身份提供商账号与当前账号不一致。"
+msgstr "Verification failed: the identity provider account does not match your current account."
+
+#: app/routes/admin-plugins.tsx
+msgid "验证失败：身份提供商未返回有效的最新认证时间（auth_time）。"
+msgstr "Verification failed: the identity provider did not return a fresh auth_time claim."
+
+#: app/routes/admin-plugins.tsx
+msgid "验证请求已过期或会话已变更，请重试。"
+msgstr "The verification request expired or your session changed. Please try again."
 
 #: app/routes/admin-plugins.tsx
 msgid "验证身份"

@@ -28,6 +28,8 @@ export type OidcIdentity = Readonly<{
 	subject: string
 	/** Provider session ID, when the provider issues one; needed for back-channel logout. */
 	sid: string | undefined
+	/** Authentication time (Unix epoch seconds) from the ID token `auth_time` claim, when present. */
+	authTime?: number
 	/** Best available human-readable name; may be empty. */
 	name: string
 	/** Optional ASCII username hint from `preferred_username` or `email`. */
@@ -103,6 +105,8 @@ export class OidcClient {
 			state: string
 			nonce: string
 			codeChallenge: string
+			prompt?: 'login'
+			maxAge?: number
 		}>,
 	): Promise<string> {
 		const { authorizationEndpoint } = await this.discover()
@@ -115,6 +119,8 @@ export class OidcClient {
 		url.searchParams.set('nonce', input.nonce)
 		url.searchParams.set('code_challenge', input.codeChallenge)
 		url.searchParams.set('code_challenge_method', 'S256')
+		if (input.prompt !== undefined) url.searchParams.set('prompt', input.prompt)
+		if (input.maxAge !== undefined) url.searchParams.set('max_age', String(input.maxAge))
 		return url.href
 	}
 
@@ -171,9 +177,14 @@ export class OidcClient {
 			}
 		}
 		const preferredUsername = usernameOf(claims)
+		const authTime =
+			typeof claims.auth_time === 'number' && Number.isFinite(claims.auth_time)
+				? claims.auth_time
+				: undefined
 		return {
 			subject,
 			sid: text(claims.sid),
+			...(authTime === undefined ? {} : { authTime }),
 			name,
 			...(preferredUsername === undefined ? {} : { preferredUsername }),
 			...(email === undefined ? {} : { email }),

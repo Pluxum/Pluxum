@@ -6,11 +6,13 @@ import {
 	type ErrorKey,
 	type ErrorParams,
 } from '@pluxum/domain'
+import { isOidcAuthTimeFresh, type SudoMethod } from '@pluxum/runtime'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { z } from 'zod'
+import { GHOST_SUBJECT } from '../removals.ts'
 import { ForumAuthConfig } from './config.ts'
-import { matchesSha256, pkceChallenge, randomToken } from './crypto.ts'
+import { matchesSha256, pkceChallenge, randomToken, sha256Hex } from './crypto.ts'
 import { OidcClient, OidcRejectedError, OidcUnavailableError, type OidcSettings } from './oidc.ts'
 import { SessionStore } from './sessions.ts'
 
@@ -84,10 +86,48 @@ export type RequestAuthenticator = Readonly<{
 	authenticate: (request: Request) => Promise<Authentication | null>
 }>
 
+const DEFAULT_REAUTH_RETURN_TO = '/admin/plugins'
+
+export type CallbackOutcome =
+	| Readonly<{ kind: 'login'; returnTo: string; setCookie: string }>
+	| Readonly<{ kind: 'reauth'; returnTo: string }>
+
+export type CallbackFailure = AuthFailure & Readonly<{ returnTo?: string }>
+
+export type ReauthResult =
+	| Readonly<{ ok: true }>
+	| Readonly<{ ok: false; reason: 'forbidden' | 'unauthorized' | 'denied' }>
+
+export type ReauthEvent =
+	| Readonly<{
+			ok: true
+			request: Request
+			userId: string
+			subject: string
+			authTime: number | undefined
+			method: 'oidc'
+	  }>
+	| Readonly<{
+			ok: false
+			request: Request
+			userId: string
+			reason: 'canceled' | 'mismatch' | 'stale' | 'expired' | 'denied' | 'unavailable'
+			method: 'oidc'
+	  }>
+
+export type ReauthHandler = (event: ReauthEvent) => Promise<ReauthResult> | ReauthResult
+
+export type PasswordVerifier = (userId: string, password: string) => Promise<boolean>
+export type PasswordPresenceChecker = (userId: string) => Promise<boolean>
+
 const LoginState = z.object({
 	codeVerifier: z.string(),
 	nonce: z.string(),
 	returnTo: z.string(),
+	purpose: z.enum(['login', 'reauth']).optional(),
+	reauthUserId: z.string().optional(),
+	reauthSubject: z.string().optional(),
+	reauthSessionHash: z.string().optional(),
 })
 
 const fail = (code: AuthFailure['code'], error: string | ErrorDetail): Result<never, AuthFailure> =>
@@ -96,11 +136,27 @@ const NOT_CONFIGURED = errorDetail('login.not_configured')
 const TRY_LATER = errorDetail('login.unavailable')
 
 /** A same-origin path to return to after login; anything that could leave the origin becomes `/`. */
-function safeReturnTo(value: string | null): string {
-	if (value === null || value.length > 512) return '/'
+function safeReturnTo(value: string | null, fallback = '/'): string {
+	if (value === null || value.length > 512) return fallback
 	// One leading slash only: `//host` and `/\host` are read by browsers as another origin.
 	// Printable ASCII only: a real path-and-query is percent-encoded, and nothing else is needed.
-	return /^\/(?![/\\])[\x21-\x7E]*$/.test(value) ? value : '/'
+	return /^\/(?![/\\])[\x21-\x7E]*$/.test(value) ? value : fallback
+}
+
+function withQueryParam(path: string, key: string, value: string): string {
+	const url = new URL(path, 'https://placeholder.local')
+	url.searchParams.set(key, value)
+	return `${url.pathname}${url.search}${url.hash}`
+}
+
+function isOidcSubject(subject: string): boolean {
+	return (
+		subject !== '' &&
+		subject !== GHOST_SUBJECT &&
+		!subject.startsWith('local:') &&
+		!subject.startsWith(TEST_SUBJECT_PREFIX) &&
+		!subject.startsWith('bot:')
+	)
 }
 
 function readCookie(request: Request, name: string): string | null {
@@ -121,15 +177,17 @@ function displayNameOf(name: string): string {
 	return cut || FALLBACK_DISPLAY_NAME
 }
 
-export type PasswordVerifier = (userId: string, password: string) => Promise<boolean>
-
 export interface ForumAuth {
 	registerRequestAuthenticator(authenticator: RequestAuthenticator): () => void
 	registerMailer(mailer: TransactionalMailer): () => void
 	mailer(): TransactionalMailer | undefined
 	registerPasswordLogin(isEnabled?: () => boolean): () => void
 	registerPasswordVerifier(verifier: PasswordVerifier): () => void
+	registerPasswordPresence(checker: PasswordPresenceChecker): () => void
+	registerReauthHandler(handler: ReauthHandler): () => void
 	verifyPassword(userId: string, password: string): Promise<boolean | null>
+	hasPassword(userId: string): Promise<boolean>
+	sudoMethods(userId: string): Promise<readonly SudoMethod[]>
 	passwordLoginAvailable(): boolean
 	adminSubjects(): readonly string[]
 	loginAvailable(): boolean
@@ -139,7 +197,9 @@ export interface ForumAuth {
 	authenticate(request: Request): Promise<Authentication>
 	allowsOrigin(request: Request): boolean
 	beginLogin(returnTo: string | null): Promise<AuthResult<string>>
+	beginReauth(request: Request, returnTo: string | null): Promise<AuthResult<string>>
 	completeLogin(request: Request): Promise<AuthResult<CompletedLogin>>
+	completeCallback(request: Request): Promise<Result<CallbackOutcome, CallbackFailure>>
 	logout(request: Request): Promise<Logout>
 	logoutEverywhere(request: Request): Promise<AuthResult<Logout>>
 	revokeUserSessions(userId: string): Promise<number>
@@ -174,6 +234,8 @@ export class ForumAuthPlugin
 {
 	private readonly passwordLogins = new Set<() => boolean>()
 	private readonly passwordVerifiers: PasswordVerifier[] = []
+	private readonly passwordPresenceCheckers: PasswordPresenceChecker[] = []
+	private readonly reauthHandlers: ReauthHandler[] = []
 	private readonly mailers: TransactionalMailer[] = []
 	private readonly requestAuthenticators = new Map<string, RequestAuthenticator>()
 	private sessions!: SessionStore
@@ -211,7 +273,11 @@ export class ForumAuthPlugin
 			mailer: this.mailer.bind(this),
 			registerPasswordLogin: this.registerPasswordLogin.bind(this),
 			registerPasswordVerifier: this.registerPasswordVerifier.bind(this),
+			registerPasswordPresence: this.registerPasswordPresence.bind(this),
+			registerReauthHandler: this.registerReauthHandler.bind(this),
 			verifyPassword: this.verifyPassword.bind(this),
+			hasPassword: this.hasPassword.bind(this),
+			sudoMethods: this.sudoMethods.bind(this),
 			passwordLoginAvailable: this.passwordLoginAvailable.bind(this),
 			adminSubjects: this.adminSubjects.bind(this),
 			loginAvailable: this.loginAvailable.bind(this),
@@ -221,7 +287,9 @@ export class ForumAuthPlugin
 			authenticate: this.authenticate.bind(this),
 			allowsOrigin: this.allowsOrigin.bind(this),
 			beginLogin: this.beginLogin.bind(this),
+			beginReauth: this.beginReauth.bind(this),
 			completeLogin: this.completeLogin.bind(this),
+			completeCallback: this.completeCallback.bind(this),
 			logout: this.logout.bind(this),
 			logoutEverywhere: this.logoutEverywhere.bind(this),
 			revokeUserSessions: this.revokeUserSessions.bind(this),
@@ -301,6 +369,46 @@ export class ForumAuthPlugin
 		const verifier = this.passwordVerifiers.at(-1)
 		if (!verifier) return null
 		return verifier(userId, password)
+	}
+
+	/** Registers a lookup answering whether a user has a local password record. Latest wins. */
+	registerPasswordPresence(checker: PasswordPresenceChecker): () => void {
+		this.passwordPresenceCheckers.push(checker)
+		return () => {
+			const index = this.passwordPresenceCheckers.indexOf(checker)
+			if (index >= 0) this.passwordPresenceCheckers.splice(index, 1)
+		}
+	}
+
+	/** Whether the user has a local password record that can be used for sudo re-authentication. */
+	async hasPassword(userId: string): Promise<boolean> {
+		const checker = this.passwordPresenceCheckers.at(-1)
+		if (!checker) return false
+		return checker(userId)
+	}
+
+	/** Registers the host callback invoked when an OIDC re-authentication completes. Latest wins. */
+	registerReauthHandler(handler: ReauthHandler): () => void {
+		this.reauthHandlers.push(handler)
+		return () => {
+			const index = this.reauthHandlers.indexOf(handler)
+			if (index >= 0) this.reauthHandlers.splice(index, 1)
+		}
+	}
+
+	/** Re-authentication methods currently available for the given signed-in user. */
+	async sudoMethods(userId: string): Promise<readonly SudoMethod[]> {
+		const methods: SudoMethod[] = []
+		if (await this.hasPassword(userId)) {
+			methods.push('password')
+		}
+		if (this.oidc !== undefined) {
+			const subject = await this.forum.findUserSubject(userId)
+			if (subject !== null && isOidcSubject(subject)) {
+				methods.push('oidc')
+			}
+		}
+		return methods
 	}
 
 	/** Whether a running plugin signs people in with email and password right now. */
@@ -401,17 +509,94 @@ export class ForumAuthPlugin
 		}
 	}
 
+	async beginReauth(request: Request, returnTo: string | null): Promise<AuthResult<string>> {
+		const oidc = this.oidc
+		if (!oidc) return fail('unavailable', NOT_CONFIGURED)
+		const sessionId = this.sessionIdOf(request)
+		if (sessionId === null) return fail('unauthenticated', errorDetail('auth.required'))
+		let userId: string | null
+		try {
+			userId = await this.sessions.touch(sessionId)
+		} catch (error) {
+			this.ctx.log.error('forum session lookup failed', { error })
+			return fail('unavailable', TRY_LATER)
+		}
+		if (userId === null) return fail('unauthenticated', errorDetail('auth.required'))
+		const subject = await this.forum.findUserSubject(userId)
+		if (subject === null || !isOidcSubject(subject)) {
+			return fail('rejected', '当前账号不是 OIDC 账号，无法通过身份提供商重新验证')
+		}
+		const state = randomToken()
+		const nonce = randomToken()
+		const codeVerifier = randomToken()
+		const pending: z.infer<typeof LoginState> = {
+			codeVerifier,
+			nonce,
+			returnTo: safeReturnTo(returnTo, DEFAULT_REAUTH_RETURN_TO),
+			purpose: 'reauth',
+			reauthUserId: userId,
+			reauthSubject: subject,
+			reauthSessionHash: await sha256Hex(sessionId),
+		}
+		try {
+			const url = await oidc.authorizationUrl({
+				redirectUri: this.redirectUri(),
+				state,
+				nonce,
+				codeChallenge: await pkceChallenge(codeVerifier),
+				prompt: 'login',
+				maxAge: 0,
+			})
+			await this.sessions.putLoginState(state, JSON.stringify(pending), LOGIN_STATE_TTL_SECONDS)
+			return Result.ok(url)
+		} catch (error) {
+			this.ctx.log.error('forum reauth could not start', { error })
+			return fail('unavailable', TRY_LATER)
+		}
+	}
+
 	async completeLogin(request: Request): Promise<AuthResult<CompletedLogin>> {
+		const outcome = await this.processCallback(request, false)
+		if (outcome.isErr()) return Result.err(outcome.error)
+		if (outcome.value.kind !== 'login') {
+			return fail('rejected', '登录已过期，请重新登录')
+		}
+		return Result.ok({ returnTo: outcome.value.returnTo, setCookie: outcome.value.setCookie })
+	}
+
+	async completeCallback(request: Request): Promise<Result<CallbackOutcome, CallbackFailure>> {
+		return this.processCallback(request, true)
+	}
+
+	private async processCallback(
+		request: Request,
+		allowReauth: boolean,
+	): Promise<Result<CallbackOutcome, CallbackFailure>> {
 		const oidc = this.oidc
 		if (!oidc) return fail('unavailable', NOT_CONFIGURED)
 		const params = new URL(request.url).searchParams
 		const state = params.get('state')
 		if (state === null) return fail('rejected', '登录请求无效')
+		let pendingData: z.infer<typeof LoginState>
 		try {
 			// Taken before anything else: a state is good for one attempt whatever its outcome.
 			const stored = await this.sessions.takeLoginState(state)
 			const pending = stored === null ? null : LoginState.safeParse(JSON.parse(stored))
 			if (!pending?.success) return fail('rejected', '登录已过期，请重新登录')
+			pendingData = pending.data
+		} catch (error) {
+			this.ctx.log.error('forum login state lookup failed', { error })
+			return fail('unavailable', TRY_LATER)
+		}
+
+		if (pendingData.purpose === 'reauth') {
+			if (!allowReauth) {
+				return fail('rejected', '登录已过期，请重新登录')
+			}
+			return this.completeReauth(request, params, oidc, pendingData)
+		}
+
+		try {
 			const code = params.get('code')
 			if (code === null) {
 				// The provider reports a refusal (`error=access_denied` and the like) the same way.
@@ -419,9 +604,9 @@ export class ForumAuthPlugin
 			}
 			const identity = await oidc.redeem({
 				code,
-				codeVerifier: pending.data.codeVerifier,
+				codeVerifier: pendingData.codeVerifier,
 				redirectUri: this.redirectUri(),
-				nonce: pending.data.nonce,
+				nonce: pendingData.nonce,
 				clientSecret: await this.clientSecret(),
 			})
 			const core = this.forum
@@ -450,7 +635,8 @@ export class ForumAuthPlugin
 				userAgent: request.headers.get('user-agent'),
 			})
 			return Result.ok({
-				returnTo: pending.data.returnTo,
+				kind: 'login',
+				returnTo: pendingData.returnTo,
 				setCookie: this.cookie(id, this.ctx.config.session.absoluteTtlSeconds),
 			})
 		} catch (error) {
@@ -460,6 +646,113 @@ export class ForumAuthPlugin
 			}
 			this.ctx.log.error('forum login could not complete', { error })
 			return fail('unavailable', TRY_LATER)
+		}
+	}
+
+	private async completeReauth(
+		request: Request,
+		params: URLSearchParams,
+		oidc: OidcClient,
+		pending: z.infer<typeof LoginState>,
+	): Promise<Result<CallbackOutcome, CallbackFailure>> {
+		const returnTo = safeReturnTo(pending.returnTo, DEFAULT_REAUTH_RETURN_TO)
+		const handler = this.reauthHandlers.at(-1)
+		const failReauth = async (
+			code: AuthFailure['code'],
+			reason: 'canceled' | 'mismatch' | 'stale' | 'expired' | 'denied' | 'unavailable',
+			message: string,
+			userId: string | undefined,
+		): Promise<Result<CallbackOutcome, CallbackFailure>> => {
+			if (handler && userId) {
+				await Promise.resolve(
+					handler({ ok: false, request, userId, reason, method: 'oidc' }),
+				).catch(() => {})
+			}
+			return Result.err({
+				code,
+				message,
+				returnTo: withQueryParam(returnTo, 'sudo', reason),
+			})
+		}
+
+		const { reauthUserId, reauthSubject, reauthSessionHash } = pending
+		if (!reauthUserId || !reauthSubject || !reauthSessionHash) {
+			return failReauth('rejected', 'expired', '验证请求无效，请重试', reauthUserId)
+		}
+		const sessionId = this.sessionIdOf(request)
+		if (sessionId === null || (await sha256Hex(sessionId)) !== reauthSessionHash) {
+			return failReauth('rejected', 'expired', '会话已变更，请重新验证', reauthUserId)
+		}
+		try {
+			const currentUserId = await this.sessions.touch(sessionId)
+			if (currentUserId !== reauthUserId) {
+				return failReauth('rejected', 'expired', '会话已变更，请重新验证', reauthUserId)
+			}
+		} catch (error) {
+			this.ctx.log.error('forum session lookup failed during reauth', { error })
+			return failReauth('unavailable', 'unavailable', '身份验证暂时不可用', reauthUserId)
+		}
+
+		const code = params.get('code')
+		if (code === null) {
+			return failReauth('rejected', 'canceled', '身份验证已取消', reauthUserId)
+		}
+		if (!handler) {
+			return failReauth('unavailable', 'unavailable', '当前服务未接入 OIDC 二次验证', reauthUserId)
+		}
+
+		try {
+			const identity = await oidc.redeem({
+				code,
+				codeVerifier: pending.codeVerifier,
+				redirectUri: this.redirectUri(),
+				nonce: pending.nonce,
+				clientSecret: await this.clientSecret(),
+			})
+			if (identity.subject !== reauthSubject) {
+				return failReauth(
+					'rejected',
+					'mismatch',
+					'登录的身份提供商账号与当前账号不一致',
+					reauthUserId,
+				)
+			}
+			if (!isOidcAuthTimeFresh(identity.authTime)) {
+				return failReauth(
+					'rejected',
+					'stale',
+					'身份提供商未返回有效的最新认证时间（auth_time）',
+					reauthUserId,
+				)
+			}
+			const result = await handler({
+				ok: true,
+				request,
+				userId: reauthUserId,
+				subject: identity.subject,
+				authTime: identity.authTime,
+				method: 'oidc',
+			})
+			if (!result.ok) {
+				const reason = result.reason === 'forbidden' ? 'denied' : result.reason
+				return Result.err({
+					code: 'rejected',
+					message: '身份验证未通过',
+					returnTo: withQueryParam(
+						returnTo,
+						'sudo',
+						result.reason === 'forbidden' ? 'forbidden' : reason,
+					),
+				})
+			}
+			return Result.ok({ kind: 'reauth', returnTo: withQueryParam(returnTo, 'sudo', 'ok') })
+		} catch (error) {
+			if (error instanceof OidcRejectedError) {
+				this.ctx.log.warn('forum reauth was rejected', { error })
+				return failReauth('rejected', 'denied', '身份验证失败，请重试', reauthUserId)
+			}
+			this.ctx.log.error('forum reauth could not complete', { error })
+			return failReauth('unavailable', 'unavailable', '身份提供商暂时不可用', reauthUserId)
 		}
 	}
 

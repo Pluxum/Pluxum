@@ -151,6 +151,8 @@ export interface AdminSudoStatus {
 	readonly method?: 'password' | 'passkey' | 'oidc' | (string & {})
 	readonly expiresAt?: number | string
 	readonly remainingMs: number
+	readonly methods?: readonly ('password' | 'passkey' | 'oidc')[]
+	readonly oidcLabel?: string | null
 }
 
 export const ADMIN_OPS_COMPONENT_KEYS = [

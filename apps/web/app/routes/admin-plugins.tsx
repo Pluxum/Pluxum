@@ -10,7 +10,7 @@ import {
 	ShieldAlert,
 	Trash2,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { data, useRevalidator } from 'react-router'
 
 import type { Route } from './+types/admin-plugins'
@@ -61,6 +61,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	const url = new URL(request.url)
 	const initialStatus = url.searchParams.get('status') ?? ''
 	const initialQuery = url.searchParams.get('q') ?? ''
+	const sudoCallback = url.searchParams.get('sudo')
 	const [result, sudoResult] = await Promise.all([
 		fetchAdminRuntimeJson<AdminPluginsResponse>(request, '/admin/plugins'),
 		fetchAdminRuntimeJson<AdminSudoStatus>(request, '/admin/sudo'),
@@ -75,6 +76,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		restartSuggested: result.ok ? result.value.restartSuggested === true : false,
 		plugins: result.ok ? result.value.plugins : [],
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
+		sudoCallback,
 		initialStatus,
 		initialQuery,
 	}
@@ -96,6 +98,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		restartSuggested,
 		plugins,
 		sudo,
+		sudoCallback,
 		initialStatus,
 		initialQuery,
 	} = loaderData
@@ -112,13 +115,86 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const [sudoOpen, setSudoOpen] = useState(false)
 	const [sudoPassword, setSudoPassword] = useState('')
 	const [sudoPending, setSudoPending] = useState(false)
+	const [sudoOidcPending, setSudoOidcPending] = useState(false)
 	const [sudoError, setSudoError] = useState<string | undefined>(undefined)
+	const [sudoCallbackDismissed, setSudoCallbackDismissed] = useState(false)
+	const sudoCallbackCode = sudoCallbackDismissed ? null : sudoCallback
+
+	useEffect(() => {
+		if (sudoCallback !== null && typeof window !== 'undefined') {
+			const current = new URL(window.location.href)
+			if (current.searchParams.has('sudo')) {
+				current.searchParams.delete('sudo')
+				window.history.replaceState(
+					window.history.state,
+					'',
+					`${current.pathname}${current.search}${current.hash}`,
+				)
+			}
+		}
+	}, [sudoCallback])
+
+	const sudoMethods = sudo.methods
+	const canPassword = sudoMethods === undefined ? true : sudoMethods.includes('password')
+	const canOidc = sudoMethods !== undefined && sudoMethods.includes('oidc')
+	const oidcLabel = sudo.oidcLabel?.trim() || 'OIDC'
+
+	const sudoCallbackNotice = useMemo((): {
+		tone: 'success' | 'warning' | 'danger'
+		message: string
+	} | null => {
+		if (!sudoCallbackCode) return null
+		switch (sudoCallbackCode) {
+			case 'ok':
+				return sudo.active
+					? { tone: 'success', message: t`已完成身份验证，密钥操作已临时解锁。` }
+					: null
+			case 'canceled':
+				return { tone: 'warning', message: t`身份验证已取消。` }
+			case 'mismatch':
+				return { tone: 'danger', message: t`验证失败：登录的身份提供商账号与当前账号不一致。` }
+			case 'stale':
+				return {
+					tone: 'danger',
+					message: t`验证失败：身份提供商未返回有效的最新认证时间（auth_time）。`,
+				}
+			case 'expired':
+				return { tone: 'warning', message: t`验证请求已过期或会话已变更，请重试。` }
+			case 'forbidden':
+				return { tone: 'danger', message: t`验证失败：当前账号没有管理员权限。` }
+			case 'unavailable':
+				return { tone: 'danger', message: t`身份提供商暂时不可用，请稍后重试。` }
+			default:
+				return { tone: 'danger', message: t`身份验证失败，请重试。` }
+		}
+	}, [sudoCallbackCode, sudo.active, t])
+
+	const startOidcSudo = async () => {
+		if (sudoOidcPending) return
+		setSudoOidcPending(true)
+		setSudoError(undefined)
+		setSudoCallbackDismissed(true)
+		const current = new URL(window.location.href)
+		current.searchParams.delete('sudo')
+		const returnTo = `${current.pathname}${current.search}`
+		const result = await mutateAdminRuntimeJson<{ url: string }>('/admin/sudo/oidc', {
+			method: 'POST',
+			body: JSON.stringify({ returnTo }),
+		})
+		if (!result.ok || !result.data.url) {
+			setSudoOidcPending(false)
+			setSudoError(result.ok ? t`无法发起 OIDC 验证，请重试` : result.message)
+			return
+		}
+		window.location.assign(result.data.url)
+	}
 
 	const submitSudo = async (event: React.FormEvent) => {
 		event.preventDefault()
 		if (sudoPending || sudoPassword.length === 0) return
 		setSudoPending(true)
 		setSudoError(undefined)
+		setSudoCallbackDismissed(true)
 		const result = await mutateAdminRuntimeJson<AdminSudoStatus>('/admin/sudo', {
 			method: 'POST',
 			body: JSON.stringify({ password: sudoPassword }),
@@ -329,9 +405,35 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								</span>
 							)}
 							<span className="text-ink-weak text-meta">
-								<Trans>修改或删除密钥前需重新验证密码。</Trans>
+								{sudo.active ? (
+									sudo.method === 'oidc' ? (
+										<Trans>已通过 {oidcLabel} 重新验证，修改或删除密钥已临时解锁。</Trans>
+									) : (
+										<Trans>身份已验证，修改或删除密钥已临时解锁。</Trans>
+									)
+								) : canOidc && !canPassword ? (
+									<Trans>修改或删除密钥前需通过 {oidcLabel} 重新验证身份。</Trans>
+								) : canPassword && canOidc ? (
+									<Trans>修改或删除密钥前需重新验证身份。</Trans>
+								) : canPassword ? (
+									<Trans>修改或删除密钥前需重新验证密码。</Trans>
+								) : (
+									<Trans>当前账号未绑定本地密码，且暂无可用的外部重新验证方式。</Trans>
+								)}
 							</span>
-							{!sudo.active && (
+							{!sudo.active && canOidc && !canPassword && (
+								<Button
+									type="button"
+									size="sm"
+									tone="secondary"
+									className="ml-auto"
+									isPending={sudoOidcPending}
+									onPress={() => void startOidcSudo()}
+								>
+									<Trans>通过 {oidcLabel} 验证</Trans>
+								</Button>
+							)}
+							{!sudo.active && canPassword && (
 								<Button
 									type="button"
 									size="sm"
@@ -346,7 +448,12 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								</Button>
 							)}
 						</div>
-						{sudoOpen && !sudo.active && (
+						{sudoCallbackNotice && (
+							<Notice tone={sudoCallbackNotice.tone}>
+								<span className="text-meta">{sudoCallbackNotice.message}</span>
+							</Notice>
+						)}
+						{sudoOpen && !sudo.active && canPassword && (
 							<form
 								onSubmit={(event) => void submitSudo(event)}
 								className="flex flex-wrap items-center gap-2"
@@ -369,9 +476,20 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								>
 									<Trans>确认验证</Trans>
 								</Button>
-								{sudoError && <span className="text-danger w-full text-meta">{sudoError}</span>}
+								{canOidc && (
+									<Button
+										type="button"
+										size="sm"
+										tone="secondary"
+										isPending={sudoOidcPending}
+										onPress={() => void startOidcSudo()}
+									>
+										<Trans>通过 {oidcLabel} 验证</Trans>
+									</Button>
+								)}
 							</form>
 						)}
+						{sudoError && <span className="text-danger w-full text-meta">{sudoError}</span>}
 					</Panel>
 
 					<div className="flex flex-wrap items-center gap-2">

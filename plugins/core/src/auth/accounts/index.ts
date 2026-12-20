@@ -195,6 +195,15 @@ export class ForumAccountsPlugin extends definePlugin({
 				return verifyPassword(password, account?.passwordHash ?? (await decoyHash()))
 			}),
 		)
+		this.ctx.onDispose(
+			auth.registerPasswordPresence(async (userId) => {
+				const [account] = await this.ctx.db
+					.select({ id: accounts.id })
+					.from(accounts)
+					.where(eq(accounts.userId, userId))
+				return account !== undefined
+			}),
+		)
 
 		const pending = await this.ctx.db
 			.select({ userId: accounts.userId })

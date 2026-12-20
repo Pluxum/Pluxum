@@ -1546,6 +1546,15 @@ export class ForumCorePlugin extends definePlugin({
 		return user ?? null
 	}
 
+	/** Privileged: the identity-provider subject of a user ID, or null if not found. */
+	async findUserSubject(userId: string): Promise<string | null> {
+		if (!isEntityId(userId)) return null
+		const [row] = await this.read((db) =>
+			db.select({ subject: users.subject }).from(users).where(eq(users.id, userId)),
+		)
+		return row?.subject ?? null
+	}
+
 	/** Subjects holding a permanent global `admin` role (for accounts anti-lockout checks). */
 	async listGlobalAdminSubjects(): Promise<string[]> {
 		const rows = await this.read((db) =>
