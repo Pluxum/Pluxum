@@ -148,13 +148,10 @@ function requestWithCookie(cookie: string): Pick<Request, 'headers'> {
 }
 
 describe('timezoneFromRequest', () => {
-	it('returns DEFAULT_TIME_ZONE on malformed cookie instead of throwing', () => {
+	it('decodes valid IANA zones and falls back on malformed cookies', () => {
 		expect(timeZoneFromRequest(requestWithCookie(`${TIME_ZONE_COOKIE}=%E0%A4%A`))).toBe(
 			DEFAULT_TIME_ZONE,
 		)
-	})
-
-	it('returns the decoded valid IANA zone', () => {
 		expect(
 			timeZoneFromRequest(
 				requestWithCookie(`${TIME_ZONE_COOKIE}=${encodeURIComponent('Europe/Berlin')}`),
@@ -174,26 +171,26 @@ describe('pluginApiFor path validation', () => {
 		})
 	})
 
-	it.each([
-		'/../admin/plugins',
-		'/threads/../../admin/plugins',
-		'/..\\admin/plugins',
-		'/..',
-		'//evil.com/x',
-		'threads/1',
-	])('rejects escaping or invalid path %s without dispatching', async (badPath) => {
+	it('rejects escaping or invalid paths and allows normal paths under /api/forum/', async () => {
 		const api = pluginApiFor(new Request(ORIGIN))
-		const result = await api.call(badPath)
-		expect(result).toMatchObject({
-			ok: false,
-			status: 400,
-			error: { code: 'invalid' },
-		})
+		const badPaths = [
+			'/../admin/plugins',
+			'/threads/../../admin/plugins',
+			'/..\\admin/plugins',
+			'/..',
+			'//evil.com/x',
+			'threads/1',
+		]
+		const results = await Promise.all(badPaths.map((badPath) => api.call(badPath)))
+		for (const result of results) {
+			expect(result).toMatchObject({
+				ok: false,
+				status: 400,
+				error: { code: 'invalid' },
+			})
+		}
 		expect(dispatched).toEqual([])
-	})
 
-	it('allows normal paths under /api/forum/', async () => {
-		const api = pluginApiFor(new Request(ORIGIN))
 		const result = await api.call('/ext/demo/list')
 		expect(result.ok).toBe(true)
 		expect(dispatched).toEqual(['/api/forum/ext/demo/list'])

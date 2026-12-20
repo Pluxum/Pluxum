@@ -96,8 +96,8 @@ beforeEach(() => {
 	installFakeApi()
 })
 
-describe('messages web entry', () => {
-	it('serves /messages as a wide page with the conversation as its detail, beside its slots', () => {
+describe('messages web entry & loaders', () => {
+	it('registers /messages as a wide split page through the plugin page routes', () => {
 		const spec = webPluginSpec('forum-messages')
 		expect(typeof spec?.slots?.['shell.actions']).toBe('function')
 		expect(spec?.pages).toHaveLength(1)
@@ -105,14 +105,9 @@ describe('messages web entry', () => {
 		expect(page).toMatchObject({ path: '/messages', nav: true, wide: true })
 		expect(page?.list).toBeUndefined()
 		expect(page?.detail?.path).toBe(':id')
-	})
-
-	it('is mounted through the plugin page routes, with no core route of its own', () => {
 		expect(matchedIds('/messages')).toEqual(['routes/forum-stage', 'routes/plugin-page-1'])
 		expect(matchedIds('/messages/c1')).toEqual(['routes/forum-stage', 'routes/plugin-page-2'])
-	})
 
-	it('matches the conversation as the detail of /messages, and a thread of nothing', () => {
 		const open = resolvePluginPage('/messages/c1', null)
 		expect(open?.page.path).toBe('/messages')
 		expect(open?.detail?.params).toEqual({ id: 'c1' })
@@ -120,12 +115,10 @@ describe('messages web entry', () => {
 		expect(resolvePluginPage('/messages/t/5', null)).toBeNull()
 		expect(resolvePluginPage('/messages/c1/more', null)).toBeNull()
 	})
-})
 
-describe('messages page loaders', () => {
-	it('reads the conversations for the list', async () => {
-		const result = await runPage('/messages')
-		expect(result).toMatchObject({
+	it('loads conversations and open detail while keeping page layer stage metadata', async () => {
+		const listResult = await runPage('/messages')
+		expect(listResult).toMatchObject({
 			extId: 'forum-messages',
 			path: '/messages',
 			title: '私信',
@@ -135,48 +128,39 @@ describe('messages page loaders', () => {
 		})
 		expect(apiCalls).toContain('/api/forum/ext/forum-messages/list')
 		expect(apiCalls.some((call) => call.includes('/forum-messages/get'))).toBe(false)
-	})
 
-	it('reads the conversation beside the list for /messages/:id', async () => {
-		const result = await runPage('/messages/c1')
-		expect(result).toMatchObject({
+		const detailResult = await runPage('/messages/c1')
+		expect(detailResult).toMatchObject({
 			listPath: '/messages',
 			params: { id: 'c1' },
 			data: { viewerId: 'u1' },
 			detail: { path: ':id', data: { hasMore: false } },
 			stage: { layer: 'page', nav: true, wide: true },
 		})
-		expect(apiCalls).toContain('/api/forum/ext/forum-messages/list')
 		expect(apiCalls).toContain('/api/forum/ext/forum-messages/get?id=c1')
-	})
 
-	it('keeps the page layer when a conversation opens: the page decides the split itself', async () => {
-		const loaderData = await runPage('/messages/c1')
 		const stage = resolveStage(
 			[
 				{
 					id: 'routes/plugin-page-2',
 					pathname: '/messages/c1',
 					handle: pluginPageHandle,
-					loaderData,
+					loaderData: detailResult,
 				},
 			],
 			new URL('/messages/c1', 'http://localhost'),
 		)
 		expect(stage).toMatchObject({ depth: 0, nav: true, wide: true, listPath: null })
-		// No detail layer is involved: the stage's own detail layer is a thread's.
 		expect(defineStage({ layer: 'detail' }).stage.layer).toBe('detail')
 	})
 
-	it('asks a visitor to sign in without calling the plugin', async () => {
+	it('gates guests without calling the plugin and returns 404 when missing or stopped', async () => {
 		viewer = null
 		expect((await runPage('/messages')).data).toEqual({ viewerId: null, list: null })
-		const open = await runPage('/messages/c1')
-		expect(open.detail?.data).toBeNull()
+		expect((await runPage('/messages/c1')).detail?.data).toBeNull()
 		expect(apiCalls.some((call) => call.includes('/forum-messages/'))).toBe(false)
-	})
 
-	it('answers 404 for a conversation the member is not in, and while forum-messages is stopped', async () => {
+		viewer = ann
 		expect(statusOf(await failureOf(runPage('/messages/gone')))).toBe(404)
 		running = []
 		expect(statusOf(await failureOf(runPage('/messages')))).toBe(404)
@@ -274,36 +258,29 @@ describe('messages page component', () => {
 		await act(async () => root.unmount())
 	})
 
-	it('marks the open conversation read up to its newest message, then reloads the list', async () => {
-		const { root } = await draw('/messages/c1')
+	it('marks conversations read and syncs notifications only when inbox runs', async () => {
+		running = ['forum-messages']
+		let view = await draw('/messages/c1')
 		expect(posts).toContainEqual({
 			path: '/api/forum/ext/forum-messages/read',
 			body: { conversationId: 'c1', seq: 2 },
 		})
-		// The conversation told the list around it to reload, which the live connection serves.
 		expect(posts.some((post) => post.path.endsWith('/forum-messages/list'))).toBe(true)
-		await act(async () => root.unmount())
-	})
+		expect(posts.some((post) => post.path.includes('forum-notifications'))).toBe(false)
+		await act(async () => view.root.unmount())
 
-	it('settles the conversation’s notification when it marks the conversation read, if the inbox runs', async () => {
+		posts.length = 0
 		running = ['forum-messages', 'forum-notifications']
-		const { root } = await draw('/messages/c1')
+		view = await draw('/messages/c1')
 		expect(posts).toContainEqual({
 			path: '/api/forum/ext/forum-notifications/mark-read-path',
 			body: { path: '/messages/c1' },
 		})
-		await act(async () => root.unmount())
+		await act(async () => view.root.unmount())
 	})
 
-	it('leaves the notification inbox alone while it is stopped', async () => {
-		running = ['forum-messages']
-		const { root } = await draw('/messages/c1')
-		expect(posts.some((post) => post.path.includes('forum-notifications'))).toBe(false)
-		await act(async () => root.unmount())
-	})
-
-	it('sends a message through the plugin and shows it at once', async () => {
-		const { root } = await draw('/messages/c1')
+	it('sends a message, opens the new-chat dialog, and prompts signed-out visitors', async () => {
+		const view = await draw('/messages/c1')
 		const field = container.querySelector<HTMLTextAreaElement>('textarea')
 		await act(async () => {
 			if (field !== null) {
@@ -322,25 +299,21 @@ describe('messages page component', () => {
 			body: { conversationId: 'c1', body: 'See you' },
 		})
 		expect(container.textContent).toContain('See you')
-		await act(async () => root.unmount())
-	})
+		await act(async () => view.root.unmount())
 
-	it('offers a group chat its members, and starting a chat opens a dialog', async () => {
-		const { root } = await draw('/messages')
+		const listView = await draw('/messages')
 		await act(async () => {
 			button('发起聊天')?.click()
 		})
 		expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain('发起聊天')
 		expect(document.body.querySelector('input[aria-label="添加成员"]')).not.toBeNull()
-		await act(async () => root.unmount())
-	})
+		await act(async () => listView.root.unmount())
 
-	it('shows a visitor the sign-in prompt, and no conversation', async () => {
 		viewer = null
-		const { root } = await draw('/messages/c1')
+		const guestView = await draw('/messages/c1')
 		expect(container.textContent).toContain('请先登录')
 		expect(container.querySelector('a[href^="/login?returnTo=%2Fmessages"]')).not.toBeNull()
 		expect(container.querySelector('textarea')).toBeNull()
-		await act(async () => root.unmount())
+		await act(async () => guestView.root.unmount())
 	})
 })

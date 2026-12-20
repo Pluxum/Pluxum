@@ -207,33 +207,46 @@ describe('replaceable components', () => {
 		expect(CASES.map((c) => c.name).toSorted()).toEqual([...REPLACEABLE_COMPONENTS].toSorted())
 	})
 
-	describe.each(CASES)('$name', (testCase) => {
-		const slug = testCase.name.replaceAll('.', '-').toLowerCase()
+	async function forEachCase(check: (testCase: Case, slug: string) => Promise<void>) {
+		await CASES.reduce(async (prev, testCase) => {
+			await prev
+			const slug = testCase.name.replaceAll('.', '-').toLowerCase()
+			await check(testCase, slug)
+			await act(async () => root?.unmount())
+			root = undefined
+		}, Promise.resolve())
+	}
 
-		it('draws the built-in one when no extension replaces it', async () => {
+	it('draws the built-in component when no extension replaces it', async () => {
+		await forEachCase(async (testCase) => {
 			await render([], testCase)
 			expect(container.querySelector(testCase.builtIn)).not.toBeNull()
 			expect(container.querySelector('[data-replaced]')).toBeNull()
 		})
+	})
 
-		it('ignores a replacement whose extension is not running', async () => {
-			const extId = register(`fixture-${slug}-stopped`, testCase.name, wrapping())
+	it('ignores replacements whose extension is not running', async () => {
+		await forEachCase(async (testCase, slug) => {
+			register(`fixture-${slug}-stopped`, testCase.name, wrapping())
 			await render(['some-other-extension'], testCase)
-			expect(extId).toBeDefined()
 			expect(container.querySelector('[data-replaced]')).toBeNull()
 			expect(container.querySelector(testCase.builtIn)).not.toBeNull()
 		})
+	})
 
-		it('draws the replacement of a running extension, with the built-in as Default', async () => {
+	it('draws the replacement of a running extension, with the built-in as Default', async () => {
+		await forEachCase(async (testCase, slug) => {
 			const extId = register(`fixture-${slug}-wrap`, testCase.name, wrapping())
 			await render([extId], testCase)
 			const replaced = container.querySelector('[data-replaced]')
 			expect(replaced).not.toBeNull()
 			expect(replaced?.querySelector(testCase.builtIn)).not.toBeNull()
 		})
+	})
 
-		it('falls back to the built-in one when the replacement throws', async () => {
-			vi.spyOn(console, 'error').mockImplementation(() => undefined)
+	it('falls back to the built-in component when a replacement throws', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined)
+		await forEachCase(async (testCase, slug) => {
 			const extId = register(`fixture-${slug}-throw`, testCase.name, throwing())
 			await render([extId], testCase)
 			expect(container.querySelector('[data-replaced]')).toBeNull()

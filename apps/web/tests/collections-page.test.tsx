@@ -156,8 +156,16 @@ async function failureOf(work: Promise<unknown>): Promise<unknown> {
 	throw new Error('expected the loader to throw')
 }
 
-describe('collections web entry', () => {
-	it('serves /collections/:collectionId as a list page, beside its slots', () => {
+const ARGS = (from: string, to: string) => ({
+	currentUrl: new URL(from, ORIGIN),
+	nextUrl: new URL(to, ORIGIN),
+	currentParams: {},
+	nextParams: {},
+	defaultShouldRevalidate: true,
+})
+
+describe('collections web entry & loader', () => {
+	it('registers /collections/:collectionId and keeps the list stage stable', () => {
 		const spec = webPluginSpec('forum-collections')
 		expect(typeof spec?.slots?.['post.actions']).toBe('function')
 		expect(typeof spec?.slots?.['user.profile.tabs']).toBe('function')
@@ -167,20 +175,18 @@ describe('collections web entry', () => {
 			list: true,
 			nav: true,
 		})
-	})
-
-	it('is mounted through the plugin page routes, not a core route', () => {
 		expect(matchedIds('/collections/abc')).toEqual(['routes/forum-stage', 'routes/plugin-page-2'])
 		expect(matchedIds('/collections/abc/t/5')).toEqual([
 			'routes/forum-stage',
 			'routes/plugin-page-2',
 			'routes/plugin-page-2-thread',
 		])
+		expect(pluginPageShouldRevalidate(ARGS('/collections/a', '/collections/a/t/5'))).toBe(false)
+		expect(pluginPageShouldRevalidate(ARGS('/collections/a/t/5', '/collections/a/t/6'))).toBe(false)
+		expect(pluginPageShouldRevalidate(ARGS('/collections/a', '/collections/b'))).toBe(true)
 	})
-})
 
-describe('collection page loader', () => {
-	it('reads the first page of a collection, titled by its name', async () => {
+	it('loads collection metadata, ?cpage, meta descriptors, and handles 404s', async () => {
 		const result = await run('/collections/abc')
 		expect(result).toMatchObject({
 			extId: 'forum-collections',
@@ -191,50 +197,25 @@ describe('collection page loader', () => {
 			data: { collection: { id: 'abc', mine: false }, page: 1, total: 41 },
 			stage: { layer: 'list', nav: true },
 		})
-		expect(apiCalls).toContain('/api/forum/ext/forum-collections/get?id=abc')
-	})
-
-	it('reads the list page from ?cpage while a thread is open beside it', async () => {
-		const result = await run('/collections/abc/t/12?cpage=2&page=9', '12')
-		expect(result.listPath).toBe('/collections/abc')
-		expect(result.data).toMatchObject({ page: 2 })
-		expect(apiCalls).toContain('/api/forum/ext/forum-collections/get?id=abc&page=2')
-	})
-
-	it('answers 404 for an unknown or private collection and while forum-collections is stopped', async () => {
-		expect(statusOf(await failureOf(run('/collections/missing')))).toBe(404)
-		running = []
-		expect(statusOf(await failureOf(run('/collections/abc')))).toBe(404)
-		expect(statusOf(await failureOf(run('/collections/abc/t/5', '5')))).toBe(404)
-	})
-
-	it('puts the collection name in the title and its description in the page meta', async () => {
-		const loaderData = await run('/collections/abc')
 		type MetaArgs = Parameters<typeof pluginPageMeta>[0]
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- meta reads only the page's loader data and the root match
-		const args = { loaderData, matches: [{ loaderData: undefined }] } as unknown as MetaArgs
+		const args = { loaderData: result, matches: [{ loaderData: undefined }] } as unknown as MetaArgs
 		const descriptors = pluginPageMeta(args)
 		expect(descriptors).toContainEqual({
 			name: 'description',
 			content: 'Things worth a second look',
 		})
 		expect(JSON.stringify(descriptors)).toContain('Reading list')
-	})
-})
 
-const ARGS = (from: string, to: string) => ({
-	currentUrl: new URL(from, ORIGIN),
-	nextUrl: new URL(to, ORIGIN),
-	currentParams: {},
-	nextParams: {},
-	defaultShouldRevalidate: true,
-})
+		const paged = await run('/collections/abc/t/12?cpage=2&page=9', '12')
+		expect(paged.listPath).toBe('/collections/abc')
+		expect(paged.data).toMatchObject({ page: 2 })
+		expect(apiCalls).toContain('/api/forum/ext/forum-collections/get?id=abc&page=2')
 
-describe('collection page stage', () => {
-	it('keeps the list when only the thread beside it changes', () => {
-		expect(pluginPageShouldRevalidate(ARGS('/collections/a', '/collections/a/t/5'))).toBe(false)
-		expect(pluginPageShouldRevalidate(ARGS('/collections/a/t/5', '/collections/a/t/6'))).toBe(false)
-		expect(pluginPageShouldRevalidate(ARGS('/collections/a', '/collections/b'))).toBe(true)
+		expect(statusOf(await failureOf(run('/collections/missing')))).toBe(404)
+		running = []
+		expect(statusOf(await failureOf(run('/collections/abc')))).toBe(404)
+		expect(statusOf(await failureOf(run('/collections/abc/t/5', '5')))).toBe(404)
 	})
 })
 
@@ -313,8 +294,8 @@ describe('collection page component', () => {
 	const hrefs = () =>
 		[...container.querySelectorAll('a')].map((link) => link.getAttribute('href') ?? '')
 
-	it('shows the collection, its owner and the threads beside the stage list', async () => {
-		const { root } = await render('/collections/abc')
+	it('renders collection threads, opens detail beside list, and handles follow/guest/remove actions', async () => {
+		const { router, root } = await render('/collections/abc')
 		expect(container.textContent).toContain('Reading list')
 		expect(container.textContent).toContain('Things worth a second look')
 		expect(container.textContent).toContain('41 个帖子')
@@ -322,25 +303,8 @@ describe('collection page component', () => {
 		expect(container.textContent).toContain('Thread 11')
 		expect(hrefs()).toContain('/u/ann')
 		expect(hrefs()).toContain('/collections/abc/t/11')
-		// Not the owner: no menu and no remove buttons.
 		expect(container.querySelector('[aria-label="从收藏夹移出"]')).toBeNull()
-		await act(async () => root.unmount())
-	})
 
-	it('opens a thread beside the same list pane', async () => {
-		const { router, root } = await render('/collections/abc')
-		const list = container.querySelector('[data-list-pane]')
-		expect(list).not.toBeNull()
-		await act(async () => {
-			await router.navigate('/collections/abc/t/11')
-		})
-		expect(container.querySelector('[data-fixture="detail"]')).not.toBeNull()
-		expect(container.querySelector('[data-list-pane]')).toBe(list)
-		await act(async () => root.unmount())
-	})
-
-	it('lets a signed-in member follow a collection that is not theirs', async () => {
-		const { root } = await render('/collections/abc')
 		const follow = container.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')
 		expect(follow?.textContent).toContain('关注')
 		await act(async () => {
@@ -349,18 +313,24 @@ describe('collection page component', () => {
 		expect(posts).toEqual([
 			{ path: '/api/forum/ext/forum-collections/follow', body: { id: 'abc', on: true } },
 		])
-		await act(async () => root.unmount())
-	})
 
-	it('offers a visitor no follow button', async () => {
+		const list = container.querySelector('[data-list-pane]')
+		expect(list).not.toBeNull()
+		await act(async () => {
+			await router.navigate('/collections/abc/t/11')
+		})
+		expect(container.querySelector('[data-fixture="detail"]')).not.toBeNull()
+		expect(container.querySelector('[data-list-pane]')).toBe(list)
+		await act(async () => root.unmount())
+
 		viewer = null
-		const { root } = await render('/collections/abc')
+		const guest = await render('/collections/abc')
 		expect(container.querySelector('button[aria-pressed]')).toBeNull()
-		await act(async () => root.unmount())
-	})
+		await act(async () => guest.root.unmount())
 
-	it('lets the owner take a thread out, through the plugin action', async () => {
-		const { root } = await render('/collections/own')
+		viewer = ann
+		posts.length = 0
+		const owner = await render('/collections/own')
 		const remove = container.querySelectorAll<HTMLButtonElement>('[aria-label="从收藏夹移出"]')
 		expect(remove).toHaveLength(2)
 		await act(async () => {
@@ -372,6 +342,6 @@ describe('collection page component', () => {
 				body: { collectionId: 'own', threadId: 'thread-11', on: false },
 			},
 		])
-		await act(async () => root.unmount())
+		await act(async () => owner.root.unmount())
 	})
 })

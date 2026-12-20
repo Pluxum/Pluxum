@@ -32,10 +32,12 @@ const SERVED: Readonly<Record<string, readonly string[]>> = {
 }
 
 describe('moved slot extensions', () => {
-	it.each(Object.entries(SERVED))('%s serves its slots from its web entry', (extId, slots) => {
-		const served = webPluginSpec(extId)?.slots ?? {}
-		expect(Object.keys(served).toSorted()).toEqual([...slots])
-		for (const slot of slots) expect(typeof served[slot]).toBe('function')
+	it('serves every moved extension slot from its web entry', () => {
+		for (const [extId, slots] of Object.entries(SERVED)) {
+			const served = webPluginSpec(extId)?.slots ?? {}
+			expect(Object.keys(served).toSorted()).toEqual([...slots])
+			for (const slot of slots) expect(typeof served[slot]).toBe('function')
+		}
 	})
 })
 

@@ -142,8 +142,16 @@ async function failureOf(work: Promise<unknown>): Promise<unknown> {
 	throw new Error('expected the loader to throw')
 }
 
-describe('tags web entry', () => {
-	it('serves /tags/:name as a list page and the hot topics in home.sidebar', () => {
+const ARGS = (from: string, to: string) => ({
+	currentUrl: new URL(from, ORIGIN),
+	nextUrl: new URL(to, ORIGIN),
+	currentParams: {},
+	nextParams: {},
+	defaultShouldRevalidate: true,
+})
+
+describe('tags web entry, loader & stage', () => {
+	it('registers /tags/:name, resolves stage, and preserves ?order during revalidation', async () => {
 		const spec = webPluginSpec('forum-tags')
 		expect(typeof spec?.slots?.['home.sidebar']).toBe('function')
 		expect(spec?.pages).toHaveLength(1)
@@ -153,22 +161,49 @@ describe('tags web entry', () => {
 			nav: true,
 			carry: ['order'],
 		})
-	})
-
-	it('is mounted through the plugin page routes, not a core route', () => {
 		expect(matchedIds('/tags/a')).toEqual(['routes/forum-stage', 'routes/plugin-page-2'])
 		expect(matchedIds('/tags/a/t/5')).toEqual([
 			'routes/forum-stage',
 			'routes/plugin-page-2',
 			'routes/plugin-page-2-thread',
 		])
-	})
-})
+		expect(pluginPageShouldRevalidate(ARGS('/tags/a', '/tags/a/t/5'))).toBe(false)
+		expect(pluginPageShouldRevalidate(ARGS('/tags/a/t/5?order=new', '/tags/a/t/6?order=new'))).toBe(
+			false,
+		)
+		expect(pluginPageShouldRevalidate(ARGS('/tags/a/t/5', '/tags/a/t/5?order=new'))).toBe(true)
+		expect(pluginPageShouldRevalidate(ARGS('/tags/a', '/tags/b'))).toBe(true)
 
-describe('tags page loader', () => {
-	it('reads the first page of a topic, titled #name#', async () => {
-		const result = await run('/tags/%E4%BD%A0%E5%A5%BD')
-		expect(result).toMatchObject({
+		const loaderData = await run('/tags/a?order=new')
+		expect(
+			resolveStage(
+				[
+					{
+						id: 'routes/plugin-page-2',
+						pathname: '/tags/a',
+						handle: pluginPageHandle,
+						loaderData,
+					},
+					{
+						id: 'routes/thread',
+						pathname: '/tags/a/t/5',
+						handle: defineStage({ layer: 'detail' }),
+					},
+				],
+				new URL('/tags/a/t/5?order=new', ORIGIN),
+			),
+		).toMatchObject({
+			depth: 2,
+			nav: true,
+			split: true,
+			listPath: '/tags/a',
+			listHref: '/tags/a?order=new',
+		})
+	})
+
+	it('loads encoded tag names, ?order, ?cpage, and returns 404 when missing or stopped', async () => {
+		const encoded = await run('/tags/%E4%BD%A0%E5%A5%BD')
+		expect(encoded).toMatchObject({
 			extId: 'forum-tags',
 			path: '/tags/:name',
 			listPath: '/tags/%E4%BD%A0%E5%A5%BD',
@@ -179,67 +214,19 @@ describe('tags page loader', () => {
 		expect(apiCalls).toContain(
 			`/api/forum/ext/forum-tags/threads?name=${encodeURIComponent('你好')}`,
 		)
-	})
 
-	it('passes ?order=new and the page through', async () => {
 		await run('/tags/news?order=new&page=3')
 		expect(apiCalls).toContain('/api/forum/ext/forum-tags/threads?name=news&order=new&page=3')
-	})
 
-	it('reads the list page from ?cpage while a thread is open beside it', async () => {
-		const result = await run('/tags/news/t/12?order=new&cpage=2&page=9', '12')
-		expect(result.listPath).toBe('/tags/news')
-		expect(result.data).toMatchObject({ order: 'new', page: 2 })
+		const paged = await run('/tags/news/t/12?order=new&cpage=2&page=9', '12')
+		expect(paged.listPath).toBe('/tags/news')
+		expect(paged.data).toMatchObject({ order: 'new', page: 2 })
 		expect(apiCalls).toContain('/api/forum/ext/forum-tags/threads?name=news&order=new&page=2')
-	})
 
-	it('answers 404 for an unknown topic and while forum-tags is stopped', async () => {
 		expect(statusOf(await failureOf(run('/tags/missing')))).toBe(404)
 		running = []
 		expect(statusOf(await failureOf(run('/tags/news')))).toBe(404)
 		expect(statusOf(await failureOf(run('/tags/news/t/5', '5')))).toBe(404)
-	})
-})
-
-const ARGS = (from: string, to: string) => ({
-	currentUrl: new URL(from, ORIGIN),
-	nextUrl: new URL(to, ORIGIN),
-	currentParams: {},
-	nextParams: {},
-	defaultShouldRevalidate: true,
-})
-
-describe('tags page stage', () => {
-	it('keeps the list when only the thread beside it changes, and reloads on ?order', () => {
-		expect(pluginPageShouldRevalidate(ARGS('/tags/a', '/tags/a/t/5'))).toBe(false)
-		expect(pluginPageShouldRevalidate(ARGS('/tags/a/t/5?order=new', '/tags/a/t/6?order=new'))).toBe(
-			false,
-		)
-		expect(pluginPageShouldRevalidate(ARGS('/tags/a/t/5', '/tags/a/t/5?order=new'))).toBe(true)
-		expect(pluginPageShouldRevalidate(ARGS('/tags/a', '/tags/b'))).toBe(true)
-	})
-
-	it('carries ?order into the thread links and back to the list', async () => {
-		const loaderData = await run('/tags/a?order=new')
-		const stage = resolveStage(
-			[
-				{
-					id: 'routes/plugin-page-2',
-					pathname: '/tags/a',
-					handle: pluginPageHandle,
-					loaderData,
-				},
-				{ id: 'routes/thread', pathname: '/tags/a/t/5', handle: defineStage({ layer: 'detail' }) },
-			],
-			new URL('/tags/a/t/5?order=new', ORIGIN),
-		)
-		expect(stage).toMatchObject({
-			depth: 2,
-			nav: true,
-			split: true,
-			listPath: '/tags/a',
-			listHref: '/tags/a?order=new',
-		})
 	})
 })
 
@@ -297,8 +284,8 @@ describe('tags page component', () => {
 	const hrefs = () =>
 		[...container.querySelectorAll('a')].map((link) => link.getAttribute('href') ?? '')
 
-	it('lists the topic with its sorting, count and the threads', async () => {
-		const { root } = await render('/tags/news')
+	it('lists tag threads with sorting and keeps ?order=new when opening detail beside list', async () => {
+		const defaultView = await render('/tags/news')
 		expect(container.textContent).toContain('news')
 		expect(container.textContent).toContain('41 帖')
 		expect(container.textContent).toContain('Thread 11')
@@ -306,19 +293,13 @@ describe('tags page component', () => {
 		expect(hrefs()).toContain('/tags/news?order=new')
 		expect(hrefs()).toContain('/tags/news/t/11')
 		expect(container.querySelector('[aria-current="page"]')?.textContent).toBe('最近回复')
-		await act(async () => root.unmount())
-	})
+		await act(async () => defaultView.root.unmount())
 
-	it('keeps ?order=new in the links to the threads it opens beside the list', async () => {
-		const { root } = await render('/tags/news?order=new')
+		const { router, root } = await render('/tags/news?order=new')
 		expect(container.querySelector('[aria-current="page"]')?.textContent).toBe('新发布')
 		expect(hrefs()).toContain('/tags/news/t/11?order=new')
 		expect(hrefs()).toContain('/tags/news/t/12?order=new')
-		await act(async () => root.unmount())
-	})
 
-	it('opens a thread beside the same list pane, with the list folded to its head', async () => {
-		const { router, root } = await render('/tags/news?order=new')
 		const list = container.querySelector('[data-list-pane]')
 		expect(list).not.toBeNull()
 		await act(async () => {
@@ -326,7 +307,6 @@ describe('tags page component', () => {
 		})
 		expect(container.querySelector('[data-fixture="detail"]')).not.toBeNull()
 		expect(container.querySelector('[data-list-pane]')).toBe(list)
-		// The thread open beside is the list's active row.
 		const active = [...container.querySelectorAll('[data-list-pane] [aria-current="page"]')]
 		expect(active.map((link) => link.getAttribute('href'))).toContain('/tags/news/t/11?order=new')
 		await act(async () => root.unmount())

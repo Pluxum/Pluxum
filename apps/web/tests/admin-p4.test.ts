@@ -10,6 +10,14 @@ import {
 	type PluginConfigFormProps,
 } from '../app/components/admin/plugin-config-form'
 import {
+	describeAuditAction,
+	formatAuditDetailPairs,
+	formatAuditSummary,
+	formatAuditTarget,
+	formatAuditTimestamp,
+	PLUGIN_CATALOG,
+} from '../app/lib/admin-catalog'
+import {
 	ADMIN_OPS_ACTION_CATALOG,
 	ADMIN_OPS_COMPONENT_KEYS,
 	buildAuditCsvUrl,
@@ -48,112 +56,123 @@ function setTextareaValue(textarea: HTMLTextAreaElement, value: string): void {
 }
 
 describe('admin-p4 helpers', () => {
-	describe('buildAuditQueryString', () => {
-		it('returns empty string for empty or default filters', () => {
-			expect(buildAuditQueryString({})).toBe('')
-			expect(buildAuditQueryString({ action: '  ', page: 1 })).toBe('')
-		})
+	it('builds audit query strings, CSV URLs, summaries, and formula-safe RFC 4180 CSV', () => {
+		expect(buildAuditQueryString({})).toBe('')
+		expect(buildAuditQueryString({ action: '  ', page: 1 })).toBe('')
+		expect(
+			buildAuditQueryString({
+				action: ' config.update ',
+				targetType: 'config',
+				actorId: 'u_1',
+				page: 2,
+				pageSize: 25,
+			}),
+		).toBe('?action=config.update&targetType=config&actorId=u_1&page=2&pageSize=25')
 
-		it('encodes non-empty filters and omits page=1', () => {
-			expect(
-				buildAuditQueryString({
-					action: ' config.update ',
-					targetType: 'config',
-					actorId: 'u_1',
-					page: 2,
-					pageSize: 25,
-				}),
-			).toBe('?action=config.update&targetType=config&actorId=u_1&page=2&pageSize=25')
-		})
+		expect(buildAuditCsvUrl({})).toBe('/api/forum/admin/audit?format=csv')
+		expect(
+			buildAuditCsvUrl({
+				action: ' config.update ',
+				targetType: 'config',
+				actorId: 'u_1',
+				page: 3,
+				pageSize: 25,
+			}),
+		).toBe('/api/forum/admin/audit?action=config.update&targetType=config&actorId=u_1&format=csv')
+
+		expect(
+			summarizeAuditDetail({
+				id: 'a1',
+				actorId: 'u1',
+				action: 'config.update',
+				targetType: 'config',
+				targetId: 'demo',
+				detail: { revision: 2, ok: true },
+				createdAt: '2026-12-19T12:00:00.000Z',
+			}),
+		).toBe('revision=2, ok=true')
+		expect(
+			summarizeAuditDetail({
+				id: 'a2',
+				actorId: 'u1',
+				action: 'plugin.disable',
+				targetType: 'plugin',
+				targetId: 'mail',
+				detail: null,
+				createdAt: '2026-12-19T12:00:00.000Z',
+			}),
+		).toBe('plugin:mail')
+		expect(
+			summarizeAuditDetail({
+				id: 'a3',
+				actorId: null,
+				action: 'runtime.start',
+				targetType: null,
+				targetId: null,
+				detail: null,
+				createdAt: '2026-12-19T12:00:00.000Z',
+			}),
+		).toBe('—')
+
+		const entries: AdminAuditEntry[] = [
+			{
+				id: 'a1',
+				actorId: '=CMD|calc!A0',
+				action: 'config.update',
+				targetType: '+target',
+				targetId: 'mail, "primary"',
+				detail: { note: 'line1\nline2', key: 'value' },
+				createdAt: '2026-12-19T12:00:00.000Z',
+			},
+			{
+				id: 'a2',
+				actorId: '@admin',
+				action: '-drop',
+				targetType: '\ttab',
+				targetId: '\rcr',
+				detail: null,
+				createdAt: '2026-12-19T12:01:00.000Z',
+			},
+		]
+		const csv = formatAuditCsv(entries)
+		expect(csv.endsWith('\r\n')).toBe(true)
+		expect(csv.split('\r\n')[0]).toBe('id,actor_id,action,target_type,target_id,detail,created_at')
+		expect(csv).toContain("a1,'=CMD|calc!A0,config.update,'+target")
+		expect(csv).toContain('"mail, ""primary"""')
+		expect(csv).toContain('"{""note"":""line1\\nline2"",""key"":""value""}"')
+		expect(csv).toContain("a2,'@admin,'-drop,'\ttab")
+		expect(csv).toContain('"\'\rcr"')
 	})
 
-	describe('buildAuditCsvUrl', () => {
-		it('includes filters and format=csv while omitting page and pageSize', () => {
-			expect(buildAuditCsvUrl({})).toBe('/api/forum/admin/audit?format=csv')
-			expect(
-				buildAuditCsvUrl({
-					action: ' config.update ',
-					targetType: 'config',
-					actorId: 'u_1',
-					page: 3,
-					pageSize: 25,
-				}),
-			).toBe('/api/forum/admin/audit?action=config.update&targetType=config&actorId=u_1&format=csv')
-		})
-	})
-
-	describe('summarizeAuditDetail', () => {
-		it('formats detail pairs concisely and falls back to target or dash', () => {
-			expect(
-				summarizeAuditDetail({
-					id: 'a1',
-					actorId: 'u1',
-					action: 'config.update',
-					targetType: 'config',
-					targetId: 'demo',
-					detail: { revision: 2, ok: true },
-					createdAt: '2026-12-19T12:00:00.000Z',
-				}),
-			).toBe('revision=2, ok=true')
-			expect(
-				summarizeAuditDetail({
-					id: 'a2',
-					actorId: 'u1',
-					action: 'plugin.disable',
-					targetType: 'plugin',
-					targetId: 'mail',
-					detail: null,
-					createdAt: '2026-12-19T12:00:00.000Z',
-				}),
-			).toBe('plugin:mail')
-			expect(
-				summarizeAuditDetail({
-					id: 'a3',
-					actorId: null,
-					action: 'runtime.start',
-					targetType: null,
-					targetId: null,
-					detail: null,
-					createdAt: '2026-12-19T12:00:00.000Z',
-				}),
-			).toBe('—')
-		})
-	})
-
-	describe('extractPluginConfigDefaults', () => {
-		it('extracts nested defaults and omits write-only secrets', () => {
-			const schema: PluginConfigSchema = {
-				type: 'object',
-				properties: {
-					enabled: { type: 'boolean', default: true },
-					retries: { type: 'integer', default: 3 },
-					apiKey: { type: 'string', writeOnly: true, default: 'should-not-prefill' },
-					password: { type: 'string', 'x-ui': { widget: 'password' }, default: 'secret' },
-					smtp: {
-						type: 'object',
-						properties: {
-							port: { type: 'integer', default: 587 },
-							token: { type: 'string', writeOnly: true, default: 'nested-secret' },
-						},
+	it('extracts non-secret defaults and validates config schemas including configured secrets', () => {
+		const defaultsSchema: PluginConfigSchema = {
+			type: 'object',
+			properties: {
+				enabled: { type: 'boolean', default: true },
+				retries: { type: 'integer', default: 3 },
+				apiKey: { type: 'string', writeOnly: true, default: 'should-not-prefill' },
+				password: { type: 'string', 'x-ui': { widget: 'password' }, default: 'secret' },
+				smtp: {
+					type: 'object',
+					properties: {
+						port: { type: 'integer', default: 587 },
+						token: { type: 'string', writeOnly: true, default: 'nested-secret' },
 					},
-					tags: { type: 'array', items: { type: 'string' }, default: ['a', 'b'] },
 				},
-			}
-
-			const defaults = extractPluginConfigDefaults(schema)
-			expect(defaults).toEqual({
-				enabled: true,
-				retries: 3,
-				smtp: { port: 587 },
-				tags: ['a', 'b'],
-			})
-			expect('apiKey' in defaults).toBe(false)
-			expect('password' in defaults).toBe(false)
-			expect(defaults.smtp).not.toHaveProperty('token')
+				tags: { type: 'array', items: { type: 'string' }, default: ['a', 'b'] },
+			},
+		}
+		const defaults = extractPluginConfigDefaults(defaultsSchema)
+		expect(defaults).toEqual({
+			enabled: true,
+			retries: 3,
+			smtp: { port: 587 },
+			tags: ['a', 'b'],
 		})
-	})
+		expect('apiKey' in defaults).toBe(false)
+		expect('password' in defaults).toBe(false)
+		expect(defaults.smtp).not.toHaveProperty('token')
 
-	describe('validateConfigValue', () => {
 		const schema: PluginConfigSchema = {
 			type: 'object',
 			required: ['host', 'apiKey', 'mode'],
@@ -166,120 +185,88 @@ describe('admin-p4 helpers', () => {
 				nested: {
 					type: 'object',
 					required: ['label'],
-					properties: {
-						label: { type: 'string' },
-					},
+					properties: { label: { type: 'string' } },
 				},
-				items: {
-					type: 'array',
-					items: { type: 'string', minLength: 2 },
-				},
+				items: { type: 'array', items: { type: 'string', minLength: 2 } },
 			},
 		}
-
-		it('reports required fields and primitive constraint errors', () => {
-			const errors = validateConfigValue(schema, {
+		expect(
+			validateConfigValue(schema, {
 				host: 'a',
 				mode: 'unknown',
 				port: 1.5,
 				enabled: 'yes',
 				nested: {},
 				items: ['ok', 'x'],
-			})
-			expect(errors.host).toBe('长度不能少于 3')
-			expect(errors.apiKey).toBe('此项为必填')
-			expect(errors.mode).toBe('不在可选范围内')
-			expect(errors.port).toBe('需要填写整数')
-			expect(errors.enabled).toBe('需要选择是或否')
-			expect(errors['nested.label']).toBe('此项为必填')
-			expect(errors['items.1']).toBe('长度不能少于 2')
+			}),
+		).toMatchObject({
+			host: '长度不能少于 3',
+			apiKey: '此项为必填',
+			mode: '不在可选范围内',
+			port: '需要填写整数',
+			enabled: '需要选择是或否',
+			'nested.label': '此项为必填',
+			'items.1': '长度不能少于 2',
 		})
-
-		it('allows empty required secret when already configured on the server', () => {
-			const errors = validateConfigValue(
+		expect(
+			validateConfigValue(
 				schema,
 				{ host: 'example.com', mode: 'safe', port: 443, enabled: true, nested: { label: 'main' } },
 				{ configuredSecrets: ['apiKey'] },
-			)
-			expect(errors).toEqual({})
-		})
+			),
+		).toEqual({})
 	})
 
-	describe('formatAuditCsv', () => {
-		it('matches backend columns, reads detail, escapes quotes/newlines, and neutralizes formula injection', () => {
-			const entries: AdminAuditEntry[] = [
-				{
-					id: 'a1',
-					actorId: '=CMD|calc!A0',
-					action: 'config.update',
-					targetType: '+target',
-					targetId: 'mail, "primary"',
-					detail: { note: 'line1\nline2', key: 'value' },
-					createdAt: '2026-12-19T12:00:00.000Z',
-				},
-				{
-					id: 'a2',
-					actorId: '@admin',
-					action: '-drop',
-					targetType: '\ttab',
-					targetId: '\rcr',
-					detail: null,
-					createdAt: '2026-12-19T12:01:00.000Z',
-				},
-			]
-			const csv = formatAuditCsv(entries)
-			expect(csv.endsWith('\r\n')).toBe(true)
-			const lines = csv.split('\r\n')
-			expect(lines[0]).toBe('id,actor_id,action,target_type,target_id,detail,created_at')
-			expect(csv).toContain("a1,'=CMD|calc!A0,config.update,'+target")
-			expect(csv).toContain('"mail, ""primary"""')
-			expect(csv).toContain('"{""note"":""line1\\nline2"",""key"":""value""}"')
-			expect(csv).toContain("a2,'@admin,'-drop,'\ttab")
-			expect(csv).toContain('"\'\rcr"')
-		})
+	it('aggregates ops/plugin metadata, OIDC labels, and sudo error checks', () => {
+		expect(ADMIN_OPS_COMPONENT_KEYS).toEqual(['db', 'redis', 'cache', 'storage', 'jobs', 'workers'])
+		expect(
+			countPluginsByStatus([
+				{ id: 'a', status: 'running' },
+				{ id: 'b', status: 'running' },
+				{ id: 'c', status: 'failed' },
+				{ id: 'd', status: 'missing-deps' },
+				{ id: 'e', status: 'stopped' },
+				{ id: 'f', status: 'registered' },
+			]),
+		).toEqual({ total: 6, running: 2, failed: 1, missingDeps: 1, stopped: 1, registered: 1 })
+
+		expect(ADMIN_OPS_ACTION_CATALOG.map((item) => item.key)).toEqual([
+			'redis-ping',
+			'search-reindex',
+			'og-cache-clear',
+			'mail-test',
+			'bounty-expire',
+			'digest-send',
+			'jobs-run-scheduled',
+		])
+		const resolved = resolveAdminOpsActions(['redis-ping', 'og-cache-clear'])
+		expect(resolved.filter((item) => item.available).map((item) => item.key)).toEqual([
+			'redis-ping',
+			'og-cache-clear',
+		])
+		expect(resolved.filter((item) => !item.available)).toHaveLength(5)
+		expect(resolveAdminOpsActions(undefined).every((item) => !item.available)).toBe(true)
+
+		expect(formatOidcProviderName('Sign in with FSAG')).toBe('FSAG')
+		expect(formatOidcProviderName('Log in with Zitadel')).toBe('Zitadel')
+		expect(formatOidcProviderName('Continue with GitHub')).toBe('GitHub')
+		expect(formatOidcProviderName('使用 FSAG 登录')).toBe('FSAG')
+		expect(formatOidcProviderName('FSAG 登录')).toBe('FSAG')
+		expect(formatOidcProviderName('Zitadel')).toBe('Zitadel')
+		expect(formatOidcProviderName('')).toBe('OIDC')
+		expect(formatOidcProviderName(null)).toBe('OIDC')
+		expect(formatOidcProviderName(undefined)).toBe('OIDC')
+		expect(formatOidcProviderName('Sign in with ')).toBe('OIDC')
+
+		expect(isSudoRequiredError({ error: { code: 'SUDO_REQUIRED', message: 'Re-auth' } })).toBe(true)
+		expect(isSudoRequiredError({ error: { code: 'forbidden' } })).toBe(false)
+		expect(isSudoRequiredError({ code: 'SUDO_REQUIRED' })).toBe(false)
+		expect(isSudoRequiredError(null)).toBe(false)
+		expect(isSudoRequiredError('SUDO_REQUIRED')).toBe(false)
 	})
 
-	describe('ADMIN_OPS_COMPONENT_KEYS', () => {
-		it('uses backend db key instead of database', () => {
-			expect(ADMIN_OPS_COMPONENT_KEYS).toEqual([
-				'db',
-				'redis',
-				'cache',
-				'storage',
-				'jobs',
-				'workers',
-			])
-		})
-	})
-
-	describe('countPluginsByStatus', () => {
-		it('aggregates plugin counts accurately', () => {
-			expect(
-				countPluginsByStatus([
-					{ id: 'a', status: 'running' },
-					{ id: 'b', status: 'running' },
-					{ id: 'c', status: 'failed' },
-					{ id: 'd', status: 'missing-deps' },
-					{ id: 'e', status: 'stopped' },
-					{ id: 'f', status: 'registered' },
-				]),
-			).toEqual({
-				total: 6,
-				running: 2,
-				failed: 1,
-				missingDeps: 1,
-				stopped: 1,
-				registered: 1,
-			})
-		})
-	})
-
-	describe('fetchAdminRuntimeJson', () => {
-		afterEach(() => {
-			Reflect.deleteProperty(globalThis, IN_PROCESS_API_FETCH)
-		})
-
-		it('distinguishes 404 (not wired) from 403/500 errors and 200 success', async () => {
+	it('handles fetchAdminRuntimeJson and mutateAdminRuntimeJson status mapping', async () => {
+		try {
 			Reflect.set(globalThis, IN_PROCESS_API_FETCH, async (req: Request) => {
 				if (req.url.endsWith('/api/forum/admin/missing')) {
 					return new Response('not found', { status: 404 })
@@ -293,65 +280,31 @@ describe('admin-p4 helpers', () => {
 				return Response.json({ ok: true, epoch: 7 })
 			})
 
-			const missing = await fetchAdminRuntimeJson(
-				new Request('http://localhost/admin/overview'),
-				'/admin/missing',
-			)
-			expect(missing).toEqual({ ok: false, available: false, status: 404 })
-
-			const forbidden = await fetchAdminRuntimeJson(
-				new Request('http://localhost/admin/overview'),
-				'/admin/forbidden',
-			)
-			expect(forbidden).toEqual({
+			expect(
+				await fetchAdminRuntimeJson(
+					new Request('http://localhost/admin/overview'),
+					'/admin/missing',
+				),
+			).toEqual({ ok: false, available: false, status: 404 })
+			expect(
+				await fetchAdminRuntimeJson(
+					new Request('http://localhost/admin/overview'),
+					'/admin/forbidden',
+				),
+			).toEqual({
 				ok: false,
 				available: true,
 				status: 403,
 				code: 'forbidden',
 				message: 'Admin only',
 			})
+			expect(
+				await fetchAdminRuntimeJson<{ ok: boolean; epoch: number }>(
+					new Request('http://localhost/admin/overview'),
+					'/admin/plugins',
+				),
+			).toEqual({ ok: true, available: true, value: { ok: true, epoch: 7 } })
 
-			const ok = await fetchAdminRuntimeJson<{ ok: boolean; epoch: number }>(
-				new Request('http://localhost/admin/overview'),
-				'/admin/plugins',
-			)
-			expect(ok).toEqual({ ok: true, available: true, value: { ok: true, epoch: 7 } })
-		})
-	})
-
-	describe('formatOidcProviderName', () => {
-		it('strips login button verb prefixes and falls back to OIDC', () => {
-			expect(formatOidcProviderName('Sign in with FSAG')).toBe('FSAG')
-			expect(formatOidcProviderName('Log in with Zitadel')).toBe('Zitadel')
-			expect(formatOidcProviderName('Continue with GitHub')).toBe('GitHub')
-			expect(formatOidcProviderName('使用 FSAG 登录')).toBe('FSAG')
-			expect(formatOidcProviderName('FSAG 登录')).toBe('FSAG')
-			expect(formatOidcProviderName('Zitadel')).toBe('Zitadel')
-			expect(formatOidcProviderName('')).toBe('OIDC')
-			expect(formatOidcProviderName(null)).toBe('OIDC')
-			expect(formatOidcProviderName(undefined)).toBe('OIDC')
-			expect(formatOidcProviderName('Sign in with ')).toBe('OIDC')
-		})
-	})
-
-	describe('isSudoRequiredError', () => {
-		it('matches only error.code === SUDO_REQUIRED', () => {
-			expect(isSudoRequiredError({ error: { code: 'SUDO_REQUIRED', message: 'Re-auth' } })).toBe(
-				true,
-			)
-			expect(isSudoRequiredError({ error: { code: 'forbidden' } })).toBe(false)
-			expect(isSudoRequiredError({ code: 'SUDO_REQUIRED' })).toBe(false)
-			expect(isSudoRequiredError(null)).toBe(false)
-			expect(isSudoRequiredError('SUDO_REQUIRED')).toBe(false)
-		})
-	})
-
-	describe('mutateAdminRuntimeJson', () => {
-		afterEach(() => {
-			vi.unstubAllGlobals()
-		})
-
-		it('handles 200 success, 403 SUDO_REQUIRED, and 404 unavailable responses', async () => {
 			const fetchMock = vi.fn<typeof fetch>(async (input) => {
 				const url =
 					typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
@@ -368,19 +321,15 @@ describe('admin-p4 helpers', () => {
 			})
 			vi.stubGlobal('fetch', fetchMock)
 
-			const okResult = await mutateAdminRuntimeJson<{
-				enabled: boolean
-				restartSuggested: boolean
-			}>('/admin/plugins/mail/enable', { method: 'POST' })
-			expect(okResult).toEqual({
-				ok: true,
-				data: { enabled: true, restartSuggested: true },
-			})
-
-			const sudoResult = await mutateAdminRuntimeJson('/admin/plugins/mail/secrets/apiKey', {
-				method: 'DELETE',
-			})
-			expect(sudoResult).toEqual({
+			expect(
+				await mutateAdminRuntimeJson<{ enabled: boolean; restartSuggested: boolean }>(
+					'/admin/plugins/mail/enable',
+					{ method: 'POST' },
+				),
+			).toEqual({ ok: true, data: { enabled: true, restartSuggested: true } })
+			expect(
+				await mutateAdminRuntimeJson('/admin/plugins/mail/secrets/apiKey', { method: 'DELETE' }),
+			).toEqual({
 				ok: false,
 				status: 403,
 				code: 'SUDO_REQUIRED',
@@ -389,11 +338,7 @@ describe('admin-p4 helpers', () => {
 				unauthenticated: false,
 				unavailable: false,
 			})
-
-			const missingResult = await mutateAdminRuntimeJson('/admin/ops/redis-ping', {
-				method: 'POST',
-			})
-			expect(missingResult).toEqual({
+			expect(await mutateAdminRuntimeJson('/admin/ops/redis-ping', { method: 'POST' })).toEqual({
 				ok: false,
 				status: 404,
 				code: 'unavailable',
@@ -402,29 +347,10 @@ describe('admin-p4 helpers', () => {
 				unauthenticated: false,
 				unavailable: true,
 			})
-		})
-	})
-
-	describe('resolveAdminOpsActions', () => {
-		it('contains all 7 Workbench ops actions and toggles availability strictly from backend list', () => {
-			expect(ADMIN_OPS_ACTION_CATALOG.map((item) => item.key)).toEqual([
-				'redis-ping',
-				'search-reindex',
-				'og-cache-clear',
-				'mail-test',
-				'bounty-expire',
-				'digest-send',
-				'jobs-run-scheduled',
-			])
-
-			const resolved = resolveAdminOpsActions(['redis-ping', 'og-cache-clear'])
-			expect(resolved.filter((item) => item.available).map((item) => item.key)).toEqual([
-				'redis-ping',
-				'og-cache-clear',
-			])
-			expect(resolved.filter((item) => !item.available)).toHaveLength(5)
-			expect(resolveAdminOpsActions(undefined).every((item) => !item.available)).toBe(true)
-		})
+		} finally {
+			Reflect.deleteProperty(globalThis, IN_PROCESS_API_FETCH)
+			vi.unstubAllGlobals()
+		}
 	})
 })
 
@@ -899,9 +825,88 @@ describe('AdminOverviewView', () => {
 		expect(container.textContent).toContain('hook:setup')
 		expect(container.textContent).toContain('55.0 ms / 40.0 ms')
 		expect(container.textContent).toContain('3 / 1')
-		expect(container.textContent).toContain('config.update')
-		expect(container.textContent).toContain('revision=2')
+		expect(container.textContent).toContain('更新配置')
+		expect(container.textContent).toContain('配置版本 r2')
+		// Redundant top quick-nav shortcuts to 运维 / 插件 / 审计 are removed
+		expect(container.textContent).not.toContain('组件与任务')
+		expect(container.textContent).not.toContain('启停与配置')
+		expect(container.textContent).not.toContain('筛选与导出')
 
 		await act(async () => root.unmount())
+	})
+})
+
+describe('admin-catalog helpers', () => {
+	it('covers every built-in plugin and formats actions, timestamps, summaries, and targets', () => {
+		expect(Object.keys(PLUGIN_CATALOG).length).toBeGreaterThanOrEqual(32)
+		for (const [id, entry] of Object.entries(PLUGIN_CATALOG)) {
+			expect(id.length).toBeGreaterThan(0)
+			expect(entry.title.message).toBeTruthy()
+			expect(entry.description.message).toBeTruthy()
+		}
+
+		expect(formatAuditTimestamp(1797728962, 'zh-CN', 'UTC')).toContain('2026')
+		expect(formatAuditTimestamp(1797729562567, 'zh-CN', 'UTC')).toContain('2026')
+		expect(formatAuditTimestamp(42, 'zh-CN', 'UTC')).toBeNull()
+
+		const i18n = createI18n()
+		const action = describeAuditAction(i18n, 'sudo.grant')
+		expect(action).toMatchObject({ known: true, tone: 'success', label: '身份验证通过' })
+
+		const sudoEntry: AdminAuditEntry = {
+			id: 'audit-sudo',
+			actorId: 'a1b926bd-1a1e-44b5-9ac4-02c1df913563',
+			action: 'sudo.grant',
+			targetType: 'sudo',
+			targetId: 'a1b926bd-1a1e-44b5-9ac4-02c1df913563',
+			detail: {
+				method: 'oidc',
+				authTime: 1797728962,
+				expiresAt: 1797729562567,
+			},
+			createdAt: '2026-12-20T00:00:00.000Z',
+		}
+		const summary = formatAuditSummary(sudoEntry, i18n, 'UTC')
+		expect(summary).toContain('OIDC')
+		expect(summary).toContain('有效至')
+		expect(summary).not.toContain('1797728962')
+		expect(summary).not.toContain('1797729562567')
+
+		const pairs = formatAuditDetailPairs(sudoEntry, i18n, 'UTC')
+		expect(pairs.find((p) => p.key === 'method')?.value).toBe('OIDC')
+		expect(pairs.find((p) => p.key === 'authTime')?.value).toContain('2026')
+		expect(pairs.find((p) => p.key === 'expiresAt')?.value).toContain('2026')
+
+		const sudoTarget = formatAuditTarget(sudoEntry, i18n, {
+			'a1b926bd-1a1e-44b5-9ac4-02c1df913563': {
+				id: 'a1b926bd-1a1e-44b5-9ac4-02c1df913563',
+				displayName: 'itzdrli',
+				handle: 'itzdrli',
+			},
+		})
+		expect(sudoTarget).toMatchObject({
+			primary: 'itzdrli',
+			secondary: '@itzdrli',
+			to: '/admin/users/a1b926bd-1a1e-44b5-9ac4-02c1df913563',
+		})
+
+		const configTarget = formatAuditTarget(
+			{
+				id: 'a2',
+				actorId: 'u1',
+				action: 'config.update',
+				targetType: 'config',
+				targetId: 'mail',
+				detail: { revision: 4 },
+				createdAt: '2026-12-20T00:00:00.000Z',
+			},
+			i18n,
+			{},
+		)
+		expect(configTarget).toMatchObject({
+			primary: '邮件投递',
+			secondary: 'mail',
+			to: '/admin/plugins?plugin=mail',
+		})
 	})
 })

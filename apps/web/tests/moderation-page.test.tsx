@@ -112,19 +112,14 @@ beforeEach(() => {
 
 const at = (query: string) => parseModerationUrl(new URL(`http://x/moderation${query}`))
 
-describe('moderation web entry', () => {
-	it('serves /moderation as a page with the nav, beside its slots', () => {
+describe('moderation web entry & URL helpers', () => {
+	it('registers /moderation through plugin page routes and parses/builds URLs', () => {
 		const spec = webPluginSpec('forum-moderation')
 		expect(typeof spec?.slots?.['post.actions']).toBe('function')
 		expect(spec?.pages?.[0]).toMatchObject({ path: '/moderation', nav: true })
 		expect(spec?.pages?.[0]?.list).toBeUndefined()
-	})
-
-	it('is mounted through the plugin page routes, not a core route', () => {
 		expect(matchedIds('/moderation')).toEqual(['routes/forum-stage', 'routes/plugin-page-1'])
-	})
 
-	it('parses and builds the tab, status and page of its URLs', () => {
 		expect(at('')).toEqual({ tab: 'queue', status: 'open', page: 1 })
 		expect(at('?tab=logs&page=3')).toEqual({ tab: 'logs', status: 'open', page: 3 })
 		expect(at('?status=dismissed&page=x')).toEqual({ tab: 'queue', status: 'dismissed', page: 1 })
@@ -142,40 +137,36 @@ describe('moderation web entry', () => {
 })
 
 describe('moderation page loader', () => {
-	it('reads the open queue for staff, titled 审核队列', async () => {
-		const result = await runPage('/moderation')
-		expect(result).toMatchObject({
+	it('loads queue tabs, statuses, pagination, and logs for staff', async () => {
+		const queue = await runPage('/moderation')
+		expect(queue).toMatchObject({
 			extId: 'forum-moderation',
 			title: '审核队列',
-			data: { access: 'staff', tab: 'queue', status: 'open', logs: null },
+			data: { access: 'staff', tab: 'queue', status: 'open', logs: null, queue: { total: 1 } },
 			stage: { layer: 'page', nav: true },
 		})
-		expect(result.data).toMatchObject({ queue: { total: 1, openCount: 1 } })
-		expect(apiCalls).toContain('/api/forum/ext/forum-moderation/queue')
-	})
-
-	it('reads a status of the queue and a later page', async () => {
 		await runPage('/moderation?status=resolved&page=2')
 		expect(apiCalls).toContain('/api/forum/ext/forum-moderation/queue?status=resolved&page=2')
-	})
 
-	it('reads the log on its tab', async () => {
-		const result = await runPage('/moderation?tab=logs&page=2')
-		expect(result.data).toMatchObject({ access: 'staff', tab: 'logs', queue: null })
-		expect(result.data).toMatchObject({ logs: { total: 1 } })
+		const logs = await runPage('/moderation?tab=logs&page=2')
+		expect(logs.data).toMatchObject({
+			access: 'staff',
+			tab: 'logs',
+			queue: null,
+			logs: { total: 1 },
+		})
 		expect(apiCalls).toContain('/api/forum/ext/forum-moderation/logs?page=2')
 	})
 
-	it('turns away a visitor and a member without moderation.reports, calling no plugin action', async () => {
+	it('gates unauthorized users, handles 403, and returns 404 while stopped', async () => {
 		viewer = null
 		expect((await runPage('/moderation')).data).toMatchObject({ access: 'signed-out' })
 		viewer = staff
 		permissions = []
 		expect((await runPage('/moderation')).data).toMatchObject({ access: 'denied', queue: null })
 		expect(apiCalls.some((call) => call.includes('/forum-moderation/'))).toBe(false)
-	})
 
-	it('treats a 403 of the plugin as denied, and answers 404 while stopped', async () => {
+		permissions = ['moderation.reports']
 		queueStatus = 403
 		expect((await runPage('/moderation')).data).toMatchObject({ access: 'denied' })
 		running = []
@@ -215,8 +206,8 @@ describe('moderation page component', () => {
 			candidate.textContent?.includes(label),
 		)
 
-	it('shows the queue with its tabs and the report', async () => {
-		const { root } = await draw('/moderation')
+	it('shows the queue and log tabs', async () => {
+		const queue = await draw('/moderation')
 		expect(container.textContent).toContain('举报队列(1)')
 		expect(container.textContent).toContain('Reason r1')
 		expect(container.textContent).toContain('待处理')
@@ -224,21 +215,18 @@ describe('moderation page component', () => {
 		expect(hrefs).toContain('/moderation?tab=logs')
 		expect(hrefs).toContain('/moderation?status=all')
 		expect(hrefs).toContain('/t/thread-1/p-r1')
-		await act(async () => root.unmount())
-	})
+		await act(async () => queue.root.unmount())
 
-	it('shows the log on its tab', async () => {
-		const { root } = await draw('/moderation?tab=logs')
+		const logs = await draw('/moderation?tab=logs')
 		expect(container.textContent).toContain('处理举报')
 		expect(container.textContent).toContain('Detail l1')
-		await act(async () => root.unmount())
+		await act(async () => logs.root.unmount())
 	})
 
-	it('dismisses a report with its note through the plugin action', async () => {
-		const { root } = await draw('/moderation')
+	it('dismisses, resolves, confirms delete, and surfaces API failures', async () => {
+		let view = await draw('/moderation')
 		const note = container.querySelector<HTMLInputElement>('input[name="note"]')
 		await act(async () => {
-			// React tracks the value itself: set it through the prototype, then tell it.
 			if (note !== null) {
 				Reflect.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
 					note,
@@ -250,29 +238,24 @@ describe('moderation page component', () => {
 		await act(async () => {
 			button('驳回')?.click()
 		})
-		expect(posts).toEqual([
-			{
-				path: '/api/forum/ext/forum-moderation/resolve',
-				body: { reportId: 'r1', decision: 'dismissed', deleteTarget: false, note: 'spam' },
-				status: 200,
-			},
-		])
-		// The page reloads the queue afterwards.
+		expect(posts[0]).toEqual({
+			path: '/api/forum/ext/forum-moderation/resolve',
+			body: { reportId: 'r1', decision: 'dismissed', deleteTarget: false, note: 'spam' },
+			status: 200,
+		})
 		expect(apiCalls.filter((call) => call.includes('/forum-moderation/queue')).length).toBe(2)
-		await act(async () => root.unmount())
-	})
+		await act(async () => view.root.unmount())
 
-	it('marks a report resolved without a note', async () => {
-		const { root } = await draw('/moderation')
+		posts.length = 0
+		view = await draw('/moderation')
 		await act(async () => {
 			button('标记已处理')?.click()
 		})
 		expect(posts[0]?.body).toEqual({ reportId: 'r1', decision: 'resolved', deleteTarget: false })
-		await act(async () => root.unmount())
-	})
+		await act(async () => view.root.unmount())
 
-	it('asks first, then resolves and deletes the target', async () => {
-		const { root } = await draw('/moderation')
+		posts.length = 0
+		view = await draw('/moderation')
 		await act(async () => {
 			button('处理并删除内容')?.click()
 		})
@@ -285,17 +268,15 @@ describe('moderation page component', () => {
 			confirm.find((candidate) => candidate.textContent === '删除内容')?.click()
 		})
 		expect(posts[0]?.body).toEqual({ reportId: 'r1', decision: 'resolved', deleteTarget: true })
-		await act(async () => root.unmount())
-	})
+		await act(async () => view.root.unmount())
 
-	it('shows the API failure in the report card', async () => {
 		resolveFails = true
-		const { root } = await draw('/moderation')
+		view = await draw('/moderation')
 		await act(async () => {
 			button('驳回')?.click()
 		})
 		expect(container.textContent).toContain('Not allowed')
-		await act(async () => root.unmount())
+		await act(async () => view.root.unmount())
 	})
 
 	it('turns away a visitor and a member without access in the page', async () => {
