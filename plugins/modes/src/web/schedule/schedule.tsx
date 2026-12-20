@@ -7,6 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useComposerOptions, useExtAction, useViewer } from '@pluxum/sdk/web'
 import {
 	Button,
+	EmptyState,
 	FormError,
 	MetaItem,
 	MetaList,
@@ -377,6 +378,20 @@ export function ScheduleTab({ profile }: { profile: UserProfileDto }) {
 	})
 
 	if (!isSelf) return null
+	if (listQuery.isLoading) {
+		return (
+			<section aria-labelledby="schedule-heading">
+				<SectionLabel>
+					<span id="schedule-heading">
+						<Trans>待发布的定时内容</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="text-ink-weak px-4 py-3 text-meta">
+					<Trans>加载中…</Trans>
+				</Panel>
+			</section>
+		)
+	}
 	if (listQuery.isError) {
 		return (
 			<section aria-labelledby="schedule-heading">
@@ -401,7 +416,22 @@ export function ScheduleTab({ profile }: { profile: UserProfileDto }) {
 	}
 
 	const pending = (listQuery.data ?? []).filter((item) => item.status === 'pending')
-	if (pending.length === 0) return null
+	if (pending.length === 0) {
+		return (
+			<section aria-labelledby="schedule-heading">
+				<SectionLabel>
+					<span id="schedule-heading">
+						<Trans>待发布的定时内容</Trans>
+					</span>
+				</SectionLabel>
+				<EmptyState
+					icon={CalendarClock}
+					title={t`暂无待发布的定时内容`}
+					hint={t`可在发帖或回复工具栏中设置定时发布或时间胶囊。`}
+				/>
+			</section>
+		)
+	}
 
 	const confirmingTitle = confirmingItem ? confirmingItem.title || t`定时回复` : ''
 	const cancelError =

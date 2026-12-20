@@ -19,6 +19,7 @@ import { resolveAuditActors } from '../lib/admin-actors.server'
 import {
 	describeAuditAction,
 	formatAuditSummary,
+	resolvePluginTitle,
 	shortenId,
 	type AuditActorInfo,
 } from '../lib/admin-catalog'
@@ -31,6 +32,7 @@ import {
 	type AdminOpsComponentStatus,
 	type AdminOverviewResponse,
 	type AdminPluginsResponse,
+	type SlowPluginMetric,
 } from '../lib/admin-p4'
 
 const COMPONENT_LABELS: Readonly<Record<AdminOpsComponentKey, MessageDescriptor>> = {
@@ -92,9 +94,58 @@ function componentTone(info: AdminOpsComponentStatus): TagTone {
 	return 'danger'
 }
 
+/** Thresholds above which a plugin operation is worth flagging in the overview diagnostics card. */
+const SLOW_STARTUP_THRESHOLD_MS = 200
+const SLOW_RUNTIME_THRESHOLD_MS = 100
+
+function isStartupSetupOp(metric: SlowPluginMetric): boolean {
+	const op = metric.slowestOperation
+	return op?.kind === 'hook' && op.name === 'setup'
+}
+
+function shouldFlagSlowPlugin(metric: SlowPluginMetric): boolean {
+	if (metric.errorCount > 0) return true
+	const threshold = isStartupSetupOp(metric) ? SLOW_STARTUP_THRESHOLD_MS : SLOW_RUNTIME_THRESHOLD_MS
+	return metric.maxMs >= threshold
+}
+
+function subtractBaseline(value: number | undefined, baseline: number): number | undefined {
+	if (value === undefined || !Number.isFinite(value)) return undefined
+	return Math.max(0, value - baseline)
+}
+
 function formatMs(value: number | undefined): string {
 	if (value === undefined || !Number.isFinite(value)) return '—'
 	return `${value.toFixed(1)} ms`
+}
+
+function formatLagMs(value: number | undefined): string {
+	if (value === undefined || !Number.isFinite(value)) return '—'
+	if (value < 0.1) return '< 0.1 ms'
+	return `${value.toFixed(1)} ms`
+}
+
+function lagStatusOf(peakMs: number | undefined): {
+	tone: TagTone
+	label: MessageDescriptor
+} {
+	if (peakMs === undefined || peakMs < 20) return { tone: 'success', label: msg`流畅` }
+	if (peakMs < 100) return { tone: 'warning', label: msg`轻微波动` }
+	return { tone: 'danger', label: msg`存在卡顿` }
+}
+
+function describePluginOperation(
+	i18n: ReturnType<typeof useLingui>['i18n'],
+	op: NonNullable<SlowPluginMetric['slowestOperation']>,
+): string {
+	if (op.kind === 'hook' && op.name === 'setup') return i18n._(msg`启动初始化`)
+	if (op.kind === 'hook' && op.name === 'config.update') return i18n._(msg`更新配置`)
+	if (op.kind === 'hook' && op.name === 'dispose') return i18n._(msg`停用清理`)
+	if (op.kind === 'action' && op.name.startsWith('ops.')) {
+		const action = op.name.slice(4)
+		return i18n._(msg`运维操作：${action}`)
+	}
+	return `${op.kind}:${op.name}`
 }
 
 export interface AdminOverviewViewProps {
@@ -143,7 +194,16 @@ export function AdminOverviewView({
 	const health = overview?.health
 	const eventLoop = overview?.eventLoop
 	const hasEventLoop = eventLoop !== null && eventLoop !== undefined && eventLoop.enabled !== false
-	const slowPlugins = overview?.slowPlugins ?? []
+	const loopBaselineMs =
+		eventLoop?.resolutionMs !== undefined && Number.isFinite(eventLoop.resolutionMs)
+			? eventLoop.resolutionMs
+			: 0
+	const lagP50 = subtractBaseline(eventLoop?.p50Ms, loopBaselineMs)
+	const lagMean = subtractBaseline(eventLoop?.meanMs, loopBaselineMs)
+	const lagP95 = subtractBaseline(eventLoop?.p95Ms, loopBaselineMs)
+	const lagP99 = subtractBaseline(eventLoop?.p99Ms, loopBaselineMs)
+	const lagStatus = lagStatusOf(lagP99)
+	const slowPlugins = (overview?.slowPlugins ?? []).filter(shouldFlagSlowPlugin)
 	const recentAudit = overview?.recentAudit ?? []
 	const components = overview?.components
 	const extraComponentKeys = components
@@ -419,27 +479,51 @@ export function AdminOverviewView({
 							<div className="flex flex-col gap-3">
 								{hasEventLoop && (
 									<Panel className="border-line-soft border p-4">
-										<p className="text-ink-faint mb-2.5 text-meta">
-											<Trans>事件循环延迟</Trans>
-										</p>
+										<div className="mb-2.5 flex items-center justify-between gap-2">
+											<div>
+												<p className="text-ink-strong text-ui font-bold">
+													<Trans>服务响应延迟</Trans>
+												</p>
+												<p className="text-ink-faint mt-0.5 text-micro">
+													{loopBaselineMs > 0 ? (
+														<Trans>扣除 {loopBaselineMs} ms 采样基准后的额外等待时间</Trans>
+													) : (
+														<Trans>主线程额外等待时间，越低越流畅</Trans>
+													)}
+												</p>
+											</div>
+											<Tag tone={lagStatus.tone}>{i18n._(lagStatus.label)}</Tag>
+										</div>
 										<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-											<MetricCell label="p50" value={formatMs(eventLoop.p50Ms)} />
-											<MetricCell label="p95" value={formatMs(eventLoop.p95Ms)} />
-											<MetricCell label="p99" value={formatMs(eventLoop.p99Ms)} />
-											<MetricCell label={t`均值`} value={formatMs(eventLoop.meanMs)} />
+											<MetricCell label={t`平时`} value={formatLagMs(lagP50)} hint="p50" />
+											<MetricCell label={t`平均`} value={formatLagMs(lagMean)} hint="mean" />
+											<MetricCell label={t`较慢时`} value={formatLagMs(lagP95)} hint="p95" />
+											<MetricCell label={t`偶发峰值`} value={formatLagMs(lagP99)} hint="p99" />
 										</div>
 									</Panel>
 								)}
-								{slowPlugins.length > 0 && (
+								{slowPlugins.length === 0 ? (
+									<Panel className="border-line-soft flex items-center gap-2.5 border p-4 text-meta">
+										<CheckCircle2 aria-hidden size={16} className="text-success shrink-0" />
+										<span className="text-ink-weak">
+											<Trans>
+												暂无异常耗时或报错插件（仅提示报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms）。
+											</Trans>
+										</span>
+									</Panel>
+								) : (
 									<Panel className="border-line-soft overflow-x-auto border">
+										<p className="border-line-soft text-ink-faint border-b px-3 py-2 text-micro">
+											<Trans>仅显示报错项，或启动 ≥ 200 ms / 运行 ≥ 100 ms 的插件</Trans>
+										</p>
 										<table className="w-full text-left text-meta">
 											<thead className="border-line-soft text-ink-faint border-b">
 												<tr>
 													<th className="px-3 py-2 font-normal">
-														<Trans>慢插件</Trans>
+														<Trans>需关注的插件</Trans>
 													</th>
 													<th className="px-3 py-2 text-right font-normal">
-														<Trans>最大 / 平均</Trans>
+														<Trans>最慢 / 平均</Trans>
 													</th>
 													<th className="px-3 py-2 text-right font-normal">
 														<Trans>次数 / 错误</Trans>
@@ -449,24 +533,37 @@ export function AdminOverviewView({
 											<tbody className="divide-line-soft divide-y">
 												{slowPlugins.map((metric) => {
 													const op = metric.slowestOperation
-													const opLabel = op ? `${op.kind}:${op.name}` : undefined
+													const opText = op ? describePluginOperation(i18n, op) : undefined
+													const rawOp = op ? `${op.kind}:${op.name}` : undefined
+													const pluginTitle = resolvePluginTitle(i18n, metric.pluginId)
 													return (
 														<tr key={metric.pluginId}>
 															<td className="px-3 py-2">
-																<span className="text-ink-strong block font-mono font-bold">
-																	{metric.pluginId}
+																<span className="text-ink-strong block font-bold">
+																	{pluginTitle}
 																</span>
-																{opLabel && (
-																	<span className="text-ink-faint block font-mono text-micro">
-																		{opLabel}
-																	</span>
-																)}
+																<span title={rawOp} className="text-ink-faint block text-micro">
+																	{opText ?? metric.pluginId}
+																	{pluginTitle !== metric.pluginId && (
+																		<span className="ml-1.5 font-mono">{metric.pluginId}</span>
+																	)}
+																</span>
 															</td>
 															<td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
 																{formatMs(metric.maxMs)} / {formatMs(metric.avgMs)}
 															</td>
 															<td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
-																{metric.count} / {metric.errorCount}
+																{metric.errorCount > 0 ? (
+																	<span className="text-danger font-medium">
+																		<Trans>
+																			{metric.count} 次 · {metric.errorCount} 错误
+																		</Trans>
+																	</span>
+																) : (
+																	<span className="text-ink-weak">
+																		<Trans>{metric.count} 次</Trans>
+																	</span>
+																)}
 															</td>
 														</tr>
 													)
@@ -484,9 +581,9 @@ export function AdminOverviewView({
 	)
 }
 
-function MetricCell({ label, value }: { label: string; value: string }) {
+function MetricCell({ label, value, hint }: { label: string; value: string; hint?: string }) {
 	return (
-		<div className="flex flex-col gap-0.5">
+		<div className="flex flex-col gap-0.5" title={hint}>
 			<span className="text-ink-faint text-micro">{label}</span>
 			<span className="text-ink-strong font-mono text-ui font-bold tabular-nums">{value}</span>
 		</div>

@@ -1,6 +1,6 @@
 import { isRecord, isUnverified, type UserProfileDto } from '@pluxum/domain'
 import { t as tm } from '@lingui/core/macro'
-import { Mail, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -251,7 +251,7 @@ export function DigestSettings({ profile }: { profile: UserProfileDto }) {
 					<Trans>每周摘要邮件</Trans>
 				</span>
 			</SectionLabel>
-			<Panel className="flex flex-col gap-3 px-4 py-3">
+			<Panel className="flex flex-col gap-2.5 px-4 py-2.5">
 				{unverified && (
 					<Notice tone="warning">
 						<Trans>邮箱尚未验证，验证后才会实际投递每周摘要邮件。</Trans>
@@ -268,9 +268,8 @@ export function DigestSettings({ profile }: { profile: UserProfileDto }) {
 						disabled={toggleMutation.isPending}
 						onChange={(event) => toggleMutation.mutate(event.currentTarget.checked)}
 					/>
-					<Mail aria-hidden className="text-ink-weak size-4 shrink-0" />
 					<span>
-						<Trans>每周自动汇总论坛高热话题发送到你的绑定邮箱</Trans>
+						<Trans>每周发送高热话题摘要邮件</Trans>
 					</span>
 				</label>
 			</Panel>

@@ -39,6 +39,7 @@ describe('EventLoopMonitor', () => {
 		const initial = monitor.snapshot()
 		expect(initial).toEqual({
 			enabled: false,
+			resolutionMs: 10,
 			minMs: 0,
 			maxMs: 0,
 			meanMs: 0,

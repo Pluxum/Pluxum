@@ -133,9 +133,9 @@ export function MessageSettings({ profile }: { profile: UserProfileDto }) {
 					<Trans>私信</Trans>
 				</span>
 			</SectionLabel>
-			<Panel className="flex flex-col gap-3 px-4 py-3">
+			<Panel className="flex flex-col gap-2.5 px-4 py-2.5">
 				<FormError message={error} />
-				<label className="text-ink flex flex-wrap items-center gap-2.5">
+				<label className="text-ink flex flex-wrap items-center justify-between gap-2.5">
 					<span>{t`谁可以给我发私信`}</span>
 					<NativeSelect
 						value={allow}

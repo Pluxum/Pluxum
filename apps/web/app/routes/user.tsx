@@ -359,12 +359,9 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 													<ProfileSlots profile={loaderData} section="about" />
 												</div>
 											) : tab === 'settings' && activeSettingsSection !== undefined ? (
-												<div className="flex flex-col gap-5 pt-2">
+												<div className="flex flex-col gap-4 pt-1">
 													{availableSettingsSections.length > 1 && (
-														<nav
-															aria-label={t`设置分类`}
-															className="border-line flex flex-wrap gap-1.5 border-b pb-3"
-														>
+														<nav aria-label={t`设置分类`} className="flex flex-wrap gap-1">
 															{availableSettingsSections.map((sec) => {
 																const active = sec === activeSettingsSection
 																return (
@@ -372,10 +369,10 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 																		key={sec}
 																		to={`/u/${user.handle}?tab=settings&section=${sec}`}
 																		aria-current={active ? 'page' : undefined}
-																		className={`inline-flex h-control-sm items-center rounded-[2px] border px-2.5 text-meta transition-colors ${
+																		className={`inline-flex h-control-sm items-center rounded-[2px] px-2.5 text-meta transition-colors ${
 																			active
-																				? 'border-accent/40 bg-selected text-ink-strong font-bold'
-																				: 'border-transparent text-ink-weak hover:bg-hover hover:text-ink-strong'
+																				? 'bg-control text-ink-strong font-bold'
+																				: 'text-ink-weak hover:bg-hover hover:text-ink-strong'
 																		}`}
 																	>
 																		{i18n._(SETTINGS_SECTION_LABEL[sec])}
@@ -384,7 +381,7 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 															})}
 														</nav>
 													)}
-													<div className="flex flex-col gap-6">
+													<div className="flex flex-col gap-3.5 [&_section>div:first-child]:mb-1.5 [&_section>div:first-child]:min-h-0">
 														<ProfileSlots
 															profile={loaderData}
 															section="settings"

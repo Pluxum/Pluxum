@@ -3,7 +3,7 @@ import { Link2, Mail, Rss } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { Link, useRouteLoaderData } from 'react-router'
 
-import { isInternalHref, type FooterIcon, type FooterLink } from '../../lib/footer'
+import { isHttpHref, isInternalHref, type FooterIcon, type FooterLink } from '../../lib/footer'
 import { footerOf, siteOf } from '../../lib/site'
 import type { loader as rootLoader } from '../../root'
 import { BrandMark } from './logo-mark'
@@ -46,8 +46,16 @@ function FooterAnchor({
 			</Link>
 		)
 	}
+	if (isHttpHref(link.href)) {
+		return (
+			<a href={link.href} target="_blank" rel="noreferrer" className={className} {...rest}>
+				{children}
+			</a>
+		)
+	}
+	// Contact schemes (`mailto:`, `tel:`, `sms:`): open directly without spawning a blank tab.
 	return (
-		<a href={link.href} target="_blank" rel="noreferrer" className={className} {...rest}>
+		<a href={link.href} className={className} {...rest}>
 			{children}
 		</a>
 	)

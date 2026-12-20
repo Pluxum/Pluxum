@@ -100,7 +100,7 @@ export function MailSettings({ profile }: { profile: UserProfileDto }) {
 					<Trans>邮件提醒</Trans>
 				</span>
 			</SectionLabel>
-			<Panel className="flex flex-col gap-3 px-4 py-3">
+			<Panel className="flex flex-col gap-2.5 px-4 py-2.5">
 				<FormError message={error} />
 				{state.email === null ? (
 					<p className="text-ink-weak flex items-start gap-2">
@@ -111,20 +111,26 @@ export function MailSettings({ profile }: { profile: UserProfileDto }) {
 					</p>
 				) : (
 					<>
-						<label className="flex cursor-pointer items-center gap-2.5">
-							<input
-								type="checkbox"
-								className="accent-accent size-4"
-								checked={state.enabled}
-								disabled={busy}
-								onChange={(event) => updatePreference({ enabled: event.currentTarget.checked })}
-							/>
-							<span>
-								<Trans>收到回复或提及时发送邮件</Trans>
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<label className="flex cursor-pointer items-center gap-2.5">
+								<input
+									type="checkbox"
+									className="accent-accent size-4"
+									checked={state.enabled}
+									disabled={busy}
+									onChange={(event) => updatePreference({ enabled: event.currentTarget.checked })}
+								/>
+								<span>
+									<Trans>收到回复或提及时发送邮件</Trans>
+								</span>
+							</label>
+							<span className="text-ink-weak text-meta flex items-center gap-1.5">
+								<Mail aria-hidden className="size-3.5 shrink-0" />
+								<span className="text-ink break-all">{email}</span>
 							</span>
-						</label>
-						<label className="text-ink flex flex-wrap items-center gap-2.5">
-							<span>{t`邮件语言`}</span>
+						</div>
+						<label className="text-ink flex flex-wrap items-center justify-between gap-2.5">
+							<span className="text-ink-weak text-meta">{t`邮件语言`}</span>
 							<NativeSelect
 								value={state.locale ?? ''}
 								disabled={busy}
@@ -143,14 +149,6 @@ export function MailSettings({ profile }: { profile: UserProfileDto }) {
 								))}
 							</NativeSelect>
 						</label>
-						<p className="text-ink-weak text-meta flex items-start gap-1.5">
-							<Mail aria-hidden className="mt-[0.2em] size-3.5 shrink-0" />
-							<span>
-								<Trans>
-									发到 <span className="text-ink break-all">{email}</span>
-								</Trans>
-							</span>
-						</p>
 					</>
 				)}
 			</Panel>

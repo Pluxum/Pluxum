@@ -91,6 +91,7 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 	const isSelf = viewer?.user?.id === profile.user.id
 	const revalidator = useRevalidator()
 	const [me, setMe] = useState<Me | null>(null)
+	const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'error'>('loading')
 	const [editing, setEditing] = useState<Editing>(null)
 	const [error, setError] = useState<string | undefined>()
 	const [done, setDone] = useState<string | undefined>()
@@ -101,15 +102,79 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 		let live = true
 		void (async () => {
 			const outcome = await call(i18n, '/me')
-			if (live && outcome.ok && isMe(outcome.body)) setMe(outcome.body)
+			if (!live) return
+			if (outcome.ok && isMe(outcome.body)) {
+				setMe(outcome.body)
+				setLoadState('loaded')
+			} else {
+				setLoadState('error')
+			}
 		})()
 		return () => {
 			live = false
 		}
 	}, [isSelf, i18n])
 
+	async function retryLoad() {
+		setLoadState('loading')
+		const outcome = await call(i18n, '/me')
+		if (outcome.ok && isMe(outcome.body)) {
+			setMe(outcome.body)
+			setLoadState('loaded')
+		} else {
+			setLoadState('error')
+		}
+	}
+
+	if (!isSelf) return null
+	if (loadState === 'loading') {
+		return (
+			<section aria-labelledby="account-settings-heading">
+				<SectionLabel>
+					<span id="account-settings-heading">
+						<Trans>登录账号</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="text-ink-weak px-4 py-3 text-meta">
+					<Trans>加载中…</Trans>
+				</Panel>
+			</section>
+		)
+	}
+	if (loadState === 'error' || me === null) {
+		return (
+			<section aria-labelledby="account-settings-heading">
+				<SectionLabel>
+					<span id="account-settings-heading">
+						<Trans>登录账号</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+					<span className="text-danger text-meta">
+						<Trans>账号信息加载失败</Trans>
+					</span>
+					<Button size="sm" tone="secondary" onPress={() => void retryLoad()}>
+						<Trans>重试</Trans>
+					</Button>
+				</Panel>
+			</section>
+		)
+	}
 	// Signed in through the identity provider: its account settings live there.
-	if (!isSelf || me === null || me.account === null) return null
+	if (me.account === null) {
+		return (
+			<section aria-labelledby="account-settings-heading">
+				<SectionLabel>
+					<span id="account-settings-heading">
+						<Trans>登录账号</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="text-ink-weak px-4 py-3 text-meta">
+					<Trans>当前账号通过外部身份源登录，邮箱、密码与安全设置请在对应的身份源管理。</Trans>
+				</Panel>
+			</section>
+		)
+	}
 	const account = me.account
 	const passwordMin = me.passwordMin
 

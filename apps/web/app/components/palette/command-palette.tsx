@@ -30,6 +30,7 @@ import { THEMES } from '../../lib/theme'
 import { useStageNavigate } from '../stage/stage'
 import { chooseTheme } from '../shell/theme-picker'
 import { withThemeReveal } from '../../lib/view-transition'
+import { isHttpHref } from '../../lib/footer'
 import { loginHref } from '../../lib/login'
 import { appHotkeys, type HotkeyId } from '../../lib/hotkeys'
 import { KeyboardScope } from '@pluxum/ui'
@@ -219,8 +220,10 @@ function CommandPalette({
 	const go = useCallback(
 		(href: string, external = false) => {
 			onClose()
-			if (external) window.open(href, '_blank', 'noopener,noreferrer')
-			else void navigate(href)
+			if (external) {
+				if (isHttpHref(href)) window.open(href, '_blank', 'noopener,noreferrer')
+				else window.location.assign(href)
+			} else void navigate(href)
 		},
 		[navigate, onClose],
 	)

@@ -18,11 +18,11 @@ const text = (max: number) => z.string().trim().min(1).max(max)
 const href = z
 	.string()
 	.trim()
-	.refine(isFooterHref, '链接须是论坛内路径（/ 开头）或 http(s) 地址')
+	.refine(isFooterHref, '链接须是论坛内路径（/ 开头）、http(s) 地址或 mailto:/tel:/sms: 链接')
 	.meta({
 		title: '链接',
-		description: '站内路径以 / 开头，外链在新标签页打开',
-		'x-ui': { placeholder: '/c/general 或 https://…' },
+		description: '站内路径以 / 开头；http(s) 外链在新标签页打开；也支持 mailto:/tel:/sms:',
+		'x-ui': { placeholder: '/c/general、https://… 或 mailto:…' },
 	})
 
 const label = text(FOOTER_LABEL_MAX).meta({ title: '文字' })

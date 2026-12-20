@@ -1392,15 +1392,18 @@
 :root[data-stage-motion='tab']::view-transition-new(stage-page) {
 	animation: none;
 }
-:root[data-stage-motion='tab']::view-transition-group(stage-tab-content) {
+::view-transition-group(stage-tab-content) {
 	overflow: clip;
 }
-:root[data-stage-motion='tab']::view-transition-old(stage-tab-content) {
+::view-transition-old(stage-tab-content),
+::view-transition-new(stage-tab-content) {
+	/* Never let the UA stretch tab snapshots vertically when heights differ across tabs/sub-tabs. */
 	height: auto;
+}
+:root[data-stage-motion='tab']::view-transition-old(stage-tab-content) {
 	animation: stage-sink-out var(--stage-duration-out) var(--stage-ease-in) both;
 }
 :root[data-stage-motion='tab']::view-transition-new(stage-tab-content) {
-	height: auto;
 	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
 }
 

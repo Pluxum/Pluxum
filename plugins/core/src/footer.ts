@@ -31,13 +31,20 @@ export const FOOTER_LINKS_MAX = 20
 export const FOOTER_NOTE_MAX = 120
 export const FOOTER_NOTES_MAX = 6
 
-/** A forum path or an http(s) URL; anything else (javascript:, data:, //host) is refused. */
+/**
+ * A forum path, an http(s) URL, or a safe contact URI (`mailto:`, `tel:`, `sms:`);
+ * anything else (`javascript:`, `data:`, `//host`, empty targets) is refused.
+ */
 export function isFooterHref(href: unknown): href is string {
 	if (typeof href !== 'string' || href.length === 0 || href.length > 2000) return false
 	if (href.startsWith('/')) return !href.startsWith('//') && !href.startsWith('/\\')
 	try {
 		const url = new URL(href)
-		return url.protocol === 'https:' || url.protocol === 'http:'
+		if (url.protocol === 'https:' || url.protocol === 'http:') return true
+		const target = url.pathname.trim()
+		if (url.protocol === 'mailto:') return target.length > 0 && target.includes('@')
+		if (url.protocol === 'tel:' || url.protocol === 'sms:') return target.length > 0
+		return false
 	} catch {
 		return false
 	}

@@ -9,6 +9,8 @@ export interface EventLoopMonitorOptions {
 
 export interface EventLoopSnapshot {
 	readonly enabled: boolean
+	/** Sampling interval used by `monitorEventLoopDelay`; baseline included in raw readings. */
+	readonly resolutionMs?: number
 	readonly minMs: number
 	readonly maxMs: number
 	readonly meanMs: number
@@ -28,6 +30,7 @@ function nsToMs(ns: number): number {
  */
 export class EventLoopMonitor {
 	readonly #histogram: EventLoopDelayHistogram
+	readonly #resolutionMs: number
 	#enabled = false
 
 	constructor(options: EventLoopMonitorOptions = {}) {
@@ -35,6 +38,7 @@ export class EventLoopMonitor {
 		if (!Number.isFinite(resolution) || resolution <= 0) {
 			throw new RangeError(`EventLoopMonitor resolutionMs must be positive, got ${resolution}`)
 		}
+		this.#resolutionMs = resolution
 		this.#histogram = monitorEventLoopDelay({ resolution })
 	}
 
@@ -66,6 +70,7 @@ export class EventLoopMonitor {
 		if (!Number.isFinite(max) || max < 0 || !Number.isFinite(min) || min > max) {
 			return {
 				enabled: this.#enabled,
+				resolutionMs: this.#resolutionMs,
 				minMs: 0,
 				maxMs: 0,
 				meanMs: 0,
@@ -76,6 +81,7 @@ export class EventLoopMonitor {
 		}
 		return {
 			enabled: this.#enabled,
+			resolutionMs: this.#resolutionMs,
 			minMs: nsToMs(min),
 			maxMs: nsToMs(max),
 			meanMs: nsToMs(mean),

@@ -71,6 +71,7 @@ export interface AdminPluginsResponse {
 
 export interface EventLoopLagStats {
 	readonly enabled?: boolean
+	readonly resolutionMs?: number
 	readonly minMs?: number
 	readonly maxMs?: number
 	readonly meanMs?: number

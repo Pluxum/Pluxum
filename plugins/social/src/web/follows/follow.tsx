@@ -1,5 +1,5 @@
 import { isRecord, type CategoryDto, type UserDto, type UserProfileDto } from '@pluxum/domain'
-import { BellRing, UserCheck, UserPlus } from 'lucide-react'
+import { UserCheck, UserPlus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -210,7 +210,7 @@ export function FollowSettings({ profile }: { profile: UserProfileDto }) {
 					<Trans>关注提醒</Trans>
 				</span>
 			</SectionLabel>
-			<Panel className="flex flex-col gap-3 px-4 py-3">
+			<Panel className="flex flex-col gap-2.5 px-4 py-2.5">
 				<FormError message={error} />
 				<label className="flex cursor-pointer items-center gap-2.5">
 					<input
@@ -220,7 +220,6 @@ export function FollowSettings({ profile }: { profile: UserProfileDto }) {
 						disabled={busy}
 						onChange={(event) => toggle(event.currentTarget.checked)}
 					/>
-					<BellRing aria-hidden className="text-ink-weak size-4" />
 					<span>
 						<Trans>被关注时通知</Trans>
 					</span>

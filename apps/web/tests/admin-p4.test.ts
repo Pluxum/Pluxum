@@ -851,15 +851,120 @@ describe('AdminOverviewView', () => {
 		expect(container.textContent).toContain('1h 1m')
 		expect(container.textContent).toContain('数据库：可用')
 		expect(container.textContent).toContain('缓存：降级')
-		expect(container.textContent).toContain('hook:setup')
+		expect(container.textContent).toContain('服务响应延迟')
+		expect(container.textContent).toContain('流畅')
+		expect(container.textContent).toContain('平时')
+		expect(container.textContent).toContain('较慢时')
+		expect(container.textContent).toContain('偶发峰值')
+		expect(container.textContent).toContain('启动初始化')
 		expect(container.textContent).toContain('55.0 ms / 40.0 ms')
-		expect(container.textContent).toContain('3 / 1')
+		expect(container.textContent).toContain('3 次 · 1 错误')
 		expect(container.textContent).toContain('更新配置')
 		expect(container.textContent).toContain('配置版本 r2')
 		// Redundant top quick-nav shortcuts to 运维 / 插件 / 审计 are removed
 		expect(container.textContent).not.toContain('组件与任务')
 		expect(container.textContent).not.toContain('启停与配置')
 		expect(container.textContent).not.toContain('筛选与导出')
+
+		await act(async () => root.unmount())
+	})
+
+	it('subtracts event loop sampling baseline and filters fast startup timings out of diagnostics', async () => {
+		const root = createRoot(container)
+		await act(async () => {
+			root.render(
+				createElement(
+					MemoryRouter,
+					null,
+					createElement(
+						I18nProvider,
+						{ i18n: createI18n() },
+						createElement(AdminOverviewView, {
+							pluginsAvailable: true,
+							plugins: {
+								epoch: 1,
+								plugins: [{ id: 'search', status: 'running' }],
+							},
+							overviewAvailable: true,
+							overview: {
+								health: 'ok',
+								version: '2.0.0',
+								epoch: 1,
+								uptimeSeconds: 120,
+								safeMode: false,
+								restartSuggested: false,
+								eventLoop: {
+									enabled: true,
+									resolutionMs: 20,
+									minMs: 20.0,
+									maxMs: 21.0,
+									meanMs: 20.1,
+									p50Ms: 20.1,
+									p95Ms: 20.2,
+									p99Ms: 20.5,
+								},
+								slowPlugins: [
+									{
+										pluginId: 'search',
+										count: 1,
+										errorCount: 0,
+										totalMs: 160.1,
+										maxMs: 160.1,
+										avgMs: 160.1,
+										lastError: null,
+										lastErrorAt: null,
+										slowestOperation: {
+											pluginId: 'search',
+											kind: 'hook',
+											name: 'setup',
+											count: 1,
+											errorCount: 0,
+											totalMs: 160.1,
+											maxMs: 160.1,
+											avgMs: 160.1,
+											lastError: null,
+											lastErrorAt: null,
+										},
+									},
+									{
+										pluginId: 'push',
+										count: 1,
+										errorCount: 0,
+										totalMs: 2.4,
+										maxMs: 2.4,
+										avgMs: 2.4,
+										lastError: null,
+										lastErrorAt: null,
+										slowestOperation: {
+											pluginId: 'push',
+											kind: 'hook',
+											name: 'setup',
+											count: 1,
+											errorCount: 0,
+											totalMs: 2.4,
+											maxMs: 2.4,
+											avgMs: 2.4,
+											lastError: null,
+											lastErrorAt: null,
+										},
+									},
+								],
+								recentAudit: [],
+								components: {},
+							},
+						}),
+					),
+				),
+			)
+		})
+
+		expect(container.textContent).toContain('扣除 20 ms 采样基准后的额外等待时间')
+		expect(container.textContent).toContain('0.1 ms')
+		expect(container.textContent).toContain('0.5 ms')
+		expect(container.textContent).toContain('流畅')
+		expect(container.textContent).toContain('暂无异常耗时或报错插件')
+		expect(container.textContent).not.toContain('160.1 ms')
+		expect(container.textContent).not.toContain('2.4 ms')
 
 		await act(async () => root.unmount())
 	})

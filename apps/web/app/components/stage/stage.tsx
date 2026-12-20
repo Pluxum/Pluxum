@@ -87,6 +87,16 @@ export function StageMotionSync() {
 			} else {
 				motion = pageMotion(from.pathname, pathname)
 			}
+		} else if (
+			motion === 'none' &&
+			from !== null &&
+			stage.depth === 1 &&
+			from.pathname === pathname &&
+			from.search !== search
+		) {
+			// Sub-tabs on the same list (e.g. profile settings `?section=...`) reuse tab motion
+			// without adding `section` to `listKey` (which would refetch the profile loader).
+			motion = 'tab'
 		}
 		const root = document.documentElement
 		root.dataset.stageMotion = motion

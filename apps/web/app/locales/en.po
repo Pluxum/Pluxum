@@ -18,6 +18,17 @@ msgstr "“{tooLargeName}” is over {maxSize}."
 msgid "{0} 回复"
 msgstr "{0, plural, one {# reply} other {# replies}}"
 
+#. placeholder {0}: metric.count
+#: app/routes/admin-overview.tsx
+msgid "{0} 次"
+msgstr "{0} runs"
+
+#. placeholder {0}: metric.count
+#. placeholder {1}: metric.errorCount
+#: app/routes/admin-overview.tsx
+msgid "{0} 次 · {1} 错误"
+msgstr "{0} runs · {1} errors"
+
 #: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "{accepted}，单个不超过 {maxSize}"
 msgstr "{accepted}; up to {maxSize} each"
@@ -343,6 +354,7 @@ msgid "{secs} 秒"
 msgstr "{secs, plural, one {# sec} other {# secs}}"
 
 #: app/components/dock/composer-dock.tsx
+#: app/routes/thread.tsx
 msgid "{sendKeys} 回复"
 msgstr "{sendKeys} to reply"
 
@@ -718,6 +730,10 @@ msgstr "Delete the thread instead of the opening post"
 msgid "主楼不能被采纳为答案"
 msgstr "The opening post cannot be accepted as an answer"
 
+#: app/routes/admin-overview.tsx
+msgid "主线程额外等待时间，越低越流畅"
+msgstr "Extra main-thread wait time (lower is smoother)"
+
 #: app/routes/user.tsx
 msgid "主页"
 msgstr "Profile"
@@ -822,8 +838,8 @@ msgid "事件 Webhook"
 msgstr "Event Webhooks"
 
 #: app/routes/admin-overview.tsx
-msgid "事件循环延迟"
-msgstr "Event loop lag"
+#~ msgid "事件循环延迟"
+#~ msgstr "Event loop lag"
 
 #: app/components/shell/theme-picker.tsx
 msgid "亮色"
@@ -852,6 +868,10 @@ msgstr "Configurable only"
 #: app/routes/admin-role.tsx
 msgid "仅已设置"
 msgstr "Set only"
+
+#: app/routes/admin-overview.tsx
+msgid "仅显示报错项，或启动 ≥ 200 ms / 运行 ≥ 100 ms 的插件"
+msgstr "Only shows errors, startup ≥ 200 ms, or runtime ≥ 100 ms"
 
 #: app/routes/admin-category.tsx
 msgid "仅登录可见"
@@ -1039,6 +1059,14 @@ msgstr "Disable plugin {0}?"
 #: app/routes/admin-plugins.tsx
 msgid "停用插件？"
 msgstr "Disable plugin?"
+
+#: app/routes/admin-overview.tsx
+msgid "停用清理"
+msgstr "Shutdown cleanup"
+
+#: app/routes/admin-overview.tsx
+msgid "偶发峰值"
+msgstr "Peak spikes"
 
 #: app/components/admin/permission-check.tsx
 #: app/routes/admin-category.tsx
@@ -1264,12 +1292,16 @@ msgid "最多创建 {max} 个收藏夹"
 msgstr "You can have at most {max} collections"
 
 #: app/routes/admin-overview.tsx
-msgid "最大 / 平均"
-msgstr "Max / Avg"
+#~ msgid "最大 / 平均"
+#~ msgstr "Max / Avg"
 
 #: app/components/dock/composer-dock.tsx
 msgid "最小化"
 msgstr "Minimize"
+
+#: app/routes/admin-overview.tsx
+msgid "最慢 / 平均"
+msgstr "Slowest / Avg"
 
 #: app/lib/home.ts
 msgid "最新"
@@ -1591,9 +1623,11 @@ msgstr "Spoiler block"
 msgid "加入于"
 msgstr "Joined"
 
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
@@ -1698,8 +1732,8 @@ msgid "原版本"
 msgstr "From version"
 
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
-msgid "发到 <0>{email}</0>"
-msgstr "Sent to <0>{email}</0>"
+#~ msgid "发到 <0>{email}</0>"
+#~ msgstr "Sent to <0>{email}</0>"
 
 #: app/routes/thread.tsx
 msgid "发到版块"
@@ -1935,6 +1969,10 @@ msgstr "You can only manage roles and accounts that rank below you"
 msgid "只读"
 msgstr "Read-only"
 
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "可在发帖或回复工具栏中设置定时发布或时间胶囊。"
+msgstr "Schedule posts or create time capsules from the composer toolbar."
+
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "可在帖子「⋯」菜单中收藏"
 msgstr "Save posts from their “…” menu"
@@ -1990,6 +2028,10 @@ msgstr "No"
 #: app/components/composer/composer.tsx
 msgid "含复杂语法，已保持源码模式"
 msgstr "Kept in source mode for complex syntax"
+
+#: app/routes/admin-overview.tsx
+msgid "启动初始化"
+msgstr "Startup initialization"
 
 #: app/routes/admin-plugins.tsx
 msgid "启用"
@@ -2119,8 +2161,8 @@ msgid "在线在场"
 msgstr "Presence"
 
 #: app/routes/admin-overview.tsx
-msgid "均值"
-msgstr "Mean"
+#~ msgid "均值"
+#~ msgstr "Mean"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "垃圾广告或恶意推广"
@@ -2234,6 +2276,10 @@ msgstr "Media"
 #: app/routes/admin-overview.tsx
 msgid "存储"
 msgstr "Storage"
+
+#: app/routes/admin-overview.tsx
+msgid "存在卡顿"
+msgstr "Sluggish"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
@@ -2477,8 +2523,8 @@ msgid "展开主题列表（[）"
 msgstr "Expand thread list ([)"
 
 #: app/components/shell/user-menu.tsx
-msgid "展开侧栏"
-msgstr "Expand sidebar"
+#~ msgid "展开侧栏"
+#~ msgstr "Expand sidebar"
 
 #: app/components/shell/rail/rail.tsx
 msgid "展开侧栏（\\）"
@@ -2696,6 +2742,14 @@ msgstr "Post Features"
 msgid "帖子搜索暂不可用"
 msgstr "Post search is currently unavailable"
 
+#: app/routes/admin-overview.tsx
+msgid "平均"
+msgstr "Average"
+
+#: app/routes/admin-overview.tsx
+msgid "平时"
+msgstr "Typical"
+
 #: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "平稳"
 msgstr "Steady"
@@ -2821,6 +2875,10 @@ msgstr "Current account password"
 msgid "当前账号未绑定本地密码，且暂无可用的外部重新验证方式。"
 msgstr "This account has no local password and no external re-authentication method is available."
 
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
+msgid "当前账号通过外部身份源登录，邮箱、密码与安全设置请在对应的身份源管理。"
+msgstr "This account signs in with an external identity provider. Manage your email, password, and security settings there."
+
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "待发布的定时内容"
 msgstr "Pending Scheduled Posts"
@@ -2841,7 +2899,6 @@ msgstr "Forgot password"
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/shortcut-sheet.tsx
-#: app/components/shell/user-menu.tsx
 #: app/lib/hotkeys.ts
 msgid "快捷键"
 msgstr "Keyboard shortcuts"
@@ -2903,8 +2960,8 @@ msgid "悬赏进行中"
 msgstr "Bounty active"
 
 #: app/routes/admin-overview.tsx
-msgid "慢插件"
-msgstr "Slow plugins"
+#~ msgid "慢插件"
+#~ msgstr "Slow plugins"
 
 #: app/lib/roles.ts
 #: app/routes/admin-role.tsx
@@ -2964,6 +3021,10 @@ msgstr "Everyone"
 #: app/routes/thread.tsx
 msgid "所有回复会一并删除。"
 msgstr "All replies will be deleted with it."
+
+#: app/routes/admin-overview.tsx
+msgid "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
+msgstr "Extra wait time after subtracting the {loopBaselineMs} ms sampling baseline"
 
 #: app/components/palette/command-palette.tsx
 #: app/routes/admin-ops.tsx
@@ -3397,8 +3458,8 @@ msgid "收起主题列表（[）"
 msgstr "Collapse thread list ([)"
 
 #: app/components/shell/user-menu.tsx
-msgid "收起侧栏"
-msgstr "Collapse sidebar"
+#~ msgid "收起侧栏"
+#~ msgstr "Collapse sidebar"
 
 #: app/components/shell/rail/rail.tsx
 msgid "收起侧栏（\\）"
@@ -3666,6 +3727,14 @@ msgstr "No moderation log yet"
 msgid "暂无帖子"
 msgstr "No posts yet"
 
+#: app/routes/admin-overview.tsx
+msgid "暂无异常耗时或报错插件（仅提示报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms）。"
+msgstr "No slow or failing plugins (only flags errors, startup ≥ 200 ms, or runtime ≥ 100 ms)."
+
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "暂无待发布的定时内容"
+msgstr "No pending scheduled posts"
+
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无待处理举报"
 msgstr "No open reports"
@@ -3746,6 +3815,7 @@ msgid "更换邮箱后，需前往新邮箱点击验证链接确认后才能恢�
 msgstr "After changing your email, verify the new address via the link we send to restore full access."
 
 #: app/lib/admin-catalog.ts
+#: app/routes/admin-overview.tsx
 msgid "更新配置"
 msgstr "Config updated"
 
@@ -3784,6 +3854,10 @@ msgstr "Helpful"
 #: app/routes/admin-plugins.tsx
 msgid "有错误"
 msgstr "Error"
+
+#: app/routes/admin-overview.tsx
+msgid "服务响应延迟"
+msgstr "Server responsiveness"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "服务器内部错误"
@@ -4181,12 +4255,16 @@ msgid "段落批注"
 msgstr "Annotations"
 
 #: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "每周发送高热话题摘要邮件"
+msgstr "Email weekly community highlights"
+
+#: ../../plugins/notifications/src/web/digest/digest.tsx
 msgid "每周摘要邮件"
 msgstr "Weekly Digest Email"
 
 #: ../../plugins/notifications/src/web/digest/digest.tsx
-msgid "每周自动汇总论坛高热话题发送到你的绑定邮箱"
-msgstr "Automatically email weekly community highlights to your linked email address"
+#~ msgid "每周自动汇总论坛高热话题发送到你的绑定邮箱"
+#~ msgstr "Automatically email weekly community highlights to your linked email address"
 
 #: app/components/admin/fields.tsx
 #: app/components/admin/rows.tsx
@@ -4278,6 +4356,10 @@ msgstr "Delete account"
 #: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "活跃"
 msgstr "Lively"
+
+#: app/routes/admin-overview.tsx
+msgid "流畅"
+msgstr "Smooth"
 
 #: app/routes/home.tsx
 msgid "浏览最新讨论"
@@ -5512,6 +5594,10 @@ msgstr "Account"
 msgid "账号：{name}"
 msgstr "Account: {name}"
 
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
+msgid "账号信息加载失败"
+msgstr "Failed to load account details"
+
 #: app/routes/user.tsx
 msgid "账号安全"
 msgstr "Security"
@@ -5610,6 +5696,14 @@ msgstr "Converting to a thread needs a title"
 msgid "转发"
 msgstr "Repost"
 
+#: app/routes/admin-overview.tsx
+msgid "轻微波动"
+msgstr "Mild jitter"
+
+#: app/routes/admin-overview.tsx
+msgid "较慢时"
+msgstr "When busy"
+
 #: app/routes/search.tsx
 msgid "输入关键词开始搜索"
 msgstr "Type keywords to search"
@@ -5637,6 +5731,10 @@ msgstr "Operations"
 #: app/routes/admin-ops.tsx
 msgid "运维操作"
 msgstr "Operations actions"
+
+#: app/routes/admin-overview.tsx
+msgid "运维操作：{action}"
+msgstr "Ops action: {action}"
 
 #: app/routes/admin-ops.tsx
 msgid "运维状态接口（/api/forum/admin/ops）暂未接入。接入后将在此处实时显示组件状态并解锁已注册的运维操作。"
@@ -6022,6 +6120,7 @@ msgstr "Reset password"
 msgid "重设链接格式无效或已损坏，请确认链接完整后重试或重新申请。"
 msgstr "This reset link is invalid or malformed. Check that the full URL was copied or request a new link."
 
+#: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/moderation/src/web/trust/trust.tsx
@@ -6114,6 +6213,10 @@ msgstr "Hide secret"
 #: app/lib/admin-catalog.ts
 msgid "集成"
 msgstr "Integrations"
+
+#: app/routes/admin-overview.tsx
+msgid "需关注的插件"
+msgstr "Plugins to watch"
 
 #: app/components/admin/plugin-config-form.tsx
 msgid "需要填写 JSON 数组"

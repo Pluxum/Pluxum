@@ -203,7 +203,7 @@ export function PushSettings({ profile }: { profile: UserProfileDto }) {
 					<Trans>推送通知</Trans>
 				</span>
 			</SectionLabel>
-			<Panel className="flex flex-col gap-3 px-4 py-3">
+			<Panel className="flex flex-col gap-2.5 px-4 py-2.5">
 				<FormError message={error} />
 				{view.kind === 'unsupported' ? (
 					<p className="text-ink-weak">
