@@ -132,7 +132,7 @@ export function RailNavItem({
 					{trailing !== undefined && (
 						<span
 							aria-hidden={collapsed || undefined}
-							className={`ml-auto flex shrink-0 items-center gap-1.5 ${RAIL_LABEL}`}
+							className={`ml-auto flex shrink-0 items-center gap-1.5 empty:hidden ${RAIL_LABEL}`}
 						>
 							{trailing}
 						</span>
@@ -225,8 +225,8 @@ export function RailCategoryItem({
 								>
 									{category.threadCount}
 								</span>
-								{/* Fixed slot so the count doesn't shift when the weather loads in. */}
-								<span className="flex min-w-5 justify-end">
+								{/* Collapse when empty (weather disabled or all quiet) so counts align flush right. */}
+								<span className="flex min-w-5 justify-end empty:hidden">
 									<CategoryBadgeSlots categoryId={category.id} />
 								</span>
 							</span>

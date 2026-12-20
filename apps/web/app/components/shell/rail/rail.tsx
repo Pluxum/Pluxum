@@ -17,6 +17,7 @@ import {
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigation, useRouteLoaderData } from 'react-router'
 
+import { useFocusReading } from '../../../lib/focus'
 import {
 	RAIL_AUTO_MINI_QUERY,
 	RAIL_AUTO_SIDEBAR_MINI_QUERY,
@@ -29,7 +30,7 @@ import { STREAM_LABEL } from '../../../lib/stream'
 import type { loader as rootLoader } from '../../../root'
 import { CategoryBadgeSlots } from '../../../slots/slots'
 import { PaletteTrigger } from '../../palette/palette-trigger'
-import { StageLink } from '../../stage/stage'
+import { StageLink, useStage } from '../../stage/stage'
 import { IconButton, HeadingCount } from '@pluxum/ui'
 import { BrandMark } from '../logo-mark'
 import { toggleRail } from '../rail-state'
@@ -68,6 +69,9 @@ export function ForumRail({
 	const location = useLocation()
 	const navigation = useNavigation()
 	const hotkeys = useAppHotkeys()
+	const stage = useStage()
+	const focusReading = useFocusReading()
+	const narrowListBeside = stage.depth === 2 && !focusReading
 	const isAutoMini = useMediaQuery(RAIL_AUTO_MINI_QUERY)
 	const isAutoSidebarMini = useMediaQuery(RAIL_AUTO_SIDEBAR_MINI_QUERY)
 	const visuallyCollapsed =
@@ -354,6 +358,7 @@ export function ForumRail({
 					here={`${pathname}${location.search}`}
 					variant="rail"
 					collapsed={visuallyCollapsed}
+					compact={narrowListBeside}
 				/>
 			</div>
 			<div

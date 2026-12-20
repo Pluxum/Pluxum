@@ -4,10 +4,13 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import {
 	Ellipsis,
 	Globe,
+	Keyboard,
 	LogIn,
 	LogOut,
 	MonitorOff,
 	Palette,
+	PanelLeftClose,
+	PanelLeftOpen,
 	Settings,
 	ShieldCheck,
 	SlidersHorizontal,
@@ -29,6 +32,8 @@ import { UserAvatar } from '../forum/user-avatar'
 import { NARROW_QUERY, useMediaQuery } from '../../lib/media'
 import { roleLabel } from '../../lib/roles'
 import { LocaleSwitcher } from './locale-switcher'
+import { toggleRail, useRailPreference } from './rail-state'
+import { openShortcutSheet } from './shortcut-sheet'
 import { ThemeSwatches } from './theme-picker'
 import { loginHref } from '../../lib/login'
 import { isExtensionRunning } from '../../lib/extensions'
@@ -43,12 +48,15 @@ export function UserMenu({
 	here,
 	variant = 'bar',
 	collapsed = false,
+	compact = false,
 	hideGuestLogin = false,
 }: {
 	meta: MetaDto | null
 	here: string
 	variant?: Variant
 	collapsed?: boolean
+	/** Three-column mode with a narrow thread list beside the rail: stay flush within that column. */
+	compact?: boolean
 	hideGuestLogin?: boolean
 }) {
 	const { t, i18n } = useLingui()
@@ -115,6 +123,7 @@ export function UserMenu({
 			showAdmin={meta.viewer.permissions.includes('admin.access')}
 			variant={variant}
 			collapsed={collapsed}
+			compact={compact}
 		/>
 	)
 }
@@ -129,6 +138,7 @@ function AccountMenu({
 	showAdmin,
 	variant,
 	collapsed,
+	compact,
 }: {
 	user: UserDto
 	/** The strongest role's name, in the visitor's language. */
@@ -137,11 +147,14 @@ function AccountMenu({
 	showAdmin: boolean
 	variant: Variant
 	collapsed: boolean
+	compact: boolean
 }) {
 	const { t } = useLingui()
 	const name = user.displayName
 	const navigate = useNavigate()
 	const narrow = useMediaQuery(NARROW_QUERY)
+	const railPreference = useRailPreference()
+	const [menuOpen, setMenuOpen] = useState(false)
 	// Logging out is a plain form post to the API, which answers with a redirect. The menu items
 	// submit these forms, so it stays a full navigation that clears the session cookie.
 	const logout = useRef<HTMLFormElement>(null)
@@ -227,8 +240,110 @@ function AccountMenu({
 		)
 	}
 
+	const menuList = (
+		<Dropdown.Menu aria-label={t`账号`} onAction={(key) => act(String(key))} className="p-1.5">
+			{items.map((item, index) => {
+				const prev = index > 0 ? items[index - 1] : undefined
+				const divider = prev !== undefined && prev.group !== item.group
+				const Icon = item.icon
+				return (
+					<Fragment key={item.id}>
+						{divider && <Separator className="my-1.5" />}
+						<Dropdown.Item
+							id={item.id}
+							textValue={item.label}
+							variant={item.danger ? 'danger' : 'default'}
+							className={`flex items-center gap-2.5 px-2 py-1.5 ${
+								item.danger
+									? 'text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]'
+									: ''
+							}`}
+						>
+							<Icon
+								aria-hidden
+								size={15}
+								className={`shrink-0 ${item.danger ? 'opacity-85' : 'text-ink-weak'}`}
+							/>
+							<span className="min-w-0 flex-1 truncate">{item.label}</span>
+						</Dropdown.Item>
+					</Fragment>
+				)
+			})}
+		</Dropdown.Menu>
+	)
+
+	const railWidePopover = (
+		<div className="grid w-[436px] grid-cols-[196px_1fr]">
+			<div className="min-w-0">{menuList}</div>
+			<div className="border-line-soft bg-page/45 flex min-w-0 flex-col border-l">
+				<div className="border-line-soft border-b px-3.5 py-3">{header}</div>
+				<div className="border-line-soft flex flex-col gap-2.5 border-b px-3.5 py-3">
+					<div className="flex items-center justify-between gap-3">
+						<span className="text-ink-weak flex items-center gap-2 text-meta">
+							<Palette aria-hidden size={14} className="text-ink-faint shrink-0" />
+							<Trans context="colour theme">主题</Trans>
+						</span>
+						<ThemeSwatches />
+					</div>
+					<div className="flex items-center justify-between gap-3">
+						<span className="text-ink-weak flex items-center gap-2 text-meta">
+							<Globe aria-hidden size={14} className="text-ink-faint shrink-0" />
+							<Trans>语言</Trans>
+						</span>
+						<LocaleSwitcher />
+					</div>
+				</div>
+				<div className="flex flex-col gap-0.5 p-1.5">
+					<button
+						type="button"
+						onClick={() => {
+							setMenuOpen(false)
+							openShortcutSheet()
+						}}
+						className="text-ink-weak hover:bg-hover hover:text-ink-strong flex h-control w-full cursor-pointer items-center gap-2 rounded-[2px] px-2 text-meta"
+					>
+						<Keyboard aria-hidden size={14} className="text-ink-faint shrink-0" />
+						<span className="flex-1 text-left">
+							<Trans>快捷键</Trans>
+						</span>
+						<kbd className="border-line bg-page text-ink-faint rounded-[2px] border px-1 font-mono text-micro leading-4">
+							?
+						</kbd>
+					</button>
+					<button
+						type="button"
+						onClick={() => {
+							setMenuOpen(false)
+							toggleRail(railPreference)
+						}}
+						className="text-ink-weak hover:bg-hover hover:text-ink-strong flex h-control w-full cursor-pointer items-center gap-2 rounded-[2px] px-2 text-meta"
+					>
+						{collapsed ? (
+							<>
+								<PanelLeftOpen aria-hidden size={14} className="text-ink-faint shrink-0" />
+								<span className="flex-1 text-left">
+									<Trans>展开侧栏</Trans>
+								</span>
+							</>
+						) : (
+							<>
+								<PanelLeftClose aria-hidden size={14} className="text-ink-faint shrink-0" />
+								<span className="flex-1 text-left">
+									<Trans>收起侧栏</Trans>
+								</span>
+							</>
+						)}
+						<kbd className="border-line bg-page text-ink-faint rounded-[2px] border px-1 font-mono text-micro leading-4">
+							\
+						</kbd>
+					</button>
+				</div>
+			</div>
+		</div>
+	)
+
 	const dropdown = (
-		<Dropdown>
+		<Dropdown isOpen={menuOpen} onOpenChange={setMenuOpen}>
 			{variant === 'rail' ? (
 				// The rail's foot: who is signed in, the whole row opening the menu.
 				<Dropdown.Trigger
@@ -257,57 +372,52 @@ function AccountMenu({
 					<UserAvatar user={user} size="lg" />
 				</Dropdown.Trigger>
 			)}
-			<Dropdown.Popover
-				placement={variant === 'bar' ? 'bottom end' : collapsed ? 'right bottom' : 'top start'}
-				className="min-w-60 overflow-hidden p-0"
-			>
-				<div className="border-line-soft border-b px-3.5 py-3">{header}</div>
-				<Dropdown.Menu aria-label={t`账号`} onAction={(key) => act(String(key))} className="p-1.5">
-					{items.map((item, index) => {
-						const prev = index > 0 ? items[index - 1] : undefined
-						const divider = prev !== undefined && prev.group !== item.group
-						const Icon = item.icon
-						return (
-							<Fragment key={item.id}>
-								{divider && <Separator className="my-1.5" />}
-								<Dropdown.Item
-									id={item.id}
-									textValue={item.label}
-									variant={item.danger ? 'danger' : 'default'}
-									className={`flex items-center gap-2.5 px-2 py-1.5 ${
-										item.danger
-											? 'text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]'
-											: ''
-									}`}
-								>
-									<Icon
-										aria-hidden
-										size={15}
-										className={`shrink-0 ${item.danger ? 'opacity-85' : 'text-ink-weak'}`}
-									/>
-									<span className="min-w-0 flex-1 truncate">{item.label}</span>
-								</Dropdown.Item>
-							</Fragment>
-						)
-					})}
-				</Dropdown.Menu>
-				<div className="border-line-soft bg-page/45 flex flex-col gap-2 border-t px-3.5 py-2.5">
-					<div className="flex items-center justify-between gap-3">
-						<span className="text-ink-weak flex items-center gap-2 text-meta">
-							<Palette aria-hidden size={14} className="text-ink-faint shrink-0" />
-							<Trans context="colour theme">主题</Trans>
-						</span>
-						<ThemeSwatches />
+			{variant === 'rail' ? (
+				<Dropdown.Popover
+					placement="right bottom"
+					offset={12}
+					className={`popover-motion overflow-hidden rounded-l-none border-l-0 p-0 ${
+						compact ? 'w-[280px] xl:w-[320px] 2xl:w-[380px]' : 'w-[436px]'
+					}`}
+				>
+					{compact ? (
+						<>
+							<div className="border-line-soft border-b px-3.5 py-2.5">{header}</div>
+							{menuList}
+							<div className="border-line-soft bg-page/45 flex items-center justify-between gap-2 border-t px-3.5 py-2.5">
+								<ThemeSwatches />
+								<LocaleSwitcher />
+							</div>
+						</>
+					) : (
+						railWidePopover
+					)}
+				</Dropdown.Popover>
+			) : (
+				<Dropdown.Popover
+					placement="bottom end"
+					className="popover-motion min-w-60 overflow-hidden p-0"
+				>
+					<div className="border-line-soft border-b px-3.5 py-3">{header}</div>
+					{menuList}
+					<div className="border-line-soft bg-page/45 flex flex-col gap-2 border-t px-3.5 py-2.5">
+						<div className="flex items-center justify-between gap-3">
+							<span className="text-ink-weak flex items-center gap-2 text-meta">
+								<Palette aria-hidden size={14} className="text-ink-faint shrink-0" />
+								<Trans context="colour theme">主题</Trans>
+							</span>
+							<ThemeSwatches />
+						</div>
+						<div className="flex items-center justify-between gap-3">
+							<span className="text-ink-weak flex items-center gap-2 text-meta">
+								<Globe aria-hidden size={14} className="text-ink-faint shrink-0" />
+								<Trans>语言</Trans>
+							</span>
+							<LocaleSwitcher />
+						</div>
 					</div>
-					<div className="flex items-center justify-between gap-3">
-						<span className="text-ink-weak flex items-center gap-2 text-meta">
-							<Globe aria-hidden size={14} className="text-ink-faint shrink-0" />
-							<Trans>语言</Trans>
-						</span>
-						<LocaleSwitcher />
-					</div>
-				</div>
-			</Dropdown.Popover>
+				</Dropdown.Popover>
+			)}
 		</Dropdown>
 	)
 

@@ -13,7 +13,12 @@ import {
 	X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { data, useRevalidator } from 'react-router'
+import {
+	data,
+	useRevalidator,
+	useSearchParams,
+	type ShouldRevalidateFunctionArgs,
+} from 'react-router'
 
 import type { Route } from './+types/admin-plugins'
 import {
@@ -62,6 +67,27 @@ const UNKNOWN_STATUS_META: { label: MessageDescriptor; tone: TagTone; dot: strin
 
 const PROTECTED_PLUGIN_IDS = new Set(['host-ingress', 'core'])
 
+/** Skip loader refetch when only `?plugin=` changes so selecting plugins stays instant. */
+export function shouldRevalidate({
+	currentUrl,
+	nextUrl,
+	formMethod,
+	defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs): boolean {
+	if (!formMethod || formMethod === 'GET') {
+		if (currentUrl.pathname === nextUrl.pathname && currentUrl.search !== nextUrl.search) {
+			const prev = new URLSearchParams(currentUrl.search)
+			const next = new URLSearchParams(nextUrl.search)
+			prev.delete('plugin')
+			next.delete('plugin')
+			prev.sort()
+			next.sort()
+			if (prev.toString() === next.toString()) return false
+		}
+	}
+	return defaultShouldRevalidate
+}
+
 export async function loader({ request }: Route.LoaderArgs) {
 	const url = new URL(request.url)
 	const initialStatus = url.searchParams.get('status') ?? ''
@@ -98,6 +124,7 @@ interface PluginFeedback {
 export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
 	const revalidator = useRevalidator()
+	const [searchParams, setSearchParams] = useSearchParams()
 	const {
 		available,
 		epoch,
@@ -108,16 +135,18 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		sudoCallback,
 		initialStatus,
 		initialQuery,
-		initialPlugin,
 	} = loaderData
 	const [query, setQuery] = useState(initialQuery)
 	const [statusFilter, setStatusFilter] = useState(initialStatus)
 	const [configurableOnly, setConfigurableOnly] = useState(false)
-	const [selectedId, setSelectedId] = useState<string | null>(() =>
-		initialPlugin !== '' && plugins.some((p) => p.id === initialPlugin) ? initialPlugin : null,
-	)
+	// Derive selection from React Router's searchParams so revalidation and epoch reloads keep `?plugin=`.
+	const urlPlugin = searchParams.get('plugin') ?? ''
+	const selectedId = urlPlugin !== '' && plugins.some((p) => p.id === urlPlugin) ? urlPlugin : null
 	// Keeps the closing plugin mounted briefly while the right panel slides out.
 	const [renderedId, setRenderedId] = useState<string | null>(selectedId)
+	if (selectedId !== null && renderedId !== selectedId) {
+		setRenderedId(selectedId)
+	}
 	const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 	const detailRef = useRef<HTMLDivElement>(null)
 
@@ -136,49 +165,38 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const [sudoCallbackDismissed, setSudoCallbackDismissed] = useState(false)
 	const sudoCallbackCode = sudoCallbackDismissed ? null : sudoCallback
 
-	const selectPlugin = useCallback((id: string | null) => {
-		if (closeTimerRef.current !== null) {
-			clearTimeout(closeTimerRef.current)
-			closeTimerRef.current = null
-		}
-		setSelectedId(id)
-		if (id !== null) {
-			setRenderedId(id)
-		} else {
-			closeTimerRef.current = setTimeout(() => {
-				setRenderedId(null)
+	const selectPlugin = useCallback(
+		(id: string | null) => {
+			if (closeTimerRef.current !== null) {
+				clearTimeout(closeTimerRef.current)
 				closeTimerRef.current = null
-			}, 300)
-		}
-		if (typeof window !== 'undefined') {
-			const current = new URL(window.location.href)
-			if (id !== null) current.searchParams.set('plugin', id)
-			else current.searchParams.delete('plugin')
-			window.history.replaceState(
-				window.history.state,
-				'',
-				`${current.pathname}${current.search}${current.hash}`,
+			}
+			if (id !== null) {
+				setRenderedId(id)
+			} else {
+				closeTimerRef.current = setTimeout(() => {
+					setRenderedId(null)
+					closeTimerRef.current = null
+				}, 300)
+			}
+			setSearchParams(
+				(prev) => {
+					const next = new URLSearchParams(prev)
+					if (id !== null) next.set('plugin', id)
+					else next.delete('plugin')
+					return next
+				},
+				{ replace: true, preventScrollReset: true },
 			)
-		}
-	}, [])
+		},
+		[setSearchParams],
+	)
 
 	useEffect(() => {
 		return () => {
 			if (closeTimerRef.current !== null) clearTimeout(closeTimerRef.current)
 		}
 	}, [])
-
-	// Sync URL changes (e.g. clicking a plugin link from Audit while already on /admin/plugins)
-	const [trackedInitialPlugin, setTrackedInitialPlugin] = useState(initialPlugin)
-	if (trackedInitialPlugin !== initialPlugin) {
-		setTrackedInitialPlugin(initialPlugin)
-		const matched =
-			initialPlugin !== '' && plugins.some((p) => p.id === initialPlugin) ? initialPlugin : null
-		if (matched !== null) {
-			setSelectedId(matched)
-			setRenderedId(matched)
-		}
-	}
 
 	useEffect(() => {
 		if (selectedId === null) return undefined

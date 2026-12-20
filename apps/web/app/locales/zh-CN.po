@@ -1267,17 +1267,9 @@ msgstr "最多创建 {max} 个收藏夹"
 msgid "最大 / 平均"
 msgstr "最大 / 平均"
 
-#: app/routes/admin-overview.tsx
-#~ msgid "最大 / 平均耗时"
-#~ msgstr "最大 / 平均耗时"
-
 #: app/components/dock/composer-dock.tsx
 msgid "最小化"
 msgstr "最小化"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "最慢操作"
-#~ msgstr "最慢操作"
 
 #: app/lib/home.ts
 msgid "最新"
@@ -1293,16 +1285,8 @@ msgid "最近回复"
 msgstr "最近回复"
 
 #: app/routes/admin-overview.tsx
-#~ msgid "最近审计"
-#~ msgstr "最近审计"
-
-#: app/routes/admin-overview.tsx
 msgid "最近操作"
 msgstr "最近操作"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "最近错误"
-#~ msgstr "最近错误"
 
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/routes/thread.tsx
@@ -1960,10 +1944,6 @@ msgstr "可在帖子「⋯」菜单中收藏"
 msgid "可用"
 msgstr "可用"
 
-#: app/routes/admin-plugins.tsx
-#~ msgid "可配置"
-#~ msgstr "可配置"
-
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "吊销"
 msgstr "吊销"
@@ -2010,10 +1990,6 @@ msgstr "否"
 #: app/components/composer/composer.tsx
 msgid "含复杂语法，已保持源码模式"
 msgstr "含复杂语法，已保持源码模式"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "启停与配置"
-#~ msgstr "启停与配置"
 
 #: app/routes/admin-plugins.tsx
 msgid "启用"
@@ -2500,6 +2476,10 @@ msgstr "展开"
 msgid "展开主题列表（[）"
 msgstr "展开主题列表（[）"
 
+#: app/components/shell/user-menu.tsx
+msgid "展开侧栏"
+msgstr "展开侧栏"
+
 #: app/components/shell/rail/rail.tsx
 msgid "展开侧栏（\\）"
 msgstr "展开侧栏（\\）"
@@ -2861,13 +2841,10 @@ msgstr "忘记密码"
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/shortcut-sheet.tsx
+#: app/components/shell/user-menu.tsx
 #: app/lib/hotkeys.ts
 msgid "快捷键"
 msgstr "快捷键"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "总数"
-#~ msgstr "总数"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "总结中…"
@@ -3102,11 +3079,6 @@ msgstr "推送通知"
 msgid "提交举报"
 msgstr "提交举报"
 
-#. placeholder {0}: plugin.provides
-#: app/routes/admin-plugins.tsx
-#~ msgid "提供：{0}"
-#~ msgstr "提供：{0}"
-
 #: app/lib/admin-catalog.ts
 msgid "提供主题与帖子的关键词检索及搜索索引重建。"
 msgstr "提供主题与帖子的关键词检索及搜索索引重建。"
@@ -3169,10 +3141,6 @@ msgstr "插件已启用"
 #: app/routes/admin-plugins.tsx
 msgid "插件版本"
 msgstr "插件版本"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "插件状态"
-#~ msgstr "插件状态"
 
 #: app/routes/admin-overview.tsx
 msgid "插件状态接口暂时返回错误：{pluginsError}。"
@@ -3239,10 +3207,6 @@ msgstr "搜索或输入命令"
 #: app/routes/admin-plugins.tsx
 msgid "搜索插件"
 msgstr "搜索插件"
-
-#: app/routes/admin-plugins.tsx
-#~ msgid "搜索插件 ID 或服务"
-#~ msgstr "搜索插件 ID 或服务"
 
 #: app/routes/admin-plugins.tsx
 msgid "搜索插件名称、ID、简介或服务"
@@ -3359,10 +3323,6 @@ msgstr "操作类型"
 msgid "操作类型（如 config.update 或 plugin.*）"
 msgstr "操作类型（如 config.update 或 plugin.*）"
 
-#: app/routes/admin-audit.tsx
-#~ msgid "操作类型（如 config.update）"
-#~ msgstr "操作类型（如 config.update）"
-
 #: app/components/composer/composer.tsx
 msgid "支持 Markdown"
 msgstr "支持 Markdown"
@@ -3435,6 +3395,10 @@ msgstr "收起"
 #: app/components/stage/stage.tsx
 msgid "收起主题列表（[）"
 msgstr "收起主题列表（[）"
+
+#: app/components/shell/user-menu.tsx
+msgid "收起侧栏"
+msgstr "收起侧栏"
 
 #: app/components/shell/rail/rail.tsx
 msgid "收起侧栏（\\）"
@@ -3674,10 +3638,6 @@ msgstr "暂无主题"
 msgid "暂无举报"
 msgstr "暂无举报"
 
-#: app/routes/admin-overview.tsx
-#~ msgid "暂无事件循环延迟采样数据。"
-#~ msgstr "暂无事件循环延迟采样数据。"
-
 #: app/routes/home.tsx
 msgid "暂无关注内容"
 msgstr "暂无关注内容"
@@ -3709,10 +3669,6 @@ msgstr "暂无帖子"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无待处理举报"
 msgstr "暂无待处理举报"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "暂无慢插件记录"
-#~ msgstr "暂无慢插件记录"
 
 #: app/components/admin/members.tsx
 msgid "暂无成员"
@@ -4000,10 +3956,6 @@ msgstr "查找相似或已解决讨论"
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看主页"
 msgstr "查看主页"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "查看全部插件"
-#~ msgstr "查看全部插件"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
@@ -4653,10 +4605,6 @@ msgid "的回复"
 msgstr "的回复"
 
 #: app/routes/admin-audit.tsx
-#~ msgid "目标"
-#~ msgstr "目标"
-
-#: app/routes/admin-audit.tsx
 msgid "目标对象"
 msgstr "目标对象"
 
@@ -4960,10 +4908,6 @@ msgstr "等待 /api/forum/admin/ops 返回实时组件状态。"
 msgid "筛选"
 msgstr "筛选"
 
-#: app/routes/admin-overview.tsx
-#~ msgid "筛选与导出"
-#~ msgstr "筛选与导出"
-
 #: app/routes/admin-role.tsx
 msgid "筛选权限"
 msgstr "筛选权限"
@@ -5024,10 +4968,6 @@ msgid "系统"
 msgstr "系统"
 
 #: app/routes/admin-overview.tsx
-#~ msgid "系统健康"
-#~ msgstr "系统健康"
-
-#: app/routes/admin-overview.tsx
 msgid "系统当前运行在安全模式下，部分非核心插件或自动任务已被暂停。"
 msgstr "系统当前运行在安全模式下，部分非核心插件或自动任务已被暂停。"
 
@@ -5038,10 +4978,6 @@ msgstr "累计支出"
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "累计获得"
 msgstr "累计获得"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "组件与任务"
-#~ msgstr "组件与任务"
 
 #: app/routes/admin-ops.tsx
 msgid "组件状态"
@@ -5727,17 +5663,9 @@ msgstr "运行平稳，暂无慢插件或延迟异常。"
 msgid "运行摘要"
 msgstr "运行摘要"
 
-#: app/routes/admin-overview.tsx
-#~ msgid "运行时 Epoch"
-#~ msgstr "运行时 Epoch"
-
 #: app/routes/admin-ops.tsx
 msgid "运行时检测到需要重启才能完全生效的插件或配置变更，请在方便时安排重启单进程服务。"
 msgstr "运行时检测到需要重启才能完全生效的插件或配置变更，请在方便时安排重启单进程服务。"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "运行时长"
-#~ msgstr "运行时长"
 
 #: app/routes/admin-ops.tsx
 msgid "运行正常。"
