@@ -31,8 +31,9 @@ class FakeAuth extends definePlugin({
 }) {
 	static revoked: string[] = []
 	private readonly passwordLogins = new Set<() => boolean>()
-	private readonly passwordVerifiers: Array<(userId: string, password: string) => Promise<boolean>> =
-		[]
+	private readonly passwordVerifiers: Array<
+		(userId: string, password: string) => Promise<boolean>
+	> = []
 	private readonly mailers: TransactionalMailer[] = []
 	private oidcOn = false
 	private admins: string[] = []
