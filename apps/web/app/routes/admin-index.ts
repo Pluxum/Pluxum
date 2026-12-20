@@ -1,5 +1,5 @@
 import { redirect } from 'react-router'
 
 export function loader() {
-	return redirect('/admin/site')
+	return redirect('/admin/overview')
 }

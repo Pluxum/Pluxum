@@ -5,6 +5,7 @@ import {
 	collectWebPluginPages,
 	matchPluginPage,
 	type MatchedPluginPage,
+	type PluginPageConflict,
 } from '@pluxum/runtime/web/pages'
 import type { WebPluginSpec } from '@pluxum/sdk/web'
 
@@ -20,6 +21,15 @@ export const PLUGIN_PAGE_DEPTH = 4
 
 export type ResolvedPluginPage = MatchedPluginPage
 
+const warnedConflicts = new Set<string>()
+
+function warnPluginPageConflict(conflict: PluginPageConflict): void {
+	const key = `${conflict.kind}:${conflict.pattern}:${conflict.pluginIds.join(',')}`
+	if (warnedConflicts.has(key)) return
+	warnedConflicts.add(key)
+	console.warn(`[pluxum] ${conflict.message}`)
+}
+
 /**
  * The plugin page that serves `pathname`. Only extensions in `enabled` (the ones `/meta` lists)
  * dispatch; `null` accepts every loaded one, for places that only read the page's spec.
@@ -32,7 +42,10 @@ export function resolvePluginPage(
 	const plugins = [...specs]
 		.filter(([extId]) => enabled === null || enabled.has(extId))
 		.map(([id, spec]) => ({ id, spec }))
-	return matchPluginPage(pathname, collectWebPluginPages(plugins))
+	return matchPluginPage(
+		pathname,
+		collectWebPluginPages(plugins, { onConflict: warnPluginPageConflict }),
+	)
 }
 
 /** The stage handle semantics of a page, from the spec's fields. */

@@ -420,7 +420,10 @@ export function useForum(): Readonly<Record<string, unknown>> {
 }
 
 export function usePluginConfig(pluginId: string): Readonly<Record<string, unknown>> | undefined {
-	const cfg = useContext(WebPluginContext).pluginConfigs[pluginId]
+	const { pluginConfigs } = useContext(WebPluginContext)
+	// Own keys only: `toString` or `__proto__` must never resolve to a prototype member.
+	if (!Object.hasOwn(pluginConfigs, pluginId)) return undefined
+	const cfg = pluginConfigs[pluginId]
 	if (typeof cfg !== 'object' || cfg === null || Array.isArray(cfg)) return undefined
 	return Object.fromEntries(Object.entries(cfg))
 }
@@ -500,6 +503,7 @@ export function PluginSlot(props: {
 		)
 	}
 
+	if (entries.length === 0) return null
 	return createElement('div', { 'data-plugin-slot': props.name }, ...entries)
 }
 

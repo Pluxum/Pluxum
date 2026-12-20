@@ -1,17 +1,20 @@
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@lingui/conf'
 import { formatter } from '@lingui/format-po'
 
 // Frontend plugin code lives in `web` folders under `plugins/<package>/src`: `src/web` or, in a
-// package that merges several features, `src/<feature>/web`. Every one is scanned, so moving a
-// folder inside a package needs no change here.
+// package that merges several features, `src/<feature>/web`. Scan only each plugin's `src` folder
+// (avoiding `node_modules` and `dist`), so moving a folder inside a package needs no change here.
 const PLUGINS = fileURLToPath(new URL('../../plugins/', import.meta.url))
-const pluginWebDirs = readdirSync(PLUGINS, { recursive: true, withFileTypes: true })
+const pluginWebDirs = readdirSync(PLUGINS, { withFileTypes: true })
+	.filter((entry) => entry.isDirectory())
+	.map((entry) => join(PLUGINS, entry.name, 'src'))
+	.filter((srcDir) => existsSync(srcDir))
+	.flatMap((srcDir) => readdirSync(srcDir, { recursive: true, withFileTypes: true }))
 	.filter((entry) => entry.isDirectory() && entry.name === 'web')
 	.map((entry) => relative(PLUGINS, join(entry.parentPath, entry.name)))
-	.filter((path) => /^[^/]+\/src\//.test(path))
 	// A `web` folder inside another one is already covered.
 	.filter((path, _index, all) => !all.some((other) => path.startsWith(`${other}/`)))
 	.toSorted()
@@ -25,7 +28,12 @@ export default defineConfig({
 	catalogs: [
 		{
 			path: '<rootDir>/app/locales/{locale}',
-			include: ['<rootDir>/app', '<rootDir>/../../packages/ui/src', ...pluginWebDirs],
+			include: [
+				'<rootDir>/app',
+				'<rootDir>/../../packages/ui/src',
+				'<rootDir>/../../plugins/*/src/web.tsx',
+				...pluginWebDirs,
+			],
 		},
 	],
 	format: formatter({ lineNumbers: false }),

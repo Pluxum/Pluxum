@@ -44,6 +44,7 @@ export default [
 		// The admin area; its layout turns away anyone without `admin.access`.
 		route('admin', 'routes/admin.tsx', [
 			index('routes/admin-index.ts'),
+			route('overview', 'routes/admin-overview.tsx'),
 			route('site', 'routes/admin-site.tsx'),
 			route('site/categories/:categoryId', 'routes/admin-category.tsx'),
 			route('users', 'routes/admin-users.tsx'),
@@ -51,6 +52,9 @@ export default [
 			route('roles', 'routes/admin-roles.tsx'),
 			route('roles/:roleId', 'routes/admin-role.tsx'),
 			route('check', 'routes/admin-check.tsx'),
+			route('plugins', 'routes/admin-plugins.tsx'),
+			route('ops', 'routes/admin-ops.tsx'),
+			route('audit', 'routes/admin-audit.tsx'),
 		]),
 		route('login', 'routes/login.tsx'),
 		route('reset-password', 'routes/reset-password.tsx'),

@@ -128,10 +128,39 @@ function sourceOfImportNode(node: OxNode): OxNode | undefined {
 	return isOxNode(source) ? source : undefined
 }
 
+/** The static string argument of a CommonJS `require('…')` call, if `node` is one. */
+function requireSpecifierNode(node: OxNode): OxNode | undefined {
+	const callee: unknown = Reflect.get(node, 'callee')
+	if (
+		!isOxNode(callee) ||
+		callee.type !== 'Identifier' ||
+		Reflect.get(callee, 'name') !== 'require'
+	) {
+		return undefined
+	}
+	const args: unknown = Reflect.get(node, 'arguments')
+	if (!Array.isArray(args)) return undefined
+	const first: unknown = args[0]
+	// `literalSpecifier` then keeps only a static string (a literal or a template without `${}`).
+	return isOxNode(first) ? first : undefined
+}
+
 function literalSpecifier(node: OxNode | undefined): string | undefined {
 	if (!node) return undefined
 	const value: unknown = Reflect.get(node, 'value')
 	if (node.type === 'Literal' && typeof value === 'string') return value
+	if (node.type === 'TemplateLiteral') {
+		const expressions: unknown = Reflect.get(node, 'expressions')
+		const quasis: unknown = Reflect.get(node, 'quasis')
+		if (!Array.isArray(expressions) || expressions.length !== 0) return undefined
+		if (!Array.isArray(quasis) || quasis.length !== 1) return undefined
+		const quasi: unknown = quasis[0]
+		if (typeof quasi !== 'object' || quasi === null) return undefined
+		const quasiValue: unknown = Reflect.get(quasi, 'value')
+		if (typeof quasiValue !== 'object' || quasiValue === null) return undefined
+		const cooked: unknown = Reflect.get(quasiValue, 'cooked')
+		return typeof cooked === 'string' ? cooked : undefined
+	}
 	return undefined
 }
 
@@ -168,6 +197,9 @@ function createCrossPluginVisitor(
 		ExportNamedDeclaration: visit,
 		ExportAllDeclaration: visit,
 		ImportExpression: visit,
+		CallExpression: (node) => {
+			check(requireSpecifierNode(node))
+		},
 	}
 }
 

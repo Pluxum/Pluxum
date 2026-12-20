@@ -31,6 +31,8 @@ class FakeAuth extends definePlugin({
 }) {
 	static revoked: string[] = []
 	private readonly passwordLogins = new Set<() => boolean>()
+	private readonly passwordVerifiers: Array<(userId: string, password: string) => Promise<boolean>> =
+		[]
 	private readonly mailers: TransactionalMailer[] = []
 	private oidcOn = false
 	private admins: string[] = []
@@ -120,6 +122,21 @@ class FakeAuth extends definePlugin({
 		return () => {
 			this.passwordLogins.delete(isEnabled)
 		}
+	}
+
+	registerPasswordVerifier(
+		verifier: (userId: string, password: string) => Promise<boolean>,
+	): () => void {
+		this.passwordVerifiers.push(verifier)
+		return () => {
+			const idx = this.passwordVerifiers.indexOf(verifier)
+			if (idx >= 0) this.passwordVerifiers.splice(idx, 1)
+		}
+	}
+
+	async verifyPassword(userId: string, password: string): Promise<boolean | null> {
+		const verifier = this.passwordVerifiers.at(-1)
+		return verifier ? verifier(userId, password) : null
 	}
 
 	passwordLoginAvailable(): boolean {

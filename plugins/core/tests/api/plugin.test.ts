@@ -65,6 +65,14 @@ class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 		return () => {}
 	}
 
+	registerPasswordVerifier(): () => void {
+		return () => {}
+	}
+
+	verifyPassword(): Promise<boolean | null> {
+		return Promise.resolve(null)
+	}
+
 	adminSubjects(): readonly string[] {
 		return []
 	}

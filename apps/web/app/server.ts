@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -184,6 +185,36 @@ function readAuthBootstrapConfig(): Record<string, unknown> | undefined {
 	return Object.keys(out).length > 0 ? out : undefined
 }
 
+/** Session cookie names written by the core auth plugin (`__Host-` over HTTPS, plain in dev). */
+const SESSION_COOKIE_NAMES = ['__Host-forum_session', 'forum_session'] as const
+
+function readSessionCookie(request: Request): string | null {
+	const found = new Map<string, string>()
+	for (const part of (request.headers.get('cookie') ?? '').split(';')) {
+		const separator = part.indexOf('=')
+		if (separator <= 0) continue
+		const name = part.slice(0, separator).trim()
+		const value = part.slice(separator + 1).trim()
+		if (value && !found.has(name)) found.set(name, value)
+	}
+	for (const name of SESSION_COOKIE_NAMES) {
+		const value = found.get(name)
+		if (value) return value
+	}
+	return null
+}
+
+/**
+ * Sudo grants are keyed by a SHA-256 of the user and their browser session cookie, so the raw session
+ * secret is never held as a key in memory and a grant dies with its session. Bearer-token requests have
+ * no cookie, so they can never hold sudo.
+ */
+function adminSessionKey(userId: string, request: Request): string | null {
+	const cookie = readSessionCookie(request)
+	if (!cookie) return null
+	return createHash('sha256').update(`pluxum-sudo\0${userId}\0${cookie}`).digest('base64url')
+}
+
 interface HostBootState {
 	readonly rootApp: Hono
 }
@@ -248,16 +279,95 @@ async function bootWebHost(): Promise<HostBootState> {
 		() => new PluxumRuntime({ db, keyring, redis, storage, workers }),
 	)
 
+	const authenticatedUserId = async (request: Request): Promise<string | null> => {
+		const auth = runtime.getService('auth')
+		if (!auth) return null
+		const authentication = await auth.authenticate(request)
+		return authentication.status === 'authenticated' ? authentication.userId : null
+	}
+
 	const { app: httpApp, ingress } = createPluxumHttpApp({
 		runtime,
+		// Secret writes need a live sudo grant on the caller's own browser session.
+		requireSudoForSecrets: true,
+		getAdminSessionId: async (request) => {
+			const userId = await authenticatedUserId(request)
+			return userId ? adminSessionKey(userId, request) : null
+		},
+		isAdminRequestAuthenticated: async (request) => (await authenticatedUserId(request)) !== null,
+		// Password re-authentication for sudo grants (verified through core/auth -> accounts).
+		// Rate-limited per user inside the accounts verifier; OIDC prompt=login re-auth can be added
+		// alongside this handler once an OIDC provider is wired for sudo.
+		verifySudo: async (request, body) => {
+			const auth = runtime.getService('auth')
+			if (!auth) {
+				return { ok: false, status: 503, message: 'Auth service unavailable' }
+			}
+			const userId = await authenticatedUserId(request)
+			if (!userId) {
+				return { ok: false, status: 401, message: 'Sign in required' }
+			}
+			const password =
+				typeof body === 'object' && body !== null && 'password' in body
+					? Reflect.get(body, 'password')
+					: undefined
+			if (typeof password !== 'string' || password.length === 0) {
+				return { ok: false, status: 400, message: 'Password is required' }
+			}
+			try {
+				const matched = await auth.verifyPassword(userId, password)
+				if (matched === null) {
+					return { ok: false, status: 501, message: 'Local password verification unavailable' }
+				}
+				return matched
+					? { ok: true, method: 'password' }
+					: { ok: false, status: 403, message: 'Invalid password' }
+			} catch (error) {
+				const message = error instanceof Error ? error.message : 'Sudo verification failed'
+				const status = /rate|too many|limit|频繁/i.test(message) ? 429 : 403
+				return { ok: false, status, message }
+			}
+		},
 		// Plugin state carries error text; only accounts that may open /admin see it.
-		authorizeAdmin: async (request) => {
+		authorizeAdminActor: async (request) => {
 			const auth = runtime.getService('auth')
 			const forum = runtime.getService('forum')
-			if (!auth || !forum) return false
+			if (!auth || !forum) return null
 			const authentication = await auth.authenticate(request)
-			if (authentication.status !== 'authenticated') return false
-			return forum.can(await forum.principalOf(authentication.userId), 'admin.access')
+			if (authentication.status !== 'authenticated') return null
+			const allowed = forum.can(await forum.principalOf(authentication.userId), 'admin.access')
+			return allowed ? authentication.userId : null
+		},
+		opsHandlers: {
+			...(redis
+				? {
+						'redis-ping': async () => {
+							const connections = await Promise.all(
+								redis.connectionIds().map(async (id) => ({
+									id,
+									latencyMs: await redis.ping(id),
+								})),
+							)
+							return { ok: true, connections }
+						},
+					}
+				: {}),
+			'bounty-expire': async () => {
+				const bounty = runtime.getService('bounty')
+				if (!bounty) {
+					throw new Error('Bounty plugin is not running')
+				}
+				const refunded = await bounty.tick()
+				return { ok: true, refunded }
+			},
+			'digest-send': async () => {
+				const digest = runtime.getService('digest')
+				if (!digest) {
+					throw new Error('Digest plugin is not running')
+				}
+				const result = await digest.runWeeklyDigest()
+				return { ok: true, ...result }
+			},
 		},
 	})
 

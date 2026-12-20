@@ -42,6 +42,13 @@ function execOn(client: {
 	}
 }
 
+/**
+ * 64-bit advisory lock key derived from the lock name. `hashtextextended` (PG >= 11, also
+ * available in PGlite) makes accidental collisions between distinct lock names far less likely
+ * than the 32-bit `hashtext`.
+ */
+const ADVISORY_LOCK_KEY_SQL = 'hashtextextended($1, 0)'
+
 export async function runTx<T>(exec: SqlExecutor, fn: (tx: SqlExecutor) => Promise<T>): Promise<T> {
 	await exec.execute('BEGIN')
 	try {
@@ -85,15 +92,37 @@ export function createPgRuntimeDatabase(
 		},
 		async withAdvisoryLock(lockName, fn) {
 			const client = await pool.connect()
+			// A session that may still hold the lock must be destroyed, never returned to the pool.
+			let releaseError: Error | undefined
+			let acquired = false
 			try {
-				await client.query(`SELECT pg_advisory_lock(hashtext($1))`, [lockName])
+				await client.query(`SELECT pg_advisory_lock(${ADVISORY_LOCK_KEY_SQL})`, [lockName])
+				acquired = true
 				try {
 					return await fn(execOn(client))
 				} finally {
-					await client.query(`SELECT pg_advisory_unlock(hashtext($1))`, [lockName]).catch(() => {})
+					try {
+						const res = await client.query(
+							`SELECT pg_advisory_unlock(${ADVISORY_LOCK_KEY_SQL}) AS "unlocked"`,
+							[lockName],
+						)
+						if (res.rows[0]?.unlocked !== true) {
+							releaseError = new Error(`Advisory lock "${lockName}" was not held at unlock`)
+						}
+					} catch (error) {
+						releaseError =
+							error instanceof Error ? error : new Error(`Advisory unlock failed: ${String(error)}`)
+					}
 				}
+			} catch (error) {
+				// If acquisition itself failed, whether the server granted the lock is unknown:
+				// discard the session to be safe. Errors from `fn` keep `releaseError` as set above.
+				if (!acquired) {
+					releaseError ??= error instanceof Error ? error : new Error(String(error))
+				}
+				throw error
 			} finally {
-				client.release()
+				client.release(releaseError)
 			}
 		},
 		drizzle<TSchema extends Record<string, unknown>>(schema: TSchema): PluginDatabase<TSchema> {
@@ -207,6 +236,46 @@ const SYSTEM_SCHEMA_DDL = [
 		"detail" jsonb,
 		"created_at" timestamp with time zone DEFAULT now() NOT NULL
 	)`,
+	`CREATE INDEX IF NOT EXISTS "audit_log_created_at_id_idx" ON "pluxum"."audit_log" ("created_at" DESC, "id" DESC)`,
+	`CREATE INDEX IF NOT EXISTS "audit_log_action_idx" ON "pluxum"."audit_log" ("action")`,
+	`CREATE INDEX IF NOT EXISTS "audit_log_actor_id_idx" ON "pluxum"."audit_log" ("actor_id")`,
+	`CREATE INDEX IF NOT EXISTS "audit_log_target_idx" ON "pluxum"."audit_log" ("target_type", "target_id")`,
+	// At most one active version per plugin. Databases created before this index may hold
+	// several active rows: keep the one matching "plugins"."version" (else the newest) first.
+	`DO $$
+	BEGIN
+		IF to_regclass('"pluxum"."plugin_versions_one_active_idx"') IS NULL THEN
+			WITH "ranked" AS (
+				SELECT v."plugin_id", v."version",
+					row_number() OVER (
+						PARTITION BY v."plugin_id"
+						ORDER BY (v."version" = p."version") DESC NULLS LAST, v."installed_at" DESC, v."version" DESC
+					) AS "rn"
+				FROM "pluxum"."plugin_versions" v
+				LEFT JOIN "pluxum"."plugins" p ON p."id" = v."plugin_id"
+				WHERE v."active" = true
+			)
+			UPDATE "pluxum"."plugin_versions" t SET "active" = false
+			FROM "ranked" r
+			WHERE t."plugin_id" = r."plugin_id" AND t."version" = r."version" AND r."rn" > 1;
+			CREATE UNIQUE INDEX "plugin_versions_one_active_idx"
+				ON "pluxum"."plugin_versions" ("plugin_id") WHERE "active" = true;
+		END IF;
+	END $$`,
+	// NOT VALID: enforced for new rows without failing on orphans left by older releases.
+	`DO $$
+	BEGIN
+		IF NOT EXISTS (
+			SELECT 1 FROM pg_constraint
+			WHERE conname = 'plugin_versions_plugin_id_fkey'
+				AND conrelid = '"pluxum"."plugin_versions"'::regclass
+		) THEN
+			ALTER TABLE "pluxum"."plugin_versions"
+				ADD CONSTRAINT "plugin_versions_plugin_id_fkey"
+				FOREIGN KEY ("plugin_id") REFERENCES "pluxum"."plugins" ("id")
+				ON DELETE CASCADE NOT VALID;
+		END IF;
+	END $$`,
 ] as const
 
 /** Ensures the runtime's own `pluxum` system schema and tables exist. */

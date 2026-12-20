@@ -22,8 +22,9 @@ type Section = Entry &
 		pages: readonly Entry[]
 	}>
 
-/** The areas of /admin; more (plugins, operations, audit) join this list. */
+/** The areas of /admin. */
 const SECTIONS: readonly Section[] = [
+	{ to: '/admin/overview', label: msg`概览`, pages: [] },
 	{ to: '/admin/site', label: msg`站点`, pages: [] },
 	{
 		to: '/admin/users',
@@ -34,6 +35,9 @@ const SECTIONS: readonly Section[] = [
 			{ to: '/admin/check', label: msg`权限检查` },
 		],
 	},
+	{ to: '/admin/plugins', label: msg`插件`, pages: [] },
+	{ to: '/admin/ops', label: msg`运维`, pages: [] },
+	{ to: '/admin/audit', label: msg`审计`, pages: [] },
 ]
 
 const isUnder = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`)

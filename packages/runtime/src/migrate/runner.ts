@@ -45,6 +45,16 @@ export class MigrationMissingError extends Error {
 }
 
 /**
+ * Deterministic UTF-16 code-unit ordering (locale-independent), shared by every migration
+ * ordering decision so on-disk order, explicit script order, and rollback detection agree.
+ */
+function compareCodeUnits(a: string, b: string): number {
+	if (a < b) return -1
+	if (a > b) return 1
+	return 0
+}
+
+/**
  * Throws when applied files have vanished. The one exception, reported instead, is an older release
  * rolled back to: it lacks only files newer than all it ships and has nothing left to apply.
  */
@@ -55,13 +65,15 @@ function checkMissingMigrations(
 	warn: (message: string) => void,
 ): void {
 	const shipped = new Set(scripts.map((script) => script.filename))
-	const missing = [...applied.keys()].filter((filename) => !shipped.has(filename)).toSorted()
+	const missing = [...applied.keys()]
+		.filter((filename) => !shipped.has(filename))
+		.toSorted(compareCodeUnits)
 	if (missing.length === 0) return
 	const newest = scripts.at(-1)?.filename
 	const rolledBack =
 		newest !== undefined &&
 		scripts.every((script) => applied.has(script.filename)) &&
-		missing.every((filename) => filename.localeCompare(newest) > 0)
+		missing.every((filename) => filename > newest)
 	const error = new MigrationMissingError(pluginId, missing)
 	if (!rolledBack) throw error
 	warn(`${error.message}; assuming a rollback to an older release`)
@@ -71,7 +83,7 @@ export async function readMigrationsFromDir(migrationsDir: string): Promise<Migr
 	const dir = resolve(migrationsDir)
 	let files: string[]
 	try {
-		files = (await readdir(dir)).filter((name) => name.endsWith('.sql')).toSorted()
+		files = (await readdir(dir)).filter((name) => name.endsWith('.sql')).toSorted(compareCodeUnits)
 	} catch (error) {
 		if (isEnoent(error)) return []
 		throw error
@@ -111,7 +123,7 @@ export async function runPluginMigrations(
 	const scripts =
 		typeof source === 'string'
 			? await readMigrationsFromDir(source)
-			: [...source].toSorted((a, b) => a.filename.localeCompare(b.filename))
+			: [...source].toSorted((a, b) => compareCodeUnits(a.filename, b.filename))
 
 	await ensureRuntimeSystemSchema(db)
 

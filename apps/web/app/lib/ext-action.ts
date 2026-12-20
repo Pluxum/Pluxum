@@ -28,7 +28,7 @@ export function useExtAction(extId: string) {
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- clean matches React Router's JsonObject SubmitTarget
 			void rawSubmit(clean as Parameters<typeof rawSubmit>[0], {
 				method: 'post',
-				action: `/ext/${extId}/${action}`,
+				action: `/ext/${encodeURIComponent(extId)}/${encodeURIComponent(action)}`,
 				encType: 'application/json',
 			})
 		},

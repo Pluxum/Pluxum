@@ -247,8 +247,10 @@ export class PluginEpochTracker {
 
 export {
 	collectWebPluginPages,
+	findPluginPageConflicts,
 	matchPluginPage,
 	type MatchedPluginPage,
+	type PluginPageConflict,
 	type RegisteredWebPluginPage,
 } from './pages.ts'
 export {

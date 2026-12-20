@@ -121,11 +121,15 @@ function displayNameOf(name: string): string {
 	return cut || FALLBACK_DISPLAY_NAME
 }
 
+export type PasswordVerifier = (userId: string, password: string) => Promise<boolean>
+
 export interface ForumAuth {
 	registerRequestAuthenticator(authenticator: RequestAuthenticator): () => void
 	registerMailer(mailer: TransactionalMailer): () => void
 	mailer(): TransactionalMailer | undefined
 	registerPasswordLogin(isEnabled?: () => boolean): () => void
+	registerPasswordVerifier(verifier: PasswordVerifier): () => void
+	verifyPassword(userId: string, password: string): Promise<boolean | null>
 	passwordLoginAvailable(): boolean
 	adminSubjects(): readonly string[]
 	loginAvailable(): boolean
@@ -169,6 +173,7 @@ export class ForumAuthPlugin
 	implements ForumAuth
 {
 	private readonly passwordLogins = new Set<() => boolean>()
+	private readonly passwordVerifiers: PasswordVerifier[] = []
 	private readonly mailers: TransactionalMailer[] = []
 	private readonly requestAuthenticators = new Map<string, RequestAuthenticator>()
 	private sessions!: SessionStore
@@ -205,6 +210,8 @@ export class ForumAuthPlugin
 			registerMailer: this.registerMailer.bind(this),
 			mailer: this.mailer.bind(this),
 			registerPasswordLogin: this.registerPasswordLogin.bind(this),
+			registerPasswordVerifier: this.registerPasswordVerifier.bind(this),
+			verifyPassword: this.verifyPassword.bind(this),
 			passwordLoginAvailable: this.passwordLoginAvailable.bind(this),
 			adminSubjects: this.adminSubjects.bind(this),
 			loginAvailable: this.loginAvailable.bind(this),
@@ -275,6 +282,25 @@ export class ForumAuthPlugin
 		return () => {
 			this.passwordLogins.delete(isEnabled)
 		}
+	}
+
+	/** Registers a password re-authentication callback for sudo grants. Latest registration wins. */
+	registerPasswordVerifier(verifier: PasswordVerifier): () => void {
+		this.passwordVerifiers.push(verifier)
+		return () => {
+			const index = this.passwordVerifiers.indexOf(verifier)
+			if (index >= 0) this.passwordVerifiers.splice(index, 1)
+		}
+	}
+
+	/**
+	 * Verifies a signed-in user's local password for sudo re-authentication.
+	 * Returns `null` when no local password verifier is registered.
+	 */
+	async verifyPassword(userId: string, password: string): Promise<boolean | null> {
+		const verifier = this.passwordVerifiers.at(-1)
+		if (!verifier) return null
+		return verifier(userId, password)
 	}
 
 	/** Whether a running plugin signs people in with email and password right now. */

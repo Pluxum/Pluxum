@@ -50,13 +50,14 @@ export function ReportAction({
 	useEffect(() => {
 		if (!available) {
 			setMenuItems([])
-			return
+			return undefined
 		}
 		setMenuItems([
 			succeeded
 				? { id: 'report', label: t`已举报`, disabled: true, onAction: () => undefined }
 				: { id: 'report', label: t`举报`, onAction: openDialog },
 		])
+		return () => setMenuItems([])
 	}, [available, succeeded, openDialog, setMenuItems, t])
 	// After a preset the caret waits on the line below it.
 	useEffect(() => {

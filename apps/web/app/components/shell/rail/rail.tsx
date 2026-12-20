@@ -91,8 +91,14 @@ export function ForumRail({
 	const pendingPathname = navigation.location?.pathname
 	const pendingCategoryMatch =
 		pendingPathname === undefined ? null : /^\/c\/([^/]+)/.exec(pendingPathname)
-	const pendingSlug =
-		pendingCategoryMatch === null ? undefined : decodeURIComponent(pendingCategoryMatch[1])
+	let pendingSlug: string | undefined
+	if (pendingCategoryMatch !== null) {
+		try {
+			pendingSlug = decodeURIComponent(pendingCategoryMatch[1])
+		} catch {
+			pendingSlug = pendingCategoryMatch[1]
+		}
+	}
 
 	const tagMatch = /^\/tags\/([^/]+)/.exec(pathname)
 	let activeTagName: string | undefined

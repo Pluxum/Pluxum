@@ -1,7 +1,8 @@
-import { readFile } from 'node:fs/promises'
-import { isAbsolute, relative, resolve } from 'node:path'
+import { lstat, readFile, realpath } from 'node:fs/promises'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { PLUGIN_ID_RE, type PluxumPackageManifest } from '@pluxum/sdk'
 import { z } from 'zod'
+import { isEnoent } from '../internal.ts'
 import { readMigrationsFromDir } from '../migrate/runner.ts'
 import { scanDestructiveSql, sha256Hex, type DestructiveSqlFinding } from '../migrate/sql-safety.ts'
 
@@ -75,12 +76,45 @@ const PackageJson = z.object({
 
 const Conditions = z.object({ import: z.string().optional(), default: z.string().optional() })
 
-function resolveSafePath(baseDir: string, target: string): string {
+/**
+ * Resolves `target` beneath `baseDir` and rejects lexical traversal, any symlinked path segment
+ * below `baseDir`, and (for an existing target) a `realpath` that escapes `realpath(baseDir)`.
+ * A not-yet-existing entry is allowed; nothing below the first missing segment can be followed.
+ */
+export async function resolveSafeEntryPath(baseDir: string, target: string): Promise<string> {
 	const resolvedBase = resolve(baseDir)
 	const resolvedTarget = resolve(resolvedBase, target)
 	const rel = relative(resolvedBase, resolvedTarget)
-	if (rel.startsWith('..') || isAbsolute(rel)) {
-		throw new Error(`Plugin entry path "${target}" escapes plugin directory "${baseDir}"`)
+	const escapes = () =>
+		new Error(`Plugin entry path "${target}" escapes plugin directory "${baseDir}"`)
+	if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) throw escapes()
+
+	const segments = rel.split(sep).filter((segment) => segment.length > 0)
+	let current = resolvedBase
+	let exists = true
+	for (const segment of segments) {
+		current = resolve(current, segment)
+		// oxlint-disable-next-line no-await-in-loop -- each segment must be checked in order
+		const entry = await lstat(current).catch((error: unknown) => {
+			if (isEnoent(error)) return null
+			throw error
+		})
+		if (entry === null) {
+			exists = false
+			break
+		}
+		if (entry.isSymbolicLink()) {
+			throw new Error(`Plugin entry path "${target}" traverses a symlink in "${baseDir}"`)
+		}
+	}
+
+	if (exists) {
+		const [realBase, realTarget] = await Promise.all([
+			realpath(resolvedBase),
+			realpath(resolvedTarget),
+		])
+		const realRel = relative(realBase, realTarget)
+		if (realRel === '' || realRel.startsWith('..') || isAbsolute(realRel)) throw escapes()
 	}
 	return resolvedTarget
 }
@@ -111,7 +145,7 @@ export async function readPluginManifest(pluginDir: string): Promise<StaticPlugi
 
 	return {
 		pluginDir: resolvedDir,
-		entryPath: resolveSafePath(resolvedDir, pickEntrySpecifier(pkg)),
+		entryPath: await resolveSafeEntryPath(resolvedDir, pickEntrySpecifier(pkg)),
 		manifest: {
 			name: pkg.name,
 			version: pkg.version,

@@ -1,10 +1,12 @@
 import type { CategoryDto, PostDto, ThreadDto } from '@pluxum/domain'
+import type { ReplaceableComponentProps } from '@pluxum/sdk/web'
 import { MessageSquare, Send } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useFetcher } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { isAnonymousUser } from '../../lib/anonymous'
+import { Replaceable } from '../../lib/replaceable'
 import { PostFooterSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
 import { StageLink, useStageNavigate } from '../stage/stage'
@@ -20,6 +22,22 @@ import {
 } from '@pluxum/ui'
 import { UnreadDot } from './rows'
 import { UserAvatar } from './user-avatar'
+
+const POST_BODY_SPACING = { floor: ' pt-1', continued: '', reply: ' mt-0.5' } as const
+
+/** A post's text, from the HTML the forum core has already filtered against its allowlist. */
+function BuiltInPostBody({ post, html, variant }: ReplaceableComponentProps['PostBody']) {
+	return (
+		<div
+			data-post-id={post.id}
+			className={`post-body${POST_BODY_SPACING[variant]}${post.bodyFormat === 'plain' ? ' post-body--plain' : ''}`}
+			dangerouslySetInnerHTML={{ __html: html }}
+		/>
+	)
+}
+
+/** An extension may replace it (`PostBody`). */
+const PostBody = Replaceable('PostBody', BuiltInPostBody)
 
 /** Whether a click landed on something of its own (a link, a button, a field) inside the card. */
 function onOwnControl(target: EventTarget | null, card: HTMLElement): boolean {
@@ -157,12 +175,12 @@ export function NoteCard({
 						<>
 							<div
 								ref={body}
-								className={`post-body note-body mt-1.5${opening.bodyFormat === 'plain' ? ' post-body--plain' : ''}${
-									unfolded ? '' : ' note-body--folded'
-								}${overflows && !unfolded ? ' note-body--fade' : ''}`}
-								// The forum core has already filtered this HTML against its allowlist.
-								dangerouslySetInnerHTML={{ __html: opening.bodyHtml }}
-							/>
+								className={`note-body mt-1.5${unfolded ? '' : ' note-body--folded'}${
+									overflows && !unfolded ? ' note-body--fade' : ''
+								}`}
+							>
+								<PostBody post={opening} html={opening.bodyHtml} variant="continued" />
+							</div>
 							{(overflows || unfolded) && (
 								<button
 									type="button"
@@ -241,11 +259,9 @@ function LatestReply({ reply, href }: { reply: PostDto; href: string }) {
 					</MetaItem>
 				</MetaList>
 			</div>
-			<div
-				className={`post-body note-reply mt-0.5${reply.bodyFormat === 'plain' ? ' post-body--plain' : ''}`}
-				// The forum core has already filtered this HTML against its allowlist.
-				dangerouslySetInnerHTML={{ __html: reply.bodyHtml }}
-			/>
+			<div className="note-reply mt-0.5">
+				<PostBody post={reply} html={reply.bodyHtml} variant="reply" />
+			</div>
 		</div>
 	)
 }

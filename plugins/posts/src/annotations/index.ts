@@ -118,7 +118,7 @@ export class ForumAnnotationsPlugin extends definePlugin({
 		})
 		forum.registerUiSlots({
 			id: ANNOTATIONS_EXT_ID,
-			slots: ['post.footer', 'thread.view'],
+			slots: ['thread.header', 'post.footer', 'thread.view'],
 		})
 		forum.registerPostHook({
 			id: ANNOTATIONS_POST_HOOK_ID,

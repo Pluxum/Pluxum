@@ -120,7 +120,15 @@ export async function decryptSecret(
 		throw new Error(`Secret JWE references unknown keyring kid "${kid}"`)
 	}
 	const privateKey = await importJWK(keyPair.privateJwk, SECRET_JWE_ALG)
-	const { plaintext, protectedHeader } = await compactDecrypt(jwe, privateKey)
+	const { plaintext, protectedHeader } = await compactDecrypt(jwe, privateKey, {
+		keyManagementAlgorithms: [SECRET_JWE_ALG],
+		contentEncryptionAlgorithms: [SECRET_JWE_ENC],
+	})
+	if (protectedHeader.alg !== SECRET_JWE_ALG || protectedHeader.enc !== SECRET_JWE_ENC) {
+		throw new Error(
+			`Secret JWE uses unexpected algorithms: alg=${String(protectedHeader.alg)} enc=${String(protectedHeader.enc)}`,
+		)
+	}
 
 	const headerPluginId = Reflect.get(protectedHeader, 'pluginId')
 	const headerSecretKey = Reflect.get(protectedHeader, 'secretKey')

@@ -43,7 +43,10 @@ export class MemoryConfigStore implements ConfigStore {
 		if (expectedRevision !== undefined && (existing?.revision ?? 0) !== expectedRevision) {
 			throw new ConfigRevisionConflictError(pluginId, expectedRevision, existing?.revision ?? null)
 		}
-		const next: StoredConfigRecord = { value, revision: existing ? existing.revision + 1 : 1 }
+		const next: StoredConfigRecord = {
+			value: value ?? {},
+			revision: existing ? existing.revision + 1 : 1,
+		}
 		this.store.set(pluginId, next)
 		return next
 	}
@@ -108,7 +111,7 @@ export class PgConfigStore implements ConfigStore {
 			throw new ConfigRevisionConflictError(
 				pluginId,
 				expectedRevision,
-				typeof current.rows[0]?.revision === 'number' ? current.rows[0].revision : null,
+				current.rows[0] ? Number(current.rows[0].revision ?? 1) : null,
 			)
 		})
 	}

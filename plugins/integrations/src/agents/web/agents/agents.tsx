@@ -219,8 +219,15 @@ function SecretReveal({
 					size="sm"
 					tone="secondary"
 					onPress={() => {
-						void navigator.clipboard?.writeText(secret)
-						setCopied(true)
+						if (typeof navigator.clipboard?.writeText !== 'function') return
+						void (async () => {
+							try {
+								await navigator.clipboard.writeText(secret)
+								setCopied(true)
+							} catch {
+								// Clipboard write denied or unavailable.
+							}
+						})()
 					}}
 				>
 					{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
@@ -280,6 +287,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 	const [hookUrl, setHookUrl] = useState('')
 	const [hookEvents, setHookEvents] = useState<string[]>(['thread.created', 'post.created'])
 	const [mcpCopied, setMcpCopied] = useState(false)
+	const [actionError, setActionError] = useState<string | undefined>(undefined)
 	const [confirmRevokeToken, setConfirmRevokeToken] = useState<TokenEntry | null>(null)
 	const [confirmDeleteHook, setConfirmDeleteHook] = useState<WebhookEntry | null>(null)
 
@@ -326,6 +334,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 		mutationFn: (input: { displayName: string; modelLabel?: string; description?: string }) =>
 			postAgentAction(i18n, 'create-bot', input),
 		onSuccess: (data) => {
+			setActionError(undefined)
 			setBotName('')
 			setBotModel('')
 			setBotDesc('')
@@ -335,23 +344,30 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'bots'] })
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] })
 		},
+		onError: (err) => setActionError(err instanceof Error ? err.message : undefined),
 	})
 
 	const createTokenMutation = useMutation({
 		mutationFn: (input: { name: string; botUserId?: string; scopes: string[] }) =>
 			postAgentAction(i18n, 'create-token', input),
 		onSuccess: (data) => {
+			setActionError(undefined)
 			setTokenName('')
 			if (isRecord(data) && typeof data.token === 'string') {
 				setRevealedSecret({ label: t`个人访问令牌（仅显示一次）`, value: data.token })
 			}
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] })
 		},
+		onError: (err) => setActionError(err instanceof Error ? err.message : undefined),
 	})
 
 	const revokeTokenMutation = useMutation({
 		mutationFn: (id: string) => postAgentAction(i18n, 'revoke-token', { id }),
-		onSuccess: () => void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] }),
+		onSuccess: () => {
+			setActionError(undefined)
+			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] })
+		},
+		onError: (err) => setActionError(err instanceof Error ? err.message : undefined),
 		onSettled: () => setConfirmRevokeToken(null),
 	})
 
@@ -359,17 +375,23 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 		mutationFn: (input: { url: string; events: string[] }) =>
 			postAgentAction(i18n, 'create-webhook', input),
 		onSuccess: (data) => {
+			setActionError(undefined)
 			setHookUrl('')
 			if (isRecord(data) && typeof data.secret === 'string') {
 				setRevealedSecret({ label: t`Webhook 签名密钥（仅显示一次）`, value: data.secret })
 			}
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'webhooks'] })
 		},
+		onError: (err) => setActionError(err instanceof Error ? err.message : undefined),
 	})
 
 	const deleteHookMutation = useMutation({
 		mutationFn: (id: string) => postAgentAction(i18n, 'delete-webhook', { id }),
-		onSuccess: () => void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'webhooks'] }),
+		onSuccess: () => {
+			setActionError(undefined)
+			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'webhooks'] })
+		},
+		onError: (err) => setActionError(err instanceof Error ? err.message : undefined),
 		onSettled: () => setConfirmDeleteHook(null),
 	})
 
@@ -379,12 +401,6 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 	const tokens = tokensQuery.data ?? []
 	const hooks = hooksQuery.data ?? []
 	const loadError = botsQuery.isError || tokensQuery.isError || hooksQuery.isError
-	const anyError =
-		createBotMutation.error?.message ??
-		createTokenMutation.error?.message ??
-		revokeTokenMutation.error?.message ??
-		createHookMutation.error?.message ??
-		deleteHookMutation.error?.message
 
 	const toggleTokenScope = (scope: string) => {
 		setTokenScopes((prev) => {
@@ -414,7 +430,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 				</span>
 			</SectionLabel>
 			<Panel className="flex flex-col gap-5 px-4 py-3">
-				<FormError message={anyError} />
+				<FormError message={actionError} />
 				{loadError && (
 					<div className="border-danger/40 bg-danger-soft flex flex-wrap items-center justify-between gap-2 rounded-[2px] border px-3 py-2 text-meta">
 						<span className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]">
@@ -451,9 +467,16 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 							size="sm"
 							tone="ghost"
 							onPress={() => {
+								if (typeof navigator.clipboard?.writeText !== 'function') return
 								const fullUrl = `${window.location.origin}/api/forum/mcp`
-								void navigator.clipboard?.writeText(fullUrl)
-								setMcpCopied(true)
+								void (async () => {
+									try {
+										await navigator.clipboard.writeText(fullUrl)
+										setMcpCopied(true)
+									} catch {
+										// Clipboard write denied or unavailable.
+									}
+								})()
 							}}
 						>
 							{mcpCopied ? <Check aria-hidden /> : <Copy aria-hidden />}
@@ -858,7 +881,12 @@ export function TranslateAction({
 	const [open, setOpen] = useState(false)
 	const [summaryOpen, setSummaryOpen] = useState(false)
 	const [targetLang, setTargetLang] = useState('en')
-	const [copiedTranslation, setCopiedTranslation] = useState(false)
+	const [copiedTranslation, setCopiedTranslation] = useState(0)
+	useEffect(() => {
+		if (copiedTranslation === 0) return undefined
+		const id = window.setTimeout(() => setCopiedTranslation(0), 1800)
+		return () => window.clearTimeout(id)
+	}, [copiedTranslation])
 	const available = !post.deleted && post.body.trim() !== ''
 	const canSummarize = post.number === 1 && context !== null && context.thread.replyCount >= 2
 
@@ -916,6 +944,7 @@ export function TranslateAction({
 			})
 		}
 		setMenuItems(items)
+		return () => setMenuItems([])
 	}, [available, canSummarize, context, resetTranslate, runSummary, setMenuItems, t])
 
 	if (!available && !canSummarize) return null
@@ -968,14 +997,20 @@ export function TranslateAction({
 									size="sm"
 									tone="ghost"
 									onPress={() => {
-										if (!mutation.data) return
-										void navigator.clipboard?.writeText(mutation.data)
-										setCopiedTranslation(true)
-										window.setTimeout(() => setCopiedTranslation(false), 1800)
+										const text = mutation.data
+										if (!text || typeof navigator.clipboard?.writeText !== 'function') return
+										void (async () => {
+											try {
+												await navigator.clipboard.writeText(text)
+												setCopiedTranslation((n) => n + 1)
+											} catch {
+												// Clipboard write denied or unavailable.
+											}
+										})()
 									}}
 								>
-									{copiedTranslation ? <Check aria-hidden /> : <Copy aria-hidden />}
-									{copiedTranslation ? <Trans>已复制</Trans> : <Trans>复制译文</Trans>}
+									{copiedTranslation > 0 ? <Check aria-hidden /> : <Copy aria-hidden />}
+									{copiedTranslation > 0 ? <Trans>已复制</Trans> : <Trans>复制译文</Trans>}
 								</Button>
 							</div>
 						</div>

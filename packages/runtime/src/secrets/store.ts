@@ -1,6 +1,8 @@
-import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { chmod, link, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
-import { ensureRuntimeSystemSchema, type RuntimeDatabase } from '../db/driver.ts'
+import { decodeProtectedHeader } from 'jose'
+import { ensureRuntimeSystemSchema, runTx, type RuntimeDatabase } from '../db/driver.ts'
 import { isEnoent, runSequential } from '../internal.ts'
 import {
 	createKeyring,
@@ -8,6 +10,8 @@ import {
 	encryptSecret,
 	generateSecretKeyPair,
 	reencryptSecret,
+	SECRET_JWE_ALG,
+	SECRET_JWE_ENC,
 	type SecretKeyPair,
 	type SecretKeyring,
 } from './jwe.ts'
@@ -17,6 +21,7 @@ export interface SecretStore {
 	set(pluginId: string, key: string, plaintext: string): Promise<void>
 	setEncrypted?(pluginId: string, key: string, jwe: string, kid: string): Promise<void>
 	delete(pluginId: string, key: string): Promise<void>
+	listKeys?(pluginId: string): Promise<string[]>
 	clearPluginCache(pluginId: string): void
 }
 
@@ -24,6 +29,7 @@ interface SecretBackend {
 	read(pluginId: string, key: string): Promise<string | null>
 	write(pluginId: string, key: string, payload: string, kid: string): Promise<void>
 	remove(pluginId: string, key: string): Promise<void>
+	listKeys(pluginId: string): Promise<string[]>
 }
 
 function cacheKey(pluginId: string, key: string): string {
@@ -70,7 +76,35 @@ class CachedSecretStore implements SecretStore {
 		this.plaintextCache.set(cacheKey(pluginId, key), plaintext)
 	}
 
+	/**
+	 * Stores an already-encrypted JWE after verifying it would decrypt for exactly this
+	 * `pluginId`/`key` under `kid` of this store's keyring (algorithms, header binding, and the
+	 * AES-GCM tag), so tampered or mis-scoped ciphertexts are rejected up front.
+	 */
 	async setEncrypted(pluginId: string, key: string, jwe: string, kid: string): Promise<void> {
+		if (!this.keyring) {
+			throw new Error('setEncrypted requires a secret keyring')
+		}
+		if (!Object.hasOwn(this.keyring.keys, kid)) {
+			throw new Error(`Secret JWE references unknown keyring kid "${kid}"`)
+		}
+		let header: ReturnType<typeof decodeProtectedHeader>
+		try {
+			header = decodeProtectedHeader(jwe)
+		} catch {
+			throw new Error('Secret JWE has a malformed protected header')
+		}
+		if (header.alg !== SECRET_JWE_ALG || header.enc !== SECRET_JWE_ENC) {
+			throw new Error('Secret JWE uses unexpected algorithms')
+		}
+		if (header.kid !== kid) {
+			throw new Error('Secret JWE protected header "kid" does not match the supplied kid')
+		}
+		if (Reflect.get(header, 'pluginId') !== pluginId || Reflect.get(header, 'secretKey') !== key) {
+			throw new Error(`Secret JWE scope mismatch: expected ${pluginId}/${key}`)
+		}
+		// Full decryption authenticates the ciphertext; the plaintext is discarded.
+		await decryptSecret(this.keyring, { pluginId, secretKey: key }, jwe)
 		await this.backend.write(pluginId, key, jwe, kid)
 		this.plaintextCache.delete(cacheKey(pluginId, key))
 	}
@@ -78,6 +112,11 @@ class CachedSecretStore implements SecretStore {
 	async delete(pluginId: string, key: string): Promise<void> {
 		await this.backend.remove(pluginId, key)
 		this.plaintextCache.delete(cacheKey(pluginId, key))
+	}
+
+	async listKeys(pluginId: string): Promise<string[]> {
+		const keys = await this.backend.listKeys(pluginId)
+		return [...keys].toSorted()
 	}
 
 	clearPluginCache(pluginId: string): void {
@@ -99,6 +138,14 @@ export class MemorySecretStore extends CachedSecretStore {
 				},
 				remove: async (pluginId, key) => {
 					map.delete(cacheKey(pluginId, key))
+				},
+				listKeys: async (pluginId) => {
+					const prefix = `${pluginId}\0`
+					const keys: string[] = []
+					for (const entryKey of map.keys()) {
+						if (entryKey.startsWith(prefix)) keys.push(entryKey.slice(prefix.length))
+					}
+					return keys.toSorted()
 				},
 			},
 			keyring,
@@ -137,38 +184,71 @@ export class PgSecretStore extends CachedSecretStore {
 						[pluginId, key],
 					)
 				},
+				async listKeys(pluginId) {
+					await ensureRuntimeSystemSchema(db)
+					const res = await db.execute(
+						`SELECT "secret_key" FROM "pluxum"."secrets" WHERE "plugin_id" = $1 ORDER BY "secret_key" ASC`,
+						[pluginId],
+					)
+					return res.rows
+						.flatMap((row) => (typeof row.secret_key === 'string' ? [row.secret_key] : []))
+						.toSorted()
+				},
 			},
 			keyring,
 		)
 		this.db = db
 	}
 
+	/**
+	 * Re-encrypts every secret not already under `nextKeyring.currentKid` (judged by both the
+	 * `kid` column and the JWE protected header) inside one transaction, serialized across
+	 * processes by an advisory lock.
+	 */
 	async rotateAll(nextKeyring: SecretKeyring): Promise<number> {
 		await ensureRuntimeSystemSchema(this.db)
-		const res = await this.db.execute(
-			`SELECT "plugin_id", "secret_key", "jwe", "kid" FROM "pluxum"."secrets"`,
+		const rotated = await this.db.withAdvisoryLock('pluxum:secrets:rotate', (session) =>
+			runTx(session, async (tx) => {
+				const res = await tx.execute(
+					`SELECT "plugin_id", "secret_key", "jwe", "kid" FROM "pluxum"."secrets"
+					 ORDER BY "plugin_id", "secret_key" FOR UPDATE`,
+				)
+				const pending = res.rows.flatMap((row) => {
+					const pluginId = typeof row.plugin_id === 'string' ? row.plugin_id : undefined
+					const secretKey = typeof row.secret_key === 'string' ? row.secret_key : undefined
+					const jwe = typeof row.jwe === 'string' ? row.jwe : undefined
+					if (!pluginId || !secretKey || !jwe) return []
+					if (row.kid === nextKeyring.currentKid && headerKid(jwe) === nextKeyring.currentKid) {
+						return []
+					}
+					return [{ pluginId, secretKey, jwe }]
+				})
+				await runSequential(pending, async (item) => {
+					const nextJwe = await reencryptSecret(
+						nextKeyring,
+						{ pluginId: item.pluginId, secretKey: item.secretKey },
+						item.jwe,
+					)
+					await tx.execute(
+						`UPDATE "pluxum"."secrets" SET "jwe" = $3, "kid" = $4, "updated_at" = now()
+						 WHERE "plugin_id" = $1 AND "secret_key" = $2`,
+						[item.pluginId, item.secretKey, nextJwe, nextKeyring.currentKid],
+					)
+				})
+				return pending.length
+			}),
 		)
-		const pending = res.rows.flatMap((row) => {
-			const pluginId = typeof row.plugin_id === 'string' ? row.plugin_id : undefined
-			const secretKey = typeof row.secret_key === 'string' ? row.secret_key : undefined
-			const jwe = typeof row.jwe === 'string' ? row.jwe : undefined
-			if (!pluginId || !secretKey || !jwe || row.kid === nextKeyring.currentKid) return []
-			return [{ pluginId, secretKey, jwe }]
-		})
-		await runSequential(pending, async (item) => {
-			const nextJwe = await reencryptSecret(
-				nextKeyring,
-				{ pluginId: item.pluginId, secretKey: item.secretKey },
-				item.jwe,
-			)
-			await this.db.execute(
-				`UPDATE "pluxum"."secrets" SET "jwe" = $3, "kid" = $4, "updated_at" = now()
-				 WHERE "plugin_id" = $1 AND "secret_key" = $2`,
-				[item.pluginId, item.secretKey, nextJwe, nextKeyring.currentKid],
-			)
-		})
 		this.plaintextCache.clear()
-		return pending.length
+		return rotated
+	}
+}
+
+function headerKid(jwe: string): string | undefined {
+	try {
+		const kid = decodeProtectedHeader(jwe).kid
+		return typeof kid === 'string' ? kid : undefined
+	} catch {
+		return undefined
 	}
 }
 
@@ -212,9 +292,23 @@ export async function loadOrCreateKeyringFile(filePath: string): Promise<SecretK
 	const initial = await generateSecretKeyPair('k1')
 	const keyring = createKeyring([initial], 'k1')
 	await mkdir(dirname(absPath), { recursive: true })
-	const tmpPath = `${absPath}.${process.pid}.tmp`
-	await writeFile(tmpPath, `${JSON.stringify(keyring, null, 2)}\n`, { mode: 0o600 })
-	await rename(tmpPath, absPath)
+	const tmpPath = `${absPath}.${process.pid}.${randomUUID()}.tmp`
+	await writeFile(tmpPath, `${JSON.stringify(keyring, null, 2)}\n`, { mode: 0o600, flag: 'wx' })
+	try {
+		// `link` publishes the fully written file atomically and, unlike `rename`, fails when another
+		// process created the keyring first; that keyring then wins and is loaded instead.
+		await link(tmpPath, absPath)
+	} catch (error) {
+		if (isErrnoCode(error, 'EEXIST')) return loadOrCreateKeyringFile(filePath)
+		// Filesystems without hard links: fall back to an atomic (last-writer-wins) rename.
+		await rename(tmpPath, absPath)
+	} finally {
+		await unlink(tmpPath).catch(() => {})
+	}
 	await chmod(absPath, 0o600).catch(() => {})
 	return keyring
+}
+
+function isErrnoCode(error: unknown, code: string): boolean {
+	return typeof error === 'object' && error !== null && Reflect.get(error, 'code') === code
 }

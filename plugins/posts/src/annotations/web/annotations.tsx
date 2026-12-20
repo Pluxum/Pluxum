@@ -223,7 +223,8 @@ export function AnnotationFooter({ post }: { post: PostDto }) {
 		const frame = requestAnimationFrame(() => {
 			const el = document.querySelector(`[data-annotation-id="${CSS.escape(focusedId)}"]`)
 			if (el instanceof HTMLElement) {
-				el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+				const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+				el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' })
 			}
 		})
 		const timer = window.setTimeout(() => setFocusedId(null), 2200)

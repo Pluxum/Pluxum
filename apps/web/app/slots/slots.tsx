@@ -9,6 +9,7 @@ import type {
 } from '@pluxum/domain'
 import type { Extensions } from '@tiptap/core'
 import {
+	Suspense,
 	useCallback,
 	useContext,
 	useMemo,
@@ -210,34 +211,50 @@ function slotRank(id: string, head?: readonly string[], tail?: readonly string[]
 	return 5_000
 }
 
-const pluginSlotComponents = new Map<string, unknown>()
+type CachedSlotComponent = Readonly<{
+	raw: unknown
+	wrapped: unknown
+}>
+
+const pluginSlotComponents = new Map<string, CachedSlotComponent>()
+
+/** Clears cached plugin slot wrapper components (for tests). */
+export function resetPluginSlotComponents(): void {
+	pluginSlotComponents.clear()
+}
 
 /**
- * A slot component from a plugin package's web entry, inside its own error boundary. Kept per
- * extension and slot so its identity is stable across renders.
+ * A slot component from a plugin package's web entry, inside its own error boundary and Suspense
+ * boundary. Kept per extension and slot so its identity is stable across renders, and rebuilt when
+ * the registered component changes.
  */
 function pluginSlotComponent<S extends MountedSlot>(
 	extId: string,
 	slot: S,
 ): ComponentType<SlotProps[S]> | undefined {
 	const key = `${extId}:${slot}`
-	let wrapped = pluginSlotComponents.get(key)
-	if (wrapped === undefined) {
-		const raw = webPluginSpec(extId)?.slots?.[slot]
-		if (typeof raw !== 'function') return undefined
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the SDK's typed slot table states each slot's props
-		const Inner = raw as ComponentType<SlotProps[S]>
-		const Bounded = (props: SlotProps[S]) => (
-			<PluginErrorBoundary pluginId={extId}>
-				<Inner {...props} />
-			</PluginErrorBoundary>
-		)
-		Bounded.displayName = `PluginSlot(${key})`
-		wrapped = Bounded
-		pluginSlotComponents.set(key, wrapped)
+	const raw = webPluginSpec(extId)?.slots?.[slot]
+	if (typeof raw !== 'function') {
+		pluginSlotComponents.delete(key)
+		return undefined
 	}
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stored under this extension and slot above
-	return wrapped as ComponentType<SlotProps[S]>
+	const cached = pluginSlotComponents.get(key)
+	if (cached?.raw === raw) {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- stored under this extension and slot below
+		return cached.wrapped as ComponentType<SlotProps[S]>
+	}
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the SDK's typed slot table states each slot's props
+	const Inner = raw as ComponentType<SlotProps[S]>
+	const Bounded = (props: SlotProps[S]) => (
+		<PluginErrorBoundary pluginId={extId}>
+			<Suspense fallback={null}>
+				<Inner {...props} />
+			</Suspense>
+		</PluginErrorBoundary>
+	)
+	Bounded.displayName = `PluginSlot(${key})`
+	pluginSlotComponents.set(key, { raw, wrapped: Bounded })
+	return Bounded
 }
 
 /** The components running extensions put into a slot, in deterministic presentation order. */
@@ -285,10 +302,16 @@ export function usePostMenuSlots(post: PostDto): { items: MenuItem[]; slots: Rea
 	const [byExt, setByExt] = useState<Readonly<Record<string, readonly MenuItem[]>>>({})
 	const setterFor = useCallback(
 		(extId: string) => (items: readonly MenuItem[]) =>
-			setByExt((current) => (current[extId] === items ? current : { ...current, [extId]: items })),
+			setByExt((current) =>
+				Object.hasOwn(current, extId) && current[extId] === items
+					? current
+					: { ...current, [extId]: items },
+			),
 		[],
 	)
-	const items = filled.flatMap(([extId]) => byExt[extId] ?? [])
+	const items = filled.flatMap(([extId]) =>
+		Object.hasOwn(byExt, extId) ? (byExt[extId] ?? []) : [],
+	)
 	const slots = filled.map(([extId, Component]) => (
 		<SetterBound key={extId} extId={extId} setterFor={setterFor}>
 			{(setMenuItems) => <Component post={post} setMenuItems={setMenuItems} />}

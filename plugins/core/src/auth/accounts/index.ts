@@ -92,7 +92,7 @@ const EmailBody = z.object({ password: z.string(), email: z.string() })
 const DeleteBody = z.object({ password: z.string() })
 const VerifyBody = z.object({ token: z.string() })
 
-/** Ext id of the account section on one's own profile page (web app: `slots/forum-accounts`). */
+/** Ext id of the account section on one's own profile page (web app: `plugins/core/src/auth/web/accounts/`). */
 export const ACCOUNTS_EXT_ID = 'forum-accounts'
 
 /** The signed-in member's own account, as the settings section shows it. */
@@ -184,6 +184,17 @@ export class ForumAccountsPlugin extends definePlugin({
 
 		const auth = this.auth
 		this.ctx.onDispose(auth.registerPasswordLogin(() => this.effectiveEnabled()))
+		this.ctx.onDispose(
+			auth.registerPasswordVerifier(async (userId, password) => {
+				if (password.length === 0 || password.length > PASSWORD_MAX) return false
+				await this.limit('logins', `sudo:${userId}`)
+				const [account] = await this.ctx.db
+					.select({ passwordHash: accounts.passwordHash })
+					.from(accounts)
+					.where(eq(accounts.userId, userId))
+				return verifyPassword(password, account?.passwordHash ?? (await decoyHash()))
+			}),
+		)
 
 		const pending = await this.ctx.db
 			.select({ userId: accounts.userId })

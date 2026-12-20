@@ -1,4 +1,4 @@
-import type { UserProfileDto } from '@pluxum/domain'
+import { DEFAULT_LOCALE, isLocaleId, type UserProfileDto } from '@pluxum/domain'
 import { useEffect, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 
@@ -93,6 +93,11 @@ export function PushSettings({ profile }: { profile: UserProfileDto }) {
 				return
 			}
 			try {
+				const existing = await navigator.serviceWorker.getRegistration()
+				if (existing === undefined) {
+					if (live) setView({ kind: 'off-site' })
+					return
+				}
 				const registration = await navigator.serviceWorker.ready
 				const subscription = await registration.pushManager.getSubscription()
 				const query =
@@ -128,6 +133,11 @@ export function PushSettings({ profile }: { profile: UserProfileDto }) {
 			setError(t`浏览器已拒绝通知权限`)
 			return
 		}
+		const existing = await navigator.serviceWorker.getRegistration()
+		if (existing === undefined) {
+			setError(t`操作失败，请重试`)
+			return
+		}
 		const registration = await navigator.serviceWorker.ready
 		// A subscription made with another server key (the key changed) cannot be used.
 		const old = await registration.pushManager.getSubscription()
@@ -141,7 +151,7 @@ export function PushSettings({ profile }: { profile: UserProfileDto }) {
 			endpoint: subscription.endpoint,
 			p256dh: keys.p256dh ?? '',
 			auth: keys.auth ?? '',
-			locale: i18n.locale === 'en' ? 'en' : 'zh-CN',
+			locale: isLocaleId(i18n.locale) ? i18n.locale : DEFAULT_LOCALE,
 		})
 		setView({ kind: 'ready', publicKey, subscription, subscribed: true })
 	}

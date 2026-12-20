@@ -159,6 +159,15 @@ export function BountyToolbarButton({
 			),
 	})
 
+	const { setHasBounty } = options
+	useEffect(() => {
+		if (openingKind === 'note') {
+			setHasBounty(false)
+		} else if (opening && attached !== null) {
+			setHasBounty(true)
+		}
+	}, [opening, openingKind, attached, setHasBounty])
+
 	if (!opening || openingKind === 'note' || viewer === null) return null
 
 	const scheduleConflict = options.scheduleMode !== 'none'
@@ -517,8 +526,16 @@ export function PointsTab({ profile }: { profile: UserProfileDto }) {
 						<Trans>积分与悬赏流水</Trans>
 					</span>
 				</SectionLabel>
-				<Panel className="px-4 py-3">
+				<Panel className="flex flex-col gap-3 px-4 py-3">
 					<FormError message={tm(i18n)`积分流水加载失败，请重试`} />
+					<Button
+						size="sm"
+						tone="secondary"
+						className="self-start"
+						onPress={() => void query.refetch()}
+					>
+						<Trans>重试</Trans>
+					</Button>
 				</Panel>
 			</section>
 		)

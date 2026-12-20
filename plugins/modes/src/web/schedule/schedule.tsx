@@ -1,7 +1,7 @@
 import { isRecord, type PostDto, type ThreadDto, type UserProfileDto } from '@pluxum/domain'
 import { Bell, BellOff, CalendarClock, Lock, Trash2, Unlock } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { useComposerOptions, useExtAction, useViewer } from '@pluxum/sdk/web'
@@ -185,9 +185,17 @@ export function ScheduleToolbarButton({
 	const [isoValue, setIsoValue] = useState('')
 	const [error, setError] = useState<string | undefined>(undefined)
 
-	if (!opening || openingKind === 'note') return null
-
 	const hasConflictingFeature = options.hasPoll || options.hasBounty || options.hasLive
+	const { setScheduleMode } = options
+	useEffect(() => {
+		if (openingKind === 'note') {
+			setScheduleMode('none')
+		} else if (opening && mode !== 'none' && isoValue !== '' && !hasConflictingFeature) {
+			setScheduleMode(mode)
+		}
+	}, [opening, openingKind, mode, isoValue, hasConflictingFeature, setScheduleMode])
+
+	if (!opening || openingKind === 'note') return null
 
 	const openPicker = () => {
 		if (localValue === '') setLocalValue(defaultFutureInput())

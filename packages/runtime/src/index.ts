@@ -14,11 +14,18 @@ export {
 	type TopoSortResult,
 } from './loader/manifest.ts'
 export {
+	ConfigApplyError,
 	PluxumRuntime,
+	RESTART_SUGGESTED_RELOAD_THRESHOLD,
+	type InfrastructureComponentStatus,
+	type InfrastructureStatus,
+	type PluginConfigSnapshot,
+	type PluginSource,
 	type PluginStatus,
 	type PluxumRuntimeOptions,
 	type RegisteredPluginRecord,
 	type RegisterPluginOptions,
+	type SecretPublicKey,
 	type UpdateConfigOptions,
 } from './lifecycle/container.ts'
 export {
@@ -110,3 +117,81 @@ export {
 export { RuntimeJobsManager, type RuntimeJobsOptions } from './infra/jobs.ts'
 export { RuntimeWorkersManager, type RuntimeWorkersOptions } from './infra/workers.ts'
 export { createPluginOutboundHttp, fetchPublicHttp, publicHttpUrl } from './infra/http.ts'
+export {
+	DEFAULT_AUDIT_LOG_LIMIT,
+	MAX_AUDIT_LOG_LIMIT,
+	MemoryAuditLogStore,
+	PgAuditLogStore,
+	serializeAuditLogCsv,
+	serializeAuditLogJson,
+	type AuditLogEntry,
+	type AuditLogFilter,
+	type AuditLogPage,
+	type AuditLogStore,
+	type RecordAuditLogInput,
+} from './audit/store.ts'
+export {
+	filterPluginsForSafeMode,
+	isSafeModeEnabled,
+	type SafeModeFilterResult,
+} from './loader/safe-mode.ts'
+export {
+	EventLoopMonitor,
+	PluginMetricsRegistry,
+	type EventLoopMonitorOptions,
+	type EventLoopSnapshot,
+	type OperationMetricSnapshot,
+	type PluginMetricKind,
+	type PluginMetricSummary,
+	type SlowPluginsOptions,
+	type SlowPluginSummary,
+} from './observability/metrics.ts'
+export {
+	buildPluginInstallReview,
+	COOLDOWN_MS,
+	isWithinCooldownPeriod,
+	type BuildPluginInstallReviewOptions,
+	type LinkViolationReason,
+	type PluginInstallReview,
+	type PluginSigstoreInfo,
+	type SymlinkViolation,
+} from './installer/review.ts'
+export {
+	DEFAULT_OIDC_AUTH_MAX_AGE_SECONDS,
+	DEFAULT_OIDC_CLOCK_SKEW_SECONDS,
+	DEFAULT_SUDO_TTL_MS,
+	isOidcAuthTimeFresh,
+	SudoManager,
+	SudoRequiredError,
+	type SudoManagerOptions,
+	type SudoMethod,
+	type SudoStatus,
+} from './installer/sudo.ts'
+export {
+	MemoryPluginRegistryStore,
+	PgPluginRegistryStore,
+	type PluginRegistryStore,
+	type RecordPluginVersionInput,
+	type StoredPluginRecord,
+	type StoredPluginVersionRecord,
+	type UpsertPluginInput,
+} from './installer/registry-store.ts'
+export {
+	DEFAULT_RESTART_SUGGESTED_THRESHOLD,
+	PluginInstallError,
+	PluginInstallerEngine,
+	verifyIntegrityDigest,
+	type ConfirmInstallInput,
+	type ConfirmInstallResult,
+	type InstallLifecycleContext,
+	type PluginInstallErrorCode,
+	type PluginInstallerEngineOptions,
+	type RollbackLifecycleContext,
+	type RollbackVersionInput,
+	type RollbackVersionResult,
+	type StagedPluginReview,
+	type StageReviewInput,
+	type UninstallLifecycleContext,
+	type UninstallPluginInput,
+	type UninstallPluginResult,
+} from './installer/engine.ts'

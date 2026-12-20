@@ -2,7 +2,7 @@ import { isRecord, isUnverified, type UserProfileDto } from '@pluxum/domain'
 import { t as tm } from '@lingui/core/macro'
 import { Mail, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { useMeta, useViewer } from '@pluxum/sdk/web'
@@ -112,18 +112,32 @@ export function AwayRecapBanner(_props: object) {
 	const viewer = useViewer()?.user ?? null
 	const queryClient = useQueryClient()
 
+	const touchingRef = useRef<string | null>(null)
+
 	useEffect(() => {
 		if (viewer === null) return
+		const viewerId = viewer.id
 		const key = 'pluxum_digest_touched'
 		try {
-			if (window.sessionStorage.getItem(key) === viewer.id) return
-			window.sessionStorage.setItem(key, viewer.id)
+			if (window.sessionStorage.getItem(key) === viewerId) return
 		} catch {
 			// Ignore sessionStorage restrictions.
 		}
+		if (touchingRef.current === viewerId) return
+		touchingRef.current = viewerId
 		void postExtJson(EXT_ID, 'touch', {})
-			.then(() => queryClient.invalidateQueries({ queryKey: [EXT_ID, 'recap', viewer.id] }))
+			.then(() => {
+				try {
+					window.sessionStorage.setItem(key, viewerId)
+				} catch {
+					// Ignore sessionStorage restrictions.
+				}
+				return queryClient.invalidateQueries({ queryKey: [EXT_ID, 'recap', viewerId] })
+			})
 			.catch(() => undefined)
+			.finally(() => {
+				if (touchingRef.current === viewerId) touchingRef.current = null
+			})
 	}, [viewer, queryClient])
 
 	const recapQuery = useQuery({

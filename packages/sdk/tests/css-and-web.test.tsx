@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react'
+import { act, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 import { validatePluginCss } from '../src/build'
@@ -97,5 +97,144 @@ describe('@pluxum/sdk/web slot runtime and ErrorBoundary isolation', () => {
 			})
 			container.remove()
 		}
+	})
+})
+
+describe('@pluxum/sdk/build CSS validator hardening (P3)', () => {
+	it('keeps comment markers inside quoted strings from hiding rules', () => {
+		const css = `@layer plugin { .a::before { content: "/*"; } }\nbody { color: red; }\n.b::after { content: "*/"; }`
+		const issues = validatePluginCss(css)
+		expect(issues.some((issue) => issue.snippet === 'body')).toBe(true)
+		expect(issues.filter((issue) => issue.kind === 'unlayered').map((i) => i.snippet)).toEqual([
+			'body',
+			'.b::after',
+		])
+		expect(validatePluginCss(`@layer plugin { .a::before { content: "/* x */"; } }`)).toEqual([])
+		// Real comments are still stripped, including one that mentions body {}.
+		expect(validatePluginCss(`/* body { } */ @layer plugin { .x { color: red; } }`)).toEqual([])
+	})
+
+	it('only allows @import with a standalone trailing reference modifier', () => {
+		expect(validatePluginCss(`@import "tw-host.css" reference;`)).toEqual([])
+		expect(validatePluginCss(`@import url("host.css") reference;`)).toEqual([])
+		expect(validatePluginCss(`@import url(host.css) reference;`)).toEqual([])
+		for (const bad of [
+			`@import url("https://evil.com/reference.css");`,
+			`@import "reference.css";`,
+			`@import "a.css" layer(reference);`,
+			`@import "a.css" reference screen;`,
+			`@import 'https://evil.com/x.css' /* reference */;`,
+			`@import "a.css"`,
+		]) {
+			const kinds = validatePluginCss(bad).map((issue) => issue.kind)
+			expect({ bad, kinds }).toEqual({ bad, kinds: ['unlayered'] })
+		}
+		// An @import nested in a layer is checked too.
+		expect(validatePluginCss(`@layer plugin { @import url("x.css"); }`)).toHaveLength(1)
+	})
+
+	it('validates selectors inside nested @layer blocks and rejects lookalike layers', () => {
+		const nested = validatePluginCss(`@layer plugin { @layer inner { body { margin: 0; } } }`)
+		expect(nested.map((issue) => issue.kind)).toEqual(['global-selector'])
+		const deep = validatePluginCss(
+			`@layer plugin { @layer a { @starting-style { html { opacity: 0; } } } }`,
+		)
+		expect(deep.map((issue) => issue.kind)).toEqual(['global-selector'])
+		expect(validatePluginCss(`@layer plugin.cards { .card { color: red; } }`)).toEqual([])
+		const lookalike = validatePluginCss(`@layer plugin-evil { .x { color: red; } }`)
+		expect(lookalike.map((issue) => issue.kind)).toEqual(['unlayered'])
+		// Keyframe selectors are not style rules.
+		expect(
+			validatePluginCss(
+				`@layer plugin { @keyframes spin { from { opacity: 0 } to { opacity: 1 } } }`,
+			),
+		).toEqual([])
+	})
+
+	it('catches html/body hidden inside :is() / :where()', () => {
+		for (const selector of [
+			':is(html, body)',
+			':where(body)',
+			':is(.x, :where(html))',
+			':is(body) .x',
+		]) {
+			const issues = validatePluginCss(`@layer plugin { ${selector} { color: red; } }`)
+			const kinds = issues.map((issue) => issue.kind)
+			expect({ selector, kinds }).toEqual({ selector, kinds: ['global-selector'] })
+			expect(issues[0]?.snippet).toBe(selector)
+		}
+		expect(
+			validatePluginCss(`@layer plugin { :where(.card, .panel) .title { color: red; } }`),
+		).toEqual([])
+		expect(validatePluginCss(`@layer plugin { .card:is(.a, .b) { color: red; } }`)).toEqual([])
+	})
+})
+
+function ConfigProbe(props: { readonly id: string }) {
+	const cfg = usePluginConfig(props.id)
+	return <span>cfg={cfg === undefined ? 'none' : JSON.stringify(cfg)}</span>
+}
+
+function render(element: ReactElement): string {
+	const container = document.createElement('div')
+	document.body.append(container)
+	const root = createRoot(container)
+	try {
+		act(() => {
+			root.render(element)
+		})
+		return container.innerHTML
+	} finally {
+		act(() => {
+			root.unmount()
+		})
+		container.remove()
+	}
+}
+
+describe('@pluxum/sdk/web P3 hook and slot fixes', () => {
+	it('usePluginConfig ignores prototype keys', () => {
+		const value = {
+			epoch: 1,
+			plugins: [],
+			pluginConfigs: { real: { a: 1 } },
+			forum: {},
+		}
+		for (const key of ['toString', '__proto__', 'constructor', 'hasOwnProperty']) {
+			expect(
+				render(
+					<WebPluginProvider value={value}>
+						<ConfigProbe id={key} />
+					</WebPluginProvider>,
+				),
+			).toContain('cfg=none')
+		}
+		expect(
+			render(
+				<WebPluginProvider value={value}>
+					<ConfigProbe id="real" />
+				</WebPluginProvider>,
+			),
+		).toContain('cfg={"a":1}')
+	})
+
+	it('PluginSlot renders nothing when no plugin fills the slot', () => {
+		const other = defineWebPlugin({ slots: { 'home.banner': () => <b>x</b> } })
+		const html = render(
+			<WebPluginProvider
+				value={{ epoch: 1, plugins: [{ id: 'other', spec: other }], pluginConfigs: {}, forum: {} }}
+			>
+				<PluginSlot name="thread.footer" />
+			</WebPluginProvider>,
+		)
+		expect(html).toBe('')
+		const filled = render(
+			<WebPluginProvider
+				value={{ epoch: 1, plugins: [{ id: 'other', spec: other }], pluginConfigs: {}, forum: {} }}
+			>
+				<PluginSlot name="home.banner" />
+			</WebPluginProvider>,
+		)
+		expect(filled).toContain('data-plugin-slot="home.banner"')
 	})
 })

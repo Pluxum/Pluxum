@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseSync } from 'oxc-parser'
-import { BACKEND_SHARED_MODULES, PLUGIN_ID_RE } from './index.ts'
+import { BACKEND_SHARED_MODULES, FRONTEND_SHARED_MODULES, PLUGIN_ID_RE } from './index.ts'
 
 export interface ExtractedPluginMeta {
 	readonly id: string
@@ -19,6 +19,8 @@ export interface PluxumPackPluginOptions {
 	readonly sharedModules?: readonly string[]
 	readonly allowBundledShared?: boolean
 	readonly allowNativeAddons?: boolean
+	/** Run `validatePluginCss` on every emitted `.css` asset and fail the build on issues (default true). */
+	readonly validateCss?: boolean
 }
 
 export interface PackPluginContext {
@@ -31,6 +33,8 @@ export interface PackOutputBundleItem {
 	readonly fileName: string
 	readonly moduleIds?: readonly string[]
 	readonly modules?: Readonly<Record<string, unknown>>
+	/** Asset contents (`type: 'asset'`), e.g. emitted CSS. */
+	readonly source?: unknown
 }
 
 export interface PackHookPlugin {
@@ -370,7 +374,8 @@ function detectIndent(raw: string): string {
  * tsdown pack plugin that:
  * 1. Extracts `definePlugin(...)` metadata via `oxc-parser` and syncs `package.json#pluxum`;
  * 2. Fails the build if shared host modules were bundled instead of kept external;
- * 3. Rejects native `.node` binary addons in plugin output.
+ * 3. Rejects native `.node` binary addons in plugin output;
+ * 4. Fails the build if an emitted `.css` asset breaks `validatePluginCss`.
  */
 export function pluxumPackPlugin(options: PluxumPackPluginOptions = {}): PackHookPlugin {
 	const {
@@ -378,6 +383,7 @@ export function pluxumPackPlugin(options: PluxumPackPluginOptions = {}): PackHoo
 		allowBundledShared = false,
 		allowNativeAddons = false,
 		writePackageJson = true,
+		validateCss = true,
 	} = options
 	const sharedMatchers = compileSharedMatchers(sharedModules)
 
@@ -428,6 +434,11 @@ export function pluxumPackPlugin(options: PluxumPackPluginOptions = {}): PackHoo
 			for (const [fileName, item] of Object.entries(bundle)) {
 				if (!allowNativeAddons && (fileName.endsWith('.node') || item.fileName.endsWith('.node'))) {
 					this.error(`pluxumPackPlugin: native .node output asset is forbidden (${fileName})`)
+				}
+				if (validateCss && item.type === 'asset' && /\.css$/i.test(item.fileName)) {
+					const css = decodeCssSource(item.source)
+					const issues = css === undefined ? [] : validatePluginCss(css)
+					if (issues.length > 0) this.error(formatCssValidationIssues(item.fileName, issues))
 				}
 				const moduleIds = [...(item.moduleIds ?? []), ...Object.keys(item.modules ?? {})]
 				for (const moduleId of moduleIds) {
@@ -498,9 +509,19 @@ const PREFLIGHT_MARKERS: readonly RegExp[] = [
 const FORBIDDEN_GLOBAL_SELECTOR_RE =
 	/^(?:\*(?:::?(?:before|after|backdrop))?|html|body|:root|::?(?:before|after|backdrop))(?:\s|$|>|\+|~|\[|:|,)/i
 
-function stripCssComments(css: string): string {
-	return css.replaceAll(/\/\*[\s\S]*?\*\//g, '')
-}
+/** Selector-list pseudo-classes whose arguments match the element itself (`:is(html, body)`). */
+const SELECTOR_LIST_PSEUDO_RE = /:(?:is|where|matches|any|-webkit-any|-moz-any)\(/gi
+
+/** Only `@import "…" reference;` / `@import url(…) reference;` (Tailwind's reference import) may stay. */
+const ALLOWED_IMPORT_RE =
+	/^@import\s+(?:"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|url\(\s*(?:"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|[^\s"'()\\]*)\s*\))\s+reference$/i
+
+/** `@layer plugin` itself or one of its sublayers (`@layer plugin.cards`), never `@layer plugin-x`. */
+const PLUGIN_LAYER_RE = /^@layer\s+plugin(?:\.[-\w]+)*$/i
+
+/** At-rules whose blocks hold descriptors or keyframes rather than style rules. */
+const NON_SELECTOR_AT_RULE_RE =
+	/^@(?:-webkit-|-moz-)?(?:keyframes|font-face|property|counter-style|font-feature-values|font-palette-values|page)\b/i
 
 function skipQuoted(source: string, openQuoteIndex: number): number {
 	const quote = source[openQuoteIndex]
@@ -509,6 +530,31 @@ function skipQuoted(source: string, openQuoteIndex: number): number {
 		else if (source[idx] === quote) return idx
 	}
 	return source.length - 1
+}
+
+/**
+ * Removes `/* … *\/` comments while copying quoted strings verbatim, so a comment marker inside a
+ * string (`content: "/*"`) neither swallows real rules nor gets stripped itself.
+ */
+function stripCssComments(css: string): string {
+	let out = ''
+	let index = 0
+	while (index < css.length) {
+		const ch = css[index]
+		if (ch === "'" || ch === '"') {
+			const end = skipQuoted(css, index)
+			out += css.slice(index, end + 1)
+			index = end + 1
+		} else if (ch === '/' && css[index + 1] === '*') {
+			const close = css.indexOf('*/', index + 2)
+			out += ' '
+			index = close === -1 ? css.length : close + 2
+		} else {
+			out += ch
+			index++
+		}
+	}
+	return out
 }
 
 function readBalancedBlock(
@@ -553,13 +599,58 @@ function scanTopLevelCssStatements(
 			index = endIndex
 		}
 	}
+	const trailing = css.slice(preludeStart).trim()
+	if (trailing.startsWith('@')) onAtRule(trailing)
+}
+
+/** Splits on `,` outside parentheses, brackets and strings. */
+function splitSelectorList(text: string): string[] {
+	const parts: string[] = []
+	let depth = 0
+	let start = 0
+	for (let index = 0; index < text.length; index++) {
+		const ch = text[index]
+		if (ch === "'" || ch === '"') index = skipQuoted(text, index)
+		else if (ch === '(' || ch === '[') depth++
+		else if ((ch === ')' || ch === ']') && depth > 0) depth--
+		else if (ch === ',' && depth === 0) {
+			parts.push(text.slice(start, index))
+			start = index + 1
+		}
+	}
+	parts.push(text.slice(start))
+	return parts
+}
+
+/** The text between `(` at `openIndex` and its matching `)`. */
+function readParenthesized(text: string, openIndex: number): string {
+	let depth = 0
+	for (let index = openIndex; index < text.length; index++) {
+		const ch = text[index]
+		if (ch === "'" || ch === '"') index = skipQuoted(text, index)
+		else if (ch === '(') depth++
+		else if (ch === ')' && --depth === 0) return text.slice(openIndex + 1, index)
+	}
+	return text.slice(openIndex + 1)
+}
+
+function targetsGlobalSelector(selector: string, depth = 0): boolean {
+	const normalized = selector.replaceAll(/\s+/g, ' ').trim()
+	if (!normalized) return false
+	if (FORBIDDEN_GLOBAL_SELECTOR_RE.test(normalized)) return true
+	if (depth > 8) return false
+	for (const match of normalized.matchAll(SELECTOR_LIST_PSEUDO_RE)) {
+		const args = readParenthesized(normalized, match.index + match[0].length - 1)
+		if (splitSelectorList(args).some((arg) => targetsGlobalSelector(arg, depth + 1))) return true
+	}
+	return false
 }
 
 function inspectPluginSelectors(selectorPrelude: string, issues: CssValidationIssue[]): void {
-	for (const part of selectorPrelude.split(',')) {
+	for (const part of splitSelectorList(selectorPrelude)) {
 		const normalized = part.replaceAll(/\s+/g, ' ').trim()
 		if (!normalized) continue
-		if (FORBIDDEN_GLOBAL_SELECTOR_RE.test(normalized)) {
+		if (targetsGlobalSelector(normalized)) {
 			issues.push({
 				kind: 'global-selector',
 				message: `Plugin CSS must not target bare global selector "${normalized}"`,
@@ -569,19 +660,30 @@ function inspectPluginSelectors(selectorPrelude: string, issues: CssValidationIs
 	}
 }
 
+function inspectAtStatement(statement: string, issues: CssValidationIssue[]): void {
+	const normalized = statement.replaceAll(/\s+/g, ' ').trim()
+	if (/^@import\b/i.test(normalized) && !ALLOWED_IMPORT_RE.test(normalized)) {
+		issues.push({
+			kind: 'unlayered',
+			message: `Unscoped CSS @import is forbidden in built plugin CSS: ${normalized}`,
+			snippet: normalized.slice(0, 120),
+		})
+	}
+}
+
 function scanLayeredBlock(body: string, issues: CssValidationIssue[]): void {
 	scanTopLevelCssStatements(
 		body,
 		(prelude, innerBody) => {
 			if (prelude.startsWith('@')) {
-				if (/^@(?:media|supports|container|document|scope)\b/i.test(prelude)) {
-					scanLayeredBlock(innerBody, issues)
-				}
+				// Nested `@layer`, `@media`, `@supports`, `@container`, `@scope`, `@starting-style`, …:
+				// their style rules still need the global-selector check.
+				if (!NON_SELECTOR_AT_RULE_RE.test(prelude)) scanLayeredBlock(innerBody, issues)
 				return
 			}
 			inspectPluginSelectors(prelude, issues)
 		},
-		() => {},
+		(statement) => inspectAtStatement(statement, issues),
 	)
 }
 
@@ -606,22 +708,21 @@ export function validatePluginCss(css: string): readonly CssValidationIssue[] {
 	scanTopLevelCssStatements(
 		stripped,
 		(prelude, body) => {
-			if (/^@layer\s+plugin\b/i.test(prelude)) {
+			const normalizedPrelude = prelude.replaceAll(/\s+/g, ' ')
+			if (PLUGIN_LAYER_RE.test(normalizedPrelude)) {
 				scanLayeredBlock(body, issues)
 				return
 			}
-			if (/^@(?:keyframes|font-face|property)\b/i.test(prelude)) {
+			if (NON_SELECTOR_AT_RULE_RE.test(prelude)) {
 				return
 			}
 			if (prelude.startsWith('@')) {
 				issues.push({
 					kind: 'unlayered',
-					message: `Plugin CSS at-rule "${prelude}" must live inside @layer plugin`,
-					snippet: prelude.slice(0, 120),
+					message: `Plugin CSS at-rule "${normalizedPrelude}" must live inside @layer plugin`,
+					snippet: normalizedPrelude.slice(0, 120),
 				})
-				if (/^@(?:layer|media|supports|container)\b/i.test(prelude)) {
-					scanLayeredBlock(body, issues)
-				}
+				scanLayeredBlock(body, issues)
 				return
 			}
 			issues.push({
@@ -631,23 +732,38 @@ export function validatePluginCss(css: string): readonly CssValidationIssue[] {
 			})
 			inspectPluginSelectors(prelude, issues)
 		},
-		(atRule) => {
-			if (/^@import\b/i.test(atRule) && !/reference/i.test(atRule)) {
-				issues.push({
-					kind: 'unlayered',
-					message: `Unscoped CSS @import is forbidden in built plugin CSS: ${atRule}`,
-					snippet: atRule.slice(0, 120),
-				})
-			}
-		},
+		(statement) => inspectAtStatement(statement, issues),
 	)
 
 	return issues
 }
 
+function decodeCssSource(source: unknown): string | undefined {
+	if (typeof source === 'string') return source
+	if (source instanceof Uint8Array) return new TextDecoder().decode(source)
+	return undefined
+}
+
+/** Formats `validatePluginCss` issues for a build error. */
+export function formatCssValidationIssues(
+	fileName: string,
+	issues: readonly CssValidationIssue[],
+): string {
+	return [
+		`pluxumPackPlugin: plugin CSS "${fileName}" failed isolation checks:`,
+		...issues.map((issue) => `  - [${issue.kind}] ${issue.message}`),
+	].join('\n')
+}
+
 export interface PluginPackConfigOptions {
 	readonly entry?: Readonly<Record<string, string>>
 	readonly neverBundle?: readonly string[]
+	/**
+	 * Also keep `FRONTEND_SHARED_MODULES` (React, the router, `@pluxum/ui`, …) external, for a
+	 * package that builds its web entry. Defaults to true when an entry is named `web` or points at
+	 * a `web.ts(x)` file; backend-only packages keep the backend list alone.
+	 */
+	readonly web?: boolean
 }
 
 export interface PluginPackConfig {
@@ -661,19 +777,33 @@ export interface PluginPackConfig {
 	readonly clean: true
 }
 
+const WEB_ENTRY_FILE_RE = /(?:^|\/)web\.[cm]?[jt]sx?$/
+
+function hasWebEntry(entry: Readonly<Record<string, string>>): boolean {
+	return Object.entries(entry).some(
+		([name, file]) => name === 'web' || WEB_ENTRY_FILE_RE.test(normalizePosix(file)),
+	)
+}
+
 /** Builds the standard tsdown config for a Pluxum plugin package. */
 export function createPluginPackConfig(options: PluginPackConfigOptions = {}): PluginPackConfig {
+	const entry = { index: 'src/index.ts', ...options.entry }
+	const web = options.web ?? hasWebEntry(entry)
+	const sharedModules = web
+		? [...new Set<string>([...BACKEND_SHARED_MODULES, ...FRONTEND_SHARED_MODULES])]
+		: [...BACKEND_SHARED_MODULES]
 	return {
 		tsconfig: './tsconfig.json',
-		entry: { index: 'src/index.ts', ...options.entry },
+		entry,
 		deps: {
-			neverBundle: [...BACKEND_SHARED_MODULES, 'zod', ...(options.neverBundle ?? [])],
+			neverBundle: [...new Set([...sharedModules, 'zod', ...(options.neverBundle ?? [])])],
 		},
 		plugins: [
 			pluxumPackPlugin({
 				entryFile: 'src/index.ts',
 				packageJsonPath: 'package.json',
 				writePackageJson: false,
+				sharedModules,
 			}),
 		],
 		// Types come from `src` (package.json `types`); tsdown's dts step needs TypeScript < 7.

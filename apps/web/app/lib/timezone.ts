@@ -27,8 +27,12 @@ export function isTimeZone(value: unknown): value is string {
 export function timeZoneFromRequest(request: Pick<Request, 'headers'>): string {
 	const raw = readCookie(request.headers.get('cookie'), TIME_ZONE_COOKIE)
 	if (raw !== null) {
-		const value = decodeURIComponent(raw)
-		if (isTimeZone(value)) return value
+		try {
+			const value = decodeURIComponent(raw)
+			if (isTimeZone(value)) return value
+		} catch {
+			return DEFAULT_TIME_ZONE
+		}
 	}
 	return DEFAULT_TIME_ZONE
 }

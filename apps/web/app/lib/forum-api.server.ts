@@ -52,12 +52,27 @@ function dispatchApiRequest(targetRequest: Request): Promise<Response> {
 	return fetch(targetRequest)
 }
 
-function resolveApiUrl(request: Request, path: string): URL {
-	const base =
+function apiBaseUrl(request: Request): URL {
+	return new URL(
 		request.url.startsWith('http://') || request.url.startsWith('https://')
 			? request.url
-			: 'http://pluxum.internal'
-	return new URL(path, base)
+			: 'http://pluxum.internal',
+	)
+}
+
+function resolveApiUrl(request: Request, path: string): URL {
+	return new URL(path, apiBaseUrl(request))
+}
+
+function isAllowedForumApiPath(request: Request, path: string): boolean {
+	if (!path.startsWith('/') || path.startsWith('//')) return false
+	try {
+		const base = apiBaseUrl(request)
+		const url = new URL(`/api/forum${path}`, base)
+		return url.origin === base.origin && url.pathname.startsWith('/api/forum/')
+	} catch {
+		return false
+	}
 }
 
 export type ApiResult<T> =
@@ -174,6 +189,19 @@ export async function call<T>(
 	path: string,
 	init: CallInit = {},
 ): Promise<ApiResult<T>> {
+	if (!isAllowedForumApiPath(request, path)) {
+		return {
+			ok: false,
+			status: 400,
+			error: {
+				code: 'invalid',
+				message: apiErrorText(await i18nFromRequest(request), {
+					key: 'request.invalid',
+					message: 'Invalid API path',
+				}),
+			},
+		}
+	}
 	// The visitor's session travels with the call, and so does the browser's Origin: forum-api
 	// refuses writes that a page on another site made the browser send.
 	const dispatched = await dispatchJson(request, `/api/forum${path}`, {

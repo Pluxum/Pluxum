@@ -7,6 +7,7 @@
 export const FRONTEND_SHARED_MODULES: readonly [
 	'react',
 	'react/jsx-runtime',
+	'react/jsx-dev-runtime',
 	'react-dom',
 	'react-router',
 	'@pluxum/sdk/web',
@@ -19,6 +20,7 @@ export const FRONTEND_SHARED_MODULES: readonly [
 ] = [
 	'react',
 	'react/jsx-runtime',
+	'react/jsx-dev-runtime',
 	'react-dom',
 	'react-router',
 	'@pluxum/sdk/web',

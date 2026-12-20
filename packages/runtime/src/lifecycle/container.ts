@@ -13,6 +13,14 @@ import {
 	type Services,
 } from '@pluxum/sdk'
 import pino from 'pino'
+import { z } from 'zod'
+import {
+	MemoryAuditLogStore,
+	PgAuditLogStore,
+	type AuditLogEntry,
+	type AuditLogStore,
+	type RecordAuditLogInput,
+} from '../audit/store.ts'
 import {
 	ConfigRevisionConflictError,
 	MemoryConfigStore,
@@ -27,17 +35,52 @@ import { RuntimeRatesManager } from '../infra/rates.ts'
 import { createPluginRedisView, NOOP_REDIS_MANAGER, type RedisManagerLike } from '../infra/redis.ts'
 import type { RuntimeStorageManager } from '../infra/storage.ts'
 import type { RuntimeWorkersManager } from '../infra/workers.ts'
+import {
+	MemoryPluginRegistryStore,
+	PgPluginRegistryStore,
+	type PluginRegistryStore,
+} from '../installer/registry-store.ts'
+import { SudoManager } from '../installer/sudo.ts'
 import { runSequential } from '../internal.ts'
 import { readPluginManifest, topoSortPlugins, type StaticPluginReview } from '../loader/manifest.ts'
+import { isSafeModeEnabled } from '../loader/safe-mode.ts'
 import { runPluginMigrations, type MigrationSource } from '../migrate/runner.ts'
-import type { SecretKeyring } from '../secrets/jwe.ts'
+import { EventLoopMonitor, PluginMetricsRegistry } from '../observability/metrics.ts'
+import type { SecretKeyPair, SecretKeyring } from '../secrets/jwe.ts'
 import { MemorySecretStore, PgSecretStore, type SecretStore } from '../secrets/store.ts'
 
+export type PluginSource = 'builtin' | 'external'
 export type PluginStatus = 'registered' | 'running' | 'stopped' | 'failed' | 'missing-deps'
+
+export const RESTART_SUGGESTED_RELOAD_THRESHOLD = 10
+
+export interface InfrastructureComponentStatus {
+	readonly available: boolean
+	readonly status: 'ready' | 'fallback' | 'unconfigured'
+	readonly detail?: string
+}
+
+export interface InfrastructureStatus {
+	readonly db: InfrastructureComponentStatus
+	readonly redis: InfrastructureComponentStatus
+	readonly cache: InfrastructureComponentStatus
+	readonly storage: InfrastructureComponentStatus
+	readonly jobs: InfrastructureComponentStatus
+	readonly workers: InfrastructureComponentStatus
+}
+
+export interface PluginConfigSnapshot {
+	readonly value: unknown
+	readonly revision: number
+	readonly schema?: Record<string, unknown>
+}
 
 export interface RegisteredPluginRecord {
 	readonly id: string
 	readonly status: PluginStatus
+	readonly source: PluginSource
+	readonly enabled: boolean
+	readonly version?: string
 	readonly spec: AnyPluginSpec
 	readonly error?: Error
 	readonly missingDependencies?: readonly string[]
@@ -45,6 +88,8 @@ export interface RegisteredPluginRecord {
 }
 
 export interface RegisterPluginOptions {
+	/** Origin of the plugin; defaults to `'builtin'` for `registerBuiltIn` and `'external'` for `loadExternal`. */
+	readonly source?: PluginSource
 	/** Fixed config that ignores `pluxum.config` (tests and embedded hosts only). */
 	readonly config?: unknown
 	/**
@@ -61,8 +106,25 @@ export interface RegisterPluginOptions {
 	readonly rawRedisKeys?: boolean
 }
 
+export interface SecretPublicKey {
+	readonly kid: string
+	readonly publicJwk: SecretKeyPair['publicJwk']
+}
+
+/** A stored config passed validation, but the plugin did not come back up with it; the previous config was restored. */
+export class ConfigApplyError extends Error {
+	readonly pluginId: string
+
+	constructor(pluginId: string, message: string, options?: { cause?: unknown }) {
+		super(message, options)
+		this.name = 'ConfigApplyError'
+		this.pluginId = pluginId
+	}
+}
+
 export interface UpdateConfigOptions {
 	readonly expectedRevision?: number
+	readonly actorId?: string | null
 }
 
 export interface PluxumRuntimeOptions {
@@ -71,6 +133,14 @@ export interface PluxumRuntimeOptions {
 	readonly db?: RuntimeDatabase
 	readonly configStore?: ConfigStore
 	readonly secretStore?: SecretStore
+	readonly auditStore?: AuditLogStore
+	/** Persists admin enable/disable state across restarts. Defaults to `pluxum.plugins` with `db`, else memory. */
+	readonly registryStore?: PluginRegistryStore
+	readonly safeMode?: boolean
+	readonly metrics?: PluginMetricsRegistry
+	readonly eventLoop?: EventLoopMonitor
+	readonly sudo?: SudoManager
+	readonly version?: string
 	readonly redis?: RedisManagerLike
 	readonly cache?: RuntimeCacheManager
 	readonly rates?: RuntimeRatesManager
@@ -83,6 +153,9 @@ interface InternalPluginEntry {
 	id: string
 	ctor: PluxumPluginClass
 	spec: AnyPluginSpec
+	source: PluginSource
+	enabled: boolean
+	version?: string
 	status: PluginStatus
 	rawConfig: unknown
 	hasExplicitConfig: boolean
@@ -223,8 +296,45 @@ function createServiceProxy(
 }
 
 function toRecord(entry: InternalPluginEntry): RegisteredPluginRecord {
-	const { id, status, spec, error, missingDependencies, manifest } = entry
-	return { id, status, spec, error, missingDependencies, manifest }
+	const { id, status, source, enabled, version, spec, error, missingDependencies, manifest } = entry
+	return { id, status, source, enabled, version, spec, error, missingDependencies, manifest }
+}
+
+function toPlainRecord(value: unknown): Record<string, unknown> | undefined {
+	return typeof value === 'object' && value !== null && !Array.isArray(value)
+		? Object.fromEntries(Object.entries(value))
+		: undefined
+}
+
+function toJsonSchemaSafe(schema: ConfigSchema | undefined): Record<string, unknown> | undefined {
+	if (!schema) return undefined
+	try {
+		// Standard JSON Schema first: works across realms and for Valibot/ArkType/etc.
+		const standard: unknown = Reflect.get(schema, '~standard')
+		const converter: unknown = isObjectLike(standard)
+			? Reflect.get(standard, 'jsonSchema')
+			: undefined
+		const input: unknown = isObjectLike(converter) ? Reflect.get(converter, 'input') : undefined
+		if (typeof input === 'function') {
+			const fromStandard = toPlainRecord(
+				Reflect.apply(input, converter, [{ target: 'draft-2020-12' }]),
+			)
+			if (fromStandard) return fromStandard
+		}
+	} catch {
+		// Fall through to the Zod converter.
+	}
+	try {
+		if (schema instanceof z.ZodType) {
+			const jsonSchema = z.toJSONSchema(schema)
+			return typeof jsonSchema === 'object' && jsonSchema !== null
+				? Object.fromEntries(Object.entries(jsonSchema))
+				: undefined
+		}
+		return undefined
+	} catch {
+		return undefined
+	}
 }
 
 async function validatePluginConfig(
@@ -248,6 +358,14 @@ export class PluxumRuntime {
 	private readonly db?: RuntimeDatabase
 	private readonly configStore: ConfigStore
 	private readonly secretStore: SecretStore
+	private readonly auditStore: AuditLogStore
+	private readonly registryStore: PluginRegistryStore
+	private readonly keyring?: SecretKeyring
+	private readonly safeMode: boolean
+	private readonly metrics: PluginMetricsRegistry
+	private readonly eventLoop: EventLoopMonitor
+	private readonly sudo: SudoManager
+	private readonly version: string
 	private readonly redisManager: RedisManagerLike
 	private readonly cacheManager: RuntimeCacheManager
 	private readonly ratesManager: RuntimeRatesManager
@@ -255,6 +373,7 @@ export class PluxumRuntime {
 	private readonly jobsManager: RuntimeJobsManager
 	private readonly workersManager?: RuntimeWorkersManager
 	private epoch = 1
+	private reloadCount = 0
 
 	constructor(options: PluxumRuntimeOptions = {}) {
 		this.rootLogger =
@@ -267,6 +386,17 @@ export class PluxumRuntime {
 			(this.db && options.keyring
 				? new PgSecretStore(this.db, options.keyring)
 				: new MemorySecretStore(options.keyring))
+		this.auditStore =
+			options.auditStore ?? (this.db ? new PgAuditLogStore(this.db) : new MemoryAuditLogStore())
+		this.registryStore =
+			options.registryStore ??
+			(this.db ? new PgPluginRegistryStore(this.db) : new MemoryPluginRegistryStore())
+		this.keyring = options.keyring
+		this.safeMode = options.safeMode ?? isSafeModeEnabled()
+		this.metrics = options.metrics ?? new PluginMetricsRegistry()
+		this.eventLoop = options.eventLoop ?? new EventLoopMonitor()
+		this.sudo = options.sudo ?? new SudoManager()
+		this.version = options.version ?? (process.env.PLUXUM_VERSION?.trim() || '0.0.0')
 		this.redisManager = options.redis ?? NOOP_REDIS_MANAGER
 		this.cacheManager = options.cache ?? new RuntimeCacheManager({ redis: options.redis })
 		this.ratesManager = options.rates ?? new RuntimeRatesManager({ redis: options.redis })
@@ -289,12 +419,259 @@ export class PluxumRuntime {
 		return this.epoch
 	}
 
+	getAuditStore(): AuditLogStore {
+		return this.auditStore
+	}
+
+	recordAudit(input: RecordAuditLogInput): Promise<AuditLogEntry> {
+		return this.auditStore.record(input)
+	}
+
+	getMetrics(): PluginMetricsRegistry {
+		return this.metrics
+	}
+
+	/** Records one timed operation (e.g. `ops.<action>`) so `slowPlugins()` reflects it. */
+	recordOperation(
+		pluginId: string,
+		kind: string,
+		name: string,
+		durationMs: number,
+		error?: unknown,
+	): void {
+		this.metrics.record(pluginId, kind, name, durationMs, error)
+	}
+
+	getEventLoop(): EventLoopMonitor {
+		return this.eventLoop
+	}
+
+	getSudo(): SudoManager {
+		return this.sudo
+	}
+
+	isSafeMode(): boolean {
+		return this.safeMode
+	}
+
+	getVersion(): string {
+		return this.version
+	}
+
+	getReloadCount(): number {
+		return this.reloadCount
+	}
+
+	isRestartSuggested(): boolean {
+		return this.reloadCount >= RESTART_SUGGESTED_RELOAD_THRESHOLD
+	}
+
+	getInfrastructureStatus(): InfrastructureStatus {
+		let redisStatus: InfrastructureComponentStatus = {
+			available: false,
+			status: 'unconfigured',
+		}
+		let cacheUsesRedis = false
+		try {
+			if (this.redisManager.available) {
+				const count = this.redisManager.connectionIds().length
+				redisStatus = {
+					available: true,
+					status: 'ready',
+					detail: `${count} connection(s)`,
+				}
+				cacheUsesRedis = this.redisManager.getClient('cache')?.isOpen === true
+			}
+		} catch {
+			redisStatus = { available: false, status: 'unconfigured' }
+		}
+
+		const dbStatus: InfrastructureComponentStatus = this.db
+			? { available: true, status: 'ready', detail: this.db.kind }
+			: { available: false, status: 'unconfigured' }
+
+		const cacheStatus: InfrastructureComponentStatus = cacheUsesRedis
+			? { available: true, status: 'ready', detail: 'redis' }
+			: { available: true, status: 'fallback', detail: 'memory' }
+
+		const storageStatus: InfrastructureComponentStatus = this.storageManager
+			? { available: true, status: 'ready', detail: 'configured' }
+			: { available: false, status: 'unconfigured' }
+
+		const jobsStatus: InfrastructureComponentStatus =
+			this.db?.kind === 'pg'
+				? { available: true, status: 'ready', detail: 'pg-boss' }
+				: { available: true, status: 'fallback', detail: 'memory' }
+
+		const workersStatus: InfrastructureComponentStatus = this.workersManager
+			? { available: true, status: 'ready', detail: 'tinypool' }
+			: { available: false, status: 'unconfigured' }
+
+		return {
+			db: dbStatus,
+			redis: redisStatus,
+			cache: cacheStatus,
+			storage: storageStatus,
+			jobs: jobsStatus,
+			workers: workersStatus,
+		}
+	}
+
+	async getConfigSnapshot(id: string): Promise<PluginConfigSnapshot> {
+		const entry = this.requireEntry(id)
+		const stored = await this.configStore.get(id)
+		const value = stored !== null ? stored.value : (entry.parsedConfig ?? entry.rawConfig ?? {})
+		const revision = stored !== null ? stored.revision : 0
+		const schema = toJsonSchemaSafe(entry.spec.config)
+		return { value, revision, schema }
+	}
+
+	async listSecretKeys(id: string): Promise<string[]> {
+		this.requireEntry(id)
+		return this.secretStore.listKeys ? await this.secretStore.listKeys(id) : []
+	}
+
+	async setSecret(
+		id: string,
+		key: string,
+		plaintext: string,
+		actorId?: string | null,
+	): Promise<void> {
+		this.requireEntry(id)
+		if (!key.trim()) {
+			throw new TypeError('Secret key must be a non-empty string')
+		}
+		await this.secretStore.set(id, key, plaintext)
+		await this.auditStore.record({
+			actorId: actorId ?? null,
+			action: 'secret.set',
+			targetType: 'secret',
+			targetId: `${id}:${key}`,
+			detail: { pluginId: id, key },
+		})
+	}
+
+	/** The current public key admins encrypt secrets to client-side (compact JWE), if a keyring is configured. */
+	getSecretPublicKey(): SecretPublicKey | undefined {
+		if (!this.keyring) return undefined
+		const entry = this.keyring.keys[this.keyring.currentKid]
+		if (!entry) return undefined
+		return { kid: this.keyring.currentKid, publicJwk: entry.publicJwk }
+	}
+
+	/** Stores a secret that was already encrypted client-side to the keyring's public key. */
+	async setSecretEncrypted(
+		id: string,
+		key: string,
+		jwe: string,
+		kid: string,
+		actorId?: string | null,
+	): Promise<void> {
+		this.requireEntry(id)
+		if (!key.trim()) {
+			throw new TypeError('Secret key must be a non-empty string')
+		}
+		if (!this.secretStore.setEncrypted) {
+			throw new Error('This runtime secret store does not accept pre-encrypted secrets')
+		}
+		if (!this.keyring) {
+			throw new Error('No secret keyring is configured; encrypted secrets cannot be stored')
+		}
+		if (!Object.hasOwn(this.keyring.keys, kid)) {
+			throw new TypeError(`Unknown secret key id "${kid}"`)
+		}
+		await this.secretStore.setEncrypted(id, key, jwe, kid)
+		await this.auditStore.record({
+			actorId: actorId ?? null,
+			action: 'secret.set',
+			targetType: 'secret',
+			targetId: `${id}:${key}`,
+			detail: { pluginId: id, key, encrypted: true, kid },
+		})
+	}
+
+	async deleteSecret(id: string, key: string, actorId?: string | null): Promise<void> {
+		this.requireEntry(id)
+		if (!key.trim()) {
+			throw new TypeError('Secret key must be a non-empty string')
+		}
+		await this.secretStore.delete(id, key)
+		await this.auditStore.record({
+			actorId: actorId ?? null,
+			action: 'secret.delete',
+			targetType: 'secret',
+			targetId: `${id}:${key}`,
+			detail: { pluginId: id, key },
+		})
+	}
+
+	async enablePlugin(id: string, actorId?: string | null): Promise<RegisteredPluginRecord> {
+		const entry = this.requireEntry(id)
+		entry.enabled = true
+		await this.persistEnabled(entry)
+		const beforeEpoch = this.epoch
+		await this.start(id)
+		if (this.epoch === beforeEpoch) this.bumpEpoch()
+		await this.auditStore.record({
+			actorId: actorId ?? null,
+			action: 'plugin.enable',
+			targetType: 'plugin',
+			targetId: id,
+			detail: { status: entry.status, source: entry.source, safeMode: this.safeMode },
+		})
+		return toRecord(entry)
+	}
+
+	async disablePlugin(id: string, actorId?: string | null): Promise<RegisteredPluginRecord> {
+		const entry = this.requireEntry(id)
+		entry.enabled = false
+		await this.persistEnabled(entry)
+		const beforeEpoch = this.epoch
+		await this.stop(id)
+		if (this.epoch === beforeEpoch) this.bumpEpoch()
+		await this.auditStore.record({
+			actorId: actorId ?? null,
+			action: 'plugin.disable',
+			targetType: 'plugin',
+			targetId: id,
+			detail: { status: entry.status, source: entry.source },
+		})
+		return toRecord(entry)
+	}
+
+	private async persistEnabled(entry: InternalPluginEntry): Promise<void> {
+		const existing = await this.registryStore.getPlugin(entry.id)
+		await this.registryStore.upsertPlugin({
+			id: entry.id,
+			version: entry.version ?? existing?.version ?? '0.0.0',
+			source: existing?.source ?? entry.source,
+			enabled: entry.enabled,
+			status: existing?.status ?? entry.status,
+			error: existing?.error ?? null,
+		})
+	}
+
+	/** Applies admin-disabled state saved by an earlier process; fresh plugins stay enabled. */
+	private async restorePersistedEnabled(): Promise<void> {
+		let stored: Awaited<ReturnType<PluginRegistryStore['listPlugins']>>
+		try {
+			stored = await this.registryStore.listPlugins()
+		} catch (error) {
+			this.rootLogger.warn({ error }, 'Could not read persisted plugin enable state')
+			return
+		}
+		for (const record of stored) {
+			const entry = this.plugins.get(record.id)
+			if (entry && !record.enabled) entry.enabled = false
+		}
+	}
+
 	registerBuiltIn(ctor: PluxumPluginClass, options: RegisterPluginOptions = {}): void {
 		const { ctor: validCtor, spec } = requirePluginClass(
 			ctor,
 			'Expected a plugin class created with definePlugin(...)',
 		)
-		this.registerEntry(validCtor, spec, options)
+		this.registerEntry(validCtor, spec, { ...options, source: options.source ?? 'builtin' })
 	}
 
 	/**
@@ -318,7 +695,12 @@ export class PluxumRuntime {
 			)
 		}
 		const migrations = options.migrations ?? resolve(review.pluginDir, 'migrations')
-		this.registerEntry(candidate, spec, { ...options, migrations }, review)
+		this.registerEntry(
+			candidate,
+			spec,
+			{ ...options, source: options.source ?? 'external', migrations },
+			review,
+		)
 		return review
 	}
 
@@ -342,6 +724,9 @@ export class PluxumRuntime {
 			id: spec.id,
 			ctor,
 			spec,
+			source: options.source ?? 'builtin',
+			enabled: true,
+			version: manifest?.manifest.version,
 			status: 'registered',
 			rawConfig: options.config,
 			hasExplicitConfig: options.config !== undefined,
@@ -373,6 +758,10 @@ export class PluxumRuntime {
 	}
 
 	async startAll(): Promise<void> {
+		if (!this.eventLoop.enabled) {
+			this.eventLoop.start()
+		}
+		await this.restorePersistedEnabled()
 		const topo = topoSortPlugins(this.descriptorsOf(this.plugins.values()))
 
 		for (const missing of topo.missingDependencies) {
@@ -398,6 +787,13 @@ export class PluxumRuntime {
 
 	async start(id: string): Promise<void> {
 		const entry = this.requireEntry(id)
+		if (this.safeMode && entry.source === 'external') {
+			entry.status = 'stopped'
+			entry.error = undefined
+			entry.missingDependencies = undefined
+			this.rootLogger.warn({ plugin: entry.id }, 'Skipping external plugin in safe mode')
+			return
+		}
 		if (entry.status === 'running') return
 
 		const runningOptionalDependents = entry.spec.provides
@@ -493,6 +889,8 @@ export class PluxumRuntime {
 
 		if (entry.status === 'running') {
 			await this.startIds(runningDependents)
+			// Only a reload that brought the module back counts toward the restart suggestion.
+			this.reloadCount += 1
 		}
 		this.bumpEpoch()
 	}
@@ -505,7 +903,7 @@ export class PluxumRuntime {
 		const entry = this.requireEntry(id)
 		// One change at a time per plugin, so listeners see changes in the order they were stored.
 		const run = entry.configQueue.then(() =>
-			this.applyConfig(entry, rawConfig, options?.expectedRevision),
+			this.applyConfig(entry, rawConfig, options?.expectedRevision, options?.actorId),
 		)
 		entry.configQueue = run.catch(() => {})
 		return run
@@ -515,6 +913,7 @@ export class PluxumRuntime {
 		entry: InternalPluginEntry,
 		rawConfig: unknown,
 		expectedRevision: number | undefined,
+		actorId: string | null | undefined,
 	): Promise<void> {
 		const next = await validatePluginConfig(entry.spec.config, rawConfig)
 		const { rawConfig: prevRaw, hasExplicitConfig: prevExplicit, parsedConfig: prev } = entry
@@ -522,12 +921,64 @@ export class PluxumRuntime {
 		entry.rawConfig = rawConfig
 		entry.hasExplicitConfig = true
 		entry.parsedConfig = next
-		if (entry.status !== 'running') return
 
+		const report = (failure: unknown) =>
+			this.rootLogger.error({ plugin: entry.id, error: failure }, 'Config rollback failed')
+		const restore = async (): Promise<void> => {
+			entry.rawConfig = prevRaw
+			entry.hasExplicitConfig = prevExplicit
+			entry.parsedConfig = prev
+			// A newer write from elsewhere wins over the rollback.
+			await this.configStore.set(entry.id, prev, saved.revision).catch(report)
+		}
+		const audit = async (action: string, detail: Record<string, unknown>): Promise<void> => {
+			if (actorId === undefined) return
+			await this.auditStore.record({
+				actorId,
+				action,
+				targetType: 'config',
+				targetId: entry.id,
+				detail,
+			})
+		}
+
+		if (entry.status !== 'running') {
+			await audit('config.update', { revision: saved.revision })
+			return
+		}
+
+		try {
+			await this.metrics.measure(entry.id, 'hook', 'config.update', () =>
+				this.applyRunningConfig(entry, next, prev, restore),
+			)
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error)
+			await audit('config.update_failed', { revision: saved.revision, error: message })
+			throw error
+		}
+		await audit('config.update', { revision: saved.revision })
+	}
+
+	/** Hands a stored config to a running plugin; on failure puts the previous one back and throws. */
+	private async applyRunningConfig(
+		entry: InternalPluginEntry,
+		next: unknown,
+		prev: unknown,
+		restore: () => Promise<void>,
+	): Promise<void> {
 		const live = entry.liveConfigRef
 		if (!live || entry.configListeners.length === 0) {
 			await this.reload(entry.id)
-			return
+			if (entry.status === 'running') return
+			const cause = entry.error
+			await restore()
+			// Bring the plugin back on the config it ran with before.
+			await this.reload(entry.id)
+			throw new ConfigApplyError(
+				entry.id,
+				`Plugin "${entry.id}" failed to restart with the new config; the previous config was restored${cause ? `: ${cause.message}` : ''}`,
+				{ cause },
+			)
 		}
 		live.current = next
 		const applied: ConfigListener[] = []
@@ -537,19 +988,13 @@ export class PluxumRuntime {
 				applied.push(listener)
 			})
 		} catch (error) {
-			entry.rawConfig = prevRaw
-			entry.hasExplicitConfig = prevExplicit
-			entry.parsedConfig = prev
+			await restore()
 			live.current = prev
-			const report = (failure: unknown) =>
-				this.rootLogger.error({ plugin: entry.id, error: failure }, 'Config rollback failed')
-			// A newer write from elsewhere wins over the rollback.
-			await this.configStore.set(entry.id, prev, saved.revision).catch(report)
 			await runSequential(applied.toReversed(), async (listener) => {
 				try {
 					await listener(prev, next)
 				} catch (failure) {
-					report(failure)
+					this.rootLogger.error({ plugin: entry.id, error: failure }, 'Config rollback failed')
 				}
 			})
 			throw error
@@ -564,6 +1009,7 @@ export class PluxumRuntime {
 		await this.jobsManager.close()
 		await this.cacheManager.close()
 		await this.workersManager?.close()
+		this.eventLoop.stop()
 	}
 
 	private descriptorsOf(entries: Iterable<InternalPluginEntry>) {
@@ -672,6 +1118,19 @@ export class PluxumRuntime {
 	}
 
 	private async startSingle(entry: InternalPluginEntry): Promise<void> {
+		if (this.safeMode && entry.source === 'external') {
+			entry.status = 'stopped'
+			entry.error = undefined
+			entry.missingDependencies = undefined
+			this.rootLogger.warn({ plugin: entry.id }, 'Skipping external plugin in safe mode')
+			return
+		}
+		if (!entry.enabled) {
+			entry.status = 'stopped'
+			entry.error = undefined
+			entry.missingDependencies = undefined
+			return
+		}
 		entry.error = undefined
 		entry.missingDependencies = undefined
 		entry.disposers = []
@@ -744,7 +1203,9 @@ export class PluxumRuntime {
 			const ctx = this.buildContext(entry, liveConfigRef, resolvedDb)
 			const instance = new entry.ctor(ctx, services)
 
-			const provided = await instance.setup()
+			const provided: unknown = await this.metrics.measure(entry.id, 'hook', 'setup', () =>
+				instance.setup(),
+			)
 			if (entry.spec.provides) {
 				this.activeServices.set(entry.spec.provides, provided)
 			}
@@ -758,7 +1219,7 @@ export class PluxumRuntime {
 	}
 
 	private async stopSingle(entry: InternalPluginEntry): Promise<void> {
-		await this.teardownSingle(entry)
+		await this.metrics.measure(entry.id, 'hook', 'dispose', () => this.teardownSingle(entry))
 		entry.status = 'stopped'
 	}
 

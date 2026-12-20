@@ -1,6 +1,6 @@
 import { BarChart3, Check, Plus, Users, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { useComposerOptions, useExtAction, useMeta, useThread, useViewer } from '@pluxum/sdk/web'
@@ -342,6 +342,8 @@ export function PollToolbarButton({
 	)
 }
 
+const subscribeNoop = () => () => undefined
+
 /**
  * `post.actions`: 「添加投票」 on the opening post, for its author, in the minutes after posting
  * while it has no poll (when the composer's poll could not be added, or was forgotten).
@@ -360,7 +362,12 @@ export function AddPollAction({
 	const context = useThread()
 	const action = useExtAction(EXT_ID)
 	const [open, setOpen] = useState(false)
-	const [now] = useState(() => Date.now())
+	const createdAtMs = context ? Date.parse(context.thread.createdAt) : Number.NaN
+	const withinWindow = useSyncExternalStore(
+		subscribeNoop,
+		() => Number.isFinite(createdAtMs) && Date.now() - createdAtMs < POLL_CREATE_WINDOW_MS,
+		() => false,
+	)
 	const available =
 		context !== null &&
 		viewer !== null &&
@@ -369,7 +376,7 @@ export function AddPollAction({
 		!post.deleted &&
 		post.author.id === viewer.id &&
 		pollOf(post) === null &&
-		now - Date.parse(context.thread.createdAt) < POLL_CREATE_WINDOW_MS
+		withinWindow
 	const openEditor = useCallback(() => setOpen(true), [])
 	useEffect(() => {
 		setMenuItems(available ? [{ id: 'add-poll', label: t`添加投票`, onAction: openEditor }] : [])

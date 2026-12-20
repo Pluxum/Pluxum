@@ -2,7 +2,6 @@
 // (`WebPluginApi`), and the dispatch routes/plugin-page.tsx runs on every visit.
 import type { I18n } from '@lingui/core'
 import type { WebPluginApi, WebPluginText } from '@pluxum/sdk/web'
-import { isDetailPath } from '@pluxum/ui'
 import { data } from 'react-router'
 
 import { call, forumApi, orThrow, type CallInit } from './forum-api.server'
@@ -43,18 +42,42 @@ function notFound(): never {
 	throw new Response(null, { status: 404 })
 }
 
-async function withTimeout<T>(work: Promise<T>): Promise<T> {
+function requestWithSignal(request: Request, signal: AbortSignal): Request {
+	if (request.signal === signal) return request
+	return new Request(request.url, {
+		method: request.method,
+		headers: request.headers,
+		signal,
+	})
+}
+
+async function withTimeout<T>(
+	parentSignal: AbortSignal,
+	work: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+	const controller = new AbortController()
+	const onParentAbort = () => controller.abort(parentSignal.reason)
+	if (parentSignal.aborted) {
+		controller.abort(parentSignal.reason)
+	} else {
+		parentSignal.addEventListener('abort', onParentAbort, { once: true })
+	}
 	let timer: ReturnType<typeof setTimeout> | undefined
 	const timeout = new Promise<never>((_, reject) => {
-		timer = setTimeout(
-			() => reject(data('Page timed out', { status: 504 })),
-			PAGE_LOADER_TIMEOUT_MS,
-		)
+		timer = setTimeout(() => {
+			const timeoutError = data('Page timed out', { status: 504 })
+			controller.abort(timeoutError)
+			reject(timeoutError)
+		}, PAGE_LOADER_TIMEOUT_MS)
 	})
+	const workPromise = (async () => work(controller.signal))()
+	// Prevent unhandled rejections if the loader settles with an abort error after the timeout wins.
+	workPromise.catch(() => undefined)
 	try {
-		return await Promise.race([work, timeout])
+		return await Promise.race([workPromise, timeout])
 	} finally {
 		clearTimeout(timer)
+		parentSignal.removeEventListener('abort', onParentAbort)
 	}
 }
 
@@ -84,20 +107,36 @@ export async function loadPluginPage(request: Request, url: URL, detailOpen: boo
 	const detailParams = matched.detail === null ? null : decodeParams(matched.detail.params)
 	const i18n = await i18nFromRequest(request)
 	const args = {
-		request,
 		url,
-		page: listPageOf(url, isDetailPath(url.pathname)),
-		api: pluginApiFor(request),
+		page: listPageOf(url, detailOpen),
 		meta,
 		i18n,
 	}
+	const pageLoader = page.loader
+	const detailLoader = matched.detail?.spec.loader
 	const [result, detailResult] = await Promise.all([
-		withTimeout(Promise.resolve(page.loader?.({ ...args, params: pageParams }))),
+		withTimeout(request.signal, async (signal) => {
+			if (pageLoader === undefined) return undefined
+			const scopedRequest = requestWithSignal(request, signal)
+			return pageLoader({
+				...args,
+				request: scopedRequest,
+				api: pluginApiFor(scopedRequest),
+				params: pageParams,
+			})
+		}),
 		matched.detail === null || detailParams === null
 			? undefined
-			: withTimeout(
-					Promise.resolve(matched.detail.spec.loader?.({ ...args, params: detailParams })),
-				),
+			: withTimeout(request.signal, async (signal) => {
+					if (detailLoader === undefined) return undefined
+					const scopedRequest = requestWithSignal(request, signal)
+					return detailLoader({
+						...args,
+						request: scopedRequest,
+						api: pluginApiFor(scopedRequest),
+						params: detailParams,
+					})
+				}),
 	])
 	return {
 		extId: matched.pluginId,

@@ -470,6 +470,33 @@ describe('plugin page stage', () => {
 		// A page that is not a list reloads on any change.
 		expect(pluginPageShouldRevalidate(args('/fixture-about', '/fixture-about?x=1'))).toBe(true)
 	})
+
+	it('does not treat plugin routes ending in /new as a thread detail in shouldRevalidate', () => {
+		registerWebPlugin('fixture-new-route', {
+			pages: [
+				{
+					path: '/fixture-collections',
+					list: true,
+					loader: () => ({ data: null }),
+					component: () => null,
+				},
+				{
+					path: '/fixture-collections/new',
+					list: true,
+					loader: () => ({ data: null }),
+					component: () => null,
+				},
+			],
+		})
+		expect(
+			pluginPageShouldRevalidate(args('/fixture-collections', '/fixture-collections/new')),
+		).toBe(true)
+		expect(
+			pluginPageShouldRevalidate(
+				args('/fixture-collections/new?page=1', '/fixture-collections/new?page=2'),
+			),
+		).toBe(true)
+	})
 })
 
 function Page() {
@@ -614,6 +641,41 @@ describe('plugin page component', () => {
 		const { root } = await render('/fixture-broken')
 		console.error = quiet
 		expect(container.querySelector('[data-plugin-error="fixture-pages"]')).not.toBeNull()
+		await act(async () => root.unmount())
+	})
+
+	it('renders a fallback notice when the client plugin spec is missing', async () => {
+		const router = createMemoryRouter(
+			[
+				{
+					path: '/missing-spec',
+					loader: () => ({
+						extId: 'never-registered-plugin',
+						path: '/missing-spec',
+						listPath: '/missing-spec',
+						params: {},
+						data: undefined,
+						detail: null,
+						title: 'Missing',
+						description: undefined,
+						stage: { layer: 'page' as const, nav: false, wide: false },
+					}),
+					Component: Page,
+				},
+			],
+			{ initialEntries: ['/missing-spec'] },
+		)
+		const root = createRoot(container)
+		await act(async () => {
+			root.render(
+				<I18nProvider i18n={createI18n()}>
+					<RouterProvider router={router} />
+				</I18nProvider>,
+			)
+		})
+		expect(
+			container.querySelector('[data-plugin-missing="never-registered-plugin"]'),
+		).not.toBeNull()
 		await act(async () => root.unmount())
 	})
 })

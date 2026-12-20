@@ -5,16 +5,16 @@
 // like the catch-all route's.
 import type { WebPluginPageDetailProps, WebPluginPageProps } from '@pluxum/sdk/web'
 import { PluginErrorBoundary } from '@pluxum/sdk/web'
-import { isDetailPath } from '@pluxum/ui'
+import { useLingui } from '@lingui/react/macro'
 import { Suspense, type ComponentType, type ReactNode } from 'react'
 import type { ShouldRevalidateFunctionArgs } from 'react-router'
 
 import type { Route } from './+types/plugin-page'
 import { StageSplit, useStage } from '../components/stage/stage'
-import { pluginPagePath, resolvePluginPage } from '../lib/plugin-pages'
+import { resolvePluginPage } from '../lib/plugin-pages'
 import { loadPluginPage } from '../lib/plugin-pages.server'
 import { pageTitle } from '../lib/site'
-import { listShouldRevalidate, pagePathOf, stageFromLoader } from '../lib/stage'
+import { LIST_PAGE_PARAM, listPageOf, pagePathOf, stageFromLoader } from '../lib/stage'
 import { webPluginSpec } from '../lib/web-plugins'
 
 export const handle = stageFromLoader
@@ -39,18 +39,57 @@ export function meta({ loaderData, matches }: Route.MetaArgs): Route.MetaDescrip
  * names the query parameters that define it (`carry`). A page that is not a list reloads on any
  * change.
  */
+function pluginListQuery(url: URL, carry: readonly string[], detailOpen: boolean): string {
+	const params = new URLSearchParams()
+	for (const name of carry) {
+		const value = url.searchParams.get(name)
+		if (value !== null && value !== '') params.set(name, value)
+	}
+	const page = listPageOf(url, detailOpen)
+	if (page > 1) params.set(LIST_PAGE_PARAM, String(page))
+	return params.toString()
+}
+
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
-	const nextPath = pagePathOf(args.nextUrl)
-	const next = resolvePluginPage(pluginPagePath(nextPath, isDetailPath(nextPath)), null)
+	const { currentUrl, nextUrl, currentParams, nextParams, formMethod, formAction } = args
+	const nextPath = pagePathOf(nextUrl)
+	const next = resolvePluginPage(nextPath, null)
 	if (next?.page.list !== true) return args.defaultShouldRevalidate
-	return listShouldRevalidate(next.page.carry ?? [])(args)
+	if (formAction?.startsWith('/ext/') === true) return false
+	const sameUrl =
+		currentUrl.pathname === nextUrl.pathname &&
+		currentUrl.search === nextUrl.search &&
+		currentUrl.hash === nextUrl.hash
+	if (!formMethod && sameUrl) return args.defaultShouldRevalidate
+	if (formMethod && formMethod !== 'GET') return args.defaultShouldRevalidate
+	const currentPath = pagePathOf(currentUrl)
+	const current = resolvePluginPage(currentPath, null)
+	if (current === null || current.listPath !== next.listPath) return args.defaultShouldRevalidate
+	const carry = next.page.carry ?? []
+	const currentDetailOpen = currentParams.id !== undefined || current.detailThreadId !== null
+	const nextDetailOpen = nextParams.id !== undefined || next.detailThreadId !== null
+	return pluginListQuery(currentUrl, carry, currentDetailOpen) ===
+		pluginListQuery(nextUrl, carry, nextDetailOpen)
+		? false
+		: args.defaultShouldRevalidate
 }
 
 export default function PluginPage({ loaderData }: Pick<Route.ComponentProps, 'loaderData'>) {
 	const { extId, path, listPath, params, data: pageData, detail, title } = loaderData
+	const { t } = useLingui()
 	const stage = useStage()
 	const spec = webPluginSpec(extId)?.pages?.find((page) => page.path === path)
-	if (spec === undefined || typeof spec.component !== 'function') return null
+	if (spec === undefined || typeof spec.component !== 'function') {
+		return (
+			<div
+				role="status"
+				data-plugin-missing={extId}
+				className="text-ink-weak flex flex-col items-center justify-center gap-2 px-6 py-16 text-center text-ui"
+			>
+				<p>{t`此插件页面暂时不可用，请刷新页面后重试。`}</p>
+			</div>
+		)
+	}
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked function component
 	const Page = spec.component as ComponentType<WebPluginPageProps>
 	const detailComponent = spec.detail?.component

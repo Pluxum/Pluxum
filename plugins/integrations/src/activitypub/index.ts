@@ -126,7 +126,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 		})
 		this.forum.registerUiSlots({
 			id: ACTIVITYPUB_EXT_ID,
-			slots: ['user.header', 'user.profile.tabs'],
+			slots: ['user.profile.tabs'],
 		})
 		this.forum.registerPostHook({
 			id: ACTIVITYPUB_HOOK_ID,

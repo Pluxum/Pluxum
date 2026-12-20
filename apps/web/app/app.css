@@ -1,3 +1,4 @@
+@layer properties, theme, base, components, plugin, utilities;
 @import 'tailwindcss';
 @import '@heroui/styles';
 
@@ -7,9 +8,9 @@
  * list them, or a utility used only there is never generated.
  */
 @source '../../../packages/ui/src';
-@source '../../../plugins/*/src/web.tsx';
-@source '../../../plugins/*/src/web/**/*.tsx';
-@source '../../../plugins/*/src/*/web/**/*.tsx';
+@source '../../../plugins/*/src/web.{ts,tsx}';
+@source '../../../plugins/*/src/web/**/*.{ts,tsx}';
+@source '../../../plugins/*/src/*/web/**/*.{ts,tsx}';
 
 /*
  * `rail-mini:` styles the category column while it shows only its icons: always when the visitor
@@ -605,7 +606,8 @@
 	}
 
 	/* A note as a card in a list: images stay thumbnails, and a long note folds to a few lines. */
-	.note-body {
+	.note-body,
+	.note-body .post-body {
 		font-size: var(--fs-ui);
 		line-height: 1.7;
 	}
@@ -621,17 +623,25 @@
 		mask-image: linear-gradient(to bottom, #000 calc(100% - 2em), transparent);
 	}
 	/* A note's newest reply under its card: smaller, two lines at most, images as small thumbnails. */
-	.note-reply {
+	.note-reply,
+	.note-reply .post-body {
 		font-size: var(--fs-ui);
 		line-height: 1.6;
+	}
+	.note-reply {
 		max-height: calc(1.6em * 2);
 		overflow: hidden;
 		overflow-wrap: anywhere;
 	}
-	.post-body.note-reply > * + * {
+	.note-reply > .post-body {
 		margin-top: 0;
 	}
-	.post-body.note-reply img {
+	.post-body.note-reply > * + *,
+	.note-reply .post-body > * + * {
+		margin-top: 0;
+	}
+	.post-body.note-reply img,
+	.note-reply .post-body img {
 		max-height: 3em;
 		width: auto;
 	}

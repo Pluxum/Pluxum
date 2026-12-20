@@ -145,15 +145,18 @@ export function ForkAction({ post, setMenuItems }: PostActionsProps) {
 				},
 				{ i18n },
 			)
-			setOpen(false)
-			setSubmitting(false)
 			if (
 				isRecord(json) &&
 				typeof json.categorySlug === 'string' &&
 				typeof json.threadRef === 'string'
 			) {
+				setOpen(false)
+				setSubmitting(false)
 				void navigate(`/c/${json.categorySlug}/t/${json.threadRef}`)
+				return
 			}
+			setError(t`操作失败，请重试`)
+			setSubmitting(false)
 		} catch (caught) {
 			setError(caught instanceof Error && caught.message !== '' ? caught.message : t`网络请求失败`)
 			setSubmitting(false)

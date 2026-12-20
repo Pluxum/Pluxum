@@ -74,6 +74,27 @@ function parseStreamPosts(raw: unknown): StreamEntry[] {
 	)
 }
 
+function highestRenderedFloor(): number {
+	let max = 0
+	for (const el of document.querySelectorAll('[id^="post-"]')) {
+		const m = /^post-(\d+)$/u.exec(el.id)
+		if (m?.[1]) {
+			const n = Number.parseInt(m[1], 10)
+			if (n > max) max = n
+		}
+	}
+	return max
+}
+
+function renderedPostIds(): Set<string> {
+	const ids = new Set<string>()
+	for (const el of document.querySelectorAll('.post-body[data-post-id]')) {
+		const id = el.getAttribute('data-post-id')
+		if (id) ids.add(id)
+	}
+	return ids
+}
+
 /** `thread.badges`: "现场中" / "现场回放" tag beside pinned/locked flags. */
 export function LiveBadge({ thread, tagClassName }: { thread: ThreadDto; tagClassName?: string }) {
 	const live = liveOf(thread)
@@ -110,7 +131,7 @@ export function LiveHeader({ thread }: { thread: ThreadDto }) {
 		let gen = 0
 		let controller: AbortController | null = null
 		let timer: number | undefined
-		let floor = thread.replyCount + 1
+		let floor = Math.max(thread.replyCount + 1, highestRenderedFloor())
 
 		const step = async (myGen: number, wait: boolean): Promise<void> => {
 			if (cancelled || myGen !== gen || document.visibilityState !== 'visible') return
@@ -130,10 +151,11 @@ export function LiveHeader({ thread }: { thread: ThreadDto }) {
 					const json: unknown = await res.json()
 					const posts = parseStreamPosts(json)
 					if (posts.length > 0) {
-						floor = Math.max(floor, posts[posts.length - 1]?.number ?? floor)
+						floor = Math.max(floor, ...posts.map((item) => item.number))
+						const onPage = renderedPostIds()
 						setIncoming((prev) => {
 							const seen = new Set(prev.map((item) => item.id))
-							const added = posts.filter((item) => !seen.has(item.id))
+							const added = posts.filter((item) => !seen.has(item.id) && !onPage.has(item.id))
 							return added.length === 0 ? prev : [...prev, ...added].slice(-16)
 						})
 					}
@@ -329,7 +351,7 @@ export function LiveAction({
 		if (actionOk(action.data) === true) {
 			setConfirmingEnd(false)
 			setErrorOpen(false)
-		} else if (actionOk(action.data) === false && !confirmingEnd) {
+		} else if ((action.error !== undefined || actionOk(action.data) === false) && !confirmingEnd) {
 			setErrorOpen(true)
 		}
 	}
@@ -391,6 +413,14 @@ export function LiveToolbarToggle({
 	const { t } = useLingui()
 	const options = useComposerOptions()
 	const [enabled, setEnabled] = useState(false)
+	const { setHasLive } = options
+	useEffect(() => {
+		if (openingKind === 'note') {
+			setHasLive(false)
+		} else if (opening && enabled) {
+			setHasLive(true)
+		}
+	}, [opening, openingKind, enabled, setHasLive])
 	if (!opening || openingKind === 'note') return null
 	const scheduleConflict = options.scheduleMode !== 'none'
 	const active = !scheduleConflict && enabled
