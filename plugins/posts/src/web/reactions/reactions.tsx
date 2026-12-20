@@ -1,4 +1,5 @@
 import type { PostDto } from '@pluxum/domain'
+import { useState } from 'react'
 import { Lightbulb, ThumbsUp } from 'lucide-react'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
@@ -54,7 +55,19 @@ function ReactionButton({ post, kind, saved }: { post: PostDto; kind: Kind; save
 			: { reacted: asked, count: Math.max(0, saved.count + (asked ? 1 : -1)) }
 	const { error } = action
 	const labels = LABELS[kind]
-	const toggle = () => action.submit('react', { postId: post.id, kind, on: !shown.reacted })
+	const [popping, setPopping] = useState(false)
+	const [countBump, setCountBump] = useState(false)
+	const toggle = () => {
+		const nextOn = !shown.reacted
+		if (nextOn) {
+			setPopping(true)
+			setCountBump(true)
+		} else {
+			setPopping(false)
+			setCountBump(false)
+		}
+		action.submit('react', { postId: post.id, kind, on: nextOn })
+	}
 	// L likes the floor under the pointer (or holding the focus). Every floor registers it; only
 	// the target's is on.
 	const target = useIsTargetPost(post.number)
@@ -73,12 +86,13 @@ function ReactionButton({ post, kind, saved }: { post: PostDto; kind: Kind; save
 				className={`${shown.count > 0 || showText ? 'px-2' : 'button--icon-only'} ${shown.reacted ? 'text-accent' : 'text-ink-weak'}`}
 				onPress={toggle}
 			>
-				{/* Keyed by the state, so each reaction pops (only when pressed, not on load). */}
+				{/* Keep popping until the animation finishes so fast responses never cut it short. */}
 				<Icon
 					key={shown.reacted ? 'on' : 'off'}
 					aria-hidden
 					fill={shown.reacted && kind === 'like' ? 'currentColor' : 'none'}
-					className={asked === true ? 'animate-like-pop' : undefined}
+					className={popping ? 'animate-like-pop' : undefined}
+					onAnimationEnd={() => setPopping(false)}
 				/>
 				{showText && (
 					<span>
@@ -88,7 +102,8 @@ function ReactionButton({ post, kind, saved }: { post: PostDto; kind: Kind; save
 				{shown.count > 0 && (
 					<span
 						key={shown.count}
-						className={`tabular-nums ${asked === undefined ? '' : 'animate-notice-in'}`}
+						className={`tabular-nums ${countBump ? 'animate-notice-in' : ''}`}
+						onAnimationEnd={() => setCountBump(false)}
 					>
 						{shown.count}
 					</span>

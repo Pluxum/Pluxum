@@ -18,7 +18,7 @@ import {
 	KeyboardScope,
 	ConfirmDialog,
 } from '@pluxum/ui'
-import { getForumJson, postExtJson as postForumExtJson } from '@pluxum/ui'
+import { getForumJson, postExtJson as postForumExtJson, scrollIntoViewSmart } from '@pluxum/ui'
 
 const EXT_ID = 'forum-annotations'
 const QUOTE_MAX = 300
@@ -223,8 +223,7 @@ export function AnnotationFooter({ post }: { post: PostDto }) {
 		const frame = requestAnimationFrame(() => {
 			const el = document.querySelector(`[data-annotation-id="${CSS.escape(focusedId)}"]`)
 			if (el instanceof HTMLElement) {
-				const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-				el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'nearest' })
+				scrollIntoViewSmart(el, { behavior: 'smooth', block: 'nearest' })
 			}
 		})
 		const timer = window.setTimeout(() => setFocusedId(null), 2200)

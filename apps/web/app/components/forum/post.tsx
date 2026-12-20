@@ -126,8 +126,12 @@ export function PostCard({
 			data-floor-time={post.createdAt}
 			data-floor-deleted={post.deleted ? '1' : undefined}
 			// A list divided by lines; a run of floors by one author shares the first one's head.
-			className={`group relative flex scroll-mt-20 gap-3 px-4 lg:px-0 ${
-				continued ? 'pt-0.5 pb-3' : 'border-line-soft border-t pt-3 pb-3'
+			className={`group relative flex scroll-mt-20 gap-4 px-4 lg:px-0 ${
+				continued
+					? 'pt-1 pb-4'
+					: opening
+						? 'border-line-soft border-t pt-5 pb-7'
+						: 'border-line-soft border-t pt-4 pb-5'
 			}${!opening && !editing ? ' post-card-cv' : ''}`}
 			// Images in the body and the attachment strip open in the viewer, all of this post's in turn.
 			onClick={(event) => {
@@ -138,7 +142,7 @@ export function PostCard({
 				}
 			}}
 		>
-			<div className="flex w-10 shrink-0 justify-center">
+			<div className="flex w-9 shrink-0 justify-center">
 				{continued ? (
 					<a
 						href={`#post-${post.number}`}
@@ -149,11 +153,11 @@ export function PostCard({
 					</a>
 				) : anonymous ? (
 					<span aria-hidden>
-						<UserAvatar user={post.author} />
+						<UserAvatar user={post.author} size="lg" />
 					</span>
 				) : (
 					<Link to={`/u/${post.author.handle}`} viewTransition tabIndex={-1} aria-hidden>
-						<UserAvatar user={post.author} />
+						<UserAvatar user={post.author} size="lg" />
 					</Link>
 				)}
 			</div>
@@ -192,7 +196,7 @@ export function PostCard({
 				)}
 				{!post.deleted && !editing && (
 					// Footer extensions pad themselves for the old card; the column already lines them up.
-					<div className="mt-2 flex flex-col gap-2 empty:hidden [&>*]:px-0! [&>*]:pb-0!">
+					<div className="mt-3 flex flex-col gap-2 empty:hidden [&>*]:px-0! [&>*]:pb-0!">
 						<PostFooterSlots post={post} />
 					</div>
 				)}
@@ -231,7 +235,7 @@ function BuiltInPostHeader({
 	const { t } = useLingui()
 	const anonymous = isAnonymousUser(post.author)
 	return (
-		<div className="-mt-1 flex min-w-0 items-center gap-2">
+		<div className="flex min-h-7 min-w-0 items-center gap-2">
 			<div className="text-ink-weak flex min-w-0 flex-1 items-center gap-x-3 text-meta">
 				<MetaList className="flex-wrap">
 					<li className="flex min-w-0 items-center gap-x-1.5">
@@ -282,7 +286,7 @@ function BuiltInPostHeader({
 /** An extension may replace it (`PostHeader`). */
 const PostHeader = Replaceable('PostHeader', BuiltInPostHeader)
 
-const POST_BODY_SPACING = { floor: ' pt-1', continued: '', reply: ' mt-0.5' } as const
+const POST_BODY_SPACING = { floor: ' pt-2', continued: '', reply: ' mt-0.5' } as const
 
 /** A post's text, from the HTML the forum core has already filtered against its allowlist. */
 function BuiltInPostBody({ post, html, variant }: ReplaceableComponentProps['PostBody']) {

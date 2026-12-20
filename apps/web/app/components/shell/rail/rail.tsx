@@ -79,18 +79,20 @@ export function ForumRail({
 		(mode === 'auto' && isAutoMini) ||
 		(mode === 'auto-sidebar' && isAutoSidebarMini)
 
-	// Animate folding only after the initial paint, so pages arriving folded do not transition on load.
-	const [settled, setSettled] = useState(false)
+	// Animate folding only during an explicit preference toggle (button or `\`), never during
+	// route view transitions where CSS width transitions fight the VT snapshot width.
+	const [prevPreference, setPrevPreference] = useState(preference)
+	const [prefTransitioning, setPrefTransitioning] = useState(false)
+	if (prevPreference !== preference) {
+		setPrevPreference(preference)
+		setPrefTransitioning(true)
+	}
 	useEffect(() => {
-		let second = 0
-		const first = requestAnimationFrame(() => {
-			second = requestAnimationFrame(() => setSettled(true))
-		})
-		return () => {
-			cancelAnimationFrame(first)
-			cancelAnimationFrame(second)
-		}
-	}, [])
+		if (!prefTransitioning) return undefined
+		const timer = window.setTimeout(() => setPrefTransitioning(false), 320)
+		return () => window.clearTimeout(timer)
+	}, [prefTransitioning])
+	const settled = prefTransitioning
 
 	const pendingPathname = navigation.location?.pathname
 	const pendingCategoryMatch =
@@ -169,7 +171,10 @@ export function ForumRail({
 						<PanelLeftOpen aria-hidden />
 					</IconButton>
 				) : (
-					<div inert={visuallyCollapsed} className={`ml-auto shrink-0 ${RAIL_LABEL}`}>
+					<div
+						inert={visuallyCollapsed}
+						className={`absolute top-1/2 right-3 -translate-y-1/2 shrink-0 ${RAIL_LABEL}`}
+					>
 						<IconButton
 							key="collapse"
 							label={t`收起侧栏（\\）`}
@@ -194,7 +199,7 @@ export function ForumRail({
 							to={`/c/${defaultBoard.slug}/new`}
 							prefetch="intent"
 							aria-label={visuallyCollapsed ? t`发布新主题` : undefined}
-							className="border-accent/35 bg-selected/70 text-ink-strong hover:border-accent/60 hover:bg-selected flex h-control w-full items-center gap-2 overflow-hidden rounded-[2px] border pr-2 pl-[9px] text-ui font-bold whitespace-nowrap transition-[border-color,background-color,color,transform] duration-150 active:scale-[0.98]"
+							className="border-accent/35 bg-selected/70 text-ink-strong hover:border-accent/60 hover:bg-selected flex h-control w-full items-center gap-2 overflow-hidden rounded-[2px] border pr-2 pl-[9px] text-ui font-bold whitespace-nowrap transition-[border-color,background-color,color,scale] duration-150 active:scale-[0.98]"
 						>
 							<span className="flex size-5 shrink-0 items-center justify-center">
 								<PenLine aria-hidden size={15} className="text-accent" />

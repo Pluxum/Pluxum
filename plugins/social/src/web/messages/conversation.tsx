@@ -126,14 +126,24 @@ function OpenConversation({
 		// oxlint-disable-next-line react-hooks/exhaustive-deps -- refresh is a fresh closure each render; reading again per message is enough.
 	}, [id, newest, setUnread, notificationsOn])
 
+	// Tracks the scrollHeight before prepending older messages so useLayoutEffect restores synchronously.
+	const prependScrollRef = useRef<number | null>(null)
+
 	// Follows new messages to the bottom unless the reader scrolled up to read older ones.
 	useLayoutEffect(() => {
 		if (lastLayoutId.current !== id) {
 			lastLayoutId.current = id
 			stick.current = true
+			prependScrollRef.current = null
 		}
 		const element = list.current
-		if (element !== null && stick.current) element.scrollTop = element.scrollHeight
+		if (element === null) return
+		if (prependScrollRef.current !== null) {
+			element.scrollTop += element.scrollHeight - prependScrollRef.current
+			prependScrollRef.current = null
+			return
+		}
+		if (stick.current) element.scrollTop = element.scrollHeight
 	}, [messages.length, id])
 
 	const [loadingOlder, setLoadingOlder] = useState(false)
@@ -146,7 +156,7 @@ function OpenConversation({
 		try {
 			const older = await messagesApi.get(requestId, first.seq)
 			if (activeIdRef.current !== requestId) return
-			const before = element.scrollHeight
+			prependScrollRef.current = element.scrollHeight
 			stick.current = false
 			setShown((current) =>
 				current.conversation.id === requestId
@@ -157,11 +167,6 @@ function OpenConversation({
 						}
 					: current,
 			)
-			// Keep the message that was at the top where it was.
-			requestAnimationFrame(() => {
-				if (activeIdRef.current !== requestId) return
-				element.scrollTop += element.scrollHeight - before
-			})
 		} catch {
 			// The button stays; trying again is the remedy.
 		} finally {

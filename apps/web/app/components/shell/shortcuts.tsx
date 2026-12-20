@@ -39,7 +39,7 @@ export function GlobalShortcuts() {
 		const link = links[next]
 		const href = link?.getAttribute('href')
 		if (link === undefined || href == null) return
-		scrollElementIntoView(link)
+		scrollElementIntoView(link, { behavior: 'auto' })
 		void navigate(href)
 	}
 	useHotkey(appHotkeys['list.next'], () => step(1))

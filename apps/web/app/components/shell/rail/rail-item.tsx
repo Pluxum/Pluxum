@@ -11,7 +11,7 @@ import { HotkeyKeys } from '../shortcut-sheet'
 
 /** A label of the rail: fades out while the rail shows only icons. */
 export const RAIL_LABEL =
-	'transition-opacity duration-200 rail-mini:pointer-events-none rail-mini:opacity-0'
+	'transition-opacity duration-300 ease-[var(--stage-ease)] rail-mini:pointer-events-none rail-mini:opacity-0'
 
 const RAIL_ROW_BASE =
 	'relative flex h-10 items-center gap-2 overflow-hidden rounded-[2px] pr-2 pl-2.5 text-ui whitespace-nowrap transition-colors'
@@ -138,9 +138,19 @@ export function RailNavItem({
 						</span>
 					)}
 					{badge !== undefined && badge > 0 && (
-						<span className="bg-accent text-page animate-pop-in min-w-5 shrink-0 rounded-[2px] px-1 text-center text-micro leading-5 font-bold tabular-nums rail-mini:absolute rail-mini:top-0.5 rail-mini:right-0.5 rail-mini:min-w-4 rail-mini:px-0.5 rail-mini:leading-4">
-							{badge > 99 ? '99+' : badge}
-						</span>
+						<>
+							<span
+								className={`bg-accent text-page animate-pop-in min-w-5 shrink-0 rounded-[2px] px-1 text-center text-micro leading-5 font-bold tabular-nums ${RAIL_LABEL}`}
+							>
+								{badge > 99 ? '99+' : badge}
+							</span>
+							<span
+								aria-hidden
+								className="bg-accent text-page pointer-events-none absolute top-0.5 right-0.5 min-w-4 rounded-[2px] px-0.5 text-center text-micro leading-4 font-bold tabular-nums opacity-0 transition-opacity duration-300 ease-[var(--stage-ease)] rail-mini:opacity-100"
+							>
+								{badge > 99 ? '99+' : badge}
+							</span>
+						</>
 					)}
 				</StageLink>
 			</RailTooltip>
@@ -184,9 +194,7 @@ export function RailCategoryItem({
 					prefetch="intent"
 					aria-current={active ? 'page' : undefined}
 					aria-label={collapsed ? category.name : undefined}
-					className={`${railRowClass(active, pending)} ${
-						showDescription ? 'h-auto py-2.5 rail-mini:h-10 rail-mini:py-0' : ''
-					}`}
+					className={`${railRowClass(active, pending)} ${showDescription ? 'h-auto py-2.5' : ''}`}
 				>
 					{active && <RailIndicator />}
 					<div className="flex min-w-0 flex-1 flex-col justify-center">
@@ -197,11 +205,11 @@ export function RailCategoryItem({
 								<Hash
 									aria-hidden
 									size={15}
-									className={`transition-opacity duration-200 rail-mini:opacity-0 ${active ? 'text-accent' : 'text-ink-weak'}`}
+									className={`transition-opacity duration-300 ease-[var(--stage-ease)] rail-mini:opacity-0 ${active ? 'text-accent' : 'text-ink-weak'}`}
 								/>
 								<span
 									aria-hidden
-									className={`absolute inset-0 flex items-center justify-center rounded-[2px] text-meta font-bold opacity-0 transition-opacity duration-200 rail-mini:opacity-100 ${
+									className={`absolute inset-0 flex items-center justify-center rounded-[2px] text-meta font-bold opacity-0 transition-opacity duration-300 ease-[var(--stage-ease)] rail-mini:opacity-100 ${
 										active ? 'text-accent' : 'bg-control text-ink-strong'
 									}`}
 								>
@@ -232,7 +240,7 @@ export function RailCategoryItem({
 							</span>
 						</div>
 						{showDescription && (
-							<div className="grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-200 rail-mini:grid-rows-[0fr] rail-mini:opacity-0">
+							<div className="grid grid-rows-[1fr] transition-[grid-template-rows,opacity] duration-300 ease-[var(--stage-ease)] rail-mini:grid-rows-[0fr] rail-mini:opacity-0">
 								<p className="text-ink-weak/70 min-h-0 truncate overflow-hidden pt-0.5 pl-7 text-micro leading-snug">
 									{category.description}
 								</p>

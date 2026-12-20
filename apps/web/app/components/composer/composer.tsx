@@ -155,6 +155,8 @@ export function Composer({
 	deferRich = false,
 	insertRef,
 	fill = false,
+	framed = false,
+	footerEnd,
 	draftKey,
 	opening = false,
 	openingKind,
@@ -178,6 +180,10 @@ export function Composer({
 	insertRef?: React.RefObject<InsertAttachment | null>
 	/** Grow the writing area into the height of a flex column around it (the dock). */
 	fill?: boolean
+	/** Single flat hairline-bordered frame with tools and actions tucked into its footer bar. */
+	framed?: boolean
+	/** Controls rendered at the right end of the footer bar when `framed` is true (e.g. submit). */
+	footerEnd?: React.ReactNode
 	/** Keeps the text as a draft under this key (Pluxum Drafts), restored when the box opens again. */
 	draftKey?: string
 	/** The box writes a thread's opening post (a new topic or note), which extensions may add to. */
@@ -395,7 +401,7 @@ export function Composer({
 	const toggle = rich !== null && format === 'markdown' && (
 		<button
 			type="button"
-			className="button button--ghost button--sm text-ink-weak ml-auto"
+			className={`button button--ghost button--sm text-ink-weak${framed ? '' : ' ml-auto'}`}
 			onClick={() => {
 				if (!showRich && !fits) {
 					setConfirmRichSwitch(true)
@@ -408,6 +414,114 @@ export function Composer({
 			{showRich ? t`Markdown 源码` : t`富文本`}
 		</button>
 	)
+
+	const editorBody = showRich ? (
+		<>
+			<input type="hidden" name={name} value={value} />
+			<rich.RichEditor
+				// A different set of extensions needs a new editor; it starts from the text so far.
+				key={`${extra.key}:${restoreCount}`}
+				extensions={extra.extensions}
+				initial={value}
+				label={label}
+				placeholder={placeholder}
+				rows={rows}
+				autoFocus={autoFocus || focusOnUpgrade}
+				onChange={(next) => {
+					latest.current = next
+					setValue(next)
+					if (validationError !== undefined) setValidationError(undefined)
+				}}
+				onSubmit={submit}
+				insertRef={richInsert}
+			/>
+		</>
+	) : (
+		<TextField
+			name={name}
+			isRequired={required}
+			maxLength={maxLength}
+			value={value}
+			aria-label={label}
+			onChange={(next) => {
+				latest.current = next
+				setValue(next)
+				if (validationError !== undefined) setValidationError(undefined)
+			}}
+			fullWidth
+		>
+			<TextArea
+				id={fieldId}
+				rows={rows}
+				placeholder={placeholder}
+				autoFocus={autoFocus}
+				className={format === 'markdown' ? 'font-mono' : undefined}
+				onFocus={() => {
+					if (
+						deferRich &&
+						mode === 'source' &&
+						format === 'markdown' &&
+						preferredMode() !== 'source'
+					) {
+						setFocusOnUpgrade(true)
+						triggerUpgradeRef.current?.()
+					}
+				}}
+				onBlur={() => {
+					setFocusOnUpgrade(false)
+				}}
+			/>
+		</TextField>
+	)
+
+	const countIndicator = showCount && (
+		<span className={`tabular-nums ${overLimit ? 'text-danger font-bold' : ''}`} aria-live="polite">
+			{value.length} / {maxLength}
+		</span>
+	)
+
+	if (framed) {
+		return (
+			<div ref={root} className={`flex flex-col gap-1.5${fill ? ' composer-fill' : ''}`}>
+				{!hideLabel &&
+					(showRich ? (
+						<span className="label">{label}</span>
+					) : (
+						<label htmlFor={fieldId} className="label">
+							{label}
+						</label>
+					))}
+				{validationError !== undefined && <FormError message={validationError} />}
+				<div className="composer-frame">
+					{editorBody}
+					<div className="border-line-soft bg-sunken/35 flex flex-wrap items-center justify-between gap-2 border-t px-2.5 py-2">
+						<div className="flex flex-wrap items-center gap-1.5">
+							<div className="flex flex-wrap items-center gap-1 empty:hidden">{tools}</div>
+							{toggle}
+							{(hint !== undefined || showCount) && (
+								<div className="text-ink-faint flex items-center gap-2 pl-1.5 text-meta">
+									{hint !== undefined && <span>{hint}</span>}
+									{countIndicator}
+								</div>
+							)}
+						</div>
+						{footerEnd !== undefined && (
+							<div className="ml-auto flex shrink-0 items-center gap-2.5">{footerEnd}</div>
+						)}
+					</div>
+				</div>
+				<ConfirmDialog
+					isOpen={confirmRichSwitch}
+					onOpenChange={setConfirmRichSwitch}
+					title={t`切换到富文本模式？`}
+					body={t`当前内容包含复杂 Markdown 或原始 HTML，切换后可能丢失部分格式。建议先复制备份后再切换。`}
+					confirmLabel={t`仍要切换`}
+					confirmTone="primary"
+					onConfirm={() => choose('rich')}
+				/>
+			</div>
+		)
+	}
 
 	return (
 		<div ref={root} className={`flex flex-col gap-1${fill ? ' composer-fill' : ''}`}>
@@ -426,75 +540,11 @@ export function Composer({
 				{toggle}
 			</div>
 			{validationError !== undefined && <FormError message={validationError} />}
-			{showRich ? (
-				<>
-					<input type="hidden" name={name} value={value} />
-					<rich.RichEditor
-						// A different set of extensions needs a new editor; it starts from the text so far.
-						key={`${extra.key}:${restoreCount}`}
-						extensions={extra.extensions}
-						initial={value}
-						label={label}
-						placeholder={placeholder}
-						rows={rows}
-						autoFocus={autoFocus || focusOnUpgrade}
-						onChange={(next) => {
-							latest.current = next
-							setValue(next)
-							if (validationError !== undefined) setValidationError(undefined)
-						}}
-						onSubmit={submit}
-						insertRef={richInsert}
-					/>
-				</>
-			) : (
-				<TextField
-					name={name}
-					isRequired={required}
-					maxLength={maxLength}
-					value={value}
-					aria-label={label}
-					onChange={(next) => {
-						latest.current = next
-						setValue(next)
-						if (validationError !== undefined) setValidationError(undefined)
-					}}
-					fullWidth
-				>
-					<TextArea
-						id={fieldId}
-						rows={rows}
-						placeholder={placeholder}
-						autoFocus={autoFocus}
-						className={format === 'markdown' ? 'font-mono' : undefined}
-						onFocus={() => {
-							if (
-								deferRich &&
-								mode === 'source' &&
-								format === 'markdown' &&
-								preferredMode() !== 'source'
-							) {
-								setFocusOnUpgrade(true)
-								triggerUpgradeRef.current?.()
-							}
-						}}
-						onBlur={() => {
-							setFocusOnUpgrade(false)
-						}}
-					/>
-				</TextField>
-			)}
+			{editorBody}
 			{(hint !== undefined || showCount) && (
 				<div className="text-ink-weak flex items-start justify-between gap-3 text-meta">
 					<span>{hint}</span>
-					{showCount && (
-						<span
-							className={`tabular-nums ${overLimit ? 'text-danger font-bold' : ''}`}
-							aria-live="polite"
-						>
-							{value.length} / {maxLength}
-						</span>
-					)}
+					{countIndicator}
 				</div>
 			)}
 			<ConfirmDialog

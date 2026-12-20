@@ -67,10 +67,10 @@ export function UserMenu({
 							href={signInHref}
 							tone="primary"
 							aria-label={t`登录`}
-							className="flex-1 rail-mini:w-10 rail-mini:flex-none rail-mini:px-0"
+							className="flex-1 overflow-hidden transition-[width,padding,background-color,color,transform] duration-300 ease-[var(--stage-ease)] rail-mini:w-10 rail-mini:flex-none rail-mini:px-0"
 						>
-							<LogIn aria-hidden />
-							<span className="rail-mini:hidden">
+							<LogIn aria-hidden className="shrink-0" />
+							<span className="truncate rail-mini:hidden">
 								<Trans>登录</Trans>
 							</span>
 						</ButtonAnchor>
@@ -299,14 +299,14 @@ function AccountMenu({
 					className="hover:bg-hover active:bg-pressed flex h-11 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-[2px] px-1.5 text-left whitespace-nowrap outline-none data-[focus-visible=true]:outline-2 data-[focus-visible=true]:-outline-offset-2 data-[focus-visible=true]:outline-[var(--c-accent)]"
 				>
 					<UserAvatar user={user} />
-					<span className="min-w-0 flex-1 leading-tight transition-opacity duration-200 rail-mini:opacity-0">
+					<span className="min-w-0 flex-1 leading-tight transition-opacity duration-300 ease-[var(--stage-ease)] rail-mini:opacity-0">
 						<span className="text-ink-strong block truncate font-bold">{name}</span>
 						{role !== undefined && <span className="text-ink-weak block text-meta">{role}</span>}
 					</span>
 					<Ellipsis
 						aria-hidden
 						size={16}
-						className="text-ink-weak shrink-0 transition-opacity duration-200 rail-mini:opacity-0"
+						className="text-ink-weak shrink-0 transition-opacity duration-300 ease-[var(--stage-ease)] rail-mini:opacity-0"
 					/>
 				</Dropdown.Trigger>
 			) : (

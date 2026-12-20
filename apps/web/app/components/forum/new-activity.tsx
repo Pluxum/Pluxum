@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useRef, useState } from 'react'
 
-import { Button } from '@pluxum/ui'
+import { Button, scrollIntoViewSmart } from '@pluxum/ui'
 
 // Stuck, the prompt clears the sticky head above it (the phone's top bar, or the pane's head on
 // wide screens); in place, it straddles the top edge of the list it belongs to.
@@ -42,8 +42,7 @@ export function NewActivityPrompt({
 		if (reveal !== 'top' || top === null) return
 		const margin = Number.parseFloat(getComputedStyle(top).scrollMarginTop) || 0
 		if (top.getBoundingClientRect().top < margin) {
-			const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-			top.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
+			scrollIntoViewSmart(top, { block: 'start', behavior: 'smooth' })
 		}
 	}
 

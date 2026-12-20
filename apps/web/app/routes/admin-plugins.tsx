@@ -988,15 +988,17 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								</ul>
 							</div>
 
-							{/* Animated right pane: slides & fades in when a plugin is selected. */}
+							{/* Animated right pane: slides & fades in/out while keeping its box during exit. */}
 							<div
 								ref={detailRef}
 								aria-hidden={!splitOpen}
 								inert={!splitOpen}
-								className={`min-w-0 transition-[opacity,transform,margin] duration-300 ease-[var(--stage-ease)] motion-reduce:transition-none ${
+								className={`min-w-0 transition-[opacity,translate,margin] duration-300 ease-[var(--stage-ease)] motion-reduce:transition-none ${
 									splitOpen
 										? 'flex-1 translate-x-0 opacity-100 lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] lg:ml-5 lg:max-h-[calc(100vh-var(--h-pane-bar)-32px)] lg:overflow-y-auto'
-										: 'pointer-events-none h-0 w-0 flex-none translate-x-4 overflow-hidden opacity-0 lg:ml-0'
+										: activeDetailPlugin !== undefined
+											? 'pointer-events-none flex-1 translate-x-4 opacity-0 lg:ml-5 max-lg:h-0 max-lg:overflow-hidden'
+											: 'pointer-events-none h-0 w-0 flex-none translate-x-4 overflow-hidden opacity-0 lg:ml-0'
 								}`}
 							>
 								{activeDetailPlugin && (

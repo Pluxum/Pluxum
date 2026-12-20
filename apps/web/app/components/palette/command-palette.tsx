@@ -29,6 +29,7 @@ import { parsePaletteQuery, rank } from '../../lib/palette'
 import { THEMES } from '../../lib/theme'
 import { useStageNavigate } from '../stage/stage'
 import { chooseTheme } from '../shell/theme-picker'
+import { withThemeReveal } from '../../lib/view-transition'
 import { loginHref } from '../../lib/login'
 import { appHotkeys, type HotkeyId } from '../../lib/hotkeys'
 import { KeyboardScope } from '@pluxum/ui'
@@ -315,7 +316,10 @@ function CommandPalette({
 					icon: PaletteIcon,
 					run: () => {
 						onClose()
-						chooseTheme(theme.id)
+						withThemeReveal(() => chooseTheme(theme.id), {
+							x: window.innerWidth / 2,
+							y: window.innerHeight / 2,
+						})
 					},
 				}
 			}),

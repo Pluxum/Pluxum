@@ -1,5 +1,6 @@
 import Lenis from 'lenis'
 import { type RefObject, useEffect } from 'react'
+import { registerScrollHandler, type ScrollIntoViewOptions } from '@pluxum/ui'
 
 /*
  * Smooth wheel scrolling (Lenis) for mouse and trackpad. Touch keeps the platform's own scrolling,
@@ -64,6 +65,13 @@ const NESTED_SCROLL_GUARD =
 
 function shouldYieldWheel(event: Event, wrapper: HTMLElement | Window): boolean {
 	if (pageLocked()) return true
+	if (
+		wrapper instanceof Window &&
+		document.documentElement.scrollHeight <= window.innerHeight + 1 &&
+		document.documentElement.scrollWidth <= window.innerWidth + 1
+	) {
+		return true
+	}
 	const rawTarget = event.target
 	let el: Element | null =
 		rawTarget instanceof Element
@@ -72,32 +80,31 @@ function shouldYieldWheel(event: Event, wrapper: HTMLElement | Window): boolean 
 				? rawTarget.parentElement
 				: null
 	const boundary = wrapper instanceof Window ? document.documentElement : wrapper
+	const deltaY = event instanceof WheelEvent ? event.deltaY : 0
+	const deltaX = event instanceof WheelEvent ? event.deltaX : 0
 	while (el !== null && el !== boundary) {
 		if (el.matches(NESTED_SCROLL_GUARD)) return true
-		if (el instanceof HTMLElement && event instanceof WheelEvent) {
-			const style = window.getComputedStyle(el)
-			if (
-				/(auto|scroll|overlay)/.test(style.overflowY) &&
-				el.scrollHeight > el.clientHeight + 1 &&
-				event.deltaY !== 0
-			) {
-				if (
-					(event.deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) ||
-					(event.deltaY < 0 && el.scrollTop > 1)
-				) {
-					return true
+		if (el instanceof HTMLElement && (deltaY !== 0 || deltaX !== 0)) {
+			const canScrollY = deltaY !== 0 && el.scrollHeight > el.clientHeight + 1
+			const canScrollX = deltaX !== 0 && el.scrollWidth > el.clientWidth + 1
+			// Skip getComputedStyle for elements that cannot overflow along the wheel axis.
+			if (canScrollY || canScrollX) {
+				const style = window.getComputedStyle(el)
+				if (canScrollY && /(auto|scroll|overlay)/.test(style.overflowY)) {
+					if (
+						(deltaY > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1) ||
+						(deltaY < 0 && el.scrollTop > 1)
+					) {
+						return true
+					}
 				}
-			}
-			if (
-				/(auto|scroll|overlay)/.test(style.overflowX) &&
-				el.scrollWidth > el.clientWidth + 1 &&
-				event.deltaX !== 0
-			) {
-				if (
-					(event.deltaX > 0 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1) ||
-					(event.deltaX < 0 && el.scrollLeft > 1)
-				) {
-					return true
+				if (canScrollX && /(auto|scroll|overlay)/.test(style.overflowX)) {
+					if (
+						(deltaX > 0 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1) ||
+						(deltaX < 0 && el.scrollLeft > 1)
+					) {
+						return true
+					}
 				}
 			}
 		}
@@ -143,12 +150,15 @@ export function useSmoothScroll(ref: RefObject<HTMLElement | null>, enabled = tr
 /** Smooth wheel scrolling of the document. Draws nothing. */
 export function WindowSmoothScroll() {
 	useEffect(() => {
-		if (!wanted()) return undefined
-		const lenis = create(window)
-		instances.set(window, lenis)
+		registerScrollHandler(scrollWithLenis)
+		const lenis = wanted() ? create(window) : undefined
+		if (lenis !== undefined) instances.set(window, lenis)
 		return () => {
-			instances.delete(window)
-			lenis.destroy()
+			registerScrollHandler(null)
+			if (lenis !== undefined) {
+				instances.delete(window)
+				lenis.destroy()
+			}
 		}
 	}, [])
 	return null
@@ -167,11 +177,41 @@ export function jumpPaneTo(element: HTMLElement, top: number) {
 	lenis.scrollTo(top, { immediate: true, force: true })
 }
 
-/**
- * Scrolls `element` into view inside its smooth-scrolling pane (accounting for any sticky pane
- * header), or falls back to native `scrollIntoView` when Lenis is inactive.
- */
-export function scrollElementIntoView(element: HTMLElement) {
+function targetScrollTopFor(
+	containerTop: number,
+	containerHeight: number,
+	containerScrollTop: number,
+	elementRect: DOMRect,
+	headHeight: number,
+	block: ScrollLogicalPosition,
+): number | null {
+	const visibleTop = containerTop + headHeight + 8
+	const visibleBottom = containerTop + containerHeight - 8
+	if (block === 'start') {
+		return Math.max(0, containerScrollTop + (elementRect.top - visibleTop))
+	}
+	if (block === 'end') {
+		return Math.max(0, containerScrollTop + (elementRect.bottom - visibleBottom))
+	}
+	if (block === 'center') {
+		const center = visibleTop + (visibleBottom - visibleTop) / 2
+		return Math.max(0, containerScrollTop + (elementRect.top + elementRect.height / 2 - center))
+	}
+	if (elementRect.top < visibleTop) {
+		return Math.max(0, containerScrollTop + (elementRect.top - visibleTop))
+	}
+	if (elementRect.bottom > visibleBottom) {
+		return Math.max(0, containerScrollTop + (elementRect.bottom - visibleBottom))
+	}
+	return null
+}
+
+function scrollWithLenis(element: HTMLElement, options?: ScrollIntoViewOptions): boolean {
+	const block = options?.block ?? 'nearest'
+	const immediate =
+		options?.behavior === 'auto' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+	const scrollOpts = immediate ? { immediate: true, force: true } : { duration: 0.28, force: true }
+
 	let cursor: HTMLElement | null = element.parentElement
 	while (cursor !== null) {
 		const lenis = instances.get(cursor)
@@ -179,18 +219,47 @@ export function scrollElementIntoView(element: HTMLElement) {
 			const paneRect = cursor.getBoundingClientRect()
 			const elRect = element.getBoundingClientRect()
 			const headHeight = cursor.querySelector<HTMLElement>('.lg\\:pane-bar')?.offsetHeight ?? 0
-			const visibleTop = paneRect.top + headHeight + 8
-			const visibleBottom = paneRect.bottom - 8
-			if (elRect.top < visibleTop) {
-				lenis.scrollTo(Math.max(0, cursor.scrollTop + (elRect.top - visibleTop)), {
-					duration: 0.25,
-				})
-			} else if (elRect.bottom > visibleBottom) {
-				lenis.scrollTo(cursor.scrollTop + (elRect.bottom - visibleBottom), { duration: 0.25 })
-			}
-			return
+			const nextTop = targetScrollTopFor(
+				paneRect.top,
+				paneRect.height,
+				cursor.scrollTop,
+				elRect,
+				headHeight,
+				block,
+			)
+			if (nextTop !== null) lenis.scrollTo(nextTop, scrollOpts)
+			return true
 		}
 		cursor = cursor.parentElement
 	}
-	element.scrollIntoView({ block: 'nearest' })
+
+	const windowLenis = instances.get(window)
+	if (windowLenis !== undefined && document.documentElement.scrollHeight > window.innerHeight + 1) {
+		const elRect = element.getBoundingClientRect()
+		const headerHeight = document.querySelector<HTMLElement>('header')?.offsetHeight ?? 0
+		const nextTop = targetScrollTopFor(
+			0,
+			window.innerHeight,
+			window.scrollY,
+			elRect,
+			headerHeight,
+			block,
+		)
+		if (nextTop !== null) windowLenis.scrollTo(nextTop, scrollOpts)
+		return true
+	}
+	return false
+}
+
+/**
+ * Scrolls `element` into view inside its smooth-scrolling pane (accounting for any sticky pane
+ * header), or falls back to native `scrollIntoView` when Lenis is inactive.
+ */
+export function scrollElementIntoView(element: HTMLElement, options?: ScrollIntoViewOptions) {
+	if (scrollWithLenis(element, options)) return
+	element.scrollIntoView({
+		block: options?.block ?? 'nearest',
+		inline: options?.inline ?? 'nearest',
+		behavior: options?.behavior ?? 'auto',
+	})
 }

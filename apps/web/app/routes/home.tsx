@@ -270,23 +270,25 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 							reveal="top"
 						/>
 						{recentThreads.items.length === 0 ? (
-							feed.tab === 'following' ? (
-								<EmptyState
-									icon={UserRoundPlus}
-									title={t`暂无关注内容`}
-									hint={t`关注用户或版块后，新帖会出现在这里。`}
-									action={
-										<ButtonLink to="/" tone="secondary" size="sm">
-											<Trans>浏览最新讨论</Trans>
-										</ButtonLink>
-									}
-								/>
-							) : (
-								<EmptyState icon={MessagesSquare} title={t`暂无讨论`} />
-							)
+							<div className="[view-transition-name:stage-tab-content]">
+								{feed.tab === 'following' ? (
+									<EmptyState
+										icon={UserRoundPlus}
+										title={t`暂无关注内容`}
+										hint={t`关注用户或版块后，新帖会出现在这里。`}
+										action={
+											<ButtonLink to="/" tone="secondary" size="sm">
+												<Trans>浏览最新讨论</Trans>
+											</ButtonLink>
+										}
+									/>
+								) : (
+									<EmptyState icon={MessagesSquare} title={t`暂无讨论`} />
+								)}
+							</div>
 						) : (
 							// The same rows as a category's list; the overview's mix of categories shows each row's.
-							<div className="@container/threads">
+							<div className="@container/threads [view-transition-name:stage-tab-content]">
 								<ThreadList
 									items={recentThreads.items}
 									hrefOf={(item) => `/c/${item.category.slug}/t/${item.ref}`}

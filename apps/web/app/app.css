@@ -1002,6 +1002,44 @@
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-accent) 70%, transparent);
 	}
 	/*
+	 * Unified flat editor frame (used by the inline thread reply area): sits directly on the page
+	 * with a single border and hairline-separated toolbar/footer instead of a dark well inside a
+	 * raised grey panel.
+	 */
+	.composer-frame {
+		border: 1px solid var(--c-line);
+		border-radius: 2px;
+		background: var(--c-page);
+		transition: border-color 120ms;
+	}
+	.composer-frame:hover {
+		border-color: color-mix(in srgb, var(--c-text-weak) 55%, var(--c-line));
+	}
+	.composer-frame:focus-within {
+		border-color: color-mix(in srgb, var(--c-accent) 75%, transparent);
+	}
+	.composer-frame .composer {
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+	.composer-frame .composer-toolbar {
+		padding: 6px 8px;
+		border-bottom: 1px solid var(--c-line-soft);
+	}
+	.composer-frame .textarea {
+		border: 0;
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+		padding: 12px 14px;
+	}
+	.composer-frame .textarea:focus,
+	.composer-frame .textarea[data-focused='true'] {
+		outline: none;
+		box-shadow: none;
+	}
+	/*
 	 * The groups are `display: contents`, so the toolbar wraps button by button instead of group by
 	 * group: a narrow box gets full rows instead of a row per group. A group still opens with a wider
 	 * gap, and the last one (undo / redo) stays in one piece at the end of its row.
@@ -1151,6 +1189,18 @@
 	.bottom-sheet-modal[data-exiting] {
 		animation: sheet-slide-down 200ms var(--stage-ease-in) forwards;
 	}
+	/* Drag-dismiss animates Dialog directly from its live dragY to 100%; hold Modal alive without jumping. */
+	@keyframes sheet-exit-hold {
+		from {
+			opacity: 1;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+	.bottom-sheet-modal[data-exiting][data-drag-dismiss='true'] {
+		animation: sheet-exit-hold 200ms linear forwards;
+	}
 }
 
 /*
@@ -1190,8 +1240,14 @@
 	from {
 		opacity: 0;
 	}
+	to {
+		opacity: 1;
+	}
 }
 @keyframes stage-fade-out {
+	from {
+		opacity: 1;
+	}
 	to {
 		opacity: 0;
 	}
@@ -1289,6 +1345,9 @@
 :root[data-stage-motion='pop']::view-transition-old(stage-list-side):only-child {
 	animation: stage-exit-to-left 160ms var(--stage-ease-in) both;
 }
+:root[data-stage-motion='pop']::view-transition-old(stage-list):only-child {
+	animation: stage-fade-out 130ms linear both;
+}
 :root[data-stage-motion='pop']::view-transition-new(stage-list):only-child {
 	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
 }
@@ -1319,25 +1378,28 @@
  * underline slides across.
  */
 :root[data-stage-motion='tab']::view-transition-group(stage-list),
-:root[data-stage-motion='tab']::view-transition-group(stage-list-side) {
+:root[data-stage-motion='tab']::view-transition-group(stage-list-side),
+:root[data-stage-motion='tab']::view-transition-group(stage-page) {
 	animation: none;
 }
 :root[data-stage-motion='tab']::view-transition-old(stage-list),
-:root[data-stage-motion='tab']::view-transition-old(stage-list-side) {
+:root[data-stage-motion='tab']::view-transition-old(stage-list-side),
+:root[data-stage-motion='tab']::view-transition-old(stage-page) {
 	display: none;
 }
 :root[data-stage-motion='tab']::view-transition-new(stage-list),
-:root[data-stage-motion='tab']::view-transition-new(stage-list-side) {
+:root[data-stage-motion='tab']::view-transition-new(stage-list-side),
+:root[data-stage-motion='tab']::view-transition-new(stage-page) {
 	animation: none;
 }
-::view-transition-group(stage-tab-content) {
+:root[data-stage-motion='tab']::view-transition-group(stage-tab-content) {
 	overflow: clip;
 }
-::view-transition-old(stage-tab-content) {
+:root[data-stage-motion='tab']::view-transition-old(stage-tab-content) {
 	height: auto;
 	animation: stage-sink-out var(--stage-duration-out) var(--stage-ease-in) both;
 }
-::view-transition-new(stage-tab-content) {
+:root[data-stage-motion='tab']::view-transition-new(stage-tab-content) {
 	height: auto;
 	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
 }
@@ -1398,7 +1460,8 @@
  * it: the panes drop their names while the transition is captured.
  */
 :root[data-stage-motion='theme'] *,
-:root[data-stage-motion='theme'] *::before {
+:root[data-stage-motion='theme'] *::before,
+:root[data-stage-motion='theme'] *::after {
 	view-transition-name: none !important;
 }
 /* HeroUI takes the root out of view transitions (`:root { view-transition-name: none }`); the
@@ -1444,6 +1507,10 @@
 	}
 }
 @keyframes palette-out {
+	from {
+		opacity: 1;
+		transform: translate3d(0, 0, 0) scale(1);
+	}
 	to {
 		opacity: 0;
 		transform: translate3d(0, -4px, 0) scale(0.99);
@@ -1461,24 +1528,29 @@
 		transform: translate3d(0, 20px, 0);
 	}
 }
-@keyframes popover-in {
+/* Literal transform values (no custom properties inside keyframes) keep WebKit on the compositor. */
+@keyframes popover-in-top {
 	from {
 		opacity: 0;
-		transform: translate3d(var(--pop-x, 0px), var(--pop-y, -4px), 0) scale(0.98);
+		transform: translate3d(0, 4px, 0) scale(0.98);
 	}
 }
-@keyframes nav-progress-trickle {
-	0% {
-		transform: scaleX(0);
+@keyframes popover-in-bottom {
+	from {
+		opacity: 0;
+		transform: translate3d(0, -4px, 0) scale(0.98);
 	}
-	25% {
-		transform: scaleX(0.38);
+}
+@keyframes popover-in-left {
+	from {
+		opacity: 0;
+		transform: translate3d(4px, 0, 0) scale(0.98);
 	}
-	65% {
-		transform: scaleX(0.72);
-	}
-	100% {
-		transform: scaleX(0.86);
+}
+@keyframes popover-in-right {
+	from {
+		opacity: 0;
+		transform: translate3d(-4px, 0, 0) scale(0.98);
 	}
 }
 @keyframes like-pop {
@@ -1520,8 +1592,8 @@
 @utility animate-like-pop {
 	animation: like-pop 420ms var(--stage-ease) both;
 }
-.nav-progress-bar--loading {
-	animation: nav-progress-trickle 6s cubic-bezier(0.1, 0.8, 0.2, 1) forwards;
+@utility animate-fade-in {
+	animation: stage-fade-in 160ms var(--stage-ease) both;
 }
 .palette-overlay[data-entering] {
 	animation: stage-fade-in 180ms linear both;
@@ -1535,28 +1607,57 @@
 .palette-overlay[data-exiting] .palette-modal {
 	animation: palette-out 140ms var(--stage-ease-in) both;
 }
-.popover-motion[data-placement='top'] {
-	--pop-y: 4px;
-	--pop-x: 0px;
+/* Unify popover, dropdown, tooltip, and modal motion across custom and HeroUI overlays. */
+/* Exclude rail-account-popover and rail-tooltip which own their dedicated slide-from-rail motion. */
+:is(.popover-motion, .popover, .dropdown__popover, .tooltip):not(
+		.rail-account-popover,
+		.rail-tooltip
+	)[data-entering] {
+	animation: popover-in-bottom 150ms var(--stage-ease) both;
 }
-.popover-motion[data-placement='bottom'] {
-	--pop-y: -4px;
-	--pop-x: 0px;
+:is(.popover-motion, .popover, .dropdown__popover, .tooltip):not(
+		.rail-account-popover,
+		.rail-tooltip
+	)[data-entering][data-placement^='top'] {
+	animation-name: popover-in-top;
 }
-.popover-motion[data-placement='left'] {
-	--pop-x: 4px;
-	--pop-y: 0px;
+:is(.popover-motion, .popover, .dropdown__popover, .tooltip):not(
+		.rail-account-popover,
+		.rail-tooltip
+	)[data-entering][data-placement^='bottom'] {
+	animation-name: popover-in-bottom;
 }
-.popover-motion[data-placement='right'] {
-	--pop-x: -4px;
-	--pop-y: 0px;
+:is(.popover-motion, .popover, .dropdown__popover, .tooltip):not(
+		.rail-account-popover,
+		.rail-tooltip
+	)[data-entering][data-placement^='left'] {
+	animation-name: popover-in-left;
 }
-.popover-motion[data-entering] {
-	animation: popover-in 150ms var(--stage-ease) both;
+:is(.popover-motion, .popover, .dropdown__popover, .tooltip):not(
+		.rail-account-popover,
+		.rail-tooltip
+	)[data-entering][data-placement^='right'] {
+	animation-name: popover-in-right;
 }
-.popover-motion[data-exiting] {
+:is(.popover-motion, .popover, .dropdown__popover, .tooltip):not(
+		.rail-account-popover,
+		.rail-tooltip
+	)[data-exiting],
+:is(.popover-motion, .popover, .dropdown__popover, .tooltip):not(
+		.rail-account-popover,
+		.rail-tooltip
+	)[data-exiting][data-placement] {
 	animation: stage-fade-out 100ms linear;
 	pointer-events: none;
+}
+:is(.modal__container, .alert-dialog__container):not(.modal__container--full)[data-entering] {
+	animation: palette-in 220ms var(--stage-ease) both;
+}
+:is(.modal__container, .alert-dialog__container):not(.modal__container--full)[data-exiting],
+:is(.modal__container, .alert-dialog__container):not(
+		.modal__container--full
+	)[data-exiting][data-placement] {
+	animation: palette-out 140ms var(--stage-ease-in);
 }
 
 /* Rail account drawer popover: flat, zero shadow, docked flush to rail right edge and viewport bottom. */

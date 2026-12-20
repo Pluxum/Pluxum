@@ -147,9 +147,18 @@ function Dock({
 	const [unexpectedFailure, setUnexpectedFailure] = useState<string | undefined>(undefined)
 	const [confirmDiscard, setConfirmDiscard] = useState(false)
 	const [hasLocalText, setHasLocalText] = useState(false)
+	const [pendingDest, setPendingDest] = useState<string | null>(null)
 	const insertRef = useRef<InsertAttachment | null>(null)
+	const closedRef = useRef(false)
 	const busy = fetcher.state !== 'idle'
 	const error = fetcher.state === 'idle' ? (fetcher.data?.error ?? unexpectedFailure) : undefined
+
+	const finishClose = useCallback(() => {
+		if (closedRef.current) return
+		closedRef.current = true
+		onClose()
+		if (pendingDest !== null) void navigate(pendingDest)
+	}, [navigate, onClose, pendingDest])
 
 	const requestClose = () => {
 		if (!isDraftsAvailable() && hasLocalText) {
@@ -161,9 +170,9 @@ function Dock({
 
 	useEffect(() => {
 		if (!closing) return undefined
-		const timer = window.setTimeout(onClose, 220)
+		const timer = window.setTimeout(finishClose, 220)
 		return () => window.clearTimeout(timer)
-	}, [closing, onClose])
+	}, [closing, finishClose])
 
 	if (busy && !wasBusy) {
 		setWasBusy(true)
@@ -171,9 +180,9 @@ function Dock({
 	} else if (!busy && wasBusy) {
 		setWasBusy(false)
 		if (fetcher.data?.ok === true) {
-			const dest = fetcher.data.redirectTo
+			// Finish the dock slide-down before starting the stage view transition so neither freezes.
+			setPendingDest(fetcher.data.redirectTo)
 			setClosing(true)
-			void navigate(dest)
 		} else if (fetcher.data?.error === undefined) {
 			// Network or 5xx failure returned no structured error payload: keep draft open and report.
 			setUnexpectedFailure(t`发送失败，网络异常或服务器未响应，请重试。`)
@@ -187,7 +196,7 @@ function Dock({
 			<aside
 				aria-label={t`创作抽屉`}
 				onAnimationEnd={(event) => {
-					if (closing && event.target === event.currentTarget) onClose()
+					if (closing && event.target === event.currentTarget) finishClose()
 				}}
 				className={`border-line bg-panel shadow-overlay fixed right-4 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-[2px] border border-b-0 transition-[width,height] duration-250 ease-[var(--stage-ease)] max-sm:right-0 max-sm:left-0 max-sm:w-auto ${
 					closing ? 'animate-dock-out pointer-events-none' : 'animate-dock-in'

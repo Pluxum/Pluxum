@@ -74,20 +74,24 @@ export { StageLink, useStageNavigate } from '@pluxum/ui'
  */
 export function StageMotionSync() {
 	const stage = useStage()
-	const { pathname } = useLocation()
-	const previous = useRef<{ stage: ResolvedStage; pathname: string } | null>(null)
+	const { pathname, search } = useLocation()
+	const previous = useRef<{ stage: ResolvedStage; pathname: string; search: string } | null>(null)
 	useLayoutEffect(() => {
 		const from = previous.current
-		previous.current = { stage, pathname }
+		previous.current = { stage, pathname, search }
 		let motion: StageMotion = from === null ? 'none' : stageMotion(from.stage, stage)
 		// Another standalone page (the overview, notifications, moderation) takes the same pane.
 		if (motion === 'none' && from !== null && stage.depth === 0) {
-			motion = pageMotion(from.pathname, pathname)
+			if (from.pathname === pathname && from.search !== search && pathname === '/') {
+				motion = 'tab'
+			} else {
+				motion = pageMotion(from.pathname, pathname)
+			}
 		}
 		const root = document.documentElement
 		root.dataset.stageMotion = motion
 		root.dataset.stageDepth = String(stage.depth)
-	}, [stage, pathname])
+	}, [stage, pathname, search])
 	return null
 }
 
@@ -96,7 +100,8 @@ export function StageMotionSync() {
 const LIST_WIDE =
 	'min-w-0 flex-1 px-4 py-5 [view-transition-name:stage-list] lg:overflow-x-hidden lg:overflow-y-auto lg:px-10 lg:pt-0 lg:pb-7'
 const LIST_NARROW =
-	'border-line-soft bg-page shrink-0 border-r pb-5 [view-transition-name:stage-list-side] max-lg:hidden lg:overflow-x-hidden lg:overflow-y-auto'
+	'border-line-soft bg-page shrink-0 border-r pb-5 max-lg:hidden lg:overflow-x-hidden lg:overflow-y-auto'
+const LIST_NARROW_VT = '[view-transition-name:stage-list-side]'
 /** The narrow list's width, open and folded away (focus reading). */
 const LIST_NARROW_OPEN = 'w-[280px] px-4 xl:w-[320px] 2xl:w-[380px]'
 const LIST_NARROW_FOLDED = 'w-0 px-0 border-transparent opacity-0'
@@ -257,7 +262,7 @@ export function StageSplit({
 				inert={focus}
 				className={
 					detailOpen
-						? `${LIST_NARROW} ${motion} ${focus ? LIST_NARROW_FOLDED : LIST_NARROW_OPEN}`
+						? `${LIST_NARROW} ${focus ? '' : LIST_NARROW_VT} ${motion} ${focus ? LIST_NARROW_FOLDED : LIST_NARROW_OPEN}`
 						: LIST_WIDE
 				}
 			>

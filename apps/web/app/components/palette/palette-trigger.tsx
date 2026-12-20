@@ -40,7 +40,7 @@ export function PaletteTrigger({
 					onClick={() => open()}
 					aria-label={label}
 					aria-keyshortcuts="Control+K Meta+K /"
-					className={`hover:border-ink-weak flex h-control w-full cursor-pointer items-center gap-2 overflow-hidden rounded-[2px] border pr-2 pl-[9px] text-ui whitespace-nowrap transition-[border-color,background-color,color] duration-200 ease-[var(--stage-ease)] active:scale-[0.97] ${
+					className={`hover:border-ink-weak flex h-control w-full cursor-pointer items-center gap-2 overflow-hidden rounded-[2px] border pr-2 pl-[9px] text-ui whitespace-nowrap transition-[border-color,background-color,color,scale] duration-200 ease-[var(--stage-ease)] active:scale-[0.97] ${
 						active
 							? 'border-accent bg-selected text-ink-strong'
 							: 'border-line bg-page text-ink-weak'

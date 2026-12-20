@@ -244,25 +244,27 @@ export function HoverCards() {
 	})
 	const shown = preview.data ?? null
 	const openFloor = activeOpen?.target.kind === 'thread' ? activeOpen.target.floor : null
-	const activeDisplayed =
-		displayed !== null && displayed.locationKey === location.key ? displayed : null
 	if (
 		activeOpen !== null &&
 		shown !== null &&
-		(activeDisplayed?.card !== shown || activeDisplayed.floor !== openFloor)
+		(displayed?.card !== shown ||
+			displayed.floor !== openFloor ||
+			displayed.locationKey !== location.key)
 	) {
 		setDisplayed({ card: shown, floor: openFloor, locationKey: location.key })
 	}
-	if (activeDisplayed === null) return null
-	const shownCard = activeDisplayed.card
+	if (displayed === null) return null
+	const shownCard = displayed.card
 	// Named locals: a member expression inside `t` would become an anonymous `{0}` placeholder.
 	const noteAuthor = shownCard.kind === 'thread' ? shownCard.author : ''
-	const floor = activeDisplayed.floor
+	const floor = displayed.floor
 	const threads = shownCard.kind === 'user' ? shownCard.threads : 0
 	const posts = shownCard.kind === 'user' ? shownCard.posts : 0
+	const popoverOpen =
+		activeOpen !== null && shown !== null && displayed.locationKey === activeOpen.locationKey
 	return (
 		<Popover
-			isOpen={activeOpen !== null && shown !== null}
+			isOpen={popoverOpen}
 			onOpenChange={(isOpen) => {
 				if (!isOpen) closeNow()
 			}}

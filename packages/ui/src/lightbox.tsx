@@ -300,13 +300,10 @@ function Viewer({
 											applyScale(scale > 1 ? 1 : 2)
 										}}
 										style={{
-											transform:
-												scale === 1 && offset.x === 0 && offset.y === 0
-													? undefined
-													: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
+											transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
 											transition: panning ? 'none' : 'transform 160ms var(--stage-ease)',
 										}}
-										className={`max-h-full max-w-full rounded-[2px] object-contain select-none ${
+										className={`animate-fade-in max-h-full max-w-full rounded-[2px] object-contain select-none ${
 											scale > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
 										}`}
 									/>

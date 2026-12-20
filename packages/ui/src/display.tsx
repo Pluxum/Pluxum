@@ -393,12 +393,15 @@ const NOTICE: Record<NoticeTone, { icon: LucideIcon; className: string }> = {
 export function Notice({
 	tone = 'info',
 	icon,
+	animate = false,
 	children,
 	className,
 }: {
 	tone?: NoticeTone
 	/** Replaces the tone's default icon. */
 	icon?: LucideIcon
+	/** Play a short entrance animation for dynamically appearing alerts. */
+	animate?: boolean
 	children: React.ReactNode
 	className?: string
 }) {
@@ -407,7 +410,7 @@ export function Notice({
 	return (
 		<div
 			role={tone === 'danger' || tone === 'warning' ? 'alert' : 'status'}
-			className={`animate-notice-in flex items-start gap-2.5 rounded-[2px] border px-4 py-3 ${toneClass} ${className ?? ''}`}
+			className={`${animate ? 'animate-notice-in ' : ''}flex items-start gap-2.5 rounded-[2px] border px-4 py-3 ${toneClass} ${className ?? ''}`}
 		>
 			<Icon aria-hidden size={16} className="mt-px shrink-0" />
 			<div className="min-w-0 flex-1">{children}</div>
@@ -418,7 +421,11 @@ export function Notice({
 /** The API's message for a failed form submission, if there is one. */
 export function FormError({ message }: { message: string | undefined }) {
 	if (message === undefined) return null
-	return <Notice tone="danger">{message}</Notice>
+	return (
+		<Notice tone="danger" animate>
+			{message}
+		</Notice>
+	)
 }
 
 /** Page-header navigation with a single sliding fill shared by all segments. */

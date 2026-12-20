@@ -29,12 +29,14 @@ export function BottomSheet({
 	const [trackedOpen, setTrackedOpen] = useState(isOpen)
 	const [dragY, setDragY] = useState(0)
 	const [dragging, setDragging] = useState(false)
+	const [dragDismissing, setDragDismissing] = useState(false)
 	const dragStartRef = useRef<{ y: number; time: number; pointerId: number } | null>(null)
 	if (trackedOpen !== isOpen) {
 		setTrackedOpen(isOpen)
-		if (!isOpen) {
+		if (isOpen) {
 			setDragY(0)
 			setDragging(false)
+			setDragDismissing(false)
 		}
 	}
 
@@ -73,10 +75,13 @@ export function BottomSheet({
 		const elapsed = Math.max(1, event.timeStamp - start.time)
 		const velocity = dy / elapsed
 		setDragging(false)
-		setDragY(0)
 		if (event.type === 'pointerup' && (dy > 88 || (dy > 28 && velocity > 0.45))) {
+			// Keep the dragged offset and slide straight down off-screen instead of snapping back to 0.
+			setDragDismissing(true)
 			close()
+			return
 		}
+		setDragY(0)
 	}
 
 	return (
@@ -84,17 +89,20 @@ export function BottomSheet({
 			isOpen={isOpen}
 			onOpenChange={onOpenChange}
 			isDismissable={isDismissable}
-			className="bottom-sheet-overlay bg-scrim fixed inset-0 z-40 flex flex-col justify-end"
+			className="bottom-sheet-overlay bg-scrim fixed inset-0 z-(--z-index-overlay) flex flex-col justify-end"
 		>
-			<Modal className="bottom-sheet-modal w-full outline-none">
+			<Modal
+				data-drag-dismiss={dragDismissing ? 'true' : undefined}
+				className="bottom-sheet-modal w-full outline-none"
+			>
 				<Dialog
 					style={{
-						transform: dragY > 0 ? `translate3d(0, ${dragY}px, 0)` : undefined,
+						transform: dragDismissing ? 'translate3d(0, 100%, 0)' : `translate3d(0, ${dragY}px, 0)`,
 						transition: dragging
 							? 'none'
-							: dragY > 0
-								? 'transform 200ms var(--stage-ease)'
-								: undefined,
+							: dragDismissing
+								? 'transform 200ms var(--stage-ease-in)'
+								: 'transform 200ms var(--stage-ease)',
 					}}
 					className="border-line bg-panel shadow-overlay flex max-h-[85dvh] w-full flex-col rounded-t-[2px] border-t pb-[env(safe-area-inset-bottom)] outline-none"
 				>

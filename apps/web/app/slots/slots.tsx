@@ -553,9 +553,31 @@ export function CategoryBadgeSlots({ categoryId }: { categoryId: string }) {
 	))
 }
 
-/** What running extensions put in a thread's header bar (presence, live mode). */
-export function ThreadHeaderSlots({ thread }: { thread: ThreadDto }) {
-	return useFilled('thread.header').map(([extId, Component]) => (
-		<Component key={`${extId}:${thread.id}`} thread={thread} />
-	))
+const THREAD_HEADER_META_IDS = new Set(['forum-presence'])
+const THREAD_HEADER_ACTION_IDS = new Set(['forum-annotations'])
+
+/**
+ * What running extensions put in a thread's header area.
+ * - `meta`: inline status items shown beside the reply count (presence)
+ * - `actions`: compact toggle controls right-aligned on the meta row (annotations)
+ * - `banners`: full-width bars rendered under the header (live mode and any unknown extension)
+ * - `all`: every mounted `thread.header` extension in order
+ */
+export function ThreadHeaderSlots({
+	thread,
+	part = 'all',
+}: {
+	thread: ThreadDto
+	part?: 'all' | 'meta' | 'actions' | 'banners'
+}) {
+	return useFilled('thread.header')
+		.filter(([extId]) => {
+			if (part === 'meta') return THREAD_HEADER_META_IDS.has(extId)
+			if (part === 'actions') return THREAD_HEADER_ACTION_IDS.has(extId)
+			if (part === 'banners') {
+				return !THREAD_HEADER_META_IDS.has(extId) && !THREAD_HEADER_ACTION_IDS.has(extId)
+			}
+			return true
+		})
+		.map(([extId, Component]) => <Component key={`${extId}:${thread.id}`} thread={thread} />)
 }

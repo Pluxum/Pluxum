@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { Timestamp } from '@pluxum/ui'
+import { scrollIntoViewSmart, Timestamp } from '@pluxum/ui'
 
 type Floor = Readonly<{
 	number: string
@@ -113,7 +113,7 @@ function Timeline() {
 
 	if (floors.length < 2) return null
 	return (
-		<nav aria-label={t`楼层时间线`} className="flex flex-col gap-2">
+		<nav aria-label={t`楼层时间线`} className="flex flex-col gap-2.5">
 			<p className="section-label">
 				<Trans>楼层</Trans>
 			</p>
@@ -133,9 +133,8 @@ function Timeline() {
 									event.currentTarget.dispatchEvent(
 										new CustomEvent('pluxum:close-thread-sidebar', { bubbles: true }),
 									)
-									const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-									floor.element.scrollIntoView({
-										behavior: reduced ? 'auto' : 'smooth',
+									scrollIntoViewSmart(floor.element, {
+										behavior: 'smooth',
 										block: 'start',
 									})
 								}}
@@ -152,7 +151,7 @@ function Timeline() {
 											: 'bg-line group-hover/floor:bg-ink-weak ring-page ring-2'
 									}`}
 								/>
-								<span className="flex items-baseline gap-1.5">
+								<span className="flex items-baseline gap-2">
 									<span className={`tabular-nums ${lit ? 'text-accent font-bold' : ''}`}>
 										#{floor.number}
 									</span>

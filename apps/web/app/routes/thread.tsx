@@ -1,6 +1,6 @@
 import { parseFloorNumber, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { Lock, MessageSquare, PanelRight, Reply, Trash2, X } from 'lucide-react'
-import { useHotkey } from '@tanstack/react-hotkeys'
+import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
 	data,
@@ -35,9 +35,7 @@ import {
 	EmptyState,
 	FormError,
 	Notice,
-	PageHeader,
 	PaneBar,
-	Panel,
 	Tag,
 	NativeSelect,
 	TextInputField,
@@ -47,6 +45,7 @@ import {
 	type MenuItem,
 	buildPageHref,
 	Pager,
+	scrollIntoViewSmart,
 } from '@pluxum/ui'
 import { NARROW_QUERY, useMediaQuery } from '../lib/media'
 import {
@@ -430,10 +429,8 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		dismissActivity()
 		if (floor !== null) {
 			requestAnimationFrame(() => {
-				const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-				document
-					.getElementById(`post-${floor}`)
-					?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' })
+				const postEl = document.getElementById(`post-${floor}`)
+				if (postEl !== null) scrollIntoViewSmart(postEl, { block: 'start', behavior: 'smooth' })
 			})
 		}
 	}
@@ -612,11 +609,12 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 					onCancel={() => setRenaming(false)}
 				/>
 			) : (
-				<PageHeader
-					bar={false}
-					title={isNote ? t`${noteAuthor} 的动态` : thread.title}
-					meta={
-						<>
+				<header className="mb-5 flex flex-col gap-3">
+					<h1 className="text-ink-strong text-[22px] leading-[1.35] font-bold tracking-[-0.01em] break-words">
+						{isNote ? t`${noteAuthor} 的动态` : thread.title}
+					</h1>
+					<div className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+						<div className="text-ink-weak flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-1.5 text-meta">
 							<StageLink
 								to={`/c/${category.slug}`}
 								prefetch="intent"
@@ -625,10 +623,11 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 								{categoryName}
 							</StageLink>
 							<ThreadFlags thread={thread} />
-							<span className="flex items-center gap-1 tabular-nums">
-								<MessageSquare aria-hidden size={12} />
+							<span className="flex shrink-0 items-center gap-1.5 tabular-nums">
+								<MessageSquare aria-hidden size={13} />
 								{t`${replyCount} 回复`}
 							</span>
+							<ThreadHeaderSlots thread={thread} part="meta" />
 							{copied && (
 								<span role="status">
 									<Tag tone="accent">
@@ -636,9 +635,12 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 									</Tag>
 								</span>
 							)}
-						</>
-					}
-				/>
+						</div>
+						<div className="flex shrink-0 items-center gap-1.5 empty:hidden">
+							<ThreadHeaderSlots thread={thread} part="actions" />
+						</div>
+					</div>
+				</header>
 			)}
 			{attachWarning !== undefined && (
 				<Notice tone="warning" className="mb-3">
@@ -646,8 +648,8 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 				</Notice>
 			)}
 			{threadError !== undefined && !renaming && !moving && <FormError message={threadError} />}
-			<div className="-mt-3 mb-3 flex flex-col gap-2 empty:hidden">
-				<ThreadHeaderSlots thread={thread} />
+			<div className="mb-4 flex flex-col gap-2 empty:hidden">
+				<ThreadHeaderSlots thread={thread} part="banners" />
 			</div>
 			{!isLive && (
 				<NewActivityPrompt
@@ -672,7 +674,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 					}
 				/>
 			) : (
-				<ol data-post-list className="border-line-soft mt-5 flex flex-col border-b max-lg:-mx-4">
+				<ol data-post-list className="border-line-soft flex flex-col border-b max-lg:-mx-4">
 					{posts.items.map((post, index) => (
 						<Fragment key={post.id}>
 							<PostBeforeSlots post={post} thread={thread} />
@@ -758,15 +760,17 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 	if (hasSidebar) {
 		return (
 			<ThreadContext.Provider value={threadContext}>
-				{/* The side column is as wide as what it holds and folds away when its slots draw nothing. It
-				    needs the room of a wide window, or of focus reading, which hides the list. */}
-				<div className="mx-auto max-w-[1180px]">
+				{/* The side column anchors to the right edge of the full-width pane so wide screens keep
+				    generous space between the reading column and the sidebar; it folds away when empty. */}
+				<div className="w-full">
 					{paneBar}
-					<div className="grid 2xl:grid-cols-[minmax(0,1fr)_auto] group-data-[focus=true]/detail:xl:grid-cols-[minmax(0,1fr)_auto]">
-						<div className="min-w-0">{mainContent}</div>
+					<div className="grid lg:pt-2 2xl:grid-cols-[minmax(0,1fr)_auto] 2xl:gap-x-12 min-[1760px]:gap-x-16 group-data-[focus=true]/detail:xl:grid-cols-[minmax(0,1fr)_auto] group-data-[focus=true]/detail:xl:gap-x-12 group-data-[focus=true]/detail:2xl:gap-x-16">
+						<div className="min-w-0">
+							<div className="mx-auto w-full max-w-[840px]">{mainContent}</div>
+						</div>
 						<aside
 							aria-label={t`主题侧栏`}
-							className="hidden w-[240px] min-w-0 flex-col gap-4 self-start empty:hidden! lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] lg:max-h-[calc(100dvh-var(--h-pane-bar)-24px)] lg:overflow-y-auto 2xl:ml-6 2xl:flex group-data-[focus=true]/detail:xl:ml-6 group-data-[focus=true]/detail:xl:flex"
+							className="[&>*+*]:border-line-soft hidden w-[240px] min-w-0 flex-col gap-6 self-start empty:hidden! min-[1760px]:w-[260px] lg:sticky lg:top-[calc(var(--h-pane-bar)+28px)] lg:max-h-[calc(100dvh-var(--h-pane-bar)-44px)] lg:overflow-y-auto 2xl:flex group-data-[focus=true]/detail:xl:flex [&>*+*]:border-t [&>*+*]:pt-5"
 						>
 							<ThreadSidebarSlots thread={thread} />
 						</aside>
@@ -778,9 +782,11 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 
 	return (
 		<ThreadContext.Provider value={threadContext}>
-			<div className="mx-auto max-w-[880px] transition-[max-width] duration-300 ease-[var(--stage-ease)] group-data-[focus=true]/detail:max-w-[1040px]">
+			<div className="w-full">
 				{paneBar}
-				{mainContent}
+				<div className="mx-auto w-full max-w-[840px] transition-[max-width] duration-300 ease-[var(--stage-ease)] lg:pt-2 group-data-[focus=true]/detail:max-w-[920px]">
+					{mainContent}
+				</div>
 			</div>
 		</ThreadContext.Provider>
 	)
@@ -896,6 +902,7 @@ function ReplyArea({
 	bodyMax: number | undefined
 }) {
 	const { t } = useLingui()
+	const sendKeys = useFormatForDisplay()('Mod+Enter')
 	const navigation = useNavigation()
 	const submitting =
 		navigation.state === 'submitting' &&
@@ -919,20 +926,20 @@ function ReplyArea({
 			)
 		}
 		return (
-			<Panel className="mt-8 flex flex-wrap items-center justify-between gap-4 px-5 py-4 max-lg:hidden">
+			<div className="border-line-soft mt-8 flex flex-wrap items-center justify-between gap-4 rounded-[2px] border px-4 py-3 max-lg:hidden">
 				<span className="text-ink">
 					<Trans>登录后回复</Trans>
 				</span>
 				{loginHref !== undefined && (
-					<ButtonAnchor href={loginHref} tone="primary">
+					<ButtonAnchor href={loginHref} tone="primary" size="sm">
 						<Trans>登录</Trans>
 					</ButtonAnchor>
 				)}
-			</Panel>
+			</div>
 		)
 	}
 	return (
-		<Panel as="section" className="mt-6 p-5 max-lg:hidden">
+		<section className="mt-8 max-lg:hidden">
 			<h2 className="section-label mb-3">
 				<Trans context="noun">回复</Trans>
 			</h2>
@@ -955,13 +962,17 @@ function ReplyArea({
 					placeholder={t`写下你的回复`}
 					deferRich
 					draftKey={`reply:${threadId}`}
+					framed
+					footerEnd={
+						<>
+							<span className="text-ink-faint text-meta max-xl:hidden">{t`${sendKeys} 回复`}</span>
+							<Button type="submit" tone="primary" size="sm" isPending={submitting}>
+								<Trans>发表回复</Trans>
+							</Button>
+						</>
+					}
 				/>
-				<div className="flex justify-end">
-					<Button type="submit" tone="primary" isPending={submitting}>
-						<Trans>发表回复</Trans>
-					</Button>
-				</div>
 			</Form>
-		</Panel>
+		</section>
 	)
 }
