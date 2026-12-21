@@ -1,0 +1,26 @@
+core:changelogs:
+  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/runtime\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## First release on npm\n\nThe packages for writing Pluxum plugins are published as `@pluxum/*`, all on one\nversion.\n\nStart from `@pluxum/sdk`: it has `definePlugin`, `pluginSchema` and\n`createPluginPackageConfig`, which builds the server entry, browser bundle, styles\nand translations of a plugin package. `@pluxum/domain` has the shared types and\ncontracts, and `@pluxum/ui` the interface components.\n\n`@pluxum/runtime` is the plugin runtime of the Pluxum host. It installs plugins\nfrom npm after a review in the admin panel, loads their frontends, and can roll\nback to an earlier version.\n\nThe built-in forum plugins ship with Pluxum and are not published separately.\n"
+    filename: first-npm-release.md
+    v: 0.0.0
+core:packages:
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/domain
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/runtime
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/sdk
+    updated: true
+  - changelogIds:
+      - first-npm-release.md
+    id: npm:@pluxum/ui
+    updated: true
+npm:packages:
+  - id: npm:@pluxum/domain
+  - id: npm:@pluxum/runtime
+  - id: npm:@pluxum/sdk
+  - id: npm:@pluxum/ui
