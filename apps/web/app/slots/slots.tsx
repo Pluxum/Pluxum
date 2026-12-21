@@ -187,6 +187,16 @@ const PROFILE_SECTIONS: Readonly<Record<ProfileSection, readonly string[]>> = {
 	],
 }
 
+const KNOWN_PROFILE_EXTS = new Set(Object.values(PROFILE_SECTIONS).flat())
+
+/** Whether an extension's profile section belongs in a group; installed plugins go to `about`. */
+function inProfileSection(section: ProfileSection, extId: string): boolean {
+	return (
+		PROFILE_SECTIONS[section].includes(extId) ||
+		(section === 'about' && !KNOWN_PROFILE_EXTS.has(extId))
+	)
+}
+
 export const SETTINGS_SECTION_ORDER: readonly SettingsSection[] = [
 	'profile',
 	'notifications',
@@ -443,8 +453,7 @@ export const ComposerToolbarSlots = Replaceable('Composer.Toolbar', BuiltInCompo
 
 /** Whether any running extension provides sections in the given profile group. */
 export function useHasProfileSection(section: ProfileSection): boolean {
-	const ids = PROFILE_SECTIONS[section]
-	return useFilled('user.profile.tabs').some(([extId]) => ids.includes(extId))
+	return useFilled('user.profile.tabs').some(([extId]) => inProfileSection(section, extId))
 }
 
 /** Settings sub-sections available to the current viewer (`profile` accepts staff edits too; others are self-only). */
@@ -470,18 +479,20 @@ export function ProfileSlots({
 	section?: ProfileSection
 	settingsSection?: SettingsSection
 }) {
-	const ids =
+	const filled = useFilled('user.profile.tabs')
+	const settingsIds =
+		section === 'settings' && settingsSection !== undefined
+			? SETTINGS_SECTIONS[settingsSection]
+			: undefined
+	const entries =
 		section === undefined
-			? undefined
-			: section === 'settings' && settingsSection !== undefined
-				? SETTINGS_SECTIONS[settingsSection]
-				: PROFILE_SECTIONS[section]
-	const entries = useFilled('user.profile.tabs').filter(
-		([extId]) => ids === undefined || ids.includes(extId),
-	)
-	if (ids !== undefined) {
-		entries.sort(([a], [b]) => ids.indexOf(a) - ids.indexOf(b))
-	}
+			? filled
+			: filled
+					.filter(([extId]) => settingsIds?.includes(extId) ?? inProfileSection(section, extId))
+					.toSorted(([a], [b]) => {
+						const order = settingsIds ?? PROFILE_SECTIONS[section]
+						return slotRank(a, order) - slotRank(b, order)
+					})
 	return entries.map(([extId, Component]) => <Component key={extId} profile={profile} />)
 }
 

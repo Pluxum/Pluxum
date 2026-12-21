@@ -1,0 +1,296 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import * as sdk from '@pluxum/sdk'
+import pino from 'pino'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createPgliteRuntimeDatabase, type RuntimeDatabase } from '../src/db/driver.ts'
+import { createPluxumHttpApp } from '../src/http/index.ts'
+import { PluginInstallService } from '../src/installer/service.ts'
+import { PluxumRuntime, type PluxumRuntimeOptions } from '../src/lifecycle/container.ts'
+import {
+	packTgz,
+	startFakeNpmRegistry,
+	type FakeNpmRegistry,
+	type PublishOptions,
+} from './helpers/npm-fixture.ts'
+
+const SESSION = 'admin-session'
+const NAME = 'pluxum-plugin-greeter'
+const PLUGINS = '/api/forum/admin/plugins'
+const REVIEWS = '/api/forum/admin/plugin-reviews'
+
+// Plugin files run outside the test bundle, so they take the SDK instance under test from here.
+Reflect.set(globalThis, 'pluxumInstallApiTest', { sdk })
+
+let registry: FakeNpmRegistry
+let db: RuntimeDatabase
+let pluginsDir: string
+const runtimes: PluxumRuntime[] = []
+
+function publish(
+	version: string,
+	options: PublishOptions & { migrations?: Record<string, string>; body?: string } = {},
+): void {
+	registry.publish(
+		NAME,
+		version,
+		packTgz([
+			{
+				path: 'package/package.json',
+				content: JSON.stringify({
+					name: NAME,
+					version,
+					type: 'module',
+					pluxum: {
+						id: 'greeter',
+						engine: '^1.0.0',
+						title: { 'zh-CN': '问候', en: 'Greeter' },
+						capabilities: { database: true, network: ['api.example.com'] },
+					},
+				}),
+			},
+			{
+				path: 'package/dist/server.mjs',
+				content: `const { sdk } = globalThis.pluxumInstallApiTest
+export default class extends sdk.definePlugin({ id: 'greeter' }) {
+	setup() { ${options.body ?? ''} }
+}
+`,
+			},
+			...Object.entries(options.migrations ?? {}).map(([file, content]) => ({
+				path: `package/migrations/${file}`,
+				content,
+			})),
+		]),
+		options,
+	)
+}
+
+function boot(options: PluxumRuntimeOptions = {}) {
+	const runtime = new PluxumRuntime({ db, logger: pino({ level: 'silent' }), ...options })
+	runtimes.push(runtime)
+	const installer = new PluginInstallService({ runtime, pluginsDir, registry: registry.url })
+	const { app } = createPluxumHttpApp({
+		runtime,
+		installer,
+		authorizeAdminActor: (request) => request.headers.get('x-admin'),
+		getAdminSessionId: () => SESSION,
+	})
+	const call = async (method: string, path: string, body?: unknown, admin = 'admin') => {
+		const response = await app.request(path, {
+			method,
+			headers: { 'content-type': 'application/json', ...(admin ? { 'x-admin': admin } : {}) },
+			body: body === undefined ? undefined : JSON.stringify(body),
+		})
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- every route answers with JSON
+		return { status: response.status, body: (await response.json()) as Record<string, any> }
+	}
+	return { runtime, installer, call, sudo: () => runtime.getSudo().grant(SESSION, 'password') }
+}
+
+type Host = ReturnType<typeof boot>
+
+async function install(host: Host, extra: Record<string, unknown> = {}, version?: string) {
+	const review = await host.call('POST', REVIEWS, { name: NAME, version })
+	expect(review.status).toBe(201)
+	return host.call('POST', `${REVIEWS}/${review.body.reviewId}/confirm`, {
+		reviewDigest: review.body.reviewDigest,
+		...extra,
+	})
+}
+
+const greeterOf = async (host: Host) =>
+	(await host.call('GET', PLUGINS)).body.plugins.find(
+		(plugin: { id: string }) => plugin.id === 'greeter',
+	)
+
+beforeAll(async () => {
+	registry = await startFakeNpmRegistry()
+})
+afterAll(() => registry.close())
+beforeEach(async () => {
+	db = await createPgliteRuntimeDatabase()
+	pluginsDir = await mkdtemp(resolve(tmpdir(), 'pluxum-api-plugins-'))
+})
+afterEach(async () => {
+	await Promise.all(runtimes.splice(0).map((runtime) => runtime.close()))
+	await db.close()
+	await rm(pluginsDir, { recursive: true, force: true })
+})
+
+describe('plugin install admin API', () => {
+	it('reviews, installs, upgrades, switches back, and uninstalls', async () => {
+		const host = boot()
+		const create = { '0001_notes.sql': 'CREATE TABLE "plugin_greeter"."notes" ("id" int);' }
+		publish('1.0.0', { migrations: create })
+
+		const review = await host.call('POST', REVIEWS, { name: NAME })
+		expect(review.status).toBe(201)
+		expect(review.body).toMatchObject({
+			id: 'greeter',
+			packageName: NAME,
+			version: '1.0.0',
+			installedVersion: null,
+			publisher: 'alice',
+			title: { en: 'Greeter' },
+			capabilities: { database: true, network: ['api.example.com'] },
+			cooldownBlocked: false,
+			hasDestructiveSql: false,
+			migrations: [{ filename: '0001_notes.sql', sql: create['0001_notes.sql'], applied: false }],
+		})
+		expect(review.body).not.toHaveProperty('provenance')
+		expect(JSON.stringify(review.body)).not.toContain(pluginsDir)
+		// The page can be opened again, e.g. after signing in with the identity provider.
+		expect((await host.call('GET', `${REVIEWS}/${review.body.reviewId}`)).body).toEqual(review.body)
+
+		const confirm = `${REVIEWS}/${review.body.reviewId}/confirm`
+		expect(await host.call('POST', confirm, {})).toMatchObject({ status: 400 })
+		const { reviewDigest } = review.body
+		expect(await host.call('POST', confirm, { reviewDigest })).toMatchObject({
+			status: 403,
+			body: { error: { code: 'SUDO_REQUIRED' } },
+		})
+		host.sudo()
+		expect(await host.call('POST', confirm, { reviewDigest })).toMatchObject({
+			status: 200,
+			body: { action: 'plugin.install', pluginId: 'greeter', previousVersion: null },
+		})
+		expect(await greeterOf(host)).toMatchObject({
+			status: 'running',
+			source: 'external',
+			loaded: true,
+			installed: { packageName: NAME, title: { en: 'Greeter' }, versions: [{ version: '1.0.0' }] },
+		})
+
+		publish('1.10.0', {
+			migrations: {
+				...create,
+				'0002_drop.sql': '-- cleanup\nDROP TABLE\n"plugin_greeter"."notes";\n',
+			},
+		})
+		const upgrade = await host.call('POST', REVIEWS, { name: NAME })
+		expect(upgrade.body).toMatchObject({
+			installedVersion: '1.0.0',
+			hasDestructiveSql: true,
+			migrations: [
+				{ filename: '0001_notes.sql', applied: true, destructiveFindings: [] },
+				{
+					filename: '0002_drop.sql',
+					applied: false,
+					destructiveFindings: [{ kind: 'drop-table', line: 2, endLine: 3 }],
+				},
+			],
+		})
+		expect(await install(host)).toMatchObject({
+			status: 409,
+			body: { error: { code: 'DESTRUCTIVE_SQL_UNCONFIRMED' } },
+		})
+		expect(await install(host, { acknowledgeDestructiveSql: true })).toMatchObject({
+			status: 200,
+			body: { action: 'plugin.upgrade', previousVersion: '1.0.0', version: '1.10.0' },
+		})
+
+		expect(
+			await host.call('POST', `${PLUGINS}/greeter/rollback`, { version: '1.0.0' }),
+		).toMatchObject({ status: 200, body: { version: '1.0.0', previousVersion: '1.10.0' } })
+		expect((await greeterOf(host)).installed.versions).toMatchObject([
+			{ version: '1.10.0', active: false },
+			{ version: '1.0.0', active: true },
+		])
+
+		expect(await host.call('DELETE', `${PLUGINS}/greeter`)).toMatchObject({ status: 200 })
+		expect(await greeterOf(host)).toBeUndefined()
+		const audit = await host.call('GET', '/api/forum/admin/audit?targetType=plugin')
+		expect(
+			audit.body.items.map((entry: { action: string; actorId: string }) => [
+				entry.action,
+				entry.actorId,
+			]),
+		).toEqual([
+			['plugin.uninstall', 'admin'],
+			['plugin.rollback', 'admin'],
+			['plugin.upgrade', 'admin'],
+			['plugin.install', 'admin'],
+		])
+	})
+
+	it('blocks a fresh release until the admin overrides the waiting period', async () => {
+		const host = boot()
+		host.sudo()
+		publish('1.0.0', { publishedAt: new Date().toISOString() })
+		expect(await install(host)).toMatchObject({
+			status: 409,
+			body: { error: { code: 'COOLDOWN_BLOCKED' } },
+		})
+		expect(await install(host, { overrideCooldown: true })).toMatchObject({ status: 200 })
+	})
+
+	it('turns installer errors into responses and forgets discarded reviews', async () => {
+		const host = boot()
+		publish('1.0.0')
+		expect(await host.call('POST', REVIEWS, { name: '../evil' })).toMatchObject({
+			status: 400,
+			body: { error: { code: 'INVALID_PACKAGE_SPEC' } },
+		})
+		expect(await host.call('POST', REVIEWS, { name: 'no-such-plugin' })).toMatchObject({
+			status: 404,
+			body: { error: { code: 'PACKAGE_NOT_FOUND' } },
+		})
+		expect(await host.call('POST', REVIEWS, {})).toMatchObject({ status: 400 })
+
+		const review = await host.call('POST', REVIEWS, { name: NAME, version: '1.0.0' })
+		const path = `${REVIEWS}/${review.body.reviewId}`
+		expect(await host.call('DELETE', path)).toMatchObject({ status: 200 })
+		expect(await host.call('GET', path)).toMatchObject({
+			status: 400,
+			body: { error: { code: 'INVALID_REVIEW' } },
+		})
+		host.sudo()
+		expect(await host.call('DELETE', `${PLUGINS}/greeter`)).toMatchObject({
+			status: 404,
+			body: { error: { code: 'UNKNOWN_VERSION' } },
+		})
+	})
+
+	it('is closed to everyone but admins, and answers 501 without an installer', async () => {
+		const host = boot()
+		const denied = await Promise.all([
+			host.call('POST', REVIEWS, { name: NAME }, ''),
+			host.call('GET', `${REVIEWS}/x`, undefined, ''),
+			host.call('POST', `${REVIEWS}/x/confirm`, {}, ''),
+			host.call('POST', `${PLUGINS}/greeter/rollback`, {}, ''),
+			host.call('DELETE', `${PLUGINS}/greeter`, undefined, ''),
+		])
+		expect(denied.map(({ status }) => status)).toEqual([403, 403, 403, 403, 403])
+
+		const { app } = createPluxumHttpApp({ runtime: host.runtime, authorizeAdmin: () => true })
+		expect((await app.request(REVIEWS, { method: 'POST' })).status).toBe(501)
+		expect(await (await app.request(PLUGINS)).json()).toMatchObject({ installAvailable: false })
+	})
+
+	it('lists an installed plugin that is not loaded, so it can still be removed', async () => {
+		const first = boot()
+		first.sudo()
+		publish('1.0.0')
+		await install(first)
+		await runtimes.pop()?.close()
+
+		const safe = boot({ safeMode: true })
+		await safe.installer.loadInstalled()
+		expect(await greeterOf(safe)).toMatchObject({
+			status: 'stopped',
+			safeMode: true,
+			loaded: false,
+		})
+
+		await rm(resolve(pluginsDir, 'greeter@1.0.0'), { recursive: true })
+		const broken = boot()
+		expect(await broken.installer.loadInstalled()).toMatchObject({ failed: ['greeter'] })
+		expect(await greeterOf(broken)).toMatchObject({ status: 'failed', loaded: false })
+		expect((await broken.call('GET', '/api/forum/admin/overview')).body.health).toBe('degraded')
+		broken.sudo()
+		expect(await broken.call('DELETE', `${PLUGINS}/greeter`)).toMatchObject({ status: 200 })
+		expect(await greeterOf(broken)).toBeUndefined()
+	})
+})

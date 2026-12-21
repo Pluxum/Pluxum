@@ -46,6 +46,7 @@ export interface PluginRegistryStore {
 	listVersions(pluginId: string): Promise<readonly StoredPluginVersionRecord[]>
 	getVersion(pluginId: string, version: string): Promise<StoredPluginVersionRecord | null>
 	setActiveVersion(pluginId: string, version: string): Promise<StoredPluginVersionRecord | null>
+	deleteVersion(pluginId: string, version: string): Promise<boolean>
 	deletePlugin(id: string): Promise<boolean>
 }
 
@@ -199,6 +200,10 @@ export class MemoryPluginRegistryStore implements PluginRegistryStore {
 		const activated: StoredPluginVersionRecord = { ...target, active: true }
 		this.versions.set(targetKey, activated)
 		return cloneVersion(activated)
+	}
+
+	async deleteVersion(pluginId: string, version: string): Promise<boolean> {
+		return this.versions.delete(versionKey(pluginId, version))
 	}
 
 	async deletePlugin(id: string): Promise<boolean> {
@@ -372,6 +377,15 @@ export class PgPluginRegistryStore implements PluginRegistryStore {
 			const row = updated.rows[0]
 			return row ? rowToVersionRecord(row) : null
 		})
+	}
+
+	async deleteVersion(pluginId: string, version: string): Promise<boolean> {
+		await ensureRuntimeSystemSchema(this.db)
+		const res = await this.db.execute(
+			`DELETE FROM "pluxum"."plugin_versions" WHERE "plugin_id" = $1 AND "version" = $2 RETURNING "version"`,
+			[pluginId, version],
+		)
+		return res.rows.length > 0
 	}
 
 	async deletePlugin(id: string): Promise<boolean> {

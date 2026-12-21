@@ -813,3 +813,115 @@ export function createPluginPackConfig(options: PluginPackConfigOptions = {}): P
 		clean: true,
 	}
 }
+
+export interface PluginPackageConfigOptions {
+	/** The module whose default export is the `definePlugin(...)` class. Defaults to `src/index.ts`. */
+	readonly server?: string
+	/** The module that exports `webPlugins`, for a plugin with a frontend. */
+	readonly web?: string
+	/** Finished CSS for the frontend; every rule inside `@layer plugin`. Needs `web`. */
+	readonly style?: string
+	/** Directory of compiled Lingui catalogs, one `<locale>.json` each. */
+	readonly locales?: string
+	/** Build plugins for both halves, such as the Lingui macro compiler. */
+	readonly plugins?: readonly unknown[]
+}
+
+export interface PluginPackageConfig {
+	readonly entry: Record<string, string>
+	readonly outDir: string
+	readonly platform: 'node' | 'neutral'
+	readonly fixedExtension: true
+	readonly deps: {
+		readonly neverBundle: string[]
+		readonly alwaysBundle: RegExp[]
+		readonly onlyBundle: false
+	}
+	readonly inputOptions?: { readonly resolve: { readonly mainFields: string[] } }
+	readonly define?: Readonly<Record<string, string>>
+	readonly copy?: ReadonlyArray<{ readonly from: string; readonly to: string }>
+	// oxlint-disable-next-line typescript/no-explicit-any -- tsdown's own plugin type, without depending on tsdown
+	readonly plugins: any[]
+	readonly dts: false
+	readonly format: ['esm']
+	readonly clean: true
+}
+
+/** Adds the plugin's stylesheet to the web build, once it passes `validatePluginCss`. */
+function pluginStyle(file: string): {
+	readonly name: string
+	generateBundle(
+		this: PackPluginContext & {
+			emitFile(asset: { type: 'asset'; fileName: string; source: string }): unknown
+		},
+	): Promise<void>
+} {
+	return {
+		name: 'pluxum-plugin-style',
+		async generateBundle() {
+			const source = await readFile(resolve(process.cwd(), file), 'utf8')
+			const issues = validatePluginCss(source)
+			if (issues.length > 0) this.error(formatCssValidationIssues(file, issues))
+			this.emitFile({ type: 'asset', fileName: 'style.css', source })
+		},
+	}
+}
+
+/**
+ * Builds the tsdown configs for a plugin that is published to npm and installed on a running
+ * forum. The host never runs `npm install`, so everything except the shared host modules goes into
+ * the output: `dist/server.mjs`, and for the frontend `dist/web/client.mjs`, which the browser and
+ * the server both load. The metadata from `definePlugin(...)` is written to `package.json`.
+ */
+export function createPluginPackageConfig(
+	options: PluginPackageConfigOptions = {},
+): PluginPackageConfig[] {
+	const { server = 'src/index.ts', web, style, locales, plugins = [] } = options
+	if (style !== undefined && web === undefined) {
+		throw new TypeError('createPluginPackageConfig: `style` needs a `web` entry')
+	}
+	const shared = {
+		fixedExtension: true,
+		dts: false,
+		format: ['esm'],
+		clean: true,
+	} as const satisfies Partial<PluginPackageConfig>
+	const configs: PluginPackageConfig[] = [
+		{
+			...shared,
+			entry: { server },
+			outDir: 'dist',
+			platform: 'node',
+			deps: { neverBundle: [...BACKEND_SHARED_MODULES], alwaysBundle: [/./], onlyBundle: false },
+			plugins: [
+				...plugins,
+				pluxumPackPlugin({ entryFile: server, sharedModules: BACKEND_SHARED_MODULES }),
+			],
+			...(locales === undefined
+				? {}
+				: { copy: [{ from: `${locales}/*.json`, to: 'dist/locales' }] }),
+		},
+	]
+	if (web !== undefined) {
+		configs.push({
+			...shared,
+			entry: { client: web },
+			outDir: 'dist/web',
+			platform: 'neutral',
+			deps: { neverBundle: [...FRONTEND_SHARED_MODULES], alwaysBundle: [/./], onlyBundle: false },
+			// A neutral platform reads no entry fields of old packages by itself.
+			inputOptions: { resolve: { mainFields: ['module', 'main'] } },
+			define: { 'process.env.NODE_ENV': '"production"' },
+			plugins: [
+				...plugins,
+				pluxumPackPlugin({
+					entryFile: server,
+					sharedModules: FRONTEND_SHARED_MODULES,
+					writePackageJson: false,
+				}),
+				...(style === undefined ? [] : [pluginStyle(style)]),
+			],
+		})
+	}
+	return configs
+}

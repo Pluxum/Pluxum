@@ -1,6 +1,7 @@
 {
 	"name": "@pluxum/media",
 	"version": "0.0.0",
+	"private": true,
 	"description": "Media for Pluxum: avatars and post attachments, plus social card (Open Graph) images drawn with Takumi.",
 	"license": "AGPL-3.0-only",
 	"repository": {

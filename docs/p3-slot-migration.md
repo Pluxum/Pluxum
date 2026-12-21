@@ -27,7 +27,7 @@ stay in `apps/web/tests` (the plugin packages' Vitest has no happy-dom).
   `"./web": { development, types, default }` all pointing at `./src/web.tsx`; `peerDependencies.react`.
 - Dependencies, only what the moved code imports, all `catalog:` entries: `@pluxum/ui` (`workspace:*`),
   `@lingui/core`, `@lingui/react`, `lucide-react`, `@tanstack/react-query`, `react-router`; `react` and `@types/react`
-  as devDependencies. These are the modules the import map shares (`FRONTEND_SHARED_MODULES`); anything else
+  as devDependencies. Except for `lucide-react`, the import map shares them (`FRONTEND_SHARED_MODULES`); anything else
   needs Lead. Then `pnpm install` and commit only your package's importers hunk of `pnpm-lock.yaml`.
 - `tsconfig.json`: add `src/**/*.tsx` to `include` and `"jsx": "react-jsx"`.
 - `apps/web/package.json` already depends on every built-in package; `lingui.config.ts` picks up

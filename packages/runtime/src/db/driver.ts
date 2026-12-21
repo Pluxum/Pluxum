@@ -31,13 +31,19 @@ function toRecordRows(rows: readonly unknown[]): readonly Record<string, unknown
 	)
 }
 
+interface DriverResult {
+	readonly rows: readonly unknown[]
+}
+
 function execOn(client: {
-	query(text: string, params?: unknown[]): Promise<{ readonly rows: readonly unknown[] }>
+	query(text: string, params?: unknown[]): Promise<DriverResult | readonly DriverResult[]>
 }): SqlExecutor {
 	return {
 		async execute(text, params) {
 			const res = await client.query(text, params ? [...params] : undefined)
-			return { rows: toRecordRows(res.rows) }
+			// Text with several statements is answered with one result per statement.
+			const last = 'rows' in res ? res : res.at(-1)
+			return { rows: toRecordRows(last?.rows ?? []) }
 		},
 	}
 }
@@ -159,7 +165,11 @@ export async function createPgliteRuntimeDatabase(
 		return run
 	}
 
-	const exec = execOn(client)
+	const embedded = client
+	// PGlite's `query` takes one statement only; `exec` takes any number, like `pg` without parameters.
+	const exec = execOn({
+		query: (text, params) => (params ? embedded.query(text, params) : embedded.exec(text)),
+	})
 
 	return {
 		kind: 'pglite',

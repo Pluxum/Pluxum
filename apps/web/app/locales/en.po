@@ -29,6 +29,12 @@ msgstr "{0} runs"
 msgid "{0} 次 · {1} 错误"
 msgstr "{0} runs · {1} errors"
 
+#. placeholder {0}: formatBytes(review.totalBytes, i18n.locale)
+#. placeholder {1}: review.fileCount
+#: app/routes/admin-plugin-install.tsx
+msgid "{0}，{1} 个文件"
+msgstr "{0}, {1} files"
+
 #: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "{accepted}，单个不超过 {maxSize}"
 msgstr "{accepted}; up to {maxSize} each"
@@ -297,7 +303,7 @@ msgstr "{noteAuthor}'s update"
 msgid "{noteCount} 动态"
 msgstr "{noteCount, plural, one {# note} other {# notes}}"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "{oidcLabel} 验证"
 msgstr "Verified via {oidcLabel}"
 
@@ -552,6 +558,18 @@ msgstr "Markdown parsing & sanitization"
 msgid "MCP Streamable HTTP 接口"
 msgstr "MCP Streamable HTTP Endpoint"
 
+#: app/lib/plugin-install.ts
+msgid "npm 上没有这个包或版本"
+msgstr "npm has no such package or version"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "npm 包"
+msgstr "npm package"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "npm 包名"
+msgstr "npm package name"
+
 #: app/lib/admin-catalog.ts
 msgid "Open Graph 分享图"
 msgstr "Open Graph cards"
@@ -675,9 +693,17 @@ msgstr "Next page"
 msgid "下移 {name}"
 msgstr "Move {name} down"
 
+#: app/lib/plugin-install.ts
+msgid "下载内容与 npm 公布的校验值不一致，已拒绝"
+msgstr "The download does not match the checksum published on npm, so it was rejected"
+
 #: ../../packages/ui/src/lightbox.tsx
 msgid "下载原图"
 msgstr "Download original"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "下载并审阅"
+msgstr "Download and review"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "不允许跨站请求"
@@ -705,6 +731,10 @@ msgstr "Unsupported action"
 msgid "不支持的文件类型（支持 {types}）"
 msgstr "Unsupported file type (supported: {types})"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "不改动数据库。"
+msgstr "Makes no database changes."
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "不能关注自己"
 msgstr "You cannot follow yourself"
@@ -712,6 +742,10 @@ msgstr "You cannot follow yourself"
 #: ../../packages/ui/src/api-errors.ts
 msgid "不能关注自己的收藏夹"
 msgstr "You can’t follow your own collection"
+
+#: app/lib/plugin-install.ts
+msgid "不能安装比当前更旧的版本"
+msgstr "You cannot install a version older than the current one"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "不能封禁管理员"
@@ -881,6 +915,10 @@ msgstr "Report status filter"
 msgid "举报队列"
 msgstr "Report queue"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "事件"
+msgstr "Events"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "事件 Webhook"
 msgstr "Event Webhooks"
@@ -934,6 +972,10 @@ msgstr "Switch anyway"
 msgid "从 #{0} 楼分叉出新主题"
 msgstr "Fork new topic from #{0}"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "从 npm 安装插件"
+msgstr "Install a plugin from npm"
+
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "从收藏夹移出"
 msgstr "Remove from collection"
@@ -959,6 +1001,10 @@ msgstr "Token scopes"
 msgid "任务队列"
 msgstr "Job queue"
 
+#: app/components/admin/installed-versions.tsx
+msgid "会删除所有版本的代码。数据表、配置和密钥保留，重新安装后可继续使用。"
+msgstr "This deletes the code of every version. Tables, configuration and secrets are kept and can be used again after reinstalling."
+
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "会话"
 msgstr "Conversations"
@@ -975,9 +1021,18 @@ msgstr "Conversation actions"
 msgid "位置"
 msgstr "Breadcrumb"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "体积"
+msgstr "Size"
+
 #: app/components/forum/role-manager.tsx
 msgid "作用版块"
 msgstr "Target category"
+
+#. placeholder {0}: review.deprecated
+#: app/routes/admin-plugin-install.tsx
+msgid "作者已弃用这个版本：{0}"
+msgstr "The author has deprecated this version: {0}"
 
 #: app/lib/notices.ts
 msgid "你关注的时间胶囊已解锁"
@@ -990,6 +1045,10 @@ msgstr "Your trust level has been upgraded to TL{level}"
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 msgid "你离开期间"
 msgstr "While you were away"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "使用"
+msgstr "Used"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
@@ -1111,6 +1170,10 @@ msgstr "Allow"
 msgid "允许多选"
 msgstr "Multiple choices"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "先下载并检查，不会运行任何代码。确认审阅内容后才会安装。"
+msgstr "The package is downloaded and checked first, without running any of its code. It is installed only after you confirm the review."
+
 #: app/lib/admin-catalog.ts
 msgid "入口网关"
 msgstr "HTTP Ingress"
@@ -1206,6 +1269,10 @@ msgstr "Public"
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "公开投票人"
 msgstr "Show who voted"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "公开日志"
+msgstr "Public log"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "共 {queueTotal} 条"
@@ -1427,13 +1494,26 @@ msgstr "Divider"
 msgid "分页"
 msgstr "Pagination"
 
+#: app/components/admin/installed-versions.tsx
+msgid "切换"
+msgstr "Switch"
+
 #: app/components/palette/command-palette.tsx
 msgid "切换主题"
 msgstr "Switch theme"
 
+#. placeholder {0}: change.version
+#: app/components/admin/installed-versions.tsx
+msgid "切换到 v{0}？"
+msgstr "Switch to v{0}?"
+
 #: app/components/composer/composer.tsx
 msgid "切换到富文本模式？"
 msgstr "Switch to rich-text mode?"
+
+#: app/components/admin/installed-versions.tsx
+msgid "切换到此版本"
+msgstr "Switch to this version"
 
 #: app/routes/admin-plugins.tsx
 msgid "切换插件状态失败，请稍后再试"
@@ -1719,13 +1799,30 @@ msgstr "A note has no title"
 msgid "动态版块不能删除"
 msgstr "The notes category cannot be deleted"
 
+#: app/lib/plugin-install.ts
+msgid "包名或版本号格式不正确"
+msgstr "The package name or version is not valid"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "包含前端代码，安装后会在每位访客的浏览器里运行。"
+msgstr "Includes frontend code, which runs in every visitor's browser once installed."
+
 #: ../../plugins/modes/src/web/anonymous/anonymous.tsx
 msgid "匿名树洞"
 msgstr "Anonymous Mode"
 
+#. placeholder {0}: review.version
+#: app/routes/admin-plugin-install.tsx
+msgid "升级到 v{0}"
+msgstr "Upgrade to v{0}"
+
 #: app/lib/admin-catalog.ts
 msgid "升级插件"
 msgstr "Upgrade plugin"
+
+#: app/lib/admin-catalog.ts
+msgid "升级插件失败"
+msgstr "Plugin upgrade failed"
 
 #: app/components/dock/composer-dock.tsx
 msgid "半屏"
@@ -1743,9 +1840,17 @@ msgstr "Account grants"
 msgid "即时搜索至少需要 2 个字符，回车可前往完整搜索页。"
 msgstr "Instant search requires at least 2 characters. Press Enter to open full search."
 
+#: app/components/admin/installed-versions.tsx
+msgid "卸载"
+msgstr "Uninstall"
+
 #: app/lib/admin-catalog.ts
 msgid "卸载插件"
 msgstr "Uninstall plugin"
+
+#: app/components/admin/installed-versions.tsx
+msgid "卸载插件 {pluginId}？"
+msgstr "Uninstall plugin {pluginId}?"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: app/lib/admin-catalog.ts
@@ -1796,9 +1901,17 @@ msgstr "New topic reward"
 msgid "发布新主题"
 msgstr "New thread"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "发布时间"
+msgstr "Published"
+
 #: app/routes/thread-new.tsx
 msgid "发布时间胶囊"
 msgstr "Publish Time Capsule"
+
+#: app/lib/plugin-install.ts
+msgid "发布时间过短，需确认跳过等待期"
+msgstr "This version is very new; confirm that you want to skip the waiting period"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "发布模式"
@@ -1811,6 +1924,10 @@ msgstr "Posted content"
 #: app/routes/category.tsx
 msgid "发布第一个主题"
 msgstr "Start the first thread"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "发布者"
+msgstr "Publisher"
 
 #: app/components/shell/mobile-stage-bar.tsx
 msgid "发帖"
@@ -1970,6 +2087,10 @@ msgstr "Unpin"
 msgid "取消采纳"
 msgstr "Unaccept answer"
 
+#: app/components/admin/installed-versions.tsx
+msgid "只切换代码。数据库保持现状，新版本做过的改动不会撤销。"
+msgstr "Only the code is switched. The database stays as it is, and changes made by the newer version are not undone."
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "只有主楼可以设为 Wiki 协作楼"
 msgstr "Only opening posts can be set as Wiki posts"
@@ -2011,6 +2132,14 @@ msgstr "Save posts from their “…” menu"
 msgid "可用"
 msgstr "Available"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "可能丢失数据"
+msgstr "May lose data"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "可选服务"
+msgstr "Optional services"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "吊销"
 msgstr "Revoke"
@@ -2022,6 +2151,10 @@ msgstr "CLI and MCP clients using this token will lose access immediately."
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "吊销访问令牌「{tokenLabel}」？"
 msgstr "Revoke access token \"{tokenLabel}\"?"
+
+#: app/lib/plugin-install.ts
+msgid "同一 ID 的插件来自另一个 npm 包，需先卸载"
+msgstr "A plugin with this ID was installed from another npm package; uninstall it first"
 
 #: app/lib/admin-catalog.ts
 msgid "同帖在线人数"
@@ -2306,14 +2439,40 @@ msgstr "Safe mode"
 msgid "安全模式：热变更受限"
 msgstr "Safe mode: live changes restricted"
 
+#: app/routes/admin-plugins.tsx
+msgid "安全模式下不加载已安装的插件"
+msgstr "Installed plugins are not loaded in safe mode"
+
+#: app/lib/plugin-install.ts
+msgid "安全模式下不能安装插件"
+msgstr "Plugins cannot be installed in safe mode"
+
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
 msgid "安全模式已启用"
 msgstr "Safe mode enabled"
 
+#. placeholder {0}: review.version
+#: app/routes/admin-plugin-install.tsx
+msgid "安装 v{0}"
+msgstr "Install v{0}"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "安装前需验证身份"
+msgstr "Verify your identity before installing"
+
 #: app/lib/admin-catalog.ts
+#: app/routes/admin-plugins.tsx
 msgid "安装插件"
 msgstr "Install plugin"
+
+#: app/lib/admin-catalog.ts
+msgid "安装插件失败"
+msgstr "Plugin install failed"
+
+#: app/components/admin/installed-versions.tsx
+msgid "安装新版本"
+msgstr "Install new version"
 
 #: ../../plugins/posts/src/weather/web/weather.tsx
 msgid "安静"
@@ -2407,6 +2566,14 @@ msgstr "Audit"
 msgid "审计日志接口尚未接入"
 msgstr "Audit log endpoint not connected"
 
+#: app/lib/plugin-install.ts
+msgid "审阅已过期，请重新获取"
+msgstr "The review has expired; fetch the package again"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "审阅有效至"
+msgstr "Review valid until"
+
 #: app/lib/admin-catalog.ts
 msgid "客户端加密"
 msgstr "Client-encrypted"
@@ -2428,11 +2595,12 @@ msgstr "Password changed; other devices were signed out"
 msgid "密码至少需要 {min} 个字符"
 msgstr "Password must be at least {min} characters"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "密码验证"
 msgstr "Verified by password"
 
 #: app/lib/admin-catalog.ts
+#: app/routes/admin-plugin-install.tsx
 msgid "密钥"
 msgstr "Secret"
 
@@ -2509,6 +2677,10 @@ msgstr "Remove \"{removeName}\" from this group chat?"
 msgid "将于 <0/> 解封"
 msgstr "Unlocks at <0/>"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "将执行 {pending} 个迁移文件。迁移执行后不能撤销，之后切换回旧版本也只会切换代码。"
+msgstr "{pending} migration files will run. Migrations cannot be undone; switching back to an older version later only switches the code."
+
 #: app/components/admin/role-form.tsx
 msgid "小写字母开头，只含小写字母、数字和连字符"
 msgstr "Starts with a letter; lowercase letters, digits and hyphens only"
@@ -2572,6 +2744,11 @@ msgstr "Following"
 msgid "已关注的远程账号"
 msgstr "Following Remote Accounts"
 
+#. placeholder {0}: change.version
+#: app/components/admin/installed-versions.tsx
+msgid "已切换到 v{0}"
+msgstr "Switched to v{0}"
+
 #: ../../plugins/posts/src/web/outline/outline.tsx
 msgid "已删除"
 msgstr "Deleted"
@@ -2584,7 +2761,7 @@ msgstr "Sent"
 msgid "已发送，{cooldown} 秒后可重发"
 msgstr "Sent, resend in {cooldown}s"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "已取消验证"
 msgstr "Verification canceled"
 
@@ -2612,6 +2789,10 @@ msgstr "Short link copied"
 msgid "已复制链接"
 msgstr "Link copied"
 
+#: app/components/admin/installed-versions.tsx
+msgid "已安装的版本"
+msgstr "Installed versions"
+
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "已封禁"
 msgstr "Banned"
@@ -2623,6 +2804,10 @@ msgstr "Spoiler revealed, click to hide"
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "已截止"
 msgstr "Closed"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "已执行过，不再执行"
+msgstr "Already applied, will not run again"
 
 #: app/routes/search.tsx
 msgid "已按作者筛选"
@@ -2674,13 +2859,13 @@ msgstr "edited"
 msgid "已解决"
 msgstr "Solved"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "已解锁"
 msgstr "Unlocked"
 
-#: app/routes/admin-plugins.tsx
-msgid "已解锁密钥操作"
-msgstr "Secret actions unlocked"
+#: app/components/admin/sudo-panel.tsx
+msgid "已解锁敏感操作"
+msgstr "Sensitive actions unlocked"
 
 #: ../../plugins/modes/src/web/anonymous/anonymous.tsx
 msgid "已设匿名树洞"
@@ -2826,6 +3011,7 @@ msgstr "Danmaku ticker: Off"
 msgid "弹幕条：开"
 msgstr "Danmaku ticker: On"
 
+#: app/components/admin/installed-versions.tsx
 #: app/components/forum/post-history.tsx
 msgid "当前"
 msgstr "Current"
@@ -2866,7 +3052,7 @@ msgstr "This browser and all other signed-in devices will be logged out and requ
 msgid "当前筛选条件较严格，可尝试重置筛选后重新搜索"
 msgstr "Current filters are too narrow. Try resetting them and searching again."
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "当前账号密码"
 msgstr "Current account password"
 
@@ -2886,6 +3072,10 @@ msgstr "Open"
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "待确认"
 msgstr "Pending"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "必需服务"
+msgstr "Required services"
 
 #: app/routes/login.tsx
 msgid "忘记密码"
@@ -2980,6 +3170,10 @@ msgstr "You"
 #: ../../plugins/social/src/web/messages/messages.tsx
 msgid "我关注的人"
 msgstr "People I follow"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "我已看过标红的 SQL，了解它们可能删除数据。"
+msgstr "I have read the SQL marked in red and understand that it may delete data."
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "我的账号"
@@ -3152,6 +3346,7 @@ msgstr "Push notifications"
 msgid "提交举报"
 msgstr "Submit report"
 
+#: app/routes/admin-plugin-install.tsx
 #: app/routes/admin-plugins.tsx
 msgid "提供服务"
 msgstr "Provides"
@@ -3169,6 +3364,42 @@ msgstr "Sudo session"
 msgid "插件"
 msgstr "Plugins"
 
+#: app/components/admin/installed-versions.tsx
+msgid "插件 {pluginId} 已卸载"
+msgstr "Plugin {pluginId} uninstalled"
+
+#: app/lib/plugin-install.ts
+msgid "插件 ID 与内置插件冲突"
+msgstr "The plugin ID belongs to a built-in plugin"
+
+#: app/lib/plugin-install.ts
+msgid "插件与当前 Pluxum 版本不兼容"
+msgstr "The plugin is not compatible with this version of Pluxum"
+
+#: app/lib/plugin-install.ts
+msgid "插件依赖的服务没有运行"
+msgstr "A service the plugin needs is not running"
+
+#: app/lib/plugin-install.ts
+msgid "插件包内的名称或版本与 npm 上的不一致"
+msgstr "The name or version inside the package differs from the one on npm"
+
+#: app/lib/plugin-install.ts
+msgid "插件包含有不允许的链接文件，已拒绝"
+msgstr "The package contains links, which are not allowed, so it was rejected"
+
+#: app/lib/plugin-install.ts
+msgid "插件包超出大小限制"
+msgstr "The package exceeds the size limit"
+
+#: app/lib/plugin-install.ts
+msgid "插件启动失败，已恢复原来的插件"
+msgstr "The plugin failed to start; the previous state was restored"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "插件声明了 npm 依赖，但不会自动安装；如果作者没有把它们打包进来，插件会启动失败："
+msgstr "The plugin declares npm dependencies, which are not installed automatically. If the author did not bundle them, the plugin will fail to start:"
+
 #: app/routes/admin-plugins.tsx
 msgid "插件已停用"
 msgstr "Plugin disabled"
@@ -3176,6 +3407,14 @@ msgstr "Plugin disabled"
 #: app/routes/admin-plugins.tsx
 msgid "插件已启用"
 msgstr "Plugin enabled"
+
+#: app/lib/plugin-install.ts
+msgid "插件提供的服务已由其他插件提供"
+msgstr "Another plugin already provides this plugin's service"
+
+#: app/lib/plugin-install.ts
+msgid "插件文件在审阅后被改动，请重新获取"
+msgstr "The plugin files changed after the review; fetch the package again"
 
 #: app/routes/admin-plugins.tsx
 msgid "插件版本"
@@ -3340,18 +3579,6 @@ msgstr "Action failed"
 msgid "操作失败，请重试"
 msgstr "Failed. Try again"
 
-#: app/routes/admin-plugins.tsx
-msgid "操作密钥需经 {oidcLabel} 验证"
-msgstr "Verify via {oidcLabel} for secrets"
-
-#: app/routes/admin-plugins.tsx
-msgid "操作密钥需验证密码"
-msgstr "Verify password for secrets"
-
-#: app/routes/admin-plugins.tsx
-msgid "操作密钥需验证身份"
-msgstr "Verify identity for secrets"
-
 #: app/components/forum/role-manager.tsx
 #: app/lib/admin.ts
 msgid "操作没有成功，请稍后再试"
@@ -3422,6 +3649,14 @@ msgstr "Collapse sidebar (\\)"
 msgid "收起真身记录"
 msgstr "Hide Identities"
 
+#: app/components/admin/sudo-panel.tsx
+msgid "改动密钥和安装插件需经 {oidcLabel} 验证"
+msgstr "Changing secrets and installing plugins requires verification with {oidcLabel}"
+
+#: app/components/admin/sudo-panel.tsx
+msgid "改动密钥和安装插件需验证身份"
+msgstr "Changing secrets and installing plugins requires verifying your identity"
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "改票"
 msgstr "Change vote"
@@ -3433,6 +3668,7 @@ msgstr "Zoom in"
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 #: ../../plugins/posts/src/forks/web/forks.tsx
 #: app/components/admin/save-bar.tsx
+#: app/routes/admin-plugin-install.tsx
 msgid "放弃"
 msgstr "Discard"
 
@@ -3475,8 +3711,17 @@ msgstr "Discard reply in progress?"
 
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
+#: app/routes/admin-plugin-install.tsx
 msgid "数据库"
 msgstr "Database"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "数据库改动"
+msgstr "Database changes"
+
+#: app/lib/plugin-install.ts
+msgid "数据库迁移失败，已恢复原来的插件"
+msgstr "A database migration failed; the previous state was restored"
 
 #: app/routes/admin-ops.tsx
 msgid "整体状态"
@@ -3485,6 +3730,10 @@ msgstr "Overall status"
 #: ../../packages/ui/src/api-errors.ts
 msgid "文件内容无法解析"
 msgstr "The file content could not be read"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "文件存储"
+msgstr "File storage"
 
 #: ../../plugins/media/src/attachments/web/attachments/shared.ts
 msgid "文件过大"
@@ -3559,7 +3808,7 @@ msgstr "New email"
 msgid "无匹配结果"
 msgstr "No matches"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "无可用的验证方式"
 msgstr "No verification method available"
 
@@ -3592,13 +3841,17 @@ msgstr "A slug could not be made from the name; please enter one"
 msgid "无法切换 Wiki 协作"
 msgstr "Unable to toggle Wiki mode"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "无法发起 OIDC 验证，请重试"
 msgstr "Unable to start OIDC verification. Please try again."
 
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "无法开启现场模式"
 msgstr "Unable to start Live mode"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "无法确认这个包由哪个代码仓库构建，也无法排除发布账号被盗用。"
+msgstr "There is no way to tell which repository this package was built from, or to rule out a stolen publisher account."
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "无法访问远程联邦账号"
@@ -3744,6 +3997,14 @@ msgstr "No records"
 msgid "暂无通知"
 msgstr "No notifications yet"
 
+#: app/lib/plugin-install.ts
+msgid "暂时无法核对来源证明，请稍后重试"
+msgstr "The provenance could not be checked right now; try again later"
+
+#: app/lib/plugin-install.ts
+msgid "暂时连不上 npm，请稍后重试"
+msgstr "npm cannot be reached right now; try again later"
+
 #: app/routes/admin-ops.tsx
 msgid "暂未上报"
 msgstr "Not reported"
@@ -3861,7 +4122,7 @@ msgstr "Unknown action."
 msgid "未知的角色"
 msgstr "Unknown role"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "未解锁"
 msgstr "Locked"
 
@@ -3902,6 +4163,14 @@ msgstr "Local Accounts"
 msgid "本帖 {amount} 积分悬赏已颁发给获胜回答"
 msgstr "This thread's {amount}-point bounty has been awarded to the winning reply"
 
+#: app/lib/plugin-install.ts
+msgid "本机已有这个版本，可在插件详情中切换"
+msgstr "This version is already on this host; switch to it in the plugin details"
+
+#: app/lib/plugin-install.ts
+msgid "本机没有这个插件或版本"
+msgstr "This plugin or version is not on this host"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "本站暂不开放注册"
 msgstr "Sign-ups are closed"
@@ -3928,6 +4197,7 @@ msgstr "The weight must be a whole number from {min} to {max}"
 
 #: app/components/admin/fields.tsx
 #: app/routes/admin-category.tsx
+#: app/routes/admin-plugin-install.tsx
 #: app/routes/admin-role.tsx
 #: app/routes/admin-site.tsx
 msgid "权限"
@@ -3967,6 +4237,14 @@ msgstr "Source: LLM summary"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "来源：要点自动摘录"
 msgstr "Source: Extractive highlights"
+
+#: app/lib/plugin-install.ts
+msgid "来源证明无效，已拒绝"
+msgstr "The provenance is not valid, so the package was rejected"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "来源证明有效"
+msgstr "Provenance verified"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "查找"
@@ -4222,6 +4500,10 @@ msgstr "No matching plugins"
 msgid "没有单独授权"
 msgstr "No account grants"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "没有声明任何能力。"
+msgstr "No capabilities declared."
+
 #: app/components/admin/fields.tsx
 msgid "没有找到"
 msgstr "No matches"
@@ -4246,6 +4528,10 @@ msgstr "Permission denied"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "没有权限访问审核队列"
 msgstr "You do not have access to the moderation queue"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "没有来源证明"
+msgstr "No provenance"
 
 #: app/routes/login.tsx
 msgid "没有账号？注册"
@@ -4471,6 +4757,10 @@ msgstr "Revision {rev} failed to apply: {err}"
 msgid "版本 r{revision}"
 msgstr "Revision r{revision}"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "版本（可不填）"
+msgstr "Version (optional)"
+
 #: app/lib/admin-catalog.ts
 msgid "状态"
 msgstr "Status"
@@ -4543,6 +4833,10 @@ msgstr "Resolved by <0>{resolverName}</0>"
 msgid "由 <0>{resolverName}</0> 驳回"
 msgstr "Dismissed by <0>{resolverName}</0>"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "由插件作者填写，仅供参考。插件与站点在同一进程运行，能访问站点能访问的一切，请只安装信任的插件。"
+msgstr "Declared by the plugin author, for information only. Plugins run in the same process as the site and can access everything it can, so install only plugins you trust."
+
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由管理人员处理"
 msgstr "Resolved by staff"
@@ -4550,6 +4844,10 @@ msgstr "Resolved by staff"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由管理人员驳回"
 msgstr "Dismissed by staff"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "界面插槽"
+msgstr "UI slots"
 
 #: app/components/admin/plugin-config-form.tsx
 msgid "留空保持不变"
@@ -4731,7 +5029,7 @@ msgstr "Confirm Award"
 msgid "确认颁发 {amount} 积分悬赏？"
 msgstr "Award {amount} pts bounty?"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "确认验证"
 msgstr "Verify"
 
@@ -5132,6 +5430,10 @@ msgstr "Translate Post (#{0})"
 msgid "翻译失败"
 msgstr "Translation failed"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "联网地址"
+msgstr "Network hosts"
+
 #: app/lib/admin-catalog.ts
 msgid "联邦互通"
 msgstr "ActivityPub"
@@ -5169,6 +5471,10 @@ msgstr "Failed to load Fediverse status"
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "胶囊已解封"
 msgstr "Capsule Unlocked"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "能力声明"
+msgstr "Declared capabilities"
 
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "自动引用原楼层摘要"
@@ -5448,6 +5754,11 @@ msgstr "Please fix the highlighted configuration errors"
 msgid "请先登录"
 msgstr "Please log in first"
 
+#: app/lib/plugin-install.ts
+#: app/routes/admin-plugins.tsx
+msgid "请先验证身份，再重试"
+msgstr "Verify your identity, then try again"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "请填写{name}"
 msgstr "Please enter the {name}"
@@ -5579,7 +5890,7 @@ msgstr "Jump to page"
 msgid "跳转到指定页（第 {page} / {pages} 页）"
 msgstr "Jump to page (page {page} of {pages})"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "身份提供商不可用"
 msgstr "Identity provider unavailable"
 
@@ -5697,6 +6008,7 @@ msgstr "Back to profile"
 msgid "返回列表"
 msgstr "Back to list"
 
+#: app/routes/admin-plugin-install.tsx
 #: app/routes/admin-plugins.tsx
 msgid "返回插件列表"
 msgstr "Back to plugins"
@@ -5721,6 +6033,18 @@ msgstr "Back to results"
 #: app/routes/verify-email.tsx
 msgid "返回首页"
 msgstr "Back to home"
+
+#: app/lib/plugin-install.ts
+msgid "这不是有效的 Pluxum 插件包"
+msgstr "This is not a valid Pluxum plugin package"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "这个版本发布不足 {cooldownHours} 小时，出问题的版本往往在这段时间内被发现。仍要安装。"
+msgstr "This version was published less than {cooldownHours} hours ago, which is when bad releases are usually caught. Install it anyway."
+
+#: app/routes/admin-plugin-install.tsx
+msgid "这次审阅已过期，请重新获取。"
+msgstr "This review has expired; fetch the package again."
 
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "远程联邦账号"
@@ -5838,7 +6162,7 @@ msgstr "Re-authenticated via {method}"
 msgid "通过 {method} 验证 · 有效至 {expires}"
 msgstr "Verified via {method} · valid until {expires}"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "通过 {oidcLabel} 验证"
 msgstr "Verify with {oidcLabel}"
 
@@ -5977,6 +6301,10 @@ msgstr "Resend verification email"
 msgid "重新生成"
 msgstr "Regenerate"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "重新获取"
+msgstr "Fetch again"
+
 #: app/routes/reset-password.tsx
 msgid "重新请求重设链接"
 msgstr "Request a new reset link"
@@ -6093,6 +6421,10 @@ msgstr "Hide secret"
 msgid "集成"
 msgstr "Integrations"
 
+#: app/lib/plugin-install.ts
+msgid "需先确认会丢失数据的 SQL"
+msgstr "Confirm the SQL that may lose data first"
+
 #: app/routes/admin-overview.tsx
 msgid "需关注的插件"
 msgstr "Plugins to watch"
@@ -6108,6 +6440,10 @@ msgstr "Expected a JSON array"
 #: ../../packages/ui/src/api-errors.ts
 msgid "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 msgstr "Trust level TL{minLevel} is required to post external links"
+
+#: app/lib/plugin-install.ts
+msgid "需重启 Pluxum 后才能安装这个版本"
+msgstr "Restart Pluxum before installing this version"
 
 #. placeholder {0}: result.message
 #: app/routes/admin-ops.tsx
@@ -6134,6 +6470,10 @@ msgstr "Footer links"
 #: app/lib/admin-catalog.ts
 msgid "页脚链接与附注"
 msgstr "Footer links & notes"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "页面"
+msgstr "Pages"
 
 #: app/root.tsx
 msgid "页面不存在"
@@ -6167,23 +6507,23 @@ msgstr "Dismiss"
 msgid "驳回举报"
 msgstr "Dismiss report"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "验证失败，请重试"
 msgstr "Verification failed, try again"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "验证失败：无管理员权限"
 msgstr "Verification failed: no admin access"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "验证失败：缺少有效 auth_time"
 msgstr "Verification failed: missing valid auth_time"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "验证失败：账号不一致"
 msgstr "Verification failed: account mismatch"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "验证已过期，请重试"
 msgstr "Verification expired, try again"
 
@@ -6195,7 +6535,7 @@ msgstr "Method"
 msgid "验证被拒（{reason}）"
 msgstr "Verification denied ({reason})"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/sudo-panel.tsx
 msgid "验证身份"
 msgstr "Unlock sudo"
 

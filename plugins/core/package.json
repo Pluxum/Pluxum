@@ -1,6 +1,7 @@
 {
 	"name": "@pluxum/core",
 	"version": "0.0.0",
+	"private": true,
 	"description": "Pluxum forum core: users, roles, categories, threads, posts, the extension registries, Markdown rendering and the cache, plus the HTTP API, sign-in (OpenID Connect and email accounts) and the site footer.",
 	"license": "AGPL-3.0-only",
 	"repository": {

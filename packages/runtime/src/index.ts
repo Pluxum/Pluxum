@@ -13,8 +13,10 @@ export {
 	type StaticPluginReview,
 	type TopoSortResult,
 } from './loader/manifest.ts'
+export type { PluginMessages, PluginWebBundle } from './loader/web-bundle.ts'
 export {
 	ConfigApplyError,
+	PluginActivationError,
 	PluxumRuntime,
 	RESTART_SUGGESTED_RELOAD_THRESHOLD,
 	type InfrastructureComponentStatus,
@@ -22,10 +24,12 @@ export {
 	type PluginConfigSnapshot,
 	type PluginSource,
 	type PluginStatus,
+	type PluginWebFrontend,
 	type PluxumRuntimeOptions,
 	type RegisteredPluginRecord,
 	type RegisterPluginOptions,
 	type SecretPublicKey,
+	type SuspendedExternalPlugin,
 	type UpdateConfigOptions,
 } from './lifecycle/container.ts'
 export {
@@ -195,3 +199,30 @@ export {
 	type UninstallPluginInput,
 	type UninstallPluginResult,
 } from './installer/engine.ts'
+export {
+	PluginInstallService,
+	type ConfirmStagedInstallInput,
+	type InstalledPlugin,
+	type LoadInstalledResult,
+	type PendingPluginInstall,
+	type PluginInstallServiceOptions,
+	type StageNpmPluginInput,
+} from './installer/service.ts'
+export {
+	createNpmRegistryClient,
+	DEFAULT_NPM_REGISTRY,
+	type NpmAttestation,
+	type NpmPluginRelease,
+	type NpmRegistryClient,
+} from './installer/npm-registry.ts'
+export {
+	createSigstoreVerify,
+	verifyNpmProvenance,
+	type SigstoreIdentity,
+	type SigstoreVerify,
+} from './installer/provenance.ts'
+export {
+	DEFAULT_PLUGIN_ARCHIVE_LIMITS,
+	unpackPluginArchive,
+	type PluginArchiveLimits,
+} from './installer/archive.ts'

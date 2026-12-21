@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { lstat, readdir, readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
 import {
@@ -6,12 +7,13 @@ import {
 	type PluxumPackageManifest,
 } from '@pluxum/sdk'
 import { z } from 'zod'
-import { isEnoent } from '../internal.ts'
+import { isEnoent, runSequential } from '../internal.ts'
 import {
 	readPluginManifest,
 	resolveSafeEntryPath,
 	type MigrationFileReview,
 } from '../loader/manifest.ts'
+import { PLUGIN_WEB_CLIENT, PLUGIN_WEB_DIR } from '../loader/web-bundle.ts'
 import { scanDestructiveSql, sha256Hex } from '../migrate/sql-safety.ts'
 
 /** Default release cooldown period before installing a newly published version (24 hours). */
@@ -64,6 +66,10 @@ export interface PluginInstallReview {
 	readonly peerDependencies: Readonly<Record<string, string>>
 	readonly fileCount: number
 	readonly totalBytes: number
+	/** Ships code that runs in every visitor's browser. */
+	readonly hasBrowserCode: boolean
+	/** SHA-256 over the path and content of every regular file, so any later edit is noticed. */
+	readonly contentDigest: string
 	readonly migrations: readonly MigrationFileReview[]
 	readonly hasDestructiveSql: boolean
 	readonly publishedAt: string | null
@@ -176,6 +182,8 @@ function normalizeRelativePath(baseDir: string, fullPath: string): string {
 interface DirectoryAudit {
 	readonly fileCount: number
 	readonly totalBytes: number
+	readonly hasBrowserCode: boolean
+	readonly contentDigest: string
 	readonly symlinkViolations: readonly SymlinkViolation[]
 }
 
@@ -183,6 +191,7 @@ async function auditDirectory(rootDir: string): Promise<DirectoryAudit> {
 	let fileCount = 0
 	let totalBytes = 0
 	const symlinkViolations: SymlinkViolation[] = []
+	const files: string[] = []
 
 	async function walk(currentDir: string): Promise<void> {
 		const entries = (await readdir(currentDir)).toSorted()
@@ -205,6 +214,7 @@ async function auditDirectory(rootDir: string): Promise<DirectoryAudit> {
 					}
 					fileCount += 1
 					totalBytes += stat.size
+					files.push(relPath)
 					return
 				}
 				symlinkViolations.push({ path: relPath, reason: 'special-file' })
@@ -215,11 +225,23 @@ async function auditDirectory(rootDir: string): Promise<DirectoryAudit> {
 	const rootStat = await lstat(rootDir)
 	if (rootStat.isSymbolicLink()) {
 		symlinkViolations.push({ path: '.', reason: 'symlink' })
-		return { fileCount, totalBytes, symlinkViolations }
+		return { fileCount, totalBytes, hasBrowserCode: false, contentDigest: '', symlinkViolations }
 	}
 	await walk(rootDir)
 	symlinkViolations.sort((a, b) => a.path.localeCompare(b.path))
-	return { fileCount, totalBytes, symlinkViolations }
+	const hash = createHash('sha256')
+	await runSequential(files.toSorted(), async (relPath) => {
+		const content = await readFile(resolve(rootDir, relPath))
+		hash.update(JSON.stringify([relPath, content.byteLength]))
+		hash.update(content)
+	})
+	return {
+		fileCount,
+		totalBytes,
+		hasBrowserCode: files.includes(`${PLUGIN_WEB_DIR}/${PLUGIN_WEB_CLIENT}`),
+		contentDigest: hash.digest('hex'),
+		symlinkViolations,
+	}
 }
 
 async function readSafeMigrations(
@@ -332,6 +354,8 @@ export async function buildPluginInstallReview(
 		peerDependencies,
 		fileCount: audit.fileCount,
 		totalBytes: audit.totalBytes,
+		hasBrowserCode: audit.hasBrowserCode,
+		contentDigest: audit.contentDigest,
 		migrations,
 		hasDestructiveSql,
 		publishedAt,

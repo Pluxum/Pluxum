@@ -7,7 +7,7 @@ import {
 	type ReplaceableComponentProps,
 	type ReplacementComponent,
 } from '@pluxum/sdk/web'
-import { createElement, type ComponentType, type ReactNode } from 'react'
+import { createElement, Suspense, type ComponentType, type ReactNode } from 'react'
 import { useRouteLoaderData } from 'react-router'
 
 import type { loader as rootLoader } from '../root'
@@ -89,7 +89,10 @@ export function Replaceable<K extends ReplaceableComponent>(
 		const Replacement = picked.component as unknown as ComponentType<Record<string, unknown>>
 		return (
 			<PluginErrorBoundary pluginId={picked.extId} fallback={<Default {...props} />}>
-				{createElement(Replacement, { ...props, Default })}
+				{/* Error boundaries do nothing on the server; there Suspense contains a throw. */}
+				<Suspense fallback={<Default {...props} />}>
+					{createElement(Replacement, { ...props, Default })}
+				</Suspense>
 			</PluginErrorBoundary>
 		)
 	}

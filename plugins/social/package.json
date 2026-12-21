@@ -1,6 +1,7 @@
 {
 	"name": "@pluxum/social",
 	"version": "0.0.0",
+	"private": true,
 	"description": "Following people and categories, private messages and small group chats, and live thread presence with typing indicators for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {

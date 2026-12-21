@@ -2,6 +2,7 @@ import { startTransition, StrictMode } from 'react'
 import { hydrateRoot } from 'react-dom/client'
 import { HydratedRouter } from 'react-router/dom'
 
+import { loadInstalledWebPlugins } from './lib/installed-plugins'
 import { guardViewTransitions } from './lib/view-transition'
 import { loadWebPlugins } from './lib/web-plugins'
 
@@ -10,7 +11,7 @@ guardViewTransitions()
 // Plugin web entries must be in place before hydration, so the first client render matches the
 // server's. Otherwise this is React Router's default client entry.
 async function hydrate(): Promise<void> {
-	await loadWebPlugins()
+	await Promise.all([loadWebPlugins(), loadInstalledWebPlugins()])
 	startTransition(() => {
 		hydrateRoot(
 			document,

@@ -220,7 +220,9 @@ export const AUDIT_ACTION_CATALOG: readonly AuditActionMeta[] = [
 	{ action: 'plugin.enable', label: msg`启用插件`, tone: 'success' },
 	{ action: 'plugin.disable', label: msg`停用插件`, tone: 'warning' },
 	{ action: 'plugin.install', label: msg`安装插件`, tone: 'success' },
+	{ action: 'plugin.install_failed', label: msg`安装插件失败`, tone: 'danger' },
 	{ action: 'plugin.upgrade', label: msg`升级插件`, tone: 'accent' },
+	{ action: 'plugin.upgrade_failed', label: msg`升级插件失败`, tone: 'danger' },
 	{ action: 'plugin.rollback', label: msg`回滚插件`, tone: 'warning' },
 	{ action: 'plugin.uninstall', label: msg`卸载插件`, tone: 'danger' },
 	{ action: 'config.update', label: msg`更新配置`, tone: 'accent' },
@@ -350,6 +352,7 @@ const DETAIL_KEY_LABELS: Readonly<Record<string, MessageDescriptor>> = {
 	version: msg`版本`,
 	fromVersion: msg`原版本`,
 	toVersion: msg`目标版本`,
+	previousVersion: msg`原版本`,
 }
 
 export interface AuditDetailPair {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -76,6 +76,7 @@ import {
 	parseRedisConnectionsEnv,
 	PgConfigStore,
 	PgSecretStore,
+	PluginInstallService,
 	PluxumRuntime,
 	registerSharedModuleHooks,
 	resolveRuntimeStorage,
@@ -91,10 +92,14 @@ import {
 	createPluxumSingleProcessServer,
 } from '@pluxum/runtime/http'
 import { getOrCreateDevSingleton } from '@pluxum/runtime/vite'
-import { BACKEND_SHARED_MODULES } from '@pluxum/sdk'
+import type { ImportMapData } from '@pluxum/runtime/web'
+import { BACKEND_SHARED_MODULES, FRONTEND_SHARED_MODULES } from '@pluxum/sdk'
+import { isWebPluginModule } from '@pluxum/sdk/web'
 import type { Hono } from 'hono'
 import { RouterContextProvider } from 'react-router'
 import { setInProcessApiFetch } from './lib/forum-api.server'
+import { setInstalledPluginMessages } from './lib/installed-plugins.server'
+import { setInstalledWebPlugins } from './lib/web-plugins'
 import { pluxumServerContext } from './server-context'
 
 function installHostSharedHooks(): void {
@@ -102,13 +107,9 @@ function installHostSharedHooks(): void {
 		const specifiers = [
 			...new Set([
 				...BACKEND_SHARED_MODULES,
-				'react',
-				'react/jsx-runtime',
-				'react/jsx-dev-runtime',
-				'react-dom',
+				...FRONTEND_SHARED_MODULES,
 				'react-dom/client',
 				'react-dom/server',
-				'react-router',
 			]),
 		]
 		return registerSharedModuleHooks({
@@ -139,6 +140,20 @@ function resolvePublicDir(production: boolean, clientDir: string | undefined): s
 		resolve(process.cwd(), 'public'),
 	]
 	return candidates.find((candidate) => existsSync(candidate))
+}
+
+/** The import map the client build wrote for its shared modules. */
+function readImportMap(clientDir: string): ImportMapData {
+	return JSON.parse(readFileSync(resolve(clientDir, 'pluxum-importmap.json'), 'utf8'))
+}
+
+/** Imports the server build of an installed plugin's frontend. */
+async function importWebModule(url: string): Promise<unknown> {
+	const module: unknown = await import(/* @vite-ignore */ url)
+	if (!isWebPluginModule(module)) {
+		throw new TypeError('The plugin frontend must export `webPlugins` (see defineWebPlugins)')
+	}
+	return module
 }
 
 function resolveRedisManager(): RuntimeRedisManager | undefined {
@@ -236,7 +251,7 @@ async function bootWebHost(): Promise<HostBootState> {
 			getServerBuild: () => import('virtual:react-router/server-build'),
 			getLoadContext: () => {
 				const ctx = new RouterContextProvider()
-				ctx.set(pluxumServerContext, { apiFetch, runtime, epoch: 0 })
+				ctx.set(pluxumServerContext, { apiFetch, runtime, epoch: 0, importMap: null })
 				return ctx
 			},
 		})
@@ -277,7 +292,7 @@ async function bootWebHost(): Promise<HostBootState> {
 
 	const runtime = getOrCreateDevSingleton(
 		'pluxum-web:runtime',
-		() => new PluxumRuntime({ db, keyring, redis, storage, workers }),
+		() => new PluxumRuntime({ db, keyring, redis, storage, workers, importWebModule }),
 	)
 
 	const authenticatedUserId = async (request: Request): Promise<string | null> => {
@@ -334,8 +349,19 @@ async function bootWebHost(): Promise<HostBootState> {
 		})
 	}
 
+	const installer = getOrCreateDevSingleton(
+		'pluxum-web:installer',
+		() =>
+			new PluginInstallService({
+				runtime,
+				pluginsDir: resolve(dataDir, 'plugins'),
+				registry: process.env.PLUXUM_NPM_REGISTRY?.trim() || undefined,
+			}),
+	)
+
 	const { app: httpApp, ingress } = createPluxumHttpApp({
 		runtime,
+		installer,
 		// Secret writes need a live sudo grant on the caller's own browser session.
 		requireSudoForSecrets: true,
 		getAdminSessionId: async (request) => {
@@ -489,12 +515,16 @@ async function bootWebHost(): Promise<HostBootState> {
 	for (const [id, ctor, options] of builtIns) {
 		if (!runtime.getState(id)) runtime.registerBuiltIn(ctor, options)
 	}
+	await installer.loadInstalled()
 
 	await runtime.startAll()
 	bindReauthHandler()
 
 	const apiFetch = createInProcessFetch(httpApp)
 	setInProcessApiFetch((request) => apiFetch(request))
+	setInstalledWebPlugins(() => runtime.listWebFrontends().map(({ module }) => module))
+	setInstalledPluginMessages(runtime)
+	const importMap = clientDir ? readImportMap(clientDir) : null
 
 	let closing = false
 	const shutdown = async () => {
@@ -529,6 +559,7 @@ async function bootWebHost(): Promise<HostBootState> {
 				apiFetch,
 				runtime,
 				epoch: runtime.getEpoch(),
+				importMap,
 			})
 			return ctx
 		},

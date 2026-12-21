@@ -1,6 +1,7 @@
 {
 	"name": "@pluxum/notifications",
 	"version": "0.0.0",
+	"private": true,
 	"description": "In-app notification inbox and reply notifications, email notifications over SMTP, browser push notifications, and the while-you-were-away recap with the weekly email digest for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {

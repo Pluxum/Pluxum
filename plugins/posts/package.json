@@ -1,6 +1,7 @@
 {
 	"name": "@pluxum/posts",
 	"version": "0.0.0",
+	"private": true,
 	"description": "Interactions and post-adjacent features for Pluxum: reactions, accepted answers, unread markers, drafts, revived threads, @mentions, the floor timeline, quote-reposts, inline annotations, forks, topics (#话题#), collections, bounties with a points wallet, and category weather.",
 	"license": "AGPL-3.0-only",
 	"repository": {

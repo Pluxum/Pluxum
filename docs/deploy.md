@@ -58,11 +58,11 @@ absent).
 
 ## Data and backups
 
-| Store / Volume  | Contents                                                      |
-| --------------- | ------------------------------------------------------------- |
-| `postgres-data` | Forum data, `pluxum.config`, encrypted `pluxum.secrets`, jobs |
-| `pluxum-data`   | Local attachments (`/data/storage`) and X25519 keyring file   |
-| `valkey-data`   | Sign-in sessions (losing it only signs everyone out)          |
+| Store / Volume  | Contents                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `postgres-data` | Forum data, `pluxum.config`, encrypted `pluxum.secrets`, jobs                                     |
+| `pluxum-data`   | Local attachments (`/data/storage`), X25519 keyring file, and installed plugins (`/data/plugins`) |
+| `valkey-data`   | Sign-in sessions (losing it only signs everyone out)                                              |
 
 Back up `postgres-data` (`docker compose exec postgres pg_dump -U pluxum pluxum > pluxum.sql`) and
 keep a separate backup of the keyring file (`PLUXUM_SECRET_KEY_FILE`): encrypted rows in
