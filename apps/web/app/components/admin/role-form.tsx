@@ -135,7 +135,7 @@ export function RoleForm({
 				<>
 					<label className="flex flex-col gap-1">
 						<span className="label">
-							<Trans>权重（成员 100，版主 500，管理员 1000）</Trans>
+							<Trans>权重（100 成员 / 500 版主 / 1000 管理员）</Trans>
 						</span>
 						<input
 							type="number"

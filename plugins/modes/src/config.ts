@@ -31,7 +31,7 @@ export const ForumModesConfig = z.object({
 			anonymous: toggle(FEATURE_LABELS.anonymous),
 		})
 		.prefault({})
-		.meta({ title: '功能', description: '关掉的功能不再显示，已有数据保留' }),
+		.meta({ title: '功能', description: '关闭后保留已有数据' }),
 	schedule: ForumScheduleConfig.prefault({}).meta({ title: '定时与时间胶囊' }),
 	anonymous: ForumAnonymousConfig.prefault({}).meta({ title: '树洞马甲' }),
 })

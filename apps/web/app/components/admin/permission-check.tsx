@@ -154,7 +154,7 @@ export function PermissionCheck({
 						<span className="text-ink">{sourceText(i18n, result.resolution.source, names)}</span>
 						{result.allowed !== result.resolution.value && (
 							<span className="text-ink-weak text-meta">
-								<Trans>被策略改写（封禁、版块不可见或游客限制）</Trans>
+								<Trans>被策略改写</Trans>
 							</span>
 						)}
 					</div>

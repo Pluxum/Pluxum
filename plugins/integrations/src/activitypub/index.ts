@@ -59,7 +59,7 @@ export const ForumActivityPubConfig = z.object({
 		.meta({ title: '启用 ActivityPub 联邦', 'x-ui': { widget: 'switch' } }),
 	publicOrigin: z.string().default('').meta({
 		title: '对外公网 Origin（可选）',
-		description: '留空时自动沿用 Pluxum Auth 的公网地址',
+		description: '留空沿用 Auth 公网地址',
 	}),
 	blockedDomains: z.string().default('').meta({ title: '屏蔽的远程实例域名（逗号分隔）' }),
 })

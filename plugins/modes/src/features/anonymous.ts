@@ -32,7 +32,7 @@ export const ANONYMOUS_PERMISSION_NODES: readonly PermissionNodeDef[] = Object.f
 export const ForumAnonymousConfig = z.object({
 	categories: z.string().default('').meta({
 		title: '默认匿名版块 Slug',
-		description: '多个版块 Slug 用英文逗号分隔，这些版块下的全部帖子自动启用树洞匿名',
+		description: '英文逗号分隔，对应版块自动匿名',
 	}),
 	allowOptIn: z
 		.boolean()

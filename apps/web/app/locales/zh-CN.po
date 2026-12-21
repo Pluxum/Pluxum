@@ -297,6 +297,10 @@ msgstr "{noteAuthor} 的动态"
 msgid "{noteCount} 动态"
 msgstr "{noteCount} 动态"
 
+#: app/routes/admin-plugins.tsx
+msgid "{oidcLabel} 验证"
+msgstr "{oidcLabel} 验证"
+
 #: app/routes/admin-site.tsx
 msgid "{overrides} 项权限覆盖"
 msgstr "{overrides} 项权限覆盖"
@@ -452,6 +456,18 @@ msgstr "「时间胶囊」立即建立主题但严格封存正文，直到到期
 msgid "@user@mastodon.social"
 msgstr "@user@mastodon.social"
 
+#: app/routes/admin-ops.tsx
+msgid "/admin/ops 未接入"
+msgstr "/admin/ops 未接入"
+
+#: app/routes/admin-overview.tsx
+msgid "/admin/overview 未接入，仅显示插件状态"
+msgstr "/admin/overview 未接入，仅显示插件状态"
+
+#: app/routes/admin-overview.tsx
+msgid "/admin/plugins 读取失败"
+msgstr "/admin/plugins 读取失败"
+
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgid "<0>{followers}</0> 粉丝"
 msgstr "<0>{followers}</0> 粉丝"
@@ -475,6 +491,10 @@ msgstr "30 天"
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "7 天"
 msgstr "7 天"
+
+#: app/lib/admin-catalog.ts
+msgid "ActivityPub 联邦互通"
+msgstr "ActivityPub 联邦互通"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "AI Bot 账号"
@@ -504,6 +524,14 @@ msgstr "Bot"
 msgid "Bot 名称"
 msgstr "Bot 名称"
 
+#: app/lib/admin-catalog.ts
+msgid "Bot、Webhook 与 AI 辅助"
+msgstr "Bot、Webhook 与 AI 辅助"
+
+#: app/lib/admin-catalog.ts
+msgid "HTTP 入口与路由分发"
+msgstr "HTTP 入口与路由分发"
+
 #: app/components/admin/plugin-config-form.tsx
 msgid "JSON 格式不正确"
 msgstr "JSON 格式不正确"
@@ -516,9 +544,17 @@ msgstr "Markdown 渲染"
 msgid "Markdown 源码"
 msgstr "Markdown 源码"
 
+#: app/lib/admin-catalog.ts
+msgid "Markdown 解析与消毒"
+msgstr "Markdown 解析与消毒"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "MCP Streamable HTTP 接口"
 msgstr "MCP Streamable HTTP 接口"
+
+#: app/lib/admin-catalog.ts
+msgid "Open Graph 分享图"
+msgstr "Open Graph 分享图"
 
 #: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "PNG、JPEG、WebP 或 GIF"
@@ -532,6 +568,10 @@ msgstr "Redis"
 #: app/routes/admin-ops.tsx
 msgid "Redis 连通性检查"
 msgstr "Redis 连通性检查"
+
+#: app/lib/admin-catalog.ts
+msgid "SMTP 邮件发送"
+msgstr "SMTP 邮件发送"
 
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL0 新手"
@@ -552,6 +592,10 @@ msgstr "TL2 活跃成员"
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL3 核心成员"
 msgstr "TL3 核心成员"
+
+#: app/lib/admin-catalog.ts
+msgid "Web Push 桌面推送"
+msgstr "Web Push 桌面推送"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "Webhook 地址"
@@ -578,6 +622,10 @@ msgstr "Worker 池"
 #: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "一位成员"
 msgstr "一位成员"
+
+#: app/lib/admin-catalog.ts
+msgid "一对一私信"
+msgstr "一对一私信"
 
 #: app/lib/hotkeys.ts
 msgid "上一个主题"
@@ -714,10 +762,6 @@ msgstr "个人访问令牌（仅显示一次）"
 msgid "个人资料"
 msgstr "个人资料"
 
-#: app/lib/admin-catalog.ts
-msgid "为主题添加分类标签，支持聚合筛选与热门标签展示。"
-msgstr "为主题添加分类标签，支持聚合筛选与热门标签展示。"
-
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "为分支讨论起个标题"
 msgstr "为分支讨论起个标题"
@@ -729,10 +773,6 @@ msgstr "主楼不可单独删除，请删除主题"
 #: ../../packages/ui/src/api-errors.ts
 msgid "主楼不能被采纳为答案"
 msgstr "主楼不能被采纳为答案"
-
-#: app/routes/admin-overview.tsx
-msgid "主线程额外等待时间，越低越流畅"
-msgstr "主线程额外等待时间，越低越流畅"
 
 #: app/routes/user.tsx
 msgid "主页"
@@ -805,6 +845,10 @@ msgid "主题操作"
 msgstr "主题操作"
 
 #: app/lib/admin-catalog.ts
+msgid "主题收藏合集"
+msgstr "主题收藏合集"
+
+#: app/lib/admin-catalog.ts
 msgid "主题模式"
 msgstr "主题模式"
 
@@ -825,6 +869,10 @@ msgstr "举报内容"
 msgid "举报列表"
 msgstr "举报列表"
 
+#: app/lib/admin-catalog.ts
+msgid "举报审核与封禁"
+msgstr "举报审核与封禁"
+
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报状态筛选"
 msgstr "举报状态筛选"
@@ -836,10 +884,6 @@ msgstr "举报队列"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "事件 Webhook"
 msgstr "事件 Webhook"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "事件循环延迟"
-#~ msgstr "事件循环延迟"
 
 #: app/components/shell/theme-picker.tsx
 msgid "亮色"
@@ -869,10 +913,6 @@ msgstr "仅可配置"
 msgid "仅已设置"
 msgstr "仅已设置"
 
-#: app/routes/admin-overview.tsx
-msgid "仅显示报错项，或启动 ≥ 200 ms / 运行 ≥ 100 ms 的插件"
-msgstr "仅显示报错项，或启动 ≥ 200 ms / 运行 ≥ 100 ms 的插件"
-
 #: app/routes/admin-category.tsx
 msgid "仅登录可见"
 msgstr "仅登录可见"
@@ -898,10 +938,6 @@ msgstr "从 #{0} 楼分叉出新主题"
 msgid "从收藏夹移出"
 msgstr "从收藏夹移出"
 
-#: app/lib/admin-catalog.ts
-msgid "从某条回复派生出独立新主题并保留讨论溯源。"
-msgstr "从某条回复派生出独立新主题并保留讨论溯源。"
-
 #: app/components/composer/rich-editor.tsx
 msgid "代码块"
 msgstr "代码块"
@@ -926,6 +962,10 @@ msgstr "任务队列"
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "会话"
 msgstr "会话"
+
+#: app/lib/admin-catalog.ts
+msgid "会话、OIDC 与二次验证"
+msgstr "会话、OIDC 与二次验证"
 
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "会话操作"
@@ -995,6 +1035,10 @@ msgstr "保存配置"
 msgid "信任等级"
 msgstr "信任等级"
 
+#: app/lib/admin-catalog.ts
+msgid "信任等级（TL0–TL3）"
+msgstr "信任等级（TL0–TL3）"
+
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "信任等级信息加载失败"
 msgstr "信任等级信息加载失败"
@@ -1022,18 +1066,6 @@ msgstr "修改密码"
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "修改密码后，其他已登录设备将自动退出登录。"
 msgstr "修改密码后，其他已登录设备将自动退出登录。"
-
-#: app/routes/admin-plugins.tsx
-msgid "修改或删除密钥前需通过 {oidcLabel} 重新验证身份。"
-msgstr "修改或删除密钥前需通过 {oidcLabel} 重新验证身份。"
-
-#: app/routes/admin-plugins.tsx
-msgid "修改或删除密钥前需重新验证密码。"
-msgstr "修改或删除密钥前需重新验证密码。"
-
-#: app/routes/admin-plugins.tsx
-msgid "修改或删除密钥前需重新验证身份。"
-msgstr "修改或删除密钥前需重新验证身份。"
 
 #: app/routes/thread.tsx
 msgid "修改标题"
@@ -1075,17 +1107,9 @@ msgstr "偶发峰值"
 msgid "允许"
 msgstr "允许"
 
-#: app/lib/admin-catalog.ts
-msgid "允许发布悬赏奖励优质回复，并自动结算过期退回。"
-msgstr "允许发布悬赏奖励优质回复，并自动结算过期退回。"
-
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "允许多选"
 msgstr "允许多选"
-
-#: app/lib/admin-catalog.ts
-msgid "允许成员创建主题合集并整理感兴趣的讨论。"
-msgstr "允许成员创建主题合集并整理感兴趣的讨论。"
 
 #: app/lib/admin-catalog.ts
 msgid "入口网关"
@@ -1098,6 +1122,10 @@ msgstr "全屏"
 #: app/lib/admin-catalog.ts
 msgid "全文搜索"
 msgstr "全文搜索"
+
+#: app/lib/admin-catalog.ts
+msgid "全文检索与索引"
+msgstr "全文检索与索引"
 
 #: app/components/admin/fields.tsx
 #: app/components/forum/role-manager.tsx
@@ -1253,6 +1281,10 @@ msgid "关闭错误提示"
 msgstr "关闭错误提示"
 
 #: app/lib/admin-catalog.ts
+msgid "内存 / Redis 缓存"
+msgstr "内存 / Redis 缓存"
+
+#: app/lib/admin-catalog.ts
 #: app/routes/thread-new.tsx
 msgid "内容"
 msgstr "内容"
@@ -1279,10 +1311,6 @@ msgstr "内置"
 msgid "内置角色不能这样修改"
 msgstr "内置角色不能这样修改"
 
-#: app/routes/admin-plugins.tsx
-msgid "内置运行时插件"
-msgstr "内置运行时插件"
-
 #: app/components/forum/rows.tsx
 msgid "最后回复"
 msgstr "最后回复"
@@ -1290,10 +1318,6 @@ msgstr "最后回复"
 #: ../../packages/ui/src/api-errors.ts
 msgid "最多创建 {max} 个收藏夹"
 msgstr "最多创建 {max} 个收藏夹"
-
-#: app/routes/admin-overview.tsx
-#~ msgid "最大 / 平均"
-#~ msgstr "最大 / 平均"
 
 #: app/components/dock/composer-dock.tsx
 msgid "最小化"
@@ -1336,6 +1360,10 @@ msgstr "写入密钥 {key}"
 #: app/lib/admin-catalog.ts
 msgid "写入密钥 {key}（客户端加密）"
 msgstr "写入密钥 {key}（客户端加密）"
+
+#: app/lib/admin-catalog.ts
+msgid "写入频率限制"
+msgstr "写入频率限制"
 
 #: app/components/shell/mobile-stage-bar.tsx
 msgid "写回复…"
@@ -1732,10 +1760,6 @@ msgstr "原文"
 msgid "原版本"
 msgstr "原版本"
 
-#: ../../plugins/notifications/src/web/mail/mail-settings.tsx
-#~ msgid "发到 <0>{email}</0>"
-#~ msgstr "发到 <0>{email}</0>"
-
 #: app/routes/thread.tsx
 msgid "发到版块"
 msgstr "发到版块"
@@ -1799,6 +1823,10 @@ msgstr "发帖与回复"
 #: ../../packages/ui/src/api-errors.ts
 msgid "发帖超过 {minutes} 分钟，无法添加投票"
 msgstr "发帖超过 {minutes} 分钟，无法添加投票"
+
+#: app/routes/admin-ops.tsx
+msgid "发至当前管理员邮箱"
+msgstr "发至当前管理员邮箱"
 
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "发表"
@@ -1995,32 +2023,16 @@ msgstr "吊销后使用该令牌的 CLI / MCP 客户端将立即失效。"
 msgid "吊销访问令牌「{tokenLabel}」？"
 msgstr "吊销访问令牌「{tokenLabel}」？"
 
+#: app/lib/admin-catalog.ts
+msgid "同帖在线人数"
+msgstr "同帖在线人数"
+
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: app/components/admin/role-form.tsx
 #: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "名称"
 msgstr "名称"
-
-#: app/routes/admin-audit.tsx
-msgid "后端尚未提供 /api/forum/admin/audit 响应，接入后将在此处显示可筛选、可导出的管理操作记录。"
-msgstr "后端尚未提供 /api/forum/admin/audit 响应，接入后将在此处显示可筛选、可导出的管理操作记录。"
-
-#: app/routes/admin-plugins.tsx
-msgid "后端尚未提供 /api/forum/admin/plugins 响应。"
-msgstr "后端尚未提供 /api/forum/admin/plugins 响应。"
-
-#: app/routes/admin-ops.tsx
-msgid "后端未返回该组件状态。"
-msgstr "后端未返回该组件状态。"
-
-#: app/routes/admin-ops.tsx
-msgid "向 Redis / Valkey 发送 ping 探测，检查连接状态与响应延迟。"
-msgstr "向 Redis / Valkey 发送 ping 探测，检查连接状态与响应延迟。"
-
-#: app/routes/admin-ops.tsx
-msgid "向当前管理员发送测试邮件，验证 SMTP 投递链路是否正常。"
-msgstr "向当前管理员发送测试邮件，验证 SMTP 投递链路是否正常。"
 
 #: app/lib/admin-catalog.ts
 msgid "否"
@@ -2054,10 +2066,6 @@ msgstr "命令面板"
 #: app/routes/admin-site.tsx
 msgid "品牌"
 msgstr "品牌"
-
-#: app/routes/admin-ops.tsx
-msgid "唤醒调度器并立即执行当前待触发的定时后台任务。"
-msgstr "唤醒调度器并立即执行当前待触发的定时后台任务。"
 
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/posts/src/tags/web/tag-page.tsx
@@ -2110,6 +2118,10 @@ msgstr "回复（R）"
 msgid "回复内容"
 msgstr "回复内容"
 
+#: app/lib/admin-catalog.ts
+msgid "回复分叉新主题"
+msgstr "回复分叉新主题"
+
 #: app/components/forum/post.tsx
 msgid "回复第 {number} 楼"
 msgstr "回复第 {number} 楼"
@@ -2131,6 +2143,10 @@ msgstr "图片"
 #: ../../packages/ui/src/api-errors.ts
 msgid "图片数据无法解析"
 msgstr "图片数据无法解析"
+
+#: app/lib/admin-catalog.ts
+msgid "图片文件上传与头像"
+msgstr "图片文件上传与头像"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "图片文件内容与格式不符"
@@ -2161,10 +2177,6 @@ msgstr "在用户名旁显示徽章"
 msgid "在线在场"
 msgstr "在线在场"
 
-#: app/routes/admin-overview.tsx
-#~ msgid "均值"
-#~ msgstr "均值"
-
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "垃圾广告或恶意推广"
 msgstr "垃圾广告或恶意推广"
@@ -2180,10 +2192,6 @@ msgstr "基础设施"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理举报"
 msgstr "处理举报"
-
-#: app/lib/admin-catalog.ts
-msgid "处理图片与文件上传、头像裁剪及对象存储管理。"
-msgstr "处理图片与文件上传、头像裁剪及对象存储管理。"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理备注"
@@ -2282,11 +2290,21 @@ msgstr "存储"
 msgid "存在卡顿"
 msgstr "存在卡顿"
 
+#: app/routes/admin-ops.tsx
+#: app/routes/admin-overview.tsx
+#: app/routes/admin-plugins.tsx
+msgid "存在需重启生效的变更"
+msgstr "存在需重启生效的变更"
+
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-plugins.tsx
 msgid "安全模式"
 msgstr "安全模式"
+
+#: app/routes/admin-plugins.tsx
+msgid "安全模式：热变更受限"
+msgstr "安全模式：热变更受限"
 
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
@@ -2346,10 +2364,6 @@ msgstr "定时发布或时间胶囊模式下不能附带投票"
 msgid "定时回复"
 msgstr "定时回复"
 
-#: app/lib/admin-catalog.ts
-msgid "定期汇总精选讨论并向订阅成员发送邮件摘要。"
-msgstr "定期汇总精选讨论并向订阅成员发送邮件摘要。"
-
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "实时推送：关"
 msgstr "实时推送：关"
@@ -2357,10 +2371,6 @@ msgstr "实时推送：关"
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "实时推送：开"
 msgstr "实时推送：开"
-
-#: app/lib/admin-catalog.ts
-msgid "实时统计当前正在阅读同一主题的成员人数。"
-msgstr "实时统计当前正在阅读同一主题的成员人数。"
 
 #: app/routes/admin-role.tsx
 msgid "实际允许"
@@ -2418,6 +2428,10 @@ msgstr "密码已修改，其他设备已退出"
 msgid "密码至少需要 {min} 个字符"
 msgstr "密码至少需要 {min} 个字符"
 
+#: app/routes/admin-plugins.tsx
+msgid "密码验证"
+msgstr "密码验证"
+
 #: app/lib/admin-catalog.ts
 msgid "密钥"
 msgstr "密钥"
@@ -2425,10 +2439,6 @@ msgstr "密钥"
 #: app/routes/admin-plugins.tsx
 msgid "密钥 {secretKey} 已删除"
 msgstr "密钥 {secretKey} 已删除"
-
-#: app/routes/admin-plugins.tsx
-msgid "密钥删除接口尚未接入（/api/forum/admin/plugins/{pluginId}/secrets/{secretKey}）。"
-msgstr "密钥删除接口尚未接入（/api/forum/admin/plugins/{pluginId}/secrets/{secretKey}）。"
 
 #: app/lib/admin-catalog.ts
 msgid "密钥名称"
@@ -2441,6 +2451,10 @@ msgstr "密钥编号"
 #: app/components/composer/composer.tsx
 msgid "富文本"
 msgstr "富文本"
+
+#: app/lib/admin-catalog.ts
+msgid "对外 HTTP API 与鉴权"
+msgstr "对外 HTTP API 与鉴权"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "对方不接收你的私信"
@@ -2495,10 +2509,6 @@ msgstr "将「{removeName}」移出群聊？"
 msgid "将于 <0/> 解封"
 msgstr "将于 <0/> 解封"
 
-#: app/lib/admin-catalog.ts
-msgid "将帖子 Markdown 内容解析并消毒为安全的 HTML。"
-msgstr "将帖子 Markdown 内容解析并消毒为安全的 HTML。"
-
 #: app/components/admin/role-form.tsx
 msgid "小写字母开头，只含小写字母、数字和连字符"
 msgstr "小写字母开头，只含小写字母、数字和连字符"
@@ -2522,10 +2532,6 @@ msgstr "展开"
 #: app/components/stage/stage.tsx
 msgid "展开主题列表（[）"
 msgstr "展开主题列表（[）"
-
-#: app/components/shell/user-menu.tsx
-#~ msgid "展开侧栏"
-#~ msgstr "展开侧栏"
 
 #: app/components/shell/rail/rail.tsx
 msgid "展开侧栏（\\）"
@@ -2578,6 +2584,10 @@ msgstr "已发送"
 msgid "已发送，{cooldown} 秒后可重发"
 msgstr "已发送，{cooldown} 秒后可重发"
 
+#: app/routes/admin-plugins.tsx
+msgid "已取消验证"
+msgstr "已取消验证"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "已吊销"
 msgstr "已吊销"
@@ -2601,10 +2611,6 @@ msgstr "已复制短链"
 #: app/components/forum/post.tsx
 msgid "已复制链接"
 msgstr "已复制链接"
-
-#: app/routes/admin-plugins.tsx
-msgid "已完成身份验证，密钥操作已临时解锁。"
-msgstr "已完成身份验证，密钥操作已临时解锁。"
 
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "已封禁"
@@ -2672,6 +2678,10 @@ msgstr "已解决"
 msgid "已解锁"
 msgstr "已解锁"
 
+#: app/routes/admin-plugins.tsx
+msgid "已解锁密钥操作"
+msgstr "已解锁密钥操作"
+
 #: ../../plugins/modes/src/web/anonymous/anonymous.tsx
 msgid "已设匿名树洞"
 msgstr "已设匿名树洞"
@@ -2697,10 +2707,6 @@ msgstr "已设置"
 #: app/routes/admin-overview.tsx
 msgid "已运行 {0}"
 msgstr "已运行 {0}"
-
-#: app/routes/admin-plugins.tsx
-msgid "已通过 {oidcLabel} 重新验证，修改或删除密钥已临时解锁。"
-msgstr "已通过 {oidcLabel} 重新验证，修改或删除密钥已临时解锁。"
 
 #: app/routes/admin-plugins.tsx
 msgid "已配置密钥（只写）"
@@ -2828,14 +2834,6 @@ msgstr "当前"
 msgid "当前不允许开启匿名树洞"
 msgstr "当前不允许开启匿名树洞"
 
-#: app/routes/admin-ops.tsx
-msgid "当前不可用，请检查服务日志与连接配置。"
-msgstr "当前不可用，请检查服务日志与连接配置。"
-
-#: app/routes/admin-ops.tsx
-msgid "当前以兼容或降级模式运行。"
-msgstr "当前以兼容或降级模式运行。"
-
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "当前余额"
 msgstr "当前余额"
@@ -2851,10 +2849,6 @@ msgstr "当前内容尚未发送，取消后将收起回复框。"
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "当前可用积分"
 msgstr "当前可用积分"
-
-#: app/routes/admin-plugins.tsx
-msgid "当前处于安全模式，插件热变更与部分扩展能力可能受限。"
-msgstr "当前处于安全模式，插件热变更与部分扩展能力可能受限。"
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "当前密码"
@@ -2875,10 +2869,6 @@ msgstr "当前筛选条件较严格，可尝试重置筛选后重新搜索"
 #: app/routes/admin-plugins.tsx
 msgid "当前账号密码"
 msgstr "当前账号密码"
-
-#: app/routes/admin-plugins.tsx
-msgid "当前账号未绑定本地密码，且暂无可用的外部重新验证方式。"
-msgstr "当前账号未绑定本地密码，且暂无可用的外部重新验证方式。"
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "当前账号通过外部身份源登录，邮箱、密码与安全设置请在对应的身份源管理。"
@@ -2964,15 +2954,15 @@ msgstr "悬赏过期退回"
 msgid "悬赏进行中"
 msgstr "悬赏进行中"
 
-#: app/routes/admin-overview.tsx
-#~ msgid "慢插件"
-#~ msgstr "慢插件"
-
 #: app/lib/roles.ts
 #: app/routes/admin-role.tsx
 #: app/routes/home.tsx
 msgid "成员"
 msgstr "成员"
+
+#: app/lib/admin-catalog.ts
+msgid "成员关注"
+msgstr "成员关注"
 
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "成员列表"
@@ -3042,6 +3032,10 @@ msgid "执行失败：{0}"
 msgstr "执行失败：{0}"
 
 #: app/routes/admin-ops.tsx
+msgid "执行待触发任务"
+msgstr "执行待触发任务"
+
+#: app/routes/admin-ops.tsx
 msgid "执行成功"
 msgstr "执行成功"
 
@@ -3070,6 +3064,10 @@ msgctxt "verb"
 msgid "投票"
 msgstr "投票"
 
+#: app/lib/admin-catalog.ts
+msgid "投票、Wiki、现场帖、定时与树洞"
+msgstr "投票、Wiki、现场帖、定时与树洞"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "投票已截止"
 msgstr "投票已截止"
@@ -3082,6 +3080,10 @@ msgstr "投票需要 {min} 到 {max} 个选项"
 msgid "折叠版块栏"
 msgstr "折叠版块栏"
 
+#: app/routes/admin-overview.tsx
+msgid "报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms"
+msgstr "报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms"
+
 #: app/components/admin/permission-check.tsx
 msgid "拒绝"
 msgstr "拒绝"
@@ -3089,10 +3091,6 @@ msgstr "拒绝"
 #: app/components/admin/role-form.tsx
 msgid "持有它的账号会失去这个角色。"
 msgstr "持有它的账号会失去这个角色。"
-
-#: app/lib/admin-catalog.ts
-msgid "挂载 HTTP 请求入口并分发到各扩展与 API 路由。"
-msgstr "挂载 HTTP 请求入口并分发到各扩展与 API 路由。"
 
 #: app/components/hover/hover-cards.tsx
 msgid "指向第 {floor} 楼"
@@ -3128,9 +3126,18 @@ msgstr "排序"
 msgid "排序必须是整数"
 msgstr "排序必须是整数"
 
+#: app/routes/admin-ops.tsx
+msgid "探测连接与延迟"
+msgstr "探测连接与延迟"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "接口不存在"
 msgstr "接口不存在"
+
+#: app/routes/admin-ops.tsx
+#: app/routes/admin-plugins.tsx
+msgid "接口未接入"
+msgstr "接口未接入"
 
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "推送订阅失败，请重试"
@@ -3145,38 +3152,9 @@ msgstr "推送通知"
 msgid "提交举报"
 msgstr "提交举报"
 
-#: app/lib/admin-catalog.ts
-msgid "提供主题与帖子的关键词检索及搜索索引重建。"
-msgstr "提供主题与帖子的关键词检索及搜索索引重建。"
-
-#: app/lib/admin-catalog.ts
-msgid "提供举报审核队列、用户封禁管理与审核操作记录。"
-msgstr "提供举报审核队列、用户封禁管理与审核操作记录。"
-
-#: app/lib/admin-catalog.ts
-msgid "提供内存或 Redis 缓存策略以降低数据库负载。"
-msgstr "提供内存或 Redis 缓存策略以降低数据库负载。"
-
-#: app/lib/admin-catalog.ts
-msgid "提供成员间的一对一私信聊天与未读消息提醒。"
-msgstr "提供成员间的一对一私信聊天与未读消息提醒。"
-
 #: app/routes/admin-plugins.tsx
 msgid "提供服务"
 msgstr "提供服务"
-
-#. placeholder {0}: plugin.provides
-#: app/routes/admin-plugins.tsx
-msgid "提供服务：{0}"
-msgstr "提供服务：{0}"
-
-#: app/lib/admin-catalog.ts
-msgid "提供点赞、采纳解答、草稿保存、@提及与阅读进度。"
-msgstr "提供点赞、采纳解答、草稿保存、@提及与阅读进度。"
-
-#: app/lib/admin-catalog.ts
-msgid "提供版块、主题、帖子、角色权限与站点设置等基础能力。"
-msgstr "提供版块、主题、帖子、角色权限与站点设置等基础能力。"
 
 #: ../../plugins/posts/src/web/mentions/editor.ts
 msgid "提到的人"
@@ -3191,11 +3169,6 @@ msgstr "提权会话"
 msgid "插件"
 msgstr "插件"
 
-#. placeholder {0}: plugin.id
-#: app/routes/admin-plugins.tsx
-msgid "插件启停接口尚未接入（/api/forum/admin/plugins/{0}/{action}）。"
-msgstr "插件启停接口尚未接入（/api/forum/admin/plugins/{0}/{action}）。"
-
 #: app/routes/admin-plugins.tsx
 msgid "插件已停用"
 msgstr "插件已停用"
@@ -3209,17 +3182,12 @@ msgid "插件版本"
 msgstr "插件版本"
 
 #: app/routes/admin-overview.tsx
-msgid "插件状态接口暂时返回错误：{pluginsError}。"
-msgstr "插件状态接口暂时返回错误：{pluginsError}。"
+msgid "插件状态加载失败：{pluginsError}"
+msgstr "插件状态加载失败：{pluginsError}"
 
 #: app/routes/admin-plugins.tsx
 msgid "插件管理接口尚未接入"
 msgstr "插件管理接口尚未接入"
-
-#. placeholder {0}: plugin.id
-#: app/routes/admin-plugins.tsx
-msgid "插件配置保存接口尚未接入（/api/forum/admin/plugins/{0}/config）。"
-msgstr "插件配置保存接口尚未接入（/api/forum/admin/plugins/{0}/config）。"
 
 #: app/components/composer/rich-editor.tsx
 msgid "插入表格"
@@ -3273,10 +3241,6 @@ msgstr "搜索或输入命令"
 #: app/routes/admin-plugins.tsx
 msgid "搜索插件"
 msgstr "搜索插件"
-
-#: app/routes/admin-plugins.tsx
-msgid "搜索插件名称、ID、简介或服务"
-msgstr "搜索插件名称、ID、简介或服务"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "搜索服务暂时不可用"
@@ -3376,6 +3340,18 @@ msgstr "操作失败"
 msgid "操作失败，请重试"
 msgstr "操作失败，请重试"
 
+#: app/routes/admin-plugins.tsx
+msgid "操作密钥需经 {oidcLabel} 验证"
+msgstr "操作密钥需经 {oidcLabel} 验证"
+
+#: app/routes/admin-plugins.tsx
+msgid "操作密钥需验证密码"
+msgstr "操作密钥需验证密码"
+
+#: app/routes/admin-plugins.tsx
+msgid "操作密钥需验证身份"
+msgstr "操作密钥需验证身份"
+
 #: app/components/forum/role-manager.tsx
 #: app/lib/admin.ts
 msgid "操作没有成功，请稍后再试"
@@ -3385,37 +3361,13 @@ msgstr "操作没有成功，请稍后再试"
 msgid "操作类型"
 msgstr "操作类型"
 
-#: app/routes/admin-audit.tsx
-msgid "操作类型（如 config.update 或 plugin.*）"
-msgstr "操作类型（如 config.update 或 plugin.*）"
-
 #: app/components/composer/composer.tsx
 msgid "支持 Markdown"
 msgstr "支持 Markdown"
 
-#: app/lib/admin-catalog.ts
-msgid "支持关注其他成员并跟踪其最新发布与动态。"
-msgstr "支持关注其他成员并跟踪其最新发布与动态。"
-
-#: app/lib/admin-catalog.ts
-msgid "支持在帖子正文内添加行内批注与补充说明。"
-msgstr "支持在帖子正文内添加行内批注与补充说明。"
-
-#: app/lib/admin-catalog.ts
-msgid "支持投票、Wiki 协作楼层、实时串、定时发帖与匿名树洞。"
-msgstr "支持投票、Wiki 协作楼层、实时串、定时发帖与匿名树洞。"
-
 #: app/routes/search.tsx
 msgid "支持按版块、仅主题过滤讨论帖与楼层回复"
 msgstr "支持按版块、仅主题过滤讨论帖与楼层回复"
-
-#: app/lib/admin-catalog.ts
-msgid "支持本地注册、密码登录、邮箱验证与密码找回。"
-msgstr "支持本地注册、密码登录、邮箱验证与密码找回。"
-
-#: app/lib/admin-catalog.ts
-msgid "支持跨帖引用片段并自动保留来源回溯卡片。"
-msgstr "支持跨帖引用片段并自动保留来源回溯卡片。"
 
 #. placeholder {0}: incoming.length
 #: ../../plugins/modes/src/web/live/live.tsx
@@ -3461,10 +3413,6 @@ msgstr "收起"
 #: app/components/stage/stage.tsx
 msgid "收起主题列表（[）"
 msgstr "收起主题列表（[）"
-
-#: app/components/shell/user-menu.tsx
-#~ msgid "收起侧栏"
-#~ msgstr "收起侧栏"
 
 #: app/components/shell/rail/rail.tsx
 msgid "收起侧栏（\\）"
@@ -3611,6 +3559,15 @@ msgstr "新邮箱"
 msgid "无匹配结果"
 msgstr "无匹配结果"
 
+#: app/routes/admin-plugins.tsx
+msgid "无可用的验证方式"
+msgstr "无可用的验证方式"
+
+#: app/components/admin/plugin-config-form.tsx
+#: app/routes/admin-plugins.tsx
+msgid "无可编辑配置"
+msgstr "无可编辑配置"
+
 #: app/components/composer/rich-editor.tsx
 msgid "无序列表"
 msgstr "无序列表"
@@ -3622,10 +3579,6 @@ msgstr "无效的举报状态筛选"
 #: ../../packages/ui/src/api-errors.ts
 msgid "无效的账号标识"
 msgstr "无效的账号标识"
-
-#: app/components/admin/plugin-config-form.tsx
-msgid "无未保存修改"
-msgstr "无未保存修改"
 
 #: app/routes/thread-new.tsx
 msgid "无权在此版块发帖"
@@ -3712,10 +3665,6 @@ msgstr "暂无关注内容"
 msgid "暂无内容"
 msgstr "暂无内容"
 
-#: app/routes/admin-overview.tsx
-msgid "暂无最近审计记录。"
-msgstr "暂无最近审计记录。"
-
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "暂无划词批注"
 msgstr "暂无划词批注"
@@ -3733,8 +3682,8 @@ msgid "暂无帖子"
 msgstr "暂无帖子"
 
 #: app/routes/admin-overview.tsx
-msgid "暂无异常耗时或报错插件（仅提示报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms）。"
-msgstr "暂无异常耗时或报错插件（仅提示报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms）。"
+msgid "暂无异常耗时或报错插件"
+msgstr "暂无异常耗时或报错插件"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "暂无待发布的定时内容"
@@ -3785,6 +3734,10 @@ msgstr "暂无私信"
 #: app/routes/home.tsx
 msgid "暂无讨论"
 msgstr "暂无讨论"
+
+#: app/routes/admin-overview.tsx
+msgid "暂无记录"
+msgstr "暂无记录"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
@@ -3908,10 +3861,6 @@ msgstr "未知的操作。"
 msgid "未知的角色"
 msgstr "未知的角色"
 
-#: app/routes/admin-overview.tsx
-msgid "未能读取 /api/forum/admin/plugins 状态。"
-msgstr "未能读取 /api/forum/admin/plugins 状态。"
-
 #: app/routes/admin-plugins.tsx
 msgid "未解锁"
 msgstr "未解锁"
@@ -3970,8 +3919,8 @@ msgid "权重 {weight}"
 msgstr "权重 {weight}"
 
 #: app/components/admin/role-form.tsx
-msgid "权重（成员 100，版主 500，管理员 1000）"
-msgstr "权重（成员 100，版主 500，管理员 1000）"
+msgid "权重（100 成员 / 500 版主 / 1000 管理员）"
+msgstr "权重（100 成员 / 500 版主 / 1000 管理员）"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "权重必须是 {min} 到 {max} 之间的整数"
@@ -4091,6 +4040,10 @@ msgid "标志"
 msgstr "标志"
 
 #: app/lib/admin-catalog.ts
+msgid "标签分类与筛选"
+msgstr "标签分类与筛选"
+
+#: app/lib/admin-catalog.ts
 msgid "标签系统"
 msgstr "标签系统"
 
@@ -4125,14 +4078,6 @@ msgstr "标题"
 msgid "核心"
 msgstr "核心"
 
-#: app/lib/admin-catalog.ts
-msgid "根据活跃度自动评估成员信任等级（TL0–TL4）及权限。"
-msgstr "根据活跃度自动评估成员信任等级（TL0–TL4）及权限。"
-
-#: app/lib/admin-catalog.ts
-msgid "根据近期发帖活跃度计算并展示版块热度天气状态。"
-msgstr "根据近期发帖活跃度计算并展示版块热度天气状态。"
-
 #: app/components/composer/rich-editor.tsx
 msgid "格式"
 msgstr "格式"
@@ -4156,14 +4101,6 @@ msgstr "检查失败"
 #: app/components/admin/permission-check.tsx
 msgid "检查对象"
 msgstr "检查对象"
-
-#: app/routes/admin-plugins.tsx
-msgid "检测到需要重启才能完全生效的插件变更，建议在方便时重启服务。"
-msgstr "检测到需要重启才能完全生效的插件变更，建议在方便时重启服务。"
-
-#: app/routes/admin-overview.tsx
-msgid "检测到需要重启才能完全生效的运行时变更，请在方便时重启单进程服务。"
-msgstr "检测到需要重启才能完全生效的运行时变更，请在方便时重启单进程服务。"
 
 #: app/components/forum/post.tsx
 msgid "楼主"
@@ -4190,12 +4127,8 @@ msgid "概览"
 msgstr "概览"
 
 #: app/routes/admin-overview.tsx
-msgid "概览接口暂时返回错误：{overviewError}。以下仍展示实时插件状态。"
-msgstr "概览接口暂时返回错误：{overviewError}。以下仍展示实时插件状态。"
-
-#: app/routes/admin-overview.tsx
-msgid "概览监控接口（/api/forum/admin/overview）尚未接入，以下展示来自 /api/forum/admin/plugins 的实时插件状态。"
-msgstr "概览监控接口（/api/forum/admin/overview）尚未接入，以下展示来自 /api/forum/admin/plugins 的实时插件状态。"
+msgid "概览加载失败：{overviewError}"
+msgstr "概览加载失败：{overviewError}"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "模型标签（可选）"
@@ -4235,13 +4168,9 @@ msgstr "正常"
 msgid "正文和回复会一并保留。"
 msgstr "正文和回复会一并保留。"
 
-#: app/routes/admin-plugins.tsx
-msgid "此插件暂未声明可编辑的配置 Schema（只读状态）。"
-msgstr "此插件暂未声明可编辑的配置 Schema（只读状态）。"
-
-#: app/components/admin/plugin-config-form.tsx
-msgid "此插件没有可编辑的配置项"
-msgstr "此插件没有可编辑的配置项"
+#: app/lib/admin-catalog.ts
+msgid "正文行内批注"
+msgstr "正文行内批注"
 
 #: app/routes/plugin-page.tsx
 msgid "此插件页面暂时不可用，请刷新页面后重试。"
@@ -4267,10 +4196,6 @@ msgstr "每周发送高热话题摘要邮件"
 msgid "每周摘要邮件"
 msgstr "每周摘要邮件"
 
-#: ../../plugins/notifications/src/web/digest/digest.tsx
-#~ msgid "每周自动汇总论坛高热话题发送到你的绑定邮箱"
-#~ msgstr "每周自动汇总论坛高热话题发送到你的绑定邮箱"
-
 #: app/components/admin/fields.tsx
 #: app/components/admin/rows.tsx
 #: app/components/forum/role-manager.tsx
@@ -4280,10 +4205,6 @@ msgstr "永久"
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "永久封禁"
 msgstr "永久封禁"
-
-#: app/lib/admin-catalog.ts
-msgid "汇聚回复、提及与系统提醒，管理未读计数与已读状态。"
-msgstr "汇聚回复、提及与系统提醒，管理未读计数与已读状态。"
 
 #: ../../plugins/posts/src/web/revive/revive.tsx
 msgid "沉睡 {days} 天"
@@ -4345,10 +4266,6 @@ msgstr "治理"
 #: app/routes/login.tsx
 msgid "注册"
 msgstr "注册"
-
-#: app/lib/admin-catalog.ts
-msgid "注册对外 HTTP API 路由并统一处理鉴权与错误响应。"
-msgstr "注册对外 HTTP API 路由并统一处理鉴权与错误响应。"
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "注销后不可恢复，已发内容将匿名保留。"
@@ -4422,10 +4339,6 @@ msgstr "清除作者筛选"
 msgid "清除关键词"
 msgstr "清除关键词"
 
-#: app/routes/admin-ops.tsx
-msgid "清除已生成的 Open Graph 分享图缓存文件。"
-msgstr "清除已生成的 Open Graph 分享图缓存文件。"
-
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "清除设置"
 msgstr "清除设置"
@@ -4447,6 +4360,10 @@ msgstr "点击上方「发起聊天」开始对话"
 #: app/lib/hotkeys.ts
 msgid "点赞"
 msgstr "点赞"
+
+#: app/lib/admin-catalog.ts
+msgid "点赞、采纳、草稿、@提及与已读"
+msgstr "点赞、采纳、草稿、@提及与已读"
 
 #: app/lib/home.ts
 msgid "热门"
@@ -4483,6 +4400,10 @@ msgstr "版务"
 #: app/routes/thread.tsx
 msgid "版块"
 msgstr "版块"
+
+#: app/lib/admin-catalog.ts
+msgid "版块、主题、帖子与权限"
+msgstr "版块、主题、帖子与权限"
 
 #: app/routes/admin-category.tsx
 msgid "版块不存在"
@@ -4524,6 +4445,10 @@ msgstr "版块标识已被使用"
 #: app/lib/admin-catalog.ts
 msgid "版块热度"
 msgstr "版块热度"
+
+#: app/lib/admin-catalog.ts
+msgid "版块热度天气"
+msgstr "版块热度天气"
 
 #: app/routes/admin-site.tsx
 msgid "版块简介"
@@ -4573,10 +4498,6 @@ msgstr "生成令牌"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "生成摘要失败"
 msgstr "生成摘要失败"
-
-#: app/lib/admin-catalog.ts
-msgid "生成链接预览与 Open Graph 分享图并管理缓存。"
-msgstr "生成链接预览与 Open Graph 分享图并管理缓存。"
 
 #: app/routes/login.tsx
 msgid "用外部账号登录"
@@ -4837,6 +4758,10 @@ msgstr "社区周报"
 msgid "禁止"
 msgstr "禁止"
 
+#: app/lib/admin-catalog.ts
+msgid "离开回顾与社区周报"
+msgstr "离开回顾与社区周报"
+
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 #: ../../plugins/social/src/web/messages/messages.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
@@ -4877,6 +4802,10 @@ msgstr "积分将立即发放给 #{floorNumber} 楼答主 {winnerName}，操作�
 #: app/lib/admin-catalog.ts
 msgid "积分悬赏"
 msgstr "积分悬赏"
+
+#: app/lib/admin-catalog.ts
+msgid "积分悬赏与过期结算"
+msgstr "积分悬赏与过期结算"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "积分流水加载失败，请重试"
@@ -4938,14 +4867,6 @@ msgstr "立即发送周报"
 msgid "立即执行定时任务"
 msgstr "立即执行定时任务"
 
-#: app/routes/admin-ops.tsx
-msgid "立即结算已过期且未采纳的悬赏并退回对应积分。"
-msgstr "立即结算已过期且未采纳的悬赏并退回对应积分。"
-
-#: app/routes/admin-ops.tsx
-msgid "立即触发一次社区周报生成与邮件投递任务。"
-msgstr "立即触发一次社区周报生成与邮件投递任务。"
-
 #: app/components/shell/site-footer.tsx
 msgid "站内"
 msgstr "站内"
@@ -4953,6 +4874,10 @@ msgstr "站内"
 #: app/lib/admin-catalog.ts
 msgid "站内通知"
 msgstr "站内通知"
+
+#: app/lib/admin-catalog.ts
+msgid "站内通知与未读数"
+msgstr "站内通知与未读数"
 
 #: app/routes/admin-category.tsx
 #: app/routes/admin.tsx
@@ -4987,10 +4912,6 @@ msgstr "第 {replyNumber} 楼的操作"
 msgid "等 {rest} 人"
 msgstr "等 {rest} 人"
 
-#: app/routes/admin-ops.tsx
-msgid "等待 /api/forum/admin/ops 返回实时组件状态。"
-msgstr "等待 /api/forum/admin/ops 返回实时组件状态。"
-
 #: app/routes/admin-audit.tsx
 msgid "筛选"
 msgstr "筛选"
@@ -5016,10 +4937,6 @@ msgstr "简体中文"
 msgid "管理"
 msgstr "管理"
 
-#: app/lib/admin-catalog.ts
-msgid "管理 Bot 令牌、Webhook 回调以及智能摘要与翻译。"
-msgstr "管理 Bot 令牌、Webhook 回调以及智能摘要与翻译。"
-
 #: app/lib/roles.ts
 msgid "管理员"
 msgstr "管理员"
@@ -5037,10 +4954,6 @@ msgstr "管理员指定（自动计算为 TL{0}）"
 msgid "管理员设定："
 msgstr "管理员设定："
 
-#: app/lib/admin-catalog.ts
-msgid "管理登录会话、OIDC 外部登录与敏感操作二次验证。"
-msgstr "管理登录会话、OIDC 外部登录与敏感操作二次验证。"
-
 #: app/routes/user.tsx
 msgid "管理账号"
 msgstr "管理账号"
@@ -5053,10 +4966,6 @@ msgstr "粗体"
 #: app/routes/admin-overview.tsx
 msgid "系统"
 msgstr "系统"
-
-#: app/routes/admin-overview.tsx
-msgid "系统当前运行在安全模式下，部分非核心插件或自动任务已被暂停。"
-msgstr "系统当前运行在安全模式下，部分非核心插件或自动任务已被暂停。"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "累计支出"
@@ -5087,6 +4996,10 @@ msgstr "结束现场并生成纪要？"
 msgid "结果"
 msgstr "结果"
 
+#: app/routes/admin-ops.tsx
+msgid "结算过期悬赏并退积分"
+msgstr "结算过期悬赏并退积分"
+
 #: app/routes/admin-role.tsx
 msgid "继承"
 msgstr "继承"
@@ -5098,6 +5011,10 @@ msgstr "继承的角色不存在，或会形成循环继承"
 #: app/components/admin/role-form.tsx
 msgid "继承自"
 msgstr "继承自"
+
+#: app/routes/admin-ops.tsx
+msgid "维护任务与非核心插件已受限"
+msgstr "维护任务与非核心插件已受限"
 
 #: app/routes/admin-site.tsx
 #: app/routes/home.tsx
@@ -5261,10 +5178,6 @@ msgstr "自动引用原楼层摘要"
 msgid "自动计算"
 msgstr "自动计算"
 
-#: app/lib/admin-catalog.ts
-msgid "自定义站点页脚链接、版权声明与补充说明文字。"
-msgstr "自定义站点页脚链接、版权声明与补充说明文字。"
-
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
@@ -5321,8 +5234,8 @@ msgid "被引用"
 msgstr "被引用"
 
 #: app/components/admin/permission-check.tsx
-msgid "被策略改写（封禁、版块不可见或游客限制）"
-msgstr "被策略改写（封禁、版块不可见或游客限制）"
+msgid "被策略改写"
+msgstr "被策略改写"
 
 #: app/components/forum/role-manager.tsx
 msgid "要授予的角色"
@@ -5493,10 +5406,6 @@ msgstr "该联邦域名已被屏蔽"
 msgid "该话题下暂无帖子"
 msgstr "该话题下暂无帖子"
 
-#: app/routes/admin-ops.tsx
-msgid "该运维操作接口暂未接入（/api/forum{endpoint}）。"
-msgstr "该运维操作接口暂未接入（/api/forum{endpoint}）。"
-
 #: ../../packages/ui/src/api-errors.ts
 msgid "该邮箱已注册"
 msgstr "该邮箱已注册"
@@ -5636,6 +5545,10 @@ msgstr "账号未验证邮箱，无法接收邮件。"
 msgid "账号状态"
 msgstr "账号状态"
 
+#: app/lib/admin-catalog.ts
+msgid "跨帖引用摘录"
+msgstr "跨帖引用摘录"
+
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "跨站关注"
 msgstr "跨站关注"
@@ -5667,12 +5580,8 @@ msgid "跳转到指定页（第 {page} / {pages} 页）"
 msgstr "跳转到指定页（第 {page} / {pages} 页）"
 
 #: app/routes/admin-plugins.tsx
-msgid "身份已验证，修改或删除密钥已临时解锁。"
-msgstr "身份已验证，修改或删除密钥已临时解锁。"
-
-#: app/routes/admin-plugins.tsx
-msgid "身份提供商暂时不可用，请稍后重试。"
-msgstr "身份提供商暂时不可用，请稍后重试。"
+msgid "身份提供商不可用"
+msgstr "身份提供商不可用"
 
 #: app/lib/admin-catalog.ts
 msgid "身份认证"
@@ -5681,14 +5590,6 @@ msgstr "身份认证"
 #: app/lib/admin-catalog.ts
 msgid "身份验证失败"
 msgstr "身份验证失败"
-
-#: app/routes/admin-plugins.tsx
-msgid "身份验证失败，请重试。"
-msgstr "身份验证失败，请重试。"
-
-#: app/routes/admin-plugins.tsx
-msgid "身份验证已取消。"
-msgstr "身份验证已取消。"
 
 #: app/lib/admin-catalog.ts
 msgid "身份验证通过"
@@ -5747,12 +5648,8 @@ msgid "运维操作：{action}"
 msgstr "运维操作：{action}"
 
 #: app/routes/admin-ops.tsx
-msgid "运维状态接口（/api/forum/admin/ops）暂未接入。接入后将在此处实时显示组件状态并解锁已注册的运维操作。"
-msgstr "运维状态接口（/api/forum/admin/ops）暂未接入。接入后将在此处实时显示组件状态并解锁已注册的运维操作。"
-
-#: app/routes/admin-ops.tsx
-msgid "运维状态接口暂时返回错误：{error}。"
-msgstr "运维状态接口暂时返回错误：{error}。"
+msgid "运维状态加载失败：{error}"
+msgstr "运维状态加载失败：{error}"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
@@ -5763,21 +5660,13 @@ msgstr "运行中"
 msgid "运行中插件"
 msgstr "运行中插件"
 
-#: app/routes/admin-overview.tsx
-msgid "运行平稳，暂无慢插件或延迟异常。"
-msgstr "运行平稳，暂无慢插件或延迟异常。"
-
 #: app/routes/admin-ops.tsx
 msgid "运行摘要"
 msgstr "运行摘要"
 
-#: app/routes/admin-ops.tsx
-msgid "运行时检测到需要重启才能完全生效的插件或配置变更，请在方便时安排重启单进程服务。"
-msgstr "运行时检测到需要重启才能完全生效的插件或配置变更，请在方便时安排重启单进程服务。"
-
-#: app/routes/admin-ops.tsx
-msgid "运行正常。"
-msgstr "运行正常。"
+#: app/routes/admin-overview.tsx
+msgid "运行正常"
+msgstr "运行正常"
 
 #: app/routes/admin-overview.tsx
 msgid "运行诊断"
@@ -5953,18 +5842,6 @@ msgstr "通过 {method} 验证 · 有效至 {expires}"
 msgid "通过 {oidcLabel} 验证"
 msgstr "通过 {oidcLabel} 验证"
 
-#: app/lib/admin-catalog.ts
-msgid "通过 ActivityPub 协议与 Fediverse 远程账号互通。"
-msgstr "通过 ActivityPub 协议与 Fediverse 远程账号互通。"
-
-#: app/lib/admin-catalog.ts
-msgid "通过 SMTP 发送邮箱验证、密码重置与重要提醒邮件。"
-msgstr "通过 SMTP 发送邮箱验证、密码重置与重要提醒邮件。"
-
-#: app/lib/admin-catalog.ts
-msgid "通过 Web Push 向浏览器发送实时桌面通知。"
-msgstr "通过 Web Push 向浏览器发送实时桌面通知。"
-
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
 msgid "通配符"
@@ -6020,9 +5897,9 @@ msgstr "邮箱已验证"
 msgid "邮箱或密码不对"
 msgstr "邮箱或密码不对"
 
-#: app/routes/admin-ops.tsx
-msgid "部分后台维护任务与非核心插件能力当前已受限。"
-msgstr "部分后台维护任务与非核心插件能力当前已受限。"
+#: app/lib/admin-catalog.ts
+msgid "邮箱注册、登录与找回密码"
+msgstr "邮箱注册、登录与找回密码"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
@@ -6095,10 +5972,6 @@ msgstr "重建搜索索引"
 #: app/routes/verify-email.tsx
 msgid "重新发送验证邮件"
 msgstr "重新发送验证邮件"
-
-#: app/routes/admin-ops.tsx
-msgid "重新同步主题与帖子的全文搜索索引数据。"
-msgstr "重新同步主题与帖子的全文搜索索引数据。"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "重新生成"
@@ -6204,10 +6077,6 @@ msgstr "附件大小不能超过 {limit}"
 msgid "降级"
 msgstr "降级"
 
-#: app/lib/admin-catalog.ts
-msgid "限制发帖、回复及敏感接口频率，防止刷屏与滥用。"
-msgstr "限制发帖、回复及敏感接口频率，防止刷屏与滥用。"
-
 #: app/routes/admin-audit.tsx
 msgid "隐藏原始 JSON"
 msgstr "隐藏原始 JSON"
@@ -6241,24 +6110,14 @@ msgid "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 msgstr "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 
 #. placeholder {0}: result.message
-#: app/routes/admin-plugins.tsx
-msgid "需要重新验证身份后才能保存敏感配置或密钥：{0}"
-msgstr "需要重新验证身份后才能保存敏感配置或密钥：{0}"
-
-#. placeholder {0}: result.message
-#: app/routes/admin-plugins.tsx
-msgid "需要重新验证身份后才能删除密钥：{0}"
-msgstr "需要重新验证身份后才能删除密钥：{0}"
-
-#. placeholder {0}: result.message
-#: app/routes/admin-plugins.tsx
-msgid "需要重新验证身份后才能启停此插件：{0}"
-msgstr "需要重新验证身份后才能启停此插件：{0}"
-
-#. placeholder {0}: result.message
 #: app/routes/admin-ops.tsx
-msgid "需要重新验证身份后才能执行此操作：{0}"
-msgstr "需要重新验证身份后才能执行此操作：{0}"
+#: app/routes/admin-plugins.tsx
+msgid "需验证身份：{0}"
+msgstr "需验证身份：{0}"
+
+#: app/routes/admin-overview.tsx
+msgid "非核心插件与自动任务已暂停"
+msgstr "非核心插件与自动任务已暂停"
 
 #: ../../packages/ui/src/pager.tsx
 msgid "页码"
@@ -6271,6 +6130,10 @@ msgstr "页脚信息"
 #: app/components/shell/site-footer.tsx
 msgid "页脚链接"
 msgstr "页脚链接"
+
+#: app/lib/admin-catalog.ts
+msgid "页脚链接与附注"
+msgstr "页脚链接与附注"
 
 #: app/root.tsx
 msgid "页面不存在"
@@ -6305,16 +6168,24 @@ msgid "驳回举报"
 msgstr "驳回举报"
 
 #: app/routes/admin-plugins.tsx
-msgid "验证失败：当前账号没有管理员权限。"
-msgstr "验证失败：当前账号没有管理员权限。"
+msgid "验证失败，请重试"
+msgstr "验证失败，请重试"
 
 #: app/routes/admin-plugins.tsx
-msgid "验证失败：登录的身份提供商账号与当前账号不一致。"
-msgstr "验证失败：登录的身份提供商账号与当前账号不一致。"
+msgid "验证失败：无管理员权限"
+msgstr "验证失败：无管理员权限"
 
 #: app/routes/admin-plugins.tsx
-msgid "验证失败：身份提供商未返回有效的最新认证时间（auth_time）。"
-msgstr "验证失败：身份提供商未返回有效的最新认证时间（auth_time）。"
+msgid "验证失败：缺少有效 auth_time"
+msgstr "验证失败：缺少有效 auth_time"
+
+#: app/routes/admin-plugins.tsx
+msgid "验证失败：账号不一致"
+msgstr "验证失败：账号不一致"
+
+#: app/routes/admin-plugins.tsx
+msgid "验证已过期，请重试"
+msgstr "验证已过期，请重试"
 
 #: app/lib/admin-catalog.ts
 msgid "验证方式"
@@ -6323,10 +6194,6 @@ msgstr "验证方式"
 #: app/lib/admin-catalog.ts
 msgid "验证被拒（{reason}）"
 msgstr "验证被拒（{reason}）"
-
-#: app/routes/admin-plugins.tsx
-msgid "验证请求已过期或会话已变更，请重试。"
-msgstr "验证请求已过期或会话已变更，请重试。"
 
 #: app/routes/admin-plugins.tsx
 msgid "验证身份"

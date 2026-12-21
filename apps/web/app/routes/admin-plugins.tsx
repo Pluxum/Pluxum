@@ -243,26 +243,24 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		if (!sudoCallbackCode) return null
 		switch (sudoCallbackCode) {
 			case 'ok':
-				return sudo.active
-					? { tone: 'success', message: t`已完成身份验证，密钥操作已临时解锁。` }
-					: null
+				return sudo.active ? { tone: 'success', message: t`已解锁密钥操作` } : null
 			case 'canceled':
-				return { tone: 'warning', message: t`身份验证已取消。` }
+				return { tone: 'warning', message: t`已取消验证` }
 			case 'mismatch':
-				return { tone: 'danger', message: t`验证失败：登录的身份提供商账号与当前账号不一致。` }
+				return { tone: 'danger', message: t`验证失败：账号不一致` }
 			case 'stale':
 				return {
 					tone: 'danger',
-					message: t`验证失败：身份提供商未返回有效的最新认证时间（auth_time）。`,
+					message: t`验证失败：缺少有效 auth_time`,
 				}
 			case 'expired':
-				return { tone: 'warning', message: t`验证请求已过期或会话已变更，请重试。` }
+				return { tone: 'warning', message: t`验证已过期，请重试` }
 			case 'forbidden':
-				return { tone: 'danger', message: t`验证失败：当前账号没有管理员权限。` }
+				return { tone: 'danger', message: t`验证失败：无管理员权限` }
 			case 'unavailable':
-				return { tone: 'danger', message: t`身份提供商暂时不可用，请稍后重试。` }
+				return { tone: 'danger', message: t`身份提供商不可用` }
 			default:
-				return { tone: 'danger', message: t`身份验证失败，请重试。` }
+				return { tone: 'danger', message: t`验证失败，请重试` }
 		}
 	}, [sudoCallbackCode, sudo.active, t])
 
@@ -370,14 +368,14 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
 					sudoRequired: true,
-					message: t`需要重新验证身份后才能启停此插件：${result.message}`,
+					message: t`需验证身份：${result.message}`,
 				})
 				return
 			}
 			if (result.unavailable) {
 				setPluginFeedback(plugin.id, {
 					tone: 'info',
-					message: t`插件启停接口尚未接入（/api/forum/admin/plugins/${plugin.id}/${action}）。`,
+					message: t`接口未接入`,
 				})
 				return
 			}
@@ -404,7 +402,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		)
 		if (!result.ok) {
 			if (result.sudoRequired) {
-				const message = t`需要重新验证身份后才能删除密钥：${result.message}`
+				const message = t`需验证身份：${result.message}`
 				setPluginFeedback(pluginId, {
 					tone: 'warning',
 					sudoRequired: true,
@@ -413,7 +411,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				throw new Error(message)
 			}
 			if (result.unavailable) {
-				const message = t`密钥删除接口尚未接入（/api/forum/admin/plugins/${pluginId}/secrets/${secretKey}）。`
+				const message = t`接口未接入`
 				setPluginFeedback(pluginId, { tone: 'info', message })
 				throw new Error(message)
 			}
@@ -449,7 +447,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		)
 		if (!result.ok) {
 			if (result.sudoRequired) {
-				const message = t`需要重新验证身份后才能保存敏感配置或密钥：${result.message}`
+				const message = t`需验证身份：${result.message}`
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
 					sudoRequired: true,
@@ -460,7 +458,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			if (result.unavailable) {
 				return {
 					ok: false,
-					error: t`插件配置保存接口尚未接入（/api/forum/admin/plugins/${plugin.id}/config）。`,
+					error: t`接口未接入`,
 				}
 			}
 			return {
@@ -625,7 +623,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 						/>
 					) : (
 						<Notice tone="info">
-							<Trans>此插件暂未声明可编辑的配置 Schema（只读状态）。</Trans>
+							<Trans>无可编辑配置</Trans>
 						</Notice>
 					)}
 
@@ -672,7 +670,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		<div className="flex flex-col gap-4">
 			{safeMode && (
 				<Notice tone="warning" icon={ShieldAlert}>
-					<Trans>当前处于安全模式，插件热变更与部分扩展能力可能受限。</Trans>
+					<Trans>安全模式：热变更受限</Trans>
 				</Notice>
 			)}
 
@@ -680,7 +678,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				<Notice tone="warning" icon={RotateCw}>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<span>
-							<Trans>检测到需要重启才能完全生效的插件变更，建议在方便时重启服务。</Trans>
+							<Trans>存在需重启生效的变更</Trans>
 						</span>
 						<StageLink to="/admin/ops" className="text-ink-strong text-meta font-bold underline">
 							<Trans>前往运维页</Trans>
@@ -690,11 +688,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			)}
 
 			{!available ? (
-				<EmptyState
-					icon={Puzzle}
-					title={t`插件管理接口尚未接入`}
-					hint={t`后端尚未提供 /api/forum/admin/plugins 响应。`}
-				/>
+				<EmptyState icon={Puzzle} title={t`插件管理接口尚未接入`} />
 			) : (
 				<>
 					<Panel className="border-line-soft flex flex-col gap-2.5 border px-3.5 py-2.5">
@@ -711,18 +705,18 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							<span className="text-ink-weak text-meta">
 								{sudo.active ? (
 									sudo.method === 'oidc' ? (
-										<Trans>已通过 {oidcLabel} 重新验证，修改或删除密钥已临时解锁。</Trans>
+										<Trans>{oidcLabel} 验证</Trans>
 									) : (
-										<Trans>身份已验证，修改或删除密钥已临时解锁。</Trans>
+										<Trans>密码验证</Trans>
 									)
 								) : canOidc && !canPassword ? (
-									<Trans>修改或删除密钥前需通过 {oidcLabel} 重新验证身份。</Trans>
+									<Trans>操作密钥需经 {oidcLabel} 验证</Trans>
 								) : canPassword && canOidc ? (
-									<Trans>修改或删除密钥前需重新验证身份。</Trans>
+									<Trans>操作密钥需验证身份</Trans>
 								) : canPassword ? (
-									<Trans>修改或删除密钥前需重新验证密码。</Trans>
+									<Trans>操作密钥需验证密码</Trans>
 								) : (
-									<Trans>当前账号未绑定本地密码，且暂无可用的外部重新验证方式。</Trans>
+									<Trans>无可用的验证方式</Trans>
 								)}
 							</span>
 							{!sudo.active && canOidc && !canPassword && (
@@ -802,7 +796,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							value={query}
 							onChange={(event) => setQuery(event.currentTarget.value)}
 							aria-label={t`搜索插件`}
-							placeholder={t`搜索插件名称、ID、简介或服务`}
+							placeholder={t`搜索插件`}
 							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-56 border outline-none"
 						/>
 						<NativeSelect
@@ -949,10 +943,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 													</div>
 
 													<p className="text-ink-weak line-clamp-2 flex-1 text-meta">
-														{description ??
-															(plugin.provides
-																? t`提供服务：${plugin.provides}`
-																: t`内置运行时插件`)}
+														{description ?? plugin.provides ?? ''}
 													</p>
 
 													<div className="border-line-soft mt-auto flex w-full items-center justify-between gap-2 border-t pt-2.5 text-micro">

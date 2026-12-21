@@ -38,7 +38,7 @@ export const ForumOgConfig = z.object({
 		.default([])
 		.meta({
 			title: '字体文件',
-			description: '服务器上的字体文件路径（如中文字体）；同时会加载环境变量 FONT_FILES 中的字体',
+			description: '服务器路径，叠加 FONT_FILES 环境变量',
 			'x-ui': { itemLabel: '字体路径', addLabel: '添加字体' },
 		}),
 })

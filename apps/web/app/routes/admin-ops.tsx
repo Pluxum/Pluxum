@@ -48,42 +48,39 @@ const COMPONENT_LABELS: Readonly<Record<AdminOpsComponentKey, MessageDescriptor>
 const OPS_ACTION_META: Readonly<
 	Record<
 		AdminOpsActionKey,
-		{ label: MessageDescriptor; description: MessageDescriptor; icon: LucideIcon }
+		{ label: MessageDescriptor; description?: MessageDescriptor; icon: LucideIcon }
 	>
 > = {
 	'redis-ping': {
 		label: msg`Redis 连通性检查`,
-		description: msg`向 Redis / Valkey 发送 ping 探测，检查连接状态与响应延迟。`,
+		description: msg`探测连接与延迟`,
 		icon: Activity,
 	},
 	'search-reindex': {
 		label: msg`重建搜索索引`,
-		description: msg`重新同步主题与帖子的全文搜索索引数据。`,
 		icon: Search,
 	},
 	'og-cache-clear': {
 		label: msg`清空 OG 缓存`,
-		description: msg`清除已生成的 Open Graph 分享图缓存文件。`,
 		icon: Trash2,
 	},
 	'mail-test': {
 		label: msg`发送测试邮件`,
-		description: msg`向当前管理员发送测试邮件，验证 SMTP 投递链路是否正常。`,
+		description: msg`发至当前管理员邮箱`,
 		icon: Mail,
 	},
 	'bounty-expire': {
 		label: msg`退回过期悬赏`,
-		description: msg`立即结算已过期且未采纳的悬赏并退回对应积分。`,
+		description: msg`结算过期悬赏并退积分`,
 		icon: Sparkles,
 	},
 	'digest-send': {
 		label: msg`立即发送周报`,
-		description: msg`立即触发一次社区周报生成与邮件投递任务。`,
 		icon: Server,
 	},
 	'jobs-run-scheduled': {
 		label: msg`立即执行定时任务`,
-		description: msg`唤醒调度器并立即执行当前待触发的定时后台任务。`,
+		description: msg`执行待触发任务`,
 		icon: Timer,
 	},
 }
@@ -178,7 +175,7 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 					[key]: {
 						tone: 'warning',
 						sudoRequired: true,
-						message: t`需要重新验证身份后才能执行此操作：${result.message}`,
+						message: t`需验证身份：${result.message}`,
 					},
 				}))
 				return
@@ -188,7 +185,7 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 					...prev,
 					[key]: {
 						tone: 'info',
-						message: t`该运维操作接口暂未接入（/api/forum${endpoint}）。`,
+						message: t`接口未接入`,
 					},
 				}))
 				return
@@ -229,7 +226,7 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 						<Trans>安全模式已启用</Trans>
 					</p>
 					<p className="text-meta">
-						<Trans>部分后台维护任务与非核心插件能力当前已受限。</Trans>
+						<Trans>维护任务与非核心插件已受限</Trans>
 					</p>
 				</Notice>
 			)}
@@ -240,18 +237,14 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 						<Trans>建议重启服务</Trans>
 					</p>
 					<p className="text-meta">
-						<Trans>
-							运行时检测到需要重启才能完全生效的插件或配置变更，请在方便时安排重启单进程服务。
-						</Trans>
+						<Trans>存在需重启生效的变更</Trans>
 					</p>
 				</Notice>
 			)}
 
 			{!available && (
 				<Notice tone="info" icon={Wrench}>
-					{error !== undefined
-						? t`运维状态接口暂时返回错误：${error}。`
-						: t`运维状态接口（/api/forum/admin/ops）暂未接入。接入后将在此处实时显示组件状态并解锁已注册的运维操作。`}
+					{error !== undefined ? t`运维状态加载失败：${error}` : t`/admin/ops 未接入`}
 				</Notice>
 			)}
 
@@ -343,19 +336,9 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 									</div>
 									<Tag tone={statusTag.tone}>{statusTag.label}</Tag>
 								</div>
-								<p className="text-ink-weak text-meta">
-									{info?.detail !== undefined && info.detail !== ''
-										? info.detail
-										: available
-											? info === undefined
-												? t`后端未返回该组件状态。`
-												: info.status === 'fallback'
-													? t`当前以兼容或降级模式运行。`
-													: info.available
-														? t`运行正常。`
-														: t`当前不可用，请检查服务日志与连接配置。`
-											: t`等待 /api/forum/admin/ops 返回实时组件状态。`}
-								</p>
+								{info?.detail !== undefined && info.detail !== '' && (
+									<p className="text-ink-weak text-meta">{info.detail}</p>
+								)}
 							</Panel>
 						)
 					})}
@@ -381,7 +364,9 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 											<span className="text-ink-strong font-bold">{i18n._(meta.label)}</span>
 											{!action.available && <Tag tone="neutral">{t`暂未接入`}</Tag>}
 										</div>
-										<p className="text-ink-weak text-meta">{i18n._(meta.description)}</p>
+										{meta.description && (
+											<p className="text-ink-weak text-meta">{i18n._(meta.description)}</p>
+										)}
 										<span className="text-ink-faint font-mono text-micro">{action.key}</span>
 									</div>
 									<Button

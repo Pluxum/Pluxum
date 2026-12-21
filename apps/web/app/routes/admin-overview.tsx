@@ -254,7 +254,7 @@ export function AdminOverviewView({
 						<Trans>安全模式已启用</Trans>
 					</p>
 					<p className="text-meta">
-						<Trans>系统当前运行在安全模式下，部分非核心插件或自动任务已被暂停。</Trans>
+						<Trans>非核心插件与自动任务已暂停</Trans>
 					</p>
 				</Notice>
 			)}
@@ -267,7 +267,7 @@ export function AdminOverviewView({
 								<Trans>建议重启服务</Trans>
 							</p>
 							<p className="text-meta">
-								<Trans>检测到需要重启才能完全生效的运行时变更，请在方便时重启单进程服务。</Trans>
+								<Trans>存在需重启生效的变更</Trans>
 							</p>
 						</div>
 						<StageLink to="/admin/ops" className="text-ink-strong text-meta font-bold underline">
@@ -280,16 +280,16 @@ export function AdminOverviewView({
 			{!overviewAvailable && (
 				<Notice tone="info">
 					{overviewError !== undefined
-						? t`概览接口暂时返回错误：${overviewError}。以下仍展示实时插件状态。`
-						: t`概览监控接口（/api/forum/admin/overview）尚未接入，以下展示来自 /api/forum/admin/plugins 的实时插件状态。`}
+						? t`概览加载失败：${overviewError}`
+						: t`/admin/overview 未接入，仅显示插件状态`}
 				</Notice>
 			)}
 
 			{!pluginsAvailable && (
 				<Notice tone="info">
 					{pluginsError !== undefined
-						? t`插件状态接口暂时返回错误：${pluginsError}。`
-						: t`未能读取 /api/forum/admin/plugins 状态。`}
+						? t`插件状态加载失败：${pluginsError}`
+						: t`/admin/plugins 读取失败`}
 				</Notice>
 			)}
 
@@ -427,7 +427,7 @@ export function AdminOverviewView({
 					{recentAudit.length === 0 ? (
 						<Panel className="border-line-soft border p-4">
 							<p className="text-ink-weak text-meta">
-								<Trans>暂无最近审计记录。</Trans>
+								<Trans>暂无记录</Trans>
 							</p>
 						</Panel>
 					) : (
@@ -472,7 +472,7 @@ export function AdminOverviewView({
 							<Panel className="border-line-soft flex items-center gap-2.5 border p-4 text-meta">
 								<CheckCircle2 aria-hidden size={16} className="text-success shrink-0" />
 								<span className="text-ink-weak">
-									<Trans>运行平稳，暂无慢插件或延迟异常。</Trans>
+									<Trans>运行正常</Trans>
 								</span>
 							</Panel>
 						) : (
@@ -484,13 +484,11 @@ export function AdminOverviewView({
 												<p className="text-ink-strong text-ui font-bold">
 													<Trans>服务响应延迟</Trans>
 												</p>
-												<p className="text-ink-faint mt-0.5 text-micro">
-													{loopBaselineMs > 0 ? (
+												{loopBaselineMs > 0 && (
+													<p className="text-ink-faint mt-0.5 text-micro">
 														<Trans>扣除 {loopBaselineMs} ms 采样基准后的额外等待时间</Trans>
-													) : (
-														<Trans>主线程额外等待时间，越低越流畅</Trans>
-													)}
-												</p>
+													</p>
+												)}
 											</div>
 											<Tag tone={lagStatus.tone}>{i18n._(lagStatus.label)}</Tag>
 										</div>
@@ -506,15 +504,13 @@ export function AdminOverviewView({
 									<Panel className="border-line-soft flex items-center gap-2.5 border p-4 text-meta">
 										<CheckCircle2 aria-hidden size={16} className="text-success shrink-0" />
 										<span className="text-ink-weak">
-											<Trans>
-												暂无异常耗时或报错插件（仅提示报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms）。
-											</Trans>
+											<Trans>暂无异常耗时或报错插件</Trans>
 										</span>
 									</Panel>
 								) : (
 									<Panel className="border-line-soft overflow-x-auto border">
 										<p className="border-line-soft text-ink-faint border-b px-3 py-2 text-micro">
-											<Trans>仅显示报错项，或启动 ≥ 200 ms / 运行 ≥ 100 ms 的插件</Trans>
+											<Trans>报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms</Trans>
 										</p>
 										<table className="w-full text-left text-meta">
 											<thead className="border-line-soft text-ink-faint border-b">

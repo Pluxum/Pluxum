@@ -9,7 +9,7 @@ export const CACHE_CONTRIBUTION_ID = 'forum-cache.cache'
 export const ForumCacheConfig = z.object({
 	listingTtlSeconds: z.number().int().min(1).max(3600).default(60).meta({
 		title: '列表缓存时间（秒）',
-		description: '首页、版块列表和社区面板的缓存时间。内容变动时会立即失效',
+		description: '写入时自动失效',
 	}),
 	renderedEntries: z
 		.number()
@@ -19,7 +19,7 @@ export const ForumCacheConfig = z.object({
 		.default(2000)
 		.meta({
 			title: '渲染结果条数',
-			description: '在本进程内存里保留多少条已渲染的帖子正文',
+			description: '进程内存缓存上限',
 			'x-ui': { step: 100 },
 		}),
 })

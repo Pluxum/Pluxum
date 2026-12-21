@@ -395,7 +395,7 @@ export function PluginConfigForm({
 			)}
 			{entries.length === 0 ? (
 				<Notice tone="info">
-					<Trans>此插件没有可编辑的配置项</Trans>
+					<Trans>无可编辑配置</Trans>
 				</Notice>
 			) : (
 				<div className="flex flex-col gap-4">
@@ -431,7 +431,7 @@ export function PluginConfigForm({
 					{revision !== undefined && revision !== null && (
 						<span className="mr-3">{t`版本 r${revision}`}</span>
 					)}
-					{dirty ? t`${changedCount} 项未保存` : t`无未保存修改`}
+					{dirty && t`${changedCount} 项未保存`}
 				</span>
 				<Button
 					type="button"

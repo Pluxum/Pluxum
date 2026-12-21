@@ -51,7 +51,7 @@ export const ForumNotificationsConfig = z.object({
 		.default(160)
 		.meta({
 			title: '回复摘要长度',
-			description: '回帖通知里保留的回复正文字数。只影响之后产生的通知',
+			description: '仅影响新通知',
 			'x-ui': { step: 20 },
 		}),
 })

@@ -33,7 +33,7 @@ function templateField(
 		.default(fallback)
 		.meta({
 			title: label,
-			description: `留空用内置文案。可用：${tokens}`,
+			description: `留空用默认。可用：${tokens}`,
 			'x-ui':
 				rows === undefined
 					? { placeholder: fallback }
@@ -67,7 +67,6 @@ export const ForumMailConfig = z.object({
 		.default(false)
 		.meta({
 			title: '发送邮件',
-			description: '关闭时不发任何邮件',
 			'x-ui': { widget: 'switch' },
 		}),
 	host: z
@@ -81,7 +80,7 @@ export const ForumMailConfig = z.object({
 		}),
 	port: z.number().int().min(1).max(65_535).default(465).meta({
 		title: '端口',
-		description: '常见：465（TLS）、587（STARTTLS）',
+		description: '465 TLS / 587 STARTTLS',
 	}),
 	security: z
 		.enum(['tls', 'starttls', 'none'])
@@ -98,7 +97,7 @@ export const ForumMailConfig = z.object({
 		}),
 	username: z.string().trim().max(254).default('').meta({
 		title: '用户名',
-		description: '留空表示不登录。密码存在插件 secret smtp-password 中',
+		description: '留空不登录；密码存 secret smtp-password',
 	}),
 	fromAddress: z
 		.string()
@@ -111,14 +110,13 @@ export const ForumMailConfig = z.object({
 		}),
 	fromName: z.string().trim().max(80).default('').meta({
 		title: '发件人名称',
-		description: '留空时用站点名称',
+		description: '留空用站点名',
 	}),
 	defaultLocale: z
 		.enum(MAIL_LOCALES)
 		.default(DEFAULT_MAIL_LOCALE)
 		.meta({
 			title: '默认邮件语言',
-			description: '用户没选邮件语言时使用',
 			'x-ui': { enumLabels: MAIL_LOCALE_LABELS },
 		}),
 	templatesZhCN: templates('zh-CN'),

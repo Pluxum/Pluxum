@@ -61,7 +61,7 @@ export const ForumAgentsConfig = z.object({
 		.default(true)
 		.meta({
 			title: '启用个人访问令牌（PAT）',
-			description: '关闭后将禁用令牌创建与 Bearer Token 认证（已创建的 Bot 令牌也会失效）',
+			description: '关闭后已创建的 Bot 令牌同步失效',
 			'x-ui': { widget: 'switch' },
 		}),
 	enableMcp: z
@@ -74,7 +74,6 @@ export const ForumAgentsConfig = z.object({
 		.meta({ title: '启用事件 Webhook', 'x-ui': { widget: 'switch' } }),
 	llmBaseUrl: z.string().default('https://api.openai.com/v1').meta({
 		title: 'OpenAI 兼容 API Base URL',
-		description: '用于 AI 总结与翻译，默认为 OpenAI 官方接口地址',
 	}),
 	llmModel: z.string().default('gpt-4o-mini').meta({ title: 'LLM 模型名称' }),
 })

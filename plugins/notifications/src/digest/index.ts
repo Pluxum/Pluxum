@@ -22,7 +22,7 @@ const WEEK_MS = 7 * 86_400_000
 export const ForumDigestConfig = z.object({
 	awayThresholdHours: z.number().int().min(1).max(720).default(24).meta({
 		title: '触发回顾的离开小时数',
-		description: '离线超过这么久再回来时，首页展示「你离开期间」摘要卡片',
+		description: '超过后首页展示「离开期间」卡片',
 	}),
 	weeklyEnabled: z
 		.boolean()

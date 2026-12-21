@@ -50,7 +50,7 @@ export const ForumModerationConfig = z.object({
 		.default([])
 		.meta({
 			title: '屏蔽词',
-			description: '标题或正文含有这些词时拒绝发布，不区分大小写和全半角',
+			description: '不区分大小写与全半角',
 			'x-ui': { itemLabel: '屏蔽词', addLabel: '添加屏蔽词' },
 		}),
 })

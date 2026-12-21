@@ -40,14 +40,9 @@ const OidcSchema = z
 			.refine(isIssuer, 'issuer must be an https:// URL (http:// only on loopback)')
 			.meta({
 				title: 'Issuer',
-				description: 'Zitadel 实例地址',
 				'x-ui': { placeholder: 'https://auth.example.com' },
 			}),
-		clientId: z
-			.string()
-			.min(1)
-			.max(255)
-			.meta({ title: 'Client ID', description: '论坛在 Zitadel 中的 OIDC 应用 ID' }),
+		clientId: z.string().min(1).max(255).meta({ title: 'Client ID' }),
 		scopes: z
 			.array(z.string().regex(/^[\x21\x23-\x5B\x5D-\x7E]+$/))
 			.refine((scopes) => scopes.includes('openid'), 'scopes must include "openid"')
@@ -60,18 +55,16 @@ const OidcSchema = z
 		/** What the sign-in page's provider button says; empty keeps the translated default. */
 		buttonLabel: z.string().trim().max(40).default('').meta({
 			title: '登录按钮文字',
-			description: '登录页上外部账号按钮的文字，例如 Sign in with OIDC。留空用默认文字',
+			description: '留空用默认文字',
 		}),
 		/** After a local logout, also end the provider's own session (RP-initiated logout). */
 		providerLogout: z.boolean().default(false).meta({
 			title: '同时退出 Zitadel',
-			description: '用户退出论坛时，也结束其在 Zitadel 的登录状态',
 		}),
 	})
 	.meta({
 		title: 'OpenID Connect',
-		description:
-			'登录服务（Zitadel）。客户端密钥存在 Secret record oidc-client-secret 中，没有时只用 PKCE',
+		description: '密钥存于 secret oidc-client-secret，缺省仅用 PKCE',
 	})
 
 const SessionSchema = z
@@ -79,17 +72,17 @@ const SessionSchema = z
 		/** Named connection of Redis that holds sessions. */
 		connectionId: z.string().min(1).default('session').meta({
 			title: 'Redis 连接',
-			description: '保存会话的 Redis 连接 ID，须在 REDIS_CONNECTIONS 中声明',
+			description: '需在 REDIS_CONNECTIONS 中声明',
 		}),
 		/** A session ends after this long without a request. */
 		idleTtlSeconds: seconds(7 * 24 * 3600, {
 			title: '空闲过期（秒）',
-			description: '这么久没有任何请求，会话即失效。默认 7 天',
+			description: '默认 7 天',
 		}),
 		/** A session ends this long after login no matter how active it is. */
 		absoluteTtlSeconds: seconds(30 * 24 * 3600, {
 			title: '最长有效期（秒）',
-			description: '从登录起算，无论是否活跃，到期都要重新登录。默认 30 天，不能短于空闲过期',
+			description: '默认 30 天，不短于空闲过期',
 		}),
 	})
 	.refine((session) => session.idleTtlSeconds <= session.absoluteTtlSeconds, {
@@ -108,7 +101,6 @@ export const ForumAuthConfig = z.object({
 		.optional()
 		.meta({
 			title: '论坛公开地址',
-			description: '论坛前台的 origin，例如 https://forum.example.com',
 			'x-ui': { placeholder: 'https://forum.example.com' },
 		}),
 	/**
@@ -129,8 +121,7 @@ export const ForumAuthConfig = z.object({
 		.optional()
 		.meta({
 			title: '测试登录令牌（SHA-256）',
-			description:
-				'测试登录令牌的十六进制 SHA-256，只存哈希。留空则关闭测试登录（/auth/test-login）',
+			description: '仅存 SHA-256；留空关闭 /auth/test-login',
 		}),
 	/** Provider subjects (`sub`) that receive the admin role when they log in. */
 	adminSubjects: z
@@ -138,7 +129,7 @@ export const ForumAuthConfig = z.object({
 		.default([])
 		.meta({
 			title: '管理员',
-			description: '这些 Zitadel 用户 ID（sub）登录时会被授予管理员角色',
+			description: 'Zitadel sub，登录即授管理员',
 			'x-ui': { itemLabel: '用户 ID', addLabel: '添加管理员' },
 		}),
 })

@@ -21,7 +21,7 @@ const href = z
 	.refine(isFooterHref, '链接须是论坛内路径（/ 开头）、http(s) 地址或 mailto:/tel:/sms: 链接')
 	.meta({
 		title: '链接',
-		description: '站内路径以 / 开头；http(s) 外链在新标签页打开；也支持 mailto:/tel:/sms:',
+		description: '/ 站内 · http(s) 外链 · mailto:/tel:/sms:',
 		'x-ui': { placeholder: '/c/general、https://… 或 mailto:…' },
 	})
 
@@ -34,7 +34,7 @@ const FooterIconLink = z.object({
 		title: '图标',
 		'x-ui': { enumLabels: { github: 'GitHub', rss: 'RSS', mail: '邮件', link: '链接' } },
 	}),
-	label: text(FOOTER_LABEL_MAX).meta({ title: '名称', description: '悬停提示和读屏文字' }),
+	label: text(FOOTER_LABEL_MAX).meta({ title: '名称', description: '悬停与读屏文字' }),
 	href,
 })
 
@@ -52,17 +52,13 @@ const FooterGroup = z.object({
 
 /** What the site footer shows. All of it is optional. */
 export const ForumFooterConfig = z.object({
-	siteLinks: z
-		.boolean()
-		.default(false)
-		.meta({ title: '显示「站内」栏', description: '在页脚最前面加一栏站内入口' }),
+	siteLinks: z.boolean().default(false).meta({ title: '显示「站内」栏' }),
 	groups: z
 		.array(FooterGroup)
 		.max(8)
 		.default([])
 		.meta({
 			title: '链接栏目',
-			description: '页脚的文字链接栏，每栏一个标题',
 			'x-ui': {
 				itemLabel: '栏目',
 				addLabel: '添加栏目',
@@ -75,7 +71,6 @@ export const ForumFooterConfig = z.object({
 		.default([])
 		.meta({
 			title: '图标链接',
-			description: '页脚右下角只显示图标的链接',
 			'x-ui': {
 				itemLabel: '图标链接',
 				addLabel: '添加图标链接',
@@ -88,7 +83,7 @@ export const ForumFooterConfig = z.object({
 		.default([])
 		.meta({
 			title: '附注文字',
-			description: '页脚底部的短句，例如版权声明、备案号、联系方式',
+			description: '如版权、备案号',
 			'x-ui': { itemLabel: '附注', addLabel: '添加附注' },
 		}),
 })

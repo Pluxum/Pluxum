@@ -9,7 +9,7 @@ export const RATES_POST_HOOK_ID = 'forum-rates.writes'
 const MAX_LIMIT = 10_000
 const MAX_WINDOW_MINUTES = 7 * 24 * 60
 
-const Window = (title: string, description: string, limit: number, minutes: number) =>
+const Window = (title: string, limit: number, minutes: number) =>
 	z
 		.object({
 			limit: z
@@ -18,7 +18,7 @@ const Window = (title: string, description: string, limit: number, minutes: numb
 				.min(0)
 				.max(MAX_LIMIT)
 				.default(limit)
-				.meta({ title: '次数', description: '0 表示不限制' }),
+				.meta({ title: '次数', description: '0 不限' }),
 			minutes: z
 				.number()
 				.int()
@@ -28,19 +28,19 @@ const Window = (title: string, description: string, limit: number, minutes: numb
 				.meta({ title: '时间窗口（分钟）' }),
 		})
 		.prefault({})
-		.meta({ title, description })
+		.meta({ title })
 
 /** How often one account may write. Every limit counts per account, in a sliding window. */
 export const ForumRatesConfig = z.object({
-	threads: Window('发主题', '每个账号在时间窗口内最多发几个主题。', 5, 10),
-	replies: Window('回帖', '每个账号在时间窗口内最多回几次帖。', 20, 10),
-	edits: Window('编辑', '每个账号在时间窗口内最多编辑几次帖子或标题。', 30, 10),
+	threads: Window('发主题', 5, 10),
+	replies: Window('回帖', 20, 10),
+	edits: Window('编辑', 30, 10),
 	exemptStaff: z
 		.boolean()
 		.default(true)
 		.meta({
 			title: '豁免「不受写入限频」权限的持有者',
-			description: '默认版主和管理员持有；关闭后，所有账号使用同样的限制',
+			description: '默认版主与管理员持有',
 			'x-ui': { widget: 'switch' },
 		}),
 })

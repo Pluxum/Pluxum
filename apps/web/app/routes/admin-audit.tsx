@@ -107,7 +107,7 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 					list="audit-action-suggestions"
 					defaultValue={filter.action}
 					aria-label={t`操作类型`}
-					placeholder={t`操作类型（如 config.update 或 plugin.*）`}
+					placeholder={t`操作类型`}
 					className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-56 border outline-none"
 				/>
 				<datalist id="audit-action-suggestions">
@@ -184,11 +184,7 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 			</Form>
 
 			{!available ? (
-				<EmptyState
-					icon={FileClock}
-					title={t`审计日志接口尚未接入`}
-					hint={t`后端尚未提供 /api/forum/admin/audit 响应，接入后将在此处显示可筛选、可导出的管理操作记录。`}
-				/>
+				<EmptyState icon={FileClock} title={t`审计日志接口尚未接入`} />
 			) : items.length === 0 ? (
 				<EmptyState icon={FileClock} title={t`没有匹配的审计记录`} />
 			) : (

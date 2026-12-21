@@ -43,7 +43,7 @@ export const ForumSearchConfig = z.object({
 		.default([])
 		.meta({
 			title: '自定义词',
-			description: '分词时当作一个整体的词，例如产品名。保存后会重建索引',
+			description: '保存后重建索引',
 			'x-ui': { itemLabel: '词', addLabel: '添加词' },
 		}),
 	/** Length of the excerpt shown under each search hit, in characters. */
@@ -55,7 +55,6 @@ export const ForumSearchConfig = z.object({
 		.default(160)
 		.meta({
 			title: '摘要长度',
-			description: '搜索结果中每条摘要最多显示的字数',
 			'x-ui': { step: 20 },
 		}),
 })
