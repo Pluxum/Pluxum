@@ -45,6 +45,7 @@ import { runSequential } from '../internal.ts'
 import { readPluginManifest, topoSortPlugins, type StaticPluginReview } from '../loader/manifest.ts'
 import { isSafeModeEnabled } from '../loader/safe-mode.ts'
 import {
+	listAppliedMigrations,
 	runPluginMigrations,
 	type MigrationScript,
 	type MigrationSource,
@@ -751,6 +752,10 @@ export class PluxumRuntime {
 			(message) => this.rootLogger.warn({ plugin: id }, message),
 			{ allowEmptyRelease: true },
 		)
+	}
+
+	async listAppliedMigrations(id: string): Promise<readonly string[]> {
+		return this.db ? listAppliedMigrations(this.db, id) : []
 	}
 
 	/**

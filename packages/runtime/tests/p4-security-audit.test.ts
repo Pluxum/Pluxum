@@ -242,6 +242,25 @@ describe('migration ordering (P4 migrate)', () => {
 })
 
 describe('advisory locks and system schema (P4 db)', () => {
+	it('runs text with several statements on both drivers', async () => {
+		const pglite = await createPgliteRuntimeDatabase()
+		try {
+			await runPluginMigrations(pglite, 'multi', [
+				{ filename: '0001.sql', sql: 'CREATE TABLE a (id int);\nINSERT INTO a VALUES (1), (2);' },
+			])
+			expect((await pglite.execute('SELECT 1 AS "x"; SELECT id FROM plugin_multi.a')).rows).toEqual(
+				[{ id: 1 }, { id: 2 }],
+			)
+		} finally {
+			await pglite.close()
+		}
+
+		const pool = new Pool()
+		Reflect.set(pool, 'query', async () => [{ rows: [] }, { rows: [{ id: 3 }] }])
+		const text = 'CREATE TABLE a (id int); SELECT 3 AS id'
+		expect((await createPgRuntimeDatabase(pool).execute(text)).rows).toEqual([{ id: 3 }])
+	})
+
 	it('uses 64-bit lock keys and destroys the connection when unlock fails', async () => {
 		const ok = createFakePool(async () => ({ rows: [{ unlocked: true }] }))
 		const healthy = createPgRuntimeDatabase(ok.pool)

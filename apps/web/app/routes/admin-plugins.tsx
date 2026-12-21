@@ -21,14 +21,17 @@ import {
 } from 'react-router'
 
 import type { Route } from './+types/admin-plugins'
+import { InstalledVersions } from '../components/admin/installed-versions'
 import {
 	PluginConfigForm,
 	type PluginConfigSubmitMeta,
 	type PluginConfigSubmitResult,
 } from '../components/admin/plugin-config-form'
+import { AdminSudoButton, AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
 import { StageLink } from '../components/stage/stage'
 import {
 	Button,
+	ButtonLink,
 	ConfirmDialog,
 	EmptyState,
 	IconButton,
@@ -41,13 +44,13 @@ import {
 import { getPluginMeta, PLUGIN_CATEGORY_LABELS } from '../lib/admin-catalog'
 import {
 	fetchAdminRuntimeJson,
-	formatOidcProviderName,
 	mutateAdminRuntimeJson,
 	type AdminPluginRecord,
 	type AdminPluginsResponse,
 	type AdminPluginStatus,
 	type AdminSudoStatus,
 } from '../lib/admin-p4'
+import { localizedTitle } from '../lib/plugin-install'
 
 const STATUS_META: Readonly<
 	Record<AdminPluginStatus, { label: MessageDescriptor; tone: TagTone; dot: string }>
@@ -107,6 +110,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		safeMode: result.ok ? result.value.safeMode === true : false,
 		restartSuggested: result.ok ? result.value.restartSuggested === true : false,
 		plugins: result.ok ? result.value.plugins : [],
+		installAvailable: result.ok ? result.value.installAvailable === true : false,
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
 		sudoCallback,
 		initialStatus,
@@ -131,6 +135,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		safeMode,
 		restartSuggested,
 		plugins,
+		installAvailable,
 		sudo,
 		sudoCallback,
 		initialStatus,
@@ -156,14 +161,9 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		null,
 	)
 	const [disablingPlugin, setDisablingPlugin] = useState<AdminPluginRecord | null>(null)
+	const [installNotice, setInstallNotice] = useState<string | null>(null)
 	const [feedbackByPlugin, setFeedbackByPlugin] = useState<Record<string, PluginFeedback>>({})
-	const [sudoOpen, setSudoOpen] = useState(false)
-	const [sudoPassword, setSudoPassword] = useState('')
-	const [sudoPending, setSudoPending] = useState(false)
-	const [sudoOidcPending, setSudoOidcPending] = useState(false)
-	const [sudoError, setSudoError] = useState<string | undefined>(undefined)
-	const [sudoCallbackDismissed, setSudoCallbackDismissed] = useState(false)
-	const sudoCallbackCode = sudoCallbackDismissed ? null : sudoCallback
+	const adminSudo = useAdminSudo(sudo, sudoCallback)
 
 	const selectPlugin = useCallback(
 		(id: string | null) => {
@@ -217,92 +217,14 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		return () => window.removeEventListener('keydown', onKeyDown)
 	}, [selectedId, disablingPlugin, deletingSecret, selectPlugin])
 
-	useEffect(() => {
-		if (sudoCallback !== null && typeof window !== 'undefined') {
-			const current = new URL(window.location.href)
-			if (current.searchParams.has('sudo')) {
-				current.searchParams.delete('sudo')
-				window.history.replaceState(
-					window.history.state,
-					'',
-					`${current.pathname}${current.search}${current.hash}`,
-				)
-			}
-		}
-	}, [sudoCallback])
-
-	const sudoMethods = sudo.methods
-	const canPassword = sudoMethods === undefined ? true : sudoMethods.includes('password')
-	const canOidc = sudoMethods !== undefined && sudoMethods.includes('oidc')
-	const oidcLabel = formatOidcProviderName(sudo.oidcLabel)
-
-	const sudoCallbackNotice = useMemo((): {
-		tone: 'success' | 'warning' | 'danger'
-		message: string
-	} | null => {
-		if (!sudoCallbackCode) return null
-		switch (sudoCallbackCode) {
-			case 'ok':
-				return sudo.active ? { tone: 'success', message: t`已解锁密钥操作` } : null
-			case 'canceled':
-				return { tone: 'warning', message: t`已取消验证` }
-			case 'mismatch':
-				return { tone: 'danger', message: t`验证失败：账号不一致` }
-			case 'stale':
-				return {
-					tone: 'danger',
-					message: t`验证失败：缺少有效 auth_time`,
-				}
-			case 'expired':
-				return { tone: 'warning', message: t`验证已过期，请重试` }
-			case 'forbidden':
-				return { tone: 'danger', message: t`验证失败：无管理员权限` }
-			case 'unavailable':
-				return { tone: 'danger', message: t`身份提供商不可用` }
-			default:
-				return { tone: 'danger', message: t`验证失败，请重试` }
-		}
-	}, [sudoCallbackCode, sudo.active, t])
-
-	const startOidcSudo = async () => {
-		if (sudoOidcPending) return
-		setSudoOidcPending(true)
-		setSudoError(undefined)
-		setSudoCallbackDismissed(true)
-		const current = new URL(window.location.href)
-		current.searchParams.delete('sudo')
-		const returnTo = `${current.pathname}${current.search}`
-		const result = await mutateAdminRuntimeJson<{ url: string }>('/admin/sudo/oidc', {
-			method: 'POST',
-			body: JSON.stringify({ returnTo }),
-		})
-		if (!result.ok || !result.data.url) {
-			setSudoOidcPending(false)
-			setSudoError(result.ok ? t`无法发起 OIDC 验证，请重试` : result.message)
-			return
-		}
-		window.location.assign(result.data.url)
-	}
-
-	const submitSudo = async (event: React.FormEvent) => {
-		event.preventDefault()
-		if (sudoPending || sudoPassword.length === 0) return
-		setSudoPending(true)
-		setSudoError(undefined)
-		setSudoCallbackDismissed(true)
-		const result = await mutateAdminRuntimeJson<AdminSudoStatus>('/admin/sudo', {
-			method: 'POST',
-			body: JSON.stringify({ password: sudoPassword }),
-		})
-		setSudoPending(false)
-		if (!result.ok) {
-			setSudoError(result.message)
-			return
-		}
-		setSudoPassword('')
-		setSudoOpen(false)
-		await revalidator.revalidate()
-	}
+	const titleOf = useCallback(
+		(plugin: AdminPluginRecord) => {
+			const catalog = getPluginMeta(plugin.id)
+			if (catalog) return i18n._(catalog.title)
+			return localizedTitle(plugin.installed?.title, i18n.locale) ?? plugin.id
+		},
+		[i18n],
+	)
 
 	const filtered = useMemo(() => {
 		const trimmed = query.trim().toLowerCase()
@@ -312,7 +234,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			if (configurableOnly && !hasSchema) return false
 			if (trimmed === '') return true
 			const meta = getPluginMeta(plugin.id)
-			const title = meta ? i18n._(meta.title).toLowerCase() : ''
+			const title = titleOf(plugin).toLowerCase()
 			const description = meta ? i18n._(meta.description).toLowerCase() : ''
 			return (
 				plugin.id.toLowerCase().includes(trimmed) ||
@@ -322,7 +244,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				(plugin.source?.toLowerCase().includes(trimmed) ?? false)
 			)
 		})
-	}, [plugins, query, statusFilter, configurableOnly, i18n])
+	}, [plugins, query, statusFilter, configurableOnly, i18n, titleOf])
 
 	const selectedPlugin =
 		selectedId !== null ? (plugins.find((p) => p.id === selectedId) ?? null) : null
@@ -493,9 +415,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 					<div className="flex items-start gap-3">
 						<div className="min-w-0 flex-1">
 							<div className="flex flex-wrap items-center gap-2">
-								<h2 className="text-ink-strong text-heading font-bold">
-									{catalog ? i18n._(catalog.title) : plugin.id}
-								</h2>
+								<h2 className="text-ink-strong text-heading font-bold">{titleOf(plugin)}</h2>
 								<span className="text-ink-faint font-mono text-meta">{plugin.id}</span>
 								<Tag tone={statusInfo.tone}>{i18n._(statusInfo.label)}</Tag>
 								{isProtected && <Tag tone="accent">{t`核心`}</Tag>}
@@ -510,22 +430,26 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							)}
 						</div>
 						<div className="flex shrink-0 items-center gap-1.5">
-							<Button
-								type="button"
-								size="sm"
-								tone={effectiveEnabled ? 'secondary' : 'primary'}
-								isPending={toggling}
-								isDisabled={(effectiveEnabled && isProtected) || (togglingId !== null && !toggling)}
-								onPress={() => {
-									if (effectiveEnabled) {
-										setDisablingPlugin(plugin)
-										return
+							{plugin.loaded !== false && (
+								<Button
+									type="button"
+									size="sm"
+									tone={effectiveEnabled ? 'secondary' : 'primary'}
+									isPending={toggling}
+									isDisabled={
+										(effectiveEnabled && isProtected) || (togglingId !== null && !toggling)
 									}
-									void togglePlugin(plugin, true)
-								}}
-							>
-								{effectiveEnabled ? <Trans>停用</Trans> : <Trans>启用</Trans>}
-							</Button>
+									onPress={() => {
+										if (effectiveEnabled) {
+											setDisablingPlugin(plugin)
+											return
+										}
+										void togglePlugin(plugin, true)
+									}}
+								>
+									{effectiveEnabled ? <Trans>停用</Trans> : <Trans>启用</Trans>}
+								</Button>
+							)}
 							<IconButton size="sm" label={t`关闭详情（Esc）`} onPress={() => selectPlugin(null)}>
 								<X aria-hidden />
 							</IconButton>
@@ -577,24 +501,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 						<Notice tone={feedback.tone} icon={feedback.sudoRequired ? ShieldAlert : undefined}>
 							<div className="flex flex-wrap items-center justify-between gap-2">
 								<span className="text-meta">{feedback.message}</span>
-								{feedback.sudoRequired && !sudo.active && (canOidc || canPassword) && (
-									<Button
-										type="button"
-										size="sm"
-										tone="secondary"
-										isPending={canOidc && !canPassword ? sudoOidcPending : undefined}
-										onPress={() => {
-											if (canOidc && !canPassword) {
-												void startOidcSudo()
-												return
-											}
-											setSudoError(undefined)
-											setSudoOpen(true)
-										}}
-									>
-										<Trans>验证身份</Trans>
-									</Button>
-								)}
+								{feedback.sudoRequired && <AdminSudoButton sudo={adminSudo} />}
 							</div>
 						</Notice>
 					)}
@@ -608,6 +515,12 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 					{missingDeps.length > 0 && (
 						<Notice tone="warning">
 							<span className="text-meta">{t`缺少依赖：${missingText}`}</span>
+						</Notice>
+					)}
+
+					{plugin.loaded === false && !plugin.error && (
+						<Notice tone="warning">
+							<Trans>安全模式下不加载已安装的插件</Trans>
 						</Notice>
 					)}
 
@@ -661,6 +574,26 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							</ul>
 						</div>
 					)}
+
+					{plugin.installed && (
+						<InstalledVersions
+							pluginId={plugin.id}
+							installed={plugin.installed}
+							onSudoRequired={() =>
+								setPluginFeedback(plugin.id, {
+									tone: 'warning',
+									sudoRequired: true,
+									message: t`请先验证身份，再重试`,
+								})
+							}
+							onChanged={async (message, uninstalled) => {
+								if (uninstalled) selectPlugin(null)
+								setPluginFeedback(plugin.id, uninstalled ? undefined : { tone: 'success', message })
+								setInstallNotice(uninstalled ? message : null)
+								await revalidator.revalidate()
+							}}
+						/>
+					)}
 				</div>
 			</Panel>
 		)
@@ -691,104 +624,8 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				<EmptyState icon={Puzzle} title={t`插件管理接口尚未接入`} />
 			) : (
 				<>
-					<Panel className="border-line-soft flex flex-col gap-2.5 border px-3.5 py-2.5">
-						<div className="flex flex-wrap items-center gap-2">
-							<KeyRound aria-hidden size={14} className="text-ink-weak shrink-0" />
-							<Tag tone={sudo.active ? 'success' : 'neutral'}>
-								{sudo.active ? t`已解锁` : t`未解锁`}
-							</Tag>
-							{sudo.active && sudo.remainingMs > 0 && (
-								<span className="text-ink-faint text-meta tabular-nums">
-									{Math.max(1, Math.ceil(sudo.remainingMs / 60_000))} min
-								</span>
-							)}
-							<span className="text-ink-weak text-meta">
-								{sudo.active ? (
-									sudo.method === 'oidc' ? (
-										<Trans>{oidcLabel} 验证</Trans>
-									) : (
-										<Trans>密码验证</Trans>
-									)
-								) : canOidc && !canPassword ? (
-									<Trans>操作密钥需经 {oidcLabel} 验证</Trans>
-								) : canPassword && canOidc ? (
-									<Trans>操作密钥需验证身份</Trans>
-								) : canPassword ? (
-									<Trans>操作密钥需验证密码</Trans>
-								) : (
-									<Trans>无可用的验证方式</Trans>
-								)}
-							</span>
-							{!sudo.active && canOidc && !canPassword && (
-								<Button
-									type="button"
-									size="sm"
-									tone="secondary"
-									className="ml-auto"
-									isPending={sudoOidcPending}
-									onPress={() => void startOidcSudo()}
-								>
-									<Trans>通过 {oidcLabel} 验证</Trans>
-								</Button>
-							)}
-							{!sudo.active && canPassword && (
-								<Button
-									type="button"
-									size="sm"
-									tone="secondary"
-									className="ml-auto"
-									onPress={() => {
-										setSudoError(undefined)
-										setSudoOpen((open) => !open)
-									}}
-								>
-									<Trans>验证身份</Trans>
-								</Button>
-							)}
-						</div>
-						{sudoCallbackNotice && (
-							<Notice tone={sudoCallbackNotice.tone}>
-								<span className="text-meta">{sudoCallbackNotice.message}</span>
-							</Notice>
-						)}
-						{sudoOpen && !sudo.active && canPassword && (
-							<form
-								onSubmit={(event) => void submitSudo(event)}
-								className="flex flex-wrap items-center gap-2"
-							>
-								<input
-									type="password"
-									value={sudoPassword}
-									autoComplete="current-password"
-									onChange={(event) => setSudoPassword(event.currentTarget.value)}
-									aria-label={t`当前账号密码`}
-									placeholder={t`当前账号密码`}
-									className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-52 border outline-none"
-								/>
-								<Button
-									type="submit"
-									size="sm"
-									tone="primary"
-									isPending={sudoPending}
-									isDisabled={sudoPassword.length === 0}
-								>
-									<Trans>确认验证</Trans>
-								</Button>
-								{canOidc && (
-									<Button
-										type="button"
-										size="sm"
-										tone="secondary"
-										isPending={sudoOidcPending}
-										onPress={() => void startOidcSudo()}
-									>
-										<Trans>通过 {oidcLabel} 验证</Trans>
-									</Button>
-								)}
-							</form>
-						)}
-						{sudoError && <span className="text-danger w-full text-meta">{sudoError}</span>}
-					</Panel>
+					<AdminSudoPanel sudo={adminSudo} />
+					{installNotice && <Notice tone="success">{installNotice}</Notice>}
 
 					<div className="flex flex-wrap items-center gap-2">
 						<input
@@ -828,6 +665,11 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 						<span className="text-ink-faint ml-auto text-meta tabular-nums">
 							{t`${filteredCount} / ${totalCount} 个插件 · epoch ${epoch}`}
 						</span>
+						{installAvailable && (
+							<ButtonLink to="/admin/plugins/install" size="sm" tone="primary">
+								<Trans>安装插件</Trans>
+							</ButtonLink>
+						)}
 					</div>
 
 					{filtered.length === 0 ? (
@@ -861,7 +703,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 											optimisticEnabled[plugin.id] ??
 											(plugin.enabled !== undefined ? plugin.enabled : plugin.status !== 'stopped')
 										const catalog = getPluginMeta(plugin.id)
-										const title = catalog ? i18n._(catalog.title) : plugin.id
+										const title = titleOf(plugin)
 										const description = catalog ? i18n._(catalog.description) : undefined
 
 										if (splitOpen) {

@@ -13,7 +13,9 @@ export type DestructiveSqlKind =
 export interface DestructiveSqlFinding {
 	readonly kind: DestructiveSqlKind
 	readonly statement: string
+	/** First and last line of the statement, without comments around it. */
 	readonly line: number
+	readonly endLine: number
 }
 
 export function sha256Hex(content: string): string {
@@ -199,6 +201,7 @@ export function scanDestructiveSql(sql: string): DestructiveSqlFinding[] {
 		if (trimmed.length > 0) {
 			const firstNonSpaceOffset = stmtStart + (segment.length - segment.trimStart().length)
 			const line = lineNumberAt(sql, firstNonSpaceOffset)
+			const endLine = lineNumberAt(sql, stmtStart + segment.trimEnd().length)
 			const originalStatement = sql.slice(stmtStart, i).trim()
 
 			for (const [kind, pattern] of DESTRUCTIVE_PATTERNS) {
@@ -207,6 +210,7 @@ export function scanDestructiveSql(sql: string): DestructiveSqlFinding[] {
 						kind,
 						statement: originalStatement,
 						line,
+						endLine,
 					})
 				}
 			}

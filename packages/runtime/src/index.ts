@@ -200,7 +200,9 @@ export {
 export {
 	PluginInstallService,
 	type ConfirmStagedInstallInput,
+	type InstalledPlugin,
 	type LoadInstalledResult,
+	type PendingPluginInstall,
 	type PluginInstallServiceOptions,
 	type StageNpmPluginInput,
 } from './installer/service.ts'

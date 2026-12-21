@@ -60,10 +60,28 @@ export interface AdminPluginRecord {
 	readonly configValue?: Record<string, unknown> | null
 	readonly configRevision?: number | null
 	readonly secretKeys?: readonly string[]
+	readonly installed?: AdminInstalledPlugin
+	/** `false`: installed, but not in memory (it failed to load, or safe mode is on). */
+	readonly loaded?: boolean
+}
+
+/** What only plugins installed from npm have. */
+export interface AdminInstalledPlugin {
+	readonly packageName: string
+	readonly title?: Readonly<Record<string, string>>
+	/** Every version kept on the host, newest first. */
+	readonly versions: readonly AdminInstalledVersion[]
+}
+
+export interface AdminInstalledVersion {
+	readonly version: string
+	readonly installedAt: string
+	readonly active: boolean
 }
 
 export interface AdminPluginsResponse {
 	readonly epoch: number
+	readonly installAvailable?: boolean
 	readonly plugins: readonly AdminPluginRecord[]
 	readonly safeMode?: boolean
 	readonly restartSuggested?: boolean

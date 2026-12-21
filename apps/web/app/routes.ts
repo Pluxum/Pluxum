@@ -53,6 +53,7 @@ export default [
 			route('roles/:roleId', 'routes/admin-role.tsx'),
 			route('check', 'routes/admin-check.tsx'),
 			route('plugins', 'routes/admin-plugins.tsx'),
+			route('plugins/install', 'routes/admin-plugin-install.tsx'),
 			route('ops', 'routes/admin-ops.tsx'),
 			route('audit', 'routes/admin-audit.tsx'),
 		]),

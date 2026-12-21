@@ -21,7 +21,7 @@ import {
 import { PluginInstallError } from './errors.ts'
 import { createNpmRegistryClient, type NpmRegistryClient } from './npm-registry.ts'
 import { createSigstoreVerify, verifyNpmProvenance, type SigstoreVerify } from './provenance.ts'
-import type { StoredPluginRecord } from './registry-store.ts'
+import type { StoredPluginRecord, StoredPluginVersionRecord } from './registry-store.ts'
 import { buildPluginInstallReview, type PluginInstallReview } from './review.ts'
 
 const NPM_SOURCE_PREFIX = 'npm:'
@@ -48,6 +48,24 @@ export interface StageNpmPluginInput {
 	readonly version?: string
 }
 
+/** A staged review with what an admin needs to know about this host to decide on it. */
+export interface PendingPluginInstall extends StagedPluginReview {
+	readonly expiresAt: string
+	/** npm's deprecation message for this version. */
+	readonly deprecated: string | undefined
+	/** The version an install would replace. */
+	readonly installedVersion: string | null
+	/** Migrations of the review that this database already has; they do not run again. */
+	readonly appliedMigrations: readonly string[]
+}
+
+export interface InstalledPlugin {
+	readonly record: StoredPluginRecord
+	readonly packageName: string
+	/** Every version kept on this host, newest first. */
+	readonly versions: readonly StoredPluginVersionRecord[]
+}
+
 export interface ConfirmStagedInstallInput {
 	readonly reviewId: string
 	/** Digest of the review the admin saw; a different one is refused. */
@@ -68,6 +86,12 @@ export interface LoadInstalledResult {
 	readonly loaded: readonly string[]
 	readonly failed: readonly string[]
 	readonly skipped: readonly string[]
+}
+
+interface StagedFiles {
+	readonly dir: string
+	readonly expiresAt: number
+	readonly deprecated: string | undefined
 }
 
 interface PluginRequirements {
@@ -95,7 +119,7 @@ export class PluginInstallService {
 	readonly #now: () => number
 	/** Content already imported per directory: Node would return the old module for new content. */
 	readonly #imported = new Map<string, string>()
-	readonly #staged = new Map<string, { readonly dir: string; readonly expiresAt: number }>()
+	readonly #staged = new Map<string, StagedFiles>()
 	#tail: Promise<unknown> = Promise.resolve()
 
 	constructor(options: PluginInstallServiceOptions) {
@@ -161,7 +185,7 @@ export class PluginInstallService {
 					if (error instanceof PluginInstallError) throw error
 					throw new PluginInstallError(
 						'ARCHIVE_REJECTED',
-						`"${release.name}@${release.version}" is not a valid Pluxum plugin: ${messageOf(error)}`,
+						`"${release.name}@${release.version}" is not a valid Pluxum plugin: ${messageOf(error).replaceAll(stagedDir, 'package')}`,
 						undefined,
 						{ cause: error },
 					)
@@ -175,13 +199,51 @@ export class PluginInstallService {
 				)
 			}
 			await this.#assertInstallable(staged)
-			this.#staged.set(staged.reviewId, { dir: stagedDir, expiresAt: this.#now() + REVIEW_TTL_MS })
+			this.#staged.set(staged.reviewId, {
+				dir: stagedDir,
+				expiresAt: this.#now() + REVIEW_TTL_MS,
+				deprecated: release.deprecated,
+			})
 			return staged
 		} catch (error) {
 			if (reviewId !== undefined) this.#engine.discardReview(reviewId)
 			await rm(stagedDir, { recursive: true, force: true })
 			throw error
 		}
+	}
+
+	/** The staged review as it stands now, or `INVALID_REVIEW` once it has expired. */
+	async getPendingInstall(reviewId: string): Promise<PendingPluginInstall> {
+		const files = this.#staged.get(reviewId)
+		const staged = this.#engine.getStagedReview(reviewId)
+		if (!files || !staged || files.expiresAt <= this.#now()) throw unknownReview(reviewId)
+		const { id } = staged.review
+		const [installed, appliedMigrations] = await Promise.all([
+			this.#runtime.getRegistryStore().getPlugin(id),
+			this.#runtime.listAppliedMigrations(id),
+		])
+		return {
+			...staged,
+			expiresAt: new Date(files.expiresAt).toISOString(),
+			deprecated: files.deprecated,
+			installedVersion: installed?.version ?? null,
+			appliedMigrations,
+		}
+	}
+
+	/** Plugins installed from npm, whether or not they could be loaded. */
+	async listInstalled(): Promise<readonly InstalledPlugin[]> {
+		const store = this.#runtime.getRegistryStore()
+		const records = (await store.listPlugins()).filter(isNpmPlugin)
+		return Promise.all(
+			records.map(async (record) => ({
+				record,
+				packageName: record.source.slice(NPM_SOURCE_PREFIX.length),
+				versions: (await store.listVersions(record.id)).toSorted((a, b) =>
+					semver.rcompare(a.version, b.version),
+				),
+			})),
+		)
 	}
 
 	discardReview(reviewId: string): Promise<void> {
@@ -194,13 +256,7 @@ export class PluginInstallService {
 			this.#runtime.getSudo().require(input.sessionId, this.#now())
 			await this.#dropExpiredReviews()
 			const staged = this.#engine.getStagedReview(input.reviewId)
-			if (!staged) {
-				throw new PluginInstallError(
-					'INVALID_REVIEW',
-					`Staged review "${input.reviewId}" was not found or has expired`,
-					{ reviewId: input.reviewId },
-				)
-			}
+			if (!staged) throw unknownReview(input.reviewId)
 			if (this.#runtime.isSafeMode()) {
 				throw new PluginInstallError('SAFE_MODE', 'Plugins cannot be installed in safe mode')
 			}
@@ -432,7 +488,7 @@ export class PluginInstallService {
 		if (review.id !== id || review.version !== version || review.symlinkViolations.length > 0) {
 			throw new PluginInstallError(
 				'STAGED_FILES_CHANGED',
-				`"${pluginDir}" does not hold an intact "${id}@${version}"`,
+				`The files of "${id}@${version}" on this host were changed`,
 				{ pluginId: id, version },
 			)
 		}
@@ -612,6 +668,14 @@ export class PluginInstallService {
 		this.#tail = next.catch(() => {})
 		return next
 	}
+}
+
+function unknownReview(reviewId: string): PluginInstallError {
+	return new PluginInstallError(
+		'INVALID_REVIEW',
+		`Staged review "${reviewId}" was not found or has expired`,
+		{ reviewId },
+	)
 }
 
 function isNpmPlugin(record: StoredPluginRecord): boolean {

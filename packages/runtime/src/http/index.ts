@@ -18,6 +18,7 @@ import {
 	type AuditLogEntry,
 } from '../audit/store.ts'
 import { ConfigRevisionConflictError } from '../config/store.ts'
+import type { InstalledPlugin, PluginInstallService } from '../installer/service.ts'
 import type { SudoMethod } from '../installer/sudo.ts'
 import {
 	ConfigApplyError,
@@ -28,8 +29,15 @@ import {
 } from '../lifecycle/container.ts'
 import { runSequential } from '../internal.ts'
 import { PLUGIN_EPOCH_HEADER } from './constants.ts'
+import {
+	mountPluginInstallRoutes,
+	serializeInstalledPlugin,
+	sudoRequiredResponse,
+	type SerializedInstalledPlugin,
+} from './plugin-installs.ts'
 
 export { PLUGIN_EPOCH_HEADER }
+export type { SerializedInstalledPlugin, SerializedPluginReview } from './plugin-installs.ts'
 
 declare module '@pluxum/sdk' {
 	interface Services {
@@ -62,6 +70,10 @@ export interface SerializedPluginSummary {
 	readonly configValue?: unknown
 	readonly configRevision?: number
 	readonly secretKeys?: readonly string[]
+	/** Only for plugins installed from npm. */
+	readonly installed?: SerializedInstalledPlugin
+	/** `false` for an installed plugin that is not in memory: it failed to load, or safe mode is on. */
+	readonly loaded?: boolean
 }
 
 export interface SerializedAuditEntry {
@@ -105,6 +117,8 @@ const INGRESS_PREFIXES: Readonly<Record<IngressScope, string>> = {
 
 export interface CreatePluxumHttpAppOptions {
 	readonly runtime: PluxumRuntime
+	/** Enables installing plugins from npm; without it those routes answer 501. */
+	readonly installer?: PluginInstallService
 	readonly pluginAssetDirs?: ReadonlyMap<string, string> | (() => ReadonlyMap<string, string>)
 	/** Host routes; they answer wherever no plugin has mounted the scope. */
 	readonly configureRoutes?: (app: Hono) => void
@@ -172,6 +186,7 @@ function serializeAuditEntry(entry: AuditLogEntry): SerializedAuditEntry {
 async function serializePluginSummary(
 	runtime: PluxumRuntime,
 	record: RegisteredPluginRecord,
+	installed?: InstalledPlugin,
 ): Promise<SerializedPluginSummary> {
 	const [configSnapshot, secretKeys] = await Promise.all([
 		runtime.getConfigSnapshot(record.id),
@@ -191,6 +206,27 @@ async function serializePluginSummary(
 		configValue: configSnapshot.value,
 		configRevision: configSnapshot.revision,
 		secretKeys,
+		...(installed ? { installed: serializeInstalledPlugin(installed), loaded: true } : {}),
+	}
+}
+
+/** An installed plugin the runtime does not hold, so that an admin can still replace or remove it. */
+function serializeUnloadedPlugin(
+	runtime: PluxumRuntime,
+	installed: InstalledPlugin,
+): SerializedPluginSummary {
+	const { record } = installed
+	const safeMode = runtime.isSafeMode()
+	return {
+		id: record.id,
+		status: !safeMode && record.status === 'failed' ? 'failed' : 'stopped',
+		error: record.error ?? undefined,
+		version: record.version,
+		source: 'external',
+		enabled: record.enabled,
+		safeMode,
+		installed: serializeInstalledPlugin(installed),
+		loaded: false,
 	}
 }
 
@@ -277,18 +313,6 @@ function writeSecret(
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error)
-}
-
-function sudoRequiredResponse(c: Context): Response {
-	return c.json(
-		{
-			error: {
-				code: 'SUDO_REQUIRED',
-				message: 'Sudo re-authentication required for this operation',
-			},
-		},
-		403,
-	)
 }
 
 /**
@@ -531,6 +555,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 	const adminBase = `${INGRESS_PREFIXES.forum}/admin`
 	const runtimeAdminPrefixes = [
 		`${adminBase}/plugins`,
+		`${adminBase}/plugin-reviews`,
 		`${adminBase}/overview`,
 		`${adminBase}/audit`,
 		`${adminBase}/ops`,
@@ -556,10 +581,17 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		app.use(`${prefix}/*`, adminGuard)
 	}
 
+	const listInstalled = async () => (await options.installer?.listInstalled()) ?? []
+
 	app.get(`${adminBase}/overview`, async (c) => {
-		const records = options.runtime.list()
-		const degraded = records.some(
-			(record) => record.status === 'failed' || record.status === 'missing-deps',
+		const summaries = [
+			...options.runtime.list(),
+			...(await listInstalled())
+				.filter(({ record }) => !options.runtime.getState(record.id))
+				.map((installed) => serializeUnloadedPlugin(options.runtime, installed)),
+		]
+		const degraded = summaries.some(
+			({ status }) => status === 'failed' || status === 'missing-deps',
 		)
 		const recent = await options.runtime.getAuditStore().list({ limit: 10 })
 		return c.json({
@@ -577,15 +609,35 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 	})
 
 	app.get(`${adminBase}/plugins`, async (c) => {
-		const plugins = await Promise.all(
-			options.runtime.list().map((record) => serializePluginSummary(options.runtime, record)),
-		)
+		const records = options.runtime.list()
+		const known = new Set(records.map((record) => record.id))
+		const installed = await listInstalled()
+		const installedById = new Map(installed.map((entry) => [entry.record.id, entry]))
+		const plugins = [
+			...(await Promise.all(
+				records.map((record) =>
+					serializePluginSummary(options.runtime, record, installedById.get(record.id)),
+				),
+			)),
+			...installed
+				.filter(({ record }) => !known.has(record.id))
+				.map((entry) => serializeUnloadedPlugin(options.runtime, entry)),
+		]
 		return c.json({
 			epoch: options.runtime.getEpoch(),
 			safeMode: options.runtime.isSafeMode(),
 			restartSuggested: options.runtime.isRestartSuggested(),
+			installAvailable: options.installer !== undefined,
 			plugins,
 		})
+	})
+
+	mountPluginInstallRoutes(app, {
+		adminBase,
+		runtime: options.runtime,
+		installer: options.installer,
+		actorOf: (request) => adminActors.get(request) ?? null,
+		sessionOf: async (request) => (await options.getAdminSessionId?.(request)) ?? null,
 	})
 
 	app.put(`${adminBase}/plugins/:id/config`, async (c) => {

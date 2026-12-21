@@ -335,8 +335,19 @@ async function bootWebHost(): Promise<HostBootState> {
 		})
 	}
 
+	const installer = getOrCreateDevSingleton(
+		'pluxum-web:installer',
+		() =>
+			new PluginInstallService({
+				runtime,
+				pluginsDir: resolve(dataDir, 'plugins'),
+				registry: process.env.PLUXUM_NPM_REGISTRY?.trim() || undefined,
+			}),
+	)
+
 	const { app: httpApp, ingress } = createPluxumHttpApp({
 		runtime,
+		installer,
 		// Secret writes need a live sudo grant on the caller's own browser session.
 		requireSudoForSecrets: true,
 		getAdminSessionId: async (request) => {
@@ -490,15 +501,6 @@ async function bootWebHost(): Promise<HostBootState> {
 	for (const [id, ctor, options] of builtIns) {
 		if (!runtime.getState(id)) runtime.registerBuiltIn(ctor, options)
 	}
-	const installer = getOrCreateDevSingleton(
-		'pluxum-web:installer',
-		() =>
-			new PluginInstallService({
-				runtime,
-				pluginsDir: resolve(dataDir, 'plugins'),
-				registry: process.env.PLUXUM_NPM_REGISTRY?.trim() || undefined,
-			}),
-	)
 	await installer.loadInstalled()
 
 	await runtime.startAll()
