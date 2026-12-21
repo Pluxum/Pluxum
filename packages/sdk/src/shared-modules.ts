@@ -2,7 +2,8 @@
 
 /**
  * Frontend modules shared via `<script type="importmap">` so SSR and browser
- * plugin bundles never load duplicate React or UI contexts.
+ * plugin bundles never load duplicate React or UI contexts. Only modules that must be one
+ * instance belong here: a shared module is downloaded whole, with every export.
  */
 export const FRONTEND_SHARED_MODULES: readonly [
 	'react',
@@ -15,7 +16,6 @@ export const FRONTEND_SHARED_MODULES: readonly [
 	'@lingui/core',
 	'@lingui/react',
 	'@tanstack/react-query',
-	'lucide-react',
 	'@tiptap/core',
 ] = [
 	'react',
@@ -28,6 +28,5 @@ export const FRONTEND_SHARED_MODULES: readonly [
 	'@lingui/core',
 	'@lingui/react',
 	'@tanstack/react-query',
-	'lucide-react',
 	'@tiptap/core',
 ]

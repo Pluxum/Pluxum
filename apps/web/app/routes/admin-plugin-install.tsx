@@ -285,6 +285,11 @@ function ReviewDetails({ review }: { review: PluginReview }) {
 					</Trans>
 				</p>
 				<Capabilities capabilities={review.capabilities} />
+				{review.hasBrowserCode && (
+					<Notice tone="info">
+						<Trans>包含前端代码，安装后会在每位访客的浏览器里运行。</Trans>
+					</Notice>
+				)}
 				{dependencies.length > 0 && (
 					<Notice tone="info">
 						<Trans>

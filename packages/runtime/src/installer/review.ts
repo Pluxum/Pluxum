@@ -13,6 +13,7 @@ import {
 	resolveSafeEntryPath,
 	type MigrationFileReview,
 } from '../loader/manifest.ts'
+import { PLUGIN_WEB_CLIENT, PLUGIN_WEB_DIR } from '../loader/web-bundle.ts'
 import { scanDestructiveSql, sha256Hex } from '../migrate/sql-safety.ts'
 
 /** Default release cooldown period before installing a newly published version (24 hours). */
@@ -65,6 +66,8 @@ export interface PluginInstallReview {
 	readonly peerDependencies: Readonly<Record<string, string>>
 	readonly fileCount: number
 	readonly totalBytes: number
+	/** Ships code that runs in every visitor's browser. */
+	readonly hasBrowserCode: boolean
 	/** SHA-256 over the path and content of every regular file, so any later edit is noticed. */
 	readonly contentDigest: string
 	readonly migrations: readonly MigrationFileReview[]
@@ -179,6 +182,7 @@ function normalizeRelativePath(baseDir: string, fullPath: string): string {
 interface DirectoryAudit {
 	readonly fileCount: number
 	readonly totalBytes: number
+	readonly hasBrowserCode: boolean
 	readonly contentDigest: string
 	readonly symlinkViolations: readonly SymlinkViolation[]
 }
@@ -221,7 +225,7 @@ async function auditDirectory(rootDir: string): Promise<DirectoryAudit> {
 	const rootStat = await lstat(rootDir)
 	if (rootStat.isSymbolicLink()) {
 		symlinkViolations.push({ path: '.', reason: 'symlink' })
-		return { fileCount, totalBytes, contentDigest: '', symlinkViolations }
+		return { fileCount, totalBytes, hasBrowserCode: false, contentDigest: '', symlinkViolations }
 	}
 	await walk(rootDir)
 	symlinkViolations.sort((a, b) => a.path.localeCompare(b.path))
@@ -231,7 +235,13 @@ async function auditDirectory(rootDir: string): Promise<DirectoryAudit> {
 		hash.update(JSON.stringify([relPath, content.byteLength]))
 		hash.update(content)
 	})
-	return { fileCount, totalBytes, contentDigest: hash.digest('hex'), symlinkViolations }
+	return {
+		fileCount,
+		totalBytes,
+		hasBrowserCode: files.includes(`${PLUGIN_WEB_DIR}/${PLUGIN_WEB_CLIENT}`),
+		contentDigest: hash.digest('hex'),
+		symlinkViolations,
+	}
 }
 
 async function readSafeMigrations(
@@ -344,6 +354,7 @@ export async function buildPluginInstallReview(
 		peerDependencies,
 		fileCount: audit.fileCount,
 		totalBytes: audit.totalBytes,
+		hasBrowserCode: audit.hasBrowserCode,
 		contentDigest: audit.contentDigest,
 		migrations,
 		hasDestructiveSql,

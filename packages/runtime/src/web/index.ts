@@ -6,12 +6,6 @@ import { PLUGIN_EPOCH_HEADER } from '../http/constants.ts'
 
 const VIRTUAL_SHARED_PREFIX = '\0pluxum-shared:'
 
-const MODULES_WITH_DEFAULT_EXPORT = new Set<string>([
-	'@tanstack/react-query',
-	'lucide-react',
-	'@tiptap/core',
-])
-
 /**
  * CommonJS packages among the shared modules. Rolldown cannot see their named exports
  * statically, so the shim re-exports them by name. The names are read from the installed
@@ -49,11 +43,7 @@ function buildVirtualModuleSource(specifier: string, root: string): string {
 			'',
 		].join('\n')
 	}
-	const lines = [`export * from ${JSON.stringify(specifier)};`]
-	if (MODULES_WITH_DEFAULT_EXPORT.has(specifier)) {
-		lines.push(`export { default } from ${JSON.stringify(specifier)};`)
-	}
-	return `${lines.join('\n')}\n`
+	return `export * from ${JSON.stringify(specifier)};\n`
 }
 
 export interface ImportMapData {
@@ -64,7 +54,6 @@ export interface PluxumSharedModulesViteOptions {
 	readonly modules?: readonly string[]
 	readonly manifestFileName?: string
 	readonly publicBase?: string
-	readonly devPrefix?: string
 }
 
 export function slugForSharedModule(specifier: string): string {
@@ -81,44 +70,21 @@ function isNonClientEnv(ctx: object): boolean {
 	return typeof env === 'object' && env !== null && Reflect.get(env, 'name') !== 'client'
 }
 
-export function getDevImportMap(
-	modules: readonly string[] = FRONTEND_SHARED_MODULES,
-	devPrefix = '/__pluxum_shared/',
-): ImportMapData {
-	const base = withTrailingSlash(devPrefix)
-	const imports: Record<string, string> = {}
-	for (const specifier of modules) {
-		imports[specifier] = `${base}${slugForSharedModule(specifier)}.js`
-	}
-	return { imports }
-}
-
 /**
- * Safely serializes an Import Map JSON string for inline `<script type="importmap">` emission.
+ * Emits one chunk per shared frontend module, with every export of that module, and
+ * `pluxum-importmap.json` naming them, in the client production build. The host's own code uses the
+ * same modules, so a plugin gets the host's React. Development needs none of it: there Vite serves
+ * plugins and resolves their imports like the host's.
  */
-export function serializeImportMap(importMap: ImportMapData): string {
-	return JSON.stringify(importMap).replaceAll('<', '\\u003c')
-}
-
-/**
- * Vite 8 plugin that emits fixed-signature shared frontend chunks + `pluxum-importmap.json`
- * during client production builds, and serves matching shared entry shims during Vite dev mode.
- */
-export function pluxumSharedModulesVite(
-	options: PluxumSharedModulesViteOptions = {},
-): VitePlugin[] {
+export function pluxumSharedModulesVite(options: PluxumSharedModulesViteOptions = {}): VitePlugin {
 	const modules = options.modules ?? FRONTEND_SHARED_MODULES
 	const manifestFileName = options.manifestFileName ?? 'pluxum-importmap.json'
 	const publicBase = withTrailingSlash(options.publicBase ?? '/')
-	const devPrefix = withTrailingSlash(options.devPrefix ?? '/__pluxum_shared/')
-
 	let root = process.cwd()
-	const slugToSpecifier = new Map<string, string>()
-	for (const specifier of modules) {
-		slugToSpecifier.set(`${slugForSharedModule(specifier)}.js`, specifier)
-	}
 
-	const sharedHooks: Pick<VitePlugin, 'configResolved' | 'resolveId' | 'load'> = {
+	return {
+		name: 'pluxum:shared-modules',
+		apply: 'build',
 		configResolved(config) {
 			root = config.root
 		},
@@ -129,12 +95,6 @@ export function pluxumSharedModulesVite(
 			if (!id.startsWith(VIRTUAL_SHARED_PREFIX)) return null
 			return buildVirtualModuleSource(id.slice(VIRTUAL_SHARED_PREFIX.length), root)
 		},
-	}
-
-	const sharedBuildPlugin: VitePlugin = {
-		name: 'pluxum:shared-modules-build',
-		apply: 'build',
-		...sharedHooks,
 		buildStart() {
 			if (isNonClientEnv(this)) return
 			for (const specifier of modules) {
@@ -156,6 +116,8 @@ export function pluxumSharedModulesVite(
 				const specifier = facadeId.slice(VIRTUAL_SHARED_PREFIX.length)
 				imports[specifier] = `${publicBase}${outputItem.fileName}`
 			}
+			const missing = modules.filter((specifier) => imports[specifier] === undefined)
+			if (missing.length > 0) this.error(`No shared chunk was built for ${missing.join(', ')}`)
 			this.emitFile({
 				type: 'asset',
 				fileName: manifestFileName,
@@ -163,49 +125,6 @@ export function pluxumSharedModulesVite(
 			})
 		},
 	}
-
-	const sharedDevPlugin: VitePlugin = {
-		name: 'pluxum:shared-modules-dev',
-		apply: 'serve',
-		...sharedHooks,
-		configureServer(server) {
-			server.middlewares.use((req, res, next) => {
-				const rawUrl = req.url ?? ''
-				const qIdx = rawUrl.indexOf('?')
-				const pathname = qIdx === -1 ? rawUrl : rawUrl.slice(0, qIdx)
-				if (!pathname.startsWith(devPrefix)) {
-					next()
-					return
-				}
-				const fileName = pathname.slice(devPrefix.length)
-				const specifier = slugToSpecifier.get(fileName)
-				if (!specifier) {
-					next()
-					return
-				}
-				void (async () => {
-					try {
-						const transformed = await server.transformRequest(
-							`${VIRTUAL_SHARED_PREFIX}${specifier}`,
-						)
-						if (!transformed) {
-							res.statusCode = 404
-							res.end('Not found')
-							return
-						}
-						res.statusCode = 200
-						res.setHeader('Content-Type', 'application/javascript; charset=utf-8')
-						res.setHeader('Cache-Control', 'no-cache')
-						res.end(transformed.code)
-					} catch (error) {
-						next(error)
-					}
-				})()
-			})
-		},
-	}
-
-	return [sharedBuildPlugin, sharedDevPlugin]
 }
 
 /**

@@ -54,6 +54,7 @@ import { createI18n } from './lib/i18n'
 import { watchPluginEpoch } from './lib/plugin-epoch'
 import { webHostBridge } from './lib/web-host'
 import { WebHostProvider } from '@pluxum/sdk/web'
+import { installedPluginAssets } from './lib/installed-plugins.server'
 import { loadWebPlugins } from './lib/web-plugins'
 import { pluxumServerContext } from './server-context'
 import { loadMessages } from './lib/i18n.server'
@@ -88,10 +89,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 	}
 	// The shell still renders when the API is down; the page below reports the failure itself.
 	const locale = localeFromRequest(request)
+	const server = context.get(pluxumServerContext)
 	return {
 		meta: forumMeta,
 		// The plugin set this page was rendered with; see lib/plugin-epoch.
-		pluginEpoch: context.get(pluxumServerContext).epoch,
+		pluginEpoch: server.epoch,
+		// Frontends of plugins installed on this site; the browser loads them before hydration.
+		installedPlugins: installedPluginAssets(server.runtime),
 		unreadNotifications,
 		pendingReports,
 		locale,
@@ -125,6 +129,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const ownImage =
 		threadCardsAvailable(root) &&
 		matches.some((match) => hasSocialImage(match.handle) && match.loaderData !== undefined)
+	const plugins = root?.installedPlugins
 	const locale = root?.locale ?? DEFAULT_LOCALE
 	// Without a root loader result (it failed) the source language, Chinese, is shown as written.
 	const i18n = useMemo(() => createI18n(locale, root?.messages), [locale, root?.messages])
@@ -161,6 +166,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
 				<meta name="twitter:card" content="summary_large_image" />
 				<Meta />
 				<Links />
+				{/* entry.client imports these modules by their `data-pluxum-plugin` links. */}
+				{plugins?.scripts.map(({ id, href }) => (
+					<link key={id} rel="modulepreload" href={href} data-pluxum-plugin={id} />
+				))}
+				{plugins?.styles.map((href) => (
+					<link key={href} rel="stylesheet" href={href} />
+				))}
 			</head>
 			<body>
 				<I18nProvider i18n={i18n}>

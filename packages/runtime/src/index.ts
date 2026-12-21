@@ -13,6 +13,7 @@ export {
 	type StaticPluginReview,
 	type TopoSortResult,
 } from './loader/manifest.ts'
+export type { PluginMessages, PluginWebBundle } from './loader/web-bundle.ts'
 export {
 	ConfigApplyError,
 	PluginActivationError,
@@ -23,6 +24,7 @@ export {
 	type PluginConfigSnapshot,
 	type PluginSource,
 	type PluginStatus,
+	type PluginWebFrontend,
 	type PluxumRuntimeOptions,
 	type RegisteredPluginRecord,
 	type RegisterPluginOptions,

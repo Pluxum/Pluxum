@@ -3,7 +3,7 @@ import { lingui } from '@lingui/vite-plugin'
 import { reactRouter } from '@react-router/dev/vite'
 import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
-import { pluxumWebPluginsVite } from '@pluxum/runtime/web'
+import { pluxumSharedModulesVite, pluxumWebPluginsVite } from '@pluxum/runtime/web'
 import { reactRouterHonoServer } from 'react-router-hono-server/dev'
 import { defineConfig } from 'vite'
 
@@ -73,13 +73,11 @@ export default defineConfig({
 		tailwindcss(),
 		reactRouter(),
 		pluxumWebPluginsVite({ packages: [...BUILT_IN_PLUGINS] }),
+		pluxumSharedModulesVite(),
 		lingui(),
 		babel({ plugins: ['@lingui/babel-plugin-lingui-macro'] }),
 		reactRouterHonoServer({
 			serverEntryPoint: 'app/server.ts',
-			dev: {
-				exclude: [/^\/__pluxum_shared\//],
-			},
 		}),
 	],
 	ssr: {

@@ -44,6 +44,7 @@ import { SudoManager } from '../installer/sudo.ts'
 import { runSequential } from '../internal.ts'
 import { readPluginManifest, topoSortPlugins, type StaticPluginReview } from '../loader/manifest.ts'
 import { isSafeModeEnabled } from '../loader/safe-mode.ts'
+import { readPluginWebBundle, type PluginWebBundle } from '../loader/web-bundle.ts'
 import {
 	listAppliedMigrations,
 	runPluginMigrations,
@@ -146,6 +147,14 @@ export interface SuspendedExternalPlugin {
 	readonly dependents: readonly string[]
 }
 
+/** The frontend of a running external plugin. */
+export interface PluginWebFrontend {
+	readonly id: string
+	readonly bundle: PluginWebBundle
+	/** The evaluated server build; what it exports is for the web host to check. */
+	readonly module: unknown
+}
+
 export interface UpdateConfigOptions {
 	readonly expectedRevision?: number
 	readonly actorId?: string | null
@@ -171,6 +180,11 @@ export interface PluxumRuntimeOptions {
 	readonly storage?: RuntimeStorageManager
 	readonly jobs?: RuntimeJobsManager
 	readonly workers?: RuntimeWorkersManager
+	/**
+	 * Imports the server build of an external plugin's frontend and throws when it is not usable.
+	 * Defaults to Node's `import()`; the web host passes its own so both share one module graph.
+	 */
+	readonly importWebModule?: (url: string) => Promise<unknown>
 }
 
 interface InternalPluginEntry {
@@ -189,6 +203,7 @@ interface InternalPluginEntry {
 	migrations?: MigrationSource
 	rawRedisKeys: boolean
 	manifest?: StaticPluginReview
+	web?: PluginWebFrontend
 	error?: Error
 	missingDependencies?: string[]
 	disposers: Array<() => void | Promise<void>>
@@ -397,6 +412,9 @@ export class PluxumRuntime {
 	private readonly storageManager?: RuntimeStorageManager
 	private readonly jobsManager: RuntimeJobsManager
 	private readonly workersManager?: RuntimeWorkersManager
+	private readonly importWebModule: (url: string) => Promise<unknown>
+	/** Frontend directories by mount ID. Replaced versions stay, for pages opened before the change. */
+	private readonly webDirs = new Map<string, string>()
 	private epoch = 1
 	private reloadCount = 0
 
@@ -433,6 +451,7 @@ export class PluxumRuntime {
 				logger: createPinoPluginLogger(this.rootLogger.child({ component: 'jobs' })),
 			})
 		this.workersManager = options.workers
+		this.importWebModule = options.importWebModule ?? ((url) => import(url))
 	}
 
 	getEpoch(): number {
@@ -727,14 +746,34 @@ export class PluxumRuntime {
 				`External plugin ID mismatch: package.json declares "${review.manifest.pluxum.id}", module exports "${spec.id}"`,
 			)
 		}
+		const bundle = await readPluginWebBundle(review.pluginDir, spec.id)
+		const web = bundle && {
+			id: spec.id,
+			bundle,
+			module: await this.importWebModule(pathToFileURL(bundle.serverPath).href),
+		}
 		const migrations = options.migrations ?? resolve(review.pluginDir, 'migrations')
 		this.registerEntry(
 			candidate,
 			spec,
 			{ ...options, source: options.source ?? 'external', migrations },
 			review,
+			web ?? undefined,
 		)
+		if (web) this.webDirs.set(web.bundle.mountId, web.bundle.dir)
 		return review
+	}
+
+	/** Frontends of the running external plugins, ordered by plugin ID. */
+	listWebFrontends(): readonly PluginWebFrontend[] {
+		return [...this.plugins.values()]
+			.flatMap((entry) => (entry.web && entry.status === 'running' ? [entry.web] : []))
+			.toSorted((a, b) => (a.id < b.id ? -1 : 1))
+	}
+
+	/** Directory behind `/plugin-assets/<mountId>/`. */
+	getWebAssetDir(mountId: string): string | undefined {
+		return this.webDirs.get(mountId)
 	}
 
 	/** The plugin that provides `serviceName`, whether or not it is running. */
@@ -844,6 +883,7 @@ export class PluxumRuntime {
 		spec: AnyPluginSpec,
 		options: RegisterPluginOptions,
 		manifest?: StaticPluginReview,
+		web?: PluginWebFrontend,
 	): void {
 		if (this.plugins.has(spec.id)) {
 			throw new Error(`Plugin "${spec.id}" is already registered`)
@@ -871,6 +911,7 @@ export class PluxumRuntime {
 			migrations: options.migrations,
 			rawRedisKeys: options.rawRedisKeys ?? false,
 			manifest,
+			web,
 			disposers: [],
 			configListeners: [],
 			configQueue: Promise.resolve(),

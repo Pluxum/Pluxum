@@ -34,6 +34,7 @@ const REVIEW: PluginReview = {
 	cooldownBlocked: false,
 	cooldownMs: 86_400_000,
 	fileCount: 3,
+	hasBrowserCode: false,
 	totalBytes: 2048,
 	capabilities: { database: true, network: ['api.example.com'] },
 	inject: ['forum'],

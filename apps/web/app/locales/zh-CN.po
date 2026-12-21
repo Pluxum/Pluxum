@@ -1803,6 +1803,10 @@ msgstr "动态版块不能删除"
 msgid "包名或版本号格式不正确"
 msgstr "包名或版本号格式不正确"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "包含前端代码，安装后会在每位访客的浏览器里运行。"
+msgstr "包含前端代码，安装后会在每位访客的浏览器里运行。"
+
 #: ../../plugins/modes/src/web/anonymous/anonymous.tsx
 msgid "匿名树洞"
 msgstr "匿名树洞"

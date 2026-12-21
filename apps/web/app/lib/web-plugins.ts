@@ -1,6 +1,7 @@
-// Built-in plugins' `./web` entries (see `pluxumWebPluginsVite`). The server loads them before the
-// first render and the browser before hydration, so both render the same plugin components.
-import { isWebPluginModule, type WebPluginSpec } from '@pluxum/sdk/web'
+// Plugins' web entries: the built-in packages' `./web` (see `pluxumWebPluginsVite`) and the
+// frontends of installed plugins. The server loads them before the first render and the browser
+// before hydration, so both render the same plugin components.
+import { isWebPluginModule, type WebPluginModule, type WebPluginSpec } from '@pluxum/sdk/web'
 import { webPluginLoaders } from 'virtual:pluxum/web-plugins'
 
 const specs = new Map<string, WebPluginSpec>()
@@ -30,20 +31,45 @@ export function loadWebPlugins(): Promise<void> {
 	return loading
 }
 
-/** The web spec of a running extension (`UiSlotDto.extId`), once loaded. */
-export function webPluginSpec(extId: string): WebPluginSpec | undefined {
-	return specs.get(extId)
-}
-
-/** Every loaded spec, by extension ID. */
-export function webPluginSpecs(): ReadonlyMap<string, WebPluginSpec> {
-	return specs
-}
+const INSTALLED = Symbol.for('pluxum.installedWebPlugins')
 
 /**
- * Adds a spec outside the built-in packages' `./web` entries (installed plugins, tests). The
- * first claim on an extension ID wins, as in `loadWebPlugins`.
+ * Sets where the web modules of installed plugins come from. It is a function because the set
+ * changes while the server runs, and global because the server entry and the routes may be separate
+ * instances of this module.
  */
+export function setInstalledWebPlugins(source: () => readonly unknown[]): void {
+	Reflect.set(globalThis, INSTALLED, source)
+}
+
+function installedModules(): WebPluginModule[] {
+	const source: unknown = Reflect.get(globalThis, INSTALLED)
+	const modules: unknown = typeof source === 'function' ? source() : []
+	return Array.isArray(modules) ? modules.filter(isWebPluginModule) : []
+}
+
+/** The web spec of a running extension (`UiSlotDto.extId`), once loaded. */
+export function webPluginSpec(extId: string): WebPluginSpec | undefined {
+	return (
+		specs.get(extId) ??
+		installedModules().find((module) => Object.hasOwn(module.webPlugins, extId))?.webPlugins[extId]
+	)
+}
+
+/** Every loaded spec, by extension ID. A built-in keeps its ID over an installed plugin. */
+export function webPluginSpecs(): ReadonlyMap<string, WebPluginSpec> {
+	const installed = installedModules()
+	if (installed.length === 0) return specs
+	const all = new Map(specs)
+	for (const module of installed) {
+		for (const [extId, spec] of Object.entries(module.webPlugins)) {
+			if (!all.has(extId)) all.set(extId, spec)
+		}
+	}
+	return all
+}
+
+/** Adds a spec outside the built-in packages' `./web` entries. The first claim on an ID wins. */
 export function registerWebPlugin(extId: string, spec: WebPluginSpec): void {
 	if (!specs.has(extId)) specs.set(extId, spec)
 }

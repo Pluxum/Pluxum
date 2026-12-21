@@ -51,6 +51,7 @@ export interface PluginReview {
 	readonly cooldownMs: number
 	readonly fileCount: number
 	readonly totalBytes: number
+	readonly hasBrowserCode: boolean
 	readonly capabilities: PluginReviewCapabilities | null
 	readonly inject: readonly string[]
 	readonly optional: readonly string[]

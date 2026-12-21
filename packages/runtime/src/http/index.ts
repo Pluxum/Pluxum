@@ -1136,7 +1136,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 			typeof options.pluginAssetDirs === 'function'
 				? options.pluginAssetDirs()
 				: options.pluginAssetDirs
-		const baseDir = dirMap?.get(mountId)
+		const baseDir = dirMap?.get(mountId) ?? options.runtime.getWebAssetDir(mountId)
 		if (!baseDir) {
 			return c.notFound()
 		}

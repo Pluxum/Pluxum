@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BACKEND_SHARED_MODULES } from '../src/index'
 import {
+	createPluginPackageConfig,
 	createPluginPackConfig,
 	type PackOutputBundleItem,
 	type PackPluginContext,
@@ -28,6 +29,27 @@ describe('FRONTEND_SHARED_MODULES (P3)', () => {
 	it('shares react/jsx-dev-runtime with the host, once', () => {
 		expect(FRONTEND_SHARED_MODULES).toContain('react/jsx-dev-runtime')
 		expect(new Set(FRONTEND_SHARED_MODULES).size).toBe(FRONTEND_SHARED_MODULES.length)
+	})
+})
+
+describe('createPluginPackageConfig (P4)', () => {
+	it('builds the files the host looks for and bundles all but the shared modules', () => {
+		const [server, web] = createPluginPackageConfig({ web: 'src/web.tsx', locales: 'locales' })
+		expect(server).toMatchObject({
+			entry: { server: 'src/index.ts' },
+			outDir: 'dist',
+			deps: { neverBundle: [...BACKEND_SHARED_MODULES], alwaysBundle: [/./] },
+			copy: [{ from: 'locales/*.json', to: 'dist/locales' }],
+		})
+		expect(web).toMatchObject({
+			entry: { client: 'src/web.tsx' },
+			outDir: 'dist/web',
+			deps: { neverBundle: [...FRONTEND_SHARED_MODULES], alwaysBundle: [/./] },
+		})
+		// Shared modules are downloaded whole; one icon must not cost the visitor all of them.
+		expect(FRONTEND_SHARED_MODULES).not.toContain('lucide-react')
+		expect(createPluginPackageConfig()).toHaveLength(1)
+		expect(() => createPluginPackageConfig({ style: 'a.css' })).toThrow('needs a `web` entry')
 	})
 })
 

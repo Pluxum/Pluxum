@@ -33,6 +33,8 @@ export interface SerializedPluginReview {
 	readonly cooldownMs: number
 	readonly fileCount: number
 	readonly totalBytes: number
+	/** Ships code that runs in every visitor's browser. */
+	readonly hasBrowserCode: boolean
 	readonly capabilities: PendingPluginInstall['review']['capabilities'] | null
 	readonly inject: readonly string[]
 	readonly optional: readonly string[]
@@ -82,6 +84,7 @@ function serializeReview(pending: PendingPluginInstall): SerializedPluginReview 
 		cooldownMs: review.cooldownMs,
 		fileCount: review.fileCount,
 		totalBytes: review.totalBytes,
+		hasBrowserCode: review.hasBrowserCode,
 		capabilities: review.capabilities ?? null,
 		inject: review.inject,
 		optional: review.optional,
