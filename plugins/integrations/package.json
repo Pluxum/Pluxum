@@ -1,6 +1,7 @@
 {
 	"name": "@pluxum/integrations",
 	"version": "0.0.0",
+	"private": true,
 	"description": "Integrations for Pluxum: ActivityPub / Fediverse federation with WebFinger, NodeInfo and HTTP Signatures, plus AI bot accounts, Personal Access Tokens, outgoing webhooks, the Streamable HTTP MCP server and AI helpers.",
 	"license": "AGPL-3.0-only",
 	"repository": {

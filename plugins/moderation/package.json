@@ -1,6 +1,7 @@
 {
 	"name": "@pluxum/moderation",
 	"version": "0.0.0",
+	"private": true,
 	"description": "Reports, moderation queue, audit log, word filter, bans and write limits, plus automatic TL0-TL3 trust levels and capability gates for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {

@@ -1,6 +1,7 @@
 {
 	"name": "@pluxum/search",
 	"version": "0.0.0",
+	"private": true,
 	"description": "Full-text search for Pluxum with jieba segmentation and PostgreSQL.",
 	"license": "AGPL-3.0-only",
 	"repository": {
