@@ -1,12 +1,6 @@
----
-packages:
-  '@pluxum/domain': minor
-  '@pluxum/runtime': minor
-  '@pluxum/sdk': minor
-  '@pluxum/ui': minor
----
+## @pluxum/sdk@0.1.0
 
-## First release on npm
+### First release on npm
 
 The packages for writing Pluxum plugins are published as `@pluxum/*`, all on one
 version.
