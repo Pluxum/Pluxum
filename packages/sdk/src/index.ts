@@ -17,6 +17,12 @@ export const BACKEND_SHARED_MODULES: readonly [
 
 export { FRONTEND_SHARED_MODULES } from './shared-modules.ts'
 
+/**
+ * Version of the plugin contract this host implements, which a plugin's `pluxum.engine` range must
+ * accept. It moves with breaking changes to the SDK or a shared module, not with each release.
+ */
+export const PLUGIN_API_VERSION = '1.0.0'
+
 export const PLUGIN_ID_RE: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
 export type ReplaceHyphen<S extends string> = S extends `${infer Head}-${infer Tail}`

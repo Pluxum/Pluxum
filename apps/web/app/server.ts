@@ -76,6 +76,7 @@ import {
 	parseRedisConnectionsEnv,
 	PgConfigStore,
 	PgSecretStore,
+	PluginInstallService,
 	PluxumRuntime,
 	registerSharedModuleHooks,
 	resolveRuntimeStorage,
@@ -489,6 +490,16 @@ async function bootWebHost(): Promise<HostBootState> {
 	for (const [id, ctor, options] of builtIns) {
 		if (!runtime.getState(id)) runtime.registerBuiltIn(ctor, options)
 	}
+	const installer = getOrCreateDevSingleton(
+		'pluxum-web:installer',
+		() =>
+			new PluginInstallService({
+				runtime,
+				pluginsDir: resolve(dataDir, 'plugins'),
+				registry: process.env.PLUXUM_NPM_REGISTRY?.trim() || undefined,
+			}),
+	)
+	await installer.loadInstalled()
 
 	await runtime.startAll()
 	bindReauthHandler()

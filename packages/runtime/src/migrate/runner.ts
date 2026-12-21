@@ -63,6 +63,7 @@ function checkMissingMigrations(
 	scripts: readonly MigrationScript[],
 	applied: ReadonlyMap<string, string>,
 	warn: (message: string) => void,
+	allowEmptyRelease: boolean,
 ): void {
 	const shipped = new Set(scripts.map((script) => script.filename))
 	const missing = [...applied.keys()]
@@ -71,9 +72,10 @@ function checkMissingMigrations(
 	if (missing.length === 0) return
 	const newest = scripts.at(-1)?.filename
 	const rolledBack =
-		newest !== undefined &&
-		scripts.every((script) => applied.has(script.filename)) &&
-		missing.every((filename) => filename > newest)
+		newest === undefined
+			? allowEmptyRelease
+			: scripts.every((script) => applied.has(script.filename)) &&
+				missing.every((filename) => filename > newest)
 	const error = new MigrationMissingError(pluginId, missing)
 	if (!rolledBack) throw error
 	warn(`${error.message}; assuming a rollback to an older release`)
@@ -107,6 +109,14 @@ function quoteIdent(ident: string): string {
 	return `"${ident.replaceAll('"', '""')}"`
 }
 
+export interface RunPluginMigrationsOptions {
+	/**
+	 * Accepts a release without any migration after a newer one applied some. Only for installed
+	 * plugins, whose version directories never lose files; a built-in shipping none is a broken build.
+	 */
+	readonly allowEmptyRelease?: boolean
+}
+
 /**
  * Applies pending migrations for a plugin inside `plugin_<id>`:
  * - acquires an advisory lock (`pluxum:migrate:<pluginId>`),
@@ -118,6 +128,7 @@ export async function runPluginMigrations(
 	pluginId: string,
 	source: MigrationSource,
 	warn: (message: string) => void = console.warn,
+	options: RunPluginMigrationsOptions = {},
 ): Promise<readonly string[]> {
 	const schemaName = pluginSchemaName(pluginId)
 	const scripts =
@@ -138,7 +149,7 @@ export async function runPluginMigrations(
 			const sha256 = typeof row.sha256 === 'string' ? row.sha256 : undefined
 			if (filename && sha256) appliedMap.set(filename, sha256)
 		}
-		checkMissingMigrations(pluginId, scripts, appliedMap, warn)
+		checkMissingMigrations(pluginId, scripts, appliedMap, warn, options.allowEmptyRelease ?? false)
 		if (scripts.length === 0) return []
 		await session.execute(`CREATE SCHEMA IF NOT EXISTS ${quoteIdent(schemaName)}`)
 

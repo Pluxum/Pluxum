@@ -44,7 +44,11 @@ import { SudoManager } from '../installer/sudo.ts'
 import { runSequential } from '../internal.ts'
 import { readPluginManifest, topoSortPlugins, type StaticPluginReview } from '../loader/manifest.ts'
 import { isSafeModeEnabled } from '../loader/safe-mode.ts'
-import { runPluginMigrations, type MigrationSource } from '../migrate/runner.ts'
+import {
+	runPluginMigrations,
+	type MigrationScript,
+	type MigrationSource,
+} from '../migrate/runner.ts'
 import { EventLoopMonitor, PluginMetricsRegistry } from '../observability/metrics.ts'
 import type { SecretKeyPair, SecretKeyring } from '../secrets/jwe.ts'
 import { MemorySecretStore, PgSecretStore, type SecretStore } from '../secrets/store.ts'
@@ -120,6 +124,25 @@ export class ConfigApplyError extends Error {
 		this.name = 'ConfigApplyError'
 		this.pluginId = pluginId
 	}
+}
+
+/** An installed plugin did not come up. Nothing of it stays registered. */
+export class PluginActivationError extends Error {
+	readonly pluginId: string
+
+	constructor(pluginId: string, message: string, options?: { cause?: unknown }) {
+		super(message, options)
+		this.name = 'PluginActivationError'
+		this.pluginId = pluginId
+	}
+}
+
+/** An external plugin taken out by `suspendExternal`, to be put back or replaced. */
+export interface SuspendedExternalPlugin {
+	readonly id: string
+	readonly wasRunning: boolean
+	/** Plugins stopped along with it, in start order. */
+	readonly dependents: readonly string[]
 }
 
 export interface UpdateConfigOptions {
@@ -354,6 +377,7 @@ export class PluxumRuntime {
 	private readonly plugins = new Map<string, InternalPluginEntry>()
 	private readonly serviceProviders = new Map<string, string>()
 	private readonly activeServices = new Map<string, unknown>()
+	private readonly suspendedEntries = new WeakMap<SuspendedExternalPlugin, InternalPluginEntry>()
 	private readonly rootLogger: pino.Logger
 	private readonly db?: RuntimeDatabase
 	private readonly configStore: ConfigStore
@@ -425,6 +449,14 @@ export class PluxumRuntime {
 
 	recordAudit(input: RecordAuditLogInput): Promise<AuditLogEntry> {
 		return this.auditStore.record(input)
+	}
+
+	getRegistryStore(): PluginRegistryStore {
+		return this.registryStore
+	}
+
+	getLogger(): pino.Logger {
+		return this.rootLogger
 	}
 
 	getMetrics(): PluginMetricsRegistry {
@@ -704,6 +736,104 @@ export class PluxumRuntime {
 		return review
 	}
 
+	/** The plugin that provides `serviceName`, whether or not it is running. */
+	getServiceProvider(serviceName: string): string | undefined {
+		return this.serviceProviders.get(serviceName)
+	}
+
+	/** Applies the reviewed migrations of an external plugin before its code is imported. */
+	async migrateExternal(id: string, scripts: readonly MigrationScript[]): Promise<void> {
+		if (!this.db) return
+		await runPluginMigrations(
+			this.db,
+			id,
+			scripts,
+			(message) => this.rootLogger.warn({ plugin: id }, message),
+			{ allowEmptyRelease: true },
+		)
+	}
+
+	/**
+	 * Stops an external plugin with everything that depends on it and unregisters it. Follow up with
+	 * `resumeExternal` to put it back, or with `activateExternal` / `startDependents` to go on.
+	 */
+	async suspendExternal(id: string): Promise<SuspendedExternalPlugin> {
+		const entry = this.requireEntry(id)
+		if (entry.source !== 'external') throw new Error(`Plugin "${id}" is built in`)
+		const wasRunning = entry.status === 'running'
+		const dependents = wasRunning ? this.collectRunningDependents(id, 'all') : []
+		await this.stopIds(dependents.toReversed())
+		if (wasRunning) await this.stopSingle(entry)
+		this.unregisterEntry(entry)
+		// Node keeps the imported module in memory, so each removal brings the next restart closer.
+		this.reloadCount += 1
+		this.bumpEpoch()
+		const suspended: SuspendedExternalPlugin = { id, wasRunning, dependents }
+		this.suspendedEntries.set(suspended, entry)
+		return suspended
+	}
+
+	async resumeExternal(suspended: SuspendedExternalPlugin): Promise<void> {
+		const entry = this.suspendedEntries.get(suspended)
+		if (!entry) throw new Error(`Plugin "${suspended.id}" was not suspended by this runtime`)
+		if (this.plugins.has(entry.id)) throw new Error(`Plugin "${entry.id}" is already registered`)
+		this.suspendedEntries.delete(suspended)
+		this.plugins.set(entry.id, entry)
+		if (entry.spec.provides) this.serviceProviders.set(entry.spec.provides, entry.id)
+		if (suspended.wasRunning) await this.startSingle(entry)
+		await this.startDependents(suspended)
+	}
+
+	/** Starts what `suspendExternal` stopped; plugins that needed its service report it as missing. */
+	async startDependents(suspended: SuspendedExternalPlugin): Promise<void> {
+		await this.startIds(suspended.dependents, true)
+		this.bumpEpoch()
+	}
+
+	/**
+	 * Imports, registers, and starts an installed plugin, then (re)starts what can use its service.
+	 * Unlike `start`, a plugin that does not come up is unregistered again and the call throws.
+	 */
+	async activateExternal(
+		pluginDir: string,
+		options: {
+			readonly enabled?: boolean
+			readonly replaces?: SuspendedExternalPlugin
+		} = {},
+	): Promise<RegisteredPluginRecord> {
+		const review = await this.loadExternal(pluginDir)
+		const entry = this.requireEntry(review.manifest.pluxum.id)
+		entry.enabled = options.enabled ?? true
+		const optional = entry.spec.provides ? this.collectRunningDependents(entry.id, 'optional') : []
+		await this.stopIds(optional.toReversed())
+		await this.startSingle(entry)
+		const failed = entry.enabled && !this.safeMode && this.getState(entry.id)?.status !== 'running'
+		if (failed) this.unregisterEntry(entry)
+		await this.startIds(optional, true)
+		if (failed) {
+			this.bumpEpoch()
+			throw new PluginActivationError(
+				entry.id,
+				`Plugin "${entry.id}" did not start: ${entry.error?.message ?? 'unknown error'}`,
+				{ cause: entry.error },
+			)
+		}
+		const waiting = [...this.plugins.values()].filter((item) => item.status === 'missing-deps')
+		await this.startIds(
+			[...(options.replaces?.dependents ?? []), ...waiting.map((item) => item.id)],
+			true,
+		)
+		this.bumpEpoch()
+		return toRecord(entry)
+	}
+
+	private unregisterEntry(entry: InternalPluginEntry): void {
+		this.plugins.delete(entry.id)
+		if (entry.spec.provides && this.serviceProviders.get(entry.spec.provides) === entry.id) {
+			this.serviceProviders.delete(entry.spec.provides)
+		}
+	}
+
 	private registerEntry(
 		ctor: PluxumPluginClass,
 		spec: AnyPluginSpec,
@@ -803,9 +933,8 @@ export class PluxumRuntime {
 		await this.stopIds(runningOptionalDependents.toReversed())
 		await this.startSingle(entry)
 
-		if (this.getState(id)?.status === 'running') {
-			await this.startIds(runningOptionalDependents, true)
-		}
+		// They ran without this service before, so they come back even when it failed to start.
+		await this.startIds(runningOptionalDependents, true)
 		this.bumpEpoch()
 	}
 
@@ -1148,8 +1277,12 @@ export class PluxumRuntime {
 			}
 
 			if (entry.migrations && this.db) {
-				await runPluginMigrations(this.db, entry.id, entry.migrations, (message) =>
-					this.rootLogger.warn({ plugin: entry.id }, message),
+				await runPluginMigrations(
+					this.db,
+					entry.id,
+					entry.migrations,
+					(message) => this.rootLogger.warn({ plugin: entry.id }, message),
+					{ allowEmptyRelease: entry.source === 'external' },
 				)
 			}
 

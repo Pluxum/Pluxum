@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import { relative, resolve } from 'node:path'
 import type { AuditLogEntry, AuditLogStore } from '../audit/store.ts'
+import { PluginInstallError } from './errors.ts'
 import type {
 	PluginRegistryStore,
 	StoredPluginRecord,
@@ -11,6 +13,8 @@ import {
 	type PluginInstallReview,
 } from './review.ts'
 import type { SudoManager } from './sudo.ts'
+
+export { PluginInstallError, type PluginInstallErrorCode } from './errors.ts'
 
 export const DEFAULT_RESTART_SUGGESTED_THRESHOLD = 10
 
@@ -47,43 +51,6 @@ export function verifyIntegrityDigest(buffer: Uint8Array, expectedIntegrity: str
 	if (actualBytes.length !== expectedBytes.length) return false
 
 	return timingSafeEqual(actualBytes, expectedBytes)
-}
-
-export type PluginInstallErrorCode =
-	| 'INTEGRITY_MISMATCH'
-	| 'SYMLINK_VIOLATION'
-	| 'COOLDOWN_BLOCKED'
-	| 'DESTRUCTIVE_SQL_UNCONFIRMED'
-	| 'UNKNOWN_VERSION'
-	| 'INVALID_REVIEW'
-	| 'STAGED_FILES_CHANGED'
-
-const ERROR_STATUS_BY_CODE: Readonly<Record<PluginInstallErrorCode, number>> = {
-	INTEGRITY_MISMATCH: 422,
-	SYMLINK_VIOLATION: 422,
-	COOLDOWN_BLOCKED: 409,
-	DESTRUCTIVE_SQL_UNCONFIRMED: 409,
-	UNKNOWN_VERSION: 404,
-	INVALID_REVIEW: 400,
-	STAGED_FILES_CHANGED: 409,
-}
-
-export class PluginInstallError extends Error {
-	readonly code: PluginInstallErrorCode
-	readonly status: number
-	readonly details: Readonly<Record<string, unknown>> | undefined
-
-	constructor(
-		code: PluginInstallErrorCode,
-		message: string,
-		details?: Readonly<Record<string, unknown>>,
-	) {
-		super(message)
-		this.name = 'PluginInstallError'
-		this.code = code
-		this.status = ERROR_STATUS_BY_CODE[code]
-		this.details = details
-	}
 }
 
 export interface PluginInstallerEngineOptions {
@@ -131,6 +98,11 @@ export interface ConfirmInstallInput {
 	readonly overrideCooldown?: boolean
 	readonly acknowledgeDestructiveSql?: boolean
 	readonly enabled?: boolean
+	/**
+	 * Moves the checked files to where the plugin will live and returns that directory. The files are
+	 * checked again there before `runMigrations` and `activateModule`.
+	 */
+	readonly promoteFiles?: (context: InstallLifecycleContext) => Promise<string>
 	readonly runMigrations?: (context: InstallLifecycleContext) => Promise<void> | void
 	readonly activateModule?: (context: InstallLifecycleContext) => Promise<void> | void
 	readonly now?: number
@@ -235,6 +207,7 @@ function computeReviewDigest(
 		peerDependencies: review.peerDependencies,
 		fileCount: review.fileCount,
 		totalBytes: review.totalBytes,
+		contentDigest: review.contentDigest,
 		migrations: review.migrations.map((migration) => ({
 			filename: migration.filename,
 			sha256: migration.sha256,
@@ -247,12 +220,6 @@ function computeReviewDigest(
 		symlinkViolations: review.symlinkViolations,
 	})
 	return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
-}
-
-function migrationFingerprint(review: PluginInstallReview): string {
-	return JSON.stringify(
-		review.migrations.map((migration) => [migration.filename, migration.sha256]),
-	)
 }
 
 function computeSha256Sri(buffer: Uint8Array): string {
@@ -347,6 +314,15 @@ export class PluginInstallerEngine {
 		return staged
 	}
 
+	getStagedReview(reviewId: string): StagedPluginReview | undefined {
+		return this.#stagedReviews.get(reviewId)
+	}
+
+	/** Forgets a staged review, so it can no longer be confirmed. */
+	discardReview(reviewId: string): void {
+		this.#stagedReviews.delete(reviewId)
+	}
+
 	/**
 	 * Confirms and applies a staged plugin review.
 	 * Enforces sudo, symlink rejection, cooldown window, destructive SQL
@@ -415,7 +391,7 @@ export class PluginInstallerEngine {
 		const isUpgrade = existingPlugin !== null
 		const previousVersion = existingPlugin?.version ?? null
 
-		const lifecycleContext: InstallLifecycleContext = {
+		let lifecycleContext: InstallLifecycleContext = {
 			pluginId: review.id,
 			version: review.version,
 			previousVersion,
@@ -425,16 +401,26 @@ export class PluginInstallerEngine {
 			review,
 		}
 
+		if (input.promoteFiles) {
+			await this.#reverifyFiles(review.pluginDir, staged)
+			const pluginDir = resolve(await input.promoteFiles(lifecycleContext))
+			lifecycleContext = {
+				...lifecycleContext,
+				pluginDir,
+				entryPath: resolve(pluginDir, relative(review.pluginDir, review.entryPath)),
+			}
+		}
+
 		// §11 invariant: schema migrations MUST complete before loading/activating JS.
 		// The staged files are re-audited right before each step so that a directory swapped
 		// after review (TOCTOU) is never migrated or imported.
 		if (input.runMigrations) {
-			await this.#reverifyStagedFiles(staged)
+			await this.#reverifyFiles(lifecycleContext.pluginDir, staged)
 			await input.runMigrations(lifecycleContext)
 		}
 
 		if (input.activateModule) {
-			await this.#reverifyStagedFiles(staged)
+			await this.#reverifyFiles(lifecycleContext.pluginDir, staged)
 			await input.activateModule(lifecycleContext)
 		}
 
@@ -690,14 +676,14 @@ export class PluginInstallerEngine {
 	}
 
 	/**
-	 * Re-audits the staged directory on disk and fails if it no longer matches the confirmed
-	 * review (new links/special files, different plugin id/version/entry, or changed migrations).
+	 * Re-audits the plugin files on disk and fails if they no longer match the confirmed review
+	 * (new links/special files, or any added, removed, or edited file).
 	 */
-	async #reverifyStagedFiles(staged: StagedPluginReview): Promise<void> {
+	async #reverifyFiles(pluginDir: string, staged: StagedPluginReview): Promise<void> {
 		const { review } = staged
 		let current: PluginInstallReview
 		try {
-			current = await buildPluginInstallReview(review.pluginDir)
+			current = await buildPluginInstallReview(pluginDir)
 		} catch (error) {
 			throw new PluginInstallError(
 				'STAGED_FILES_CHANGED',
@@ -717,8 +703,7 @@ export class PluginInstallerEngine {
 		if (
 			current.id !== review.id ||
 			current.version !== review.version ||
-			current.entryPath !== review.entryPath ||
-			migrationFingerprint(current) !== migrationFingerprint(review)
+			current.contentDigest !== review.contentDigest
 		) {
 			throw new PluginInstallError(
 				'STAGED_FILES_CHANGED',
