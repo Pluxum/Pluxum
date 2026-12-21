@@ -51,6 +51,7 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
+		"@electric-sql/pglite": "catalog:prod",
 		"@hono/node-server": "catalog:backend",
 		"@pluxum/sdk": "workspace:*",
 		"better-result": "catalog:backend",
@@ -74,7 +75,6 @@
 		"zod": "catalog:validation"
 	},
 	"devDependencies": {
-		"@electric-sql/pglite": "catalog:prod",
 		"@electric-sql/pglite-tools": "catalog:tooling",
 		"@types/node": "catalog:tooling",
 		"@types/npm-registry-fetch": "catalog:tooling",
