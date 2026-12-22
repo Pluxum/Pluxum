@@ -1,7 +1,16 @@
 // Shared DTOs, pure helpers, and SSR fetch helper for the P4 /admin pages
 // (Overview, Plugins + Schema Config, and Audit).
 
-export type AdminPluginStatus = 'registered' | 'running' | 'stopped' | 'failed' | 'missing-deps'
+import type { PluginAdvisory } from './plugin-safety'
+
+export type AdminPluginStatus =
+	| 'registered'
+	| 'running'
+	| 'stopped'
+	| 'failed'
+	| 'missing-deps'
+	/** Stopped because the safety list calls it malicious. */
+	| 'quarantined'
 
 export interface JsonSchemaUiHints {
 	readonly widget?: 'password' | 'textarea' | 'select' | 'switch' | 'json' | (string & {})
@@ -71,6 +80,9 @@ export interface AdminInstalledPlugin {
 	readonly title?: Readonly<Record<string, string>>
 	/** Every version kept on the host, newest first. */
 	readonly versions: readonly AdminInstalledVersion[]
+	/** Recalls of the active version, worst first. */
+	readonly advisories: readonly PluginAdvisory[]
+	readonly quarantined: boolean
 }
 
 export interface AdminInstalledVersion {
@@ -270,6 +282,7 @@ export interface AdminPluginCounts {
 	readonly running: number
 	readonly failed: number
 	readonly missingDeps: number
+	readonly quarantined: number
 	readonly stopped: number
 	readonly registered: number
 }
@@ -507,6 +520,7 @@ export function countPluginsByStatus(plugins: readonly AdminPluginRecord[]): Adm
 	let running = 0
 	let failed = 0
 	let missingDeps = 0
+	let quarantined = 0
 	let stopped = 0
 	let registered = 0
 	for (const plugin of plugins) {
@@ -520,6 +534,9 @@ export function countPluginsByStatus(plugins: readonly AdminPluginRecord[]): Adm
 			case 'missing-deps':
 				missingDeps += 1
 				break
+			case 'quarantined':
+				quarantined += 1
+				break
 			case 'stopped':
 				stopped += 1
 				break
@@ -528,7 +545,15 @@ export function countPluginsByStatus(plugins: readonly AdminPluginRecord[]): Adm
 				break
 		}
 	}
-	return { total: plugins.length, running, failed, missingDeps, stopped, registered }
+	return {
+		total: plugins.length,
+		running,
+		failed,
+		missingDeps,
+		quarantined,
+		stopped,
+		registered,
+	}
 }
 
 /** Builds a URL query string for `GET /api/forum/admin/audit` (empty string when default). */

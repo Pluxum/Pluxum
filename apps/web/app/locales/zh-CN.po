@@ -586,6 +586,10 @@ msgstr "npm 包"
 msgid "npm 包名"
 msgstr "npm 包名"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "npm 发布账号从 {previous} 变成了 {next}"
+msgstr "npm 发布账号从 {previous} 变成了 {next}"
+
 #: app/lib/admin-catalog.ts
 msgid "Open Graph 分享图"
 msgstr "Open Graph 分享图"
@@ -626,6 +630,10 @@ msgstr "TL2 活跃成员"
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL3 核心成员"
 msgstr "TL3 核心成员"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "v{fixedIn} 已修复，请升级。"
+msgstr "v{fixedIn} 已修复，请升级。"
 
 #: app/lib/admin-catalog.ts
 msgid "Web Push 桌面推送"
@@ -688,6 +696,11 @@ msgstr "上传失败，请重试"
 #: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "上传头像"
 msgstr "上传头像"
+
+#. placeholder {0}: list.error
+#: app/components/admin/plugin-safety.tsx
+msgid "上次检查失败，仍在使用已有的清单：{0}"
+msgstr "上次检查失败，仍在使用已有的清单：{0}"
 
 #: app/routes/admin-site.tsx
 msgid "上移 {name}"
@@ -1000,6 +1013,10 @@ msgstr "从 npm 安装插件"
 msgid "从收藏夹移出"
 msgstr "从收藏夹移出"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "仓库地址还是 {previous}，但已经不是原来那个仓库或主人"
+msgstr "仓库地址还是 {previous}，但已经不是原来那个仓库或主人"
+
 #: app/components/composer/rich-editor.tsx
 msgid "代码块"
 msgstr "代码块"
@@ -1048,6 +1065,10 @@ msgstr "体积"
 #: app/components/forum/role-manager.tsx
 msgid "作用版块"
 msgstr "作用版块"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "作者可能换了发布方式，也可能账号或仓库被他人控制。先向作者核实。"
+msgstr "作者可能换了发布方式，也可能账号或仓库被他人控制。先向作者核实。"
 
 #. placeholder {0}: review.deprecated
 #: app/routes/admin-plugin-install.tsx
@@ -1359,6 +1380,10 @@ msgstr "关闭发布主题"
 msgid "关闭提示"
 msgstr "关闭提示"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "关闭自动停用"
+msgstr "关闭自动停用"
+
 #: app/routes/admin-plugins.tsx
 msgid "关闭详情（Esc）"
 msgstr "关闭详情（Esc）"
@@ -1366,6 +1391,10 @@ msgstr "关闭详情（Esc）"
 #: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "关闭错误提示"
 msgstr "关闭错误提示"
+
+#: app/routes/admin-overview.tsx
+msgid "其中 {quarantined} 个因安全问题停用"
+msgstr "其中 {quarantined} 个因安全问题停用"
 
 #: app/lib/admin-catalog.ts
 msgid "内存 / Redis 缓存"
@@ -1915,6 +1944,10 @@ msgstr "发布主题"
 msgid "发布主题奖励"
 msgstr "发布主题奖励"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "发布于 <0/>"
+msgstr "发布于 <0/>"
+
 #: app/routes/admin-ops.tsx
 msgid "发布到期的定时帖，解锁到期的时间胶囊"
 msgstr "发布到期的定时帖，解锁到期的时间胶囊"
@@ -2143,6 +2176,10 @@ msgstr "只能管理权重低于你的角色和账号"
 #: app/routes/admin-category.tsx
 msgid "只读"
 msgstr "只读"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "可以换用 <0>{replacement}</0>。"
+msgstr "可以换用 <0>{replacement}</0>。"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "可在发帖或回复工具栏中设置定时发布或时间胶囊。"
@@ -2455,6 +2492,10 @@ msgstr "存在卡顿"
 msgid "存在需重启生效的变更"
 msgstr "存在需重启生效的变更"
 
+#: app/routes/admin-plugins.tsx
+msgid "安全停用"
+msgstr "安全停用"
+
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-plugins.tsx
@@ -2477,6 +2518,10 @@ msgstr "安全模式下不能安装插件"
 #: app/routes/admin-overview.tsx
 msgid "安全模式已启用"
 msgstr "安全模式已启用"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "安全清单"
+msgstr "安全清单"
 
 #. placeholder {0}: review.version
 #: app/routes/admin-plugin-install.tsx
@@ -2761,6 +2806,10 @@ msgstr "已停止"
 msgid "已停止 {0}"
 msgstr "已停止 {0}"
 
+#: app/lib/plugin-safety.ts
+msgid "已停止维护"
+msgstr "已停止维护"
+
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgid "已关注"
@@ -2769,6 +2818,14 @@ msgstr "已关注"
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "已关注的远程账号"
 msgstr "已关注的远程账号"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "已关闭自动停用"
+msgstr "已关闭自动停用"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "已关闭自动停用：恶意插件只会提示，会继续运行。"
+msgstr "已关闭自动停用：恶意插件只会提示，会继续运行。"
 
 #. placeholder {0}: change.version
 #: app/components/admin/installed-versions.tsx
@@ -2827,9 +2884,17 @@ msgstr "已复制短链"
 msgid "已复制链接"
 msgstr "已复制链接"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "已安装的插件被确认为恶意时，会自动停用并保留数据。"
+msgstr "已安装的插件被确认为恶意时，会自动停用并保留数据。"
+
 #: app/components/admin/installed-versions.tsx
 msgid "已安装的版本"
 msgstr "已安装的版本"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "已安装的版本能证明由 {previous} 构建，这个版本没有来源证明"
+msgstr "已安装的版本能证明由 {previous} 构建，这个版本没有来源证明"
 
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "已封禁"
@@ -2838,6 +2903,10 @@ msgstr "已封禁"
 #: app/components/forum/spoilers.tsx
 msgid "已展开剧透，点击隐藏"
 msgstr "已展开剧透，点击隐藏"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "已开启自动停用"
+msgstr "已开启自动停用"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "已截止"
@@ -2867,6 +2936,10 @@ msgstr "已有角色使用这个权重"
 msgid "已有账号？登录"
 msgstr "已有账号？登录"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "已检查安全清单"
+msgstr "已检查安全清单"
+
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
 msgid "已注册"
@@ -2879,6 +2952,10 @@ msgstr "已注销成员"
 #: app/routes/admin-ops.tsx
 msgid "已清空 {cleared} 张"
 msgstr "已清空 {cleared} 张"
+
+#: app/lib/plugin-safety.ts
+msgid "已禁止安装"
+msgstr "已禁止安装"
 
 #: app/routes/admin-plugins.tsx
 msgid "已禁用"
@@ -2899,6 +2976,10 @@ msgstr "已缓存"
 #: app/components/forum/post-history.tsx
 msgid "已编辑"
 msgstr "已编辑"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "已自动停用，数据保留。它运行时能读到站点的全部数据和密钥：请重启 Pluxum 清除内存中的代码，并更换数据库密码、存储和登录等密钥。"
+msgstr "已自动停用，数据保留。它运行时能读到站点的全部数据和密钥：请重启 Pluxum 清除内存中的代码，并更换数据库密码、存储和登录等密钥。"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/posts/src/web/solved/solved.tsx
@@ -2962,6 +3043,10 @@ msgstr "已附加投票、悬赏或现场模式时不可设为定时或胶囊"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已驳回"
 msgstr "已驳回"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "市场已审核"
+msgstr "市场已审核"
 
 #: app/routes/home.tsx
 msgid "帖子"
@@ -3028,6 +3113,10 @@ msgstr "开启划词批注"
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "开启现场模式"
 msgstr "开启现场模式"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "开启自动停用"
+msgstr "开启自动停用"
 
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "开始"
@@ -3146,9 +3235,17 @@ msgstr "总结中…"
 msgid "总结讨论"
 msgstr "总结讨论"
 
+#: app/lib/admin-catalog.ts
+msgid "恢复误判的插件"
+msgstr "恢复误判的插件"
+
 #: app/routes/admin-site.tsx
 msgid "恢复默认"
 msgstr "恢复默认"
+
+#: app/lib/plugin-safety.ts
+msgid "恶意插件"
+msgstr "恶意插件"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "恶意灌水或偏离主题"
@@ -3220,6 +3317,10 @@ msgstr "我"
 #: ../../plugins/social/src/web/messages/messages.tsx
 msgid "我关注的人"
 msgstr "我关注的人"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "我已核实来源为什么变了，仍要升级。"
+msgstr "我已核实来源为什么变了，仍要升级。"
 
 #: app/routes/admin-plugin-install.tsx
 msgid "我已看过标红的 SQL，了解它们可能删除数据。"
@@ -3409,6 +3510,14 @@ msgstr "提权会话"
 #: app/routes/admin.tsx
 msgid "插件"
 msgstr "插件"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "插件 {name} v{version} 被确认为恶意插件，仍在使用"
+msgstr "插件 {name} v{version} 被确认为恶意插件，仍在使用"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "插件 {name} v{version} 被确认为恶意插件，已停用"
+msgstr "插件 {name} v{version} 被确认为恶意插件，已停用"
 
 #: app/components/admin/installed-versions.tsx
 msgid "插件 {pluginId} 已卸载"
@@ -4081,6 +4190,10 @@ msgid "更换邮箱后，需前往新邮箱点击验证链接确认后才能恢�
 msgstr "更换邮箱后，需前往新邮箱点击验证链接确认后才能恢复全部权限。"
 
 #: app/lib/admin-catalog.ts
+msgid "更改恶意插件自动停用"
+msgstr "更改恶意插件自动停用"
+
+#: app/lib/admin-catalog.ts
 #: app/routes/admin-overview.tsx
 msgid "更新配置"
 msgstr "更新配置"
@@ -4088,6 +4201,10 @@ msgstr "更新配置"
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "更早的消息"
 msgstr "更早的消息"
+
+#: app/lib/plugin-safety.ts
+msgid "有安全漏洞"
+msgstr "有安全漏洞"
 
 #: app/components/composer/rich-editor.tsx
 msgid "有序列表"
@@ -4289,6 +4406,10 @@ msgstr "来源：LLM 总结"
 msgid "来源：要点自动摘录"
 msgstr "来源：要点自动摘录"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "来源和已安装的版本不同"
+msgstr "来源和已安装的版本不同"
+
 #: app/lib/plugin-install.ts
 msgid "来源证明无效，已拒绝"
 msgstr "来源证明无效，已拒绝"
@@ -4296,6 +4417,10 @@ msgstr "来源证明无效，已拒绝"
 #: app/routes/admin-plugin-install.tsx
 msgid "来源证明有效"
 msgstr "来源证明有效"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "构建它的仓库从 {previous} 变成了 {current}"
+msgstr "构建它的仓库从 {previous} 变成了 {current}"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "查找"
@@ -4322,6 +4447,10 @@ msgstr "查看全部通知"
 #: app/routes/admin-audit.tsx
 msgid "查看原始 JSON"
 msgstr "查看原始 JSON"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "查看处理办法"
+msgstr "查看处理办法"
 
 #: app/routes/admin-overview.tsx
 msgid "查看完整审计"
@@ -4422,6 +4551,10 @@ msgstr "档案"
 #: app/components/admin/permission-check.tsx
 msgid "检查"
 msgstr "检查"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "检查于 <0/>"
+msgstr "检查于 <0/>"
 
 #: app/components/admin/permission-check.tsx
 msgid "检查失败"
@@ -4671,6 +4804,10 @@ msgstr "添加选项"
 #: app/components/admin/plugin-config-form.tsx
 msgid "添加项"
 msgstr "添加项"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "清单已过期，可能漏掉最近召回的插件。"
+msgstr "清单已过期，可能漏掉最近召回的插件。"
 
 #: app/routes/admin-ops.tsx
 msgid "清空 OG 缓存"
@@ -5228,6 +5365,10 @@ msgstr "立即发送周报"
 msgid "立即执行定时任务"
 msgstr "立即执行定时任务"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "立即检查"
+msgstr "立即检查"
+
 #: app/components/shell/site-footer.tsx
 msgid "站内"
 msgstr "站内"
@@ -5547,6 +5688,10 @@ msgstr "能力声明"
 msgid "自动（{first}）"
 msgstr "自动（{first}）"
 
+#: app/lib/admin-catalog.ts
+msgid "自动停用恶意插件"
+msgstr "自动停用恶意插件"
+
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "自动引用原楼层摘要"
 msgstr "自动引用原楼层摘要"
@@ -5833,6 +5978,7 @@ msgstr "请先修正标红的配置项"
 msgid "请先登录"
 msgstr "请先登录"
 
+#: app/components/admin/plugin-safety.tsx
 #: app/lib/plugin-install.ts
 #: app/routes/admin-plugins.tsx
 msgid "请先验证身份，再重试"
@@ -6113,6 +6259,10 @@ msgstr "返回结果"
 msgid "返回首页"
 msgstr "返回首页"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "还没有取到"
+msgstr "还没有取到"
+
 #: app/lib/plugin-install.ts
 msgid "这不是有效的 Pluxum 插件包"
 msgstr "这不是有效的 Pluxum 插件包"
@@ -6120,6 +6270,10 @@ msgstr "这不是有效的 Pluxum 插件包"
 #: app/routes/admin-plugin-install.tsx
 msgid "这个版本发布不足 {cooldownHours} 小时，出问题的版本往往在这段时间内被发现。仍要安装。"
 msgstr "这个版本发布不足 {cooldownHours} 小时，出问题的版本往往在这段时间内被发现。仍要安装。"
+
+#: app/lib/plugin-install.ts
+msgid "这个版本已被召回，不能安装"
+msgstr "这个版本已被召回，不能安装"
 
 #: app/components/admin/page-conflicts.tsx
 msgid "这些页面地址已被占用，可能打不开："
@@ -6508,6 +6662,10 @@ msgstr "集成"
 #: app/lib/plugin-install.ts
 msgid "需先确认会丢失数据的 SQL"
 msgstr "需先确认会丢失数据的 SQL"
+
+#: app/lib/plugin-install.ts
+msgid "需先确认来源变化"
+msgstr "需先确认来源变化"
 
 #: app/routes/admin-overview.tsx
 msgid "需关注的插件"

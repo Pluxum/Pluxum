@@ -30,6 +30,7 @@ import {
 import { runSequential } from '../internal.ts'
 import { PLUGIN_EPOCH_HEADER } from './constants.ts'
 import {
+	isQuarantined,
 	mountPluginInstallRoutes,
 	serializeInstalledPlugin,
 	sudoRequiredResponse,
@@ -37,7 +38,11 @@ import {
 } from './plugin-installs.ts'
 
 export { PLUGIN_EPOCH_HEADER }
-export type { SerializedInstalledPlugin, SerializedPluginReview } from './plugin-installs.ts'
+export type {
+	SerializedInstalledPlugin,
+	SerializedPluginAlert,
+	SerializedPluginReview,
+} from './plugin-installs.ts'
 
 declare module '@pluxum/sdk' {
 	interface Services {
@@ -58,7 +63,8 @@ export function createIngressPlugin(ingress: HttpIngress): PluxumPluginClass {
 
 export interface SerializedPluginSummary {
 	readonly id: string
-	readonly status: PluginStatus
+	/** `quarantined`: installed from npm and stopped because the safety list calls it malicious. */
+	readonly status: PluginStatus | 'quarantined'
 	readonly provides?: string
 	readonly error?: string
 	readonly missingDependencies?: readonly string[]
@@ -219,7 +225,11 @@ function serializeUnloadedPlugin(
 	const safeMode = runtime.isSafeMode()
 	return {
 		id: record.id,
-		status: !safeMode && record.status === 'failed' ? 'failed' : 'stopped',
+		status: isQuarantined(installed)
+			? 'quarantined'
+			: !safeMode && record.status === 'failed'
+				? 'failed'
+				: 'stopped',
 		error: record.error ?? undefined,
 		version: record.version,
 		source: 'external',
@@ -556,6 +566,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 	const runtimeAdminPrefixes = [
 		`${adminBase}/plugins`,
 		`${adminBase}/plugin-reviews`,
+		`${adminBase}/plugin-safety`,
 		`${adminBase}/overview`,
 		`${adminBase}/audit`,
 		`${adminBase}/ops`,
@@ -591,7 +602,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 				.map((installed) => serializeUnloadedPlugin(options.runtime, installed)),
 		]
 		const degraded = summaries.some(
-			({ status }) => status === 'failed' || status === 'missing-deps',
+			({ status }) => status === 'failed' || status === 'missing-deps' || status === 'quarantined',
 		)
 		const recent = await options.runtime.getAuditStore().list({ limit: 10 })
 		return c.json({

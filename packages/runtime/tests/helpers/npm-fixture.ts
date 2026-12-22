@@ -55,6 +55,8 @@ export interface PublishOptions {
 	readonly integrity?: string | null
 	readonly tarballUrl?: string
 	readonly attestations?: unknown
+	/** npm account; `alice` unless given. */
+	readonly publisher?: string
 }
 
 export interface FakeNpmRegistry {
@@ -92,7 +94,7 @@ export async function startFakeNpmRegistry(): Promise<FakeNpmRegistry> {
 			packument.versions[version] = {
 				name,
 				version,
-				_npmUser: { name: 'alice' },
+				_npmUser: { name: options.publisher ?? 'alice' },
 				dist: {
 					tarball: options.tarballUrl ?? new URL(tarballPath, url).href,
 					integrity:

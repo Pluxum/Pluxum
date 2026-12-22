@@ -24,6 +24,8 @@ Fill in `.env`:
 - Optional S3-compatible storage (`PLUXUM_STORAGE_S3_ENDPOINT`, `PLUXUM_STORAGE_S3_ACCESS_KEY_ID`,
   `PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY`, `PLUXUM_STORAGE_S3_REGION`); leave empty to store uploads
   on local disk inside the `pluxum-data` volume (`/data/storage`).
+- Optional plugin safety list (`PLUXUM_SAFETY_LIST_URL`, `PLUXUM_SAFETY_LIST_KEYS`), see
+  [below](#plugin-safety-list). There is no official list yet, so both are empty by default.
 
 ## 2. Start
 
@@ -55,6 +57,19 @@ Runtime configuration and encrypted plugin secrets (`pluxum.config`, `pluxum.sec
 in PostgreSQL; secrets are envelope-encrypted with X25519 JWE using the keyring file at
 `PLUXUM_SECRET_KEY_FILE` (default `/data/secret-keyring.json`, auto-generated on first boot if
 absent).
+
+### Plugin safety list
+
+A plugin market can publish a signed list of recalled plugin versions. Set `PLUXUM_SAFETY_LIST_URL`
+to its address and `PLUXUM_SAFETY_LIST_KEYS` to the Ed25519 public keys that may sign it, as
+`<key id>:<base64url>` separated by commas. Set both or neither: Pluxum does not start with only one.
+
+Pluxum downloads the list at startup and every six hours and compares it with the installed plugins
+itself; it never tells the market what is installed. When the market is unreachable, the last list
+stays in use. A recalled version can no longer be installed. An installed plugin recalled as
+malicious is stopped and its data kept, unless an admin turned that off in `/admin/plugins`. It had
+access to the whole site while it ran: restart Pluxum afterwards and change the database password and
+the other secrets.
 
 ## Data and backups
 

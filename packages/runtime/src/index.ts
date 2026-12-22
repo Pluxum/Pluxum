@@ -206,6 +206,7 @@ export {
 	type LoadInstalledResult,
 	type PendingPluginInstall,
 	type PluginInstallServiceOptions,
+	type PluginSafetyStatus,
 	type StageNpmPluginInput,
 } from './installer/service.ts'
 export {
@@ -221,6 +222,17 @@ export {
 	type SigstoreIdentity,
 	type SigstoreVerify,
 } from './installer/provenance.ts'
+export type { PluginOrigin, PluginOriginChange } from './installer/origin.ts'
+export {
+	parseSafetyListEnv,
+	PluginSafetyList,
+	SAFETY_LIST_TYPE,
+	type PluginAdvisory,
+	type PluginAdvisoryLevel,
+	type PluginSafetyListOptions,
+	type SafetyListSource,
+	type SafetyListStatus,
+} from './installer/safety-list.ts'
 export {
 	DEFAULT_PLUGIN_ARCHIVE_LIMITS,
 	unpackPluginArchive,

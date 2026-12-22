@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { relative, resolve } from 'node:path'
 import type { AuditLogEntry, AuditLogStore } from '../audit/store.ts'
 import { PluginInstallError } from './errors.ts'
+import { originOf } from './origin.ts'
 import type {
 	PluginRegistryStore,
 	StoredPluginRecord,
@@ -97,6 +98,8 @@ export interface ConfirmInstallInput {
 	readonly expectedIntegrity?: string
 	readonly overrideCooldown?: boolean
 	readonly acknowledgeDestructiveSql?: boolean
+	/** Only goes to the audit log; whether the origin changed is for the caller to check. */
+	readonly acknowledgeOriginChange?: boolean
 	readonly enabled?: boolean
 	/**
 	 * Moves the checked files to where the plugin will live and returns that directory. The files are
@@ -441,6 +444,7 @@ export class PluginInstallerEngine {
 			version: review.version,
 			integrity: staged.integrity,
 			manifest: toManifestRecord(review.manifest),
+			origin: originOf(review),
 			installedAt,
 			active: true,
 		})
@@ -466,6 +470,7 @@ export class PluginInstallerEngine {
 				acknowledgeDestructiveSql: Boolean(
 					input.acknowledgeDestructiveSql && review.hasDestructiveSql,
 				),
+				acknowledgeOriginChange: input.acknowledgeOriginChange ?? false,
 			},
 			createdAt: installedAt,
 		})

@@ -39,6 +39,11 @@ ships `migrations`, and declares:
 "pluxum": { "id": "posts", "engine": "^1.0.0", "inject": ["forum", "api"], "provides": "posts" }
 ```
 
+`engine` is the range of plugin API versions the plugin works with, not of Pluxum releases. A new
+slot, service, hook or field moves the minor and a breaking change moves the major, so ask for the
+first version that has what you use: a plugin that fills `post.reactions` needs `^1.1.0`. The comment
+on `PLUGIN_API_VERSION` in `@pluxum/sdk` lists what each version added.
+
 Dependencies: `@pluxum/sdk`, `better-result`, `drizzle-orm`, `zod` from the catalogs, plus the `@pluxum/*`
 packages you import. `@pluxum/runtime` is a dev
 dependency. `legacyExtId` holds a single ID and is optional; posts serves seven and omits it. What

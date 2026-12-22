@@ -74,6 +74,7 @@ import {
 	createPgliteRuntimeDatabase,
 	loadOrCreateKeyringFile,
 	parseRedisConnectionsEnv,
+	parseSafetyListEnv,
 	PgConfigStore,
 	PgSecretStore,
 	PluginInstallService,
@@ -367,6 +368,7 @@ async function bootWebHost(): Promise<HostBootState> {
 				runtime,
 				pluginsDir: resolve(dataDir, 'plugins'),
 				registry: process.env.PLUXUM_NPM_REGISTRY?.trim() || undefined,
+				safetyList: parseSafetyListEnv(process.env),
 			}),
 	)
 
@@ -551,6 +553,7 @@ async function bootWebHost(): Promise<HostBootState> {
 
 	await runtime.startAll()
 	bindReauthHandler()
+	const stopSafetyChecks = installer.startSafetyChecks()
 
 	const apiFetch = createInProcessFetch(httpApp)
 	setInProcessApiFetch((request) => apiFetch(request))
@@ -562,6 +565,7 @@ async function bootWebHost(): Promise<HostBootState> {
 	const shutdown = async () => {
 		if (closing) return
 		closing = true
+		stopSafetyChecks()
 		await runtime.close().catch(() => {})
 		await redis?.close().catch(() => {})
 		await db.close().catch(() => {})

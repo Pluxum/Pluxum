@@ -34,6 +34,7 @@ import {
 import type { Route } from './+types/admin-plugins'
 import { InstalledVersions } from '../components/admin/installed-versions'
 import { PageConflicts } from '../components/admin/page-conflicts'
+import { Advisories, SafetyListPanel } from '../components/admin/plugin-safety'
 import {
 	PluginConfigForm,
 	type PluginConfigSubmitMeta,
@@ -68,6 +69,7 @@ import {
 import { NARROW_QUERY } from '../lib/media'
 import { installedPageConflicts } from '../lib/page-conflicts.server'
 import { localizedTitle } from '../lib/plugin-install'
+import { NO_PLUGIN_SAFETY, type PluginSafety } from '../lib/plugin-safety'
 import { keepNoticeAcrossReload, takeReloadNotice } from '../lib/reload-notice'
 import { onlyPanelChanged } from '../lib/revalidate'
 import type { loader as rootLoader } from '../root'
@@ -81,6 +83,7 @@ const STATUS_META: Readonly<
 	'missing-deps': { label: msg`缺依赖`, tone: 'warning', dot: 'bg-warning' },
 	stopped: { label: msg`已停止`, tone: 'neutral', dot: 'bg-ink-faint' },
 	registered: { label: msg`已注册`, tone: 'accent', dot: 'bg-accent' },
+	quarantined: { label: msg`安全停用`, tone: 'danger', dot: 'bg-danger' },
 }
 
 const UNKNOWN_STATUS_META: { label: MessageDescriptor; tone: TagTone; dot: string } = {
@@ -179,9 +182,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 	const initialQuery = url.searchParams.get('q') ?? ''
 	const initialPlugin = url.searchParams.get('plugin') ?? ''
 	const sudoCallback = url.searchParams.get('sudo')
-	const [result, sudoResult] = await Promise.all([
+	const [result, sudoResult, safetyResult] = await Promise.all([
 		fetchAdminRuntimeJson<AdminPluginsResponse>(request, '/admin/plugins'),
 		fetchAdminRuntimeJson<AdminSudoStatus>(request, '/admin/sudo'),
+		fetchAdminRuntimeJson<PluginSafety>(request, '/admin/plugin-safety'),
 	])
 	if (!result.ok && result.available) {
 		throw data(result.message, { status: result.status })
@@ -194,6 +198,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		plugins: result.ok ? result.value.plugins : [],
 		pageConflicts: result.ok ? await installedPageConflicts(context.get(pluxumServerContext)) : {},
 		installAvailable: result.ok ? result.value.installAvailable === true : false,
+		safetyList: (safetyResult.ok ? safetyResult.value : NO_PLUGIN_SAFETY).list,
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
 		sudoCallback,
 		initialStatus,
@@ -222,6 +227,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		plugins,
 		pageConflicts,
 		installAvailable,
+		safetyList,
 		sudo,
 		sudoCallback,
 		initialStatus,
@@ -613,6 +619,13 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 						</Notice>
 					)}
 
+					{plugin.installed && (
+						<Advisories
+							advisories={plugin.installed.advisories}
+							quarantined={plugin.installed.quarantined}
+						/>
+					)}
+
 					{plugin.error && (
 						<Notice tone="danger">
 							<span className="font-mono text-meta">{plugin.error}</span>
@@ -625,7 +638,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 						</Notice>
 					)}
 
-					{plugin.loaded === false && !plugin.error && (
+					{plugin.loaded === false && plugin.safeMode && !plugin.error && (
 						<Notice tone="warning">
 							<Trans>安全模式下不加载已安装的插件</Trans>
 						</Notice>
@@ -755,6 +768,16 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 						/>
 					)}
 
+					<SafetyListPanel
+						list={safetyList}
+						unlocked={sudo.active}
+						unlockButton={<AdminSudoButton sudo={adminSudo} />}
+						onChanged={async (message) => {
+							setInstallNotice(message)
+							await refreshAfterChange(null, message)
+						}}
+					/>
+
 					<div className="flex flex-wrap items-center gap-2">
 						<input
 							type="search"
@@ -776,6 +799,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							<option value="missing-deps">{t`缺依赖`}</option>
 							<option value="stopped">{t`已停止`}</option>
 							<option value="registered">{t`已注册`}</option>
+							<option value="quarantined">{t`安全停用`}</option>
 						</NativeSelect>
 						<button
 							type="button"
@@ -827,7 +851,11 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 										const hasSchema =
 											plugin.configSchema !== undefined && plugin.configSchema !== null
 										const hasIssue =
-											Boolean(plugin.error) || (plugin.missingDependencies?.length ?? 0) > 0
+											Boolean(plugin.error) ||
+											(plugin.missingDependencies?.length ?? 0) > 0 ||
+											(plugin.installed?.advisories ?? []).some(
+												({ level }) => level !== 'abandoned',
+											)
 										const effectiveEnabled =
 											optimisticEnabled[plugin.id] ??
 											(plugin.enabled !== undefined ? plugin.enabled : plugin.status !== 'stopped')

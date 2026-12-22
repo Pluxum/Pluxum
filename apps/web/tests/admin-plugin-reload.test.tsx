@@ -22,6 +22,8 @@ const greeter: Plugins[number] = {
 			{ version: '1.1.0', installedAt: '2026-12-02T00:00:00.000Z', active: true },
 			{ version: '1.0.0', installedAt: '2026-12-01T00:00:00.000Z', active: false },
 		],
+		advisories: [],
+		quarantined: false,
 	},
 }
 
@@ -54,6 +56,7 @@ async function open(plugins: Plugins, refresh: () => Promise<void> | void = () =
 		plugins,
 		pageConflicts: {},
 		installAvailable: true,
+		safetyList: null,
 		sudo: { active: true, remainingMs: 60_000, methods: ['password'] },
 		sudoCallback: null,
 		initialStatus: '',

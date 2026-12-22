@@ -16,6 +16,7 @@ import {
 
 import type { Route } from './+types/admin-plugin-install'
 import { PageConflicts } from '../components/admin/page-conflicts'
+import { Advisories } from '../components/admin/plugin-safety'
 import { AdminSudoButton, AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
 import { StageLink } from '../components/stage/stage'
 import {
@@ -32,6 +33,7 @@ import {
 	type InstallFailure,
 	type PageConflict,
 	type PluginInstallOutcome,
+	type PluginOriginChange,
 	type PluginReview,
 	type PluginReviewCapabilities,
 	type PluginReviewMigration,
@@ -261,6 +263,11 @@ function ReviewDetails({
 							? `v${review.version}`
 							: `v${review.installedVersion} → v${review.version}`}
 					</Tag>
+					{review.marketReviewed && (
+						<Tag tone="success">
+							<Trans>市场已审核</Trans>
+						</Tag>
+					)}
 				</div>
 				<dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
 					<Fact label={<Trans>npm 包</Trans>}>
@@ -294,6 +301,8 @@ function ReviewDetails({
 						<Trans>作者已弃用这个版本：{review.deprecated}</Trans>
 					</Notice>
 				)}
+				<Advisories advisories={review.advisories} />
+				<OriginChanges changes={review.originChanges} />
 				<Provenance review={review} />
 			</Panel>
 
@@ -384,6 +393,49 @@ function Provenance({ review }: { review: PluginReview }) {
 						</a>
 					</>
 				)}
+			</p>
+		</Notice>
+	)
+}
+
+function OriginChangeText({ change }: { change: PluginOriginChange }) {
+	const { kind, previous, current } = change
+	if (kind === 'publisher-changed') {
+		const next = current ?? '—'
+		return (
+			<Trans>
+				npm 发布账号从 {previous} 变成了 {next}
+			</Trans>
+		)
+	}
+	if (kind === 'provenance-lost') {
+		return <Trans>已安装的版本能证明由 {previous} 构建，这个版本没有来源证明</Trans>
+	}
+	return previous === current ? (
+		<Trans>仓库地址还是 {previous}，但已经不是原来那个仓库或主人</Trans>
+	) : (
+		<Trans>
+			构建它的仓库从 {previous} 变成了 {current}
+		</Trans>
+	)
+}
+
+function OriginChanges({ changes }: { changes: readonly PluginOriginChange[] }) {
+	if (changes.length === 0) return null
+	return (
+		<Notice tone="danger" icon={ShieldAlert}>
+			<p className="font-bold">
+				<Trans>来源和已安装的版本不同</Trans>
+			</p>
+			<ul className="mt-1 list-disc pl-4 text-meta">
+				{changes.map((change) => (
+					<li key={change.kind} className="break-words">
+						<OriginChangeText change={change} />
+					</li>
+				))}
+			</ul>
+			<p className="mt-1 text-meta">
+				<Trans>作者可能换了发布方式，也可能账号或仓库被他人控制。先向作者核实。</Trans>
 			</p>
 		</Notice>
 	)
@@ -502,11 +554,18 @@ function ConfirmPanel({
 	const navigate = useStageNavigate()
 	const [overrideCooldown, setOverrideCooldown] = useState(false)
 	const [acknowledgeSql, setAcknowledgeSql] = useState(false)
+	const [acknowledgeOrigin, setAcknowledgeOrigin] = useState(false)
+	const originChanged = review.originChanges.length > 0
+	const recalled = review.advisories.some(
+		({ level }) => level === 'blocked' || level === 'malicious',
+	)
 	const [pending, setPending] = useState<'install' | 'discard' | null>(null)
 	const [failure, setFailure] = useState<InstallFailure | null>(null)
 	const over = failure?.code !== undefined && FINAL_FAILURES.has(failure.code)
 	const consented =
-		(!review.cooldownBlocked || overrideCooldown) && (!review.hasDestructiveSql || acknowledgeSql)
+		(!review.cooldownBlocked || overrideCooldown) &&
+		(!review.hasDestructiveSql || acknowledgeSql) &&
+		(!originChanged || acknowledgeOrigin)
 	const cooldownHours = Math.round(review.cooldownMs / 3_600_000)
 	const reviewPath = `/admin/plugin-reviews/${encodeURIComponent(review.reviewId)}`
 
@@ -519,6 +578,7 @@ function ConfirmPanel({
 				reviewDigest: review.reviewDigest,
 				overrideCooldown,
 				acknowledgeDestructiveSql: acknowledgeSql,
+				acknowledgeOriginChange: acknowledgeOrigin,
 			}),
 		})
 		setPending(null)
@@ -544,6 +604,11 @@ function ConfirmPanel({
 					<Trans>
 						这个版本发布不足 {cooldownHours} 小时，出问题的版本往往在这段时间内被发现。仍要安装。
 					</Trans>
+				</Consent>
+			)}
+			{originChanged && (
+				<Consent checked={acknowledgeOrigin} onChange={setAcknowledgeOrigin}>
+					<Trans>我已核实来源为什么变了，仍要升级。</Trans>
 				</Consent>
 			)}
 			{review.hasDestructiveSql && (
@@ -576,7 +641,7 @@ function ConfirmPanel({
 					type="button"
 					tone="primary"
 					isPending={pending === 'install'}
-					isDisabled={!unlocked || !consented || over || pending === 'discard'}
+					isDisabled={!unlocked || !consented || recalled || over || pending === 'discard'}
 					onPress={() => void confirm()}
 				>
 					{review.installedVersion === null ? (
