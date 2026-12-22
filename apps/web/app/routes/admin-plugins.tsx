@@ -16,17 +16,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
 	data,
 	useRevalidator,
+	useRouteLoaderData,
 	useSearchParams,
 	type ShouldRevalidateFunctionArgs,
 } from 'react-router'
 
 import type { Route } from './+types/admin-plugins'
 import { InstalledVersions } from '../components/admin/installed-versions'
+import { PageConflicts } from '../components/admin/page-conflicts'
 import {
 	PluginConfigForm,
 	type PluginConfigSubmitMeta,
 	type PluginConfigSubmitResult,
 } from '../components/admin/plugin-config-form'
+import { ReplacementChoices } from '../components/admin/replacement-choices'
 import { AdminSudoButton, AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
 import { StageLink } from '../components/stage/stage'
 import {
@@ -50,8 +53,11 @@ import {
 	type AdminPluginStatus,
 	type AdminSudoStatus,
 } from '../lib/admin-p4'
+import { installedPageConflicts } from '../lib/page-conflicts.server'
 import { localizedTitle } from '../lib/plugin-install'
 import { keepNoticeAcrossReload, takeReloadNotice } from '../lib/reload-notice'
+import type { loader as rootLoader } from '../root'
+import { pluxumServerContext } from '../server-context'
 
 const STATUS_META: Readonly<
 	Record<AdminPluginStatus, { label: MessageDescriptor; tone: TagTone; dot: string }>
@@ -92,7 +98,7 @@ export function shouldRevalidate({
 	return defaultShouldRevalidate
 }
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
 	const url = new URL(request.url)
 	const initialStatus = url.searchParams.get('status') ?? ''
 	const initialQuery = url.searchParams.get('q') ?? ''
@@ -111,6 +117,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		safeMode: result.ok ? result.value.safeMode === true : false,
 		restartSuggested: result.ok ? result.value.restartSuggested === true : false,
 		plugins: result.ok ? result.value.plugins : [],
+		pageConflicts: result.ok ? await installedPageConflicts(context.get(pluxumServerContext)) : {},
 		installAvailable: result.ok ? result.value.installAvailable === true : false,
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
 		sudoCallback,
@@ -136,12 +143,15 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		safeMode,
 		restartSuggested,
 		plugins,
+		pageConflicts,
 		installAvailable,
 		sudo,
 		sudoCallback,
 		initialStatus,
 		initialQuery,
 	} = loaderData
+	const forum = useRouteLoaderData<typeof rootLoader>('root')?.meta
+	const core = plugins.find((plugin) => plugin.id === 'core')
 	const [query, setQuery] = useState(initialQuery)
 	const [statusFilter, setStatusFilter] = useState(initialStatus)
 	const [configurableOnly, setConfigurableOnly] = useState(false)
@@ -534,6 +544,8 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 						</Notice>
 					)}
 
+					<PageConflicts conflicts={pageConflicts[plugin.id] ?? []} />
+
 					{hasSchema && plugin.configSchema ? (
 						<PluginConfigForm
 							key={plugin.id}
@@ -636,6 +648,20 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				<>
 					<AdminSudoPanel sudo={adminSudo} />
 					{installNotice && <Notice tone="success">{installNotice}</Notice>}
+					{core && forum && (
+						<ReplacementChoices
+							running={forum.extensions}
+							choices={forum.replacements}
+							onSave={async (replacements) => {
+								const saved = await savePluginConfig(
+									core,
+									{ ...core.configValue, replacements },
+									{ revision: core.configRevision, secrets: {}, changedSecretKeys: [] },
+								)
+								return saved.ok ? null : saved.error
+							}}
+						/>
+					)}
 
 					<div className="flex flex-wrap items-center gap-2">
 						<input

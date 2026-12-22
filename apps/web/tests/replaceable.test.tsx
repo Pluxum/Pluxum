@@ -21,7 +21,11 @@ import { UserBadge } from '../app/components/forum/role-manager'
 import { ThreadList } from '../app/components/forum/rows'
 import { UserAvatar } from '../app/components/forum/user-avatar'
 import { createI18n } from '../app/lib/i18n'
-import { pickReplacement, resetReplaceableWarnings } from '../app/lib/replaceable'
+import {
+	pickReplacement,
+	replacementOffers,
+	resetReplaceableWarnings,
+} from '../app/lib/replaceable'
 import { webHostBridge } from '../app/lib/web-host'
 import { registerWebPlugin } from '../app/lib/web-plugins'
 import { ComposerToolbarSlots } from '../app/slots/slots'
@@ -282,6 +286,19 @@ describe('replaceable components', () => {
 			expect(pickReplacement('PostBody', [late])?.overridden).toEqual([])
 			expect(pickReplacement('PostBody', [])).toBeUndefined()
 			expect(pickReplacement('PostBody', undefined)).toBeUndefined()
+		})
+
+		it('follows the choice of the site owner', () => {
+			const a = register('fixture-choice-a', 'PostBody', wrapping())
+			const b = register('fixture-choice-b', 'PostBody', wrapping())
+			const pick = (choice: string | null) =>
+				pickReplacement('PostBody', [a, b], { PostBody: choice })
+			expect(pick(b)).toMatchObject({ extId: b, overridden: [] })
+			expect(pick(null)).toBeUndefined()
+			// The chosen extension no longer runs: back to the automatic pick.
+			expect(pick('gone')).toMatchObject({ extId: a, overridden: [b] })
+			expect(pickReplacement('PostBody', [a, b], { Avatar: b })?.extId).toBe(a)
+			expect(replacementOffers([b, a])).toEqual([{ name: 'PostBody', extIds: [a, b] }])
 		})
 
 		it('renders the winner and names the conflict once', async () => {

@@ -787,6 +787,7 @@ export class ForumApiPlugin
 			ghostUserId,
 			uiSlots: core.uiSlots(),
 			extensions: core.runningExtensions(),
+			replacements: core.replacements(),
 			site: core.site(),
 			footer: core.footer(),
 		}

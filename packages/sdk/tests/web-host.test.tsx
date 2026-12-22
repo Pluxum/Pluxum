@@ -76,6 +76,7 @@ const HOSTED_META: MetaDto = {
 	roleList: [],
 	uiSlots: [],
 	extensions: [],
+	replacements: {},
 	site: {
 		name: 'Hosted',
 		tagline: '',

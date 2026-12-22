@@ -36,7 +36,7 @@ import {
 	type PluginConfigSchema,
 } from '../app/lib/admin-p4'
 import { createI18n } from '../app/lib/i18n'
-import { AdminOpsView } from '../app/routes/admin-ops'
+import { AdminOpsView, describeOpsResult } from '../app/routes/admin-ops'
 import { AdminOverviewView } from '../app/routes/admin-overview'
 import { shouldRevalidate as adminPluginsShouldRevalidate } from '../app/routes/admin-plugins'
 
@@ -695,6 +695,24 @@ describe('AdminOpsRoute', () => {
 
 	afterEach(() => {
 		container.remove()
+	})
+
+	it('says what each action did', () => {
+		const i18n = createI18n()
+		const say = (key: Parameters<typeof describeOpsResult>[0], result: unknown) =>
+			describeOpsResult(key, { ok: true, action: key, result }, i18n)
+		expect(say('search-reindex', { ok: true, indexed: 42 })).toBe('已索引 42 条')
+		expect(say('og-cache-clear', { ok: true, cleared: 3 })).toBe('已清空 3 张')
+		expect(say('mail-test', { ok: true, to: 'a***@x.test' })).toBe('已发送至 a***@x.test')
+		expect(say('bounty-expire', { ok: true, refunded: 1 })).toBe('已退回 1 个')
+		expect(say('digest-send', { ok: true, sent: 5, skipped: 2 })).toBe('已发送 5 封，跳过 2 人')
+		expect(say('jobs-run-scheduled', { ok: true, published: 1, unlocked: 0 })).toBe(
+			'已发布 1 个，已解锁 0 个',
+		)
+		expect(say('redis-ping', { ok: true, connections: [{ id: 'default', latencyMs: 2 }] })).toBe(
+			'default 2 ms',
+		)
+		expect(say('mail-test', null)).toBeUndefined()
 	})
 
 	it('renders restart warning, component tags, and disables unavailable ops actions', async () => {

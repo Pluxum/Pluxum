@@ -47,6 +47,7 @@ const METHODS = [
 	'registerUiSlots',
 	'uiSlots',
 	'runningExtensions',
+	'replacements',
 	'registerFooterLinks',
 	'registerPaletteCommands',
 	'paletteCommandsFor',

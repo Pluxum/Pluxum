@@ -52,6 +52,7 @@ async function open(plugins: Plugins, refresh: () => Promise<void> | void = () =
 		safeMode: false,
 		restartSuggested: false,
 		plugins,
+		pageConflicts: {},
 		installAvailable: true,
 		sudo: { active: true, remainingMs: 60_000, methods: ['password'] },
 		sudoCallback: null,

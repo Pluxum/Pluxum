@@ -158,6 +158,26 @@ describe('forum mail plugin', () => {
 		expect(smtp.mails).toHaveLength(2)
 	})
 
+	it('sends a test mail and reports why it could not', async () => {
+		const { harness, core, smtp, signUp, configure } = await boot()
+		const alice = await signUp('Alice')
+		const sendTest = async () => harness.runtime.getService('mail')?.sendTest(alice.id)
+
+		await expect(sendTest()).rejects.toThrow('switched off')
+		await configure()
+		await expect(sendTest()).rejects.toThrow('no email address')
+
+		await core.setContactEmail(alice.id, 'alice@example.com')
+		expect((await sendTest())?.to).toMatch(/^a.*\*.*@/)
+		expect(smtp.mails).toHaveLength(1)
+		expect(smtp.mails[0]?.to).toEqual(['<alice@example.com>'])
+		expect(textOf(smtp.mails[0]?.data ?? '')).toContain('的邮件发送正常')
+
+		// Nobody listens there: the SMTP error reaches the caller instead of the log.
+		await configure({ port: 1 })
+		await expect(sendTest()).rejects.toThrow('ECONNREFUSED')
+	})
+
 	it('applies saved templates and respects the recipient language and opt-out', async () => {
 		const { harness, core, smtp, signUp, configure, idle } = await boot()
 		const recipient = await signUp('Recipient')

@@ -1102,6 +1102,11 @@ export class ForumCorePlugin extends definePlugin({
 		}
 	}
 
+	/** The site owner's choice of who draws the replaceable components, from config. */
+	replacements(): Readonly<Record<string, string | null>> {
+		return this.ctx.config.replacements
+	}
+
 	/** How long a note's body may be (code points), from config. */
 	noteBodyMax(): number {
 		return this.ctx.config.social.noteBodyMax

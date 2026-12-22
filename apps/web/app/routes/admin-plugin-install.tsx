@@ -15,6 +15,7 @@ import {
 } from '@pluxum/ui'
 
 import type { Route } from './+types/admin-plugin-install'
+import { PageConflicts } from '../components/admin/page-conflicts'
 import { AdminSudoButton, AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
 import { StageLink } from '../components/stage/stage'
 import {
@@ -22,17 +23,20 @@ import {
 	mutateAdminRuntimeJson,
 	type AdminSudoStatus,
 } from '../lib/admin-p4'
+import { reviewPageConflicts } from '../lib/page-conflicts.server'
 import {
 	describeInstallFailure,
 	formatBytes,
 	localizedTitle,
 	markDestructiveLines,
 	type InstallFailure,
+	type PageConflict,
 	type PluginInstallOutcome,
 	type PluginReview,
 	type PluginReviewCapabilities,
 	type PluginReviewMigration,
 } from '../lib/plugin-install'
+import { pluxumServerContext } from '../server-context'
 
 const PAGE = '/admin/plugins/install'
 
@@ -44,7 +48,7 @@ const FINAL_FAILURES = new Set([
 	'ACTIVATION_FAILED',
 ])
 
-export async function loader({ request }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
 	const url = new URL(request.url)
 	const reviewId = url.searchParams.get('review') ?? ''
 	const [sudoResult, reviewResult] = await Promise.all([
@@ -62,17 +66,26 @@ export async function loader({ request }: Route.LoaderArgs) {
 			throw data(reviewResult.message, { status: reviewResult.status })
 		}
 	}
+	const review = reviewResult?.ok ? reviewResult.value : null
 	return {
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
 		sudoCallback: url.searchParams.get('sudo'),
 		packageName: url.searchParams.get('name') ?? '',
-		review: reviewResult?.ok ? reviewResult.value : null,
+		review,
+		pageConflicts:
+			review === null
+				? []
+				: await reviewPageConflicts(
+						context.get(pluxumServerContext),
+						review.id,
+						review.capabilities?.pages ?? [],
+					),
 		reviewExpired: reviewResult !== null && !reviewResult.ok,
 	}
 }
 
 export default function AdminPluginInstallRoute({ loaderData }: Route.ComponentProps) {
-	const { sudo, sudoCallback, packageName, review, reviewExpired } = loaderData
+	const { sudo, sudoCallback, packageName, review, pageConflicts, reviewExpired } = loaderData
 	return (
 		<AdminPluginInstallView
 			key={review?.reviewId ?? ''}
@@ -80,6 +93,7 @@ export default function AdminPluginInstallRoute({ loaderData }: Route.ComponentP
 			sudoCallback={sudoCallback}
 			packageName={packageName}
 			review={review}
+			pageConflicts={pageConflicts}
 			reviewExpired={reviewExpired}
 		/>
 	)
@@ -90,12 +104,14 @@ export function AdminPluginInstallView({
 	sudoCallback,
 	packageName,
 	review,
+	pageConflicts,
 	reviewExpired,
 }: {
 	sudo: AdminSudoStatus
 	sudoCallback: string | null
 	packageName: string
 	review: PluginReview | null
+	pageConflicts: readonly PageConflict[]
 	reviewExpired: boolean
 }) {
 	const adminSudo = useAdminSudo(sudo, sudoCallback)
@@ -118,7 +134,7 @@ export function AdminPluginInstallView({
 			) : (
 				<>
 					<AdminSudoPanel sudo={adminSudo} />
-					<ReviewDetails review={review} />
+					<ReviewDetails review={review} pageConflicts={pageConflicts} />
 					<ConfirmPanel
 						review={review}
 						unlocked={sudo.active}
@@ -221,7 +237,13 @@ function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
 	)
 }
 
-function ReviewDetails({ review }: { review: PluginReview }) {
+function ReviewDetails({
+	review,
+	pageConflicts,
+}: {
+	review: PluginReview
+	pageConflicts: readonly PageConflict[]
+}) {
 	const { i18n } = useLingui()
 	const timeZone = useUiTimeZone()
 	const dependencies = Object.entries(review.dependencies)
@@ -285,6 +307,7 @@ function ReviewDetails({ review }: { review: PluginReview }) {
 					</Trans>
 				</p>
 				<Capabilities capabilities={review.capabilities} />
+				<PageConflicts conflicts={pageConflicts} />
 				{review.hasBrowserCode && (
 					<Notice tone="info">
 						<Trans>包含前端代码，安装后会在每位访客的浏览器里运行。</Trans>

@@ -61,6 +61,12 @@ export interface PluginReview {
 	readonly migrations: readonly PluginReviewMigration[]
 }
 
+/** A plugin page whose address is taken: by another extension, or by the host itself (null). */
+export interface PageConflict {
+	readonly path: string
+	readonly extId: string | null
+}
+
 export interface PluginInstallOutcome {
 	readonly pluginId: string
 	readonly version: string

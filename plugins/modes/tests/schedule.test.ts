@@ -138,11 +138,19 @@ describe('ForumModesPlugin (schedule)', () => {
 		expect(statuses.get(String(toCancel.body.id))).toBe('cancelled')
 
 		// At +2d: time capsule unlocks, updates body, and notifies Alice + Bob.
+		// Running it by hand does what the cron does; nothing is due yet.
+		const modes = harness.runtime.getService('modes')
+		expect(await modes?.runScheduled()).toEqual({ published: 0, unlocked: 0 })
 		const tick2 = await tick(now + 2 * 86_400_000)
 		expect(tick2).toEqual({ published: 0, unlocked: 1 })
 		const unlockedView = await client(harness, bob.id).get(`/threads/${capId}`)
 		expect(unlockedView.body.posts.items[0].bodyHtml).toContain('SECRET_PREDICTION_PAYLOAD')
 		expect(unlockedView.body.thread.ext[SCHEDULE_EXT_ID].unlocked).toBe(true)
 		expect(delivered).toHaveLength(2)
+
+		await harness.runtime.updateConfig('modes', { features: { schedule: false } })
+		await expect(harness.runtime.getService('modes')?.runScheduled()).rejects.toThrow(
+			'switched off',
+		)
 	})
 })
