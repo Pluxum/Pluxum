@@ -350,8 +350,8 @@ export interface WebPluginSpec {
 	/**
 	 * Replaces host components (`REPLACEABLE_COMPONENTS`) while the extension runs. Each one gets
 	 * the component's props plus `Default`, the built-in. A throw falls back to the built-in. When
-	 * several running extensions replace the same component, the host picks the one whose
-	 * extension ID sorts first (the site owner's choice comes with the admin pages, P4).
+	 * several running extensions replace the same component, the site owner chooses one on the
+	 * plugins page; until then the host picks the one whose extension ID sorts first.
 	 */
 	readonly replace?: WebPluginReplacements
 	readonly commands?: readonly WebPluginCommandSpec[]

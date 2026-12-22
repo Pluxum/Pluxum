@@ -524,6 +524,11 @@ export type MetaDto = Readonly<{
 	 * serve pages. The frontend enables an extension's pages and parts by this list.
 	 */
 	extensions: string[]
+	/**
+	 * The site owner's choice per replaceable component: the extension that draws it, or null for
+	 * the built-in one. A component that is not listed is left to the host.
+	 */
+	replacements: Readonly<Record<string, string | null>>
 	site: SiteDto
 	/** The configured footer plus the links running plugins put in it. */
 	footer: FooterDto

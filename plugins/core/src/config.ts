@@ -72,6 +72,14 @@ export const ForumCoreConfig = z.object({
 		})
 		.prefault({})
 		.meta({ title: '动态与热度' }),
+	/**
+	 * Which extension draws a replaceable host component, by component name; null keeps the
+	 * built-in one. Chosen on the plugins page, where the running extensions' offers are known.
+	 */
+	replacements: z
+		.record(z.string().min(1).max(64), z.string().min(1).max(128).nullable())
+		.default({})
+		.meta({ title: '界面组件', 'x-ui': { hidden: true } }),
 })
 
 export type ForumCoreConfig = z.infer<typeof ForumCoreConfig>

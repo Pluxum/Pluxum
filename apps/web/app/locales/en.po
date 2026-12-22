@@ -7,9 +7,21 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+#: app/routes/admin-ops.tsx
+msgid "、"
+msgstr ", "
+
 #: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "“{tooLargeName}”超过 {maxSize}。"
 msgstr "“{tooLargeName}” is over {maxSize}."
+
+#: app/components/admin/page-conflicts.tsx
+msgid "（扩展 {extId}）"
+msgstr "(extension {extId})"
+
+#: app/components/admin/page-conflicts.tsx
+msgid "（站点自带页面）"
+msgstr "(built-in page)"
 
 #. placeholder {0}: item.count
 #. placeholder {0}: item.replyCount
@@ -126,6 +138,10 @@ msgstr "{categoryName} threads"
 #: app/components/admin/plugin-config-form.tsx
 msgid "{changedCount} 项未保存"
 msgstr "{changedCount} unsaved"
+
+#: app/components/admin/replacement-choices.tsx
+msgid "{choice}（未运行）"
+msgstr "{choice} (not running)"
 
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "{count} 个帖子"
@@ -843,6 +859,10 @@ msgstr "Thread report"
 msgid "主题侧栏"
 msgstr "Thread sidebar"
 
+#: app/components/admin/replacement-choices.tsx
+msgid "主题列表项"
+msgstr "Thread list item"
+
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "主题删除退回悬赏"
 msgstr "Bounty refunded (topic deleted)"
@@ -1368,6 +1388,7 @@ msgstr "Content contains blocked words"
 msgid "内容审核"
 msgstr "Moderation"
 
+#: app/components/admin/replacement-choices.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
 #: app/routes/admin-role.tsx
@@ -1894,6 +1915,10 @@ msgstr "New thread"
 msgid "发布主题奖励"
 msgstr "New topic reward"
 
+#: app/routes/admin-ops.tsx
+msgid "发布到期的定时帖，解锁到期的时间胶囊"
+msgstr "Publishes due scheduled posts and opens due time capsules"
+
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
@@ -2395,6 +2420,7 @@ msgid "失败 {0} · 缺依赖 {1}"
 msgstr "Failed {0} · Missing deps {1}"
 
 #: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
+#: app/components/admin/replacement-choices.tsx
 msgid "头像"
 msgstr "Avatar"
 
@@ -2753,13 +2779,25 @@ msgstr "Switched to v{0}"
 msgid "已删除"
 msgstr "Deleted"
 
+#: app/routes/admin-ops.tsx
+msgid "已发布 {published} 个，已解锁 {unlocked} 个"
+msgstr "published {published}, opened {unlocked}"
+
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "已发送"
 msgstr "Sent"
 
+#: app/routes/admin-ops.tsx
+msgid "已发送 {sent} 封，跳过 {skipped} 人"
+msgstr "sent {sent}, skipped {skipped}"
+
 #: ../../plugins/core/src/auth/web/accounts/unverified-notice.tsx
 msgid "已发送，{cooldown} 秒后可重发"
 msgstr "Sent, resend in {cooldown}s"
+
+#: app/routes/admin-ops.tsx
+msgid "已发送至 {to}"
+msgstr "sent to {to}"
 
 #: app/components/admin/sudo-panel.tsx
 msgid "已取消验证"
@@ -2838,9 +2876,17 @@ msgstr "Registered"
 msgid "已注销成员"
 msgstr "Deleted member"
 
+#: app/routes/admin-ops.tsx
+msgid "已清空 {cleared} 张"
+msgstr "cleared {cleared, plural, one {# card} other {# cards}}"
+
 #: app/routes/admin-plugins.tsx
 msgid "已禁用"
 msgstr "Disabled"
+
+#: app/routes/admin-ops.tsx
+msgid "已索引 {indexed} 条"
+msgstr "indexed {indexed, plural, one {# post} other {# posts}}"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "已结赏 {amount} 积分"
@@ -2892,6 +2938,10 @@ msgstr "Set"
 #: app/routes/admin-overview.tsx
 msgid "已运行 {0}"
 msgstr "Uptime {0}"
+
+#: app/routes/admin-ops.tsx
+msgid "已退回 {refunded} 个"
+msgstr "refunded {refunded, plural, one {# bounty} other {# bounties}}"
 
 #: app/routes/admin-plugins.tsx
 msgid "已配置密钥（只写）"
@@ -3224,10 +3274,6 @@ msgstr "run"
 #: app/routes/admin-ops.tsx
 msgid "执行失败：{0}"
 msgstr "Failed: {0}"
-
-#: app/routes/admin-ops.tsx
-msgid "执行待触发任务"
-msgstr "Run pending tasks"
 
 #: app/routes/admin-ops.tsx
 msgid "执行成功"
@@ -4046,6 +4092,10 @@ msgstr "Earlier messages"
 msgid "有序列表"
 msgstr "Numbered list"
 
+#: app/components/admin/replacement-choices.tsx
+msgid "有插件可以替换以下组件，选择由谁显示。"
+msgstr "Plugins can replace these components. Choose who draws each one."
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "有效"
 msgstr "Active"
@@ -4392,6 +4442,10 @@ msgstr "Floors"
 msgid "楼层不存在。"
 msgstr "That floor does not exist."
 
+#: app/components/admin/replacement-choices.tsx
+msgid "楼层头部"
+msgstr "Post header"
+
 #: ../../plugins/posts/src/web/outline/outline.tsx
 msgid "楼层时间线"
 msgstr "Floor timeline"
@@ -4441,6 +4495,10 @@ msgstr "Live discussion in progress"
 #: app/routes/admin-overview.tsx
 msgid "正常"
 msgstr "Active"
+
+#: app/components/admin/replacement-choices.tsx
+msgid "正文"
+msgstr "Post body"
 
 #: app/routes/thread.tsx
 msgid "正文和回复会一并保留。"
@@ -4848,6 +4906,10 @@ msgstr "Dismissed by staff"
 #: app/routes/admin-plugin-install.tsx
 msgid "界面插槽"
 msgstr "UI slots"
+
+#: app/components/admin/replacement-choices.tsx
+msgid "界面组件"
+msgstr "Interface components"
 
 #: app/components/admin/plugin-config-form.tsx
 msgid "留空保持不变"
@@ -5342,6 +5404,10 @@ msgstr "Edited {editedAt}"
 msgid "编辑内容"
 msgstr "Edit content"
 
+#: app/components/admin/replacement-choices.tsx
+msgid "编辑器工具栏"
+msgstr "Editor toolbar"
+
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "编辑收藏夹"
 msgstr "Edit collection"
@@ -5476,6 +5542,10 @@ msgstr "Capsule Unlocked"
 msgid "能力声明"
 msgstr "Declared capabilities"
 
+#: app/components/admin/replacement-choices.tsx
+msgid "自动（{first}）"
+msgstr "Automatic ({first})"
+
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "自动引用原楼层摘要"
 msgstr "Automatically quotes the original post"
@@ -5568,6 +5638,10 @@ msgstr "Failed to load roles"
 #: ../../packages/ui/src/api-errors.ts
 msgid "角色名称不能为空，且不能超过 32 个字符"
 msgstr "The role name must be 1 to 32 characters"
+
+#: app/components/admin/replacement-choices.tsx
+msgid "角色徽章"
+msgstr "Role badge"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "角色标识已被使用"
@@ -6042,6 +6116,10 @@ msgstr "This is not a valid Pluxum plugin package"
 msgid "这个版本发布不足 {cooldownHours} 小时，出问题的版本往往在这段时间内被发现。仍要安装。"
 msgstr "This version was published less than {cooldownHours} hours ago, which is when bad releases are usually caught. Install it anyway."
 
+#: app/components/admin/page-conflicts.tsx
+msgid "这些页面地址已被占用，可能打不开："
+msgstr "These page addresses are taken, so the pages may not open:"
+
 #: app/routes/admin-plugin-install.tsx
 msgid "这次审阅已过期，请重新获取。"
 msgstr "This review has expired; fetch the package again."
@@ -6231,6 +6309,7 @@ msgid "配置"
 msgstr "Configure"
 
 #: app/components/admin/plugin-config-form.tsx
+#: app/routes/admin-plugins.tsx
 msgid "配置已保存"
 msgstr "Configuration saved"
 

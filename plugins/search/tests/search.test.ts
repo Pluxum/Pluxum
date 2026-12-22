@@ -224,6 +224,10 @@ describe('ForumSearchPlugin', () => {
 		expect((await core.search(alice, { query: '量子芯片' })).unwrap().total).toBe(1)
 		expect((await core.search(alice, { query: '低温制冷机' })).unwrap().total).toBe(1)
 
+		// A rebuild on request answers with the posts indexed and leaves the results the same.
+		expect(await harness.runtime.getService('search')?.reindex()).toBe(2)
+		expect((await core.search(alice, { query: '量子芯片' })).unwrap().total).toBe(1)
+
 		// Rename thread -> old title disappears, new title matches, and reply hit gets the new title
 		;(await core.updateThread(alice, thread.id, { title: '新版标题光子计算' })).unwrap()
 		expect((await core.search(alice, { query: '量子芯片' })).unwrap().total).toBe(0)

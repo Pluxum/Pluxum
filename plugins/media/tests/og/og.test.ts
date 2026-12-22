@@ -108,6 +108,14 @@ describe('forum og plugin', () => {
 			expect(again.status).toBe(200)
 			expect(again.headers.get('etag')).not.toBe(etag)
 
+			// The thread's card is kept until the cache is cleared; then it is drawn anew.
+			const og = runtime.getService('og')
+			expect(og?.clearCache()).toBe(1)
+			expect(og?.clearCache()).toBe(0)
+			const redrawn = await fetchPath(threadCardPath(renamed.unwrap().thread.ref))
+			expect(redrawn.status).toBe(200)
+			expect(og?.clearCache()).toBe(1)
+
 			expect((await fetchPath(threadCardPath('99999'))).status).toBe(404)
 			expect((await fetchPath(`/api/forum/ext/${OG_EXT_ID}/files/${thread.ref}`)).status).toBe(404)
 

@@ -106,6 +106,7 @@ const renderReview = (review: Partial<PluginReview>, active = true) =>
 			sudoCallback={null}
 			packageName=""
 			review={{ ...REVIEW, ...review }}
+			pageConflicts={[]}
 			reviewExpired={false}
 		/>,
 	)
@@ -135,6 +136,7 @@ describe('install review page', () => {
 				sudoCallback={null}
 				packageName="@acme/greeter"
 				review={null}
+				pageConflicts={[]}
 				reviewExpired
 			/>,
 		)

@@ -90,6 +90,18 @@ function vectorExpression(titleTokens: string, bodyTokens: string): SQL {
 // Keep `@pluxum/core/types` imported as a type so Services['forum'] augmentation stays visible.
 type _RequiredServices = readonly [ForumApi]
 
+/** What other parts of the host may ask of the running search plugin (`Services['search']`). */
+export type SearchApi = Readonly<{
+	/** Rebuilds the whole index, or joins the rebuild already running; answers with the posts indexed. */
+	reindex(): Promise<number>
+}>
+
+declare module '@pluxum/sdk' {
+	interface Services {
+		search: SearchApi
+	}
+}
+
 /**
  * Full-text search backed by `@node-rs/jieba` segmentation in Node and PostgreSQL's built-in
  * `'simple'` `tsvector` + GIN index (identical behaviour on PGlite and native PostgreSQL).
@@ -100,6 +112,7 @@ type _RequiredServices = readonly [ForumApi]
 export class ForumSearchPlugin extends definePlugin({
 	id: 'search',
 	inject: ['forum'],
+	provides: 'search',
 	config: ForumSearchConfig,
 	database: searchTables,
 }) {
@@ -107,7 +120,7 @@ export class ForumSearchPlugin extends definePlugin({
 	private activeBackfill: ActiveBackfillState | null = null
 	private rebuildInFlight: Promise<number> | null = null
 
-	override async setup(): Promise<void> {
+	override async setup(): Promise<SearchApi> {
 		this.tokenizer = createSearchTokenizer(this.ctx.config.customWords)
 
 		this.forum.registerUserRemoval({
@@ -164,6 +177,8 @@ export class ForumSearchPlugin extends definePlugin({
 			id: SEARCH_PROVIDER_ID,
 			search: (query) => this.searchPosts(query),
 		})
+
+		return { reindex: () => this.rebuildIndex(stopController.signal) }
 	}
 
 	/**

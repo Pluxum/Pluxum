@@ -1,4 +1,4 @@
-import type { MessageDescriptor } from '@lingui/core'
+import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
@@ -80,7 +80,7 @@ const OPS_ACTION_META: Readonly<
 	},
 	'jobs-run-scheduled': {
 		label: msg`立即执行定时任务`,
-		description: msg`执行待触发任务`,
+		description: msg`发布到期的定时帖，解锁到期的时间胶囊`,
 		icon: Timer,
 	},
 }
@@ -105,16 +105,52 @@ function componentIcon(key: string): LucideIcon {
 	return Activity
 }
 
-function summarizeActionResult(payload: unknown): string | undefined {
-	if (typeof payload === 'string' && payload.trim() !== '') return payload.trim()
-	if (!isPlainObject(payload)) return undefined
-	if (typeof payload.message === 'string' && payload.message.trim() !== '') {
-		return payload.message.trim()
+/** What an action reported (`{ ok, action, result }`), in the reader's language. */
+export function describeOpsResult(
+	key: AdminOpsActionKey,
+	payload: unknown,
+	i18n: I18n,
+): string | undefined {
+	const result = isPlainObject(payload) ? payload.result : undefined
+	if (!isPlainObject(result)) return undefined
+	const count = (name: string) => Number(result[name] ?? 0)
+	switch (key) {
+		case 'redis-ping': {
+			const connections = Array.isArray(result.connections) ? result.connections : []
+			return connections
+				.filter(isPlainObject)
+				.map(({ id, latencyMs }) => `${String(id)} ${String(latencyMs)} ms`)
+				.join(i18n._(msg`、`))
+		}
+		case 'search-reindex': {
+			const indexed = count('indexed')
+			return i18n._(msg`已索引 ${indexed} 条`)
+		}
+		case 'og-cache-clear': {
+			const cleared = count('cleared')
+			return i18n._(msg`已清空 ${cleared} 张`)
+		}
+		case 'mail-test': {
+			const to = String(result.to)
+			return i18n._(msg`已发送至 ${to}`)
+		}
+		case 'bounty-expire': {
+			const refunded = count('refunded')
+			return i18n._(msg`已退回 ${refunded} 个`)
+		}
+		case 'digest-send': {
+			const sent = count('sent')
+			const skipped = count('skipped')
+			return i18n._(msg`已发送 ${sent} 封，跳过 ${skipped} 人`)
+		}
+		case 'jobs-run-scheduled': {
+			const published = count('published')
+			const unlocked = count('unlocked')
+			return i18n._(msg`已发布 ${published} 个，已解锁 ${unlocked} 个`)
+		}
+		default:
+			return undefined
 	}
-	if (typeof payload.detail === 'string' && payload.detail.trim() !== '') {
-		return payload.detail.trim()
-	}
-	return undefined
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -199,12 +235,12 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 			}))
 			return
 		}
-		const summary = summarizeActionResult(result.data)
+		const summary = describeOpsResult(key, result.data, i18n)
 		setFeedbackByKey((prev) => ({
 			...prev,
 			[key]: {
 				tone: 'success',
-				message: summary !== undefined ? t`执行成功：${summary}` : t`执行成功`,
+				message: summary ? t`执行成功：${summary}` : t`执行成功`,
 			},
 		}))
 		await revalidator.revalidate()

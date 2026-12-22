@@ -53,6 +53,21 @@ const PreferenceInput = z.union([
 	z.object({ enabled: z.boolean().optional(), locale: MailLocaleOrDefault }),
 ])
 
+/** What other parts of the host may ask of the running mail plugin (`Services['mail']`). */
+export type MailApi = Readonly<{
+	/**
+	 * Sends a test message to the account's own address and waits for the SMTP server's answer.
+	 * Rejects with the reason when it cannot be sent; answers with the masked address.
+	 */
+	sendTest(userId: string): Promise<Readonly<{ to: string }>>
+}>
+
+declare module '@pluxum/sdk' {
+	interface Services {
+		mail: MailApi
+	}
+}
+
 /**
  * Email over SMTP: a notification channel that mails each notification to its recipient at the
  * address their identity provider vouches for (the forum keeps no addresses of its own), unless
@@ -67,13 +82,14 @@ const PreferenceInput = z.union([
 export class ForumMailPlugin extends definePlugin({
 	id: 'mail',
 	inject: ['forum', 'api', 'auth'],
+	provides: 'mail',
 	config: ForumMailConfig,
 	database: mailTables,
 }) {
 	private transport: Transporter | undefined
 	private queue!: MailQueue
 
-	override async setup(): Promise<void> {
+	override async setup(): Promise<MailApi> {
 		this.queue = new MailQueue(
 			() => this.sender(),
 			(error, message) =>
@@ -112,6 +128,7 @@ export class ForumMailPlugin extends definePlugin({
 		})
 		this.forum.registerUiSlots({ id: MAIL_EXT_ID, slots: ['user.profile.tabs'] })
 		this.registerActions(this.api)
+		return { sendTest: (userId) => this.sendTest(userId) }
 	}
 
 	private registerActions(api: ForumApiService): void {
@@ -207,6 +224,25 @@ export class ForumMailPlugin extends definePlugin({
 		if (to === null) return false
 		const html = `<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(input.text)}</pre>`
 		return this.queue.push({ to, subject: input.subject, text: input.text, html })
+	}
+
+	/** Past the queue, which only logs failures: the admin is waiting for the server's answer. */
+	private async sendTest(userId: string): Promise<Readonly<{ to: string }>> {
+		const send = this.sender()
+		if (!send) throw new Error('Mail is switched off or its SMTP settings are incomplete')
+		const [contact, preferences] = await Promise.all([
+			this.forum.contactEmail(userId),
+			this.preferencesOf(userId),
+		])
+		const to = contact === null ? null : normalizeEmail(contact)
+		if (to === null) throw new Error('Your account has no email address')
+		const site = this.site().name
+		const [subject, text] =
+			(preferences.locale ?? this.ctx.config.defaultLocale) === 'en'
+				? [`Test mail from ${site}`, `Mail from ${site} works.`]
+				: [`${site} 测试邮件`, `${site} 的邮件发送正常。`]
+		await send({ to, subject, text, html: `<p>${escapeHtml(text)}</p>` })
+		return { to: maskEmail(to) }
 	}
 
 	// ── Preference ──────────────────────────────────────────────────────────────────────────

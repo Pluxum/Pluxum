@@ -69,6 +69,18 @@ function parseEnvFontFiles(raw: string | undefined): string[] {
 // Keep `@pluxum/core/types` and `@pluxum/core` imported as types so Services augmentation stays visible.
 type _RequiredServices = readonly [ForumApi, ForumApiService]
 
+/** What other parts of the host may ask of the running og plugin (`Services['og']`). */
+export type OgApi = Readonly<{
+	/** Drops the cards kept in memory, so each is drawn anew when next asked for; answers how many. */
+	clearCache(): number
+}>
+
+declare module '@pluxum/sdk' {
+	interface Services {
+		og: OgApi
+	}
+}
+
 /**
  * Social cards (Open Graph images) for threads, drawn with Takumi in the shared Worker pool.
  * `GET /api/forum/ext/forum-og/files/<thread ref>.png` answers a 1200×630 PNG of what a guest
@@ -83,6 +95,7 @@ type _RequiredServices = readonly [ForumApi, ForumApiService]
 export class ForumOgPlugin extends definePlugin({
 	id: 'og',
 	inject: ['forum', 'api'],
+	provides: 'og',
 	config: ForumOgConfig,
 }) {
 	private readonly cards = new Map<string, CachedCard>()
@@ -91,7 +104,7 @@ export class ForumOgPlugin extends definePlugin({
 	private envFontFiles: readonly string[] = []
 	private warnedNoFonts = false
 
-	override setup(): void {
+	override setup(): OgApi {
 		this.envFontFiles = parseEnvFontFiles(process.env.FONT_FILES)
 		this.api.registerExtFile({
 			extId: OG_EXT_ID,
@@ -103,6 +116,14 @@ export class ForumOgPlugin extends definePlugin({
 			this.pending.clear()
 			this.mark = undefined
 		})
+		return {
+			clearCache: () => {
+				const cleared = this.cards.size
+				this.cards.clear()
+				this.mark = undefined
+				return cleared
+			},
+		}
 	}
 
 	/**

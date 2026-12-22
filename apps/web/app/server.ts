@@ -99,6 +99,7 @@ import type { Hono } from 'hono'
 import { RouterContextProvider } from 'react-router'
 import { setInProcessApiFetch } from './lib/forum-api.server'
 import { setInstalledPluginMessages } from './lib/installed-plugins.server'
+import type { HostRoutes } from './lib/page-conflicts.server'
 import { setInstalledWebPlugins } from './lib/web-plugins'
 import { pluxumServerContext } from './server-context'
 
@@ -235,6 +236,10 @@ interface HostBootState {
 	readonly rootApp: Hono
 }
 
+async function hostRoutes(): Promise<HostRoutes> {
+	return (await import('virtual:react-router/server-build')).routes
+}
+
 async function bootWebHost(): Promise<HostBootState> {
 	const production = process.env.NODE_ENV === 'production'
 	const clientDir = production ? resolveClientBuildDir() : undefined
@@ -251,7 +256,13 @@ async function bootWebHost(): Promise<HostBootState> {
 			getServerBuild: () => import('virtual:react-router/server-build'),
 			getLoadContext: () => {
 				const ctx = new RouterContextProvider()
-				ctx.set(pluxumServerContext, { apiFetch, runtime, epoch: 0, importMap: null })
+				ctx.set(pluxumServerContext, {
+					apiFetch,
+					runtime,
+					epoch: 0,
+					importMap: null,
+					hostRoutes,
+				})
 				return ctx
 			},
 		})
@@ -470,6 +481,27 @@ async function bootWebHost(): Promise<HostBootState> {
 				const result = await digest.runWeeklyDigest()
 				return { ok: true, ...result }
 			},
+			'search-reindex': async () => {
+				const search = runtime.getService('search')
+				if (!search) throw new Error('Search plugin is not running')
+				return { ok: true, indexed: await search.reindex() }
+			},
+			'og-cache-clear': () => {
+				const og = runtime.getService('og')
+				if (!og) throw new Error('OG plugin is not running')
+				return { ok: true, cleared: og.clearCache() }
+			},
+			'mail-test': async ({ actorId }) => {
+				const mail = runtime.getService('mail')
+				if (!mail) throw new Error('Mail plugin is not running')
+				if (!actorId) throw new Error('Sign in to receive the test mail')
+				return { ok: true, ...(await mail.sendTest(actorId)) }
+			},
+			'jobs-run-scheduled': async () => {
+				const modes = runtime.getService('modes')
+				if (!modes) throw new Error('Modes plugin is not running')
+				return { ok: true, ...(await modes.runScheduled()) }
+			},
 		},
 	})
 
@@ -560,6 +592,7 @@ async function bootWebHost(): Promise<HostBootState> {
 				runtime,
 				epoch: runtime.getEpoch(),
 				importMap,
+				hostRoutes,
 			})
 			return ctx
 		},

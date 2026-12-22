@@ -3,6 +3,7 @@
 import type { MetaDto } from '@pluxum/domain'
 import {
 	PluginErrorBoundary,
+	REPLACEABLE_COMPONENTS,
 	type ReplaceableComponent,
 	type ReplaceableComponentProps,
 	type ReplacementComponent,
@@ -17,32 +18,54 @@ import { webPluginSpec } from './web-plugins'
 export type PickedReplacement<K extends ReplaceableComponent> = Readonly<{
 	extId: string
 	component: ReplacementComponent<K>
-	/** Extension IDs that lost the choice, in the order they sort. */
+	/** Extension IDs that lost an automatic pick, in the order they sort; none once the owner chose. */
 	overridden: readonly string[]
 }>
 
-/**
- * The replacement of component `name` among the running extensions (`/meta` `extensions`).
- *
- * Several extensions may replace the same component. Until the site owner can choose (the admin
- * pages are P4), the rule is deterministic: the extension ID that sorts first wins, compared by
- * code unit so every server and browser agrees. The others are named in `overridden`.
- */
-export function pickReplacement<K extends ReplaceableComponent>(
+/** The running extensions that replace `name`, by ID in code unit order, which every machine shares. */
+function offersFor<K extends ReplaceableComponent>(
 	name: K,
-	running: readonly string[] | undefined,
-): PickedReplacement<K> | undefined {
-	if (running === undefined || running.length === 0) return undefined
+	running: readonly string[],
+): Array<readonly [extId: string, component: ReplacementComponent<K>]> {
 	const offered: Array<readonly [string, ReplacementComponent<K>]> = []
 	for (const extId of new Set(running)) {
 		const component = webPluginSpec(extId)?.replace?.[name]
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `replace` types each entry by its own name
 		if (typeof component === 'function') offered.push([extId, component])
 	}
-	if (offered.length === 0) return undefined
-	offered.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-	const [[extId, component], ...rest] = offered
-	return { extId, component, overridden: rest.map(([id]) => id) }
+	return offered.toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+}
+
+/** Every component some running extension replaces, with the extensions that do. */
+export function replacementOffers(
+	running: readonly string[],
+): ReadonlyArray<Readonly<{ name: ReplaceableComponent; extIds: readonly string[] }>> {
+	return REPLACEABLE_COMPONENTS.map((name) => ({
+		name,
+		extIds: offersFor(name, running).map(([extId]) => extId),
+	})).filter(({ extIds }) => extIds.length > 0)
+}
+
+/**
+ * The replacement of component `name` among the running extensions (`/meta` `extensions`).
+ *
+ * The site owner's choice (`/meta` `replacements`) decides. Without one, or while the chosen
+ * extension offers nothing, the extension ID that sorts first wins and the others are named in
+ * `overridden`.
+ */
+export function pickReplacement<K extends ReplaceableComponent>(
+	name: K,
+	running: readonly string[] | undefined,
+	choices?: MetaDto['replacements'],
+): PickedReplacement<K> | undefined {
+	const choice = choices?.[name]
+	if (running === undefined || choice === null) return undefined
+	const offered = offersFor(name, running)
+	const chosen = offered.find(([extId]) => extId === choice)
+	if (chosen) return { extId: chosen[0], component: chosen[1], overridden: [] }
+	const [first, ...rest] = offered
+	if (first === undefined) return undefined
+	return { extId: first[0], component: first[1], overridden: rest.map(([extId]) => extId) }
 }
 
 const warned = new Set<string>()
@@ -60,7 +83,7 @@ function warnConflict(
 	console.warn(
 		`[pluxum] ${picked.overridden.length + 1} extensions replace "${name}": using "${picked.extId}" ` +
 			`(first by extension ID), ignoring ${picked.overridden.map((id) => `"${id}"`).join(', ')}. ` +
-			'The site owner will be able to choose in the admin pages.',
+			'Choose one on the plugins page of the admin area.',
 	)
 }
 
@@ -70,8 +93,8 @@ export function resetReplaceableWarnings(): void {
 }
 
 /**
- * Wraps the built-in implementation of `name`. The result renders the replacement of the first
- * running extension that has one, inside that extension's error boundary, handing it `Default`;
+ * Wraps the built-in implementation of `name`. The result renders the replacement that
+ * `pickReplacement` settles on, inside that extension's error boundary, handing it `Default`;
  * with none, or when the replacement throws, it renders `Default` itself.
  */
 export function Replaceable<K extends ReplaceableComponent>(
@@ -79,9 +102,9 @@ export function Replaceable<K extends ReplaceableComponent>(
 	Default: ComponentType<ReplaceableComponentProps[K]>,
 ): (props: ReplaceableComponentProps[K]) => ReactNode {
 	function ReplaceableComponent(props: ReplaceableComponentProps[K]) {
-		const meta: Pick<MetaDto, 'extensions'> | null | undefined =
+		const meta: Pick<MetaDto, 'extensions' | 'replacements'> | null | undefined =
 			useRouteLoaderData<typeof rootLoader>('root')?.meta
-		const picked = pickReplacement(name, meta?.extensions)
+		const picked = pickReplacement(name, meta?.extensions, meta?.replacements)
 		if (picked === undefined) return <Default {...props} />
 		warnConflict(name, picked)
 		// A generic spread cannot prove the `Attributes` part of the props; the types above pin the rest.
