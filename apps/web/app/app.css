@@ -1156,8 +1156,51 @@
 		content-visibility: auto;
 		contain-intrinsic-size: auto 96px;
 	}
-	.post-card-cv:target {
+	.post-card-cv:target,
+	/* While a pane is put back where it was, every floor has to be at its real height. */
+	[data-restoring] .post-card-cv {
 		content-visibility: visible;
+	}
+
+	/*
+	 * The end of a floor's head. A reaction nobody has used stays out of sight until the pointer or
+	 * the keyboard focus is on the floor; it keeps its room, so nothing moves when it shows. A floor
+	 * that shares the head of the one before is only text at rest: its number, reply button and menu
+	 * wait as well. Touch screens, which cannot hover, show everything.
+	 */
+	@media (hover: hover) {
+		li[data-floor]:not(:hover, :focus-within)
+			:is(
+				.post-head-end [data-reaction-unused],
+				.post-head-float :is([data-floor-number], .post-head-tools)
+			) {
+			opacity: 0;
+		}
+	}
+
+	/*
+	 * Phones: the author's picture stands in the head's row, smaller, and the text below starts at
+	 * the page's edge instead of a column further in.
+	 */
+	@media (max-width: 767px) {
+		.post-avatar {
+			position: absolute;
+			width: 28px;
+			height: max(28px, var(--h-control-sm));
+			align-items: center;
+		}
+		.post-avatar.post-avatar > * {
+			display: block;
+			width: 28px;
+			height: 28px;
+		}
+		.post-avatar.post-avatar > * > * {
+			width: 100%;
+			height: 100%;
+		}
+		.post-head {
+			padding-left: 36px;
+		}
 	}
 
 	/* Mobile bottom sheet enter/exit animations driven by React Aria data attributes. */
@@ -1223,17 +1266,12 @@
 	--ease-snappy: cubic-bezier(0.2, 0, 0, 1);
 	--duration-fast: 110ms;
 	--duration-base: 180ms;
-	--stage-duration: 260ms;
-	--stage-duration-out: 120ms;
-	/* How far an entering detail travels. Phones push a whole screen. */
+	--stage-duration: 240ms;
+	/* What leaves is gone after this, and what takes its place starts then: two texts never overlap. */
+	--stage-duration-out: 80ms;
+	/* How far an entering or leaving pane travels on wide screens. Phones push whole screens. */
 	--stage-shift: 28px;
 	--stage-shift-back: -24px;
-}
-@media (max-width: 1023px) {
-	:root {
-		--stage-shift: 100%;
-		--stage-shift-back: -24%;
-	}
 }
 
 @keyframes stage-fade-in {
@@ -1276,6 +1314,39 @@
 		transform: translate3d(var(--stage-shift-back), 0, 0);
 	}
 }
+/* Phones: an opaque screen slides over the one it came from, which gives way a little under it. */
+@keyframes stage-cover-in {
+	from {
+		transform: translate3d(100%, 0, 0);
+	}
+}
+@keyframes stage-cover-out {
+	to {
+		transform: translate3d(100%, 0, 0);
+	}
+}
+@keyframes stage-under-out {
+	to {
+		opacity: 0.4;
+		transform: translate3d(-24%, 0, 0);
+	}
+}
+@keyframes stage-under-in {
+	from {
+		opacity: 0.4;
+		transform: translate3d(-24%, 0, 0);
+	}
+}
+@keyframes stage-bar-in {
+	from {
+		transform: translate3d(0, 100%, 0);
+	}
+}
+@keyframes stage-bar-out {
+	to {
+		transform: translate3d(0, 100%, 0);
+	}
+}
 @keyframes stage-rise-in {
 	from {
 		opacity: 0;
@@ -1310,53 +1381,113 @@
 /* Pages never cover the category column while it comes or goes. */
 ::view-transition-group(stage-nav) {
 	z-index: 2;
+	overflow: clip;
+}
+/*
+ * The column changes width between the full list and the icon rail. The new one shows at its own size
+ * from the start and its frame opens or closes over it: a cross-fade would stretch both to the same
+ * width, blowing the rail's icons up over the names.
+ */
+::view-transition-old(stage-nav) {
+	display: none;
+}
+::view-transition-new(stage-nav) {
+	width: auto;
+	animation: none;
+}
+::view-transition-old(stage-nav):only-child {
+	display: block;
+}
+/* The list pane eases its width and padding when it folds. A navigation that turns it from the page
+   into the narrow column already moves it, so there it takes its new shape at once. */
+:root:active-view-transition [data-list-pane] {
+	transition: none;
+}
+
+/* A detail covers the list it slides over, and both pass under the bars. */
+::view-transition-group(stage-detail) {
+	z-index: 1;
+}
+::view-transition-group(stage-bar) {
+	z-index: 3;
+}
+::view-transition-group(site-header) {
+	z-index: 4;
+}
+
+/* The phone's bar stays put while the page above it changes; it slides only where one page has none. */
+::view-transition-old(stage-bar) {
+	display: none;
+}
+::view-transition-new(stage-bar) {
+	animation: none;
+}
+::view-transition-old(stage-bar):only-child {
+	display: block;
+	animation: stage-bar-out 160ms var(--stage-ease-in) both;
+}
+::view-transition-new(stage-bar):only-child {
+	animation: stage-bar-in var(--stage-duration) var(--stage-ease) both;
 }
 
 /*
- * Deeper. Desktop: the list on its own fades where it is, the narrow list comes out from under
- * the category column, the detail slides in from the right. Phones: the detail pushes the list
- * aside.
+ * Deeper. Desktop: the list or page on its own fades where it is, then the narrow list comes out
+ * from under the category column and the detail slides in from the right. Phones: the detail slides
+ * over the page.
  */
-:root[data-stage-motion='push']::view-transition-old(stage-list):only-child {
-	animation: stage-fade-out 130ms linear both;
+:root[data-stage-motion='push']::view-transition-old(stage-list):only-child,
+:root[data-stage-motion='push']::view-transition-old(stage-page):only-child {
+	animation: stage-fade-out var(--stage-duration-out) linear both;
 }
 :root[data-stage-motion='push']::view-transition-new(stage-list-side):only-child {
-	animation: stage-enter-from-left var(--stage-duration) var(--stage-ease) 20ms both;
+	animation: stage-enter-from-left var(--stage-duration) var(--stage-ease) var(--stage-duration-out)
+		both;
 }
 :root[data-stage-motion='push']::view-transition-new(stage-detail):only-child {
-	animation: stage-enter-from-right var(--stage-duration) var(--stage-ease) both;
+	animation: stage-enter-from-right var(--stage-duration) var(--stage-ease)
+		var(--stage-duration-out) both;
 }
 :root[data-stage-motion='push']::view-transition-new(stage-nav):only-child {
 	animation: stage-enter-from-left var(--stage-duration) var(--stage-ease) both;
 }
 :root[data-stage-motion='push']::view-transition-new(stage-list):only-child {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) both;
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) var(--stage-duration-out) both;
 }
 @media (max-width: 1023px) {
-	:root[data-stage-motion='push']::view-transition-old(stage-list):only-child {
-		animation: stage-exit-to-left var(--stage-duration) var(--stage-ease) both;
+	:root[data-stage-motion='push']::view-transition-new(stage-detail):only-child {
+		animation: stage-cover-in 320ms var(--stage-ease) both;
+	}
+	/* Under a detail only: a list that takes a page's place fades like any other page. */
+	:root[data-stage-motion='push'][data-stage-depth='2']::view-transition-old(stage-list):only-child,
+	:root[data-stage-motion='push'][data-stage-depth='2']::view-transition-old(stage-page):only-child {
+		animation: stage-under-out 320ms var(--stage-ease) both;
 	}
 }
 
 /* Back out: the reverse. */
 :root[data-stage-motion='pop']::view-transition-old(stage-detail):only-child {
-	animation: stage-exit-to-right 180ms var(--stage-ease-in) both;
+	animation: stage-exit-to-right var(--stage-duration-out) linear both;
 }
 :root[data-stage-motion='pop']::view-transition-old(stage-list-side):only-child {
-	animation: stage-exit-to-left 160ms var(--stage-ease-in) both;
+	animation: stage-exit-to-left var(--stage-duration-out) linear both;
 }
 :root[data-stage-motion='pop']::view-transition-old(stage-list):only-child {
-	animation: stage-fade-out 130ms linear both;
+	animation: stage-fade-out var(--stage-duration-out) linear both;
 }
-:root[data-stage-motion='pop']::view-transition-new(stage-list):only-child {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
+:root[data-stage-motion='pop']::view-transition-new(stage-list):only-child,
+:root[data-stage-motion='pop']::view-transition-new(stage-page):only-child {
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) var(--stage-duration-out) both;
 }
 :root[data-stage-motion='pop']::view-transition-old(stage-nav):only-child {
 	animation: stage-exit-to-left 180ms var(--stage-ease-in) both;
 }
 @media (max-width: 1023px) {
-	:root[data-stage-motion='pop']::view-transition-new(stage-list):only-child {
-		animation: stage-enter-from-left var(--stage-duration) var(--stage-ease) both;
+	:root[data-stage-motion='pop'][data-stage-from='2']::view-transition-old(stage-detail):only-child {
+		animation: stage-cover-out 260ms cubic-bezier(0.4, 0, 0.6, 1) both;
+	}
+	:root[data-stage-motion='pop'][data-stage-from='2']::view-transition-new(stage-list):only-child,
+	:root[data-stage-motion='pop'][data-stage-from='2']::view-transition-new(stage-page):only-child {
+		animation: stage-under-in 260ms cubic-bezier(0.4, 0, 0.6, 1) both;
 	}
 }
 
@@ -1364,12 +1495,12 @@
 :root[data-stage-motion='detail']::view-transition-old(stage-detail),
 :root[data-stage-motion='list']::view-transition-old(stage-list),
 :root[data-stage-motion='list']::view-transition-old(stage-list-side) {
-	animation: stage-sink-out var(--stage-duration-out) var(--stage-ease-in) both;
+	animation: stage-sink-out var(--stage-duration-out) linear both;
 }
 :root[data-stage-motion='detail']::view-transition-new(stage-detail),
 :root[data-stage-motion='list']::view-transition-new(stage-list),
 :root[data-stage-motion='list']::view-transition-new(stage-list-side) {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) var(--stage-duration-out) both;
 }
 
 /*
@@ -1401,42 +1532,56 @@
 	height: auto;
 }
 :root[data-stage-motion='tab']::view-transition-old(stage-tab-content) {
-	animation: stage-sink-out var(--stage-duration-out) var(--stage-ease-in) both;
+	animation: stage-sink-out var(--stage-duration-out) linear both;
 }
 :root[data-stage-motion='tab']::view-transition-new(stage-tab-content) {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) var(--stage-duration-out) both;
 }
 
-/* Admin navigation keeps the shell in place. Complementary fades preserve the brightness
- * of unchanged pixels; the named tab underline still travels independently. */
+/*
+ * Admin navigation keeps the shell and the page's own head and tabs (`stage-page-head`,
+ * `stage-page-tabs`) in place; only what is under them changes. The tab's marker still travels.
+ */
 :root[data-stage-motion='admin']::view-transition-group(stage-page),
 :root[data-stage-motion='admin']::view-transition-new(root),
-:root[data-stage-motion='admin']::view-transition-new(stage-nav) {
+:root[data-stage-motion='admin']::view-transition-new(stage-nav),
+:root[data-stage-motion='admin']::view-transition-new(stage-page-head),
+:root[data-stage-motion='admin']::view-transition-new(stage-page-tabs) {
 	animation: none;
 }
 :root[data-stage-motion='admin']::view-transition-old(root),
-:root[data-stage-motion='admin']::view-transition-old(stage-nav) {
+:root[data-stage-motion='admin']::view-transition-old(stage-nav),
+:root[data-stage-motion='admin']::view-transition-old(stage-page-head),
+:root[data-stage-motion='admin']::view-transition-old(stage-page-tabs) {
 	display: none;
 }
 :root[data-stage-motion='admin']::view-transition-old(stage-page) {
-	animation: stage-fade-out 140ms linear both;
+	animation: stage-fade-out var(--stage-duration-out) linear both;
 }
 :root[data-stage-motion='admin']::view-transition-new(stage-page) {
-	animation: stage-fade-in 140ms linear both;
+	animation: stage-fade-in 140ms linear var(--stage-duration-out) both;
+}
+:root:not([data-stage-motion='admin'])::view-transition-old(stage-page-head),
+:root:not([data-stage-motion='admin'])::view-transition-old(stage-page-tabs) {
+	animation: stage-fade-out var(--stage-duration-out) linear both;
+}
+:root:not([data-stage-motion='admin'])::view-transition-new(stage-page-head),
+:root:not([data-stage-motion='admin'])::view-transition-new(stage-page-tabs) {
+	animation: stage-fade-in 140ms linear var(--stage-duration-out) both;
 }
 
 /* Another standalone page in the same pane, and a page coming or going beside a list. */
 :root[data-stage-motion='page']::view-transition-old(stage-page) {
-	animation: stage-sink-out var(--stage-duration-out) var(--stage-ease-in) both;
+	animation: stage-sink-out var(--stage-duration-out) linear both;
 }
 :root[data-stage-motion='page']::view-transition-new(stage-page) {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) 20ms both;
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) var(--stage-duration-out) both;
 }
 ::view-transition-old(stage-page):only-child {
-	animation: stage-fade-out 130ms linear both;
+	animation: stage-fade-out var(--stage-duration-out) linear both;
 }
 ::view-transition-new(stage-page):only-child {
-	animation: stage-rise-in var(--stage-duration) var(--stage-ease) both;
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) var(--stage-duration-out) both;
 }
 
 /*
@@ -1466,6 +1611,9 @@
 :root[data-stage-motion='theme'] *::before,
 :root[data-stage-motion='theme'] *::after {
 	view-transition-name: none !important;
+	/* The new page is shown at once. Text still easing over from its old colour would be that colour
+	   on the new background: nearly invisible, for as long as it takes. */
+	transition: none !important;
 }
 /* HeroUI takes the root out of view transitions (`:root { view-transition-name: none }`); the
    reveal needs it back. */
@@ -1575,6 +1723,60 @@
 		opacity: 1;
 		transform: none;
 		background-color: var(--c-selected);
+	}
+}
+/*
+ * A list that changes its layout at once (a grid of cards, a narrow list beside a detail) fades in
+ * as the new one. Two names for one motion: the element stays the same, and only another name
+ * starts an animation again.
+ */
+@keyframes swap-list {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes swap-grid {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes panel-in {
+	from {
+		opacity: 0;
+		transform: translate3d(16px, 0, 0);
+	}
+}
+/* A box opening in the page's flow: what is below moves down with it instead of jumping. */
+@keyframes unfold {
+	from {
+		grid-template-rows: 0fr;
+		opacity: 0;
+	}
+	to {
+		grid-template-rows: 1fr;
+	}
+}
+@keyframes unfold-clip {
+	from,
+	to {
+		min-height: 0;
+		overflow: clip;
+	}
+}
+@utility animate-swap-list {
+	animation: swap-list 200ms var(--stage-ease) both;
+}
+@utility animate-swap-grid {
+	animation: swap-grid 200ms var(--stage-ease) both;
+}
+@utility animate-panel-in {
+	animation: panel-in var(--stage-duration) var(--stage-ease) backwards;
+}
+@utility animate-unfold {
+	display: grid;
+	animation: unfold 220ms var(--stage-ease) backwards;
+	> * {
+		animation: unfold-clip 220ms backwards;
 	}
 }
 @utility animate-fresh-in {

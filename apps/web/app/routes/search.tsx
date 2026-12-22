@@ -2,7 +2,7 @@ import { LIMITS, type CategoryDto, type SearchHitDto } from '@pluxum/domain'
 import { msg } from '@lingui/core/macro'
 import { Search, SearchX, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Form, useNavigation, useRouteLoaderData } from 'react-router'
+import { Form, useLocation, useNavigation, useRouteLoaderData, useSubmit } from 'react-router'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
@@ -62,6 +62,13 @@ export type ParsedSearchUrl = Readonly<{
 	authorId: string | undefined
 	threadsOnly: boolean
 }>
+
+/** Whether a search form asks for the results already on screen: unset fields say nothing. */
+export function sameSearch(asked: URLSearchParams, shown: URLSearchParams): boolean {
+	return SEARCH_CARRY.every(
+		(name) => (asked.get(name) ?? '').trim() === (shown.get(name) ?? '').trim(),
+	)
+}
 
 /** Extracts normalized search form state from a `/search` URL. */
 export function parseSearchUrl(url: URL): ParsedSearchUrl {
@@ -164,6 +171,19 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 	const { available, query, categoryId, authorId, threadsOnly, results, error } = loaderData
 	const categories = useRouteLoaderData<typeof stageLoader>('routes/forum-stage')?.categories ?? []
 	const navigation = useNavigation()
+	const submit = useSubmit()
+	const location = useLocation()
+	/** The same search again reloads it in place, without a second entry in the history. */
+	const onSearch = (event: React.FormEvent<HTMLFormElement>) => {
+		event.preventDefault()
+		const asked = new URLSearchParams()
+		for (const [name, value] of new FormData(event.currentTarget)) {
+			if (typeof value === 'string' && value !== '') asked.append(name, value)
+		}
+		const again =
+			location.pathname === '/search' && sameSearch(asked, new URLSearchParams(location.search))
+		void submit(asked, { method: 'get', action: '/search', replace: again })
+	}
 	const isSearching =
 		navigation.state === 'loading' && navigation.location?.pathname.startsWith('/search')
 	const openRef = useOpenThreadRef()
@@ -201,7 +221,13 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 						// The list's head beside a detail: the query, and the way to fold the list away.
 						<>
 							<PaneBar className="gap-1!">
-								<Form method="get" action="/search" role="search" className="min-w-0 flex-1">
+								<Form
+									method="get"
+									action="/search"
+									role="search"
+									onSubmit={onSearch}
+									className="min-w-0 flex-1"
+								>
 									{hiddenFilters}
 									<SearchInput query={query} size="sm" />
 								</Form>
@@ -238,7 +264,13 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 						<>
 							<PageHeader title={t`搜索`} />
 							<Panel className="mb-6 p-3 sm:p-4">
-								<Form method="get" action="/search" role="search" className="flex flex-col gap-3">
+								<Form
+									method="get"
+									action="/search"
+									role="search"
+									onSubmit={onSearch}
+									className="flex flex-col gap-3"
+								>
 									{authorId !== undefined && (
 										<input type="hidden" name="authorId" value={authorId} />
 									)}

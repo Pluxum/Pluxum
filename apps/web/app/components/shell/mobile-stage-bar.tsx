@@ -12,7 +12,7 @@ import {
 	Plus,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Form, useNavigation, useRouteLoaderData } from 'react-router'
+import { Form, useNavigate, useNavigation, useRouteLoaderData } from 'react-router'
 
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import { Composer } from '../composer/composer'
@@ -28,6 +28,7 @@ import {
 	ActionMenu,
 	type MenuItem,
 } from '@pluxum/ui'
+import { stepsOutOfHere } from '../../lib/history-trail'
 import { STREAM_LABEL } from '../../lib/stream'
 
 // Every bar shares one view-transition name, so switching bars cross-fades in place. Its controls
@@ -35,11 +36,31 @@ import { STREAM_LABEL } from '../../lib/stream'
 const BAR_CLASS =
 	'stage-bar border-line bg-panel fixed inset-x-0 bottom-0 z-30 flex items-center gap-2 border-t px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] [view-transition-name:stage-bar] lg:hidden'
 
-/** The bar's back control: an arrow only, its destination named for assistive technology. */
-function BarBack({ to, label }: { to: string; label: string }) {
+/**
+ * The bar's back control: an arrow only, its destination named for assistive technology. When the
+ * reader came through the page it leads to, it goes back there (`steps`), which keeps that page's
+ * scroll, filters and page number; otherwise it is a link to `to`.
+ */
+function BarBack({ to, label, steps }: { to: string; label: string; steps: () => number | null }) {
+	const navigate = useNavigate()
 	return (
 		<StageLink
 			to={to}
+			onClick={(event) => {
+				if (
+					event.button !== 0 ||
+					event.metaKey ||
+					event.ctrlKey ||
+					event.shiftKey ||
+					event.altKey
+				) {
+					return
+				}
+				const back = steps()
+				if (back === null) return
+				event.preventDefault()
+				void navigate(back)
+			}}
 			prefetch="intent"
 			aria-label={label}
 			title={label}
@@ -89,7 +110,11 @@ export function MobileCategoryBar({
 		<>
 			<MobileBarSpacer />
 			<nav aria-label={t`版块快捷栏`} className={BAR_CLASS}>
-				<BarBack to="/" label={t`返回首页`} />
+				<BarBack
+					to="/"
+					label={t`返回首页`}
+					steps={() => stepsOutOfHere(1, (entry) => entry.pathname === '/')}
+				/>
 
 				<button
 					type="button"
@@ -273,7 +298,12 @@ export function MobileThreadBar({
 		<>
 			<MobileBarSpacer />
 			<nav aria-label={t`主题快捷栏`} className={BAR_CLASS}>
-				<BarBack to={stage.listHref ?? '/'} label={i18n._(stage.backLabel)} />
+				<BarBack
+					to={stage.listHref ?? '/'}
+					label={i18n._(stage.backLabel)}
+					// Out of the thread to wherever it was opened: its list, or the home page.
+					steps={() => stepsOutOfHere(2)}
+				/>
 
 				{canReply ? (
 					<button

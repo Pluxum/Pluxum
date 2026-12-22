@@ -15,6 +15,7 @@ import '@fontsource/jetbrains-mono/700.css'
 import { I18nProvider } from '@lingui/react'
 import { HotkeysProvider } from '@tanstack/react-hotkeys'
 import { QueryClientProvider } from '@tanstack/react-query'
+import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { ArrowLeft, Home, LogIn, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -28,6 +29,7 @@ import {
 	useLocation,
 	useMatches,
 	useRouteLoaderData,
+	type ShouldRevalidateFunctionArgs,
 } from 'react-router'
 
 import type { Route } from './+types/root'
@@ -45,12 +47,20 @@ import { GlobalShortcuts } from './components/shell/shortcuts'
 import { ShortcutSheet } from './components/shell/shortcut-sheet'
 import { ActiveEditorsProvider } from './lib/active-editors'
 import { PaletteProvider } from './components/palette/command-palette'
-import { LightboxProvider, Button, ButtonAnchor, ButtonLink, PluxumUiProvider } from '@pluxum/ui'
+import {
+	LightboxProvider,
+	Button,
+	ButtonAnchor,
+	ButtonLink,
+	NavigationGuards,
+	PluxumUiProvider,
+} from '@pluxum/ui'
 import { forumApi } from './lib/forum-api.server'
 import { loginHref } from './lib/login'
-import { siteOf, threadCardsAvailable } from './lib/site'
+import { HydrationMark } from './lib/hydration'
+import { pageTitle, siteOf, threadCardsAvailable } from './lib/site'
 import { focusFromRequest } from './lib/focus'
-import { createI18n } from './lib/i18n'
+import { createI18n, i18nOfRoot } from './lib/i18n'
 import { watchPluginEpoch } from './lib/plugin-epoch'
 import { webHostBridge } from './lib/web-host'
 import { WebHostProvider } from '@pluxum/sdk/web'
@@ -66,13 +76,14 @@ import { isDarkTheme, themeFromRequest, themePageColor } from './lib/theme'
 import { appHotkeys, platformFromRequest } from './lib/hotkeys'
 import { createQueryClient } from './lib/query'
 import { isExtensionRunning } from './lib/extensions'
+import { onlyPanelChanged } from './lib/revalidate'
 
 // Who is browsing, what the forum allows, and the visitor's theme. Child routes read it through
 // useRouteLoaderData('root').
 export async function loader({ request, context }: Route.LoaderArgs) {
 	// Plugin components render on the server too; their web entries load once per process.
-	const [meta] = await Promise.all([forumApi.meta(request), loadWebPlugins()])
-	const forumMeta = meta.ok ? meta.value : null
+	const [answer] = await Promise.all([forumApi.meta(request), loadWebPlugins()])
+	const forumMeta = answer.ok ? answer.value : null
 	let unreadNotifications = 0
 	if (forumMeta?.viewer.user != null && isExtensionRunning(forumMeta, 'forum-notifications')) {
 		const unread = await forumApi.unreadNotificationsCount(request)
@@ -111,6 +122,22 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		// Social cards need an absolute image URL; behind the TLS proxy request.url says http://.
 		origin: process.env.FORUM_WEB_PUBLIC_ORIGIN || new URL(request.url).origin,
 	}
+}
+
+/** Opening a panel of the same page (`?plugin=`) changes nothing this loader reads. */
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
+	return onlyPanelChanged(args) ? false : args.defaultShouldRevalidate
+}
+
+/**
+ * Pages name themselves with their own meta(), which replaces this one. What is left is a page that
+ * failed: the document then renders the root's meta alone.
+ */
+export function meta({ loaderData, error }: Route.MetaArgs): Route.MetaDescriptors {
+	if (error === undefined) return [{ title: pageTitle(loaderData) }]
+	const i18n = i18nOfRoot(loaderData)
+	const missing = isRouteErrorResponse(error) && error.status === 404
+	return [{ title: pageTitle(loaderData, missing ? tm(i18n)`页面不存在` : tm(i18n)`出错了`) }]
 }
 
 function hasSocialImage(handle: unknown): boolean {
@@ -181,6 +208,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 						{children}
 					</PluxumUiProvider>
 				</I18nProvider>
+				<HydrationMark />
 				<ScrollRestoration />
 				<Scripts />
 			</body>
@@ -214,6 +242,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
 						<ActiveEditorsProvider>
 							<DockProvider>
 								<PaletteProvider>
+									<NavigationGuards />
 									<GlobalShortcuts />
 									<ShortcutSheet />
 									<WindowSmoothScroll />

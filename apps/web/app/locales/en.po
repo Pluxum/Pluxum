@@ -3714,6 +3714,7 @@ msgstr "Zoom in"
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 #: ../../plugins/posts/src/forks/web/forks.tsx
 #: app/components/admin/save-bar.tsx
+#: app/components/leave-guard.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "放弃"
 msgstr "Discard"
@@ -3742,8 +3743,8 @@ msgstr "Discard & Switch"
 msgid "放弃当前回复并切换到「{nextTargetTitle}」？"
 msgstr "Discard current draft and switch to “{nextTargetTitle}”?"
 
-#: app/components/admin/save-bar.tsx
 #: app/components/forum/post.tsx
+#: app/components/leave-guard.tsx
 msgid "放弃未保存的修改？"
 msgstr "Discard unsaved changes?"
 
@@ -5815,6 +5816,10 @@ msgstr "Describe why you are branching out from this floor…"
 #: ../../plugins/posts/src/quotes/web/quotes.tsx
 msgid "说点什么…"
 msgstr "Say something…"
+
+#: app/routes/admin-plugins.tsx
+msgid "请先保存或重置配置"
+msgstr "Save or reset the configuration first"
 
 #: app/components/admin/plugin-config-form.tsx
 msgid "请先修正标红的配置项"

@@ -10,7 +10,7 @@ import { isAnonymousUser } from '../../lib/anonymous'
 import { storeDraft } from '../../lib/drafts'
 import { Replaceable } from '../../lib/replaceable'
 import { withoutLeadingTitle } from '../../lib/post-html'
-import { PostFooterSlots, usePostMenuSlots } from '../../slots/slots'
+import { PostFooterSlots, PostReactionSlots, usePostMenuSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
 import {
 	Button,
@@ -97,25 +97,37 @@ export function PostCard({
 		})
 	}
 	const anonymous = isAnonymousUser(post.author)
+	// The end of the head, the same on every floor: reactions, number, reply, menu.
 	const actions = (
-		<>
-			{nested && canReply && !post.deleted && (
-				<Button
-					tone="ghost"
-					size="sm"
-					className="text-ink-weak"
-					aria-label={t`回复第 ${number} 楼`}
-					onPress={() => answerTo(post)}
-				>
-					<MessageSquareReply aria-hidden />
-					<span className="max-sm:sr-only">
-						<Trans context="verb">回复</Trans>
-					</span>
-				</Button>
-			)}
-			<ActionMenu label={t`第 ${number} 楼的操作`} items={items} />
-			{ext.slots}
-		</>
+		<div className="post-head-end flex shrink-0 items-center gap-x-0.5">
+			{!post.deleted && !editing && <PostReactionSlots post={post} />}
+			<a
+				href={`#post-${post.number}`}
+				data-floor-number
+				className="text-ink-faint hover:text-ink-strong px-1.5 text-meta tabular-nums"
+				aria-label={t`第 ${number} 楼的链接`}
+			>
+				#{number}
+			</a>
+			<div className="post-head-tools flex items-center">
+				{nested && canReply && !post.deleted && (
+					<Button
+						tone="ghost"
+						size="sm"
+						className="text-ink-weak max-sm:button--icon-only"
+						aria-label={t`回复第 ${number} 楼`}
+						onPress={() => answerTo(post)}
+					>
+						<MessageSquareReply aria-hidden />
+						<span className="max-sm:sr-only">
+							<Trans context="verb">回复</Trans>
+						</span>
+					</Button>
+				)}
+				<ActionMenu label={t`第 ${number} 楼的操作`} items={items} />
+				{ext.slots}
+			</div>
+		</div>
 	)
 	return (
 		<li
@@ -142,16 +154,12 @@ export function PostCard({
 				}
 			}}
 		>
-			<div className="flex w-9 shrink-0 justify-center">
-				{continued ? (
-					<a
-						href={`#post-${post.number}`}
-						className="text-ink-weak hover:text-ink-strong pt-1 text-meta tabular-nums group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0"
-						aria-label={t`第 ${number} 楼的链接`}
-					>
-						#{number}
-					</a>
-				) : anonymous ? (
+			{/* A column of its own; on phones the picture moves up beside the name and the text gets the
+			    whole width (`post-avatar`). */}
+			<div
+				className={`post-avatar flex w-9 shrink-0 justify-center ${continued ? 'max-md:hidden' : ''}`}
+			>
+				{continued ? null : anonymous ? (
 					<span aria-hidden>
 						<UserAvatar user={post.author} size="lg" />
 					</span>
@@ -163,7 +171,8 @@ export function PostCard({
 			</div>
 			<div className="min-w-0 flex-1">
 				{continued ? (
-					<div className="absolute top-0 right-4 flex items-center lg:right-0 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
+					// Beside the first lines, which wrap around it: it shares no row with a name here.
+					<div className="post-head-float float-right ml-3 flex items-center">
 						{copied && (
 							<span role="status" className="text-ink-weak text-meta">
 								{t`已复制链接`}
@@ -172,13 +181,15 @@ export function PostCard({
 						{actions}
 					</div>
 				) : (
-					<PostHeader
-						post={post}
-						number={number}
-						byThreadAuthor={byThreadAuthor}
-						copied={copied}
-						actions={actions}
-					/>
+					<div className="post-head">
+						<PostHeader
+							post={post}
+							number={number}
+							byThreadAuthor={byThreadAuthor}
+							copied={copied}
+							actions={actions}
+						/>
+					</div>
 				)}
 				{post.deleted ? (
 					<p className="text-ink-weak pt-1 italic">
@@ -224,10 +235,9 @@ export function PostCard({
 	)
 }
 
-/** The head of a top-level floor: author, time, number and the actions the card hands over. */
+/** The head of a top-level floor: author, time and the actions the card hands over. */
 function BuiltInPostHeader({
 	post,
-	number,
 	byThreadAuthor,
 	copied,
 	actions,
@@ -266,15 +276,6 @@ function BuiltInPostHeader({
 							<EditedMark post={post} />
 						</MetaItem>
 					)}
-					<MetaItem tone="tertiary">
-						<a
-							href={`#post-${post.number}`}
-							className="hover:text-ink-strong tabular-nums"
-							aria-label={t`第 ${number} 楼的链接`}
-						>
-							#{number}
-						</a>
-					</MetaItem>
 				</MetaList>
 				{copied && <span role="status">{t`已复制链接`}</span>}
 			</div>
@@ -624,29 +625,31 @@ function AnswerInFloor({
 
 	return (
 		<>
-			<Form method="post" className="flex flex-col gap-2 py-2">
-				<input type="hidden" name="intent" value="reply" />
-				<input type="hidden" name="parentId" value={target.id} />
-				<FormError message={error} />
-				<Composer
-					label={t`回复 ${targetName}`}
-					hideLabel
-					required
-					maxLength={bodyMax}
-					rows={2}
-					placeholder={t`回复 ${targetName}`}
-					autoFocus
-					deferRich
-					draftKey={draftKey}
-					onValueChange={setBodyText}
-				/>
-				<div className="flex justify-end gap-2">
-					<Button tone="ghost" size="sm" onPress={tryCancel}>
-						<Trans>取消</Trans>
-					</Button>
-					<Button tone="primary" size="sm" type="submit" isPending={submitting}>
-						<Trans context="verb">回复</Trans>
-					</Button>
+			<Form method="post" className="animate-unfold">
+				<div className="flex flex-col gap-2 py-2">
+					<input type="hidden" name="intent" value="reply" />
+					<input type="hidden" name="parentId" value={target.id} />
+					<FormError message={error} />
+					<Composer
+						label={t`回复 ${targetName}`}
+						hideLabel
+						required
+						maxLength={bodyMax}
+						rows={2}
+						placeholder={t`回复 ${targetName}`}
+						autoFocus
+						deferRich
+						draftKey={draftKey}
+						onValueChange={setBodyText}
+					/>
+					<div className="flex justify-end gap-2">
+						<Button tone="ghost" size="sm" onPress={tryCancel}>
+							<Trans>取消</Trans>
+						</Button>
+						<Button tone="primary" size="sm" type="submit" isPending={submitting}>
+							<Trans context="verb">回复</Trans>
+						</Button>
+					</div>
 				</div>
 			</Form>
 			<ConfirmDialog

@@ -1,5 +1,6 @@
 import Lenis from 'lenis'
-import { type RefObject, useEffect } from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
+import { NavigationType, useNavigationType } from 'react-router'
 import { registerScrollHandler, type ScrollIntoViewOptions } from '@pluxum/ui'
 
 /*
@@ -16,8 +17,8 @@ const instances = new Map<HTMLElement | Window, Lenis>()
 const MAX_SCROLL_CACHE = 60
 const paneScrollCache = new Map<string, number>()
 
-export function rememberPaneScroll(key: string, scrollTop: number): void {
-	if (paneScrollCache.has(key)) paneScrollCache.delete(key)
+function rememberPaneScroll(key: string, scrollTop: number): void {
+	paneScrollCache.delete(key)
 	paneScrollCache.set(key, scrollTop)
 	if (paneScrollCache.size > MAX_SCROLL_CACHE) {
 		const oldest = paneScrollCache.keys().next().value
@@ -25,23 +26,52 @@ export function rememberPaneScroll(key: string, scrollTop: number): void {
 	}
 }
 
-export function readPaneScroll(key: string): number | undefined {
-	return paneScrollCache.get(key)
+/**
+ * Puts a pane where it was. Floors off screen are not laid out (`post-card-cv`) and stand in with a
+ * guessed height, so a remembered distance would land elsewhere: they are all laid out for the
+ * moment it takes, after which each keeps its real height.
+ */
+function restorePane(pane: HTMLElement, top: number): void {
+	pane.dataset.restoring = ''
+	jumpPaneTo(pane, top)
+	requestAnimationFrame(() => requestAnimationFrame(() => delete pane.dataset.restoring))
 }
 
-export function useRememberPaneScroll(
+/**
+ * The scroll position of a pane that shows one thing after another, `key` naming the one it shows.
+ * Browser back and forward return to where that one was left; any other arrival goes to `place`
+ * (the top, unless given).
+ *
+ * The position is recorded while the pane scrolls and never read when it changes: by then the pane
+ * already shows the next thing, or is gone. Layout effects, so the listener is off before the pane
+ * is moved for that next thing.
+ */
+export function usePaneScroll(
 	ref: RefObject<HTMLElement | null>,
 	key: string | null,
+	place: (pane: HTMLElement, from: string) => void = (pane) => jumpPaneTo(pane, 0),
 ): void {
-	useEffect(() => {
-		const element = ref.current
-		if (element === null || key === null) return undefined
-		const record = () => rememberPaneScroll(key, element.scrollTop)
-		element.addEventListener('scroll', record, { passive: true })
-		return () => {
-			record()
-			element.removeEventListener('scroll', record)
-		}
+	const navType = useNavigationType()
+	const shown = useRef<string | null>(null)
+	useLayoutEffect(() => {
+		const from = shown.current
+		if (from === key) return
+		shown.current = key
+		const pane = ref.current
+		if (key === null || pane === null) return
+		const left = navType === NavigationType.Pop ? paneScrollCache.get(key) : undefined
+		if (left !== undefined) restorePane(pane, left)
+		// A pane that just appeared is at its top, or where the reader scrolled before hydration.
+		else if (from !== null) place(pane, from)
+		rememberPaneScroll(key, pane.scrollTop)
+		// oxlint-disable-next-line react-hooks/exhaustive-deps -- `place` belongs to the arrival at `key`.
+	}, [ref, key, navType])
+	useLayoutEffect(() => {
+		const pane = ref.current
+		if (key === null || pane === null) return undefined
+		const record = () => rememberPaneScroll(key, pane.scrollTop)
+		pane.addEventListener('scroll', record, { passive: true })
+		return () => pane.removeEventListener('scroll', record)
 	}, [ref, key])
 }
 

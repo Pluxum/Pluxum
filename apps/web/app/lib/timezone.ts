@@ -1,8 +1,8 @@
-import { useSyncExternalStore } from 'react'
 import { useRouteLoaderData } from 'react-router'
 
 import type { loader as rootLoader } from '../root'
 import { formatPreferenceCookie, readCookie } from './cookies'
+import { useBrowserValue } from './hydration'
 
 // Times are shown in the visitor's own time zone. The server cannot know it, so the browser keeps
 // it in a cookie (written once, after the first page): later server-rendered pages already use it.
@@ -63,9 +63,5 @@ const noSubscription = () => () => undefined
  */
 export function useTimeZone(): string {
 	const fromServer = useRouteLoaderData<typeof rootLoader>('root')?.timeZone ?? DEFAULT_TIME_ZONE
-	return useSyncExternalStore(
-		noSubscription,
-		() => browserTimeZone() ?? fromServer,
-		() => fromServer,
-	)
+	return useBrowserValue(noSubscription, () => browserTimeZone() ?? fromServer, fromServer)
 }

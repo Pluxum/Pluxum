@@ -730,8 +730,9 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 				confirmLabel={t`删除主题`}
 				fields={{ intent: 'delete-thread' }}
 			/>
-			{hasSidebar && sidebarOpen && isNarrow && (
-				<BottomSheet isOpen onOpenChange={setSidebarOpen} title={t`主题侧栏`}>
+			{hasSidebar && isNarrow && (
+				// Mounted while closed as well, so it can slide away.
+				<BottomSheet isOpen={sidebarOpen} onOpenChange={setSidebarOpen} title={t`主题侧栏`}>
 					<div className="flex flex-col gap-4 pb-2">
 						<ThreadSidebarSlots thread={thread} />
 					</div>

@@ -81,6 +81,7 @@ function ReactionButton({ post, kind, saved }: { post: PostDto; kind: Kind; save
 				tone="ghost"
 				size="sm"
 				aria-pressed={shown.reacted}
+				data-reaction-unused={shown.count === 0 ? '' : undefined}
 				aria-label={i18n._(shown.reacted ? labels.on : labels.off)}
 				{...{ title: i18n._(shown.reacted ? labels.on : labels.off) }}
 				className={`${shown.count > 0 || showText ? 'px-2' : 'button--icon-only'} ${shown.reacted ? 'text-accent' : 'text-ink-weak'}`}
@@ -95,7 +96,8 @@ function ReactionButton({ post, kind, saved }: { post: PostDto; kind: Kind; save
 					onAnimationEnd={() => setPopping(false)}
 				/>
 				{showText && (
-					<span>
+					// A phone's row has no room for the word; the label still says it.
+					<span className="max-sm:hidden">
 						<Trans>有用</Trans>
 					</span>
 				)}
@@ -124,11 +126,11 @@ function usefulOn(ext: unknown): boolean {
 }
 
 /**
- * `post.footer`: the like button of a post with its count, and 「有用」 (which weighs more in
+ * `post.reactions`: the like button of a post with its count, and 「有用」 (which weighs more in
  * 「热门」) in topics of the categories that have it on. Notes, here or as feed cards, have the
  * like alone.
  */
-export function ReactionsFooter({ post }: { post: PostDto }) {
+export function PostReactions({ post }: { post: PostDto }) {
 	const { i18n } = useLingui()
 	const viewer = useViewer()
 	const thread = useThread()?.thread
@@ -141,7 +143,7 @@ export function ReactionsFooter({ post }: { post: PostDto }) {
 		const useful = showUseful ? saved.useful.count : 0
 		if (saved.like.count === 0 && useful === 0) return null
 		return (
-			<p className="text-ink-weak flex items-center gap-3 px-4 pb-3 text-meta tabular-nums">
+			<p className="text-ink-weak flex items-center gap-3 px-2 text-meta whitespace-nowrap tabular-nums">
 				{saved.like.count > 0 && (
 					<span className="flex items-center gap-1.5">
 						<ThumbsUp aria-hidden size={14} />
@@ -152,7 +154,10 @@ export function ReactionsFooter({ post }: { post: PostDto }) {
 				{useful > 0 && (
 					<span className="flex items-center gap-1.5">
 						<Lightbulb aria-hidden size={14} />
-						<Trans>有用</Trans> {useful}
+						<span className="max-sm:hidden">
+							<Trans>有用</Trans>
+						</span>{' '}
+						{useful}
 						<span className="sr-only">{i18n._(LABELS.useful.count)}</span>
 					</span>
 				)}
@@ -160,9 +165,9 @@ export function ReactionsFooter({ post }: { post: PostDto }) {
 		)
 	}
 	return (
-		<div className="flex items-center gap-1 px-2.5 pb-2">
-			<ReactionButton post={post} kind="like" saved={saved.like} />
+		<>
 			{showUseful && <ReactionButton post={post} kind="useful" saved={saved.useful} />}
-		</div>
+			<ReactionButton post={post} kind="like" saved={saved.like} />
+		</>
 	)
 }

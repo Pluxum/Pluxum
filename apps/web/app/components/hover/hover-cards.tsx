@@ -186,6 +186,15 @@ export function HoverCards() {
 			const anchor = linkOf(event)
 			if (anchor === null) return
 			if (event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget)) return
+			// A quick pointer goes from the link straight onto the card. React has told the card so
+			// already, during this same event, so closing now would have nothing left to stop it.
+			if (
+				event.relatedTarget instanceof Node &&
+				popoverRef.current?.parentElement?.contains(event.relatedTarget)
+			) {
+				cancel()
+				return
+			}
 			maybeExecute(null)
 		}
 		const onFocusIn = (event: FocusEvent) => {

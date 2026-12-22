@@ -1,27 +1,14 @@
-import { useLayoutEffect, useRef } from 'react'
-import {
-	NavigationType,
-	Outlet,
-	useLocation,
-	useNavigationType,
-	useParams,
-	useRouteLoaderData,
-} from 'react-router'
+import { useRef } from 'react'
+import { Outlet, useLocation, useParams, useRouteLoaderData } from 'react-router'
 
 import type { Route } from './+types/forum-stage'
 import { ForumRail } from '../components/shell/rail/rail'
 import { useRailPreference } from '../components/shell/rail-state'
-import {
-	jumpPaneTo,
-	readPaneScroll,
-	rememberPaneScroll,
-	useRememberPaneScroll,
-	useSmoothScroll,
-} from '../components/stage/smooth-scroll'
+import { usePaneScroll, useSmoothScroll } from '../components/stage/smooth-scroll'
 import { useStage } from '../components/stage/stage'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { railMode } from '../lib/rail'
-import { stageShouldRevalidate } from '../lib/revalidate'
+import { pageKeyOf, stageShouldRevalidate } from '../lib/revalidate'
 import type { loader as rootLoader } from '../root'
 import { useHasFilledSlot } from '../slots/slots'
 
@@ -50,22 +37,10 @@ export default function ForumStage({ loaderData }: Route.ComponentProps) {
 	const preference = useRailPreference()
 	const hasThreadSidebar = useHasFilledSlot('thread.sidebar')
 	const mode = railMode(preference, stage.depth, hasThreadSidebar)
-	const navType = useNavigationType()
-	const pageKey = stage.nav && stage.depth === 0 ? `${location.pathname}${location.search}` : null
+	const isPage = stage.nav && stage.depth === 0
 	const pageRef = useRef<HTMLDivElement>(null)
-	useSmoothScroll(pageRef, stage.nav && stage.depth === 0)
-	useRememberPaneScroll(pageRef, pageKey)
-	const scrolledPage = useRef<string | null>(pageKey)
-	useLayoutEffect(() => {
-		const from = scrolledPage.current
-		if (from === pageKey) return
-		scrolledPage.current = pageKey
-		const pane = pageRef.current
-		if (from !== null && pane !== null) rememberPaneScroll(from, pane.scrollTop)
-		if (pageKey === null || pane === null) return
-		const cached = navType === NavigationType.Pop ? readPaneScroll(pageKey) : undefined
-		jumpPaneTo(pane, cached ?? 0)
-	}, [pageKey, navType])
+	useSmoothScroll(pageRef, isPage)
+	usePaneScroll(pageRef, isPage ? pageKeyOf(pathname, location.search) : null)
 
 	if (!stage.nav) return <Outlet />
 
@@ -87,6 +62,7 @@ export default function ForumStage({ loaderData }: Route.ComponentProps) {
 				// A page beside the column: one scrolling pane with a reading width, opening with its head.
 				<div
 					ref={pageRef}
+					data-page-pane
 					className="min-w-0 flex-1 px-4 py-5 [view-transition-name:stage-page] lg:overflow-x-hidden lg:overflow-y-auto lg:px-10 lg:pt-0 lg:pb-8"
 				>
 					<div className={`mx-auto w-full ${stage.wide ? WIDE_PAGE : 'max-w-[1040px]'}`}>

@@ -384,6 +384,8 @@ export type UserProfileDto = Readonly<{
 /** The places in the frontend where extension plugins may show a component of their own. */
 export const UI_SLOTS = [
 	'post.footer',
+	/** In a floor's head and under a note's card: one-press answers to a post (a like, an emoji). */
+	'post.reactions',
 	'post.actions',
 	'thread.sidebar',
 	'thread.view',

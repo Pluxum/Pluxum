@@ -5,10 +5,12 @@ import { useLingui } from '@lingui/react/macro'
 
 import { IconButton } from './button.tsx'
 import { KeyboardScope } from './keyboard-scope.tsx'
+import { useBackToClose } from './navigation-guard.tsx'
 
 /**
  * Accessible mobile bottom sheet built on React Aria's `ModalOverlay` and `Modal`.
- * Uses `dvh` so virtual keyboards never push the header or action controls offscreen.
+ * Uses `dvh` so virtual keyboards never push the header or action controls offscreen. The browser's
+ * back button closes it before it leaves the page.
  */
 export function BottomSheet({
 	isOpen,
@@ -26,6 +28,7 @@ export function BottomSheet({
 	children: React.ReactNode | ((close: () => void) => React.ReactNode)
 }) {
 	const { t } = useLingui()
+	useBackToClose(isOpen && isDismissable, () => onOpenChange(false))
 	const [trackedOpen, setTrackedOpen] = useState(isOpen)
 	const [dragY, setDragY] = useState(0)
 	const [dragging, setDragging] = useState(false)

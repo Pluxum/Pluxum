@@ -7,7 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import { isAnonymousUser } from '../../lib/anonymous'
 import { Replaceable } from '../../lib/replaceable'
-import { PostFooterSlots } from '../../slots/slots'
+import { PostFooterSlots, PostReactionSlots } from '../../slots/slots'
 import { Composer } from '../composer/composer'
 import { StageLink, useStageNavigate } from '../stage/stage'
 import {
@@ -194,11 +194,11 @@ export function NoteCard({
 					)}
 					{opening !== undefined && (
 						<div className="mt-2 flex flex-col gap-2 empty:hidden [&>*]:px-0! [&>*]:pb-0!">
-							<PostFooterSlots post={opening} exclude={['forum-reactions']} />
+							<PostFooterSlots post={opening} />
 						</div>
 					)}
-					<div className="-ml-2.5 flex flex-wrap items-center [&>*]:px-0! [&>*]:pb-0!">
-						{opening !== undefined && <PostFooterSlots post={opening} only={['forum-reactions']} />}
+					<div className="-ml-2.5 flex flex-wrap items-center gap-1">
+						{opening !== undefined && <PostReactionSlots post={opening} />}
 						<StageLink
 							to={href}
 							prefetch="intent"
