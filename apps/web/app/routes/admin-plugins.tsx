@@ -51,6 +51,7 @@ import {
 	type AdminSudoStatus,
 } from '../lib/admin-p4'
 import { localizedTitle } from '../lib/plugin-install'
+import { keepNoticeAcrossReload, takeReloadNotice } from '../lib/reload-notice'
 
 const STATUS_META: Readonly<
 	Record<AdminPluginStatus, { label: MessageDescriptor; tone: TagTone; dot: string }>
@@ -265,6 +266,19 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		})
 	}
 
+	/** Loads the new state. That may reload the page (the plugin set changed), which keeps `message`. */
+	const refreshAfterChange = (pluginId: string | null, message: string) =>
+		keepNoticeAcrossReload({ pluginId, message }, () => revalidator.revalidate())
+
+	useEffect(() => {
+		const notice = takeReloadNotice()
+		if (notice === null) return
+		const { pluginId, message } = notice
+		// oxlint-disable-next-line react/set-state-in-effect -- the server cannot read session storage, so this waits for hydration; it runs once.
+		if (pluginId === null) setInstallNotice(message)
+		else setFeedbackByPlugin((prev) => ({ ...prev, [pluginId]: { tone: 'success', message } }))
+	}, [])
+
 	const clearOptimistic = (pluginId: string) => {
 		setOptimisticEnabled((prev) => {
 			if (!(pluginId in prev)) return prev
@@ -307,13 +321,11 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			})
 			return
 		}
-		await revalidator.revalidate()
+		const message = nextEnabled ? t`插件已启用` : t`插件已停用`
+		await refreshAfterChange(plugin.id, message)
 		clearOptimistic(plugin.id)
 		setTogglingId(null)
-		setPluginFeedback(plugin.id, {
-			tone: 'success',
-			message: nextEnabled ? t`插件已启用` : t`插件已停用`,
-		})
+		setPluginFeedback(plugin.id, { tone: 'success', message })
 	}
 
 	const deletePluginSecret = async (pluginId: string, secretKey: string) => {
@@ -341,11 +353,9 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			setPluginFeedback(pluginId, { tone: 'danger', message })
 			throw new Error(message)
 		}
-		await revalidator.revalidate()
-		setPluginFeedback(pluginId, {
-			tone: 'success',
-			message: t`密钥 ${secretKey} 已删除`,
-		})
+		const message = t`密钥 ${secretKey} 已删除`
+		await refreshAfterChange(pluginId, message)
+		setPluginFeedback(pluginId, { tone: 'success', message })
 	}
 
 	const savePluginConfig = async (
@@ -388,7 +398,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				error: result.message || t`保存插件配置失败，请稍后再试`,
 			}
 		}
-		await revalidator.revalidate()
+		await refreshAfterChange(plugin.id, t`配置已保存`)
 		return { ok: true }
 	}
 
@@ -587,10 +597,10 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								})
 							}
 							onChanged={async (message, uninstalled) => {
-								if (uninstalled) selectPlugin(null)
 								setPluginFeedback(plugin.id, uninstalled ? undefined : { tone: 'success', message })
 								setInstallNotice(uninstalled ? message : null)
-								await revalidator.revalidate()
+								if (uninstalled) selectPlugin(null)
+								await refreshAfterChange(uninstalled ? null : plugin.id, message)
 							}}
 						/>
 					)}
