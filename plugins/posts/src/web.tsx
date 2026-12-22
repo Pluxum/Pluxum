@@ -24,12 +24,12 @@ import {
 import { WeatherBadge, WeatherHeader, WeatherSummary } from './weather/web/weather.tsx'
 import { OutlineSidebar } from './web/outline/outline.tsx'
 import { MarkThreadRead } from './web/reads/mark-read.tsx'
-import { ReactionsFooter } from './web/reactions/reactions.tsx'
+import { PostReactions } from './web/reactions/reactions.tsx'
 import { RevivalDivider, RevivedBadge } from './web/revive/revive.tsx'
 import { AcceptAction, AcceptedMark, SolutionPin, SolvedBadge } from './web/solved/solved.tsx'
 
 export const webPlugins = defineWebPlugins({
-	'forum-reactions': { slots: { 'post.footer': ReactionsFooter } },
+	'forum-reactions': { slots: { 'post.reactions': PostReactions } },
 	'forum-revive': { slots: { 'thread.badges': RevivedBadge, 'post.before': RevivalDivider } },
 	'forum-reads': { slots: { 'thread.view': MarkThreadRead } },
 	'forum-outline': { slots: { 'thread.sidebar': OutlineSidebar } },

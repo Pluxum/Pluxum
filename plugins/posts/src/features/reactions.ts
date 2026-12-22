@@ -54,7 +54,7 @@ const none = (): ReactionSummary => ({
 
 /**
  * Likes and 「有用」 on posts, as an extension of the forum: it keeps its own table, attaches a
- * summary to every post DTO, fills the `post.footer` slot of the frontend and serves one action
+ * summary to every post DTO, fills the `post.reactions` slot of the frontend and serves one action
  * behind the ext ingress. Both count towards the thread's place in 「热门」, each with its own
  * weight (config). Stopping it removes all of that; the reactions stay stored and return with it.
  */
@@ -189,7 +189,7 @@ export class ReactionsFeature extends Feature {
 				load: (threadIds) => this.threadSettings(threadIds),
 			}),
 		)
-		this.onDispose(this.forum.registerUiSlots({ id: REACTIONS_EXT_ID, slots: ['post.footer'] }))
+		this.onDispose(this.forum.registerUiSlots({ id: REACTIONS_EXT_ID, slots: ['post.reactions'] }))
 		this.onDispose(
 			this.api.registerExtAction({
 				extId: REACTIONS_EXT_ID,

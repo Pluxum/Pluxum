@@ -1,7 +1,8 @@
 import { msg, t as tm } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { useLingui } from '@lingui/react/macro'
-import { data, Outlet, useLocation } from 'react-router'
+import { useLayoutEffect, useRef } from 'react'
+import { data, Outlet, useLocation, type ShouldRevalidateFunctionArgs } from 'react-router'
 
 import type { Route } from './+types/admin'
 import { StageLink } from '../components/stage/stage'
@@ -9,6 +10,7 @@ import { PageHeader, SegmentNav, TabIndicator } from '@pluxum/ui'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
+import { onlyPanelChanged } from '../lib/revalidate'
 import { pageTitle } from '../lib/site'
 import { defineStage } from '../lib/stage'
 
@@ -59,6 +61,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 	return { manageRoles: viewer.can.manageRoles }
 }
 
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
+	return onlyPanelChanged(args) ? false : args.defaultShouldRevalidate
+}
+
 export default function AdminRoute({ loaderData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
 	const { pathname } = useLocation()
@@ -69,26 +75,39 @@ export default function AdminRoute({ loaderData }: Route.ComponentProps) {
 	// Roles and checks need `roles.manage`; the list of accounts does not.
 	const pages = manageRoles ? (current?.pages ?? []) : []
 
+	// On a narrow screen the sections scroll sideways; the current one is always in view.
+	const stripRef = useRef<HTMLDivElement>(null)
+	useLayoutEffect(() => {
+		const strip = stripRef.current
+		const tab = strip?.querySelector('[aria-current="page"]')
+		if (current === undefined || !strip || !tab) return
+		const [view, box] = [strip.getBoundingClientRect(), tab.getBoundingClientRect()]
+		if (box.left < view.left) strip.scrollLeft -= view.left - box.left
+		else if (box.right > view.right) strip.scrollLeft += box.right - view.right
+	}, [current])
+
 	return (
 		<>
-			<PageHeader
-				title={t`管理`}
-				actions={
-					<div className="max-w-full overflow-x-auto">
-						<SegmentNav
-							label={t`管理`}
-							name="admin-section"
-							items={SECTIONS.map((section) => ({
-								to: section.to,
-								active: section === current,
-								content: <span className="whitespace-nowrap">{i18n._(section.label)}</span>,
-							}))}
-						/>
-					</div>
-				}
-			/>
+			<div className="contents [&>header]:[view-transition-name:stage-page-head]">
+				<PageHeader
+					title={t`管理`}
+					actions={
+						<div ref={stripRef} className="min-w-0 overflow-x-auto">
+							<SegmentNav
+								label={t`管理`}
+								name="admin-section"
+								items={SECTIONS.map((section) => ({
+									to: section.to,
+									active: section === current,
+									content: <span className="whitespace-nowrap">{i18n._(section.label)}</span>,
+								}))}
+							/>
+						</div>
+					}
+				/>
+			</div>
 			{pages.length > 0 && (
-				<nav className="border-line-soft -mt-2 mb-5 flex gap-4 border-b">
+				<nav className="border-line-soft -mt-2 mb-5 flex gap-4 border-b [view-transition-name:stage-page-tabs]">
 					{pages.map((page) => {
 						const active = isUnder(pathname, page.to)
 						return (

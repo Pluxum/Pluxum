@@ -37,6 +37,13 @@ import type { InsertAttachment } from '@pluxum/sdk/web'
 export type SlotProps = {
 	'post.footer': { post: PostDto }
 	/**
+	 * One-press answers to a post: a like, an emoji with its count. They sit in a row in the floor's
+	 * head, before its number, and in a note's card, so each draws one small button or a few, with no
+	 * room of its own. Mark one nobody has used with `data-reaction-unused`: a floor shows it only
+	 * while the pointer or the keyboard focus is on that floor (always on touch screens).
+	 */
+	'post.reactions': { post: PostDto }
+	/**
 	 * Actions on a post live in its "…" menu, so an extension does not draw a button: it hands its
 	 * menu items to `setMenuItems` (from an effect) and renders only what those items open, such
 	 * as a dialog, or nothing.
@@ -161,7 +168,8 @@ const SLOT_ORDER: Partial<Record<MountedSlot, readonly string[]>> = {
 }
 
 const SLOT_LAST: Partial<Record<MountedSlot, readonly string[]>> = {
-	'post.footer': ['forum-reactions'],
+	// The like stays beside the floor's number whatever other reactions there are.
+	'post.reactions': ['forum-reactions'],
 }
 
 const USER_HEADER_BADGE_EXTS = new Set(['forum-trust', 'forum-bounty', 'forum-agents'])
@@ -285,22 +293,15 @@ function useFilled<S extends MountedSlot>(
 }
 
 /** Renders what running extensions put under a post; nothing when there is none. */
-export function PostFooterSlots({
-	post,
-	only,
-	exclude,
-}: {
-	post: PostDto
-	only?: readonly string[]
-	exclude?: readonly string[]
-}) {
-	return useFilled('post.footer')
-		.filter(([extId]) => {
-			if (only !== undefined && !only.includes(extId)) return false
-			if (exclude !== undefined && exclude.includes(extId)) return false
-			return true
-		})
-		.map(([extId, Component]) => <Component key={extId} post={post} />)
+export function PostFooterSlots({ post }: { post: PostDto }) {
+	return useFilled('post.footer').map(([extId, Component]) => <Component key={extId} post={post} />)
+}
+
+/** Renders the reactions running extensions offer on a post, in a row; nothing when there is none. */
+export function PostReactionSlots({ post }: { post: PostDto }) {
+	return useFilled('post.reactions').map(([extId, Component]) => (
+		<Component key={extId} post={post} />
+	))
 }
 
 /**

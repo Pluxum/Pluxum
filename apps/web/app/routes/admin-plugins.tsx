@@ -12,9 +12,19 @@ import {
 	Trash2,
 	X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+	type RefObject,
+} from 'react'
 import {
 	data,
+	useLocation,
+	useNavigate,
 	useRevalidator,
 	useRouteLoaderData,
 	useSearchParams,
@@ -31,6 +41,8 @@ import {
 } from '../components/admin/plugin-config-form'
 import { ReplacementChoices } from '../components/admin/replacement-choices'
 import { AdminSudoButton, AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
+import { LeaveGuard } from '../components/leave-guard'
+import { jumpPaneTo } from '../components/stage/smooth-scroll'
 import { StageLink } from '../components/stage/stage'
 import {
 	Button,
@@ -53,9 +65,11 @@ import {
 	type AdminPluginStatus,
 	type AdminSudoStatus,
 } from '../lib/admin-p4'
+import { NARROW_QUERY } from '../lib/media'
 import { installedPageConflicts } from '../lib/page-conflicts.server'
 import { localizedTitle } from '../lib/plugin-install'
 import { keepNoticeAcrossReload, takeReloadNotice } from '../lib/reload-notice'
+import { onlyPanelChanged } from '../lib/revalidate'
 import type { loader as rootLoader } from '../root'
 import { pluxumServerContext } from '../server-context'
 
@@ -77,25 +91,86 @@ const UNKNOWN_STATUS_META: { label: MessageDescriptor; tone: TagTone; dot: strin
 
 const PROTECTED_PLUGIN_IDS = new Set(['host-ingress', 'core'])
 
-/** Skip loader refetch when only `?plugin=` changes so selecting plugins stays instant. */
-export function shouldRevalidate({
-	currentUrl,
-	nextUrl,
-	formMethod,
-	defaultShouldRevalidate,
-}: ShouldRevalidateFunctionArgs): boolean {
-	if (!formMethod || formMethod === 'GET') {
-		if (currentUrl.pathname === nextUrl.pathname && currentUrl.search !== nextUrl.search) {
-			const prev = new URLSearchParams(currentUrl.search)
-			const next = new URLSearchParams(nextUrl.search)
-			prev.delete('plugin')
-			next.delete('plugin')
-			prev.sort()
-			next.sort()
-			if (prev.toString() === next.toString()) return false
+/** Selecting a plugin shows data the page already has, so it stays instant. */
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
+	return onlyPanelChanged(args) ? false : args.defaultShouldRevalidate
+}
+
+/** Marks a history entry whose predecessor is this page with no plugin open. */
+const OPENED_FROM_LIST = { pluginOpenedFromList: true } as const
+
+function openedFromList(state: unknown): boolean {
+	return typeof state === 'object' && state !== null && 'pluginOpenedFromList' in state
+}
+
+/** What the page scrolls in: its pane on wide screens, the window on narrow ones. */
+function scrollerOf(content: HTMLElement): HTMLElement {
+	const pane = window.matchMedia(NARROW_QUERY).matches
+		? null
+		: content.closest<HTMLElement>('[data-page-pane]')
+	return pane ?? document.documentElement
+}
+
+function scrollTo(scroller: HTMLElement, top: number): void {
+	if (scroller === document.documentElement) window.scrollTo({ top, behavior: 'instant' })
+	else jumpPaneTo(scroller, top)
+}
+
+/**
+ * Keeps the reader's place while the grid of plugins turns into a narrow list beside a detail and
+ * back: the row they pressed stays under the pointer, and closing returns the grid as it was. On
+ * narrow screens the detail takes the page, from its own top.
+ */
+function usePluginScroll(content: RefObject<HTMLElement | null>, selectedId: string | null) {
+	const pressed = useRef<{ id: string; top: number } | null>(null)
+	const gridTop = useRef<number | null>(null)
+	const previous = useRef(selectedId)
+	useLayoutEffect(() => {
+		const from = previous.current
+		previous.current = selectedId
+		const element = content.current
+		if (element === null || from === selectedId) return
+		const scroller = scrollerOf(element)
+		const rowOf = (id: string) =>
+			element.querySelector<HTMLElement>(`[data-plugin-row="${CSS.escape(id)}"]`)
+		if (selectedId === null) {
+			if (gridTop.current !== null) scrollTo(scroller, gridTop.current)
+			else if (from !== null) rowOf(from)?.scrollIntoView({ block: 'center' })
+			return
 		}
-	}
-	return defaultShouldRevalidate
+		if (window.matchMedia(NARROW_QUERY).matches) {
+			const detail = element.querySelector<HTMLElement>('[data-plugin-detail]')
+			if (detail === null) return
+			const header = document.querySelector<HTMLElement>('header')?.offsetHeight ?? 0
+			scrollTo(scroller, window.scrollY + detail.getBoundingClientRect().top - header - 12)
+			return
+		}
+		if (from !== null) return
+		const row = rowOf(selectedId)
+		if (row === null) return
+		if (pressed.current?.id !== selectedId) row.scrollIntoView({ block: 'nearest' })
+		else {
+			const moved = row.getBoundingClientRect().top - pressed.current.top
+			scrollTo(scroller, scroller.scrollTop + moved)
+		}
+		pressed.current = null
+	}, [content, selectedId])
+	// Where the grid is scrolled to, while it is the grid.
+	useLayoutEffect(() => {
+		const element = content.current
+		if (element === null || selectedId !== null) return undefined
+		const scroller = scrollerOf(element)
+		const target = scroller === document.documentElement ? window : scroller
+		const record = () => {
+			gridTop.current = scroller.scrollTop
+		}
+		record()
+		target.addEventListener('scroll', record, { passive: true })
+		return () => target.removeEventListener('scroll', record)
+	}, [content, selectedId])
+	return useCallback((id: string, row: HTMLElement) => {
+		pressed.current = { id, top: row.getBoundingClientRect().top }
+	}, [])
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -136,6 +211,8 @@ interface PluginFeedback {
 export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
 	const revalidator = useRevalidator()
+	const location = useLocation()
+	const navigate = useNavigate()
 	const [searchParams, setSearchParams] = useSearchParams()
 	const {
 		available,
@@ -158,13 +235,15 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	// Derive selection from React Router's searchParams so revalidation and epoch reloads keep `?plugin=`.
 	const urlPlugin = searchParams.get('plugin') ?? ''
 	const selectedId = urlPlugin !== '' && plugins.some((p) => p.id === urlPlugin) ? urlPlugin : null
-	// Keeps the closing plugin mounted briefly while the right panel slides out.
-	const [renderedId, setRenderedId] = useState<string | null>(selectedId)
-	if (selectedId !== null && renderedId !== selectedId) {
-		setRenderedId(selectedId)
-	}
-	const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-	const detailRef = useRef<HTMLDivElement>(null)
+	const contentRef = useRef<HTMLDivElement>(null)
+	const pressRow = usePluginScroll(contentRef, selectedId)
+	// Neither layout animates in on arrival, only when one takes the other's place.
+	const [arrivedSplit] = useState(selectedId !== null)
+	const [switched, setSwitched] = useState(false)
+	if (!switched && arrivedSplit !== (selectedId !== null)) setSwitched(true)
+	const [configDirty, setConfigDirty] = useState(false)
+	// Set while a change made here reloads the page or takes the plugin away.
+	const leaving = useRef(false)
 
 	const [optimisticEnabled, setOptimisticEnabled] = useState<Record<string, boolean>>({})
 	const [togglingId, setTogglingId] = useState<string | null>(null)
@@ -176,38 +255,39 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const [feedbackByPlugin, setFeedbackByPlugin] = useState<Record<string, PluginFeedback>>({})
 	const adminSudo = useAdminSudo(sudo, sudoCallback)
 
-	const selectPlugin = useCallback(
-		(id: string | null) => {
-			if (closeTimerRef.current !== null) {
-				clearTimeout(closeTimerRef.current)
-				closeTimerRef.current = null
-			}
-			if (id !== null) {
-				setRenderedId(id)
-			} else {
-				closeTimerRef.current = setTimeout(() => {
-					setRenderedId(null)
-					closeTimerRef.current = null
-				}, 300)
-			}
+	// An open detail is one entry in the history, whichever plugin it shows: back closes it.
+	const fromList = openedFromList(location.state)
+	const openPlugin = (id: string, row: HTMLElement) => {
+		pressRow(id, row)
+		setSearchParams(
+			(prev) => {
+				const next = new URLSearchParams(prev)
+				next.set('plugin', id)
+				return next
+			},
+			{
+				replace: selectedId !== null,
+				state: selectedId === null || fromList ? OPENED_FROM_LIST : null,
+				preventScrollReset: true,
+			},
+		)
+	}
+	const dropPlugin = useCallback(
+		() =>
 			setSearchParams(
 				(prev) => {
 					const next = new URLSearchParams(prev)
-					if (id !== null) next.set('plugin', id)
-					else next.delete('plugin')
+					next.delete('plugin')
 					return next
 				},
 				{ replace: true, preventScrollReset: true },
-			)
-		},
+			),
 		[setSearchParams],
 	)
-
-	useEffect(() => {
-		return () => {
-			if (closeTimerRef.current !== null) clearTimeout(closeTimerRef.current)
-		}
-	}, [])
+	const closePlugin = useCallback(() => {
+		if (fromList) void navigate(-1)
+		else dropPlugin()
+	}, [fromList, navigate, dropPlugin])
 
 	useEffect(() => {
 		if (selectedId === null) return undefined
@@ -222,11 +302,11 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			) {
 				return
 			}
-			selectPlugin(null)
+			closePlugin()
 		}
 		window.addEventListener('keydown', onKeyDown)
 		return () => window.removeEventListener('keydown', onKeyDown)
-	}, [selectedId, disablingPlugin, deletingSecret, selectPlugin])
+	}, [selectedId, disablingPlugin, deletingSecret, closePlugin])
 
 	const titleOf = useCallback(
 		(plugin: AdminPluginRecord) => {
@@ -259,9 +339,6 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 
 	const selectedPlugin =
 		selectedId !== null ? (plugins.find((p) => p.id === selectedId) ?? null) : null
-	const activeDetailPlugin =
-		selectedPlugin ??
-		(renderedId !== null ? (plugins.find((p) => p.id === renderedId) ?? null) : null)
 	const splitOpen = selectedPlugin !== null
 
 	const setPluginFeedback = (pluginId: string, feedback: PluginFeedback | undefined) => {
@@ -277,8 +354,14 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	}
 
 	/** Loads the new state. That may reload the page (the plugin set changed), which keeps `message`. */
-	const refreshAfterChange = (pluginId: string | null, message: string) =>
-		keepNoticeAcrossReload({ pluginId, message }, () => revalidator.revalidate())
+	const refreshAfterChange = async (pluginId: string | null, message: string) => {
+		leaving.current = true
+		try {
+			await keepNoticeAcrossReload({ pluginId, message }, () => revalidator.revalidate())
+		} finally {
+			leaving.current = false
+		}
+	}
 
 	useEffect(() => {
 		const notice = takeReloadNotice()
@@ -456,9 +539,13 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 									size="sm"
 									tone={effectiveEnabled ? 'secondary' : 'primary'}
 									isPending={toggling}
+									// Switching a plugin may reload the page, and unsaved settings with it.
 									isDisabled={
-										(effectiveEnabled && isProtected) || (togglingId !== null && !toggling)
+										(effectiveEnabled && isProtected) ||
+										(togglingId !== null && !toggling) ||
+										configDirty
 									}
+									{...(configDirty ? { title: t`请先保存或重置配置` } : {})}
 									onPress={() => {
 										if (effectiveEnabled) {
 											setDisablingPlugin(plugin)
@@ -470,7 +557,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 									{effectiveEnabled ? <Trans>停用</Trans> : <Trans>启用</Trans>}
 								</Button>
 							)}
-							<IconButton size="sm" label={t`关闭详情（Esc）`} onPress={() => selectPlugin(null)}>
+							<IconButton size="sm" label={t`关闭详情（Esc）`} onPress={closePlugin}>
 								<X aria-hidden />
 							</IconButton>
 						</div>
@@ -555,6 +642,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							configuredSecrets={plugin.secretKeys ?? []}
 							revision={plugin.configRevision}
 							onSubmit={(value, meta) => savePluginConfig(plugin, value, meta)}
+							onDirtyChange={setConfigDirty}
 						/>
 					) : (
 						<Notice tone="info">
@@ -586,6 +674,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 											type="button"
 											size="sm"
 											tone="ghost"
+											isDisabled={configDirty}
 											onPress={() => setDeletingSecret({ pluginId: plugin.id, key })}
 										>
 											<Trash2 aria-hidden size={13} />
@@ -611,7 +700,10 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							onChanged={async (message, uninstalled) => {
 								setPluginFeedback(plugin.id, uninstalled ? undefined : { tone: 'success', message })
 								setInstallNotice(uninstalled ? message : null)
-								if (uninstalled) selectPlugin(null)
+								if (uninstalled) {
+									leaving.current = true
+									dropPlugin()
+								}
 								await refreshAfterChange(uninstalled ? null : plugin.id, message)
 							}}
 						/>
@@ -622,7 +714,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	}
 
 	return (
-		<div className="flex flex-col gap-4">
+		<div ref={contentRef} className="flex flex-col gap-4">
 			{safeMode && (
 				<Notice tone="warning" icon={ShieldAlert}>
 					<Trans>安全模式：热变更受限</Trans>
@@ -712,9 +804,10 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 						<EmptyState icon={Puzzle} title={t`没有匹配的插件`} />
 					) : (
 						<div className="relative flex flex-col lg:flex-row lg:items-start">
-							{/* Animated left pane: full-width grid when idle, smoothly narrows into a sidebar list when a plugin is selected. */}
+							{/* A grid on its own, a narrow list beside a detail. The two take each other's place at
+							    once and fade in: cards squeezed from one into the other would rewrap all the way. */}
 							<div
-								className={`@container/plugins min-w-0 transition-[width] duration-300 ease-[var(--stage-ease)] motion-reduce:transition-none ${
+								className={`@container/plugins min-w-0 ${
 									splitOpen
 										? 'max-lg:hidden lg:w-[340px] lg:shrink-0 xl:w-[380px] 2xl:w-[410px]'
 										: 'w-full'
@@ -723,8 +816,8 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								<ul
 									className={
 										splitOpen
-											? 'flex flex-col gap-1.5'
-											: 'grid grid-cols-1 gap-2.5 @[620px]/plugins:grid-cols-2 @[980px]/plugins:grid-cols-3'
+											? `flex flex-col gap-1.5 ${switched ? 'animate-swap-list' : ''}`
+											: `grid grid-cols-1 gap-2.5 @[620px]/plugins:grid-cols-2 @[980px]/plugins:grid-cols-3 ${switched ? 'animate-swap-grid' : ''}`
 									}
 								>
 									{filtered.map((plugin) => {
@@ -748,7 +841,11 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 													<button
 														type="button"
 														aria-current={isSelected ? 'true' : undefined}
-														onClick={() => selectPlugin(isSelected ? null : plugin.id)}
+														data-plugin-row={plugin.id}
+														onClick={(event) => {
+															if (isSelected) closePlugin()
+															else openPlugin(plugin.id, event.currentTarget)
+														}}
 														className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-[2px] border px-3 py-2.5 text-left ${
 															isSelected
 																? 'border-accent bg-selected/60 shadow-[inset_2px_0_0_var(--c-accent)]'
@@ -800,7 +897,8 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 											<li key={plugin.id} className="flex">
 												<button
 													type="button"
-													onClick={() => selectPlugin(plugin.id)}
+													data-plugin-row={plugin.id}
+													onClick={(event) => openPlugin(plugin.id, event.currentTarget)}
 													className="border-line-soft bg-panel hover:border-line hover:bg-hover group flex w-full cursor-pointer flex-col gap-2.5 rounded-[2px] border p-4 text-left"
 												>
 													<div className="flex w-full items-start justify-between gap-2">
@@ -857,40 +955,41 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								</ul>
 							</div>
 
-							{/* Animated right pane: slides & fades in/out while keeping its box during exit. */}
-							<div
-								ref={detailRef}
-								aria-hidden={!splitOpen}
-								inert={!splitOpen}
-								className={`min-w-0 transition-[opacity,translate,margin] duration-300 ease-[var(--stage-ease)] motion-reduce:transition-none ${
-									splitOpen
-										? 'flex-1 translate-x-0 opacity-100 lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] lg:ml-5 lg:max-h-[calc(100vh-var(--h-pane-bar)-32px)] lg:overflow-y-auto'
-										: activeDetailPlugin !== undefined
-											? 'pointer-events-none flex-1 translate-x-4 opacity-0 lg:ml-5 max-lg:h-0 max-lg:overflow-hidden'
-											: 'pointer-events-none h-0 w-0 flex-none translate-x-4 overflow-hidden opacity-0 lg:ml-0'
-								}`}
-							>
-								{activeDetailPlugin && (
+							{/* Keyed by plugin, so each one opens at its own top. */}
+							{selectedPlugin && (
+								<div
+									key={selectedPlugin.id}
+									data-plugin-detail
+									className={`min-w-0 flex-1 lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] lg:ml-5 lg:max-h-[calc(100vh-var(--h-pane-bar)-32px)] lg:overflow-y-auto ${
+										switched ? 'animate-panel-in' : ''
+									}`}
+								>
 									<div className="flex flex-col gap-3">
 										<div className="lg:hidden">
-											<Button
-												type="button"
-												size="sm"
-												tone="ghost"
-												onPress={() => selectPlugin(null)}
-											>
+											<Button type="button" size="sm" tone="ghost" onPress={closePlugin}>
 												<ArrowLeft aria-hidden size={14} />
 												<Trans>返回插件列表</Trans>
 											</Button>
 										</div>
-										{renderDetailPanel(activeDetailPlugin)}
+										{renderDetailPanel(selectedPlugin)}
 									</div>
-								)}
-							</div>
+								</div>
+							)}
 						</div>
 					)}
 				</>
 			)}
+
+			<LeaveGuard
+				dirty={configDirty}
+				released={leaving}
+				leaves={({ currentLocation, nextLocation }) =>
+					currentLocation.pathname !== nextLocation.pathname ||
+					new URLSearchParams(currentLocation.search).get('plugin') !==
+						new URLSearchParams(nextLocation.search).get('plugin')
+				}
+				onDiscard={() => setConfigDirty(false)}
+			/>
 
 			<ConfirmDialog
 				isOpen={disablingPlugin !== null}

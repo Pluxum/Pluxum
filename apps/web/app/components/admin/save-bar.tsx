@@ -1,8 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useBlocker } from 'react-router'
 
-import { Button, FormError, ConfirmDialog } from '@pluxum/ui'
+import { Button, FormError } from '@pluxum/ui'
 import { draftBody, useAdminChange, type GrantDraftItem } from '../../lib/admin'
+import { LeaveGuard } from '../leave-guard'
 
 /**
  * Unsaved changes: a bar at the foot of the pane with save and discard, and a question before
@@ -22,10 +22,6 @@ export function SaveBar({
 	onDiscard: () => void
 }) {
 	const { t } = useLingui()
-	const blocker = useBlocker(
-		({ currentLocation, nextLocation }) =>
-			count > 0 && currentLocation.pathname !== nextLocation.pathname,
-	)
 	return (
 		<>
 			{count > 0 && (
@@ -42,18 +38,7 @@ export function SaveBar({
 					</div>
 				</div>
 			)}
-			<ConfirmDialog
-				isOpen={blocker.state === 'blocked'}
-				onOpenChange={(open) => {
-					if (!open) blocker.reset?.()
-				}}
-				title={t`放弃未保存的修改？`}
-				confirmLabel={t`放弃`}
-				onConfirm={() => {
-					onDiscard()
-					blocker.proceed?.()
-				}}
-			/>
+			<LeaveGuard dirty={count > 0} onDiscard={onDiscard} />
 		</>
 	)
 }

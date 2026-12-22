@@ -1,7 +1,7 @@
 import type { ShouldRevalidateFunctionArgs } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
-import { stageShouldRevalidate } from '../app/lib/revalidate'
+import { onlyPanelChanged, pageKeyOf, stageShouldRevalidate } from '../app/lib/revalidate'
 import { listPathOf, pagePathOf, listShouldRevalidate, pageMotion } from '../app/lib/stage'
 
 describe('standalone page motion', () => {
@@ -198,5 +198,29 @@ describe('3-Depth Stage Manager routing & revalidation', () => {
 				}),
 			),
 		).toBe(true)
+	})
+})
+
+const move = (current: string, next: string, formMethod?: 'GET' | 'POST') =>
+	onlyPanelChanged({ ...args(current, next), formMethod })
+
+describe('panels of a page', () => {
+	it('leaves the open plugin out of the page', () => {
+		expect(pageKeyOf('/admin/plugins', '?plugin=core')).toBe('/admin/plugins')
+		expect(pageKeyOf('/admin/plugins', '?q=a&plugin=core')).toBe('/admin/plugins?q=a')
+		expect(pageKeyOf('/search', '?plugin=core')).toBe('/search?plugin=core')
+	})
+
+	it('knows a navigation that only opens, switches or closes one', () => {
+		expect(move('/admin/plugins', '/admin/plugins?plugin=core')).toBe(true)
+		expect(move('/admin/plugins?plugin=core', '/admin/plugins?plugin=tags')).toBe(true)
+		expect(move('/admin/plugins?plugin=core', '/admin/plugins')).toBe(true)
+	})
+
+	it('still loads for anything else', () => {
+		expect(move('/admin/plugins?plugin=core', '/admin/plugins?q=a&plugin=core')).toBe(false)
+		expect(move('/admin/plugins?plugin=core', '/admin/plugins?plugin=core')).toBe(false)
+		expect(move('/admin/plugins', '/admin/plugins?plugin=core', 'POST')).toBe(false)
+		expect(move('/admin/site', '/admin/plugins?plugin=core')).toBe(false)
 	})
 })

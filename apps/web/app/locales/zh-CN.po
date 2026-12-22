@@ -3714,6 +3714,7 @@ msgstr "放大"
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 #: ../../plugins/posts/src/forks/web/forks.tsx
 #: app/components/admin/save-bar.tsx
+#: app/components/leave-guard.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "放弃"
 msgstr "放弃"
@@ -3742,8 +3743,8 @@ msgstr "放弃并切换"
 msgid "放弃当前回复并切换到「{nextTargetTitle}」？"
 msgstr "放弃当前回复并切换到「{nextTargetTitle}」？"
 
-#: app/components/admin/save-bar.tsx
 #: app/components/forum/post.tsx
+#: app/components/leave-guard.tsx
 msgid "放弃未保存的修改？"
 msgstr "放弃未保存的修改？"
 
@@ -5815,6 +5816,10 @@ msgstr "说明为什么从该楼延伸讨论…"
 #: ../../plugins/posts/src/quotes/web/quotes.tsx
 msgid "说点什么…"
 msgstr "说点什么…"
+
+#: app/routes/admin-plugins.tsx
+msgid "请先保存或重置配置"
+msgstr "请先保存或重置配置"
 
 #: app/components/admin/plugin-config-form.tsx
 msgid "请先修正标红的配置项"

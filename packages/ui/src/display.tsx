@@ -299,7 +299,10 @@ export function PageHeader({
 						</div>
 					)}
 				</div>
-				{actions !== undefined && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+				{actions !== undefined && (
+					// Never wider than the page: a long row of tabs scrolls inside its own box.
+					<div className="flex max-w-full shrink-0 items-center gap-2">{actions}</div>
+				)}
 			</header>
 			{bar && hasDescription && (
 				<p className="text-ink-weak -mt-1 mb-5 break-words max-lg:hidden">{description}</p>

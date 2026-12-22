@@ -38,7 +38,8 @@ export interface PluginConfigFormProps {
 		value: Record<string, unknown>,
 		meta: PluginConfigSubmitMeta,
 	) => Promise<PluginConfigSubmitResult | void> | PluginConfigSubmitResult | void
-	onDirtyChange?: (dirty: boolean, changedCount: number) => void
+	/** Whether leaving now would lose edits: not while they are being saved, nor once the form is gone. */
+	onDirtyChange?: (dirty: boolean) => void
 }
 
 function stripSecretsFromObject(
@@ -297,9 +298,11 @@ export function PluginConfigForm({
 	useEffect(() => {
 		onDirtyRef.current = onDirtyChange
 	}, [onDirtyChange])
+	const unsaved = dirty && !pending
 	useEffect(() => {
-		onDirtyRef.current?.(dirty, changedPaths.size)
-	}, [dirty, changedPaths.size])
+		onDirtyRef.current?.(unsaved)
+		return () => onDirtyRef.current?.(false)
+	}, [unsaved])
 
 	const updateField = (path: string, value: unknown) => {
 		setSavedNotice(false)

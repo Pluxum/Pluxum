@@ -27,6 +27,7 @@ export { FRONTEND_SHARED_MODULES } from './shared-modules.ts'
 
 export const CORE_SLOTS: readonly [
 	'post.footer',
+	'post.reactions',
 	'post.actions',
 	'post.before',
 	'post.after',
@@ -48,6 +49,7 @@ export const CORE_SLOTS: readonly [
 	'thread.header',
 ] = [
 	'post.footer',
+	'post.reactions',
 	'post.actions',
 	'post.before',
 	'post.after',
@@ -107,7 +109,7 @@ export interface ReplaceableComponentProps {
 		/** The role's name in the visitor's language. */
 		label: string
 	}>
-	/** The head of a top-level floor: who wrote it, when, its number and its "…" menu. */
+	/** The head of a top-level floor: who wrote it and when, with `actions` at its end. */
 	readonly PostHeader: Readonly<{
 		post: PostDto
 		/** Position in the thread, 1 for the opening post. */
@@ -116,7 +118,10 @@ export interface ReplaceableComponentProps {
 		byThreadAuthor: boolean
 		/** The link to this floor was just copied. */
 		copied: boolean
-		/** The host's reply button, "…" menu and the dialogs it opens; render it once. */
+		/**
+		 * The end of the head, finished: the floor's reactions, its number (a link to it), the reply
+		 * button, the "…" menu and the dialogs it opens. Render it once.
+		 */
 		actions: ReactNode
 	}>
 	/** One topic in a list of threads. */

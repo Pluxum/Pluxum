@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { scrollIntoViewSmart, Timestamp } from '@pluxum/ui'
+import { scrollIntoViewSmart, Timestamp, whenPageUnlocks } from '@pluxum/ui'
 
 type Floor = Readonly<{
 	number: string
@@ -119,7 +119,8 @@ function Timeline() {
 			</p>
 			<ul
 				ref={list}
-				className="before:bg-line relative flex max-h-[calc(100dvh-10rem)] flex-col overflow-y-auto before:absolute before:top-2 before:bottom-2 before:left-[3px] before:w-px"
+				// A sheet or dialog scrolls its own body: the list is as long as it is there.
+				className="before:bg-line relative flex max-h-[calc(100dvh-10rem)] flex-col overflow-y-auto in-[[role=dialog]]:max-h-none in-[[role=dialog]]:overflow-visible before:absolute before:top-2 before:bottom-2 before:left-[3px] before:w-px"
 			>
 				{floors.map((floor, index) => {
 					const lit = index === active
@@ -128,15 +129,16 @@ function Timeline() {
 							<button
 								type="button"
 								onClick={(event) => {
-									// Close enclosing modal/bottom sheet (if opened from the sidebar toggle button)
-									// before scrolling so the target floor is visible right away.
+									// The sheet or dialog this timeline may be in closes first; the page scrolls
+									// once it is out of the way.
 									event.currentTarget.dispatchEvent(
 										new CustomEvent('pluxum:close-thread-sidebar', { bubbles: true }),
 									)
-									scrollIntoViewSmart(floor.element, {
-										behavior: 'smooth',
-										block: 'start',
-									})
+									requestAnimationFrame(() =>
+										whenPageUnlocks(() =>
+											scrollIntoViewSmart(floor.element, { behavior: 'smooth', block: 'start' }),
+										),
+									)
 								}}
 								aria-current={lit ? 'location' : undefined}
 								className={`group/floor relative block w-full cursor-pointer py-2 pr-1 pl-5 text-left text-meta leading-snug ${

@@ -2,6 +2,7 @@ import { startTransition, StrictMode } from 'react'
 import { hydrateRoot } from 'react-dom/client'
 import { HydratedRouter } from 'react-router/dom'
 
+import { expectHydration } from './lib/hydration'
 import { loadInstalledWebPlugins } from './lib/installed-plugins'
 import { guardViewTransitions } from './lib/view-transition'
 import { loadWebPlugins } from './lib/web-plugins'
@@ -12,6 +13,7 @@ guardViewTransitions()
 // server's. Otherwise this is React Router's default client entry.
 async function hydrate(): Promise<void> {
 	await Promise.all([loadWebPlugins(), loadInstalledWebPlugins()])
+	expectHydration()
 	startTransition(() => {
 		hydrateRoot(
 			document,
