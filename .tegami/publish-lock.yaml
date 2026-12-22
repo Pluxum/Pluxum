@@ -1,26 +1,28 @@
 core:changelogs:
-  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/runtime\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## First release on npm\n\nThe packages for writing Pluxum plugins are published as `@pluxum/*`, all on one\nversion.\n\nStart from `@pluxum/sdk`: it has `definePlugin`, `pluginSchema` and\n`createPluginPackageConfig`, which builds the server entry, browser bundle, styles\nand translations of a plugin package. `@pluxum/domain` has the shared types and\ncontracts, and `@pluxum/ui` the interface components.\n\n`@pluxum/runtime` is the plugin runtime of the Pluxum host. It installs plugins\nfrom npm after a review in the admin panel, loads their frontends, and can roll\nback to an earlier version.\n\nThe built-in forum plugins ship with Pluxum and are not published separately.\n"
-    filename: first-npm-release.md
+  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: patch\n  \"@pluxum/ui\":\n    type: patch\n---\n\n## Site owners choose who draws a component\n\nWhen several extensions replace the same host component, the site owner now picks one on\nthe plugins page, or keeps the built-in one. `MetaDto` lists the choices as `replacements`.\n\n## `@pluxum/domain` is MIT\n\nAll packages a plugin imports are now under the MIT license, and each one ships its license\ntext.\n"
+    filename: component-choice.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@pluxum/sdk\":\n    type: minor\n---\n\n## Types for the forum's services\n\nA plugin in its own repository no longer has to declare the `forum` and `api`\nservices itself. Import `@pluxum/sdk/forum` once and `inject: ['forum', 'api']`\ngives `this.forum` and `this.api` their types:\n\n```ts\nimport type {} from '@pluxum/sdk/forum'\n```\n\nThe types of what a plugin registers with them, such as `UiSlotContribution`,\n`PostHookContribution` and `ExtActionContribution`, are exported from\n`@pluxum/sdk` as well.\n\n`createPluginPackageConfig` now returns a type that tsdown's `defineConfig`\naccepts, so `tsdown.config.ts` can be typechecked.\n"
+    filename: plugin-service-types.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - first-npm-release.md
+      - component-choice.md
+      - plugin-service-types.md
+    id: npm:@pluxum/sdk
+    updated: true
+  - id: npm:@pluxum/runtime
+    updated: true
+  - changelogIds:
+      - component-choice.md
     id: npm:@pluxum/domain
     updated: true
   - changelogIds:
-      - first-npm-release.md
-    id: npm:@pluxum/runtime
-    updated: true
-  - changelogIds:
-      - first-npm-release.md
-    id: npm:@pluxum/sdk
-    updated: true
-  - changelogIds:
-      - first-npm-release.md
+      - component-choice.md
     id: npm:@pluxum/ui
     updated: true
 npm:packages:
-  - id: npm:@pluxum/domain
-  - id: npm:@pluxum/runtime
   - id: npm:@pluxum/sdk
+  - id: npm:@pluxum/runtime
+  - id: npm:@pluxum/domain
   - id: npm:@pluxum/ui
