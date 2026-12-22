@@ -1,3 +1,4 @@
+import type { ForumService } from '@pluxum/sdk'
 import type { ForumCorePlugin } from './index.ts'
 
 /**
@@ -127,7 +128,8 @@ declare module '@pluxum/sdk' {
 	}
 }
 
-export function forumApi(core: ForumCorePlugin): ForumApi {
+/** The `& ForumService` holds the core to what `@pluxum/sdk/forum` promises plugins from npm. */
+export function forumApi(core: ForumCorePlugin): ForumApi & ForumService {
 	const bound = METHODS.map((name) => {
 		const method: (...args: never[]) => unknown = core[name]
 		return [name, method.bind(core)] as const

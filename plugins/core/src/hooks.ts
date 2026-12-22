@@ -1,166 +1,15 @@
+import type { ForumError, ThreadKind } from '@pluxum/domain'
 import type {
-	ErrorKey,
-	ErrorParams,
-	ForumError,
-	ForumErrorCode,
-	Principal,
-	ThreadKind,
-} from '@pluxum/domain'
+	PostAdmitEvent,
+	PostAdmitRejection,
+	PostAfterWriteEvent,
+	PostBeforeWriteEvent,
+	PostHookContribution,
+	PostHookRejection,
+	PostHookRejectionCode,
+} from '@pluxum/sdk'
 import { EXTENSION_TIMEOUT_MS, TIMED_OUT, withTimeout } from './extensions.ts'
 import { CONTRIBUTION_ID } from './policies.ts'
-
-/** A write that is about to happen, handed to synchronous `beforeWrite` hooks for inspection. */
-export type PostBeforeWriteEvent =
-	| Readonly<{
-			kind: 'thread.create'
-			principal: Principal
-			categoryId: string
-			/** `note` for a post to the stream (its `title` is empty). */
-			threadKind: ThreadKind
-			title: string
-			body: string
-	  }>
-	| Readonly<{
-			kind: 'thread.update'
-			principal: Principal
-			categoryId: string
-			threadId: string
-			title: string
-	  }>
-	| Readonly<{
-			kind: 'post.create'
-			principal: Principal
-			categoryId: string
-			threadId: string
-			/** The top-level post it replies inside, or null for a top-level reply. */
-			parentId: string | null
-			body: string
-	  }>
-	| Readonly<{
-			kind: 'post.update'
-			principal: Principal
-			categoryId: string
-			threadId: string
-			postId: string
-			opening: boolean
-			body: string
-	  }>
-
-/**
- * A write that passed validation and permission checks and is about to open its transaction,
- * handed to asynchronous `admit` hooks (rate limits, quotas). Only who is writing and what kind
- * of write it is: the content checks belong to `beforeWrite`.
- */
-export type PostAdmitEvent = Readonly<{
-	kind: PostBeforeWriteEvent['kind']
-	principal: Principal
-}>
-
-export type PostHookRejectionCode = Extract<ForumErrorCode, 'invalid' | 'forbidden'>
-
-/** Returned by an `admit` hook that refuses the write. */
-export type PostAdmitRejection = Readonly<{
-	code?: PostHookRejectionCode | 'rate_limited'
-	message: string
-	/** What went wrong as data, for clients that word it themselves (see `@pluxum/domain` errors). */
-	key?: ErrorKey
-	params?: ErrorParams
-}>
-
-/** Returned by a `beforeWrite` hook when it refuses the write; `code` defaults to `'invalid'`. */
-export type PostHookRejection = Readonly<{
-	code?: PostHookRejectionCode
-	message: string
-	key?: ErrorKey
-	params?: ErrorParams
-}>
-
-/** Facts about a thread or post write that has been committed to the core database. */
-export type PostAfterWriteEvent =
-	| Readonly<{
-			kind: 'thread.created'
-			principal: Principal
-			categoryId: string
-			threadId: string
-			threadRef: string
-			threadKind: ThreadKind
-			postId: string
-			authorId: string
-			title: string
-			body: string
-			createdAt: string
-	  }>
-	| Readonly<{
-			kind: 'thread.updated'
-			principal: Principal
-			categoryId: string
-			/** Where the thread was before this write: differs from `categoryId` after a move. */
-			previousCategoryId: string
-			threadId: string
-			threadRef: string
-			threadKind: ThreadKind
-			postId: string
-			authorId: string
-			title: string
-			body: string
-			pinned: boolean
-			locked: boolean
-			createdAt: string
-	  }>
-	| Readonly<{
-			kind: 'thread.deleted'
-			principal: Principal
-			categoryId: string
-			threadId: string
-			authorId: string
-	  }>
-	| Readonly<{
-			kind: 'post.created'
-			principal: Principal
-			categoryId: string
-			threadId: string
-			threadRef: string
-			threadKind: ThreadKind
-			threadAuthorId: string
-			/** Empty for a note. */
-			threadTitle: string
-			postId: string
-			postNumber: number
-			/** The top-level post this reply sits inside ("楼中楼"), or null for a top-level reply. */
-			parentId: string | null
-			/** Author of that top-level post; null for a top-level reply. */
-			parentAuthorId: string | null
-			/** Inside a floor: the author of the reply it answered, when it answered one. */
-			replyToAuthorId: string | null
-			/** The thread's last activity before this reply ("revived after 400 days"). */
-			previousLastPostAt: string
-			authorId: string
-			body: string
-			createdAt: string
-	  }>
-	| Readonly<{
-			kind: 'post.updated'
-			principal: Principal
-			categoryId: string
-			threadId: string
-			threadRef: string
-			threadTitle: string
-			postId: string
-			postNumber: number
-			authorId: string
-			opening: boolean
-			body: string
-			createdAt: string
-			editedAt: string
-	  }>
-	| Readonly<{
-			kind: 'post.deleted'
-			principal: Principal
-			categoryId: string
-			threadId: string
-			postId: string
-			authorId: string
-	  }>
 
 /**
  * Who a new reply answers, and so who hears about it: inside a floor, the author of the reply it
@@ -176,28 +25,6 @@ export function answeredAuthorOf(
 export function threadPlace(kind: ThreadKind, title: string): string {
 	return kind === 'note' ? '动态' : `《${title}》`
 }
-
-/** Pre-write validation and/or post-write notification contributed by an extension plugin. */
-export type PostHookContribution = Readonly<{
-	/** Stable contribution ID, e.g. `forum-moderation.filter` or `forum-search.indexer`. */
-	id: string
-	/**
-	 * Asynchronous admission before a write opens its transaction: runs after the core's own
-	 * validation and permission checks, and may refuse with `rate_limited`. A hook that throws or
-	 * takes too long is skipped, so a broken limiter never blocks writing.
-	 */
-	admit?: (event: PostAdmitEvent) => PostAdmitRejection | void | Promise<PostAdmitRejection | void>
-	/**
-	 * Synchronous check before a thread or post is created or edited. Returning a rejection aborts
-	 * the write with that error; returning undefined lets it proceed.
-	 */
-	beforeWrite?: (event: PostBeforeWriteEvent) => PostHookRejection | void
-	/**
-	 * Asynchronous notification after a thread or post write has been committed. Failures are
-	 * logged and never roll back the committed write.
-	 */
-	afterWrite?: (event: PostAfterWriteEvent) => void | Promise<void>
-}>
 
 function isRejectionCode(value: unknown): value is PostHookRejectionCode {
 	return value === 'invalid' || value === 'forbidden'

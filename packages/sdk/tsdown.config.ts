@@ -4,6 +4,7 @@ export default defineConfig({
 	entry: {
 		index: 'src/index.ts',
 		web: 'src/web.ts',
+		forum: 'src/forum.ts',
 		build: 'src/build.ts',
 		oxlint: 'src/oxlint.ts',
 	},

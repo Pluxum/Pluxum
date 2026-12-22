@@ -23,7 +23,6 @@ import {
 	type ErrorDetail,
 	type ForumError,
 	type ForumErrorCode,
-	type PermissionDefault,
 	type PermissionGrant,
 	type PermissionModel,
 	type PermissionNodeDef,
@@ -61,6 +60,7 @@ import {
 	userRoles,
 	users,
 } from './database.ts'
+import type { PermissionContribution } from '@pluxum/sdk'
 import { CONTRIBUTION_ID } from './policies.ts'
 
 type Outcome<T> = Result<T, ForumError>
@@ -83,26 +83,6 @@ const notFound = (entity: 'user' | 'category') =>
 	Result.err(failure('not_found', 'entity.not_found', { entity }))
 
 // ── Node registry ────────────────────────────────────────────────────────────────────────────
-
-/** One node as a plugin declares it; `default` null (or absent) means nobody holds it unasked. */
-export type PermissionNodeInput = Readonly<{
-	node: string
-	label: string
-	description?: string
-	default?: PermissionDefault
-	/** Whether a category may override it; default false. */
-	contextual?: boolean
-	/** Whether unauthenticated guests may hold it when granted; implied true when `default === 'guest'`. */
-	guestAllowed?: boolean
-}>
-
-/** The nodes one plugin declares, under its contribution ID (e.g. `forum-messages`). */
-export type PermissionContribution = Readonly<{
-	id: string
-	/** The plugin's name, heading its nodes on the admin page. */
-	label: string
-	nodes: readonly PermissionNodeInput[]
-}>
 
 export type PermissionGroup = Readonly<{ id: string; label: string; nodes: PermissionNodeDef[] }>
 

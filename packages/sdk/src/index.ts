@@ -16,6 +16,7 @@ export const BACKEND_SHARED_MODULES: readonly [
 ] = ['@pluxum/sdk', '@pluxum/sdk/web', 'better-result', 'drizzle-orm', 'drizzle-orm/pg-core']
 
 export { FRONTEND_SHARED_MODULES } from './shared-modules.ts'
+export type * from './services.ts'
 
 /**
  * Version of the plugin contract this host implements, which a plugin's `pluxum.engine` range must

@@ -4,26 +4,8 @@ import {
 	type FooterLinkDto,
 	type FooterLinksDto,
 } from '@pluxum/domain'
+import type { FooterLinkContribution } from '@pluxum/sdk'
 import { CONTRIBUTION_ID } from './policies.ts'
-
-/**
- * Links a plugin puts in the site footer while it runs. Plain data: the frontend draws them, so
- * a plugin needs no frontend code of its own.
- */
-export type FooterLinkContribution = Readonly<{
-	/** The contributor's ID, e.g. `forum-docs`. */
-	id: string
-	/** Title of the column the text `links` go in; contributors with the same title share it. */
-	group?: string
-	/** Text links, shown in the `group` column. */
-	links?: readonly FooterLinkDto[]
-	/** Icon-only links in the footer's bottom row. */
-	icons?: ReadonlyArray<FooterLinkDto & Readonly<{ icon: FooterIcon }>>
-	/** Short plain-text lines for the footer's bottom row (licence, filing number, ...). */
-	notes?: readonly string[]
-	/** Asks for the built-in "站内" column of forum pages. */
-	siteLinks?: boolean
-}>
 
 export const FOOTER_LABEL_MAX = 40
 export const FOOTER_GROUP_MAX = 20

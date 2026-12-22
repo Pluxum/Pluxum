@@ -4,35 +4,9 @@ import {
 	type PaletteCommandDto,
 	type Principal,
 } from '@pluxum/domain'
+import type { PaletteCommandContribution } from '@pluxum/sdk'
 import { checkContributorText, isFooterHref } from './footer.ts'
 import { CONTRIBUTION_ID } from './policies.ts'
-
-/** One entry a plugin puts in the command palette: a place to go. */
-export type PaletteCommandInput = Readonly<{
-	/** Unique within the contributor, e.g. `queue`. */
-	id: string
-	label: string
-	/** The palette's section for it; default `前往`. */
-	group?: string
-	/** Extra words the palette matches besides the label. */
-	keywords?: readonly string[]
-	/** A forum path or an http(s) URL; the frontend navigates to it. */
-	href: string
-	/** Shown only to signed-in viewers; default: everyone, guests included. */
-	signedIn?: boolean
-	/** Shown only to viewers who hold this permission node outside any category. */
-	permission?: string
-}>
-
-/**
- * Commands a plugin offers in the command palette while it runs. Plain data: the frontend draws
- * and runs them, so a plugin needs no frontend code of its own.
- */
-export type PaletteCommandContribution = Readonly<{
-	/** The contributor's ID, e.g. `forum-moderation`. */
-	id: string
-	commands: readonly PaletteCommandInput[]
-}>
 
 export const PALETTE_LABEL_MAX = 40
 export const PALETTE_GROUP_MAX = 20

@@ -72,7 +72,23 @@ import {
 	type UserDto,
 	type UserProfileDto,
 } from '@pluxum/domain'
-import { definePlugin, isUniqueViolation, type PluginDatabase } from '@pluxum/sdk'
+import {
+	definePlugin,
+	isUniqueViolation,
+	type EntityExtensionContribution,
+	type ExtendableEntity,
+	type FooterLinkContribution,
+	type ForumResult,
+	type PaletteCommandContribution,
+	type PermissionContribution,
+	type PluginDatabase,
+	type PostAdmitEvent,
+	type PostAfterWriteEvent,
+	type PostBeforeWriteEvent,
+	type PostHookContribution,
+	type UiSlotContribution,
+	type UserRemovalContribution,
+} from '@pluxum/sdk'
 import { Result } from 'better-result'
 import {
 	and,
@@ -114,17 +130,8 @@ import {
 	EntityExtensionRegistry,
 	UiSlotRegistry,
 	type DtoTransformContribution,
-	type EntityExtensionContribution,
-	type ExtendableEntity,
-	type UiSlotContribution,
 } from './extensions.ts'
-import {
-	PostHookRegistry,
-	type PostAdmitEvent,
-	type PostAfterWriteEvent,
-	type PostBeforeWriteEvent,
-	type PostHookContribution,
-} from './hooks.ts'
+import { PostHookRegistry } from './hooks.ts'
 import {
 	ACTIVITY_WAIT_MAX_MS,
 	ActivityBus,
@@ -151,7 +158,6 @@ import {
 	type CategoryMemberDto,
 	type GrantBatchItem,
 	type GrantChange,
-	type PermissionContribution,
 	type PermissionGroup,
 	type RoleDetail,
 	type RoleInput,
@@ -161,8 +167,8 @@ import {
 } from './roles.ts'
 import { BrandAssetStore, type BrandAsset, type BrandAssetMeta } from './brand.ts'
 import { ForumCoreConfig } from './config.ts'
-import { FooterLinkRegistry, type FooterLinkContribution } from './footer.ts'
-import { PaletteCommandRegistry, type PaletteCommandContribution } from './palette.ts'
+import { FooterLinkRegistry } from './footer.ts'
+import { PaletteCommandRegistry } from './palette.ts'
 import {
 	NotificationChannelRegistry,
 	type NotificationChannelContribution,
@@ -173,17 +179,10 @@ import {
 	SearchProviderRegistry,
 	type SearchProviderContribution,
 } from './search.ts'
-import {
-	GHOST_DISPLAY_NAME,
-	GHOST_HANDLE,
-	GHOST_SUBJECT,
-	UserRemovalRegistry,
-	type UserRemovalContribution,
-} from './removals.ts'
+import { GHOST_DISPLAY_NAME, GHOST_HANDLE, GHOST_SUBJECT, UserRemovalRegistry } from './removals.ts'
 
 export type { ContentRendererContribution } from './content.ts'
 export { GHOST_DISPLAY_NAME, GHOST_HANDLE, GHOST_SUBJECT } from './removals.ts'
-export type { UserRemoval, UserRemovalContribution } from './removals.ts'
 export { ForumCoreConfig } from './config.ts'
 export { BRAND_ASSET_RULES } from './brand.ts'
 export {
@@ -212,18 +211,18 @@ export type UserListDto = Readonly<{
 	page: number
 	pageSize: number
 }>
-export type { FooterLinkContribution } from './footer.ts'
-export type { PaletteCommandContribution, PaletteCommandInput } from './palette.ts'
-export type {
-	DtoTransformContribution,
-	EntityExtensionContribution,
-	ExtendableEntity,
-	UiSlotContribution,
-} from './extensions.ts'
+export type { DtoTransformContribution } from './extensions.ts'
 export { ACTIVITY_WAIT_MAX_MS } from './bus.ts'
 export type { BusChannel, WaitOutcome } from './bus.ts'
 export { answeredAuthorOf, threadPlace } from './hooks.ts'
+// Types a plugin meets through the `forum` service live in the SDK, for plugins outside this repository.
 export type {
+	EntityExtensionContribution,
+	ExtendableEntity,
+	FooterLinkContribution,
+	ForumResult,
+	PaletteCommandContribution,
+	PaletteCommandInput,
 	PostAdmitEvent,
 	PostAdmitRejection,
 	PostAfterWriteEvent,
@@ -231,7 +230,10 @@ export type {
 	PostHookContribution,
 	PostHookRejection,
 	PostHookRejectionCode,
-} from './hooks.ts'
+	UiSlotContribution,
+	UserRemoval,
+	UserRemovalContribution,
+} from '@pluxum/sdk'
 export type { ForumCacheContribution } from './cache.ts'
 export type { FollowGraphContribution, Followed } from './follow-graph.ts'
 export type { NotificationChannelContribution } from './notifications.ts'
@@ -242,9 +244,6 @@ export type {
 	SearchProviderQuery,
 	SearchProviderResult,
 } from './search.ts'
-
-/** Every forum operation resolves to its value or an expected, user-presentable failure. */
-export type ForumResult<T> = Result<T, ForumError>
 
 /** How the cross-category thread list is ordered; see `listRecentThreads`. */
 export type RecentSort = 'active' | 'new' | 'hot'
