@@ -839,7 +839,7 @@ export interface PluginPackageConfig {
 	}
 	readonly inputOptions?: { readonly resolve: { readonly mainFields: string[] } }
 	readonly define?: Readonly<Record<string, string>>
-	readonly copy?: ReadonlyArray<{ readonly from: string; readonly to: string }>
+	readonly copy?: { from: string; to: string }[]
 	// oxlint-disable-next-line typescript/no-explicit-any -- tsdown's own plugin type, without depending on tsdown
 	readonly plugins: any[]
 	readonly dts: false

@@ -24,6 +24,11 @@
 			"types": "./src/web.ts",
 			"default": "./dist/web.mjs"
 		},
+		"./forum": {
+			"development": "./src/forum.ts",
+			"types": "./src/forum.ts",
+			"default": "./dist/forum.mjs"
+		},
 		"./build": {
 			"development": "./src/build.ts",
 			"types": "./src/build.ts",
@@ -93,6 +98,10 @@
 			"./web": {
 				"types": "./dist/web.d.mts",
 				"default": "./dist/web.mjs"
+			},
+			"./forum": {
+				"types": "./dist/forum.d.mts",
+				"default": "./dist/forum.mjs"
 			},
 			"./build": {
 				"types": "./dist/build.d.mts",

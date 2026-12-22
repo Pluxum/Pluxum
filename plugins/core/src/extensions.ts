@@ -5,26 +5,10 @@ import {
 	type PostDto,
 	type Principal,
 	type ThreadDto,
-	type UiSlot,
 	type UiSlotDto,
 } from '@pluxum/domain'
+import type { EntityExtensionContribution, ExtendableEntity, UiSlotContribution } from '@pluxum/sdk'
 import { CONTRIBUTION_ID } from './policies.ts'
-
-/** The entities whose DTOs carry extension data. */
-export type ExtendableEntity = 'thread' | 'post' | 'user'
-
-/** Extra data for threads, posts or users, contributed by an extension plugin that keeps its own tables. */
-export type EntityExtensionContribution = Readonly<{
-	/** The extension's ID, e.g. `forum-reactions`; also the key of its data in a DTO's `ext`. */
-	id: string
-	entity: ExtendableEntity
-	/**
-	 * The extension's data for one page of entities, keyed by entity ID, in a single batch: the
-	 * core calls this once per page, never once per entity. Values must be plain JSON data. An
-	 * entity missing from the result simply gets nothing. `viewer` is who is reading.
-	 */
-	load: (ids: readonly string[], viewer: Principal) => Promise<ReadonlyMap<string, unknown>>
-}>
 
 /** A page waits this long for one extension; after that it is served without that extension. */
 export const EXTENSION_TIMEOUT_MS = 2000
@@ -116,17 +100,6 @@ export class EntityExtensionRegistry {
 		return merged
 	}
 }
-
-/** The slots an extension fills in the frontend, which ships the matching components. */
-export type UiSlotContribution = Readonly<{
-	/** The extension's ID; the frontend looks its components up under this ID. */
-	id: string
-	/**
-	 * Empty for an extension that only serves pages (`WebPluginSpec.pages`): registering still
-	 * tells `/meta` (`extensions`) that it runs, which is what lets the frontend serve its pages.
-	 */
-	slots: readonly UiSlot[]
-}>
 
 /**
  * Which running extension fills which frontend slot. This is metadata only: stopping the

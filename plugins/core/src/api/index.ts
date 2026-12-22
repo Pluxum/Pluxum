@@ -8,7 +8,7 @@ import {
 	parseQueryInt,
 	type Principal,
 } from '@pluxum/domain'
-import { definePlugin, type HttpIngress, type RawScope } from '@pluxum/sdk'
+import { definePlugin, type ApiService, type HttpIngress, type RawScope } from '@pluxum/sdk'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
@@ -157,12 +157,15 @@ async function readJsonPayload(request: Request, fallbackEmpty: unknown): Promis
  * URLs, resolves who is calling and projects results onto the wire contract. Dynamic extensions
  * never mount routes: they contribute handlers to `registerExtAction`, served under `/ext`.
  */
-export class ForumApiPlugin extends definePlugin({
-	id: 'api',
-	inject: ['forum', 'auth', 'ingress'],
-	optional: ['accounts'],
-	provides: 'api',
-}) {
+export class ForumApiPlugin
+	extends definePlugin({
+		id: 'api',
+		inject: ['forum', 'auth', 'ingress'],
+		optional: ['accounts'],
+		provides: 'api',
+	})
+	implements ApiService
+{
 	private readonly extActions = new ExtActionRegistry()
 	private readonly extFiles = new ExtFileRegistry()
 	private readonly rawHandlers = new Map<string, RawHandlerContribution>()
