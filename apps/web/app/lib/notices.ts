@@ -94,6 +94,16 @@ const TEXT: Readonly<Record<NoticeKey, (i18n: I18n, params: Params) => string>> 
 		const level = typeof params?.level === 'number' ? params.level : 0
 		return t(i18n)`你的信任等级已提升至 TL${level}`
 	},
+	'notice.capsule_failed': (i18n, params) => {
+		const title = text(params, 'title')
+		return title
+			? t(i18n)`时间胶囊《${title}》解锁失败，可在帖子下取回原文`
+			: t(i18n)`你的时间胶囊解锁失败，可在帖子下取回原文`
+	},
+	'notice.schedule_failed': (i18n, params) => {
+		const title = text(params, 'title')
+		return title ? t(i18n)`定时发布《${title}》失败` : t(i18n)`你的定时内容发布失败`
+	},
 }
 
 /** A notification title in the visitor's language, or the API's Chinese one. */

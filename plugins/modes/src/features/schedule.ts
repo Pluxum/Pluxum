@@ -1,5 +1,16 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { ForumResult, PostAfterWriteEvent, PostBeforeWriteEvent } from '@pluxum/core'
-import { failure, isEntityId, noticeDetail, noticeFields, type Principal } from '@pluxum/domain'
+import {
+	failure,
+	isEntityId,
+	noticeDetail,
+	noticeFields,
+	validatePostBody,
+	validateThreadTitle,
+	type ForumError,
+	type NoticeDetail,
+	type Principal,
+} from '@pluxum/domain'
 import { deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, asc, count, desc, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm'
@@ -12,6 +23,24 @@ export const SCHEDULE_HOOK_ID = 'forum-schedule.guard'
 export const SCHEDULE_POLICY_ID = 'forum-schedule.unlock'
 
 const DAY_MS = 86_400_000
+const MINUTE_MS = 60_000
+
+/** Posts a member may have waiting in the queue at once. */
+export const SCHEDULE_PENDING_MAX = 20
+/** Failed attempts after which a capsule or a scheduled post is given up on. */
+export const SCHEDULE_ATTEMPTS_MAX = 5
+
+const CREATE_RATE = { limit: 30, windowSeconds: 600 } as const
+
+export const SCHEDULE_PERMISSION_NODES = Object.freeze([
+	{
+		node: 'schedule.manage',
+		label: '管理定时发布',
+		description: '取消他人排队中的定时内容',
+		default: 'admin' as const,
+		contextual: false,
+	},
+])
 
 export const ForumScheduleConfig = z.object({
 	maxScheduleDays: z
@@ -29,6 +58,10 @@ export type CapsuleExt = Readonly<{
 	unlocked: boolean
 	subscriberCount: number
 	subscribed: boolean
+	/** The capsule could not be opened and will not be retried. */
+	failed?: true
+	/** The sealed text of a failed capsule, for its author alone. */
+	sealedBody?: string
 }>
 
 const CreateScheduleInput = z.object({
@@ -52,7 +85,14 @@ const ScheduledPostDto = z.object({
 	status: z.string(),
 	publishedThreadId: z.string().nullable(),
 	publishedPostId: z.string().nullable(),
-	error: z.string().nullable(),
+	/** Why the last attempt failed, worded by its key where there is one. */
+	error: z
+		.object({
+			message: z.string(),
+			key: z.string().optional(),
+			params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+		})
+		.nullable(),
 })
 
 const ScheduledListDto = z.object({
@@ -100,6 +140,31 @@ function parseFutureDate(iso: string, nowMs: number, maxDays: number) {
 	return { ok: true as const, date: d }
 }
 
+function storedError(value: string | null): z.infer<typeof ScheduledPostDto>['error'] {
+	if (value === null) return null
+	try {
+		const parsed = ScheduledPostDto.shape.error.safeParse(JSON.parse(value))
+		if (parsed.success) return parsed.data
+	} catch {
+		// Rows written as plain text.
+	}
+	return { message: value }
+}
+
+function errorColumn(error: ForumError): string {
+	return JSON.stringify({ message: error.message, key: error.key, params: error.params })
+}
+
+/** Refusals that say nothing about the content: the same write may well pass later. */
+function isTransient(error: ForumError): boolean {
+	return error.code === 'rate_limited' || error.code === 'unavailable'
+}
+
+/** 1, 2, 4, 8 minutes after the first, second, third and fourth failure. */
+function retryAt(now: Date, attempts: number): Date {
+	return new Date(now.getTime() + MINUTE_MS * 2 ** (attempts - 1))
+}
+
 function noticeIdFor(postId: string, userId: string): string {
 	return deterministicUuid(`capsule:${postId}:${userId}`)
 }
@@ -124,23 +189,35 @@ export class ScheduleFeature extends Feature {
 		return this.host.config.schedule
 	}
 	private readonly lockedCapsulePosts = new Set<string>()
-	private unlockingPostId: string | null = null
+	/** Set around the one edit that opens a capsule, so no other request gets through with it. */
+	private readonly unsealing = new AsyncLocalStorage<{
+		readonly postId: string
+		readonly authorId: string
+		active: boolean
+	}>()
 
 	override async start(): Promise<void> {
 		const locked = await this.db
 			.select({ postId: timeCapsules.postId })
 			.from(timeCapsules)
-			.where(isNull(timeCapsules.unlockedAt))
+			.where(and(isNull(timeCapsules.unlockedAt), isNull(timeCapsules.failedAt)))
 		for (const row of locked) this.lockedCapsulePosts.add(row.postId)
 
+		this.forum.registerPermissions({
+			id: SCHEDULE_EXT_ID,
+			label: '定时发布',
+			nodes: SCHEDULE_PERMISSION_NODES,
+		})
 		this.forum.registerPermissionPolicy({
 			id: SCHEDULE_POLICY_ID,
-			evaluate: ({ action, resource }) => {
-				if (action !== 'post.edit') return 'abstain'
-				if (this.unlockingPostId !== null && resource.postId === this.unlockingPostId) {
-					return 'allow'
-				}
-				return 'abstain'
+			evaluate: ({ principal, action, resource }) => {
+				const unseal = this.unsealing.getStore()
+				return unseal?.active === true &&
+					action === 'post.edit' &&
+					resource.postId === unseal.postId &&
+					principal.userId === unseal.authorId
+					? 'allow'
+					: 'abstain'
 			},
 		})
 		this.forum.registerPostHook({
@@ -184,6 +261,7 @@ export class ScheduleFeature extends Feature {
 			action: 'create',
 			method: 'POST',
 			login: true,
+			rate: CREATE_RATE,
 			input: CreateScheduleInput,
 			output: ScheduledPostDto,
 			handle: ({ principal, input }) => this.createScheduled(principal, input),
@@ -211,6 +289,7 @@ export class ScheduleFeature extends Feature {
 			action: 'create-capsule',
 			method: 'POST',
 			login: true,
+			rate: CREATE_RATE,
 			input: CreateCapsuleInput,
 			output: CreateCapsuleOutput,
 			handle: ({ principal, input }) => this.createCapsule(principal, input),
@@ -245,7 +324,8 @@ export class ScheduleFeature extends Feature {
 	private beforePostWrite(event: PostBeforeWriteEvent) {
 		if (event.kind !== 'post.update') return undefined
 		if (!this.lockedCapsulePosts.has(event.postId)) return undefined
-		if (this.unlockingPostId === event.postId) return undefined
+		const unseal = this.unsealing.getStore()
+		if (unseal?.active === true && unseal.postId === event.postId) return undefined
 		return failure('forbidden', 'capsule.locked_edit')
 	}
 
@@ -288,6 +368,9 @@ export class ScheduleFeature extends Feature {
 					postId: timeCapsules.postId,
 					unlockAt: timeCapsules.unlockAt,
 					unlockedAt: timeCapsules.unlockedAt,
+					failedAt: timeCapsules.failedAt,
+					authorId: timeCapsules.authorId,
+					sealedBody: timeCapsules.sealedBody,
 				})
 				.from(timeCapsules)
 				.where(inArray(timeCapsules.postId, ids)),
@@ -318,6 +401,10 @@ export class ScheduleFeature extends Feature {
 					unlocked: r.unlockedAt !== null,
 					subscriberCount: countMap.get(r.postId) ?? 0,
 					subscribed: mineSet.has(r.postId),
+					...(r.failedAt === null ? {} : { failed: true as const }),
+					...(r.failedAt !== null && r.authorId === viewer.userId
+						? { sealedBody: r.sealedBody }
+						: {}),
 				},
 			]),
 		)
@@ -346,9 +433,51 @@ export class ScheduleFeature extends Feature {
 		const out = new Map<string, CapsuleExt>()
 		for (const r of rows) {
 			const ext = postMap.get(r.postId)
-			if (ext) out.set(r.threadId, ext)
+			if (!ext) continue
+			const { sealedBody: _, ...shared } = ext
+			out.set(r.threadId, shared)
 		}
 		return out
+	}
+
+	/**
+	 * Holds text kept for later to what posting it now would: length, title, banned words, link
+	 * rules and the poster's limits. Publishing checks again against the rules of that moment.
+	 */
+	private async checkContent(
+		principal: Principal,
+		text: Readonly<{
+			categoryId: string
+			threadId: string
+			note: boolean
+			/** Null for a reply. */
+			title: string | null
+			body: string
+		}>,
+	): Promise<ForumResult<Readonly<{ title: string; body: string }>>> {
+		let title = ''
+		if (text.title !== null) {
+			if (text.note) {
+				if (text.title.trim() !== '') {
+					return Result.err(failure('invalid', 'thread.note_no_title'))
+				}
+			} else {
+				const checked = validateThreadTitle(text.title)
+				if (!checked.ok) return Result.err({ code: 'invalid', ...checked.error })
+				title = checked.value
+			}
+		}
+		const body = validatePostBody(
+			text.body,
+			text.note && text.title !== null ? this.forum.noteBodyMax() : undefined,
+		)
+		if (!body.ok) return Result.err({ code: 'invalid', ...body.error })
+		const screened = await this.forum.screenText(principal, {
+			body: title === '' ? body.value : `${title}\n${body.value}`,
+			categoryId: text.categoryId,
+			threadId: text.threadId,
+		})
+		return screened.isErr() ? Result.err(screened.error) : Result.ok({ title, body: body.value })
 	}
 
 	private async createScheduled(
@@ -360,42 +489,68 @@ export class ScheduleFeature extends Feature {
 		const parsedDate = parseFutureDate(input.scheduledAt, Date.now(), this.config.maxScheduleDays)
 		if (!parsedDate.ok) return Result.err(parsedDate.error)
 
+		let target: Readonly<{ categoryId: string; threadId: string; note: boolean }>
 		if (input.kind === 'thread') {
-			if (!input.categoryId || !isEntityId(input.categoryId)) {
-				return Result.err(failure('not_found', 'entity.not_found', { entity: 'category' }))
-			}
 			const cats = await this.forum.listCategories(principal)
 			const cat = cats.find((c) => c.id === input.categoryId)
 			if (!cat) return Result.err(failure('not_found', 'entity.not_found', { entity: 'category' }))
 			if (!cat.can.createThread) return Result.err(failure('forbidden', 'permission.denied'))
-			if (cat.kind === 'board' && (!input.title || input.title.trim() === '')) {
-				return Result.err(failure('invalid', 'field.required', { field: 'title' }))
-			}
+			target = { categoryId: cat.id, threadId: '', note: cat.kind === 'stream' }
 		} else {
 			if (!input.threadId) {
 				return Result.err(failure('not_found', 'entity.not_found', { entity: 'thread' }))
 			}
 			const located = await this.forum.locateThread(principal, input.threadId)
 			if (located.isErr()) return Result.err(located.error)
-			if (!this.forum.can(principal, 'post.create', located.value.resource)) {
+			const { categoryId } = located.value.resource
+			if (!categoryId || !this.forum.can(principal, 'post.create', located.value.resource)) {
 				return Result.err(failure('forbidden', 'permission.denied'))
 			}
+			target = { categoryId, threadId: located.value.threadId, note: false }
 		}
+		const content = await this.checkContent(principal, {
+			...target,
+			title: input.kind === 'thread' ? (input.title ?? '') : null,
+			body: input.body,
+		})
+		if (content.isErr()) return Result.err(content.error)
 
-		const [row] = await this.db
-			.insert(scheduledPosts)
-			.values({
-				authorId: userId,
-				kind: input.kind,
-				anonymous: input.anonymous ?? false,
-				categoryId: input.categoryId ?? null,
-				threadId: input.threadId ?? null,
-				title: input.title?.trim() ?? null,
-				body: input.body,
-				scheduledAt: parsedDate.date,
-			})
-			.returning()
-		if (!row) throw new Error('Scheduled post insert returned no row')
+		const row = await this.db.transaction(async (tx) => {
+			// One member's requests queue one at a time, so the count below holds.
+			await tx.execute(
+				sql`select pg_advisory_xact_lock(hashtextextended(${`${SCHEDULE_EXT_ID}:${userId}`}, 0))`,
+			)
+			const [queued] = await tx
+				.select({ value: count() })
+				.from(scheduledPosts)
+				.where(
+					and(
+						eq(scheduledPosts.authorId, userId),
+						inArray(scheduledPosts.status, ['pending', 'publishing']),
+					),
+				)
+			if ((queued?.value ?? 0) >= SCHEDULE_PENDING_MAX) return null
+			const [inserted] = await tx
+				.insert(scheduledPosts)
+				.values({
+					authorId: userId,
+					kind: input.kind,
+					anonymous: input.anonymous ?? false,
+					categoryId: input.kind === 'thread' ? target.categoryId : null,
+					threadId: input.kind === 'post' ? target.threadId : null,
+					title: content.value.title === '' ? null : content.value.title,
+					body: content.value.body,
+					scheduledAt: parsedDate.date,
+				})
+				.returning()
+			if (!inserted) throw new Error('Scheduled post insert returned no row')
+			return inserted
+		})
+		if (row === null) {
+			return Result.err(
+				failure('conflict', 'quota.reached', { what: 'scheduled', max: SCHEDULE_PENDING_MAX }),
+			)
+		}
 		return Result.ok(this.toScheduledDto(row))
 	}
 
@@ -408,34 +563,35 @@ export class ScheduleFeature extends Feature {
 			.select()
 			.from(scheduledPosts)
 			.where(eq(scheduledPosts.authorId, userId))
-			.orderBy(desc(scheduledPosts.createdAt))
+			// What is still waiting or needs the author comes first, so the limit never hides it.
+			.orderBy(
+				sql`${scheduledPosts.status} in ('published', 'cancelled')`,
+				desc(scheduledPosts.createdAt),
+			)
 			.limit(50)
 		return Result.ok({ items: rows.map((r) => this.toScheduledDto(r)) })
 	}
 
+	/** Takes a waiting or failed post off the queue. */
 	private async cancelScheduled(
 		principal: Principal,
 		id: string,
 	): Promise<ForumResult<z.infer<typeof CancelOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		if (!isEntityId(id)) {
-			return Result.err(failure('not_found', 'entity.not_found', { entity: 'scheduled_post' }))
-		}
-		const [row] = await this.db.select().from(scheduledPosts).where(eq(scheduledPosts.id, id))
+		const [row] = isEntityId(id)
+			? await this.db.select().from(scheduledPosts).where(eq(scheduledPosts.id, id))
+			: []
 		if (!row) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'scheduled_post' }))
 		}
-		if (row.authorId !== userId && !principal.roles.includes('admin')) {
+		if (row.authorId !== userId && !this.forum.can(principal, 'schedule.manage', {})) {
 			return Result.err(failure('forbidden', 'permission.denied'))
-		}
-		if (row.status !== 'pending') {
-			return Result.ok({ id, cancelled: false })
 		}
 		const [cancelled] = await this.db
 			.update(scheduledPosts)
 			.set({ status: 'cancelled' })
-			.where(and(eq(scheduledPosts.id, id), eq(scheduledPosts.status, 'pending')))
+			.where(and(eq(scheduledPosts.id, id), inArray(scheduledPosts.status, ['pending', 'failed'])))
 			.returning({ id: scheduledPosts.id })
 		return Result.ok({ id, cancelled: Boolean(cancelled) })
 	}
@@ -451,6 +607,15 @@ export class ScheduleFeature extends Feature {
 		const cats = await this.forum.listCategories(principal)
 		const cat = cats.find((c) => c.id === input.categoryId)
 		if (!cat) return Result.err(failure('not_found', 'entity.not_found', { entity: 'category' }))
+		if (!cat.can.createThread) return Result.err(failure('forbidden', 'permission.denied'))
+		const content = await this.checkContent(principal, {
+			categoryId: cat.id,
+			threadId: '',
+			note: cat.kind === 'stream',
+			title: input.title,
+			body: input.body,
+		})
+		if (content.isErr()) return Result.err(content.error)
 
 		const unlockIso = parsedDate.date.toISOString()
 		const created = await this.forum.createThread(principal, {
@@ -460,16 +625,23 @@ export class ScheduleFeature extends Feature {
 			body: '此内容已封存为时间胶囊，到期后自动解封。',
 		})
 		if (created.isErr()) return Result.err(created.error)
-		const openingPostId = await this.forum.openingPostIdOf(created.value.id)
-		if (!openingPostId) throw new Error('Created capsule thread missing opening post')
-
-		await this.db.insert(timeCapsules).values({
-			postId: openingPostId,
-			threadId: created.value.id,
-			authorId: userId,
-			sealedBody: input.body,
-			unlockAt: parsedDate.date,
-		})
+		let openingPostId: string
+		try {
+			const found = await this.forum.openingPostIdOf(created.value.id)
+			if (!found) throw new Error('Created capsule thread missing opening post')
+			openingPostId = found
+			await this.db.insert(timeCapsules).values({
+				postId: openingPostId,
+				threadId: created.value.id,
+				authorId: userId,
+				sealedBody: content.value.body,
+				unlockAt: parsedDate.date,
+			})
+		} catch (error) {
+			// A topic promising a capsule that does not exist must not stay.
+			await this.forum.deleteThread(principal, created.value.id)
+			throw error
+		}
 		this.lockedCapsulePosts.add(openingPostId)
 
 		return Result.ok({
@@ -529,20 +701,33 @@ export class ScheduleFeature extends Feature {
 			eq(scheduledPosts.status, 'pending'),
 			and(
 				eq(scheduledPosts.status, 'publishing'),
-				lte(scheduledPosts.claimedAt, new Date(nowMs - 5 * 60_000)),
+				lte(scheduledPosts.claimedAt, new Date(nowMs - 5 * MINUTE_MS)),
 			),
 		)
 		const [duePosts, dueCapsules] = await Promise.all([
 			this.db
 				.select()
 				.from(scheduledPosts)
-				.where(and(claimable, lte(scheduledPosts.scheduledAt, now)))
+				.where(
+					and(
+						claimable,
+						lte(scheduledPosts.scheduledAt, now),
+						or(isNull(scheduledPosts.nextAttemptAt), lte(scheduledPosts.nextAttemptAt, now)),
+					),
+				)
 				.orderBy(asc(scheduledPosts.scheduledAt))
 				.limit(20),
 			this.db
 				.select()
 				.from(timeCapsules)
-				.where(and(isNull(timeCapsules.unlockedAt), lte(timeCapsules.unlockAt, now)))
+				.where(
+					and(
+						isNull(timeCapsules.unlockedAt),
+						isNull(timeCapsules.failedAt),
+						lte(timeCapsules.unlockAt, now),
+						or(isNull(timeCapsules.nextAttemptAt), lte(timeCapsules.nextAttemptAt, now)),
+					),
+				)
 				.orderBy(asc(timeCapsules.unlockAt))
 				.limit(20),
 		])
@@ -579,10 +764,7 @@ export class ScheduleFeature extends Feature {
 			const prior = await this.forum.scheduledPublication(row.id, row.kind)
 			const result = prior ? Result.ok(prior) : await this.publishScheduled(row)
 			if (result.isErr()) {
-				await this.db
-					.update(scheduledPosts)
-					.set({ status: 'failed', error: result.error.message.slice(0, 500) })
-					.where(ownedClaim)
+				await this.publicationRefused(row, result.error, now)
 				return false
 			}
 			const [completed] = await this.db
@@ -592,6 +774,7 @@ export class ScheduleFeature extends Feature {
 					publishedAt: now,
 					publishedThreadId: result.value.threadId,
 					publishedPostId: result.value.postId,
+					error: null,
 				})
 				.where(ownedClaim)
 				.returning({ id: scheduledPosts.id })
@@ -603,6 +786,48 @@ export class ScheduleFeature extends Feature {
 			})
 			return false
 		}
+	}
+
+	/** Puts a refused publication back in the queue, or gives it up and tells its author. */
+	private async publicationRefused(
+		row: typeof scheduledPosts.$inferSelect,
+		error: ForumError,
+		now: Date,
+	): Promise<void> {
+		const ownedClaim = and(
+			eq(scheduledPosts.id, row.id),
+			eq(scheduledPosts.status, 'publishing'),
+			eq(scheduledPosts.claimedAt, now),
+		)
+		if (isTransient(error)) {
+			// A rate limit says when it lifts; waiting for it is not a failed attempt.
+			const seconds = error.params?.['seconds']
+			const wait = typeof seconds === 'number' ? seconds * 1000 : 5 * MINUTE_MS
+			await this.db
+				.update(scheduledPosts)
+				.set({
+					status: 'pending',
+					nextAttemptAt: new Date(now.getTime() + wait),
+					error: errorColumn(error),
+				})
+				.where(ownedClaim)
+			return
+		}
+		await this.db
+			.update(scheduledPosts)
+			.set({ status: 'failed', error: errorColumn(error) })
+			.where(ownedClaim)
+		const author = await this.forum.getUser(row.authorId)
+		if (author.isErr()) return
+		// No thread ID: losing sight of the thread may be why it failed, and the notice must arrive.
+		await this.forum.deliverNotification({
+			id: deterministicUuid(`schedule:${row.id}`),
+			recipientId: row.authorId,
+			kind: 'schedule.failed',
+			...noticeFields(noticeDetail('notice.schedule_failed', { title: row.title ?? '' })),
+			path: `/u/${author.value.handle}?tab=settings&section=schedule`,
+			createdAt: now.toISOString(),
+		})
 	}
 
 	private async publishScheduled(
@@ -639,53 +864,100 @@ export class ScheduleFeature extends Feature {
 	}
 
 	private async unlockOne(row: typeof timeCapsules.$inferSelect, now: Date): Promise<boolean> {
-		this.unlockingPostId = row.postId
+		let refused: unknown
 		try {
 			const author = await this.forum.principalOf(row.authorId)
-			const updated = await this.forum.updatePost(author, row.postId, { body: row.sealedBody })
-			if (updated.isErr()) {
-				this.log.warn('failed to unlock capsule post', {
-					postId: row.postId,
-					error: updated.error,
-				})
-				return false
-			}
-			await this.db
-				.update(timeCapsules)
-				.set({ unlockedAt: now })
-				.where(eq(timeCapsules.postId, row.postId))
-			this.lockedCapsulePosts.delete(row.postId)
-
-			const [snap, subs] = await Promise.all([
-				this.forum.postSnapshot(row.postId),
-				this.db
-					.select({ userId: capsuleSubscribers.userId })
-					.from(capsuleSubscribers)
-					.where(eq(capsuleSubscribers.postId, row.postId)),
-			])
-			const recipients = new Set<string>([row.authorId, ...subs.map((s) => s.userId)])
-			const path = snap ? `/t/${snap.threadRef}` : '/'
-			const title = snap?.threadTitle ?? ''
-			await Promise.all(
-				[...recipients].map((recipientId) =>
-					this.forum
-						.deliverNotification({
-							id: noticeIdFor(row.postId, recipientId),
-							recipientId,
-							kind: 'capsule.unlocked',
-							...noticeFields(noticeDetail('notice.capsule_unlocked', { title })),
-							path,
-							threadId: row.threadId,
-							postId: row.postId,
-							createdAt: now.toISOString(),
-						})
-						.catch(() => undefined),
-				),
-			)
-			return true
-		} finally {
-			this.unlockingPostId = null
+			const unseal = { postId: row.postId, authorId: row.authorId, active: true }
+			const updated = await this.unsealing.run(unseal, async () => {
+				try {
+					return await this.forum.updatePost(author, row.postId, { body: row.sealedBody })
+				} finally {
+					// Anything the edit left running inherits the store, not the permission.
+					unseal.active = false
+				}
+			})
+			if (updated.isErr()) refused = updated.error
+		} catch (error) {
+			refused = error
 		}
+		if (refused !== undefined) {
+			await this.unlockFailed(row, refused, now)
+			return false
+		}
+		await this.db
+			.update(timeCapsules)
+			.set({ unlockedAt: now, error: null })
+			.where(eq(timeCapsules.postId, row.postId))
+		this.lockedCapsulePosts.delete(row.postId)
+
+		const subs = await this.db
+			.select({ userId: capsuleSubscribers.userId })
+			.from(capsuleSubscribers)
+			.where(eq(capsuleSubscribers.postId, row.postId))
+		await this.notify(
+			row,
+			[row.authorId, ...subs.map((s) => s.userId)],
+			'capsule.unlocked',
+			(title) => noticeDetail('notice.capsule_unlocked', { title }),
+			now,
+		)
+		return true
+	}
+
+	/** Backs off, and after the last attempt leaves the text to its author. */
+	private async unlockFailed(
+		row: typeof timeCapsules.$inferSelect,
+		error: unknown,
+		now: Date,
+	): Promise<void> {
+		this.log.warn('failed to unlock capsule post', { postId: row.postId, error })
+		const attempts = row.attempts + 1
+		const gaveUp = attempts >= SCHEDULE_ATTEMPTS_MAX
+		await this.db
+			.update(timeCapsules)
+			.set({
+				attempts,
+				nextAttemptAt: gaveUp ? null : retryAt(now, attempts),
+				failedAt: gaveUp ? now : null,
+				error: error instanceof Error ? error.message.slice(0, 500) : JSON.stringify(error),
+			})
+			.where(eq(timeCapsules.postId, row.postId))
+		if (!gaveUp) return
+		this.lockedCapsulePosts.delete(row.postId)
+		await this.notify(
+			row,
+			[row.authorId],
+			'capsule.failed',
+			(title) => noticeDetail('notice.capsule_failed', { title }),
+			now,
+		)
+	}
+
+	private async notify(
+		capsule: Readonly<{ postId: string; threadId: string }>,
+		recipientIds: readonly string[],
+		kind: string,
+		detail: (title: string) => NoticeDetail,
+		now: Date,
+	): Promise<void> {
+		const snap = await this.forum.postSnapshot(capsule.postId)
+		const notice = noticeFields(detail(snap?.threadTitle ?? ''))
+		await Promise.all(
+			[...new Set(recipientIds)].map((recipientId) =>
+				this.forum
+					.deliverNotification({
+						id: noticeIdFor(capsule.postId, recipientId),
+						recipientId,
+						kind,
+						...notice,
+						path: snap ? `/t/${snap.threadRef}` : '/',
+						threadId: capsule.threadId,
+						postId: capsule.postId,
+						createdAt: now.toISOString(),
+					})
+					.catch(() => undefined),
+			),
+		)
 	}
 
 	private toScheduledDto(
@@ -702,7 +974,7 @@ export class ScheduleFeature extends Feature {
 			status: row.status,
 			publishedThreadId: row.publishedThreadId,
 			publishedPostId: row.publishedPostId,
-			error: row.error,
+			error: storedError(row.error),
 		}
 	}
 }

@@ -40,19 +40,21 @@ const SaveInput = z.object({
 	body: z.string().max(DRAFT_BODY_MAX),
 })
 
-/** The draft keys a committed write uses up for its author. */
+/**
+ * The draft keys a committed write uses up for its author. A scheduled publication uses up none:
+ * its draft was cleared when it was queued, and what is there now is newer writing.
+ */
 export function spentKeys(event: PostAfterWriteEvent): string[] {
+	if (event.kind !== 'thread.created' && event.kind !== 'post.created') return []
+	if (event.scheduled) return []
 	if (event.kind === 'thread.created') {
 		return event.threadKind === 'note' ? ['note'] : ['topic', 'topic:title']
 	}
-	if (event.kind === 'post.created') {
-		return [
-			event.parentId === null
-				? `reply:${event.threadId}`
-				: `reply:${event.threadId}:${event.parentId}`,
-		]
-	}
-	return []
+	return [
+		event.parentId === null
+			? `reply:${event.threadId}`
+			: `reply:${event.threadId}:${event.parentId}`,
+	]
 }
 
 /**

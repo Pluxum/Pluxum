@@ -10,7 +10,7 @@ import {
 } from '@pluxum/domain'
 import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { migrationsDirOf } from '../migrations-dir.ts'
 import { annotations, annotationsTables } from './database.ts'
@@ -24,6 +24,8 @@ export const ANNOTATIONS_POST_HOOK_ID = 'forum-annotations.sync'
 
 export const QUOTE_TEXT_MAX = 300
 export const ANNOTATION_BODY_MAX = 1000
+/** The most notes one thread lists, newest ones kept. */
+export const ANNOTATION_LIST_MAX = 500
 
 const AuthorDto = z.object({
 	id: z.string(),
@@ -66,13 +68,16 @@ const DeleteInput = z.object({ id: z.string().max(64) })
 const DeleteOutput = z.object({ id: z.string(), deleted: z.boolean() })
 
 function normalizeText(value: string): string {
-	return value
-		.replaceAll(/```[\s\S]*?```|~~~[\s\S]*?~~~/gu, (block) => block.replaceAll(/```|~~~/gu, ' '))
-		.replaceAll(/!\[([^\]]*)\]\([^)]*\)/gu, '$1')
-		.replaceAll(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
-		.replaceAll(/[`*_~>#|]/gu, '')
-		.replaceAll(/\s+/gu, ' ')
-		.trim()
+	return (
+		value
+			.replaceAll(/```[\s\S]*?```|~~~[\s\S]*?~~~/gu, (block) => block.replaceAll(/```|~~~/gu, ' '))
+			// No `[` inside either part, so a long run of brackets stays linear.
+			.replaceAll(/!\[([^[\]]*)\]\([^)[]*\)/gu, '$1')
+			.replaceAll(/\[([^[\]]*)\]\([^)[]*\)/gu, '$1')
+			.replaceAll(/[`*_~>#|]/gu, '')
+			.replaceAll(/\s+/gu, ' ')
+			.trim()
+	)
 }
 
 export function quoteMatchesPost(postBody: string, quoteText: string): boolean {
@@ -139,6 +144,7 @@ export class ForumAnnotationsPlugin extends definePlugin({
 			action: 'create',
 			method: 'POST',
 			login: true,
+			rate: { limit: 30, windowSeconds: 60, bucket: 'annotations' },
 			input: CreateInput,
 			output: AnnotationDto,
 			handle: ({ principal, input }) => this.create(principal, input),
@@ -175,7 +181,9 @@ export class ForumAnnotationsPlugin extends definePlugin({
 			.select()
 			.from(annotations)
 			.where(and(eq(annotations.threadId, located.value.threadId), isNull(annotations.deletedAt)))
-			.orderBy(asc(annotations.createdAt))
+			.orderBy(desc(annotations.createdAt))
+			.limit(ANNOTATION_LIST_MAX)
+		rows.reverse()
 		// In an anonymous thread readers see whose notes they are only for their own.
 		const anonymous = (await this.forum.anonymousThreadIds([located.value.threadId])).size > 0
 		const authors = await this.loadAuthors(
@@ -217,35 +225,28 @@ export class ForumAnnotationsPlugin extends definePlugin({
 		if (quoteText === '') {
 			return Result.err(failure('invalid', 'field.empty', { field: 'annotation_quote' }))
 		}
-		if (Array.from(quoteText).length > QUOTE_TEXT_MAX) {
-			return Result.err(
-				failure('invalid', 'field.too_long', { field: 'annotation_quote', max: QUOTE_TEXT_MAX }),
-			)
-		}
 		const body = input.body.trim()
 		if (body === '') {
 			return Result.err(failure('invalid', 'field.empty', { field: 'annotation_body' }))
 		}
-		if (Array.from(body).length > ANNOTATION_BODY_MAX) {
-			return Result.err(
-				failure('invalid', 'field.too_long', {
-					field: 'annotation_body',
-					max: ANNOTATION_BODY_MAX,
-				}),
-			)
-		}
 		if (!quoteMatchesPost(post.body, quoteText)) {
 			return Result.err(failure('invalid', 'annotations.quote_mismatch'))
 		}
+		// The note reaches the post's author, so it passes what a reply there would.
+		const screened = await this.forum.screenText(principal, {
+			body,
+			categoryId: post.resource.categoryId ?? '',
+			threadId: post.threadId,
+		})
+		if (screened.isErr()) return Result.err(screened.error)
 
-		const prefix = (input.prefix ?? '').slice(-64)
-		const suffix = (input.suffix ?? '').slice(0, 64)
+		const prefix = input.prefix ?? ''
+		const suffix = input.suffix ?? ''
 		const [inserted] = await this.ctx.db
 			.insert(annotations)
 			.values({
 				threadId: post.threadId,
 				postId: post.postId,
-				categoryId: post.resource.categoryId ?? post.threadId,
 				authorId: userId,
 				quoteText,
 				prefix,
@@ -383,14 +384,6 @@ export class ForumAnnotationsPlugin extends definePlugin({
 					.update(annotations)
 					.set({ deletedAt: new Date() })
 					.where(and(eq(annotations.threadId, event.threadId), isNull(annotations.deletedAt)))
-				return
-			case 'thread.updated':
-				if (event.categoryId !== event.previousCategoryId) {
-					await this.ctx.db
-						.update(annotations)
-						.set({ categoryId: event.categoryId })
-						.where(eq(annotations.threadId, event.threadId))
-				}
 				return
 			default:
 		}

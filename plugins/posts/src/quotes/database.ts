@@ -17,7 +17,6 @@ export const quotes = quotesSchema.table(
 	{
 		sourcePostId: uuid('source_post_id').notNull(),
 		sourceThreadId: uuid('source_thread_id').notNull(),
-		sourceAuthorId: uuid('source_author_id').notNull(),
 		targetThreadId: uuid('target_thread_id').notNull(),
 		targetPostId: uuid('target_post_id').notNull(),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

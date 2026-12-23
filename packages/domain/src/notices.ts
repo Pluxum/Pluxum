@@ -24,6 +24,8 @@ export type NoticeSpecs = {
 	'notice.capsule_unlocked': { title: string }
 	'notice.bounty_awarded': { actor: string; amount: number; title: string }
 	'notice.trust_upgraded': { level: number }
+	'notice.capsule_failed': { title: string }
+	'notice.schedule_failed': { title: string }
 }
 export type NoticeKey = keyof NoticeSpecs
 export type NoticeParams = ErrorParams
@@ -51,6 +53,12 @@ export const NOTICE_TEXT: Texts = {
 	'notice.bounty_awarded': ({ actor, amount, title }) =>
 		`${actor} 采纳了你在《${title}》中的回答，获得 ${amount} 积分悬赏`,
 	'notice.trust_upgraded': ({ level }) => `你的信任等级已提升至 TL${level}`,
+	'notice.capsule_failed': ({ title }) =>
+		title
+			? `时间胶囊《${title}》解锁失败，可在帖子下取回原文`
+			: '你的时间胶囊解锁失败，可在帖子下取回原文',
+	'notice.schedule_failed': ({ title }) =>
+		title ? `定时发布《${title}》失败` : '你的定时内容发布失败',
 }
 
 /** A notification title: its key, parameters and Chinese text. */

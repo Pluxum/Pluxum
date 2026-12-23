@@ -150,7 +150,19 @@ describe('ForumCollectionsPlugin', () => {
 		expect((await guest.get(`${EXT}/get?id=${id}`)).body.total).toBe(1)
 		expect((await client(harness, adminUser.id).get(`${EXT}/get?id=${id}`)).body.total).toBe(2)
 		;(await core.deleteThread(admin, one.ref)).unwrap()
-		expect((await guest.get(`${EXT}/get?id=${id}`)).body.collection.items).toBe(1)
+		// Counts cover only what the reader may see: the thread left is in the staff category.
+		expect((await guest.get(`${EXT}/get?id=${id}`)).body.collection.items).toBe(0)
+		expect(
+			(await client(harness, adminUser.id).get(`${EXT}/get?id=${id}`)).body.collection.items,
+		).toBe(1)
+
+		// A follower may leave a collection that turned private.
+		await asAlice.post(`${EXT}/update`, { id, public: false })
+		expect((await asBob.post(`${EXT}/follow`, { id, on: false })).body).toEqual({
+			id,
+			followed: false,
+			followers: 0,
+		})
 
 		expect((await asBob.post(`${EXT}/delete`, { id })).status).toBe(404)
 		expect((await asAlice.post(`${EXT}/delete`, { id })).body).toEqual({ id, deleted: true })

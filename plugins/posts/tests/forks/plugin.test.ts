@@ -21,8 +21,6 @@ describe('ForumForksPlugin', () => {
 
 		const core = harness.runtime.getService('forum')
 		if (!core) throw new Error('the forum service is not active')
-		const forksService = harness.runtime.getService('forks')
-		if (!forksService) throw new Error('the forks service is not active')
 
 		core.registerNotificationChannel({
 			id: 'test.capture',
@@ -105,11 +103,14 @@ describe('ForumForksPlugin', () => {
 		expect(guestForked.thread.ext[FORKS_EXT_ID].forkedFrom.title).toBe('Main Topic')
 		expect(guestForked.thread.ext[FORKS_EXT_ID].forkedFrom.postNumber).toBe(2)
 
-		const edges = await forksService.listEdges()
-		expect(edges).toHaveLength(2)
+		const linksSeenByAdmin = async () =>
+			(await client(harness, adminUser.id).get(`/threads/${original.id}`)).body.thread.ext[
+				FORKS_EXT_ID
+			]
+		expect(await linksSeenByAdmin()).toEqual({ forkedToCount: 2 })
 
 		// Deleting target thread deletes fork link.
 		;(await core.deleteThread(admin, forked.body.threadId)).unwrap()
-		expect(await forksService.listEdges()).toHaveLength(1)
+		expect(await linksSeenByAdmin()).toEqual({ forkedToCount: 1 })
 	})
 })

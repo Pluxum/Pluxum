@@ -10,7 +10,7 @@ import {
 } from '@pluxum/domain'
 import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, countDistinct, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, notInArray, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { migrationsDirOf } from '../migrations-dir.ts'
 import { quotes, quotesTables } from './database.ts'
@@ -103,19 +103,10 @@ export class ForumQuotesPlugin extends definePlugin({
 		const forum: ForumApi = this.forum
 		const api: ForumApiService = this.api
 
-		forum.registerUserRemoval({
-			id: `${QUOTES_EXT_ID}.removal`,
-			remove: async ({ userId, ghostId }) => {
-				await this.ctx.db
-					.update(quotes)
-					.set({ sourceAuthorId: ghostId })
-					.where(eq(quotes.sourceAuthorId, userId))
-			},
-		})
 		forum.registerEntityExtension({
 			id: QUOTES_EXT_ID,
 			entity: 'thread',
-			load: (threadIds) => this.threadQuotes(threadIds),
+			load: (threadIds, viewer) => this.threadQuotes(threadIds, viewer),
 		})
 		forum.registerUiSlots({
 			id: QUOTES_EXT_ID,
@@ -136,40 +127,35 @@ export class ForumQuotesPlugin extends definePlugin({
 		})
 	}
 
-	/** Aggregated thread-to-thread quote edges. */
-	async listEdges(
-		options: Readonly<{ threadIds?: readonly string[]; limit?: number }> = {},
-	): Promise<Array<Readonly<{ sourceThreadId: string; targetThreadId: string; count: number }>>> {
-		const ids = options.threadIds?.filter(isEntityId)
-		if (ids !== undefined && ids.length === 0) return []
-		const limit = Math.min(Math.max(1, options.limit ?? 200), 500)
-		return this.ctx.db
-			.select({
-				sourceThreadId: quotes.sourceThreadId,
-				targetThreadId: quotes.targetThreadId,
-				count: sql<number>`count(*)::int`,
-			})
-			.from(quotes)
-			.where(
-				ids === undefined
-					? undefined
-					: or(inArray(quotes.sourceThreadId, ids), inArray(quotes.targetThreadId, ids)),
-			)
-			.groupBy(quotes.sourceThreadId, quotes.targetThreadId)
-			.orderBy(desc(sql`count(*)`))
-			.limit(limit)
-	}
-
-	/** How many posts quote each of the given threads, for those quoted at all. */
-	async threadQuotes(threadIds: readonly string[]): Promise<Map<string, ThreadQuotes>> {
+	/** How many posts the viewer can see quote each of the given threads, for those quoted at all. */
+	async threadQuotes(
+		threadIds: readonly string[],
+		viewer: Principal,
+	): Promise<Map<string, ThreadQuotes>> {
 		const ids = threadIds.filter(isEntityId)
 		if (ids.length === 0) return new Map()
 		const rows = await this.ctx.db
-			.select({ threadId: quotes.targetThreadId, value: countDistinct(quotes.sourcePostId) })
+			.selectDistinct({
+				threadId: quotes.targetThreadId,
+				sourceThreadId: quotes.sourceThreadId,
+				sourcePostId: quotes.sourcePostId,
+			})
 			.from(quotes)
 			.where(inArray(quotes.targetThreadId, ids))
-			.groupBy(quotes.targetThreadId)
-		return new Map(rows.map((row) => [row.threadId, { quotedBy: row.value }]))
+		if (rows.length === 0) return new Map()
+		// A count that included hidden categories would tell that someone there quoted the thread.
+		const [slugs, categories] = await Promise.all([
+			this.forum.threadCategorySlugs([...new Set(rows.map((row) => row.sourceThreadId))]),
+			this.forum.listCategories(viewer),
+		])
+		const visible = new Set(categories.map((category) => category.slug))
+		const counts = new Map<string, number>()
+		for (const row of rows) {
+			const slug = slugs.get(row.sourceThreadId)
+			if (slug === undefined || !visible.has(slug)) continue
+			counts.set(row.threadId, (counts.get(row.threadId) ?? 0) + 1)
+		}
+		return new Map([...counts].map(([threadId, quotedBy]) => [threadId, { quotedBy }]))
 	}
 
 	/** The newest posts quoting a thread that the principal may see. */
@@ -313,7 +299,6 @@ export class ForumQuotesPlugin extends definePlugin({
 					targets.map((target) => ({
 						sourcePostId: source.postId,
 						sourceThreadId: source.threadId,
-						sourceAuthorId: source.authorId,
 						targetThreadId: target.threadId,
 						targetPostId: target.postId,
 					})),

@@ -27,10 +27,8 @@ export * from './features/reads.ts'
 export * from './features/revive.ts'
 export * from './features/solved.ts'
 export * from './quotes/index.ts'
-// Both solved and quotes export an `excerptOf`: the unqualified name stays with solved (the older
-// export of this package), the quotes one is available as `quoteExcerptOf`.
+// Both solved and quotes export an `excerptOf`: the unqualified name is the solved one.
 export { excerptOf } from './features/solved.ts'
-export { excerptOf as quoteExcerptOf } from './quotes/index.ts'
 export * from './annotations/index.ts'
 export * from './forks/index.ts'
 export * from './tags/index.ts'
@@ -46,11 +44,8 @@ export type PostsApi = Readonly<{
 	registerReactionListener(
 		listener: (event: ReactionChangeEvent) => void | Promise<void>,
 	): () => void
-	/** Reactions received on posts by `userId`, optionally since an ISO instant. */
-	receivedCounts(
-		userId: string,
-		sinceIso?: string,
-	): Promise<Readonly<{ likes: number; useful: number }>>
+	/** Reactions received on posts by `userId`. */
+	receivedCounts(userId: string): Promise<Readonly<{ likes: number; useful: number }>>
 	/** The most reacted of the given posts. */
 	topReactedPosts(
 		postIds: readonly string[],
@@ -60,8 +55,6 @@ export type PostsApi = Readonly<{
 	registerSolutionListener(
 		listener: (event: SolutionChangeEvent) => void | Promise<void>,
 	): () => void
-	/** How many accepted answers `userId` wrote. */
-	acceptedCountByUser(userId: string): Promise<number>
 }>
 
 declare module '@pluxum/sdk' {
@@ -120,10 +113,9 @@ export class ForumPostsPlugin extends definePlugin({
 		}
 		return {
 			registerReactionListener: (listener) => reactions.registerReactionListener(listener),
-			receivedCounts: (userId, sinceIso) => reactions.receivedCounts(userId, sinceIso),
+			receivedCounts: (userId) => reactions.receivedCounts(userId),
 			topReactedPosts: (postIds, limit) => reactions.topReactedPosts(postIds, limit),
 			registerSolutionListener: (listener) => solved.registerSolutionListener(listener),
-			acceptedCountByUser: (userId) => solved.acceptedCountByUser(userId),
 		}
 	}
 }

@@ -10,7 +10,7 @@ import {
 } from '@pluxum/domain'
 import { deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { asc, eq, inArray, max } from 'drizzle-orm'
+import { asc, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { anonymousAliases, anonymousThreads } from '../database.ts'
 import { Feature } from './feature.ts'
@@ -43,9 +43,6 @@ export const ForumAnonymousConfig = z.object({
 		}),
 })
 export type ForumAnonymousConfig = z.infer<typeof ForumAnonymousConfig>
-
-const EnableInput = z.object({ threadId: z.string().max(64) })
-const EnableOutput = z.object({ threadId: z.string(), anonymous: z.boolean() })
 
 const RevealInput = z.object({ threadId: z.string().max(64) })
 const RevealAliasDto = z.object({
@@ -127,15 +124,6 @@ export class AnonymousFeature extends Feature {
 		})
 		this.api.registerExtAction({
 			extId: ANONYMOUS_EXT_ID,
-			action: 'enable',
-			method: 'POST',
-			login: true,
-			input: EnableInput,
-			output: EnableOutput,
-			handle: ({ principal, input }) => this.enableThread(principal, input.threadId),
-		})
-		this.api.registerExtAction({
-			extId: ANONYMOUS_EXT_ID,
 			action: 'reveal',
 			method: 'GET',
 			login: true,
@@ -158,39 +146,6 @@ export class AnonymousFeature extends Feature {
 	): Promise<Map<string, Readonly<{ anonymous: true }>>> {
 		const anon = await this.resolveAnonymousThreadIds(threadIds)
 		return new Map([...anon].map((id) => [id, { anonymous: true }]))
-	}
-
-	private async enableThread(
-		principal: Principal,
-		threadRef: string,
-	): Promise<ForumResult<z.infer<typeof EnableOutput>>> {
-		const userId = principal.userId
-		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		if (!this.config.allowOptIn) {
-			return Result.err(failure('forbidden', 'anonymous.disabled'))
-		}
-		const located = await this.forum.locateThread(principal, threadRef)
-		if (located.isErr()) return Result.err(located.error)
-		const openingId = await this.forum.openingPostIdOf(located.value.threadId)
-		const snap = openingId ? await this.forum.postSnapshot(openingId) : null
-		const isAuthor = snap?.authorId === userId
-		const canModerate = this.forum.can(principal, 'post.delete', located.value.resource)
-		if (!isAuthor && !canModerate) {
-			return Result.err(failure('forbidden', 'permission.denied'))
-		}
-
-		await this.db
-			.insert(anonymousThreads)
-			.values({ threadId: located.value.threadId })
-			.onConflictDoNothing()
-		await this.forum.protectThreads([located.value.threadId])
-		if (snap) {
-			await this.ensureAliases(
-				new Map([[located.value.threadId, new Set([snap.authorId])]]),
-				new Map([[located.value.threadId, snap.authorId]]),
-			)
-		}
-		return Result.ok({ threadId: located.value.threadId, anonymous: true })
 	}
 
 	private async revealThread(
@@ -236,14 +191,15 @@ export class AnonymousFeature extends Feature {
 	): Promise<Map<string, Map<string, { aliasNumber: number; codename: string }>>> {
 		const threadIds = [...neededByThread.keys()].filter(isEntityId).toSorted()
 		if (threadIds.length === 0) return new Map()
+		const ghostId = await this.forum.findGhostId()
 
 		return this.db.transaction(async (tx) => {
 			await tx
 				.insert(anonymousThreads)
 				.values(threadIds.map((threadId) => ({ threadId })))
 				.onConflictDoNothing()
-			await tx
-				.select({ id: anonymousThreads.threadId })
+			const locked = await tx
+				.select({ threadId: anonymousThreads.threadId, nextAlias: anonymousThreads.nextAlias })
 				.from(anonymousThreads)
 				.where(inArray(anonymousThreads.threadId, threadIds))
 				.orderBy(asc(anonymousThreads.threadId))
@@ -252,11 +208,6 @@ export class AnonymousFeature extends Feature {
 				.select()
 				.from(anonymousAliases)
 				.where(inArray(anonymousAliases.threadId, threadIds))
-			const maxRows = await tx
-				.select({ threadId: anonymousAliases.threadId, value: max(anonymousAliases.aliasNumber) })
-				.from(anonymousAliases)
-				.where(inArray(anonymousAliases.threadId, threadIds))
-				.groupBy(anonymousAliases.threadId)
 
 			const out = new Map<string, Map<string, { aliasNumber: number; codename: string }>>()
 			for (const row of existing) {
@@ -268,7 +219,7 @@ export class AnonymousFeature extends Feature {
 				byUser.set(row.userId, { aliasNumber: row.aliasNumber, codename: row.codename })
 			}
 
-			const nextNumByThread = new Map(maxRows.map((r) => [r.threadId, (r.value ?? 0) + 1]))
+			const nextNumByThread = new Map(locked.map((r) => [r.threadId, r.nextAlias]))
 			const toInsert: Array<typeof anonymousAliases.$inferInsert> = []
 
 			for (const [threadId, usersNeeded] of neededByThread) {
@@ -285,7 +236,10 @@ export class AnonymousFeature extends Feature {
 					if (!isEntityId(userId) || byUser.has(userId)) continue
 					const num = nextNumByThread.get(threadId) ?? 1
 					nextNumByThread.set(threadId, num + 1)
-					const codename = userId === opId ? '匿名楼主' : `匿名 #${num}`
+					// Every removed account's posts belong to Ghost, so its one alias must not read
+					// as any particular participant, the author included.
+					const codename =
+						userId === ghostId ? '已注销成员' : userId === opId ? '匿名楼主' : `匿名 #${num}`
 					byUser.set(userId, { aliasNumber: num, codename })
 					toInsert.push({ threadId, userId, aliasNumber: num, codename })
 				}
@@ -293,6 +247,14 @@ export class AnonymousFeature extends Feature {
 
 			if (toInsert.length > 0) {
 				await tx.insert(anonymousAliases).values(toInsert).onConflictDoNothing()
+				for (const { threadId, nextAlias } of locked) {
+					const value = nextNumByThread.get(threadId) ?? nextAlias
+					if (value === nextAlias) continue
+					await tx
+						.update(anonymousThreads)
+						.set({ nextAlias: value })
+						.where(eq(anonymousThreads.threadId, threadId))
+				}
 			}
 			return out
 		})

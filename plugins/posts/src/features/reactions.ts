@@ -3,7 +3,7 @@ import { failure, isEntityId } from '@pluxum/domain'
 import type { Principal } from '@pluxum/domain'
 import { type ForumResult } from '@pluxum/core'
 import { Result } from 'better-result'
-import { and, count, desc, eq, gte, inArray, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ForumPostsConfig } from '../config.ts'
 import { reactions } from '../database.ts'
@@ -83,26 +83,15 @@ export class ReactionsFeature extends Feature {
 		}
 	}
 
-	/** Reaction counts received on posts authored by `userId` (optionally since an ISO instant). */
-	async receivedCounts(
-		userId: string,
-		sinceIso?: string,
-	): Promise<Readonly<{ likes: number; useful: number }>> {
+	/** Reaction counts received on posts authored by `userId`. */
+	async receivedCounts(userId: string): Promise<Readonly<{ likes: number; useful: number }>> {
 		if (!isEntityId(userId)) return { likes: 0, useful: 0 }
-		const since = sinceIso ? new Date(sinceIso) : null
-		const validSince = since !== null && !Number.isNaN(since.getTime()) ? since : null
 		const postIds = await this.forum.postIdsByAuthor(userId)
 		if (postIds.length === 0) return { likes: 0, useful: 0 }
 		const rows = await this.db
 			.select({ kind: reactions.kind, value: count() })
 			.from(reactions)
-			.where(
-				and(
-					inArray(reactions.postId, postIds),
-					sql`${reactions.userId} <> ${userId}`,
-					validSince === null ? undefined : gte(reactions.createdAt, validSince),
-				),
-			)
+			.where(and(inArray(reactions.postId, postIds), sql`${reactions.userId} <> ${userId}`))
 			.groupBy(reactions.kind)
 		let likes = 0
 		let useful = 0
@@ -113,22 +102,21 @@ export class ReactionsFeature extends Feature {
 		return { likes, useful }
 	}
 
-	/** Top reacted posts in a thread (used by live stream recap). */
+	/** The most reacted of the given posts, weighted as for 「热门」 (used by the weekly digest). */
 	async topReactedPosts(
 		postIds: readonly string[],
 		limit = 5,
 	): Promise<Array<Readonly<{ postId: string; score: number }>>> {
 		const ids = postIds.filter(isEntityId)
 		if (ids.length === 0) return []
+		const { likeWeight, usefulWeight } = this.config
+		const score = sql<number>`sum(case when ${reactions.kind} = 'useful' then ${usefulWeight}::int else ${likeWeight}::int end)::int`
 		const rows = await this.db
-			.select({
-				postId: reactions.postId,
-				score: sql<number>`sum(case when ${reactions.kind} = 'useful' then 3 else 1 end)::int`,
-			})
+			.select({ postId: reactions.postId, score })
 			.from(reactions)
 			.where(inArray(reactions.postId, ids))
 			.groupBy(reactions.postId)
-			.orderBy(desc(sql`sum(case when ${reactions.kind} = 'useful' then 3 else 1 end)`))
+			.orderBy(desc(score))
 			.limit(Math.min(Math.max(1, limit), 20))
 		return rows.map((row) => ({ postId: row.postId, score: row.score }))
 	}
@@ -196,6 +184,7 @@ export class ReactionsFeature extends Feature {
 				action: 'react',
 				method: 'POST',
 				login: true,
+				rate: { limit: 60, windowSeconds: 60, bucket: 'reactions' },
 				input: ReactInput,
 				output: ReactionSummary,
 				handle: ({ principal, input }) =>

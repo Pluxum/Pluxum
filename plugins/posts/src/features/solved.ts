@@ -10,7 +10,7 @@ import {
 import { type ForumResult, type PostAfterWriteEvent } from '@pluxum/core'
 import { deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, count, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { solutions } from '../database.ts'
 import { excerptOf } from './solved-excerpt.ts'
@@ -88,16 +88,6 @@ export class SolvedFeature extends Feature {
 		return () => {
 			this.listeners.delete(listener)
 		}
-	}
-
-	/** How many accepted answers `userId` has authored across the forum. */
-	async acceptedCountByUser(userId: string): Promise<number> {
-		if (!isEntityId(userId)) return 0
-		const [row] = await this.db
-			.select({ value: count() })
-			.from(solutions)
-			.where(eq(solutions.answerAuthorId, userId))
-		return row?.value ?? 0
 	}
 
 	private async notifyListeners(event: SolutionChangeEvent): Promise<void> {

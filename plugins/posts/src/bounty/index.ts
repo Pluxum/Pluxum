@@ -50,7 +50,11 @@ export type ThreadBountyExt = Readonly<{
 	status: string
 	expiresAt: string
 	winnerPostId: string | null
+	/** Whether the viewer may award it: the sponsor, or a holder of `bounty.manage` there. */
+	canAward: boolean
 }>
+
+export const BOUNTY_MANAGE_NODE = 'bounty.manage'
 
 export type UserPointsExt = Readonly<{
 	balance: number
@@ -86,8 +90,9 @@ const LedgerEntryDto = z.object({
 const WalletDto = z.object({
 	userId: z.string(),
 	balance: z.number().int(),
-	earnedTotal: z.number().int(),
-	spentTotal: z.number().int(),
+	/** The totals and the ledger go only to the account itself and to `bounty.manage`. */
+	earnedTotal: z.number().int().optional(),
+	spentTotal: z.number().int().optional(),
 	ledger: z.array(LedgerEntryDto),
 })
 
@@ -128,7 +133,7 @@ export class ForumBountyPlugin extends definePlugin({
 		this.forum.registerEntityExtension({
 			id: BOUNTY_EXT_ID,
 			entity: 'thread',
-			load: (threadIds) => this.threadExt(threadIds),
+			load: (threadIds, viewer) => this.threadExt(threadIds, viewer),
 		})
 		this.forum.registerEntityExtension({
 			id: BOUNTY_EXT_ID,
@@ -146,19 +151,34 @@ export class ForumBountyPlugin extends definePlugin({
 				'user.profile.tabs',
 			],
 		})
+		this.forum.registerPermissions({
+			id: BOUNTY_EXT_ID,
+			label: '积分悬赏',
+			nodes: [
+				{
+					node: BOUNTY_MANAGE_NODE,
+					label: '管理悬赏与积分',
+					description: '代发起人颁发悬赏，查看他人的积分明细',
+					default: 'moderator',
+					contextual: true,
+				},
+			],
+		})
 		this.forum.registerPostHook({
 			id: BOUNTY_HOOK_ID,
 			afterWrite: (event) => this.onPostWritten(event),
 		})
 		this.posts.registerReactionListener(async (event) => {
 			if (!event.on || event.postAuthorId === event.actorId) return
-			if (this.ctx.config.reactionReward <= 0) return
-			await this.creditPoints(
-				event.postAuthorId,
-				this.ctx.config.reactionReward,
-				'reaction.received',
-				event.postId,
-			)
+			// Points are public, so a change would name the author of an anonymous post.
+			if (await this.isAnonymous(event.threadId)) return
+			await this.creditPoints({
+				userId: event.postAuthorId,
+				amount: this.ctx.config.reactionReward,
+				reason: event.kind === 'useful' ? 'reaction.useful' : 'reaction.received',
+				refId: event.postId,
+				actorId: event.actorId,
+			})
 		})
 		this.posts.registerSolutionListener(async (event) => {
 			if (event.postId === null || event.answerAuthorId === null) return
@@ -219,11 +239,35 @@ export class ForumBountyPlugin extends definePlugin({
 		}
 	}
 
-	async threadExt(threadIds: readonly string[]): Promise<Map<string, ThreadBountyExt>> {
+	async threadExt(
+		threadIds: readonly string[],
+		viewer: Principal,
+	): Promise<Map<string, ThreadBountyExt>> {
 		const ids = threadIds.filter(isEntityId)
 		if (ids.length === 0) return new Map()
 		const rows = await this.ctx.db.select().from(bounties).where(inArray(bounties.threadId, ids))
-		return new Map(rows.map((r) => [r.threadId, this.toBountyDto(r)]))
+		return new Map(
+			await Promise.all(
+				rows.map(async (r) => {
+					const ext = { ...this.toBountyDto(r), canAward: await this.mayAward(viewer, r) }
+					return [r.threadId, ext] as const
+				}),
+			),
+		)
+	}
+
+	private async mayAward(
+		principal: Principal,
+		row: typeof bounties.$inferSelect,
+	): Promise<boolean> {
+		if (principal.userId === null || row.status !== 'open') return false
+		if (row.sponsorId === principal.userId) return true
+		const located = await this.forum.locateThread(principal, row.threadId)
+		return located.isOk() && this.forum.can(principal, BOUNTY_MANAGE_NODE, located.value.resource)
+	}
+
+	private async isAnonymous(threadId: string): Promise<boolean> {
+		return (await this.forum.anonymousThreadIds([threadId])).size > 0
 	}
 
 	async userExt(userIds: readonly string[]): Promise<Map<string, UserPointsExt>> {
@@ -253,15 +297,30 @@ export class ForumBountyPlugin extends definePlugin({
 		return retry
 	}
 
-	private async creditPoints(
-		userId: string,
-		amount: number,
-		reason: string,
-		refId?: string,
-	): Promise<void> {
-		if (!isEntityId(userId) || amount <= 0) return
+	/** Adds points once: a repeat of the same reason, subject and actor changes nothing. */
+	private async creditPoints(entry: {
+		userId: string
+		amount: number
+		reason: string
+		refId: string
+		actorId: string
+	}): Promise<void> {
+		const { userId, amount } = entry
+		if (amount <= 0) return
 		await this.ctx.db.transaction(async (tx) => {
 			await this.ensureAccountTx(tx, userId)
+			const [added] = await tx
+				.insert(pointLedger)
+				.values({
+					userId,
+					delta: amount,
+					reason: entry.reason,
+					refId: entry.refId,
+					actorId: entry.actorId,
+				})
+				.onConflictDoNothing()
+				.returning({ id: pointLedger.id })
+			if (!added) return
 			await tx
 				.update(pointAccounts)
 				.set({
@@ -270,12 +329,6 @@ export class ForumBountyPlugin extends definePlugin({
 					updatedAt: new Date(),
 				})
 				.where(eq(pointAccounts.userId, userId))
-			await tx.insert(pointLedger).values({
-				userId,
-				delta: amount,
-				reason,
-				refId: refId ?? null,
-			})
 		})
 	}
 
@@ -284,18 +337,18 @@ export class ForumBountyPlugin extends definePlugin({
 			await this.refundThreadIfOpen(event.threadId, 'bounty.cancelled')
 			return
 		}
-		if (event.kind === 'thread.created' || event.kind === 'post.created') {
-			if (this.ctx.config.postReward > 0) {
-				await this.creditPoints(
-					event.authorId,
-					this.ctx.config.postReward,
-					event.kind,
-					event.postId,
-				)
-			}
-		}
+		if (event.kind !== 'thread.created' && event.kind !== 'post.created') return
+		if (event.anonymous) return
+		await this.creditPoints({
+			userId: event.authorId,
+			amount: this.ctx.config.postReward,
+			reason: event.kind,
+			refId: event.postId,
+			actorId: event.authorId,
+		})
 	}
 
+	/** Reads only: an account that never earned or spent holds the initial balance. */
 	async getWallet(
 		principal: Principal,
 		requestedUserId?: string,
@@ -307,22 +360,26 @@ export class ForumBountyPlugin extends definePlugin({
 		const user = await this.forum.getUser(targetId)
 		if (user.isErr()) return Result.err(user.error)
 
-		const account = await this.ctx.db.transaction((tx) => this.ensureAccountTx(tx, targetId))
-		const showLedger = principal.userId === targetId || principal.roles.includes('admin')
-		const entries = showLedger
-			? await this.ctx.db
-					.select()
-					.from(pointLedger)
-					.where(eq(pointLedger.userId, targetId))
-					.orderBy(desc(pointLedger.createdAt))
-					.limit(30)
-			: []
+		const [account] = await this.ctx.db
+			.select()
+			.from(pointAccounts)
+			.where(eq(pointAccounts.userId, targetId))
+		const balance = account?.balance ?? this.ctx.config.initialBalance
+		if (principal.userId !== targetId && !this.forum.can(principal, BOUNTY_MANAGE_NODE)) {
+			return Result.ok({ userId: targetId, balance, ledger: [] })
+		}
+		const entries = await this.ctx.db
+			.select()
+			.from(pointLedger)
+			.where(eq(pointLedger.userId, targetId))
+			.orderBy(desc(pointLedger.createdAt))
+			.limit(30)
 
 		return Result.ok({
 			userId: targetId,
-			balance: account.balance,
-			earnedTotal: account.earnedTotal,
-			spentTotal: account.spentTotal,
+			balance,
+			earnedTotal: account?.earnedTotal ?? 0,
+			spentTotal: account?.spentTotal ?? 0,
 			ledger: entries.map((e) => ({
 				id: e.id,
 				delta: e.delta,
@@ -353,6 +410,9 @@ export class ForumBountyPlugin extends definePlugin({
 		const snap = openingId ? await this.forum.postSnapshot(openingId) : null
 		if (!snap || snap.authorId !== userId) {
 			return Result.err(failure('forbidden', 'permission.denied'))
+		}
+		if (await this.isAnonymous(located.value.threadId)) {
+			return Result.err(failure('forbidden', 'bounty.anonymous'))
 		}
 
 		const days = input.days ?? this.ctx.config.defaultDays
@@ -394,6 +454,7 @@ export class ForumBountyPlugin extends definePlugin({
 				delta: -input.amount,
 				reason: 'bounty.escrow',
 				refId: located.value.threadId,
+				actorId: userId,
 			})
 			const [row] = await tx
 				.insert(bounties)
@@ -436,8 +497,11 @@ export class ForumBountyPlugin extends definePlugin({
 		if (!row || row.status !== 'open') {
 			return Result.err(failure('invalid', 'bounty.not_open'))
 		}
-		if (row.sponsorId !== userId && !principal.roles.includes('admin')) {
+		if (!(await this.mayAward(principal, row))) {
 			return Result.err(failure('forbidden', 'permission.denied'))
+		}
+		if (await this.isAnonymous(post.threadId)) {
+			return Result.err(failure('forbidden', 'bounty.anonymous'))
 		}
 		if (post.authorId === row.sponsorId) {
 			return Result.err(failure('forbidden', 'permission.denied'))
@@ -452,7 +516,8 @@ export class ForumBountyPlugin extends definePlugin({
 		postId: string,
 		answerAuthorId: string,
 	): Promise<z.infer<typeof BountyDto> | null> {
-		if (!isEntityId(threadId) || !isEntityId(postId) || !isEntityId(answerAuthorId)) return null
+		// Paying out would show who wrote the answer; an older bounty there expires and is refunded.
+		if (await this.isAnonymous(threadId)) return null
 		const now = new Date()
 		const updated = await this.ctx.db.transaction(async (tx) => {
 			const [open] = await tx
@@ -493,6 +558,7 @@ export class ForumBountyPlugin extends definePlugin({
 				delta: settled.amount,
 				reason: 'bounty.won',
 				refId: threadId,
+				actorId: answerAuthorId,
 			})
 			return settled
 		})
@@ -554,6 +620,7 @@ export class ForumBountyPlugin extends definePlugin({
 				delta: refunded.amount,
 				reason,
 				refId: threadId,
+				actorId: refunded.sponsorId,
 			})
 			return true
 		})

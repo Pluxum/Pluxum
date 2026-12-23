@@ -178,6 +178,7 @@ export type ErrorSpecs = {
 	'bounty.already_exists': undefined
 	'bounty.not_open': undefined
 	'bounty.invalid_amount': { min: number; max: number }
+	'bounty.anonymous': undefined
 	'schedule.in_past': undefined
 	'schedule.too_far': { days: number }
 	'capsule.already_exists': undefined
@@ -411,6 +412,7 @@ export const ERROR_TEXT: Texts = {
 	'bounty.already_exists': () => '这个主题已经发起过悬赏了',
 	'bounty.not_open': () => '该悬赏已结束或已取消',
 	'bounty.invalid_amount': ({ min, max }) => `悬赏积分需在 ${min} 到 ${max} 之间`,
+	'bounty.anonymous': () => '匿名主题不支持悬赏',
 	'schedule.in_past': () => '计划时间必须晚于当前时间',
 	'schedule.too_far': ({ days }) => `计划时间不能超过 ${days} 天后`,
 	'capsule.already_exists': () => '这个帖子已经封存为时间胶囊了',

@@ -5,7 +5,7 @@ import {
 	createTestRuntime,
 } from '@pluxum/runtime/testing'
 import { describe, expect, it } from 'vitest'
-import { ForumModesPlugin, LIVE_EXT_ID, MODES_MIGRATIONS_DIR } from '../src'
+import { ForumModesPlugin, LIVE_EXT_ID, MODES_MIGRATIONS_DIR, POLLS_EXT_ID } from '../src'
 
 const FakeAuth = createFakeAuthPlugin()
 
@@ -70,5 +70,63 @@ describe('ForumModesPlugin (live)', () => {
 		const lastPost = afterEnd.body.posts.items.at(-1)
 		expect(lastPost.id).toBe(ended.body.recapPostId)
 		expect(lastPost.bodyHtml).toContain('现场回顾纪要')
+	})
+
+	it('lets an anonymous author run their topic and recaps only what the session said', async () => {
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumModesPlugin, { migrations: MODES_MIGRATIONS_DIR })
+		await harness.runtime.startAll()
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
+		const admin = (await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })).unwrap()
+		;(await core.grantRole(admin.id, 'admin')).unwrap()
+		const alice = (await core.ensureUser({ subject: 'test:alice', displayName: 'Alice' })).unwrap()
+		const bob = (await core.ensureUser({ subject: 'test:bob', displayName: 'Bob' })).unwrap()
+		const talk = (
+			await core.createCategory(await core.principalOf(admin.id), { name: 'Talk', slug: 'talk' })
+		).unwrap()
+		const thread = (
+			await core.createThread(await core.principalOf(alice.id), {
+				categoryId: talk.id,
+				title: 'Quiet',
+				body: 'Opening',
+				anonymous: true,
+			})
+		).unwrap()
+		const bobP = await core.principalOf(bob.id)
+		;(await core.createPost(bobP, { threadId: thread.id, body: 'before the session' })).unwrap()
+
+		// Only the author is told they may, although the topic shows someone else.
+		const extFor = async (userId: string) =>
+			(await client(harness, userId).get(`/threads/${thread.id}`)).body.thread.ext
+		expect(await extFor(alice.id)).toMatchObject({
+			[LIVE_EXT_ID]: { canStart: true },
+			[POLLS_EXT_ID]: { canCreate: true },
+		})
+		expect((await extFor(bob.id))[LIVE_EXT_ID]).toBeUndefined()
+		const poll = await client(harness, alice.id).post(`/ext/${POLLS_EXT_ID}/create`, {
+			threadId: thread.id,
+			options: ['yes', 'no'],
+		})
+		expect(poll.status).toBe(200)
+
+		const asAlice = client(harness, alice.id)
+		expect((await asAlice.post('/ext/forum-live/start', { threadId: thread.id })).status).toBe(200)
+		for (let i = 1; i <= 105; i += 1) {
+			;(await core.createPost(bobP, { threadId: thread.id, body: `said ||secret|| ${i}` })).unwrap()
+		}
+		const ends = await Promise.all([
+			asAlice.post('/ext/forum-live/end', { threadId: thread.id }),
+			asAlice.post('/ext/forum-live/end', { threadId: thread.id }),
+		])
+		expect(ends.map((end) => end.status)).toEqual([200, 200])
+		const recap = (await core.listPostsSince(bobP, thread.id, 107)).unwrap()
+		expect(recap).toHaveLength(1)
+		expect(recap[0]?.body).toContain('共产生 **105** 条发言，**1** 位成员参与')
+		expect(recap[0]?.body).toContain('(#107)')
+		expect(recap[0]?.body).not.toContain('secret')
 	})
 })
