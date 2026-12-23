@@ -343,9 +343,9 @@ export class ForumApiPlugin
 		// Auth routes
 		app.get('/auth/login', async (c) => {
 			const returnTo = new URL(c.req.raw.url).searchParams.get('returnTo')
-			const started = await auth.beginLogin(returnTo)
+			const started = await auth.beginLogin(c.req.raw, returnTo)
 			if (started.isErr()) throw authFailure(started.error)
-			return redirect(started.value)
+			return redirect(started.value.url, started.value.setCookie)
 		})
 		app.get('/auth/callback', async (c) => {
 			const outcome = await auth.completeCallback(c.req.raw)

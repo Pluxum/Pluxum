@@ -11,9 +11,9 @@ import {
 	type ForumAccounts,
 	type AuthResult,
 	type Authentication,
-	type CompletedLogin,
 	type ForumAuth,
 	type Logout,
+	type StartedLogin,
 	type TransactionalMailer,
 } from '../../src/index.ts'
 import { clientAddress } from '../../src/auth/accounts/client-address.ts'
@@ -51,11 +51,7 @@ class FakeAuth extends definePlugin({
 		return null
 	}
 
-	beginLogin(): Promise<AuthResult<string>> {
-		return Promise.resolve(Result.err({ code: 'unavailable', message: 'not used' }))
-	}
-
-	completeLogin(): Promise<AuthResult<CompletedLogin>> {
+	beginLogin(): Promise<AuthResult<StartedLogin>> {
 		return Promise.resolve(Result.err({ code: 'unavailable', message: 'not used' }))
 	}
 
@@ -235,13 +231,14 @@ async function boot(
 		payload: unknown,
 		origin: string | null = ORIGIN,
 		cookie: string | null = null,
+		address = '203.0.113.7',
 	) => {
 		const response = await service.fetch(
 			new Request(`http://pluxum.test/api/forum/accounts${path}`, {
 				method: payload === undefined ? 'GET' : 'POST',
 				headers: {
 					'content-type': 'application/json',
-					'x-forwarded-for': '203.0.113.7',
+					'x-forwarded-for': address,
 					...(origin === null ? {} : { origin }),
 					...(cookie === null ? {} : { cookie }),
 				},
@@ -257,6 +254,8 @@ async function boot(
 	}
 	const post = (path: string, payload: unknown, origin: string | null = ORIGIN) =>
 		send(path, payload, origin)
+	const postFrom = (address: string, path: string, payload: unknown) =>
+		send(path, payload, ORIGIN, null, address)
 	/** As the signed-in member `userId` (the fake session cookie). */
 	const as = (userId: string) => ({
 		get: (path: string) => send(path, undefined, ORIGIN, `s=${userId}`),
@@ -270,6 +269,7 @@ async function boot(
 		auth,
 		accounts: accountsRef,
 		post,
+		postFrom,
 		send,
 	}
 }
@@ -386,6 +386,30 @@ describe('forum accounts plugin', () => {
 		})
 	})
 
+	it('does not lock an account for its owner, and bounds one address and one email overall', async () => {
+		await using env = await boot({ limits: { loginsPerEmail: 1, loginsPerAddress: 5 } })
+		await env.post('/register', { email: 'a@b.co', password: 'password one', displayName: 'A' })
+		const attempt = async (address: string, email: string, password = 'whatever pw') =>
+			(await env.postFrom(address, '/login', { email, password })).status
+		expect(await attempt('198.51.100.1', 'a@b.co')).toBe(422)
+		expect(await attempt('198.51.100.1', 'a@b.co')).toBe(429)
+		expect(await attempt('198.51.100.2', 'a@b.co', 'password one')).toBe(200)
+
+		// One address trying many emails.
+		for (const email of ['c@b.co', 'd@b.co', 'e@b.co']) {
+			// oxlint-disable-next-line no-await-in-loop -- attempts count in order.
+			expect(await attempt('198.51.100.1', email)).toBe(422)
+		}
+		expect(await attempt('198.51.100.1', 'f@b.co')).toBe(429)
+
+		// One email tried from many addresses: ten times the usual limit.
+		for (let host = 3; host <= 10; host++) {
+			// oxlint-disable-next-line no-await-in-loop -- attempts count in order.
+			expect(await attempt(`198.51.100.${host}`, 'a@b.co')).toBe(422)
+		}
+		expect(await attempt('198.51.100.11', 'a@b.co')).toBe(429)
+	})
+
 	it('resets a password once from a link, ending the old sessions', async () => {
 		await using env = await boot()
 		const { userId } = (
@@ -480,6 +504,21 @@ describe('forum accounts plugin', () => {
 		})
 		expect(again.status).toBe(201)
 		expect(again.body.userId).not.toBe(userId)
+	})
+
+	it('keeps the login of an account the forum refuses to remove', async () => {
+		await using env = await boot()
+		const { userId } = (
+			await env.post('/register', { email: 'a@b.co', password: 'my password', displayName: 'Ada' })
+		).body
+		;(await env.core.grantRole(userId, 'admin')).unwrap()
+		expect(await env.as(userId).post('/delete', { password: 'my password' })).toMatchObject({
+			status: 409,
+			body: { error: { key: 'role.last_admin' } },
+		})
+		expect((await env.post('/login', { email: 'a@b.co', password: 'my password' })).status).toBe(
+			200,
+		)
 	})
 
 	it('enforces anti-lockout guards when disabling accounts, preserves self-service, and supports emergency override', async () => {
@@ -577,6 +616,15 @@ describe('email verification', () => {
 		const userId: string = created.body.userId
 		expect(mails[0].to).toBe('grace@example.com')
 		expect(await canPost(userId)).toBe(false)
+		// Nothing else is mailed to an address nobody has confirmed, and its bots wait as well.
+		expect(await env.core.contactEmail(userId)).toBeNull()
+		const bot = (await env.core.ensureUser({ subject: 'bot:grace', displayName: 'Bot' })).unwrap()
+		expect(await canPost(bot.id)).toBe(true)
+		env.core.registerAccountOwners({
+			id: 'test.owners',
+			ownerOf: (id) => (id === bot.id ? userId : null),
+		})
+		expect(await canPost(bot.id)).toBe(false)
 		expect(
 			(await env.core.getUser(userId, await env.core.principalOf(userId))).unwrap().ext,
 		).toEqual({
@@ -589,6 +637,8 @@ describe('email verification', () => {
 		)
 		expect((await env.post('/verify', { token: tokenOf(0) })).status).toBe(200)
 		expect(await canPost(userId)).toBe(true)
+		expect(await canPost(bot.id)).toBe(true)
+		expect(await env.core.contactEmail(userId)).toBe('grace@example.com')
 		// A link works once.
 		expect((await env.post('/verify', { token: tokenOf(0) })).status).toBe(422)
 
@@ -601,8 +651,20 @@ describe('email verification', () => {
 			(mail) => mail.to === 'g@example.org' && mail.text.includes('verify-email'),
 		)
 		expect(toNew).toBeGreaterThan(0)
+		expect(await env.core.contactEmail(userId)).toBeNull()
 		expect((await env.post('/verify', { token: tokenOf(toNew) })).status).toBe(200)
 		expect(await canPost(userId)).toBe(true)
+
+		// An address stored before it had to be confirmed is dropped on the next start.
+		const pending = await env.post('/register', {
+			email: 'old@example.com',
+			password: 'stored early',
+			displayName: 'Old',
+		})
+		await env.core.setContactEmail(pending.body.userId, 'old@example.com')
+		await env.harness.runtime.stop('accounts')
+		await env.harness.runtime.start('accounts')
+		expect(await env.core.contactEmail(pending.body.userId)).toBeNull()
 
 		// Without mail nothing is held back, and new accounts start confirmed.
 		stop()
