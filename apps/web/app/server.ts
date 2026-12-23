@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serve } from '@hono/node-server'
+import { errorDetail } from '@pluxum/domain'
 import {
 	ACTIVITYPUB_MIGRATIONS_DIR,
 	AGENTS_MIGRATIONS_DIR,
@@ -659,41 +660,30 @@ function isHttpsRequest(request: Request): boolean {
 	return new URL(request.url).protocol === 'https:'
 }
 
-function readBodyWithinLimit(request: Request, limit: number): Promise<ArrayBuffer | null> {
-	const contentLength = request.headers.get('content-length')
-	if (contentLength !== null) {
-		const parsed = Number(contentLength)
-		if (Number.isFinite(parsed) && parsed > limit) return Promise.resolve(null)
-	}
-	const body = request.body
-	if (!body) return Promise.resolve(new ArrayBuffer(0))
-	return (async () => {
-		const reader = body.getReader()
-		const chunks: Uint8Array[] = []
-		let total = 0
-		try {
-			while (true) {
-				// oxlint-disable-next-line no-await-in-loop -- stream chunks arrive sequentially.
-				const { done, value } = await reader.read()
-				if (done) break
-				total += value.byteLength
-				if (total > limit) {
-					await reader.cancel().catch(() => {})
-					return null
-				}
-				chunks.push(value)
+/** The request's body, or null when it is larger than `limit` (told early when it says so itself). */
+async function readBodyWithinLimit(request: Request, limit: number): Promise<ArrayBuffer | null> {
+	if (Number(request.headers.get('content-length') ?? 0) > limit) return null
+	if (request.body === null) return new ArrayBuffer(0)
+	const reader = request.body.getReader()
+	const chunks: Uint8Array[] = []
+	let total = 0
+	while (total <= limit) {
+		// oxlint-disable-next-line no-await-in-loop -- stream chunks arrive sequentially.
+		const { done, value } = await reader.read()
+		if (done) {
+			const merged = new Uint8Array(total)
+			let offset = 0
+			for (const chunk of chunks) {
+				merged.set(chunk, offset)
+				offset += chunk.byteLength
 			}
-		} finally {
-			reader.releaseLock()
+			return merged.buffer
 		}
-		const merged = new Uint8Array(total)
-		let offset = 0
-		for (const chunk of chunks) {
-			merged.set(chunk, offset)
-			offset += chunk.byteLength
-		}
-		return merged.buffer
-	})()
+		total += value.byteLength
+		chunks.push(value)
+	}
+	await reader.cancel().catch(() => undefined)
+	return null
 }
 
 function applySecurityHeaders(response: Response, request: Request, production: boolean): Response {
@@ -719,7 +709,7 @@ function applySecurityHeaders(response: Response, request: Request, production: 
 		)
 	}
 	if (production && isHttpsRequest(request)) {
-		headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+		headers.set('Strict-Transport-Security', 'max-age=31536000')
 	}
 	return new Response(response.body, {
 		status: response.status,
@@ -728,40 +718,22 @@ function applySecurityHeaders(response: Response, request: Request, production: 
 	})
 }
 
+function tooLarge(): Response {
+	const { key, message } = errorDetail('request.too_large')
+	return Response.json({ error: { code: 'invalid', key, message } }, { status: 413 })
+}
+
 function wrapHostSecurityAndLimits(inner: Hono, production: boolean): Hono {
-	const wrapped = Object.create(inner) as Hono
+	const wrapped: Hono = Object.create(inner)
 	wrapped.fetch = async (request, env, executionCtx) => {
 		const req = request instanceof Request ? request : new Request(request)
 		const method = req.method.toUpperCase()
 		let forwardReq = req
 		if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
 			const limit = maxBodyBytesFor(new URL(req.url).pathname)
-			const contentLength = req.headers.get('content-length')
-			const declared = contentLength !== null ? Number(contentLength) : NaN
-			if (Number.isFinite(declared) && declared > limit) {
-				return new Response(
-					JSON.stringify({
-						error: { code: 'payload_too_large', message: 'Request body too large' },
-					}),
-					{
-						status: 413,
-						headers: { 'content-type': 'application/json; charset=utf-8' },
-					},
-				)
-			}
 			if (req.body !== null) {
 				const buffered = await readBodyWithinLimit(req, limit)
-				if (buffered === null) {
-					return new Response(
-						JSON.stringify({
-							error: { code: 'payload_too_large', message: 'Request body too large' },
-						}),
-						{
-							status: 413,
-							headers: { 'content-type': 'application/json; charset=utf-8' },
-						},
-					)
-				}
+				if (buffered === null) return tooLarge()
 				const headers = new Headers(req.headers)
 				headers.set('content-length', String(buffered.byteLength))
 				forwardReq = new Request(req.url, {

@@ -446,17 +446,17 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		{
 			id: 'copy-link',
 			label: t`复制短链`,
-			onAction: () => {
-				if (typeof navigator.clipboard?.writeText !== 'function') return
-				void navigator.clipboard
-					.writeText(`${window.location.origin}/t/${thread.ref}`)
-					.then(() => {
-						setCopiedFor(thread.ref)
-						window.setTimeout(() => {
-							setCopiedFor((current) => (current === thread.ref ? undefined : current))
-						}, 2000)
-					})
-					.catch(() => undefined)
+			onAction: async () => {
+				try {
+					await navigator.clipboard.writeText(`${window.location.origin}/t/${thread.ref}`)
+				} catch {
+					// No clipboard (plain HTTP) or no permission: nothing was copied, so nothing says so.
+					return
+				}
+				setCopiedFor(thread.ref)
+				window.setTimeout(() => {
+					setCopiedFor((current) => (current === thread.ref ? undefined : current))
+				}, 2000)
 			},
 		},
 	]
@@ -528,11 +528,8 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		actionData.intent === 'rename'
 			? actionData.error
 			: undefined
-	const rawAttachWarning = new URLSearchParams(location.search).get('attachWarning')
-	const attachWarning =
-		rawAttachWarning === '1' || rawAttachWarning === 'poll' || rawAttachWarning === 'schedule'
-			? rawAttachWarning
-			: undefined
+	const lastPage = Math.max(1, Math.ceil(posts.total / posts.pageSize))
+	const attachWarning = new URLSearchParams(location.search).has('attachWarning')
 	const loginHref =
 		forum?.viewer.user === null && forum.auth.loginAvailable
 			? signInHref(forum.auth, `${location.pathname}${location.search}`)
@@ -658,9 +655,9 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 					</div>
 				</header>
 			)}
-			{attachWarning !== undefined && (
+			{attachWarning && (
 				<Notice tone="warning" className="mb-3">
-					<Trans>主题已发布，但部分附加选项未能生效，请进入主题后重试。</Trans>
+					<Trans>主题已发布，但投票、悬赏等附加选项有一部分没有生效。</Trans>
 				</Notice>
 			)}
 			{threadError !== undefined && !renaming && !moving && <FormError message={threadError} />}
@@ -729,7 +726,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 			/>
 			<MobileThreadBar
 				threadId={thread.id}
-				postsTotal={posts.total}
+				lastPage={posts.page < lastPage ? lastPage : undefined}
 				canReply={can.reply}
 				locked={thread.locked}
 				loginHref={loginHref}

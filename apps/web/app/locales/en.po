@@ -37,10 +37,9 @@ msgstr "{0, plural, one {# reply} other {# replies}}"
 
 #. placeholder {0}: user.displayName
 #. placeholder {1}: roleName(role)
-#. placeholder {2}: existingMember.expiresAt ? existingMember.expiresAt : t`永久`
 #: app/components/admin/members.tsx
-msgid "{0} 已持有「{1}」（{2}），继续将更新为新设期限。"
-msgstr "{0} already holds “{1}” ({2}). Continuing will update it to the new expiration."
+msgid "{0} 已持有「{1}」（{existingUntil}），继续将更新为新设期限。"
+msgstr "{0} already has “{1}” ({existingUntil}). Continuing replaces its expiry with the one you set."
 
 #. placeholder {0}: metric.count
 #: app/routes/admin-overview.tsx
@@ -979,8 +978,8 @@ msgid "主题删除退回悬赏"
 msgstr "Bounty refunded (topic deleted)"
 
 #: app/routes/thread.tsx
-msgid "主题已发布，但部分附加选项未能生效，请进入主题后重试。"
-msgstr "Your topic is published, but some extra options could not be applied. Open the topic to retry."
+msgid "主题已发布，但投票、悬赏等附加选项有一部分没有生效。"
+msgstr "The topic was posted, but some extras such as the poll or bounty were not applied."
 
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/routes/thread.tsx
@@ -1227,6 +1226,10 @@ msgstr "The author has deprecated this version: {0}"
 #: app/lib/notices.ts
 msgid "你关注的时间胶囊已解锁"
 msgstr "A time capsule you subscribed to has unlocked"
+
+#: ../../packages/ui/src/api-errors.ts
+msgid "你已屏蔽对方，解除屏蔽后才能发私信"
+msgstr "You blocked this person. Unblock them to send messages."
 
 #: app/lib/notices.ts
 msgid "你的信任等级已提升至 TL{level}"
@@ -1932,6 +1935,11 @@ msgstr "Delete this reply?"
 msgid "删除选项 {number}"
 msgstr "Remove option {number}"
 
+#. placeholder {0}: formatDateTime(existingMember.expiresAt, i18n.locale, timeZone)
+#: app/components/admin/members.tsx
+msgid "到 {0}"
+msgstr "until {0}"
+
 #: app/routes/admin-plugin-install.tsx
 msgid "到插件市场挑选"
 msgstr "Browse the plugin market"
@@ -2160,6 +2168,10 @@ msgstr "Only the user and staff who can ban accounts can see the reason."
 msgid "原文"
 msgstr "Original"
 
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "原文只有你能看到。你可以复制它，再编辑这条帖子手动发出。"
+msgstr "Only you can see the original text. You can copy it, then edit this post to publish it yourself."
+
 #: app/lib/admin-catalog.ts
 msgid "原版本"
 msgstr "From version"
@@ -2200,6 +2212,10 @@ msgstr "Published <0/>"
 #: app/routes/admin-ops.tsx
 msgid "发布到期的定时帖，解锁到期的时间胶囊"
 msgstr "Publishes due scheduled posts and opens due time capsules"
+
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "发布失败，原定时间："
+msgstr "Not published. Scheduled for:"
 
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
@@ -2377,8 +2393,12 @@ msgid "取消后该定时内容将被移除且不会自动发布，无法恢复�
 msgstr "Canceling will permanently remove this scheduled post before it is published."
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
-msgid "取消待发布的「{confirmingTitle}」？"
-msgstr "Cancel scheduled “{confirmingTitle}”?"
+msgid "取消并放回草稿"
+msgstr "Cancel and return to drafts"
+
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "取消待发布的「{removingTitle}」？"
+msgstr "Cancel the scheduled “{removingTitle}”?"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "取消悬赏"
@@ -2762,6 +2782,10 @@ msgstr "Copy package name"
 msgid "复制包名 {name}"
 msgstr "Copy package name {name}"
 
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "复制原文"
+msgstr "Copy original text"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "复制地址"
 msgstr "Copy URL"
@@ -2942,10 +2966,6 @@ msgid "完整的版本号，例如 1.2.3"
 msgstr "A full version number, such as 1.2.3"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
-msgid "定时 {shortTime}"
-msgstr "Scheduled {shortTime}"
-
-#: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "定时 / 胶囊"
 msgstr "Schedule / Capsule"
 
@@ -2956,6 +2976,11 @@ msgstr "Scheduled"
 #: app/routes/category.tsx
 msgid "定时主题已加入发布队列，到期后将自动发布。"
 msgstr "Your scheduled topic has been queued and will publish automatically at the scheduled time."
+
+#. placeholder {0}: shortTime(isoValue)
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "定时于 {0}"
+msgstr "Scheduled for {0}"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "定时内容列表加载失败"
@@ -3014,7 +3039,6 @@ msgid "审核"
 msgstr "Moderation"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
-#: app/routes/admin-audit.tsx
 msgid "审核日志"
 msgstr "Moderation log"
 
@@ -3106,8 +3130,8 @@ msgid "封存中"
 msgstr "Sealed"
 
 #: app/routes/admin-audit.tsx
-msgid "封禁、解封与举报处理记录请前往"
-msgstr "For bans, unbans, and report decisions, see"
+msgid "封禁、解封与举报处理记录在 <0>审核日志</0> 里。"
+msgstr "Bans, unbans and handled reports are in the <0>moderation log</0>."
 
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "封禁原因"
@@ -3341,6 +3365,7 @@ msgstr "Resolved"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/market/src/web/copy.tsx
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "已复制"
 msgstr "Copied"
 
@@ -3509,14 +3534,6 @@ msgstr "Sensitive actions unlocked"
 msgid "已设匿名树洞"
 msgstr "Anonymous enabled"
 
-#: ../../plugins/modes/src/web/schedule/schedule.tsx
-msgid "已设定时"
-msgstr "Scheduled"
-
-#: ../../plugins/modes/src/web/schedule/schedule.tsx
-msgid "已设时间胶囊"
-msgstr "Time Capsule set"
-
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "已设现场帖"
 msgstr "Live Mode set"
@@ -3534,6 +3551,10 @@ msgstr "Uptime {0}"
 #: app/routes/admin-ops.tsx
 msgid "已退回 {refunded} 个"
 msgstr "refunded {refunded, plural, one {# bounty} other {# bounties}}"
+
+#: app/routes/unsubscribe.tsx
+msgid "已退订。想重新接收时，可以在个人主页的设置里打开。"
+msgstr "You are unsubscribed. To get these emails again, turn them on in your profile settings."
 
 #: app/routes/admin-plugins.tsx
 msgid "已配置密钥（只写）"
@@ -4083,6 +4104,18 @@ msgstr "Push notifications"
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "提交举报"
 msgstr "Submit report"
+
+#: app/lib/resilient-fetch.ts
+msgid "提交失败（{status}）。内容还在，请重试。"
+msgstr "Could not submit ({status}). Your text is still here, please try again."
+
+#: ../../packages/ui/src/api-errors.ts
+msgid "提交的内容过大"
+msgstr "The submitted content is too large"
+
+#: app/lib/resilient-fetch.ts
+msgid "提交的内容过大，请精简后重试。"
+msgstr "The submitted content is too large. Shorten it and try again."
 
 #: app/routes/admin-plugin-install.tsx
 #: app/routes/admin-plugins.tsx
@@ -5063,10 +5096,6 @@ msgstr "Unverified"
 msgid "本地密码"
 msgstr "Password"
 
-#: ../../plugins/modes/src/web/schedule/schedule.tsx
-msgid "本地时区：{timezoneLabel}"
-msgstr "Local timezone: {timezoneLabel}"
-
 #: app/lib/admin-catalog.ts
 msgid "本地账号"
 msgstr "Local Accounts"
@@ -5185,10 +5214,6 @@ msgstr "Searching…"
 msgid "查找相似或已解决讨论"
 msgstr "Find Similar or Solved Discussions"
 
-#: app/routes/admin-audit.tsx
-msgid "查看。"
-msgstr "."
-
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看主页"
 msgstr "View profile"
@@ -5225,6 +5250,10 @@ msgstr "View or report"
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看收藏夹"
 msgstr "View collection"
+
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "查看正文"
+msgstr "View text"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "查看目标"
@@ -5405,6 +5434,14 @@ msgstr "Active"
 msgid "正文"
 msgstr "Post body"
 
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "正文会放回草稿，定时发布同时取消。"
+msgstr "The text goes back to your draft and the scheduled post is cancelled."
+
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "正文会放回草稿并覆盖那里已有的草稿，定时发布同时取消。"
+msgstr "The text replaces the draft you have there, and the scheduled post is cancelled."
+
 #: app/routes/thread.tsx
 msgid "正文和回复会一并保留。"
 msgstr "The post and replies will be kept."
@@ -5573,6 +5610,7 @@ msgid "浏览最新讨论"
 msgstr "Browse latest discussions"
 
 #: ../../plugins/market/src/web/copy.tsx
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "浏览器不允许复制，请手动选中"
 msgstr "The browser did not allow copying; select the text instead"
 
@@ -5953,9 +5991,10 @@ msgstr "reply"
 msgid "目标对象"
 msgstr "Target"
 
+#. placeholder {0}: browserZone()
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
-msgid "目标时间"
-msgstr "Target time"
+msgid "目标时间（{0}）"
+msgstr "Target time ({0})"
 
 #: app/routes/admin-audit.tsx
 msgid "目标标识"
@@ -6088,6 +6127,10 @@ msgstr "Confirm Unban"
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "确认解除 {displayName}（@{handle}）的封禁？"
 msgstr "Lift ban for {displayName} (@{handle})?"
+
+#: app/routes/unsubscribe.tsx
+msgid "确认退订"
+msgstr "Unsubscribe"
 
 #: ../../plugins/posts/src/web/solved/solved.tsx
 msgid "确认采纳并发奖"
@@ -6482,6 +6525,10 @@ msgstr "The report has no target"
 msgid "缺少依赖：{missingText}"
 msgstr "Missing dependencies: {missingText}"
 
+#: app/lib/resilient-fetch.ts
+msgid "网络异常，没有提交成功。内容还在，请检查网络后重试。"
+msgstr "Network problem, nothing was submitted. Your text is still here. Check your connection and try again."
+
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "网络请求失败"
 msgstr "Network request failed"
@@ -6581,13 +6628,22 @@ msgstr "Fediverse Follow Management"
 msgid "联邦社交状态加载失败"
 msgstr "Failed to load Fediverse status"
 
+#. placeholder {0}: shortTime(isoValue)
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
-msgid "胶囊 {shortTime}"
-msgstr "Capsule {shortTime}"
+msgid "胶囊 {0} 解封"
+msgstr "Capsule opens {0}"
+
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "胶囊原文"
+msgstr "Capsule text"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "胶囊已解封"
 msgstr "Capsule Unlocked"
+
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "胶囊解封失败"
+msgstr "Capsule could not be opened"
 
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
@@ -7241,6 +7297,7 @@ msgstr "Back to results"
 #: ../../plugins/posts/src/tags/web/tag-page.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
+#: app/routes/unsubscribe.tsx
 #: app/routes/verify-email.tsx
 msgid "返回首页"
 msgstr "Back to home"
@@ -7260,6 +7317,10 @@ msgstr "This was already handled; please reload the page"
 #: app/lib/plugin-install.ts
 msgid "这不是有效的 Pluxum 插件包"
 msgstr "This is not a valid Pluxum plugin package"
+
+#: ../../plugins/modes/src/web/schedule/schedule.tsx
+msgid "这个时间胶囊没能解封。"
+msgstr "This time capsule could not be opened."
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "这个版块默认匿名，但匿名功能现在不可用，请稍后再发"
@@ -7351,6 +7412,22 @@ msgstr "Leave this group?"
 #: app/routes/admin-ops.tsx
 msgid "退回过期悬赏"
 msgstr "Expire bounties"
+
+#: app/routes/unsubscribe.tsx
+msgid "退订后不再收到每周摘要，通知邮件不受影响。"
+msgstr "You will no longer get the weekly digest. Notification emails are not affected."
+
+#: app/routes/unsubscribe.tsx
+msgid "退订后不再收到通知邮件，每周摘要不受影响。"
+msgstr "You will no longer get notification emails. The weekly digest is not affected."
+
+#: app/routes/unsubscribe.tsx
+msgid "退订邮件"
+msgstr "Unsubscribe from emails"
+
+#: app/routes/unsubscribe.tsx
+msgid "退订链接无效。登录后可以在个人主页的设置里关闭邮件。"
+msgstr "This unsubscribe link is not valid. Sign in to turn emails off in your profile settings."
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "选中的文本与原帖内容不匹配"

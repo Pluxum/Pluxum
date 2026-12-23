@@ -177,8 +177,6 @@ function usePluginScroll(content: RefObject<HTMLElement | null>, selectedId: str
 
 export async function loader({ request, context }: Route.LoaderArgs) {
 	const url = new URL(request.url)
-	const initialStatus = url.searchParams.get('status') ?? ''
-	const initialQuery = url.searchParams.get('q') ?? ''
 	const initialPlugin = url.searchParams.get('plugin') ?? ''
 	const sudoCallback = url.searchParams.get('sudo')
 	const [result, sudoResult, safetyResult] = await Promise.all([
@@ -200,8 +198,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		safetyList: (safetyResult.ok ? safetyResult.value : NO_PLUGIN_SAFETY).list,
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
 		sudoCallback,
-		initialStatus,
-		initialQuery,
 		initialPlugin,
 	}
 }
@@ -229,24 +225,21 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		safetyList,
 		sudo,
 		sudoCallback,
-		initialStatus,
-		initialQuery,
 	} = loaderData
 	const forum = useRouteLoaderData<typeof rootLoader>('root')?.meta
 	const core = plugins.find((plugin) => plugin.id === 'core')
-	const [query, setQuery] = useState(initialQuery)
-	const [statusFilter, setStatusFilter] = useState(initialStatus)
-	const [configurableOnly, setConfigurableOnly] = useState(searchParams.get('configurable') === '1')
 	const draftGetterRef = useRef<(() => Record<string, unknown>) | null>(null)
-	// Keep searchParams in sync when navigating from overview links or refreshing.
-	const urlStatus = searchParams.get('status') ?? ''
+	// The filters live in the URL, so links from the overview and refreshes keep them.
+	const statusFilter = searchParams.get('status') ?? ''
+	const configurableOnly = searchParams.get('configurable') === '1'
+	// What is typed shows at once; the URL follows a moment later, and wins when it changes.
 	const urlQuery = searchParams.get('q') ?? ''
-	const urlConfigurable = searchParams.get('configurable') === '1'
-	useEffect(() => {
-		setStatusFilter(urlStatus)
+	const [query, setQuery] = useState(urlQuery)
+	const [seenUrlQuery, setSeenUrlQuery] = useState(urlQuery)
+	if (seenUrlQuery !== urlQuery) {
+		setSeenUrlQuery(urlQuery)
 		setQuery(urlQuery)
-		setConfigurableOnly(urlConfigurable)
-	}, [urlStatus, urlQuery, urlConfigurable])
+	}
 	const setFilterParam = (key: 'status' | 'q' | 'configurable', value: string) => {
 		setSearchParams(
 			(prev) => {
@@ -872,7 +865,6 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							className="w-32"
 							onChange={(event) => {
 								const next = event.currentTarget.value
-								setStatusFilter(next)
 								setFilterParam('status', next)
 							}}
 						>
@@ -889,7 +881,6 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							aria-pressed={configurableOnly}
 							onClick={() => {
 								const next = !configurableOnly
-								setConfigurableOnly(next)
 								setFilterParam('configurable', next ? '1' : '')
 							}}
 							className={`flex h-control cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-meta whitespace-nowrap ${

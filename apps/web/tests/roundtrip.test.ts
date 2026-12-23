@@ -4,7 +4,7 @@
 import { Editor } from '@tiptap/core'
 import { describe, expect, it } from 'vitest'
 
-import { composerExtensions, markdownOf } from '../app/components/composer/markdown'
+import { composerExtensions, keepAsText, markdownOf } from '../app/components/composer/markdown'
 // The renderer itself, straight from the plugin's source: a pure function of marked. Importing
 // the plugin package would pull in the server plugin class, which a frontend test has no runtime for.
 import { renderMarkdown } from '../../../plugins/core/src/plugins/markdown-render'
@@ -129,5 +129,22 @@ describe('Markdown round trip through the editor', () => {
 		} finally {
 			editor.destroy()
 		}
+	})
+})
+
+describe('pasted Markdown', () => {
+	it.each([
+		['type parameters', '**类型** Array<T> 和 <name>'],
+		['raw HTML and comments', '**看** <div>x</div> <!-- 注释 --> 完'],
+		['task lists', '- [ ] 待办 **一**\n- [x] 完成'],
+		['code', '`<T>` **和**\n\n```ts\nconst a: X<T> = 1\n- [ ] b\n```\n\n后 <T>'],
+		['breaks and escapes', '一<br>二 \\<b> **三**'],
+	])('keeps %s that the editor would leave out', (_, source) => {
+		expect(renderMarkdown(roundTrip(keepAsText(source)))).toBe(renderMarkdown(source))
+	})
+
+	it('leaves addresses in angle brackets alone', () => {
+		const source = '<https://example.com/a> <a@example.com>'
+		expect(keepAsText(source)).toBe(source)
 	})
 })

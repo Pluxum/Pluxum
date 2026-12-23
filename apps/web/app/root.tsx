@@ -73,6 +73,7 @@ import { rememberTimeZone, timeZoneFromRequest, useTimeZone } from './lib/timezo
 import { useDraft } from './lib/drafts'
 import { railFromRequest } from './lib/rail'
 import { isDarkTheme, themeFromRequest, themePageColor } from './lib/theme'
+import { setFetchI18n } from './lib/resilient-fetch'
 import { appHotkeys, platformFromRequest } from './lib/hotkeys'
 import { createQueryClient } from './lib/query'
 import { isExtensionRunning } from './lib/extensions'
@@ -160,6 +161,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 	const locale = root?.locale ?? DEFAULT_LOCALE
 	// Without a root loader result (it failed) the source language, Chinese, is shown as written.
 	const i18n = useMemo(() => createI18n(locale, root?.messages), [locale, root?.messages])
+	useEffect(() => setFetchI18n(i18n), [i18n])
 	return (
 		// HeroUI picks its light or dark base from the class; app.css maps every colour from data-theme.
 		<html lang={locale} data-theme={theme} className={isDarkTheme(theme) ? 'dark' : 'light'}>

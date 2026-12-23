@@ -241,7 +241,7 @@ function ReviewDetails({
 	review: PluginReview
 	pageConflicts: readonly PageConflict[]
 }) {
-	const { t, i18n } = useLingui()
+	const { i18n } = useLingui()
 	const timeZone = useUiTimeZone()
 	const dependencies = Object.entries(review.dependencies)
 	const pending = review.migrations.filter((migration) => !migration.applied).length

@@ -10,6 +10,8 @@ import {
 	useAdminChange,
 	useRoleName,
 } from '../../lib/admin'
+import { formatDateTime } from '../../lib/format'
+import { useTimeZone } from '../../lib/timezone'
 import { StageLink } from '../stage/stage'
 import { Button, ConfirmDialog, FormError, MetaItem, MetaList, NativeSelect } from '@pluxum/ui'
 import { ExpiryPicker, ScopeSelect, UserPicker, type PickedUser } from './fields'
@@ -38,6 +40,7 @@ export function Members({
 	categoryId?: string
 }) {
 	const { t, i18n } = useLingui()
+	const timeZone = useTimeZone()
 	const roleName = useRoleName()
 	const change = useAdminChange()
 	const [user, setUser] = useState<PickedUser | null>(null)
@@ -60,6 +63,11 @@ export function Members({
 					(m) => m.userId === user.id && m.roleId === role && m.categoryId === targetScope,
 				)
 			: undefined
+
+	const existingUntil =
+		existingMember?.expiresAt == null
+			? t`永久`
+			: t`到 ${formatDateTime(existingMember.expiresAt, i18n.locale, timeZone)}`
 
 	const submitAdd = async () => {
 		if (user === null || role === '' || expiresAt === undefined) return
@@ -167,7 +175,7 @@ export function Members({
 				title={t`覆盖现有任期？`}
 				body={
 					user && existingMember
-						? t`${user.displayName} 已持有「${roleName(role)}」（${existingMember.expiresAt ? existingMember.expiresAt : t`永久`}），继续将更新为新设期限。`
+						? t`${user.displayName} 已持有「${roleName(role)}」（${existingUntil}），继续将更新为新设期限。`
 						: undefined
 				}
 				confirmLabel={t`确认更新`}

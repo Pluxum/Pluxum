@@ -1,5 +1,4 @@
 import type { MetaDto, UserDto } from '@pluxum/domain'
-import { unsubscribeThisBrowser } from '@pluxum/notifications/web'
 import { Dropdown, Popover, Separator } from '@heroui/react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
@@ -34,22 +33,21 @@ import { ThemeSwatches } from './theme-picker'
 import { loginHref } from '../../lib/login'
 import { isExtensionRunning } from '../../lib/extensions'
 
+/** Stops push notices for this account on this browser; signing out never waits long for it. */
+async function beforeLogout(): Promise<void> {
+	await Promise.race([
+		import('@pluxum/notifications/web').then(({ unsubscribeThisBrowser }) =>
+			unsubscribeThisBrowser(),
+		),
+		new Promise((resolve) => window.setTimeout(resolve, 1500)),
+	]).catch(() => undefined)
+}
+
 /**
  * Login link, or the signed-in account with its menu. `variant="bar"` is the top bar's avatar
  * button; `variant="rail"` is the account row at the foot of the wide-screen rail (name and role
  * beside the avatar, the menu opening upwards), down to the avatar while the rail shows only icons.
  */
-async function beforeLogout(): Promise<void> {
-	try {
-		await Promise.race([
-			unsubscribeThisBrowser(),
-			new Promise((resolve) => window.setTimeout(resolve, 1500)),
-		])
-	} catch {
-		// Signing out must never be blocked by a push unsubscribe error.
-	}
-}
-
 export function UserMenu({
 	meta,
 	here,

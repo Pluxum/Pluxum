@@ -310,6 +310,7 @@ export function PluginConfigForm({
 	useEffect(() => {
 		const stashed = takePluginConfigDraft(pluginId)
 		if (stashed) {
+			// oxlint-disable-next-line react/set-state-in-effect -- the server cannot read session storage, so this waits for hydration; it runs once.
 			setDraft(stashed)
 			setResetToken((prev) => prev + 1)
 		}
@@ -320,7 +321,7 @@ export function PluginConfigForm({
 		draftRef.current = draft
 	}, [draft])
 	useEffect(() => {
-		if (!draftGetterRef) return
+		if (!draftGetterRef) return undefined
 		draftGetterRef.current = () => draftRef.current
 		return () => {
 			draftGetterRef.current = null

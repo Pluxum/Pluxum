@@ -11,8 +11,8 @@ import {
 	PenLine,
 	Plus,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Form, useNavigate, useNavigation, useRouteLoaderData } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Form, useNavigate, useNavigation, useRouteLoaderData, useSearchParams } from 'react-router'
 
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import { Composer } from '../composer/composer'
@@ -75,9 +75,15 @@ function BarBack({ to, label, steps }: { to: string; label: string; steps: () =>
 	)
 }
 
-/** Decides whether the mobile floor-jump control scrolls back to top or down to the latest post. */
-export function resolveFloorJumpDirection(scrollY: number): 'top' | 'bottom' {
-	return scrollY > 240 ? 'top' : 'bottom'
+/** Scrolls to the last floor on the page. */
+function scrollToLatest(): void {
+	const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+	const last = [...document.querySelectorAll<HTMLElement>('li[id^="post-"]')].at(-1)
+	if (last === undefined) {
+		window.scrollTo({ top: document.documentElement.scrollHeight, behavior })
+	} else {
+		last.scrollIntoView({ block: 'end', behavior })
+	}
 }
 
 /** Depth 1 (`/c/:slug`) mobile thumb-zone bar: back home, category switcher sheet, post CTA. */
@@ -192,13 +198,18 @@ export function MobileCategoryBar({
 	)
 }
 
+function scrollToTop(): void {
+	const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+	window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+}
+
 /**
  * Depth 2 mobile thumb-zone bar of a thread, whichever list opened it: back to that list, reply
  * sheet trigger, and one menu holding the floor jump and the thread's actions.
  */
 export function MobileThreadBar({
 	threadId,
-	postsTotal,
+	lastPage,
 	canReply,
 	locked,
 	loginHref,
@@ -208,7 +219,8 @@ export function MobileThreadBar({
 	onOpenSidebar,
 }: {
 	threadId: string
-	postsTotal?: number
+	/** The thread's last page of floors; undefined while it is the one shown. */
+	lastPage: number | undefined
 	canReply: boolean
 	locked: boolean
 	loginHref: string | undefined
@@ -219,6 +231,7 @@ export function MobileThreadBar({
 }) {
 	const { t, i18n } = useLingui()
 	const stage = useStage()
+	const [searchParams, setSearchParams] = useSearchParams()
 	const navigation = useNavigation()
 	const submitting =
 		navigation.state === 'submitting' &&
@@ -255,42 +268,27 @@ export function MobileThreadBar({
 		return () => mql.removeEventListener('change', onChange)
 	}, [replyOpen])
 
-	const handleJumpTop = () => {
-		const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-			? 'auto'
-			: 'smooth'
-		window.scrollTo({ top: 0, behavior })
-	}
-
+	const jumping = useRef(false)
 	const handleJumpLatest = () => {
-		if (postsTotal !== undefined && postsTotal > 0) {
-			const url = new URL(window.location.href)
-			const pageSize = 20
-			const lastPage = Math.max(1, Math.ceil(postsTotal / pageSize))
-			const currentPage = Number(url.searchParams.get('page') ?? '1') || 1
-			if (lastPage > currentPage) {
-				url.searchParams.set('floor', String(postsTotal))
-				url.searchParams.set('page', String(lastPage))
-				window.location.assign(`${url.pathname}${url.search}`)
-				return
-			}
+		if (lastPage === undefined) {
+			scrollToLatest()
+			return
 		}
-		const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-			? 'auto'
-			: 'smooth'
-		const posts = document.querySelectorAll<HTMLElement>('li[id^="post-"]')
-		const lastPost = posts[posts.length - 1]
-		const target = lastPost ?? document.querySelector<HTMLElement>('main')
-		if (target !== null && typeof target.scrollIntoView === 'function') {
-			target.scrollIntoView({ block: 'end', behavior })
-		} else {
-			window.scrollTo({ top: document.documentElement.scrollHeight, behavior })
-		}
+		jumping.current = true
+		const next = new URLSearchParams(searchParams)
+		next.set('page', String(lastPage))
+		setSearchParams(next, { preventScrollReset: true })
 	}
+	// The last page took the place of an earlier one: go down it.
+	useEffect(() => {
+		if (!jumping.current || lastPage !== undefined) return
+		jumping.current = false
+		scrollToLatest()
+	}, [lastPage])
 
 	// Jumping through the floors is an occasional move, so it sits in the menu with the rest.
 	const barMenu: MenuItem[] = [
-		{ id: 'floor-top', label: t`回到顶部`, onAction: handleJumpTop },
+		{ id: 'floor-top', label: t`回到顶部`, onAction: scrollToTop },
 		{ id: 'floor-latest', label: t`跳到最新回复`, onAction: handleJumpLatest },
 		...menu,
 	]

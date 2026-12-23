@@ -186,11 +186,13 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 
 			<Notice tone="info">
 				<span className="text-meta">
-					<Trans>封禁、解封与举报处理记录请前往</Trans>{' '}
-					<StageLink to="/moderation" className="text-ink-strong font-bold underline">
-						<Trans>审核日志</Trans>
-					</StageLink>
-					<Trans>查看。</Trans>
+					<Trans>
+						封禁、解封与举报处理记录在{' '}
+						<StageLink to="/moderation?tab=logs" className="text-ink-strong font-bold underline">
+							审核日志
+						</StageLink>{' '}
+						里。
+					</Trans>
 				</span>
 			</Notice>
 

@@ -53,9 +53,12 @@ export function useAdminSudo(
 		? { ...status, active: false, remainingMs: 0 }
 		: status
 
-	useEffect(() => {
+	// A freshly loaded status replaces what this page noticed about the old one.
+	const [seenStatus, setSeenStatus] = useState(status)
+	if (seenStatus !== status) {
+		setSeenStatus(status)
 		setExpired(false)
-	}, [status])
+	}
 
 	useEffect(() => {
 		if (callback === null) return

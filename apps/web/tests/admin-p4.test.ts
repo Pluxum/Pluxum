@@ -272,7 +272,7 @@ describe('admin-p4 helpers', () => {
 				nextParams: {},
 				defaultShouldRevalidate: true,
 			}),
-		).toBe(true)
+		).toBe(false)
 	})
 
 	it('handles fetchAdminRuntimeJson and mutateAdminRuntimeJson status mapping', async () => {

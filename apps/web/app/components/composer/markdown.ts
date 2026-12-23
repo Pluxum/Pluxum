@@ -46,6 +46,25 @@ const MARKDOWN_SIGNS = [
 ]
 
 /**
+ * Code (first group, left as it is), a task list's box, and a `<` that opens neither `<br>` nor an
+ * address in angle brackets.
+ */
+const DROPPED_SYNTAX =
+	/(^[ \t>]*(`{3,}|~{3,})[^]*?(?:\n[ \t>]*\2|$(?![^]))|(?<!`)(`+)(?!`)[^]*?(?<!`)\3(?!`))|^([\s>]*[-*+]\s+)\[([ x])\](?=\s)|(?<!\\)<(?!br\s*\/?>|[a-z][a-z\d+.-]*:[^\s<>]*>|[^\s<>@]+@[^\s<>]+>)/gim
+
+/**
+ * Markdown the editor can hold in full: it has no raw HTML, comments or task lists and would leave
+ * those out without a word, `Array<T>` included. The forum shows them as typed, so they stay text.
+ */
+export function keepAsText(source: string): string {
+	return source.replaceAll(
+		DROPPED_SYNTAX,
+		(match, code?: string, _fence?: string, _ticks?: string, item?: string, box?: string) =>
+			code !== undefined ? match : item !== undefined ? `${item}\\[${box}\\]` : '&lt;',
+	)
+}
+
+/**
  * Pasting Markdown source (from a text editor, a terminal, a `.md` file) inserts it formatted, as
  * if it had been typed. The browser hands such text over as plain text, which ProseMirror would
  * otherwise insert verbatim with every `##` left as characters. Rich HTML from a web page still
@@ -69,7 +88,7 @@ const MarkdownPaste = Extension.create({
 						const fromCodeEditor = data.types.includes('vscode-editor-data')
 						if (data.getData('text/html') !== '' && !fromCodeEditor) return false
 						if (!MARKDOWN_SIGNS.some((sign) => sign.test(text))) return false
-						return editor.commands.insertContent(text, { contentType: 'markdown' })
+						return editor.commands.insertContent(keepAsText(text), { contentType: 'markdown' })
 					},
 				},
 			}),
