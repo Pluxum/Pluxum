@@ -16,8 +16,14 @@ import {
 
 import type { Route } from './+types/admin-plugin-install'
 import { PageConflicts } from '../components/admin/page-conflicts'
+import { Capabilities, Fact } from '../components/admin/plugin-facts'
 import { Advisories } from '../components/admin/plugin-safety'
-import { INSTALL_PAGE, usePluginReview } from '../components/admin/use-plugin-review'
+import {
+	FROM_MARKET_PARAM,
+	INSTALL_PAGE,
+	marketPluginPage,
+	usePluginReview,
+} from '../components/admin/use-plugin-review'
 import { AdminSudoButton, AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
 import { StageLink } from '../components/stage/stage'
 import {
@@ -25,7 +31,7 @@ import {
 	mutateAdminRuntimeJson,
 	type AdminSudoStatus,
 } from '../lib/admin-p4'
-import { marketPagesOrigin } from '../lib/market.server'
+import { marketEdition } from '../lib/market.server'
 import { reviewPageConflicts } from '../lib/page-conflicts.server'
 import {
 	describeInstallFailure,
@@ -37,7 +43,6 @@ import {
 	type PluginInstallOutcome,
 	type PluginOriginChange,
 	type PluginReview,
-	type PluginReviewCapabilities,
 	type PluginReviewMigration,
 } from '../lib/plugin-install'
 import { pluxumServerContext } from '../server-context'
@@ -83,25 +88,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 						review.capabilities?.pages ?? [],
 					),
 		reviewExpired: reviewResult !== null && !reviewResult.ok,
-		hasMarket: marketPagesOrigin() !== null,
+		hasMarket: marketEdition() === 'client',
+		marketId: url.searchParams.get(FROM_MARKET_PARAM),
 	}
 }
 
 export default function AdminPluginInstallRoute({ loaderData }: Route.ComponentProps) {
-	const { sudo, sudoCallback, packageName, review, pageConflicts, reviewExpired, hasMarket } =
-		loaderData
-	return (
-		<AdminPluginInstallView
-			key={review?.reviewId ?? ''}
-			sudo={sudo}
-			sudoCallback={sudoCallback}
-			packageName={packageName}
-			review={review}
-			pageConflicts={pageConflicts}
-			reviewExpired={reviewExpired}
-			hasMarket={hasMarket}
-		/>
-	)
+	const { review, ...rest } = loaderData
+	return <AdminPluginInstallView key={review?.reviewId ?? ''} review={review} {...rest} />
 }
 
 export function AdminPluginInstallView({
@@ -112,6 +106,7 @@ export function AdminPluginInstallView({
 	pageConflicts,
 	reviewExpired,
 	hasMarket = false,
+	marketId = null,
 }: {
 	sudo: AdminSudoStatus
 	sudoCallback: string | null
@@ -120,16 +115,19 @@ export function AdminPluginInstallView({
 	pageConflicts: readonly PageConflict[]
 	reviewExpired: boolean
 	hasMarket?: boolean
+	/** The market plugin this install started from. */
+	marketId?: string | null
 }) {
+	const fromMarket = hasMarket && marketId !== null ? marketPluginPage(marketId) : null
 	const adminSudo = useAdminSudo(sudo, sudoCallback)
 	return (
 		<div className="flex flex-col gap-4">
 			<StageLink
-				to="/admin/plugins"
+				to={fromMarket ?? '/admin/plugins'}
 				className="text-ink-weak hover:text-ink-strong inline-flex items-center gap-1.5 self-start text-meta"
 			>
 				<ArrowLeft aria-hidden size={14} />
-				<Trans>返回插件列表</Trans>
+				{fromMarket === null ? <Trans>返回插件列表</Trans> : <Trans>返回插件市场</Trans>}
 			</StageLink>
 			{reviewExpired && (
 				<Notice tone="warning">
@@ -146,6 +144,7 @@ export function AdminPluginInstallView({
 						review={review}
 						unlocked={sudo.active}
 						unlockButton={<AdminSudoButton sudo={adminSudo} />}
+						leaveTo={fromMarket ?? `${INSTALL_PAGE}?name=${encodeURIComponent(review.packageName)}`}
 					/>
 				</>
 			)}
@@ -174,7 +173,7 @@ function FetchForm({ packageName, hasMarket }: { packageName: string; hasMarket:
 					className="flex flex-wrap items-end gap-2"
 					onSubmit={(event) => {
 						event.preventDefault()
-						void start(name.trim(), version.trim())
+						void start({ name: name.trim(), version: version.trim() })
 					}}
 				>
 					<label className="flex min-w-0 flex-[2] basis-64 flex-col gap-1">
@@ -205,7 +204,12 @@ function FetchForm({ packageName, hasMarket }: { packageName: string; hasMarket:
 							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
 						/>
 					</label>
-					<Button type="submit" tone="primary" isPending={pending} isDisabled={name.trim() === ''}>
+					<Button
+						type="submit"
+						tone="primary"
+						isPending={pending !== null}
+						isDisabled={name.trim() === ''}
+					>
 						{t`下载并审阅`}
 					</Button>
 				</form>
@@ -225,15 +229,6 @@ function FetchForm({ packageName, hasMarket }: { packageName: string; hasMarket:
 				</StageLink>
 			)}
 		</>
-	)
-}
-
-function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
-	return (
-		<div className="min-w-0">
-			<dt className="text-ink-faint text-micro">{label}</dt>
-			<dd className="text-ink-strong text-meta break-words">{children}</dd>
-		</div>
 	)
 }
 
@@ -439,45 +434,6 @@ function OriginChanges({ changes }: { changes: readonly PluginOriginChange[] }) 
 	)
 }
 
-function Capabilities({ capabilities }: { capabilities: PluginReviewCapabilities | null }) {
-	const { t } = useLingui()
-	const declared = capabilities ?? {}
-	const rows: ReadonlyArray<readonly [label: string, value: boolean | readonly string[]]> = [
-		[t`数据库`, declared.database ?? false],
-		[t`密钥`, declared.secrets ?? false],
-		[t`文件存储`, declared.storage ?? false],
-		[t`联网地址`, declared.network ?? []],
-		[t`页面`, declared.pages ?? []],
-		[t`界面插槽`, declared.slots ?? []],
-		[t`权限`, declared.permissions ?? []],
-		[t`事件`, declared.hooks ?? []],
-	]
-	const shown = rows.filter(([, value]) => (typeof value === 'boolean' ? value : value.length > 0))
-	if (shown.length === 0) {
-		return (
-			<p className="text-ink-weak text-meta">
-				<Trans>没有声明任何能力。</Trans>
-			</p>
-		)
-	}
-	return (
-		<dl className="divide-line-soft border-line-soft divide-y rounded-[2px] border">
-			{shown.map(([label, value]) => (
-				<div key={label} className="flex flex-wrap gap-x-4 gap-y-1 px-3 py-2 text-meta">
-					<dt className="text-ink-weak w-24 shrink-0">{label}</dt>
-					<dd className="text-ink-strong min-w-0 flex-1 break-words">
-						{typeof value === 'boolean' ? (
-							<Trans>使用</Trans>
-						) : (
-							<span className="font-mono">{value.join(', ')}</span>
-						)}
-					</dd>
-				</div>
-			))}
-		</dl>
-	)
-}
-
 function MigrationSql({ migration }: { migration: PluginReviewMigration }) {
 	const destructive = migration.destructiveFindings.length > 0
 	return (
@@ -543,10 +499,13 @@ function ConfirmPanel({
 	review,
 	unlocked,
 	unlockButton,
+	leaveTo,
 }: {
 	review: PluginReview
 	unlocked: boolean
 	unlockButton: ReactNode
+	/** Where an admin who does not install it goes. */
+	leaveTo: string
 }) {
 	const { i18n } = useLingui()
 	const navigate = useStageNavigate()
@@ -592,9 +551,7 @@ function ConfirmPanel({
 		// An expired review is gone already, so there is nothing to report.
 		await mutateAdminRuntimeJson(reviewPath, { method: 'DELETE' })
 		setPending(null)
-		await navigate(`${INSTALL_PAGE}?name=${encodeURIComponent(review.packageName)}`, {
-			replace: true,
-		})
+		await navigate(leaveTo, { replace: true })
 	}
 
 	return (

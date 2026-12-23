@@ -115,6 +115,7 @@ export function Avatar({
 
 // One clock for every timestamp on the page: a single interval re-renders them together, and only
 // while some timestamp is mounted.
+const CLOCK_STEP = 10_000
 let clock = Date.now()
 const clockListeners = new Set<() => void>()
 let clockTimer: ReturnType<typeof setInterval> | undefined
@@ -125,7 +126,7 @@ function subscribeToClock(listener: () => void) {
 		clockTimer = setInterval(() => {
 			clock = Date.now()
 			for (const notify of clockListeners) notify()
-		}, 10_000)
+		}, CLOCK_STEP)
 	}
 	clockListeners.add(listener)
 	// The first listener of a page was rendered from the server's clock: catch up at once.
@@ -140,7 +141,10 @@ function subscribeToClock(listener: () => void) {
 export function Timestamp({ iso, className }: { iso: string; className?: string }) {
 	const { i18n } = useLingui()
 	const timeZone = useUiTimeZone()
-	const now = useSyncExternalStore(subscribeToClock, () => clock, Date.now)
+	const ticked = useSyncExternalStore(subscribeToClock, () => clock, Date.now)
+	// Something made since the last tick is new, not a few seconds in the future.
+	const ahead = new Date(iso).getTime() - ticked
+	const now = ahead > 0 && ahead <= CLOCK_STEP ? ticked + ahead : ticked
 	return (
 		// The server and the browser read the clock at different moments, so their words may differ.
 		<time

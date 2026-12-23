@@ -75,7 +75,8 @@ export const PluginDetail = CatalogEntry.extend({
 			advisory: z.enum(ADVISORY_LEVELS).nullable(),
 		}),
 	),
-	advisories: z.array(Advisory),
+	/** Recalls of any version, those of the version on show first. */
+	advisories: z.array(Advisory.extend({ affectsCurrent: z.boolean() })),
 })
 export type PluginDetail = z.infer<typeof PluginDetail>
 
@@ -98,17 +99,31 @@ export const HeldVersion = z.object({
 })
 export type HeldVersion = z.infer<typeof HeldVersion>
 
+export const DecidedVersion = z.object({
+	package: z.string(),
+	id: z.string(),
+	version: z.string(),
+	title: Text,
+	status: z.enum(['listed', 'rejected']),
+	note: z.string().nullable(),
+	decidedAt: z.string(),
+})
+export type DecidedVersion = z.infer<typeof DecidedVersion>
+
 export const ReviewDesk = z.object({
 	held: z.array(HeldVersion),
 	reports: z.array(
 		z.object({
 			id: z.string(),
 			package: z.string(),
-			pluginId: z.string().nullable(),
+			/** `null` while the catalogue does not show the plugin. */
+			listed: z.object({ id: z.string(), version: z.string() }).nullable(),
 			reason: z.string(),
 			createdAt: z.string(),
 		}),
 	),
+	/** What reviewers decided last, newest first; each can still be turned around. */
+	decided: z.array(DecidedVersion),
 	advisories: z.array(Advisory),
 	failing: z.array(z.object({ package: z.string(), error: z.string() })),
 	/** `null` while there is no key to sign with. */
@@ -134,5 +149,7 @@ export const Registered = z.object({
 	version: z.string(),
 	status: z.enum(VERSION_STATUSES),
 	findings: z.array(Finding),
+	/** Why a reviewer turned it down. */
+	note: z.string().optional(),
 })
 export type Registered = z.infer<typeof Registered>

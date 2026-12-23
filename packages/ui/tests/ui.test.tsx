@@ -25,6 +25,13 @@ function ThemeEcho() {
 	)
 }
 
+const shown = (iso: string) =>
+	renderToStaticMarkup(
+		<I18nProvider i18n={i18n}>
+			<Timestamp iso={iso} />
+		</I18nProvider>,
+	)
+
 describe('@pluxum/ui shared primitives', () => {
 	it('formats timestamp titles in the injected time zone', () => {
 		const iso = '2024-01-01T19:30:00Z'
@@ -36,6 +43,13 @@ describe('@pluxum/ui shared primitives', () => {
 			</I18nProvider>,
 		)
 		expect(html).toContain(`title="${formatDateTime(iso, 'en', 'UTC')}"`)
+	})
+
+	it('calls something made since the clock last ticked new, not in the future', () => {
+		vi.useFakeTimers({ now: Date.parse('2024-01-01T00:00:00Z') })
+		expect(shown('2024-01-01T00:00:04Z')).toContain('>刚刚<')
+		expect(shown('2024-01-01T00:00:30Z')).not.toContain('>刚刚<')
+		vi.useRealTimers()
 	})
 
 	it('passes the draft key and initial text to the injected hook', () => {

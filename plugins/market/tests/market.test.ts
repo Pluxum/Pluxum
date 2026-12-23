@@ -425,8 +425,8 @@ describe('new versions', () => {
 		await market.poll()
 		expect(await ids()).toEqual(['hello@1.0.0'])
 		expect((await desk()).held).toEqual([])
-		expect(await decide('1.1.0', true)).toMatchObject({ status: 404 })
-		expect(await decide('1.2.0', true)).toMatchObject({ status: 404 })
+		expect(await decide('1.1.0', true)).toMatchObject({ status: 409 })
+		expect(await decide('1.2.0', true)).toMatchObject({ status: 409 })
 	})
 
 	it('waits for OSV instead of listing unchecked, and tries again', async () => {
@@ -456,6 +456,26 @@ describe('new versions', () => {
 		})
 	})
 
+	it('brings back what npm lost for a while, as it stood', async () => {
+		const { ids, desk, listFirst } = await setUp()
+		await listFirst()
+		publish('1.1.0', { at: '2026-12-21T00:00:00.000Z' })
+		publish('1.2.0', { at: '2026-12-21T01:00:00.000Z', capabilities: { secrets: true } })
+		await market.poll()
+		expect(await ids()).toEqual(['hello@1.1.0'])
+		const { registryUrl } = remotes
+		const empty = await startFakeNpmRegistry()
+		cleanups.push(() => empty.close())
+		Reflect.set(remotes, 'registryUrl', empty.url)
+		await market.poll()
+		expect(await ids()).toEqual([])
+		expect((await desk()).held).toEqual([])
+		Reflect.set(remotes, 'registryUrl', registryUrl)
+		await market.poll()
+		expect(await ids()).toEqual(['hello@1.1.0'])
+		expect((await desk()).held).toMatchObject([{ version: '1.2.0', previous: '1.1.0' }])
+	})
+
 	it('ignores versions older than the listing', async () => {
 		const { read, listFirst } = await setUp()
 		publish('0.9.0', { at: '2026-12-01T00:00:00.000Z' })
@@ -482,6 +502,7 @@ describe('the safety list', () => {
 		expect(await call('recall', recall, alice)).toMatchObject({ status: 403 })
 		expect(await call('recall', { ...recall, versions: 'many' }, admin)).toMatchObject({
 			status: 422,
+			body: { error: { key: 'market.range_invalid' } },
 		})
 		expect(await call('recall', recall, admin)).toMatchObject({ status: 200 })
 		const after = await forumList()
@@ -496,6 +517,12 @@ describe('the safety list', () => {
 		expect(await call('withdraw-recall', { id }, admin)).toMatchObject({ status: 200 })
 		expect((await forumList()).advisoriesFor(NAME, '1.0.0')).toEqual([])
 		expect(await ids()).toEqual(['hello@1.0.0'])
+
+		const older = { ...recall, versions: '<1.0.0', level: 'vulnerable' }
+		expect(await call('recall', older, admin)).toMatchObject({ status: 200 })
+		expect(await call('plugin?id=hello')).toMatchObject({
+			body: { advisory: null, advisories: [{ versions: '<1.0.0', affectsCurrent: false }] },
+		})
 	})
 
 	it('does not vouch for a version that was listed without a review', async () => {
@@ -565,8 +592,40 @@ describe('reports and the review desk', () => {
 		expect(await read<Catalog>('search', alice)).not.toHaveProperty('waiting')
 		expect(await read<Catalog>('search')).not.toHaveProperty('waiting')
 		const [open] = (await desk()).reports
-		expect(open).toMatchObject({ pluginId: 'hello', reason: 'It mines coins' })
+		expect(open).toMatchObject({
+			listed: { id: 'hello', version: '1.0.0' },
+			reason: 'It mines coins',
+		})
+		expect(await call('report', report, alice)).toMatchObject({
+			status: 409,
+			body: { error: { key: 'report.duplicate' } },
+		})
 		expect(await call('resolve-report', { id: open?.id }, admin)).toMatchObject({ status: 200 })
 		expect((await desk()).reports).toEqual([])
+		expect(await call('resolve-report', { id: open?.id }, admin)).toMatchObject({
+			status: 409,
+			body: { error: { key: 'market.outdated' } },
+		})
+		expect(await call('report', report, alice)).toMatchObject({ status: 200 })
+	})
+
+	it('turns a decision around, and tells the author why a version was turned down', async () => {
+		const { call, desk, decide, ids, listFirst, register, forumList, admin } = await setUp()
+		const integrity = await listFirst()
+		const reject = { package: NAME, version: '1.0.0', approve: false, note: 'It phones home' }
+		expect(await call('decide', reject, admin)).toMatchObject({ status: 200 })
+		expect(await ids()).toEqual([])
+		expect(await call('decide', reject, admin)).toMatchObject({ status: 409 })
+		expect((await forumList()).isReviewed(NAME, '1.0.0', integrity)).toBe(false)
+		expect((await desk()).decided).toMatchObject([
+			{ id: 'hello', version: '1.0.0', status: 'rejected', note: 'It phones home' },
+		])
+		expect(await register()).toMatchObject({
+			status: 200,
+			body: { status: 'rejected', note: 'It phones home' },
+		})
+		expect(await decide('1.0.0', true)).toMatchObject({ status: 200 })
+		expect(await ids()).toEqual(['hello@1.0.0'])
+		expect((await desk()).decided).toMatchObject([{ status: 'listed', note: null }])
 	})
 })

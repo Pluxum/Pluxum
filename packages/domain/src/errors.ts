@@ -60,6 +60,7 @@ export const RATE_BUCKETS = [
 	'signups',
 	'resets',
 	'messages',
+	'reports',
 ] as const
 export type RateBucket = (typeof RATE_BUCKETS)[number]
 
@@ -182,6 +183,9 @@ export type ErrorSpecs = {
 	'report.no_target': undefined
 	'report.duplicate': undefined
 	'report.bad_status': undefined
+	// The plugin market's review desk
+	'market.outdated': undefined
+	'market.range_invalid': undefined
 	// Rate limits: `seconds` is how long to wait, rounded up
 	'rate.limited': { bucket: RateBucket; seconds: number }
 	// Uploads: `limit` is a ready size such as "5 MiB"; `types` is comma separated
@@ -260,6 +264,7 @@ const BUCKET_TEXT: Readonly<Record<RateBucket, string>> = {
 	signups: '注册',
 	resets: '重设密码',
 	messages: '发私信',
+	reports: '举报',
 }
 
 /** "30 秒" / "5 分钟" / "2 小时", rounded up. */
@@ -385,6 +390,8 @@ export const ERROR_TEXT: Texts = {
 	'report.no_target': () => '缺少举报目标',
 	'report.duplicate': () => '你已举报过该内容，正在等待处理',
 	'report.bad_status': () => '无效的举报状态筛选',
+	'market.outdated': () => '这一项已经被处理过了，请刷新页面',
+	'market.range_invalid': () => '受影响的版本不是有效的 semver 范围，例如 <1.2.3',
 	'rate.limited': ({ bucket, seconds }) =>
 		`${BUCKET_TEXT[bucket]}太频繁了，请 ${waitText(seconds)}后再试`,
 	'upload.avatar_unreadable': () => '图片数据无法解析',

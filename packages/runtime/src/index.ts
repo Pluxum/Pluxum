@@ -223,7 +223,13 @@ export {
 	type SigstoreVerify,
 } from './installer/provenance.ts'
 export type { PluginOrigin, PluginOriginChange } from './installer/origin.ts'
-export { searchMarket, type MarketEntry, type MarketPage } from './installer/market-catalog.ts'
+export {
+	readMarketPlugin,
+	searchMarket,
+	type MarketEntry,
+	type MarketPage,
+	type MarketPlugin,
+} from './installer/market-catalog.ts'
 export {
 	generateSafetyListKey,
 	parseSafetyListEnv,

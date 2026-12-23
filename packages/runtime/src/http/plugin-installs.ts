@@ -1,7 +1,8 @@
 import type { Context, Hono } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
+import semver from 'semver'
 import { PluginInstallError } from '../installer/errors.ts'
-import { searchMarket } from '../installer/market-catalog.ts'
+import { readMarketPlugin, searchMarket } from '../installer/market-catalog.ts'
 import type { PluginOriginChange } from '../installer/origin.ts'
 import type { PluginSigstoreInfo } from '../installer/review.ts'
 import type { PluginAdvisory } from '../installer/safety-list.ts'
@@ -190,6 +191,32 @@ async function readSafety(installer: PluginInstallService) {
 	}
 }
 
+/** The active version of each package from npm. */
+async function installedVersions(
+	installer: PluginInstallService,
+): Promise<ReadonlyMap<string, string>> {
+	const installed = await installer.listInstalled()
+	return new Map(installed.map((plugin) => [plugin.packageName, plugin.record.version]))
+}
+
+/** A market entry with what this host has of it already. */
+function withInstalled<T extends Readonly<{ package: string; version: string }>>(
+	entry: T,
+	installed: ReadonlyMap<string, string>,
+) {
+	const installedVersion = installed.get(entry.package) ?? null
+	return {
+		...entry,
+		installedVersion,
+		/** An older version is installed; npm may also have given this host a newer one. */
+		upgrade: installedVersion !== null && semver.gt(entry.version, installedVersion, true),
+	}
+}
+
+function notFound(c: Context, message: string): Response {
+	return c.json({ error: { code: 'not_found', message } }, 404)
+}
+
 function badRequest(c: Context, message: string): Response {
 	return c.json({ error: { code: 'bad_request', message } }, 400)
 }
@@ -312,30 +339,37 @@ export function mountPluginInstallRoutes(app: Hono, options: PluginInstallRoutes
 		}),
 	)
 
+	const marketBase = `${adminBase}/plugin-market`
+
 	app.get(
-		`${adminBase}/plugin-market`,
+		marketBase,
 		handle(async (c, installer) => {
-			if (options.marketUrl === undefined) {
-				return c.json({ error: { code: 'not_found', message: 'No plugin market is set' } }, 404)
-			}
+			if (options.marketUrl === undefined) return notFound(c, 'No plugin market is set')
 			const page = Number(c.req.query('page') ?? '1')
 			const [found, installed] = await Promise.all([
 				searchMarket(options.marketUrl, {
 					q: (c.req.query('q') ?? '').slice(0, 100),
 					page: Number.isSafeInteger(page) && page > 0 ? page : 1,
 				}),
-				installer.listInstalled(),
+				installedVersions(installer),
 			])
-			const versionOf = new Map(
-				installed.map((plugin) => [plugin.packageName, plugin.record.version]),
-			)
 			return c.json({
 				...found,
-				items: found.items.map((item) => ({
-					...item,
-					installedVersion: versionOf.get(item.package) ?? null,
-				})),
+				items: found.items.map((item) => withInstalled(item, installed)),
 			})
+		}),
+	)
+
+	app.get(
+		`${marketBase}/:id`,
+		handle(async (c, installer) => {
+			if (options.marketUrl === undefined) return notFound(c, 'No plugin market is set')
+			const [plugin, installed] = await Promise.all([
+				readMarketPlugin(options.marketUrl, c.req.param('id') ?? ''),
+				installedVersions(installer),
+			])
+			if (plugin === null) return notFound(c, 'The market does not list this plugin')
+			return c.json(withInstalled(plugin, installed))
 		}),
 	)
 

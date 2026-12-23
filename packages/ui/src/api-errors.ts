@@ -226,6 +226,8 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'report.no_target': (i18n) => t(i18n)`缺少举报目标`,
 	'report.duplicate': (i18n) => t(i18n)`已举报，等待处理`,
 	'report.bad_status': (i18n) => t(i18n)`无效的举报状态筛选`,
+	'market.outdated': (i18n) => t(i18n)`这一项已经被处理过了，请刷新页面`,
+	'market.range_invalid': (i18n) => t(i18n)`受影响的版本不是有效的 semver 范围，例如 <1.2.3`,
 	'rate.limited': (i18n, params) => {
 		const bucket = text(params, 'bucket')
 		const what = t(i18n)`${select(bucket, {
@@ -236,6 +238,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 			signups: '注册',
 			resets: '重设密码',
 			messages: '发私信',
+			reports: '举报',
 			other: '操作',
 		})}`
 		const wait = waitText(i18n, count(params, 'seconds'))
