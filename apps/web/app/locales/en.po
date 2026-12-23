@@ -1051,10 +1051,6 @@ msgstr "Fork new topic from #{0}"
 msgid "从 npm 安装插件"
 msgstr "Install a plugin from npm"
 
-#: app/components/admin/market-browser.tsx
-msgid "从市场挑选"
-msgstr "Pick from the market"
-
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "从收藏夹移出"
 msgstr "Remove from collection"
@@ -1778,6 +1774,10 @@ msgstr "Delete this reply?"
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "删除选项 {number}"
 msgstr "Remove option {number}"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "到插件市场挑选"
+msgstr "Browse the plugin market"
 
 #: app/components/admin/rows.tsx
 #: app/components/forum/role-manager.tsx
@@ -2750,6 +2750,7 @@ msgstr "Denied"
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/user-menu.tsx
+#: app/routes/admin.tsx
 msgid "审核"
 msgstr "Moderation"
 
@@ -3197,10 +3198,6 @@ msgstr "Scheduling is unavailable when a poll, bounty, or live mode is attached"
 msgid "已驳回"
 msgstr "Dismissed"
 
-#: app/routes/admin.tsx
-msgid "市场"
-msgstr "Market"
-
 #: app/components/admin/market-browser.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "市场已审核"
@@ -3533,10 +3530,6 @@ msgstr "Every site that uses the safety list refuses to install it and stops it 
 msgid "所有回复会一并删除。"
 msgstr "All replies will be deleted with it."
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "打开插件市场"
-msgstr "Open the plugin market"
-
 #: app/routes/admin-overview.tsx
 msgid "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
 msgstr "Extra wait time after subtracting the {loopBaselineMs} ms sampling baseline"
@@ -3766,6 +3759,7 @@ msgid "插件已启用"
 msgstr "Plugin enabled"
 
 #: ../../plugins/market/src/web/catalog.tsx
+#: app/routes/admin.tsx
 msgid "插件市场"
 msgstr "Plugin market"
 
@@ -4405,8 +4399,8 @@ msgid "暂时连不上 npm，请稍后重试"
 msgstr "npm cannot be reached right now; try again later"
 
 #: app/components/admin/market-browser.tsx
-msgid "暂时连不上插件市场。仍可以在上面填写包名安装。"
-msgstr "The plugin market cannot be reached right now. You can still install by package name above."
+msgid "暂时连不上插件市场。仍可以在“插件 › 安装”里按包名安装。"
+msgstr "The plugin market cannot be reached right now. You can still install by package name under Plugins › Install."
 
 #: app/routes/admin-ops.tsx
 msgid "暂未上报"
@@ -5053,6 +5047,10 @@ msgstr "Lively"
 #: app/routes/admin-overview.tsx
 msgid "流畅"
 msgstr "Smooth"
+
+#: app/routes/admin.tsx
+msgid "浏览"
+msgstr "Browse"
 
 #: app/routes/home.tsx
 msgid "浏览最新讨论"

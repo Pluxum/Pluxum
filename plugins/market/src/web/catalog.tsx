@@ -71,7 +71,7 @@ function CatalogPage({ data }: WebPluginPageProps<CatalogData>) {
 				actions={
 					<>
 						{data.waiting !== undefined && (
-							<ButtonLink to="/admin/market" tone="secondary" size="sm">
+							<ButtonLink to="/admin/market/review" tone="secondary" size="sm">
 								<ShieldCheck aria-hidden size={14} />
 								<Trans>插件审核</Trans>
 								{data.waiting > 0 && (

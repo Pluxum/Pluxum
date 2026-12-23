@@ -1,7 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Button, getForumJson, Notice, Panel, Tag } from '@pluxum/ui'
+import { useState, type ReactNode } from 'react'
+import { Button, getForumJson, Notice, Panel, StageLink, Tag } from '@pluxum/ui'
 
 import { localizedTitle } from '../../lib/plugin-install'
 
@@ -25,13 +25,14 @@ interface MarketPage {
 	readonly pageSize: number
 }
 
-/** Finds a plugin on the market; picking one hands its package name to the install form. */
+/** Browses the market. A row opens the plugin's page; picking one starts its install. */
 export function MarketBrowser({
-	marketUrl,
+	marketOrigin,
 	busy,
 	onPick,
 }: {
-	marketUrl: string
+	/** Where the market's pages are; '' when this forum runs the market itself. */
+	marketOrigin: string
 	busy: boolean
 	onPick: (packageName: string) => void
 }) {
@@ -52,9 +53,6 @@ export function MarketBrowser({
 
 	return (
 		<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
-			<h2 className="text-ink-strong text-heading font-bold">
-				<Trans>从市场挑选</Trans>
-			</h2>
 			<form
 				role="search"
 				className="flex gap-2"
@@ -78,7 +76,7 @@ export function MarketBrowser({
 			</form>
 			{found.isError && (
 				<Notice tone="warning">
-					<Trans>暂时连不上插件市场。仍可以在上面填写包名安装。</Trans>
+					<Trans>暂时连不上插件市场。仍可以在“插件 › 安装”里按包名安装。</Trans>
 				</Notice>
 			)}
 			{data?.items.length === 0 && (
@@ -89,17 +87,15 @@ export function MarketBrowser({
 			{data !== undefined && data.items.length > 0 && (
 				<ul className="divide-line-soft divide-y">
 					{data.items.map((entry) => (
-						<li key={entry.package} className="flex flex-wrap items-center gap-3 py-3">
+						<li
+							key={entry.package}
+							className="hover:bg-hover relative -mx-5 flex flex-wrap items-center gap-3 px-5 py-3 transition-colors"
+						>
 							<div className="min-w-0 flex-1 basis-64">
 								<p className="flex flex-wrap items-center gap-2">
-									<a
-										href={new URL(`/market/p/${encodeURIComponent(entry.id)}`, marketUrl).href}
-										target="_blank"
-										rel="noreferrer"
-										className="text-ink-strong font-bold hover:underline"
-									>
+									<PluginLink origin={marketOrigin} id={entry.id}>
 										{localizedTitle(entry.title, i18n.locale) ?? entry.id}
-									</a>
+									</PluginLink>
 									<span className="text-ink-weak text-meta">v{entry.version}</span>
 									{entry.reviewed && (
 										<Tag tone="success">
@@ -130,6 +126,7 @@ export function MarketBrowser({
 								<Button
 									type="button"
 									size="sm"
+									className="relative z-10"
 									isDisabled={busy}
 									onPress={() => onPick(entry.package)}
 								>
@@ -170,5 +167,20 @@ export function MarketBrowser({
 				</div>
 			)}
 		</Panel>
+	)
+}
+
+/** The link's box covers the row, so the whole row is clickable. Another site opens beside this one. */
+function PluginLink({ origin, id, children }: { origin: string; id: string; children: ReactNode }) {
+	const path = `/market/p/${encodeURIComponent(id)}`
+	const className = 'text-ink-strong font-bold after:absolute after:inset-0'
+	return origin === '' ? (
+		<StageLink to={path} className={className}>
+			{children}
+		</StageLink>
+	) : (
+		<a href={new URL(path, origin).href} target="_blank" rel="noreferrer" className={className}>
+			{children}
+		</a>
 	)
 }

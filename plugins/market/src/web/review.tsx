@@ -15,7 +15,7 @@ import {
 	Tag,
 	Timestamp,
 } from '@pluxum/ui'
-import { ArrowRight, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useRevalidator } from 'react-router'
 
@@ -25,7 +25,7 @@ import { AdvisoryNotice, Capabilities, findingText, LEVELS, localized } from './
 
 export const reviewPage = defineWebPluginPage<ReviewDesk | null>({
 	// Inside the admin frame: its route there draws this page, and the frame asks for `admin.access`.
-	path: '/admin/market',
+	path: '/admin/market/review',
 	nav: true,
 	wide: true,
 	loader: async ({ api, meta }) => ({
@@ -67,13 +67,6 @@ function ReviewPage({ data }: WebPluginPageProps<ReviewDesk | null>) {
 	}
 	return (
 		<>
-			<StageLink
-				to="/market"
-				className="text-ink-weak hover:text-ink-strong mb-4 inline-flex items-center gap-1.5"
-			>
-				<Trans>打开插件市场</Trans>
-				<ArrowRight aria-hidden size={14} />
-			</StageLink>
 			<div className="flex flex-col gap-6">
 				<section>
 					<SectionLabel>
