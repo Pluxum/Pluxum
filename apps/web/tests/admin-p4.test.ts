@@ -56,6 +56,11 @@ function setTextareaValue(textarea: HTMLTextAreaElement, value: string): void {
 	textarea.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
+/** The bounds a day range is asked for with. */
+const days = (since: string, until: string, timeZone: string) => [
+	...new URLSearchParams(buildAuditQueryString({ since, until, timeZone })).values(),
+]
+
 describe('admin-p4 helpers', () => {
 	it('builds audit query strings, CSV URLs, summaries, and formula-safe RFC 4180 CSV', () => {
 		expect(buildAuditQueryString({})).toBe('')
@@ -73,6 +78,17 @@ describe('admin-p4 helpers', () => {
 		).toBe(
 			'?action=config.update&targetType=config&actorId=u_1&since=2026-12-01T00%3A00%3A00.000Z&until=2026-12-23T23%3A59%3A59.999Z&page=2&pageSize=25',
 		)
+
+		// Days are the administrator's own, a clock change included.
+		expect(days('2026-12-23', '2026-12-23', 'Asia/Shanghai')).toEqual([
+			'2026-12-22T16:00:00.000Z',
+			'2026-12-23T15:59:59.999Z',
+		])
+		expect(days('2026-03-08', '2026-03-08', 'America/New_York')).toEqual([
+			'2026-03-08T05:00:00.000Z',
+			'2026-03-09T03:59:59.999Z',
+		])
+		expect(days('2026-13-40', '', 'Asia/Shanghai')).toEqual(['2026-13-40'])
 
 		expect(buildAuditCsvUrl({})).toBe('/api/forum/admin/audit?format=csv')
 		expect(

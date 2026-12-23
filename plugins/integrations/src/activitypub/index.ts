@@ -21,7 +21,7 @@ import {
 } from '@pluxum/domain'
 import { definePlugin, type PluginHttpRequestInit } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, count, eq, isNull, lt, lte, or, type SQL } from 'drizzle-orm'
+import { and, count, eq, lt, lte, or, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import {
 	activitypubTables,
@@ -704,14 +704,6 @@ export class ForumActivityPubPlugin extends definePlugin({
 						? activity.object.id
 						: null
 			if (typeof followId !== 'string') return new Response('Missing follow ID', { status: 400 })
-			// Older pending follows stored the actor pair but did not persist an activity ID.
-			const embedded =
-				isRecord(activity.object) &&
-				activity.object.type === 'Follow' &&
-				activity.object.object === actorUri
-					? targetHandleFromObj(activity.object.actor)
-					: undefined
-			const legacyUser = embedded ? await this.forum.findUserByHandle(embedded) : null
 			const recipient = targetHandle ? await this.forum.findUserByHandle(targetHandle) : null
 			if (targetHandle && !recipient) return new Response('Not found', { status: 404 })
 			await this.ctx.db
@@ -719,12 +711,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 				.set({ status: 'accepted' })
 				.where(
 					and(
-						or(
-							eq(apFollowing.followId, followId),
-							legacyUser
-								? and(isNull(apFollowing.followId), eq(apFollowing.userId, legacyUser.id))
-								: undefined,
-						),
+						eq(apFollowing.followId, followId),
 						eq(apFollowing.status, 'pending'),
 						eq(apFollowing.actorUri, actorUri),
 						recipient ? eq(apFollowing.userId, recipient.id) : undefined,

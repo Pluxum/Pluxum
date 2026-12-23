@@ -37,6 +37,7 @@ import {
 	type AdminAuditResponse,
 } from '../lib/admin-p4'
 import { forumApi, pageParam } from '../lib/forum-api.server'
+import { timeZoneFromRequest } from '../lib/timezone'
 
 const DEFAULT_PAGE_SIZE = 25
 
@@ -48,6 +49,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		actorId: url.searchParams.get('actorId')?.trim() ?? '',
 		since: url.searchParams.get('since')?.trim() ?? '',
 		until: url.searchParams.get('until')?.trim() ?? '',
+		timeZone: timeZoneFromRequest(request),
 		page: pageParam(request),
 		pageSize: DEFAULT_PAGE_SIZE,
 	}

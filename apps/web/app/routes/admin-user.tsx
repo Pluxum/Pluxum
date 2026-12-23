@@ -1,6 +1,7 @@
 import type { AdminRolesDto, AdminUserPermissionsDto } from '@pluxum/domain'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
+import { useLocation } from 'react-router'
 
 import type { Route } from './+types/admin-user'
 import { ExpiryPicker, NodeSelect, ScopeSelect, Segmented } from '../components/admin/fields'
@@ -28,6 +29,7 @@ import {
 	useAdminChange,
 	useAdminNames,
 } from '../lib/admin'
+import { isPlainObject } from '../lib/admin-p4'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -43,10 +45,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export default function AdminUserRoute({ loaderData, params }: Route.ComponentProps) {
 	const { t } = useLingui()
 	const { held, view, user } = loaderData
+	// Back to the page of the list this was opened from.
+	const { state } = useLocation()
+	const listSearch =
+		isPlainObject(state) && typeof state['list'] === 'string' && state['list'].startsWith('?')
+			? state['list']
+			: ''
 	return (
 		<div key={params.userId} className="flex flex-col gap-8">
 			<div>
-				<Crumbs items={[{ label: t`用户`, to: '/admin/users' }, { label: user.displayName }]} />
+				<Crumbs
+					items={[{ label: t`用户`, to: `/admin/users${listSearch}` }, { label: user.displayName }]}
+				/>
 				<div className="flex flex-wrap items-baseline gap-2">
 					<h2 className="text-ink-strong text-heading font-bold">{user.displayName}</h2>
 					<StageLink to={`/u/${user.handle}`} className="text-accent text-meta hover:underline">

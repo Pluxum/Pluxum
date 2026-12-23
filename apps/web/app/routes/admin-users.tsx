@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Form, useNavigation, useRouteLoaderData } from 'react-router'
+import { Form, useLocation, useNavigation, useRouteLoaderData } from 'react-router'
 
 import type { Route } from './+types/admin-users'
 import type { loader as stageLoader } from './forum-stage'
@@ -25,6 +25,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function AdminUsersRoute({ loaderData }: Route.ComponentProps) {
 	const { t } = useLingui()
 	const { users, query, roleId } = loaderData
+	const { search } = useLocation()
 	const roleName = useRoleName()
 	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
 	const canManageRoles = viewer?.permissions.includes('roles.manage') === true
@@ -107,7 +108,12 @@ export default function AdminUsersRoute({ loaderData }: Route.ComponentProps) {
 					return (
 						<li key={user.id}>
 							{canManageRoles ? (
-								<StageLink to={`/admin/users/${user.id}`} className={`${ROW} hover:bg-hover`}>
+								<StageLink
+									to={`/admin/users/${user.id}`}
+									// The list to come back to, with its search and page.
+									state={{ list: search }}
+									className={`${ROW} hover:bg-hover`}
+								>
 									{rowContent}
 								</StageLink>
 							) : (

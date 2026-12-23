@@ -283,6 +283,8 @@ export interface AdminAuditFilter {
 	readonly actorId?: string
 	readonly since?: string
 	readonly until?: string
+	/** Whose days `since` and `until` name; UTC when not given. */
+	readonly timeZone?: string
 	readonly page?: number
 	readonly pageSize?: number
 }
@@ -632,13 +634,27 @@ export function countPluginsByStatus(plugins: readonly AdminPluginRecord[]): Adm
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/
 
-function normalizeAuditBound(value: string | undefined, edge: 'start' | 'end'): string | undefined {
+/** How far a zone's clock is ahead of UTC at an instant, in milliseconds. */
+function zoneOffset(at: number, timeZone: string): number {
+	// Swedish dates are ISO-shaped.
+	const local = new Date(at).toLocaleString('sv-SE', { timeZone })
+	return Date.parse(`${local.replace(' ', 'T')}Z`) - Math.floor(at / 1000) * 1000
+}
+
+function normalizeAuditBound(
+	value: string | undefined,
+	edge: 'start' | 'end',
+	timeZone = 'UTC',
+): string | undefined {
 	const trimmed = value?.trim()
 	if (!trimmed) return undefined
-	if (DATE_ONLY_RE.test(trimmed)) {
-		return edge === 'start' ? `${trimmed}T00:00:00.000Z` : `${trimmed}T23:59:59.999Z`
-	}
-	return trimmed
+	if (!DATE_ONLY_RE.test(trimmed)) return trimmed
+	const wall = Date.parse(`${trimmed}T${edge === 'start' ? '00:00:00.000' : '23:59:59.999'}Z`)
+	// Not a day of the calendar; the API says so.
+	if (Number.isNaN(wall)) return trimmed
+	// Twice, so a clock change between the guess and the answer is accounted for.
+	const guess = wall - zoneOffset(wall, timeZone)
+	return new Date(wall - zoneOffset(guess, timeZone)).toISOString()
 }
 
 /** Builds a URL query string for `GET /api/forum/admin/audit` (empty string when default). */
@@ -647,8 +663,8 @@ export function buildAuditQueryString(filter: AdminAuditFilter): string {
 	const action = filter.action?.trim()
 	const targetType = filter.targetType?.trim()
 	const actorId = filter.actorId?.trim()
-	const since = normalizeAuditBound(filter.since, 'start')
-	const until = normalizeAuditBound(filter.until, 'end')
+	const since = normalizeAuditBound(filter.since, 'start', filter.timeZone)
+	const until = normalizeAuditBound(filter.until, 'end', filter.timeZone)
 	if (action) params.set('action', action)
 	if (targetType) params.set('targetType', targetType)
 	if (actorId) params.set('actorId', actorId)
@@ -670,8 +686,8 @@ export function buildAuditCsvUrl(filter: AdminAuditFilter): string {
 	const action = filter.action?.trim()
 	const targetType = filter.targetType?.trim()
 	const actorId = filter.actorId?.trim()
-	const since = normalizeAuditBound(filter.since, 'start')
-	const until = normalizeAuditBound(filter.until, 'end')
+	const since = normalizeAuditBound(filter.since, 'start', filter.timeZone)
+	const until = normalizeAuditBound(filter.until, 'end', filter.timeZone)
 	if (action) params.set('action', action)
 	if (targetType) params.set('targetType', targetType)
 	if (actorId) params.set('actorId', actorId)

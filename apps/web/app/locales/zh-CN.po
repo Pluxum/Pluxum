@@ -210,8 +210,8 @@ msgid "{days} 天后的回复"
 msgstr "{days} 天后的回复"
 
 #: ../../packages/ui/src/api-errors.ts
-msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {插件} bot {机器人账号} other {内容}}不存在"
-msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {插件} bot {机器人账号} other {内容}}不存在"
+msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} message {私信} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {插件} bot {机器人账号} other {内容}}不存在"
+msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} message {私信} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {插件} bot {机器人账号} other {内容}}不存在"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
@@ -235,6 +235,7 @@ msgstr "{followers} 人关注"
 msgid "{grants} 项设置"
 msgstr "{grants} 项设置"
 
+#: app/components/palette/command-palette.tsx
 #: app/routes/search.tsx
 msgid "{hitAuthor} 的动态"
 msgstr "{hitAuthor} 的动态"
@@ -507,18 +508,6 @@ msgstr "「时间胶囊」立即建立主题但严格封存正文，直到到期
 msgid "@user@mastodon.social"
 msgstr "@user@mastodon.social"
 
-#: app/routes/admin-ops.tsx
-msgid "/admin/ops 未接入"
-msgstr "/admin/ops 未接入"
-
-#: app/routes/admin-overview.tsx
-msgid "/admin/overview 未接入，仅显示插件状态"
-msgstr "/admin/overview 未接入，仅显示插件状态"
-
-#: app/routes/admin-overview.tsx
-msgid "/admin/plugins 读取失败"
-msgstr "/admin/plugins 读取失败"
-
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgid "<0>{followers}</0> 粉丝"
 msgstr "<0>{followers}</0> 粉丝"
@@ -654,8 +643,7 @@ msgstr "package.json 里有 pluxum 字段，写明 id 和 engine。插件 id 先
 msgid "PNG、JPEG、WebP 或 GIF，不超过 {maxSize}（动图仅保留首帧）"
 msgstr "PNG、JPEG、WebP 或 GIF，不超过 {maxSize}（动图仅保留首帧）"
 
-#: app/routes/admin-ops.tsx
-#: app/routes/admin-overview.tsx
+#: app/lib/admin-catalog.ts
 msgid "Redis"
 msgstr "Redis"
 
@@ -718,8 +706,7 @@ msgstr "Wiki"
 msgid "Wiki 协作主楼"
 msgstr "Wiki 协作主楼"
 
-#: app/routes/admin-ops.tsx
-#: app/routes/admin-overview.tsx
+#: app/lib/admin-catalog.ts
 msgid "Worker 池"
 msgstr "Worker 池"
 
@@ -836,6 +823,10 @@ msgstr "不允许跨站请求"
 msgid "不可用"
 msgstr "不可用"
 
+#: app/lib/admin-p4.ts
+msgid "不在可选范围内"
+msgstr "不在可选范围内"
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "不截止"
 msgstr "不截止"
@@ -858,6 +849,10 @@ msgid "不改动数据库。"
 msgstr "不改动数据库。"
 
 #: ../../packages/ui/src/api-errors.ts
+msgid "不能举报自己发送的消息"
+msgstr "不能举报自己发送的消息"
+
+#: ../../packages/ui/src/api-errors.ts
 msgid "不能关注自己"
 msgstr "不能关注自己"
 
@@ -868,6 +863,10 @@ msgstr "不能关注自己的收藏夹"
 #: ../../plugins/market/src/web/labels.tsx
 msgid "不能再安装或升级到这些版本，已经装上的继续运行。"
 msgstr "不能再安装或升级到这些版本，已经装上的继续运行。"
+
+#: app/lib/admin-p4.ts
+msgid "不能大于 {max}"
+msgstr "不能大于 {max}"
 
 #: ../../plugins/market/src/web/labels.tsx
 msgid "不能安装，已经装上的自动停用、保留数据。"
@@ -884,6 +883,10 @@ msgstr "不能封禁管理员"
 #: ../../packages/ui/src/api-errors.ts
 msgid "不能封禁自己"
 msgstr "不能封禁自己"
+
+#: app/lib/admin-p4.ts
+msgid "不能小于 {min}"
+msgstr "不能小于 {min}"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "不能移除最后一位管理员"
@@ -1027,6 +1030,7 @@ msgstr "主题模式"
 #: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "举报"
 msgstr "举报"
 
@@ -1062,6 +1066,14 @@ msgstr "举报状态筛选"
 msgid "举报理由"
 msgstr "举报理由"
 
+#: ../../plugins/social/src/web/messages/conversation.tsx
+msgid "举报私信"
+msgstr "举报私信"
+
+#: ../../plugins/social/src/web/messages/conversation.tsx
+msgid "举报这条私信"
+msgstr "举报这条私信"
+
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报队列"
 msgstr "举报队列"
@@ -1092,6 +1104,7 @@ msgid "人觉得有用"
 msgstr "人觉得有用"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "人身攻击或骚扰"
 msgstr "人身攻击或骚扰"
 
@@ -1106,6 +1119,10 @@ msgstr "仅可配置"
 #: app/routes/admin-role.tsx
 msgid "仅已设置"
 msgstr "仅已设置"
+
+#: ../../plugins/social/src/web/messages/conversation.tsx
+msgid "仅提交这一条私信的内容与发送者供审核，版主无法查看会话中的其他消息。"
+msgstr "仅提交这一条私信的内容与发送者供审核，版主无法查看会话中的其他消息。"
 
 #: app/routes/admin-site.tsx
 msgid "仅支持小写字母、数字和连字符"
@@ -1181,8 +1198,7 @@ msgstr "以 https:// 开头的地址"
 msgid "以下依赖它的运行中插件也会一并停止：{0}"
 msgstr "以下依赖它的运行中插件也会一并停止：{0}"
 
-#: app/routes/admin-ops.tsx
-#: app/routes/admin-overview.tsx
+#: app/lib/admin-catalog.ts
 msgid "任务队列"
 msgstr "任务队列"
 
@@ -2168,6 +2184,7 @@ msgid "卸载插件 {pluginId}？"
 msgstr "卸载插件 {pluginId}？"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/lib/admin-catalog.ts
 msgid "原因"
 msgstr "原因"
@@ -2751,6 +2768,7 @@ msgid "在运行日志的最后一行看结果：held 表示等待审核，liste
 msgstr "在运行日志的最后一行看结果：held 表示等待审核，listed 表示已上架，refused 或报错会写明原因。"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "垃圾广告或恶意推广"
 msgstr "垃圾广告或恶意推广"
 
@@ -2891,8 +2909,7 @@ msgstr "如实声明用到的能力和联网地址。"
 msgid "媒体"
 msgstr "媒体"
 
-#: app/routes/admin-ops.tsx
-#: app/routes/admin-overview.tsx
+#: app/lib/admin-catalog.ts
 msgid "存储"
 msgstr "存储"
 
@@ -3078,10 +3095,6 @@ msgstr "审核队列"
 msgid "审计"
 msgstr "审计"
 
-#: app/routes/admin-audit.tsx
-msgid "审计日志接口尚未接入"
-msgstr "审计日志接口尚未接入"
-
 #: app/lib/plugin-install.ts
 msgid "审阅已过期，请重新获取"
 msgstr "审阅已过期，请重新获取"
@@ -3124,6 +3137,10 @@ msgstr "密钥"
 #: app/routes/admin-plugins.tsx
 msgid "密钥 {secretKey} 已删除"
 msgstr "密钥 {secretKey} 已删除"
+
+#: app/lib/admin-p4.ts
+msgid "密钥保存失败，配置可能已更新，请重新核对"
+msgstr "密钥保存失败，配置可能已更新，请重新核对"
 
 #: app/lib/admin-catalog.ts
 msgid "密钥名称"
@@ -3278,6 +3295,7 @@ msgstr "已下架 {target}"
 
 #: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "已举报"
 msgstr "已举报"
 
@@ -3699,6 +3717,10 @@ msgstr "开启自动停用"
 msgid "开始"
 msgstr "开始"
 
+#: app/routes/admin-audit.tsx
+msgid "开始日期"
+msgstr "开始日期"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "开始翻译"
 msgstr "开始翻译"
@@ -3965,7 +3987,7 @@ msgstr "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
 msgid "执行"
 msgstr "执行"
 
-#. placeholder {0}: result.message
+#. placeholder {0}: describeAdminRuntimeError(i18n, result)
 #: app/routes/admin-ops.tsx
 msgid "执行失败：{0}"
 msgstr "执行失败：{0}"
@@ -4118,11 +4140,6 @@ msgstr "探测连接与延迟"
 msgid "接口不存在"
 msgstr "接口不存在"
 
-#: app/routes/admin-ops.tsx
-#: app/routes/admin-plugins.tsx
-msgid "接口未接入"
-msgstr "接口未接入"
-
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "推送通知"
 msgstr "推送通知"
@@ -4130,8 +4147,13 @@ msgstr "推送通知"
 #: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "提交举报"
 msgstr "提交举报"
+
+#: ../../plugins/social/src/web/messages/conversation.tsx
+msgid "提交举报失败"
+msgstr "提交举报失败"
 
 #: app/lib/resilient-fetch.ts
 msgid "提交失败（{status}）。内容还在，请重试。"
@@ -4262,13 +4284,10 @@ msgstr "插件文件在审阅后被改动，请重新获取"
 msgid "插件版本"
 msgstr "插件版本"
 
+#. placeholder {0}: pluginsError ?? 'HTTP 404'
 #: app/routes/admin-overview.tsx
-msgid "插件状态加载失败：{pluginsError}"
-msgstr "插件状态加载失败：{pluginsError}"
-
-#: app/routes/admin-plugins.tsx
-msgid "插件管理接口尚未接入"
-msgstr "插件管理接口尚未接入"
+msgid "插件状态加载失败：{0}"
+msgstr "插件状态加载失败：{0}"
 
 #: ../../plugins/market/src/web/catalog.tsx
 msgid "插件能读写整个站点。“已审核”表示有人看过这个版本，不保证没有问题。"
@@ -4413,10 +4432,6 @@ msgid "操作人"
 msgstr "操作人"
 
 #: app/routes/admin-audit.tsx
-msgid "操作人 ID"
-msgstr "操作人 ID"
-
-#: app/routes/admin-audit.tsx
 msgid "操作人标识"
 msgstr "操作人标识"
 
@@ -4427,6 +4442,10 @@ msgstr "操作代码"
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "操作失败"
 msgstr "操作失败"
+
+#: app/lib/admin-p4.ts
+msgid "操作失败，请稍后再试"
+msgstr "操作失败，请稍后再试"
 
 #: ../../packages/ui/src/forum-json.ts
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
@@ -4558,6 +4577,7 @@ msgid "放弃创建分叉主题？"
 msgstr "放弃创建分叉主题？"
 
 #: app/components/forum/post.tsx
+#: app/components/shell/mobile-stage-bar.tsx
 msgid "放弃回复"
 msgstr "放弃回复"
 
@@ -4583,13 +4603,13 @@ msgid "放弃未发送的回复？"
 msgstr "放弃未发送的回复？"
 
 #: app/components/forum/post.tsx
+#: app/components/shell/mobile-stage-bar.tsx
 msgid "放弃正在编写的回复？"
 msgstr "放弃正在编写的回复？"
 
 #: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
-#: app/routes/admin-ops.tsx
-#: app/routes/admin-overview.tsx
+#: app/lib/admin-catalog.ts
 msgid "数据库"
 msgstr "数据库"
 
@@ -5255,6 +5275,10 @@ msgstr "查看主页"
 msgid "查看全部通知"
 msgstr "查看全部通知"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
+msgid "查看匿名身份"
+msgstr "查看匿名身份"
+
 #: app/routes/admin-audit.tsx
 msgid "查看原始 JSON"
 msgstr "查看原始 JSON"
@@ -5372,6 +5396,10 @@ msgstr "核心"
 msgid "格式"
 msgstr "格式"
 
+#: app/lib/admin-p4.ts
+msgid "格式不符合要求"
+msgstr "格式不符合要求"
+
 #: app/lib/admin-catalog.ts
 msgid "桌面推送"
 msgstr "桌面推送"
@@ -5424,9 +5452,10 @@ msgstr "楼层时间线"
 msgid "概览"
 msgstr "概览"
 
+#. placeholder {0}: overviewError ?? 'HTTP 404'
 #: app/routes/admin-overview.tsx
-msgid "概览加载失败：{overviewError}"
-msgstr "概览加载失败：{overviewError}"
+msgid "概览加载失败：{0}"
+msgstr "概览加载失败：{0}"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "模型标签（可选）"
@@ -5497,6 +5526,10 @@ msgstr "此操作将删除被举报目标并标记举报为已处理，无法撤
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "此浏览器不支持推送"
 msgstr "此浏览器不支持推送"
+
+#: app/lib/admin-p4.ts
+msgid "此项为必填"
+msgstr "此项为必填"
 
 #: ../../plugins/market/src/web/listing.tsx
 msgid "步骤"
@@ -5587,6 +5620,10 @@ msgstr "没有权限"
 #: ../../plugins/market/src/web/review.tsx
 msgid "没有权限审核插件"
 msgstr "没有权限审核插件"
+
+#: app/lib/admin-p4.ts
+msgid "没有权限执行此操作"
+msgstr "没有权限执行此操作"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "没有权限访问审核队列"
@@ -6009,6 +6046,10 @@ msgstr "登录服务暂时不可用，请稍后重试。"
 msgid "登录未完成，请重试"
 msgstr "登录未完成，请重试"
 
+#: app/lib/admin-p4.ts
+msgid "登录状态已失效，请重新登录"
+msgstr "登录状态已失效，请重新登录"
+
 #: app/routes/login.tsx
 msgid "登录被拒绝，请重试或联系管理员。"
 msgstr "登录被拒绝，请重试或联系管理员。"
@@ -6235,6 +6276,14 @@ msgstr "私信"
 msgid "私信（{unread} 条未读）"
 msgstr "私信（{unread} 条未读）"
 
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
+msgid "私信举报"
+msgstr "私信举报"
+
+#: ../../packages/ui/src/api-errors.ts
+msgid "私信内容不能由审核队列删除"
+msgstr "私信内容不能由审核队列删除"
+
 #: app/lib/admin-catalog.ts
 msgid "私信对话"
 msgstr "私信对话"
@@ -6428,6 +6477,10 @@ msgstr "管理员指定（自动计算为 TL{computedLevel}）"
 msgid "管理员设定："
 msgstr "管理员设定："
 
+#: app/lib/admin-p4.ts
+msgid "管理接口暂不可用，请稍后重试"
+msgstr "管理接口暂不可用，请稍后重试"
+
 #: app/routes/user.tsx
 msgid "管理账号"
 msgstr "管理账号"
@@ -6464,6 +6517,10 @@ msgstr "组件状态"
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "结束后将停止实时流并自动在主题下发表一份现场回顾纪要回复。"
 msgstr "结束后将停止实时流并自动在主题下发表一份现场回顾纪要回复。"
+
+#: app/routes/admin-audit.tsx
+msgid "结束日期"
+msgstr "结束日期"
 
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "结束现场并生成纪要"
@@ -6503,8 +6560,7 @@ msgstr "维护任务与非核心插件已受限"
 msgid "综合讨论"
 msgstr "综合讨论"
 
-#: app/routes/admin-ops.tsx
-#: app/routes/admin-overview.tsx
+#: app/lib/admin-catalog.ts
 msgid "缓存"
 msgstr "缓存"
 
@@ -6737,6 +6793,10 @@ msgstr "草稿同步当前不可用，关闭回复抽屉后已输入内容将丢
 msgid "草稿同步当前不可用，切换回复目标将丢弃未发送的内容。"
 msgstr "草稿同步当前不可用，切换回复目标将丢弃未发送的内容。"
 
+#: app/components/shell/mobile-stage-bar.tsx
+msgid "草稿未保存，关闭后当前内容将会丢失。"
+msgstr "草稿未保存，关闭后当前内容将会丢失。"
+
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "获得反馈"
 msgstr "获得反馈"
@@ -6756,6 +6816,10 @@ msgstr "补充说明（可选）"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "被举报作者："
 msgstr "被举报作者："
+
+#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
+msgid "被举报的私信内容"
+msgstr "被举报的私信内容"
 
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgid "被关注时通知"
@@ -7030,11 +7094,19 @@ msgstr "请先取消勾选权重高于当前值的父角色，或调高当前权
 msgid "请先登录"
 msgstr "请先登录"
 
+#: app/lib/admin-p4.ts
+msgid "请先重新填写受影响的密钥后再保存"
+msgstr "请先重新填写受影响的密钥后再保存"
+
 #: app/components/admin/plugin-safety.tsx
 #: app/lib/plugin-install.ts
 #: app/routes/admin-plugins.tsx
 msgid "请先验证身份，再重试"
 msgstr "请先验证身份，再重试"
+
+#: app/lib/admin-p4.ts
+msgid "请先验证身份后再继续操作"
+msgstr "请先验证身份后再继续操作"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "请填写{name}"
@@ -7265,9 +7337,10 @@ msgstr "运维操作"
 msgid "运维操作：{action}"
 msgstr "运维操作：{action}"
 
+#. placeholder {0}: error ?? 'HTTP 404'
 #: app/routes/admin-ops.tsx
-msgid "运维状态加载失败：{error}"
-msgstr "运维状态加载失败：{error}"
+msgid "运维状态加载失败：{0}"
+msgstr "运维状态加载失败：{0}"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
@@ -7420,6 +7493,7 @@ msgid "远程联邦账号"
 msgstr "远程联邦账号"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
+#: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "违法或不当内容"
 msgstr "违法或不当内容"
 
@@ -7626,6 +7700,10 @@ msgstr "配置"
 msgid "配置已保存"
 msgstr "配置已保存"
 
+#: app/lib/admin-p4.ts
+msgid "配置已被他人修改，请重新检查后再保存"
+msgstr "配置已被他人修改，请重新检查后再保存"
+
 #: app/lib/admin-catalog.ts
 msgid "配置更新失败"
 msgstr "配置更新失败"
@@ -7784,6 +7862,14 @@ msgstr "锁定"
 msgid "错误信息"
 msgstr "错误信息"
 
+#: app/lib/admin-p4.ts
+msgid "长度不能少于 {min}"
+msgstr "长度不能少于 {min}"
+
+#: app/lib/admin-p4.ts
+msgid "长度不能超过 {max}"
+msgstr "长度不能超过 {max}"
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "问题（可选）"
 msgstr "问题（可选）"
@@ -7866,6 +7952,26 @@ msgstr "需要填写 JSON 对象"
 msgid "需要填写 JSON 数组"
 msgstr "需要填写 JSON 数组"
 
+#: app/lib/admin-p4.ts
+msgid "需要填写列表"
+msgstr "需要填写列表"
+
+#: app/lib/admin-p4.ts
+msgid "需要填写对象"
+msgstr "需要填写对象"
+
+#: app/lib/admin-p4.ts
+msgid "需要填写数字"
+msgstr "需要填写数字"
+
+#: app/lib/admin-p4.ts
+msgid "需要填写整数"
+msgstr "需要填写整数"
+
+#: app/lib/admin-p4.ts
+msgid "需要填写文本"
+msgstr "需要填写文本"
+
 #. placeholder {0}: data.engine
 #: ../../plugins/market/src/web/catalog.tsx
 msgid "需要插件 API <0>{0}</0>"
@@ -7879,15 +7985,13 @@ msgstr "需要的插件 API"
 msgid "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 msgstr "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 
+#: app/lib/admin-p4.ts
+msgid "需要选择是或否"
+msgstr "需要选择是或否"
+
 #: app/lib/plugin-install.ts
 msgid "需重启 Pluxum 后才能安装这个版本"
 msgstr "需重启 Pluxum 后才能安装这个版本"
-
-#. placeholder {0}: result.message
-#: app/routes/admin-ops.tsx
-#: app/routes/admin-plugins.tsx
-msgid "需验证身份：{0}"
-msgstr "需验证身份：{0}"
 
 #: app/routes/admin-overview.tsx
 msgid "非核心插件与自动任务已暂停"

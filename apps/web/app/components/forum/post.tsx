@@ -29,6 +29,21 @@ import { EditedMark } from './post-history'
 import { UserAvatar } from './user-avatar'
 
 /**
+ * Copies the link that finds a post wherever it is shown, folded floors and later pages included.
+ * False when there is no clipboard (plain HTTP) or no permission.
+ */
+async function copyPostLink(post: PostDto): Promise<boolean> {
+	try {
+		await navigator.clipboard.writeText(
+			`${window.location.origin}/t/${post.threadId}/${post.number}`,
+		)
+		return true
+	} catch {
+		return false
+	}
+}
+
+/**
  * One post of a thread. Editing happens in place; deleting asks first. Both post to the thread
  * route's action with an `intent`.
  */
@@ -74,10 +89,8 @@ export function PostCard({
 		{
 			id: 'copy-link',
 			label: t`复制本楼链接`,
-			onAction: () => {
-				const url = new URL(window.location.href)
-				url.hash = `post-${post.number}`
-				void navigator.clipboard?.writeText(url.toString())
+			onAction: async () => {
+				if (!(await copyPostLink(post))) return
 				setCopied(true)
 				window.setTimeout(() => setCopied(false), 2000)
 			},
@@ -462,16 +475,17 @@ function FloorReply({
 	const { t } = useLingui()
 	const [editing, setEditing] = useState(false)
 	const [confirming, setConfirming] = useState(false)
+	const [copied, setCopied] = useState(false)
 	const ext = usePostMenuSlots(reply)
 	const replyNumber = reply.number
 	const items: MenuItem[] = [
 		{
 			id: 'copy-link',
 			label: t`复制链接`,
-			onAction: () => {
-				const url = new URL(window.location.href)
-				url.hash = `post-${reply.number}`
-				void navigator.clipboard?.writeText(url.toString())
+			onAction: async () => {
+				if (!(await copyPostLink(reply))) return
+				setCopied(true)
+				window.setTimeout(() => setCopied(false), 2000)
 			},
 		},
 		...ext.items,
@@ -568,6 +582,7 @@ function FloorReply({
 						)}
 					</div>
 				</div>
+				{copied && <span role="status" className="text-ink-weak text-micro">{t`已复制链接`}</span>}
 				<ActionMenu label={t`第 ${replyNumber} 楼的操作`} items={items} />
 				{ext.slots}
 			</div>
