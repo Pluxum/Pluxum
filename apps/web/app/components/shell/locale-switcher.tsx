@@ -3,7 +3,7 @@ import { useRevalidator } from 'react-router'
 
 import { isLocaleId, LOCALES, localeCookie, type LocaleId } from '../../lib/locale'
 
-export function rememberLocale(id: LocaleId) {
+function rememberLocale(id: LocaleId) {
 	// oxlint-disable-next-line unicorn/no-document-cookie -- the locale cookie is meant to be readable and writable here.
 	document.cookie = localeCookie(id)
 }

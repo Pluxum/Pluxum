@@ -1,10 +1,12 @@
 import { X } from 'lucide-react'
+import { useState } from 'react'
 import { data, Form, redirect, useNavigation, useRouteLoaderData } from 'react-router'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/thread-new'
 import { Composer } from '../components/composer/composer'
+import { LeaveGuard } from '../components/leave-guard'
 import {
 	Button,
 	ButtonLink,
@@ -16,6 +18,7 @@ import {
 } from '@pluxum/ui'
 import { attachBounty } from '../lib/bounty.server'
 import { ComposerOptionsProvider, useComposerOptions } from '../lib/composer-options'
+import { isDraftsAvailable } from '../lib/drafts'
 import { forumApi, orThrow, textField } from '../lib/forum-api.server'
 import { attachLive } from '../lib/live.server'
 import { attachPoll } from '../lib/polls.server'
@@ -114,8 +117,13 @@ export default function ThreadNew({ loaderData, actionData }: Route.ComponentPro
 		(board) => board.id === category.id || board.can.createThread,
 	) ?? [category]
 	const submitting = useNavigation().state === 'submitting'
+	const [title, setTitle] = useState('')
+	const [body, setBody] = useState('')
+	const unsavedWithoutDrafts =
+		!submitting && !isDraftsAvailable() && (title.trim() !== '' || body.trim() !== '')
 	return (
 		<div className="mx-auto max-w-[860px]">
+			<LeaveGuard dirty={unsavedWithoutDrafts} onDiscard={() => {}} />
 			<PageHeader
 				title={t`发布主题`}
 				actions={
@@ -155,6 +163,7 @@ export default function ThreadNew({ loaderData, actionData }: Route.ComponentPro
 							placeholder={t`输入标题`}
 							autoFocus
 							draftKey="topic:title"
+							onValueChange={setTitle}
 						/>
 						<Composer
 							label={t`内容`}
@@ -165,6 +174,7 @@ export default function ThreadNew({ loaderData, actionData }: Route.ComponentPro
 							draftKey="topic"
 							opening
 							openingKind="topic"
+							onValueChange={setBody}
 						/>
 						<div className="flex justify-end gap-2">
 							<ButtonLink to={`/c/${category.slug}`} tone="ghost">

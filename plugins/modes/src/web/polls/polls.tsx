@@ -589,6 +589,7 @@ export function PollFooter({ post }: { post: PostDto }) {
 									<Button
 										tone="ghost"
 										size="sm"
+										isDisabled={busy}
 										onPress={() => {
 											setPicked(poll.mine)
 											setChanging(true)

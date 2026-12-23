@@ -322,4 +322,34 @@ describe('ForumMessagesPlugin', () => {
 		await asAlice.post(`${EXT}/send`, { conversationId: id, body: 'after bob left' })
 		expect((await waiting).body.messages).toEqual([])
 	})
+
+	it('exposes only the single reported message to current conversation members via lookupReportableMessage', async () => {
+		await using env = await setUp()
+		const { harness, core, admin, alice, bob, carol } = env
+		const asAlice = client(harness, alice.id)
+		const id: string = (
+			await asAlice.post(`${EXT}/group`, { title: '私密群', memberIds: [bob.id] })
+		).body.id
+		const first = (await asAlice.post(`${EXT}/send`, { conversationId: id, body: '普通消息' })).body
+		const second = (await asAlice.post(`${EXT}/send`, { conversationId: id, body: '违规私信' }))
+			.body
+
+		const bobPrincipal = await core.principalOf(bob.id)
+		const carolPrincipal = await core.principalOf(carol.id)
+		const adminPrincipal = await core.principalOf(admin.id)
+
+		// Current member sees only that single message without conversationId or other messages.
+		const found = await core.lookupReportableMessage(bobPrincipal, second.id)
+		expect(found).toEqual({ id: second.id, authorId: alice.id, body: '违规私信' })
+		expect(found).not.toHaveProperty('conversationId')
+
+		// Non-member and even an admin outside the conversation get null.
+		expect(await core.lookupReportableMessage(carolPrincipal, second.id)).toBeNull()
+		expect(await core.lookupReportableMessage(adminPrincipal, second.id)).toBeNull()
+		expect(await core.lookupReportableMessage(adminPrincipal, first.id)).toBeNull()
+
+		// Once removed from the group, former member can no longer look up the message.
+		await asAlice.post(`${EXT}/members`, { conversationId: id, remove: [bob.id] })
+		expect(await core.lookupReportableMessage(bobPrincipal, second.id)).toBeNull()
+	})
 })

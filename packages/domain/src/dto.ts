@@ -232,7 +232,7 @@ export type SearchHitDto = Readonly<{
 
 export type SearchPageDto = PageDto<SearchHitDto>
 
-export type ModerationTargetType = 'post' | 'thread'
+export type ModerationTargetType = 'post' | 'thread' | 'message'
 
 export type ModerationReportStatus = 'open' | 'resolved' | 'dismissed'
 
@@ -242,7 +242,7 @@ export type ModerationReportDto = Readonly<{
 	id: string
 	targetType: ModerationTargetType
 	targetId: string
-	threadId: string
+	threadId: string | null
 	postId: string | null
 	reason: string
 	status: ModerationReportStatus

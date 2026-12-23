@@ -39,7 +39,12 @@ export async function resilientFetch(request: Request): Promise<Response> {
 		return refusal(t(i18n)`网络异常，没有提交成功。内容还在，请检查网络后重试。`, 502)
 	}
 	const { status, headers } = response
-	if (status < 400 || headers.has('X-Remix-Response')) return response
+	if (status < 400) return response
+	if (headers.has('X-Remix-Response')) {
+		// Action rejected (e.g. validation or rate limit): flush any unsaved draft text right away.
+		window.dispatchEvent(new Event(DRAFT_FLUSH_EVENT))
+		return response
+	}
 	return refusal(
 		status === 413
 			? t(i18n)`提交的内容过大，请精简后重试。`

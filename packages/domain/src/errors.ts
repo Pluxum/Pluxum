@@ -13,6 +13,7 @@ export const ENTITY_NAMES = [
 	'notification',
 	'file',
 	'conversation',
+	'message',
 	'tag',
 	'collection',
 	'poll',
@@ -203,9 +204,11 @@ export type ErrorSpecs = {
 	'ban.duration': undefined
 	'content.banned_words': undefined
 	'report.no_target': undefined
+	'report.self': undefined
 	'report.duplicate': undefined
 	'report.bad_status': undefined
 	'report.handled': undefined
+	'report.undeletable': undefined
 	// The plugin market's review desk
 	'market.outdated': undefined
 	'market.range_invalid': undefined
@@ -243,6 +246,7 @@ const ENTITY_TEXT: Readonly<Record<EntityName, string>> = {
 	notification: '通知',
 	file: '文件',
 	conversation: '会话',
+	message: '私信',
 	tag: '话题',
 	collection: '收藏夹',
 	poll: '投票',
@@ -438,9 +442,11 @@ export const ERROR_TEXT: Texts = {
 	'ban.duration': () => '封禁时长必须大于 0',
 	'content.banned_words': () => '内容包含违禁词，请修改后再提交',
 	'report.no_target': () => '缺少举报目标',
+	'report.self': () => '不能举报自己发送的消息',
 	'report.duplicate': () => '你已举报过该内容，正在等待处理',
 	'report.bad_status': () => '无效的举报状态筛选',
 	'report.handled': () => '这条举报已经被处理过了',
+	'report.undeletable': () => '私信内容不能由审核队列删除',
 	'market.outdated': () => '这一项已经被处理过了，请刷新页面',
 	'market.range_invalid': () => '受影响的版本不是有效的 semver 范围，例如 <1.2.3',
 	'rate.limited': ({ bucket, seconds }) =>

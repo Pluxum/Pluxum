@@ -130,7 +130,7 @@ function CommandPalette({
 	const navigate = useStageNavigate()
 	const [trackedToken, setTrackedToken] = useState(openToken)
 	const [query, setQuery] = useState(initial)
-	const [active, setActive] = useState(0)
+	const [activeId, setActiveId] = useState<string | null>(null)
 	const [loaded, setLoaded] = useState<Loaded | null>(null)
 	const [loadStatus, setLoadStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>(
 		isOpen ? 'loading' : 'idle',
@@ -141,7 +141,7 @@ function CommandPalette({
 	if (isOpen && trackedToken !== openToken) {
 		setTrackedToken(openToken)
 		setQuery(initial)
-		setActive(0)
+		setActiveId(null)
 		setLoadStatus('loading')
 		setHitState({ query: '', items: [], failed: false })
 	}
@@ -339,14 +339,25 @@ function CommandPalette({
 				run: () => go(`/c/${category.slug}`),
 			}
 		})
-		const threadItems: Item[] = (searching ? hits : []).map((hit) => ({
-			id: `hit.${hit.threadId}`,
-			section: threadTitle,
-			label: hit.title,
-			hint: categoryName.get(hit.categoryId),
-			icon: MessageSquare,
-			run: () => go(`/t/${hit.threadRef}`),
-		}))
+		const threadItems: Item[] = (searching ? hits : []).map((hit) => {
+			const hitAuthor = hit.author.displayName
+			const cat = categoryName.get(hit.categoryId)
+			const floorHint = !hit.opening && hit.postNumber > 1 ? `#${hit.postNumber}` : undefined
+			const hint =
+				cat !== undefined && floorHint !== undefined ? `${cat} · ${floorHint}` : (cat ?? floorHint)
+			const href =
+				hit.opening || hit.postNumber <= 1
+					? `/t/${hit.threadRef}`
+					: `/t/${hit.threadRef}/${hit.postNumber}`
+			return {
+				id: `hit.${hit.postId}`,
+				section: threadTitle,
+				label: hit.title === '' ? t`${hitAuthor} 的动态` : hit.title,
+				hint,
+				icon: MessageSquare,
+				run: () => go(href),
+			}
+		})
 		const matching = (items: Item[], limit: number) =>
 			rank(items, parsed.text, (item) => item).slice(0, limit)
 		const result: Array<{ title: string; items: Item[] }> = []
@@ -370,18 +381,25 @@ function CommandPalette({
 	})()
 
 	const flat = sections.flatMap((section) => section.items)
-	const activeId = flat[Math.min(active, flat.length - 1)]?.id
+	const matchedIndex = activeId === null ? -1 : flat.findIndex((item) => item.id === activeId)
+	const activeIndex = matchedIndex >= 0 ? matchedIndex : 0
+	const resolvedActiveId = flat[activeIndex]?.id ?? null
+	if (resolvedActiveId !== activeId) {
+		setActiveId(resolvedActiveId)
+	}
 
 	const onKeyDown = (event: React.KeyboardEvent) => {
 		if (event.key === 'ArrowDown') {
 			event.preventDefault()
-			setActive((current) => (flat.length === 0 ? 0 : (current + 1) % flat.length))
+			const next = flat.length === 0 ? null : flat[(activeIndex + 1) % flat.length]
+			if (next) setActiveId(next.id)
 		} else if (event.key === 'ArrowUp') {
 			event.preventDefault()
-			setActive((current) => (flat.length === 0 ? 0 : (current - 1 + flat.length) % flat.length))
+			const prev = flat.length === 0 ? null : flat[(activeIndex - 1 + flat.length) % flat.length]
+			if (prev) setActiveId(prev.id)
 		} else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
 			event.preventDefault()
-			flat[Math.min(active, flat.length - 1)]?.run()
+			flat[activeIndex]?.run()
 		}
 	}
 
@@ -406,12 +424,14 @@ function CommandPalette({
 								role="combobox"
 								aria-expanded
 								aria-controls="palette-list"
-								aria-activedescendant={activeId === undefined ? undefined : `palette-${activeId}`}
+								aria-activedescendant={
+									resolvedActiveId === null ? undefined : `palette-${resolvedActiveId}`
+								}
 								aria-label={t`搜索主题、版块或输入命令`}
 								value={query}
 								onChange={(event) => {
 									setQuery(event.target.value)
-									setActive(0)
+									setActiveId(null)
 								}}
 								onKeyDown={onKeyDown}
 								placeholder={t`搜索主题，> 命令，# 版块`}
@@ -451,7 +471,7 @@ function CommandPalette({
 										<div key={section.title} role="group" aria-label={section.title}>
 											<p className="section-label px-4 pt-2 pb-1">{section.title}</p>
 											{section.items.map((item) => {
-												const isActive = item.id === activeId
+												const isActive = item.id === resolvedActiveId
 												return (
 													<div
 														key={item.id}
@@ -460,7 +480,7 @@ function CommandPalette({
 														aria-selected={isActive}
 														data-active={isActive}
 														ref={isActive ? scrollNearest : undefined}
-														onMouseMove={() => setActive(flat.indexOf(item))}
+														onMouseMove={() => setActiveId(item.id)}
 														onClick={item.run}
 														className={`mx-1.5 flex cursor-pointer items-center gap-3 rounded-[2px] border-l-2 px-2.5 py-2 ${
 															isActive

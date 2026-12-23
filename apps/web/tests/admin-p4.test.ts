@@ -23,6 +23,7 @@ import {
 	buildAuditCsvUrl,
 	buildAuditQueryString,
 	countPluginsByStatus,
+	describeAdminRuntimeError,
 	extractPluginConfigDefaults,
 	fetchAdminRuntimeJson,
 	formatOidcProviderName,
@@ -64,10 +65,14 @@ describe('admin-p4 helpers', () => {
 				action: ' config.update ',
 				targetType: 'config',
 				actorId: 'u_1',
+				since: '2026-12-01',
+				until: '2026-12-23',
 				page: 2,
 				pageSize: 25,
 			}),
-		).toBe('?action=config.update&targetType=config&actorId=u_1&page=2&pageSize=25')
+		).toBe(
+			'?action=config.update&targetType=config&actorId=u_1&since=2026-12-01T00%3A00%3A00.000Z&until=2026-12-23T23%3A59%3A59.999Z&page=2&pageSize=25',
+		)
 
 		expect(buildAuditCsvUrl({})).toBe('/api/forum/admin/audit?format=csv')
 		expect(
@@ -75,10 +80,22 @@ describe('admin-p4 helpers', () => {
 				action: ' config.update ',
 				targetType: 'config',
 				actorId: 'u_1',
+				since: '2026-12-01',
+				until: '2026-12-23',
 				page: 3,
 				pageSize: 25,
 			}),
-		).toBe('/api/forum/admin/audit?action=config.update&targetType=config&actorId=u_1&format=csv')
+		).toBe(
+			'/api/forum/admin/audit?action=config.update&targetType=config&actorId=u_1&since=2026-12-01T00%3A00%3A00.000Z&until=2026-12-23T23%3A59%3A59.999Z&format=csv',
+		)
+
+		const i18n = createI18n()
+		expect(
+			describeAdminRuntimeError(i18n, { code: 'revision_conflict', message: 'Conflict' }),
+		).toBe('配置已被他人修改，请重新检查后再保存')
+		expect(
+			describeAdminRuntimeError(i18n, { code: 'SUDO_REQUIRED', message: 'Sudo required' }),
+		).toBe('请先验证身份后再继续操作')
 
 		expect(
 			summarizeAuditDetail({

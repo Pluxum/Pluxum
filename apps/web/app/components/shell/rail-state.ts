@@ -16,7 +16,7 @@ function subscribe(listener: () => void) {
 	return () => listeners.delete(listener)
 }
 
-export function setRailPreference(preference: RailPreference) {
+function setRailPreference(preference: RailPreference) {
 	// oxlint-disable-next-line unicorn/no-document-cookie -- the rail cookie is meant to be readable and writable here.
 	document.cookie = railCookie(preference)
 	chosen = preference

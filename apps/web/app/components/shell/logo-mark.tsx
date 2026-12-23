@@ -13,7 +13,7 @@ const BARS = [
 	{ x: 181, y: 316, width: 110, from: '#81A1C1', to: '#5E81AC', opacity: 0.85 },
 ] as const
 
-export function LogoMark({ className }: { className?: string }) {
+function LogoMark({ className }: { className?: string }) {
 	// Gradient ids are document-wide, so each mark on the page needs its own.
 	const id = `logo${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 	return (

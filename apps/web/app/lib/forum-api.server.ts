@@ -285,7 +285,7 @@ export function pageParam(request: Request, param = 'page'): number {
 }
 
 /** Builds the `/search?...` API path from a `SearchRequest`. */
-export function buildSearchApiPath(query: SearchRequest): string {
+function buildSearchApiPath(query: SearchRequest): string {
 	return withQuery('/search', {
 		q: query.query,
 		categoryId: query.categoryId || undefined,

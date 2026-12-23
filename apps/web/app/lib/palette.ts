@@ -22,7 +22,7 @@ export function parsePaletteQuery(raw: string): PaletteQuery {
  * letters spread through it, and an earlier match beats a later one; higher is better. Case is
  * ignored. An empty query matches everything equally.
  */
-export function fuzzyScore(query: string, text: string): number | null {
+function fuzzyScore(query: string, text: string): number | null {
 	const q = query.toLowerCase()
 	if (q === '') return 0
 	const t = text.toLowerCase()
@@ -40,11 +40,7 @@ export function fuzzyScore(query: string, text: string): number | null {
 }
 
 /** The best score of a label and its extra keywords; the label counts a little more. */
-export function itemScore(
-	query: string,
-	label: string,
-	keywords: readonly string[] = [],
-): number | null {
+function itemScore(query: string, label: string, keywords: readonly string[] = []): number | null {
 	let best: number | null = null
 	const labelScore = fuzzyScore(query, label)
 	if (labelScore !== null) best = labelScore + 10

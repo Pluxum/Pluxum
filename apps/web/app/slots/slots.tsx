@@ -205,7 +205,7 @@ function inProfileSection(section: ProfileSection, extId: string): boolean {
 	)
 }
 
-export const SETTINGS_SECTION_ORDER: readonly SettingsSection[] = [
+const SETTINGS_SECTION_ORDER: readonly SettingsSection[] = [
 	'profile',
 	'notifications',
 	'security',

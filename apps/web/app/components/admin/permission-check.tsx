@@ -129,6 +129,12 @@ export function PermissionCheck({
 					value={categoryId}
 					onChange={(next) => {
 						setCategoryId(next)
+						if (next !== null && node !== '') {
+							const valid = view.groups.some((group) =>
+								group.nodes.some((item) => item.node === node && item.contextual),
+							)
+							if (!valid) setNode('')
+						}
 						clear()
 					}}
 					className="w-36"

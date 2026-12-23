@@ -64,11 +64,26 @@ describe('ForumModesPlugin (anonymous)', () => {
 		const recent = await client(harness).get('/threads')
 		expect(recent.body.items[0].author.id).toBe(p1.author.id)
 
-		// Non-moderator cannot reveal real identities; moderator can.
+		// Non-moderator cannot reveal real identities; moderator can and leaves an audit log record.
+		const recorded: Array<{
+			actorId: string
+			action: string
+			targetType: string
+			targetId: string
+		}> = []
+		const unregisterLogger = core.registerModerationLogger('test.audit', async (entry) => {
+			recorded.push({
+				actorId: entry.actorId,
+				action: entry.action,
+				targetType: entry.targetType,
+				targetId: entry.targetId,
+			})
+		})
 		const denied = await client(harness, bob.id).get(
 			`/ext/forum-anonymous/reveal?threadId=${thread.id}`,
 		)
 		expect(denied.status).toBe(403)
+		expect(recorded).toHaveLength(0)
 		const revealed = await client(harness, mod.id).get(
 			`/ext/forum-anonymous/reveal?threadId=${thread.id}`,
 		)
@@ -76,6 +91,15 @@ describe('ForumModesPlugin (anonymous)', () => {
 		expect(revealed.body.aliases).toHaveLength(2)
 		expect(revealed.body.aliases[0].userId).toBe(alice.id)
 		expect(revealed.body.aliases[1].userId).toBe(bob.id)
+		expect(recorded).toEqual([
+			{
+				actorId: mod.id,
+				action: 'anonymous.revealed',
+				targetType: 'thread',
+				targetId: thread.id,
+			},
+		])
+		unregisterLogger()
 
 		// A removed account's number is not handed out again, and Ghost speaks for nobody.
 		;(await core.removeUser(bob.id)).unwrap()

@@ -2,7 +2,28 @@ import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { formatDateTime, type TagTone } from '@pluxum/ui'
 
-import { formatOidcProviderName, isPlainObject, type AdminAuditEntry } from './admin-p4'
+import {
+	formatOidcProviderName,
+	isPlainObject,
+	type AdminAuditEntry,
+	type AdminOpsComponentKey,
+} from './admin-p4'
+
+export const ADMIN_COMPONENT_LABELS: Readonly<Record<AdminOpsComponentKey, MessageDescriptor>> = {
+	db: msg`数据库`,
+	redis: msg`Redis`,
+	cache: msg`缓存`,
+	storage: msg`存储`,
+	jobs: msg`任务队列`,
+	workers: msg`Worker 池`,
+}
+
+export function adminHealthTone(status: string | undefined): TagTone {
+	if (status === 'ok' || status === 'healthy') return 'success'
+	if (status === 'degraded' || status === 'warning') return 'warning'
+	if (status === 'error' || status === 'down') return 'danger'
+	return 'neutral'
+}
 
 export type PluginCategory =
 	| 'core'

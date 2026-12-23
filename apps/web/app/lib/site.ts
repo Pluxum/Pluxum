@@ -4,7 +4,7 @@
 import type { FooterDto, MetaDto, SiteDto } from '@pluxum/domain'
 import type { MetaDescriptor } from 'react-router'
 
-export const DEFAULT_SITE: SiteDto = {
+const DEFAULT_SITE: SiteDto = {
 	name: 'Pluxum',
 	tagline: '万物皆插件的论坛',
 	description: '万物皆插件的论坛',
@@ -12,7 +12,7 @@ export const DEFAULT_SITE: SiteDto = {
 	brand: { logo: null, icon: null, social: null },
 }
 
-export const DEFAULT_FOOTER: FooterDto = {
+const DEFAULT_FOOTER: FooterDto = {
 	groups: [],
 	icons: [],
 	notes: [],

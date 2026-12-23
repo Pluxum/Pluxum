@@ -1,1 +1,1 @@
-export { formatDateTime, formatHumanTime, pageCount } from '@pluxum/ui'
+export { formatDateTime, pageCount } from '@pluxum/ui'

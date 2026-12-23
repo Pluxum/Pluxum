@@ -60,6 +60,7 @@ import {
 } from '@pluxum/ui'
 import { getPluginMeta, PLUGIN_CATEGORY_LABELS } from '../lib/admin-catalog'
 import {
+	describeAdminRuntimeError,
 	fetchAdminRuntimeJson,
 	mutateAdminRuntimeJson,
 	type AdminPluginRecord,
@@ -184,17 +185,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		fetchAdminRuntimeJson<AdminSudoStatus>(request, '/admin/sudo'),
 		fetchAdminRuntimeJson<PluginSafety>(request, '/admin/plugin-safety'),
 	])
-	if (!result.ok && result.available) {
-		throw data(result.message, { status: result.status })
+	if (!result.ok) {
+		throw data(result.available ? result.message : `HTTP ${result.status}`, {
+			status: result.status,
+		})
 	}
 	return {
-		available: result.ok,
-		epoch: result.ok ? result.value.epoch : 0,
-		safeMode: result.ok ? result.value.safeMode === true : false,
-		restartSuggested: result.ok ? result.value.restartSuggested === true : false,
-		plugins: result.ok ? result.value.plugins : [],
-		pageConflicts: result.ok ? await installedPageConflicts(context.get(pluxumServerContext)) : {},
-		installAvailable: result.ok ? result.value.installAvailable === true : false,
+		epoch: result.value.epoch,
+		safeMode: result.value.safeMode === true,
+		restartSuggested: result.value.restartSuggested === true,
+		plugins: result.value.plugins,
+		pageConflicts: await installedPageConflicts(context.get(pluxumServerContext)),
+		installAvailable: result.value.installAvailable === true,
 		safetyList: (safetyResult.ok ? safetyResult.value : NO_PLUGIN_SAFETY).list,
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
 		sudoCallback,
@@ -215,7 +217,6 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const navigate = useNavigate()
 	const [searchParams, setSearchParams] = useSearchParams()
 	const {
-		available,
 		epoch,
 		safeMode,
 		restartSuggested,
@@ -424,20 +425,13 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
 					sudoRequired: true,
-					message: t`需验证身份：${result.message}`,
-				})
-				return
-			}
-			if (result.unavailable) {
-				setPluginFeedback(plugin.id, {
-					tone: 'info',
-					message: t`接口未接入`,
+					message: describeAdminRuntimeError(i18n, result),
 				})
 				return
 			}
 			setPluginFeedback(plugin.id, {
 				tone: 'danger',
-				message: result.message || t`切换插件状态失败，请稍后再试`,
+				message: describeAdminRuntimeError(i18n, result, t`切换插件状态失败，请稍后再试`),
 			})
 			return
 		}
@@ -466,7 +460,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		)
 		if (!result.ok) {
 			if (result.sudoRequired) {
-				const message = t`需验证身份：${result.message}`
+				const message = describeAdminRuntimeError(i18n, result)
 				adminSudo.requestChallenge()
 				setPluginFeedback(pluginId, {
 					tone: 'warning',
@@ -475,12 +469,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				})
 				throw new Error(message)
 			}
-			if (result.unavailable) {
-				const message = t`接口未接入`
-				setPluginFeedback(pluginId, { tone: 'info', message })
-				throw new Error(message)
-			}
-			const message = result.message || t`删除密钥失败，请稍后再试`
+			const message = describeAdminRuntimeError(i18n, result, t`删除密钥失败，请稍后再试`)
 			setPluginFeedback(pluginId, { tone: 'danger', message })
 			throw new Error(message)
 		}
@@ -510,7 +499,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		)
 		if (!result.ok) {
 			if (result.sudoRequired) {
-				const message = t`需验证身份：${result.message}`
+				const message = describeAdminRuntimeError(i18n, result)
 				adminSudo.requestChallenge()
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
@@ -521,25 +510,19 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			}
 			if (result.code === 'revision_conflict') {
 				void revalidator.revalidate()
-				return { ok: false, error: result.message }
+				return { ok: false, error: describeAdminRuntimeError(i18n, result) }
 			}
 			if (result.code === 'SECRET_REENTRY_REQUIRED') {
 				return {
 					ok: false,
-					error: result.message,
+					error: describeAdminRuntimeError(i18n, result),
 					...(result.field ? { field: result.field } : {}),
 					...(result.secret ? { secret: result.secret } : {}),
 				}
 			}
-			if (result.unavailable) {
-				return {
-					ok: false,
-					error: t`接口未接入`,
-				}
-			}
 			return {
 				ok: false,
-				error: result.message || t`保存插件配置失败，请稍后再试`,
+				error: describeAdminRuntimeError(i18n, result, t`保存插件配置失败，请稍后再试`),
 			}
 		}
 		await refreshAfterChange(plugin.id, t`配置已保存`)
@@ -811,279 +794,262 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				</Notice>
 			)}
 
-			{!available ? (
-				<EmptyState icon={Puzzle} title={t`插件管理接口尚未接入`} />
+			<AdminSudoPanel sudo={adminSudo} />
+			{installNotice && <Notice tone="success">{installNotice}</Notice>}
+			{core && forum && (
+				<fieldset disabled={configDirty} className="m-0 min-w-0 border-0 p-0">
+					<ReplacementChoices
+						running={forum.extensions}
+						choices={forum.replacements}
+						onSave={async (replacements) => {
+							const saved = await savePluginConfig(
+								core,
+								{ ...core.configValue, replacements },
+								{ revision: core.configRevision, secrets: {}, changedSecretKeys: [] },
+							)
+							return saved.ok ? null : saved.error
+						}}
+					/>
+				</fieldset>
+			)}
+
+			<fieldset disabled={configDirty} className="m-0 min-w-0 border-0 p-0">
+				<SafetyListPanel
+					list={safetyList}
+					unlocked={adminSudo.status.active}
+					unlockButton={<AdminSudoButton sudo={adminSudo} />}
+					onChanged={async (message) => {
+						setInstallNotice(message)
+						await refreshAfterChange(null, message)
+					}}
+				/>
+			</fieldset>
+
+			<div className="flex flex-wrap items-center gap-2">
+				<input
+					type="search"
+					value={query}
+					onChange={(event) => {
+						const next = event.currentTarget.value
+						setQuery(next)
+						setFilterParam('q', next)
+					}}
+					aria-label={t`搜索插件`}
+					placeholder={t`搜索插件`}
+					className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-56 border outline-none"
+				/>
+				<NativeSelect
+					value={statusFilter}
+					aria-label={t`按状态筛选`}
+					className="w-32"
+					onChange={(event) => {
+						const next = event.currentTarget.value
+						setFilterParam('status', next)
+					}}
+				>
+					<option value="">{t`全部状态`}</option>
+					<option value="running">{t`运行中`}</option>
+					<option value="failed">{t`失败`}</option>
+					<option value="missing-deps">{t`缺依赖`}</option>
+					<option value="stopped">{t`已停止`}</option>
+					<option value="registered">{t`已注册`}</option>
+					<option value="quarantined">{t`安全停用`}</option>
+				</NativeSelect>
+				<button
+					type="button"
+					aria-pressed={configurableOnly}
+					onClick={() => {
+						const next = !configurableOnly
+						setFilterParam('configurable', next ? '1' : '')
+					}}
+					className={`flex h-control cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-meta whitespace-nowrap ${
+						configurableOnly
+							? 'border-accent bg-selected text-ink-strong font-bold'
+							: 'border-line bg-page text-ink-weak hover:border-ink-weak hover:text-ink-strong'
+					}`}
+				>
+					<SlidersHorizontal aria-hidden size={14} />
+					<Trans>仅可配置</Trans>
+				</button>
+				<span className="text-ink-faint ml-auto text-meta tabular-nums">
+					{t`${filteredCount} / ${totalCount} 个插件 · epoch ${epoch}`}
+				</span>
+				{installAvailable && (
+					<ButtonLink to="/admin/plugins/install" size="sm" tone="primary">
+						<Trans>安装插件</Trans>
+					</ButtonLink>
+				)}
+			</div>
+
+			{filtered.length === 0 ? (
+				<EmptyState icon={Puzzle} title={t`没有匹配的插件`} />
 			) : (
-				<>
-					<AdminSudoPanel sudo={adminSudo} />
-					{installNotice && <Notice tone="success">{installNotice}</Notice>}
-					{core && forum && (
-						<fieldset disabled={configDirty} className="m-0 min-w-0 border-0 p-0">
-							<ReplacementChoices
-								running={forum.extensions}
-								choices={forum.replacements}
-								onSave={async (replacements) => {
-									const saved = await savePluginConfig(
-										core,
-										{ ...core.configValue, replacements },
-										{ revision: core.configRevision, secrets: {}, changedSecretKeys: [] },
-									)
-									return saved.ok ? null : saved.error
-								}}
-							/>
-						</fieldset>
-					)}
-
-					<fieldset disabled={configDirty} className="m-0 min-w-0 border-0 p-0">
-						<SafetyListPanel
-							list={safetyList}
-							unlocked={adminSudo.status.active}
-							unlockButton={<AdminSudoButton sudo={adminSudo} />}
-							onChanged={async (message) => {
-								setInstallNotice(message)
-								await refreshAfterChange(null, message)
-							}}
-						/>
-					</fieldset>
-
-					<div className="flex flex-wrap items-center gap-2">
-						<input
-							type="search"
-							value={query}
-							onChange={(event) => {
-								const next = event.currentTarget.value
-								setQuery(next)
-								setFilterParam('q', next)
-							}}
-							aria-label={t`搜索插件`}
-							placeholder={t`搜索插件`}
-							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-56 border outline-none"
-						/>
-						<NativeSelect
-							value={statusFilter}
-							aria-label={t`按状态筛选`}
-							className="w-32"
-							onChange={(event) => {
-								const next = event.currentTarget.value
-								setFilterParam('status', next)
-							}}
-						>
-							<option value="">{t`全部状态`}</option>
-							<option value="running">{t`运行中`}</option>
-							<option value="failed">{t`失败`}</option>
-							<option value="missing-deps">{t`缺依赖`}</option>
-							<option value="stopped">{t`已停止`}</option>
-							<option value="registered">{t`已注册`}</option>
-							<option value="quarantined">{t`安全停用`}</option>
-						</NativeSelect>
-						<button
-							type="button"
-							aria-pressed={configurableOnly}
-							onClick={() => {
-								const next = !configurableOnly
-								setFilterParam('configurable', next ? '1' : '')
-							}}
-							className={`flex h-control cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-meta whitespace-nowrap ${
-								configurableOnly
-									? 'border-accent bg-selected text-ink-strong font-bold'
-									: 'border-line bg-page text-ink-weak hover:border-ink-weak hover:text-ink-strong'
-							}`}
-						>
-							<SlidersHorizontal aria-hidden size={14} />
-							<Trans>仅可配置</Trans>
-						</button>
-						<span className="text-ink-faint ml-auto text-meta tabular-nums">
-							{t`${filteredCount} / ${totalCount} 个插件 · epoch ${epoch}`}
-						</span>
-						{installAvailable && (
-							<ButtonLink to="/admin/plugins/install" size="sm" tone="primary">
-								<Trans>安装插件</Trans>
-							</ButtonLink>
-						)}
-					</div>
-
-					{filtered.length === 0 ? (
-						<EmptyState icon={Puzzle} title={t`没有匹配的插件`} />
-					) : (
-						<div className="relative flex flex-col lg:flex-row lg:items-start">
-							{/* A grid on its own, a narrow list beside a detail. The two take each other's place at
+				<div className="relative flex flex-col lg:flex-row lg:items-start">
+					{/* A grid on its own, a narrow list beside a detail. The two take each other's place at
 							    once and fade in: cards squeezed from one into the other would rewrap all the way. */}
-							<div
-								className={`@container/plugins min-w-0 ${
-									splitOpen
-										? 'max-lg:hidden lg:w-[340px] lg:shrink-0 xl:w-[380px] 2xl:w-[410px]'
-										: 'w-full'
-								}`}
-							>
-								<ul
-									className={
-										splitOpen
-											? `flex flex-col gap-1.5 ${switched ? 'animate-swap-list' : ''}`
-											: `grid grid-cols-1 gap-2.5 @[620px]/plugins:grid-cols-2 @[980px]/plugins:grid-cols-3 ${switched ? 'animate-swap-grid' : ''}`
-									}
-								>
-									{filtered.map((plugin) => {
-										const statusInfo = STATUS_META[plugin.status] ?? UNKNOWN_STATUS_META
-										const isProtected = plugin.protected === true
-										const isSelected = selectedId === plugin.id
-										const hasSchema =
-											plugin.configSchema !== undefined && plugin.configSchema !== null
-										const hasIssue =
-											Boolean(plugin.error) ||
-											(plugin.missingDependencies?.length ?? 0) > 0 ||
-											(plugin.installed?.advisories ?? []).some(
-												({ level }) => level !== 'abandoned',
-											)
-										const effectiveEnabled =
-											optimisticEnabled[plugin.id] ??
-											(plugin.enabled !== undefined ? plugin.enabled : plugin.status !== 'stopped')
-										const catalog = getPluginMeta(plugin.id)
-										const title = titleOf(plugin)
-										const description = catalog ? i18n._(catalog.description) : undefined
+					<div
+						className={`@container/plugins min-w-0 ${
+							splitOpen
+								? 'max-lg:hidden lg:w-[340px] lg:shrink-0 xl:w-[380px] 2xl:w-[410px]'
+								: 'w-full'
+						}`}
+					>
+						<ul
+							className={
+								splitOpen
+									? `flex flex-col gap-1.5 ${switched ? 'animate-swap-list' : ''}`
+									: `grid grid-cols-1 gap-2.5 @[620px]/plugins:grid-cols-2 @[980px]/plugins:grid-cols-3 ${switched ? 'animate-swap-grid' : ''}`
+							}
+						>
+							{filtered.map((plugin) => {
+								const statusInfo = STATUS_META[plugin.status] ?? UNKNOWN_STATUS_META
+								const isProtected = plugin.protected === true
+								const isSelected = selectedId === plugin.id
+								const hasSchema = plugin.configSchema !== undefined && plugin.configSchema !== null
+								const hasIssue =
+									Boolean(plugin.error) ||
+									(plugin.missingDependencies?.length ?? 0) > 0 ||
+									(plugin.installed?.advisories ?? []).some(({ level }) => level !== 'abandoned')
+								const effectiveEnabled =
+									optimisticEnabled[plugin.id] ??
+									(plugin.enabled !== undefined ? plugin.enabled : plugin.status !== 'stopped')
+								const catalog = getPluginMeta(plugin.id)
+								const title = titleOf(plugin)
+								const description = catalog ? i18n._(catalog.description) : undefined
 
-										if (splitOpen) {
-											return (
-												<li key={plugin.id}>
-													<button
-														type="button"
-														aria-current={isSelected ? 'true' : undefined}
-														data-plugin-row={plugin.id}
-														onClick={(event) => {
-															if (isSelected) closePlugin()
-															else openPlugin(plugin.id, event.currentTarget)
-														}}
-														className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-[2px] border px-3 py-2.5 text-left ${
-															isSelected
-																? 'border-accent bg-selected/60 shadow-[inset_2px_0_0_var(--c-accent)]'
-																: 'border-line-soft bg-panel hover:border-line hover:bg-hover'
-														}`}
-													>
-														<span
-															aria-hidden
-															title={i18n._(statusInfo.label)}
-															className={`size-2 shrink-0 rounded-full ${hasIssue ? 'bg-danger' : statusInfo.dot}`}
-														/>
-														<div className="min-w-0 flex-1">
-															<div className="flex items-center gap-1.5">
-																<span className="text-ink-strong truncate font-bold">{title}</span>
-																<span className="text-ink-faint truncate font-mono text-micro">
-																	{plugin.id}
-																</span>
-															</div>
-															{description && (
-																<p className="text-ink-weak mt-0.5 truncate text-micro">
-																	{description}
-																</p>
-															)}
-														</div>
-														<div className="flex shrink-0 items-center gap-1">
-															{hasSchema && (
-																<SlidersHorizontal
-																	aria-hidden
-																	size={13}
-																	className="text-ink-faint"
-																/>
-															)}
-															<ChevronRight
-																aria-hidden
-																size={14}
-																className={
-																	isSelected
-																		? 'text-accent'
-																		: 'text-ink-faint group-hover:text-ink-weak'
-																}
-															/>
-														</div>
-													</button>
-												</li>
-											)
-										}
-
-										return (
-											<li key={plugin.id} className="flex">
-												<button
-													type="button"
-													data-plugin-row={plugin.id}
-													onClick={(event) => openPlugin(plugin.id, event.currentTarget)}
-													className="border-line-soft bg-panel hover:border-line hover:bg-hover group flex w-full cursor-pointer flex-col gap-2.5 rounded-[2px] border p-4 text-left"
-												>
-													<div className="flex w-full items-start justify-between gap-2">
-														<div className="min-w-0 flex-1">
-															<div className="flex flex-wrap items-center gap-1.5">
-																<span className="text-ink-strong truncate text-title font-bold">
-																	{title}
-																</span>
-																{isProtected && <Tag tone="accent">{t`核心`}</Tag>}
-															</div>
-															<span className="text-ink-faint font-mono text-micro">
-																{plugin.id}
-															</span>
-														</div>
-														<Tag tone={hasIssue ? 'danger' : statusInfo.tone}>
-															{i18n._(statusInfo.label)}
-														</Tag>
-													</div>
-
-													<p className="text-ink-weak line-clamp-2 flex-1 text-meta">
-														{description ?? plugin.provides ?? ''}
-													</p>
-
-													<div className="border-line-soft mt-auto flex w-full items-center justify-between gap-2 border-t pt-2.5 text-micro">
-														<div className="text-ink-faint flex min-w-0 items-center gap-2">
-															{catalog && (
-																<span>{i18n._(PLUGIN_CATEGORY_LABELS[catalog.category])}</span>
-															)}
-															{!effectiveEnabled && (
-																<span className="text-ink-weak">{t`已禁用`}</span>
-															)}
-															{plugin.error && (
-																<span className="text-danger truncate">{t`有错误`}</span>
-															)}
-														</div>
-														<span className="text-ink-weak group-hover:text-accent flex shrink-0 items-center gap-1 font-bold">
-															{hasSchema ? (
-																<>
-																	<SlidersHorizontal aria-hidden size={12} />
-																	<Trans>配置</Trans>
-																</>
-															) : (
-																<>
-																	<Trans>详情</Trans>
-																	<ChevronRight aria-hidden size={12} />
-																</>
-															)}
+								if (splitOpen) {
+									return (
+										<li key={plugin.id}>
+											<button
+												type="button"
+												aria-current={isSelected ? 'true' : undefined}
+												data-plugin-row={plugin.id}
+												onClick={(event) => {
+													if (isSelected) closePlugin()
+													else openPlugin(plugin.id, event.currentTarget)
+												}}
+												className={`group flex w-full cursor-pointer items-center gap-2.5 rounded-[2px] border px-3 py-2.5 text-left ${
+													isSelected
+														? 'border-accent bg-selected/60 shadow-[inset_2px_0_0_var(--c-accent)]'
+														: 'border-line-soft bg-panel hover:border-line hover:bg-hover'
+												}`}
+											>
+												<span
+													aria-hidden
+													title={i18n._(statusInfo.label)}
+													className={`size-2 shrink-0 rounded-full ${hasIssue ? 'bg-danger' : statusInfo.dot}`}
+												/>
+												<div className="min-w-0 flex-1">
+													<div className="flex items-center gap-1.5">
+														<span className="text-ink-strong truncate font-bold">{title}</span>
+														<span className="text-ink-faint truncate font-mono text-micro">
+															{plugin.id}
 														</span>
 													</div>
-												</button>
-											</li>
-										)
-									})}
-								</ul>
-							</div>
+													{description && (
+														<p className="text-ink-weak mt-0.5 truncate text-micro">
+															{description}
+														</p>
+													)}
+												</div>
+												<div className="flex shrink-0 items-center gap-1">
+													{hasSchema && (
+														<SlidersHorizontal aria-hidden size={13} className="text-ink-faint" />
+													)}
+													<ChevronRight
+														aria-hidden
+														size={14}
+														className={
+															isSelected
+																? 'text-accent'
+																: 'text-ink-faint group-hover:text-ink-weak'
+														}
+													/>
+												</div>
+											</button>
+										</li>
+									)
+								}
 
-							{/* Keyed by plugin, so each one opens at its own top. */}
-							{selectedPlugin && (
-								<div
-									key={selectedPlugin.id}
-									data-plugin-detail
-									className={`min-w-0 flex-1 lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] lg:ml-5 lg:max-h-[calc(100vh-var(--h-pane-bar)-32px)] lg:overflow-y-auto ${
-										switched ? 'animate-panel-in' : ''
-									}`}
-								>
-									<div className="flex flex-col gap-3">
-										<div className="lg:hidden">
-											<Button type="button" size="sm" tone="ghost" onPress={closePlugin}>
-												<ArrowLeft aria-hidden size={14} />
-												<Trans>返回插件列表</Trans>
-											</Button>
-										</div>
-										{renderDetailPanel(selectedPlugin)}
-									</div>
+								return (
+									<li key={plugin.id} className="flex">
+										<button
+											type="button"
+											data-plugin-row={plugin.id}
+											onClick={(event) => openPlugin(plugin.id, event.currentTarget)}
+											className="border-line-soft bg-panel hover:border-line hover:bg-hover group flex w-full cursor-pointer flex-col gap-2.5 rounded-[2px] border p-4 text-left"
+										>
+											<div className="flex w-full items-start justify-between gap-2">
+												<div className="min-w-0 flex-1">
+													<div className="flex flex-wrap items-center gap-1.5">
+														<span className="text-ink-strong truncate text-title font-bold">
+															{title}
+														</span>
+														{isProtected && <Tag tone="accent">{t`核心`}</Tag>}
+													</div>
+													<span className="text-ink-faint font-mono text-micro">{plugin.id}</span>
+												</div>
+												<Tag tone={hasIssue ? 'danger' : statusInfo.tone}>
+													{i18n._(statusInfo.label)}
+												</Tag>
+											</div>
+
+											<p className="text-ink-weak line-clamp-2 flex-1 text-meta">
+												{description ?? plugin.provides ?? ''}
+											</p>
+
+											<div className="border-line-soft mt-auto flex w-full items-center justify-between gap-2 border-t pt-2.5 text-micro">
+												<div className="text-ink-faint flex min-w-0 items-center gap-2">
+													{catalog && (
+														<span>{i18n._(PLUGIN_CATEGORY_LABELS[catalog.category])}</span>
+													)}
+													{!effectiveEnabled && <span className="text-ink-weak">{t`已禁用`}</span>}
+													{plugin.error && (
+														<span className="text-danger truncate">{t`有错误`}</span>
+													)}
+												</div>
+												<span className="text-ink-weak group-hover:text-accent flex shrink-0 items-center gap-1 font-bold">
+													{hasSchema ? (
+														<>
+															<SlidersHorizontal aria-hidden size={12} />
+															<Trans>配置</Trans>
+														</>
+													) : (
+														<>
+															<Trans>详情</Trans>
+															<ChevronRight aria-hidden size={12} />
+														</>
+													)}
+												</span>
+											</div>
+										</button>
+									</li>
+								)
+							})}
+						</ul>
+					</div>
+
+					{/* Keyed by plugin, so each one opens at its own top. */}
+					{selectedPlugin && (
+						<div
+							key={selectedPlugin.id}
+							data-plugin-detail
+							className={`min-w-0 flex-1 lg:sticky lg:top-[calc(var(--h-pane-bar)+12px)] lg:ml-5 lg:max-h-[calc(100vh-var(--h-pane-bar)-32px)] lg:overflow-y-auto ${
+								switched ? 'animate-panel-in' : ''
+							}`}
+						>
+							<div className="flex flex-col gap-3">
+								<div className="lg:hidden">
+									<Button type="button" size="sm" tone="ghost" onPress={closePlugin}>
+										<ArrowLeft aria-hidden size={14} />
+										<Trans>返回插件列表</Trans>
+									</Button>
 								</div>
-							)}
+								{renderDetailPanel(selectedPlugin)}
+							</div>
 						</div>
 					)}
-				</>
+				</div>
 			)}
 
 			<LeaveGuard

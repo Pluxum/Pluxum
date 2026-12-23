@@ -27,11 +27,6 @@ export const OG_WORKER_FILE = resolve(import.meta.dirname, `worker${WORKER_EXT}`
 /** The extension's ID: its segment of `/api/forum/ext/:extId/files/:fileId`. */
 export const OG_EXT_ID = 'forum-og'
 
-/** Where a thread's card is served, relative to the forum origin. */
-export function threadCardPath(threadRef: string): string {
-	return `/api/forum/ext/${OG_EXT_ID}/files/${encodeURIComponent(threadRef)}.png`
-}
-
 export const ForumOgConfig = z.object({
 	fontFiles: z
 		.array(z.string().trim().min(1))
