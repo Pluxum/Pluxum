@@ -22,12 +22,10 @@ import {
 const EXT_ID = 'forum-trust'
 const HEARTBEAT_SECONDS = 30
 
-type TrustStatusData = Readonly<{
-	userId: string
-	level: number
+/** The figures behind a level; the plugin sends them to the member and to level setters only. */
+type TrustDetail = Readonly<{
 	computedLevel: number
 	pinnedLevel: number | null
-	label: string
 	visitDays: number
 	threadsEntered: number
 	readSeconds: number
@@ -44,6 +42,8 @@ type TrustStatusData = Readonly<{
 	}> | null
 }>
 
+type TrustStatusData = Readonly<{ level: number; detail: TrustDetail | null }>
+
 function userTrustOf(ext: Record<string, unknown>): { level: number; label: string } | null {
 	const value = ext[EXT_ID]
 	if (!isRecord(value) || typeof value.level !== 'number' || typeof value.label !== 'string') {
@@ -52,14 +52,10 @@ function userTrustOf(ext: Record<string, unknown>): { level: number; label: stri
 	return { level: value.level, label: value.label }
 }
 
-function parseTrustStatus(raw: unknown): TrustStatusData | null {
-	if (!isRecord(raw)) return null
+function parseDetail(raw: Record<string, unknown>): TrustDetail | null {
 	if (
-		typeof raw.userId !== 'string' ||
-		typeof raw.level !== 'number' ||
 		typeof raw.computedLevel !== 'number' ||
 		(raw.pinnedLevel !== null && typeof raw.pinnedLevel !== 'number') ||
-		typeof raw.label !== 'string' ||
 		typeof raw.visitDays !== 'number' ||
 		typeof raw.threadsEntered !== 'number' ||
 		typeof raw.readSeconds !== 'number' ||
@@ -88,11 +84,8 @@ function parseTrustStatus(raw: unknown): TrustStatusData | null {
 				}
 			: null
 	return {
-		userId: raw.userId,
-		level: raw.level,
 		computedLevel: raw.computedLevel,
 		pinnedLevel: raw.pinnedLevel,
-		label: raw.label,
 		visitDays: raw.visitDays,
 		threadsEntered: raw.threadsEntered,
 		readSeconds: raw.readSeconds,
@@ -101,6 +94,11 @@ function parseTrustStatus(raw: unknown): TrustStatusData | null {
 		canPostLinks: raw.canPostLinks,
 		nextRequirements,
 	}
+}
+
+function parseTrustStatus(raw: unknown): TrustStatusData | null {
+	if (!isRecord(raw) || typeof raw.level !== 'number') return null
+	return { level: raw.level, detail: parseDetail(raw) }
 }
 
 function trustLevelLabel(i18n: I18n, level: number): string {
@@ -223,13 +221,11 @@ export function TrustTab({ profile }: { profile: UserProfileDto }) {
 
 	const status = statusQuery.data
 	if (!status) return null
+	const { detail } = status
+	const pinnedLevel = detail?.pinnedLevel ?? null
 
 	const selectedOverride =
-		overrideValue !== ''
-			? overrideValue
-			: status.pinnedLevel === null
-				? 'auto'
-				: String(status.pinnedLevel)
+		overrideValue !== '' ? overrideValue : pinnedLevel === null ? 'auto' : String(pinnedLevel)
 
 	const applyOverride = async () => {
 		if (busy) return
@@ -254,7 +250,8 @@ export function TrustTab({ profile }: { profile: UserProfileDto }) {
 		}
 	}
 
-	const next = status.nextRequirements
+	const next = detail?.nextRequirements ?? null
+	const computedLevel = detail?.computedLevel ?? status.level
 	return (
 		<section aria-labelledby="trust-heading">
 			<SectionLabel>
@@ -271,64 +268,72 @@ export function TrustTab({ profile }: { profile: UserProfileDto }) {
 						>
 							{trustLevelLabel(i18n, status.level)}
 						</Tag>
-						{status.pinnedLevel !== null && (
+						{pinnedLevel !== null && (
 							<span className="text-ink-weak text-meta">
-								<Trans>管理员指定（自动计算为 TL{status.computedLevel}）</Trans>
+								<Trans>管理员指定（自动计算为 TL{computedLevel}）</Trans>
 							</span>
 						)}
 					</div>
-					<span className="text-ink-weak text-meta">
-						{status.canPostLinks ? <Trans>外链权限已解锁</Trans> : <Trans>TL1 解锁外链权限</Trans>}
-					</span>
+					{detail !== null && (
+						<span className="text-ink-weak text-meta">
+							{detail.canPostLinks ? (
+								<Trans>外链权限已解锁</Trans>
+							) : (
+								<Trans>TL1 解锁外链权限</Trans>
+							)}
+						</span>
+					)}
 				</div>
 
-				<div className="grid grid-cols-2 gap-2 text-meta sm:grid-cols-5">
-					<div className="bg-control/50 rounded-[2px] p-2">
-						<div className="text-ink-weak">
-							<Trans>访问天数</Trans>
+				{detail !== null && (
+					<div className="grid grid-cols-2 gap-2 text-meta sm:grid-cols-5">
+						<div className="bg-control/50 rounded-[2px] p-2">
+							<div className="text-ink-weak">
+								<Trans>访问天数</Trans>
+							</div>
+							<div className="text-ink-strong font-bold tabular-nums">
+								{detail.visitDays}
+								{next ? ` / ${next.visitDays}` : ''}
+							</div>
 						</div>
-						<div className="text-ink-strong font-bold tabular-nums">
-							{status.visitDays}
-							{next ? ` / ${next.visitDays}` : ''}
+						<div className="bg-control/50 rounded-[2px] p-2">
+							<div className="text-ink-weak">
+								<Trans>阅读主题</Trans>
+							</div>
+							<div className="text-ink-strong font-bold tabular-nums">
+								{detail.threadsEntered}
+								{next ? ` / ${next.threadsEntered}` : ''}
+							</div>
+						</div>
+						<div className="bg-control/50 rounded-[2px] p-2">
+							<div className="text-ink-weak">
+								<Trans>阅读时长</Trans>
+							</div>
+							<div className="text-ink-strong font-bold tabular-nums">
+								{formatReadDuration(i18n, detail.readSeconds)}
+								{next ? ` / ${formatReadDuration(i18n, next.readSeconds)}` : ''}
+							</div>
+						</div>
+						<div className="bg-control/50 rounded-[2px] p-2">
+							<div className="text-ink-weak">
+								<Trans>发帖与回复</Trans>
+							</div>
+							<div className="text-ink-strong font-bold tabular-nums">
+								{detail.posts}
+								{next && next.posts > 0 ? ` / ${next.posts}` : ''}
+							</div>
+						</div>
+						<div className="bg-control/50 rounded-[2px] p-2 max-sm:col-span-2">
+							<div className="text-ink-weak">
+								<Trans>获得反馈</Trans>
+							</div>
+							<div className="text-ink-strong font-bold tabular-nums">
+								{detail.likesReceived}
+								{next && next.likesReceived > 0 ? ` / ${next.likesReceived}` : ''}
+							</div>
 						</div>
 					</div>
-					<div className="bg-control/50 rounded-[2px] p-2">
-						<div className="text-ink-weak">
-							<Trans>阅读主题</Trans>
-						</div>
-						<div className="text-ink-strong font-bold tabular-nums">
-							{status.threadsEntered}
-							{next ? ` / ${next.threadsEntered}` : ''}
-						</div>
-					</div>
-					<div className="bg-control/50 rounded-[2px] p-2">
-						<div className="text-ink-weak">
-							<Trans>阅读时长</Trans>
-						</div>
-						<div className="text-ink-strong font-bold tabular-nums">
-							{formatReadDuration(i18n, status.readSeconds)}
-							{next ? ` / ${formatReadDuration(i18n, next.readSeconds)}` : ''}
-						</div>
-					</div>
-					<div className="bg-control/50 rounded-[2px] p-2">
-						<div className="text-ink-weak">
-							<Trans>发帖与回复</Trans>
-						</div>
-						<div className="text-ink-strong font-bold tabular-nums">
-							{status.posts}
-							{next && next.posts > 0 ? ` / ${next.posts}` : ''}
-						</div>
-					</div>
-					<div className="bg-control/50 rounded-[2px] p-2 max-sm:col-span-2">
-						<div className="text-ink-weak">
-							<Trans>获得反馈</Trans>
-						</div>
-						<div className="text-ink-strong font-bold tabular-nums">
-							{status.likesReceived}
-							{next && next.likesReceived > 0 ? ` / ${next.likesReceived}` : ''}
-						</div>
-					</div>
-				</div>
+				)}
 
 				{isAdmin && (
 					<div className="border-line-soft flex flex-col gap-2.5 border-t pt-3">
