@@ -1,6 +1,7 @@
 import type { Context, Hono } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { PluginInstallError } from '../installer/errors.ts'
+import { searchMarket } from '../installer/market-catalog.ts'
 import type { PluginOriginChange } from '../installer/origin.ts'
 import type { PluginSigstoreInfo } from '../installer/review.ts'
 import type { PluginAdvisory } from '../installer/safety-list.ts'
@@ -208,6 +209,8 @@ export interface PluginInstallRoutesOptions {
 	readonly installer: PluginInstallService | undefined
 	readonly actorOf: (request: Request) => string | null
 	readonly sessionOf: (request: Request) => Promise<string | null>
+	/** Origin of the plugin market whose catalogue admins may search. */
+	readonly marketUrl: string | undefined
 }
 
 /**
@@ -305,6 +308,33 @@ export function mountPluginInstallRoutes(app: Hono, options: PluginInstallRoutes
 				version: result.plugin.version,
 				previousVersion: result.previousVersion,
 				epoch: runtime.getEpoch(),
+			})
+		}),
+	)
+
+	app.get(
+		`${adminBase}/plugin-market`,
+		handle(async (c, installer) => {
+			if (options.marketUrl === undefined) {
+				return c.json({ error: { code: 'not_found', message: 'No plugin market is set' } }, 404)
+			}
+			const page = Number(c.req.query('page') ?? '1')
+			const [found, installed] = await Promise.all([
+				searchMarket(options.marketUrl, {
+					q: (c.req.query('q') ?? '').slice(0, 100),
+					page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+				}),
+				installer.listInstalled(),
+			])
+			const versionOf = new Map(
+				installed.map((plugin) => [plugin.packageName, plugin.record.version]),
+			)
+			return c.json({
+				...found,
+				items: found.items.map((item) => ({
+					...item,
+					installedVersion: versionOf.get(item.package) ?? null,
+				})),
 			})
 		}),
 	)

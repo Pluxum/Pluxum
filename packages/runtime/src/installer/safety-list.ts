@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { compactVerify, importJWK } from 'jose'
+import { CompactSign, compactVerify, exportJWK, generateKeyPair, importJWK } from 'jose'
 import semver from 'semver'
 import { z } from 'zod'
 import { isEnoent } from '../internal.ts'
@@ -63,6 +63,44 @@ export interface SafetyListSource {
 	readonly url: string
 	/** Ed25519 public keys (base64url) by key ID. The list is signed with one of them. */
 	readonly keys: Readonly<Record<string, string>>
+}
+
+/** What a market puts on its safety list; `z.input`, so defaults may be left out. */
+export interface SafetyListContent {
+	readonly sequence: number
+	readonly issuedAt: string
+	readonly expiresAt: string
+	readonly advisories: ReadonlyArray<Readonly<z.input<typeof AdvisorySchema>>>
+	readonly reviewed: ReadonlyArray<Readonly<z.input<typeof ReviewedReleaseSchema>>>
+}
+
+/** An Ed25519 key pair for signing safety lists; `x` is the public half, both are base64url. */
+export interface SafetyListKey {
+	readonly kid: string
+	readonly x: string
+	readonly d: string
+}
+
+export async function generateSafetyListKey(kid: string): Promise<SafetyListKey> {
+	const { privateKey } = await generateKeyPair('EdDSA', { crv: 'Ed25519', extractable: true })
+	const { x, d } = await exportJWK(privateKey)
+	if (x === undefined || d === undefined) throw new Error('The generated key is incomplete')
+	return { kid, x, d }
+}
+
+/** Signs a list the way `PluginSafetyList` checks it. Throws when a host could not read an entry. */
+export async function signSafetyList(
+	content: SafetyListContent,
+	{ kid, x, d }: SafetyListKey,
+): Promise<string> {
+	const payload = {
+		...PayloadSchema.parse({ format: 1, ...content }),
+		advisories: content.advisories.map((entry) => AdvisorySchema.parse(entry)),
+		reviewed: content.reviewed.map((entry) => ReviewedReleaseSchema.parse(entry)),
+	}
+	return new CompactSign(new TextEncoder().encode(JSON.stringify(payload)))
+		.setProtectedHeader({ alg: 'EdDSA', kid, typ: SAFETY_LIST_TYPE })
+		.sign(await importJWK({ kty: 'OKP', crv: 'Ed25519', x, d }, 'EdDSA'))
 }
 
 export interface SafetyListStatus {

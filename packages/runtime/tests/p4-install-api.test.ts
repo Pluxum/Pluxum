@@ -1,4 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import * as sdk from '@pluxum/sdk'
@@ -69,7 +71,11 @@ export default class extends sdk.definePlugin({ id: 'greeter' }) {
 	)
 }
 
-function boot(options: PluxumRuntimeOptions = {}, safetyList?: SafetyListSource) {
+function boot(
+	options: PluxumRuntimeOptions = {},
+	safetyList?: SafetyListSource,
+	marketUrl?: string,
+) {
 	const runtime = new PluxumRuntime({ db, logger: pino({ level: 'silent' }), ...options })
 	runtimes.push(runtime)
 	const installer = new PluginInstallService({
@@ -81,6 +87,7 @@ function boot(options: PluxumRuntimeOptions = {}, safetyList?: SafetyListSource)
 	const { app } = createPluxumHttpApp({
 		runtime,
 		installer,
+		marketUrl,
 		authorizeAdminActor: (request) => request.headers.get('x-admin'),
 		getAdminSessionId: () => SESSION,
 	})
@@ -379,5 +386,60 @@ describe('plugin install admin API', () => {
 	it('answers without a list on a host that has none', async () => {
 		const { body } = await boot().call('GET', '/api/forum/admin/plugin-safety')
 		expect(body).toEqual({ list: null, alerts: [] })
+	})
+	it('searches the catalogue of the market it is given', async () => {
+		const asked: string[] = []
+		let body = JSON.stringify({
+			items: [
+				{
+					id: 'greeter',
+					package: NAME,
+					version: '1.1.0',
+					engine: '^1.0.0',
+					reviewed: true,
+					extra: 1,
+				},
+				{ id: 'later', package: 'pluxum-plugin-later', version: '1.0.0', engine: '^9.0.0' },
+			],
+			total: 2,
+			pageSize: 20,
+		})
+		const server = createServer((request, response) => {
+			asked.push(request.url ?? '')
+			response.end(body)
+		})
+		await new Promise<void>((done) => {
+			server.listen(0, '127.0.0.1', done)
+		})
+		try {
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a TCP server has a port
+			const { port } = server.address() as AddressInfo
+			const MARKET = '/api/forum/admin/plugin-market'
+			const host = boot({}, undefined, `http://127.0.0.1:${port}`)
+			await host.runtime.startAll()
+			host.sudo()
+			publish('1.0.0')
+			expect((await install(host)).status).toBe(200)
+			expect(await host.call('GET', `${MARKET}?q=a%20b&page=2`)).toMatchObject({
+				status: 200,
+				body: {
+					total: 2,
+					items: [
+						{ id: 'greeter', compatible: true, installedVersion: '1.0.0', reviewed: true },
+						{ id: 'later', compatible: false, installedVersion: null, reviewed: false },
+					],
+				},
+			})
+			expect(asked).toEqual(['/api/forum/ext/forum-market/search?q=a+b&page=2'])
+			expect((await host.call('GET', MARKET, undefined, '')).status).toBe(403)
+			body = '<html>'
+			expect(await host.call('GET', MARKET)).toMatchObject({
+				status: 502,
+				body: { error: { code: 'MARKET_UNAVAILABLE' } },
+			})
+			expect((await boot().call('GET', MARKET)).status).toBe(404)
+		} finally {
+			server.close()
+		}
 	})
 })

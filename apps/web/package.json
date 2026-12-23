@@ -33,6 +33,7 @@
 		"@pluxum/moderation": "workspace:*",
 		"@pluxum/modes": "workspace:*",
 		"@pluxum/notifications": "workspace:*",
+		"@pluxum/market": "workspace:*",
 		"@pluxum/media": "workspace:*",
 		"@pluxum/search": "workspace:*",
 		"@pluxum/runtime": "workspace:*",

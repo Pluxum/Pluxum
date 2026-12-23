@@ -15,6 +15,7 @@ import {
 } from '@pluxum/ui'
 
 import type { Route } from './+types/admin-plugin-install'
+import { MarketBrowser } from '../components/admin/market-browser'
 import { PageConflicts } from '../components/admin/page-conflicts'
 import { Advisories } from '../components/admin/plugin-safety'
 import { AdminSudoButton, AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
@@ -83,11 +84,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 						review.capabilities?.pages ?? [],
 					),
 		reviewExpired: reviewResult !== null && !reviewResult.ok,
+		marketUrl: process.env.PLUXUM_MARKET_URL?.trim() || null,
 	}
 }
 
 export default function AdminPluginInstallRoute({ loaderData }: Route.ComponentProps) {
-	const { sudo, sudoCallback, packageName, review, pageConflicts, reviewExpired } = loaderData
+	const { sudo, sudoCallback, packageName, review, pageConflicts, reviewExpired, marketUrl } =
+		loaderData
 	return (
 		<AdminPluginInstallView
 			key={review?.reviewId ?? ''}
@@ -97,6 +100,7 @@ export default function AdminPluginInstallRoute({ loaderData }: Route.ComponentP
 			review={review}
 			pageConflicts={pageConflicts}
 			reviewExpired={reviewExpired}
+			marketUrl={marketUrl}
 		/>
 	)
 }
@@ -108,6 +112,7 @@ export function AdminPluginInstallView({
 	review,
 	pageConflicts,
 	reviewExpired,
+	marketUrl = null,
 }: {
 	sudo: AdminSudoStatus
 	sudoCallback: string | null
@@ -115,6 +120,8 @@ export function AdminPluginInstallView({
 	review: PluginReview | null
 	pageConflicts: readonly PageConflict[]
 	reviewExpired: boolean
+	/** Origin of the plugin market this forum uses, if any. */
+	marketUrl?: string | null
 }) {
 	const adminSudo = useAdminSudo(sudo, sudoCallback)
 	return (
@@ -132,7 +139,7 @@ export function AdminPluginInstallView({
 				</Notice>
 			)}
 			{review === null ? (
-				<FetchForm packageName={packageName} />
+				<FetchForm packageName={packageName} marketUrl={marketUrl} />
 			) : (
 				<>
 					<AdminSudoPanel sudo={adminSudo} />
@@ -148,7 +155,7 @@ export function AdminPluginInstallView({
 	)
 }
 
-function FetchForm({ packageName }: { packageName: string }) {
+function FetchForm({ packageName, marketUrl }: { packageName: string; marketUrl: string | null }) {
 	const { t, i18n } = useLingui()
 	const navigate = useStageNavigate()
 	const [name, setName] = useState(packageName)
@@ -156,13 +163,13 @@ function FetchForm({ packageName }: { packageName: string }) {
 	const [pending, setPending] = useState(false)
 	const [failure, setFailure] = useState<InstallFailure | null>(null)
 
-	const submit = async () => {
-		if (pending || name.trim() === '') return
+	const submit = async (wanted: string, wantedVersion: string) => {
+		if (pending || wanted === '') return
 		setPending(true)
 		setFailure(null)
 		const result = await mutateAdminRuntimeJson<PluginReview>('/admin/plugin-reviews', {
 			method: 'POST',
-			body: JSON.stringify({ name: name.trim(), version: version.trim() || undefined }),
+			body: JSON.stringify({ name: wanted, version: wantedVersion || undefined }),
 		})
 		setPending(false)
 		if (!result.ok) {
@@ -173,60 +180,73 @@ function FetchForm({ packageName }: { packageName: string }) {
 	}
 
 	return (
-		<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
-			<div>
-				<h2 className="text-ink-strong text-heading font-bold">
-					<Trans>从 npm 安装插件</Trans>
-				</h2>
-				<p className="text-ink-weak mt-1 text-meta">
-					<Trans>先下载并检查，不会运行任何代码。确认审阅内容后才会安装。</Trans>
-				</p>
-			</div>
-			<form
-				className="flex flex-wrap items-end gap-2"
-				onSubmit={(event) => {
-					event.preventDefault()
-					void submit()
-				}}
-			>
-				<label className="flex min-w-0 flex-[2] basis-64 flex-col gap-1">
-					<span className="text-ink-weak text-meta">
-						<Trans>npm 包名</Trans>
-					</span>
-					<input
-						name="name"
-						value={name}
-						onChange={(event) => setName(event.currentTarget.value)}
-						placeholder="@scope/pluxum-plugin-example"
-						autoComplete="off"
-						spellCheck={false}
-						className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
-					/>
-				</label>
-				<label className="flex min-w-0 flex-1 basis-32 flex-col gap-1">
-					<span className="text-ink-weak text-meta">
-						<Trans>版本（可不填）</Trans>
-					</span>
-					<input
-						name="version"
-						value={version}
-						onChange={(event) => setVersion(event.currentTarget.value)}
-						placeholder="latest"
-						autoComplete="off"
-						spellCheck={false}
-						className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
-					/>
-				</label>
-				<Button type="submit" tone="primary" isPending={pending} isDisabled={name.trim() === ''}>
-					{t`下载并审阅`}
-				</Button>
-			</form>
-			{failure && (
-				<Notice tone="danger" animate>
-					<span className="break-words">{describeInstallFailure(failure, i18n)}</span>
-				</Notice>
+		<>
+			<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
+				<div>
+					<h2 className="text-ink-strong text-heading font-bold">
+						<Trans>从 npm 安装插件</Trans>
+					</h2>
+					<p className="text-ink-weak mt-1 text-meta">
+						<Trans>先下载并检查，不会运行任何代码。确认审阅内容后才会安装。</Trans>
+					</p>
+				</div>
+				<form
+					className="flex flex-wrap items-end gap-2"
+					onSubmit={(event) => {
+						event.preventDefault()
+						void submit(name.trim(), version.trim())
+					}}
+				>
+					<label className="flex min-w-0 flex-[2] basis-64 flex-col gap-1">
+						<span className="text-ink-weak text-meta">
+							<Trans>npm 包名</Trans>
+						</span>
+						<input
+							name="name"
+							value={name}
+							onChange={(event) => setName(event.currentTarget.value)}
+							placeholder="@scope/pluxum-plugin-example"
+							autoComplete="off"
+							spellCheck={false}
+							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
+						/>
+					</label>
+					<label className="flex min-w-0 flex-1 basis-32 flex-col gap-1">
+						<span className="text-ink-weak text-meta">
+							<Trans>版本（可不填）</Trans>
+						</span>
+						<input
+							name="version"
+							value={version}
+							onChange={(event) => setVersion(event.currentTarget.value)}
+							placeholder="latest"
+							autoComplete="off"
+							spellCheck={false}
+							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
+						/>
+					</label>
+					<Button type="submit" tone="primary" isPending={pending} isDisabled={name.trim() === ''}>
+						{t`下载并审阅`}
+					</Button>
+				</form>
+				{failure && (
+					<Notice tone="danger" animate>
+						<span className="break-words">{describeInstallFailure(failure, i18n)}</span>
+					</Notice>
+				)}
+			</Panel>
+			{marketUrl !== null && (
+				<MarketBrowser
+					marketUrl={marketUrl}
+					busy={pending}
+					onPick={(picked) => {
+						setName(picked)
+						setVersion('')
+						void submit(picked, '')
+					}}
+				/>
 			)}
-		</Panel>
+		</>
 	)
 }
 

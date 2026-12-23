@@ -23,6 +23,7 @@ export const ENTITY_NAMES = [
 	'scheduled_post',
 	'token',
 	'webhook',
+	'plugin',
 	'bot',
 ] as const
 export type EntityName = (typeof ENTITY_NAMES)[number]
@@ -224,6 +225,7 @@ const ENTITY_TEXT: Readonly<Record<EntityName, string>> = {
 	scheduled_post: '定时帖子',
 	token: '访问令牌',
 	webhook: 'Webhook',
+	plugin: '插件',
 	bot: '机器人账号',
 }
 

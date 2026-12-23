@@ -125,6 +125,8 @@ export interface CreatePluxumHttpAppOptions {
 	readonly runtime: PluxumRuntime
 	/** Enables installing plugins from npm; without it those routes answer 501. */
 	readonly installer?: PluginInstallService
+	/** Origin of the plugin market whose catalogue admins may search. */
+	readonly marketUrl?: string
 	readonly pluginAssetDirs?: ReadonlyMap<string, string> | (() => ReadonlyMap<string, string>)
 	/** Host routes; they answer wherever no plugin has mounted the scope. */
 	readonly configureRoutes?: (app: Hono) => void
@@ -567,6 +569,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		`${adminBase}/plugins`,
 		`${adminBase}/plugin-reviews`,
 		`${adminBase}/plugin-safety`,
+		`${adminBase}/plugin-market`,
 		`${adminBase}/overview`,
 		`${adminBase}/audit`,
 		`${adminBase}/ops`,
@@ -644,6 +647,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 	})
 
 	mountPluginInstallRoutes(app, {
+		marketUrl: options.marketUrl,
 		adminBase,
 		runtime: options.runtime,
 		installer: options.installer,
