@@ -296,6 +296,7 @@ async function bootWebHost(): Promise<HostBootState> {
 	}
 	const keyring = await loadOrCreateKeyringFile(
 		process.env.PLUXUM_SECRET_KEY_FILE?.trim() || resolve(dataDir, 'secret-keyring.json'),
+		{ db },
 	)
 	const storage = await getOrCreateDevSingleton('pluxum-web:storage', () =>
 		resolveStorageManager(dataDir, db, keyring),

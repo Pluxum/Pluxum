@@ -647,6 +647,28 @@ describe('secret JWE hardening (P4 secrets)', () => {
 		expect(await readdir(resolve(dir, 'nested'))).toEqual(['keys.json'])
 		expect((await loadOrCreateKeyringFile(file)).currentKid).toBe(kid)
 	})
+
+	it('refuses to generate a new keyring when the file is missing and secrets already exist in DB', async () => {
+		const dir = await mkdtemp(resolve(tmpdir(), 'pluxum-keyring-missing-'))
+		tempDirs.push(dir)
+		const file = resolve(dir, 'keys.json')
+		const { db } = createMockRuntimeDatabase(() => ({ rows: [{ count: 2 }] }))
+		await expect(loadOrCreateKeyringFile(file, { db })).rejects.toThrow(
+			/already contains 2 encrypted secret/i,
+		)
+		expect(await readdir(dir)).toEqual([])
+	})
+
+	it('still generates a new keyring on a fresh database whose pluxum.secrets table does not exist yet', async () => {
+		const dir = await mkdtemp(resolve(tmpdir(), 'pluxum-keyring-fresh-'))
+		tempDirs.push(dir)
+		const file = resolve(dir, 'keys.json')
+		const { db } = createMockRuntimeDatabase(() => {
+			throw Object.assign(new Error('relation "pluxum.secrets" does not exist'), { code: '42P01' })
+		})
+		const keyring = await loadOrCreateKeyringFile(file, { db })
+		expect(keyring.currentKid).toMatch(/^k-[0-9a-f]{8}$/)
+	})
 })
 
 describe('PgAuditLogStore id validation (P4 audit)', () => {

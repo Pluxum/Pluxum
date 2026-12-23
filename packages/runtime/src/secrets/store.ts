@@ -212,8 +212,23 @@ function isSecretKeyPair(value: unknown): value is SecretKeyPair {
 	)
 }
 
+export interface LoadOrCreateKeyringOptions {
+	/** When given, refuses to create a fresh keyring if `pluxum.secrets` already holds encrypted rows. */
+	readonly db?: RuntimeDatabase
+}
+
+function isMissingRelationError(error: unknown): boolean {
+	if (typeof error !== 'object' || error === null) return false
+	const code = Reflect.get(error, 'code')
+	if (code === '42P01' || code === '3F000') return true
+	return isMissingRelationError(Reflect.get(error, 'cause'))
+}
+
 /** Loads an X25519 keyring file (`PLUXUM_SECRET_KEY_FILE`) or creates one atomically with mode `0600`. */
-export async function loadOrCreateKeyringFile(filePath: string): Promise<SecretKeyring> {
+export async function loadOrCreateKeyringFile(
+	filePath: string,
+	options?: LoadOrCreateKeyringOptions,
+): Promise<SecretKeyring> {
 	const absPath = resolve(filePath)
 	try {
 		const parsed: unknown = JSON.parse(await readFile(absPath, 'utf8'))
@@ -234,6 +249,24 @@ export async function loadOrCreateKeyringFile(filePath: string): Promise<SecretK
 		if (!isEnoent(error)) throw error
 	}
 
+	if (options?.db) {
+		let existingCount = 0
+		try {
+			const res = await options.db.execute(
+				`SELECT COUNT(*)::int AS count FROM "pluxum"."secrets"`,
+			)
+			const raw = res.rows[0]?.count
+			existingCount = typeof raw === 'number' ? raw : Number(raw ?? 0)
+		} catch (error) {
+			if (!isMissingRelationError(error)) throw error
+		}
+		if (existingCount > 0) {
+			throw new Error(
+				`Secret keyring file "${absPath}" is missing, but pluxum.secrets already contains ${existingCount} encrypted secret(s). Restore PLUXUM_SECRET_KEY_FILE (or mount its data volume) before starting.`,
+			)
+		}
+	}
+
 	// A random ID, so a replaced keyring is told apart from the one the stored secrets need.
 	const initial = await generateSecretKeyPair(`k-${randomUUID().slice(0, 8)}`)
 	const keyring = createKeyring([initial], initial.kid)
@@ -245,7 +278,7 @@ export async function loadOrCreateKeyringFile(filePath: string): Promise<SecretK
 		// process created the keyring first; that keyring then wins and is loaded instead.
 		await link(tmpPath, absPath)
 	} catch (error) {
-		if (isErrnoCode(error, 'EEXIST')) return loadOrCreateKeyringFile(filePath)
+		if (isErrnoCode(error, 'EEXIST')) return loadOrCreateKeyringFile(filePath, options)
 		// Filesystems without hard links: fall back to an atomic (last-writer-wins) rename.
 		await rename(tmpPath, absPath)
 	} finally {
