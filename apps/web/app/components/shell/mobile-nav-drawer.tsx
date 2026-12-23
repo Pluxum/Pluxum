@@ -2,6 +2,7 @@ import type { MetaDto, ViewerCategoryDto } from '@pluxum/domain'
 import { useLingui } from '@lingui/react/macro'
 import {
 	Bell,
+	Blocks,
 	Check,
 	Hash,
 	LayoutGrid,
@@ -15,6 +16,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useLocation, useParams, useRouteLoaderData } from 'react-router'
 
+import { hasMarket, isMarketPath } from '../../lib/market'
 import { MESSAGES_EXT_ID, useUnreadMessages } from '../../lib/messages'
 import { siteOf } from '../../lib/site'
 import { STREAM_LABEL } from '../../lib/stream'
@@ -74,6 +76,7 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 		effectiveMeta !== null &&
 		effectiveMeta.viewer.permissions.includes('moderation.reports') &&
 		isExtensionRunning(effectiveMeta, 'forum-moderation')
+	const onMarket = isMarketPath(location.pathname)
 	const adminOn = effectiveMeta?.viewer.permissions.includes('admin.access') === true
 	const unreadMessages = useUnreadMessages(messagesOn)
 	const unreadNotifications = root?.unreadNotifications ?? 0
@@ -152,6 +155,24 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 											}
 										/>
 										<span className="min-w-0 flex-1 truncate">{i18n._(STREAM_LABEL)}</span>
+									</StageLink>
+								</li>
+							)}
+							{hasMarket(effectiveMeta) && (
+								<li>
+									<StageLink
+										to="/market"
+										prefetch="intent"
+										onClick={close}
+										aria-current={onMarket ? 'page' : undefined}
+										className={navRowClass(onMarket)}
+									>
+										<Blocks
+											aria-hidden
+											size={16}
+											className={onMarket ? 'text-accent shrink-0' : 'text-ink-weak shrink-0'}
+										/>
+										<span className="min-w-0 flex-1 truncate">{t`插件市场`}</span>
 									</StageLink>
 								</li>
 							)}

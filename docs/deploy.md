@@ -76,10 +76,10 @@ the other secrets.
 
 ### Running a plugin market
 
-`PLUXUM_MARKET_SERVER=true` turns this forum into a market: `/market` lists plugins, authors list
-theirs from GitHub Actions as `/market/submit` explains, and admins review and recall on
-`/admin/market/review` (permission `market.review`). Run no third-party plugins on such a site: they could
-read the signing key.
+`PLUXUM_MARKET_SERVER=true` turns this forum into a market: `/market`, in the main navigation for
+everyone, lists plugins, authors list theirs from GitHub Actions as `/market/submit` explains, and
+admins review and recall on `/admin/market/review` (permission `market.review`). Run no third-party
+plugins on such a site: they could read the signing key.
 
 A site is one or the other. With `PLUXUM_MARKET_SERVER=true` it has the review desk, its plugin pages
 only offer the package name to copy, and `PLUXUM_MARKET_URL` is ignored. Other sites have no review
