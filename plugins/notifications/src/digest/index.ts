@@ -72,14 +72,8 @@ const PreferencesDto = z.object({
 	mailAvailable: z.boolean(),
 })
 
-const TouchInput = z.object({
-	nowIso: z.string().max(64).optional(),
-})
 const TouchOutput = z.object({
 	awaySince: z.string().nullable(),
-})
-const RecapInput = z.object({
-	since: z.string().max(64).optional(),
 })
 const EmptyInput = z.object({})
 const DismissOutput = z.object({ dismissed: z.boolean() })
@@ -127,18 +121,18 @@ export class ForumDigestPlugin extends definePlugin({
 			action: 'touch',
 			method: 'POST',
 			login: true,
-			input: TouchInput,
+			input: EmptyInput,
 			output: TouchOutput,
-			handle: ({ principal, input }) => this.touch(principal, input.nowIso),
+			handle: ({ principal }) => this.touch(principal),
 		})
 		this.api.registerExtAction({
 			extId: DIGEST_EXT_ID,
 			action: 'recap',
 			method: 'GET',
 			login: true,
-			input: RecapInput,
+			input: EmptyInput,
 			output: RecapOutput,
-			handle: ({ principal, input }) => this.recap(principal, input.since),
+			handle: ({ principal }) => this.recap(principal),
 		})
 		this.api.registerExtAction({
 			extId: DIGEST_EXT_ID,
@@ -177,14 +171,10 @@ export class ForumDigestPlugin extends definePlugin({
 		}
 	}
 
-	async touch(
-		principal: Principal,
-		nowIso?: string,
-	): Promise<ForumResult<z.infer<typeof TouchOutput>>> {
+	async touch(principal: Principal): Promise<ForumResult<z.infer<typeof TouchOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const parsedNow = nowIso ? new Date(nowIso) : new Date()
-		const now = Number.isNaN(parsedNow.getTime()) ? new Date() : parsedNow
+		const now = new Date(Date.now())
 		const thresholdMs = this.ctx.config.awayThresholdHours * HOUR_MS
 
 		const awaySince = await this.ctx.db.transaction(async (tx) => {
@@ -207,20 +197,14 @@ export class ForumDigestPlugin extends definePlugin({
 		return Result.ok({ awaySince: awaySince ? awaySince.toISOString() : null })
 	}
 
-	async recap(
-		principal: Principal,
-		sinceOverride?: string,
-	): Promise<ForumResult<z.infer<typeof RecapOutput>>> {
+	async recap(principal: Principal): Promise<ForumResult<z.infer<typeof RecapOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		let sinceIso: string | null = sinceOverride ?? null
-		if (sinceIso === null) {
-			const [row] = await this.ctx.db
-				.select()
-				.from(digestState)
-				.where(eq(digestState.userId, userId))
-			sinceIso = row?.awaySince ? row.awaySince.toISOString() : null
-		}
+		const [row] = await this.ctx.db
+			.select()
+			.from(digestState)
+			.where(eq(digestState.userId, userId))
+		const sinceIso = row?.awaySince ? row.awaySince.toISOString() : null
 		if (sinceIso === null) {
 			return Result.ok({ show: false, awaySince: null, repliedThreads: [], hotThreads: [] })
 		}
@@ -251,13 +235,13 @@ export class ForumDigestPlugin extends definePlugin({
 	async dismiss(principal: Principal): Promise<ForumResult<z.infer<typeof DismissOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const now = new Date()
+		const now = new Date(Date.now())
 		await this.ctx.db
 			.insert(digestState)
-			.values({ userId, lastSeenAt: now, awaySince: null, dismissedAt: now })
+			.values({ userId, lastSeenAt: now, awaySince: null })
 			.onConflictDoUpdate({
 				target: digestState.userId,
-				set: { awaySince: null, dismissedAt: now },
+				set: { awaySince: null },
 			})
 		return Result.ok({ dismissed: true })
 	}
