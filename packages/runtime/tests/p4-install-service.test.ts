@@ -107,7 +107,12 @@ function boot(
 		now: () => (clock += 1),
 		...serviceOptions,
 	})
-	const install = async (name: string, version?: string, acknowledgeOriginChange = false) => {
+	const install = async (
+		name: string,
+		version?: string,
+		acknowledgeOriginChange = false,
+		acknowledgeDestructiveSql = false,
+	) => {
 		const staged = await service.stageFromNpm({ name, version })
 		return service.confirmInstall({
 			reviewId: staged.reviewId,
@@ -115,6 +120,7 @@ function boot(
 			sessionId: SESSION,
 			actorId: 'admin',
 			acknowledgeOriginChange,
+			acknowledgeDestructiveSql,
 		})
 	}
 	return { runtime, service, install, store: runtime.getRegistryStore() }
@@ -231,7 +237,11 @@ describe('PluginInstallService with a database', () => {
 
 		// Broken SQL never reaches the import.
 		publish({ version: '1.3.0', migrations: { ...migrations, '0003_bad.sql': 'NOT SQL;' } })
-		await expect(install(name)).rejects.toMatchObject({ code: 'MIGRATION_FAILED' })
+		// A statement the scan does not know is put in front of the admin first.
+		await expect(install(name)).rejects.toMatchObject({ code: 'DESTRUCTIVE_SQL_UNCONFIRMED' })
+		await expect(install(name, undefined, false, true)).rejects.toMatchObject({
+			code: 'MIGRATION_FAILED',
+		})
 		expect(EVENTS).not.toContain('import hello@1.3.0')
 		expect(runtime.getState('hello')).toMatchObject({ status: 'running', version: '1.1.0' })
 

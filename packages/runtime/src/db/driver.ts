@@ -4,6 +4,7 @@ import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres'
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite'
 import { Pool } from 'pg'
 import { runSequential } from '../internal.ts'
+import { createRuntimeLogger } from '../observability/logger.ts'
 
 export interface SqlResult {
 	readonly rows: readonly Record<string, unknown>[]
@@ -67,9 +68,20 @@ export async function runTx<T>(exec: SqlExecutor, fn: (tx: SqlExecutor) => Promi
 	}
 }
 
+/**
+ * A lost connection is an `error` event, and one nobody listens for ends the process. Idle clients
+ * report through the pool; one in use also fails its query.
+ */
+function surviveLostConnections(pool: Pool, onError: (error: Error) => void): void {
+	pool.on('error', onError)
+	pool.on('connect', (client) => {
+		client.on('error', () => {})
+	})
+}
+
 export function createPgRuntimeDatabase(
 	poolOrConnectionString: string | Pool,
-	options: Readonly<{ ownsPool?: boolean }> = {},
+	options: Readonly<{ ownsPool?: boolean; onError?: (error: Error) => void }> = {},
 ): RuntimeDatabase {
 	const pool =
 		typeof poolOrConnectionString === 'string'
@@ -78,6 +90,12 @@ export function createPgRuntimeDatabase(
 	const ownsPool = options.ownsPool ?? typeof poolOrConnectionString === 'string'
 	const connectionString =
 		typeof poolOrConnectionString === 'string' ? poolOrConnectionString : undefined
+
+	const logger = options.onError ? undefined : createRuntimeLogger()
+	surviveLostConnections(
+		pool,
+		options.onError ?? ((error) => logger?.error({ error }, 'PostgreSQL connection lost')),
+	)
 
 	const poolExec = execOn(pool)
 

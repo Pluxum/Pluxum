@@ -289,8 +289,9 @@ export async function loadOrCreateKeyringFile(filePath: string): Promise<SecretK
 		if (!isEnoent(error)) throw error
 	}
 
-	const initial = await generateSecretKeyPair('k1')
-	const keyring = createKeyring([initial], 'k1')
+	// A random ID, so a replaced keyring is told apart from the one the stored secrets need.
+	const initial = await generateSecretKeyPair(`k-${randomUUID().slice(0, 8)}`)
+	const keyring = createKeyring([initial], initial.kid)
 	await mkdir(dirname(absPath), { recursive: true })
 	const tmpPath = `${absPath}.${process.pid}.${randomUUID()}.tmp`
 	await writeFile(tmpPath, `${JSON.stringify(keyring, null, 2)}\n`, { mode: 0o600, flag: 'wx' })

@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { PluginRates, RateConsumeResult, RedisScriptDefinition } from '@pluxum/sdk'
+import type pino from 'pino'
+import { createRuntimeLogger, oncePerMinute } from '../observability/logger.ts'
 import type { RedisManagerLike } from './redis.ts'
 
 const SLIDING_WINDOW_LUA = `local key,limit,window,cost=KEYS[1],tonumber(ARGV[1]),tonumber(ARGV[2]),tonumber(ARGV[3])
@@ -126,7 +128,7 @@ export interface RuntimeRatesOptions {
 	readonly connectionId?: string
 	readonly keyPrefix?: string
 	readonly maxMemoryEntries?: number
-	readonly onRedisError?: 'fallback' | 'throw'
+	readonly logger?: pino.Logger
 }
 
 export class RuntimeRatesManager {
@@ -134,7 +136,7 @@ export class RuntimeRatesManager {
 	private readonly connectionId: string
 	private readonly keyPrefix: string
 	private readonly maxMemoryEntries: number
-	private readonly onRedisError: 'fallback' | 'throw'
+	private readonly report: (error: unknown) => void
 	private readonly memory = new Map<string, MemoryBucketEntry>()
 
 	constructor(options: RuntimeRatesOptions = {}) {
@@ -142,7 +144,10 @@ export class RuntimeRatesManager {
 		this.connectionId = options.connectionId ?? 'rates'
 		this.keyPrefix = options.keyPrefix ?? 'pluxum:rates:v1:'
 		this.maxMemoryEntries = options.maxMemoryEntries ?? 10_000
-		this.onRedisError = options.onRedisError ?? 'fallback'
+		const logger = options.logger ?? createRuntimeLogger()
+		this.report = oncePerMinute((error: unknown) =>
+			logger.warn({ error }, 'Rate limit counted in this process: Redis failed'),
+		)
 	}
 
 	forPlugin(pluginId: string): PluginRates {
@@ -170,7 +175,7 @@ export class RuntimeRatesManager {
 							this.connectionId,
 						)
 					} catch (error) {
-						if (this.onRedisError === 'throw') throw error
+						this.report(error)
 					}
 				}
 				return consumeMemory(
@@ -184,9 +189,5 @@ export class RuntimeRatesManager {
 				)
 			},
 		}
-	}
-
-	clear(): void {
-		this.memory.clear()
 	}
 }

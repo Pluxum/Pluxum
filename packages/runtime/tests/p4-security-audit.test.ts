@@ -675,12 +675,14 @@ describe('secret JWE hardening (P4 secrets)', () => {
 			loadOrCreateKeyringFile(file),
 			loadOrCreateKeyringFile(file),
 		])
-		expect(first.currentKid).toBe('k1')
+		const kid = first.currentKid
+		// A random ID tells a replaced keyring apart from the one that was lost.
+		expect(kid).toMatch(/^k-[0-9a-f]{8}$/)
 		// Concurrent first boots agree on one keyring instead of the last writer silently winning.
-		expect(second.keys.k1?.publicJwk.x).toBe(first.keys.k1?.publicJwk.x)
+		expect(second.keys[kid]?.publicJwk.x).toBe(first.keys[kid]?.publicJwk.x)
 		expect((await stat(file)).mode & 0o777).toBe(0o600)
 		expect(await readdir(resolve(dir, 'nested'))).toEqual(['keys.json'])
-		expect((await loadOrCreateKeyringFile(file)).currentKid).toBe('k1')
+		expect((await loadOrCreateKeyringFile(file)).currentKid).toBe(kid)
 	})
 })
 

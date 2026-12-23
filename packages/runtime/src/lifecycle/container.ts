@@ -13,7 +13,7 @@ import {
 	type PluxumPluginClass,
 	type Services,
 } from '@pluxum/sdk'
-import pino from 'pino'
+import type pino from 'pino'
 import { z } from 'zod'
 import {
 	MemoryAuditLogStore,
@@ -28,7 +28,7 @@ import {
 	PgConfigStore,
 	type ConfigStore,
 } from '../config/store.ts'
-import type { RuntimeDatabase } from '../db/driver.ts'
+import { ensureRuntimeSystemSchema, type RuntimeDatabase } from '../db/driver.ts'
 import { RuntimeCacheManager } from '../infra/cache.ts'
 import { createPluginOutboundHttp } from '../infra/http.ts'
 import { RuntimeJobsManager } from '../infra/jobs.ts'
@@ -46,6 +46,7 @@ import { runSequential } from '../internal.ts'
 import { readPluginManifest, topoSortPlugins, type StaticPluginReview } from '../loader/manifest.ts'
 import { isSafeModeEnabled } from '../loader/safe-mode.ts'
 import { readPluginWebBundle, type PluginWebBundle } from '../loader/web-bundle.ts'
+import { createRuntimeLogger } from '../observability/logger.ts'
 import {
 	listAppliedMigrations,
 	runPluginMigrations,
@@ -485,8 +486,7 @@ export class PluxumRuntime {
 	private lifecycle: Promise<unknown> = Promise.resolve()
 
 	constructor(options: PluxumRuntimeOptions = {}) {
-		this.rootLogger =
-			options.logger ?? pino({ level: 'info', serializers: { error: pino.stdSerializers.err } })
+		this.rootLogger = options.logger ?? createRuntimeLogger()
 		this.db = options.db
 		this.configStore =
 			options.configStore ?? (this.db ? new PgConfigStore(this.db) : new MemoryConfigStore())
@@ -507,8 +507,10 @@ export class PluxumRuntime {
 		this.sudo = options.sudo ?? new SudoManager()
 		this.version = options.version ?? (process.env.PLUXUM_VERSION?.trim() || '0.0.0')
 		this.redisManager = options.redis ?? NOOP_REDIS_MANAGER
-		this.cacheManager = options.cache ?? new RuntimeCacheManager({ redis: options.redis })
-		this.ratesManager = options.rates ?? new RuntimeRatesManager({ redis: options.redis })
+		this.cacheManager =
+			options.cache ?? new RuntimeCacheManager({ redis: options.redis, logger: this.rootLogger })
+		this.ratesManager =
+			options.rates ?? new RuntimeRatesManager({ redis: options.redis, logger: this.rootLogger })
 		this.storageManager = options.storage
 		this.jobsManager =
 			options.jobs ??
@@ -755,6 +757,24 @@ export class PluxumRuntime {
 			status: existing?.status ?? entry.status,
 			error: existing?.error ?? null,
 		})
+	}
+
+	/**
+	 * A keyring file that was not restored gets replaced by a fresh one, which opens none of the
+	 * stored secrets; say so at start instead of failing later at each use.
+	 */
+	private async assertKeyringOpensSecrets(): Promise<void> {
+		if (!this.db || !this.keyring) return
+		await ensureRuntimeSystemSchema(this.db)
+		const { rows } = await this.db.execute(`SELECT DISTINCT "kid" FROM "pluxum"."secrets"`)
+		const kids = rows.flatMap((row) =>
+			typeof row.kid === 'string' && row.kid !== 'plain' ? [row.kid] : [],
+		)
+		const { keys } = this.keyring
+		if (kids.length === 0 || kids.some((kid) => Object.hasOwn(keys, kid))) return
+		throw new Error(
+			`The secret keyring holds none of the keys (${kids.join(', ')}) that the stored secrets are encrypted to. Restore the keyring file (PLUXUM_SECRET_KEY_FILE, by default secret-keyring.json in the data directory), or delete the rows of "pluxum"."secrets" and enter the secrets again.`,
+		)
 	}
 
 	/** Applies admin-disabled state saved by an earlier process; fresh plugins stay enabled. */
@@ -1017,6 +1037,7 @@ export class PluxumRuntime {
 			if (!this.eventLoop.enabled) {
 				this.eventLoop.start()
 			}
+			await this.assertKeyringOpensSecrets()
 			await this.restorePersistedEnabled()
 			const topo = topoSortPlugins(this.descriptorsOf(this.plugins.values()))
 

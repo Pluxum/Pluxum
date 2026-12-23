@@ -165,7 +165,6 @@ export interface PluginJobEnqueueOptions {
 
 export interface PluginJobs {
 	every(interval: string, name: string, handler: () => void | Promise<void>): Promise<void>
-	at(when: Date | string, name: string, handler: () => void | Promise<void>): Promise<void>
 	enqueue(name: string, payload?: unknown, options?: PluginJobEnqueueOptions): Promise<void>
 	work(name: string, handler: (payload: unknown) => void | Promise<void>): Promise<void>
 	memoryEvery(interval: string, name: string, handler: () => void | Promise<void>): () => void
