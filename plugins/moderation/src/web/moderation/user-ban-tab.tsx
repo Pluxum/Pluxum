@@ -15,6 +15,7 @@ import {
 	Tag,
 	Timestamp,
 	ConfirmDialog,
+	getForumJson,
 } from '@pluxum/ui'
 import { actionOk } from '../action-result.ts'
 
@@ -47,15 +48,37 @@ export function banStatusOf(value: unknown): UserBanStatusDto {
 	}
 }
 
+/**
+ * Whether the viewer may ban this account or change its ban (the server weighs their roles):
+ * undefined while unknown or not asked, null when the question failed.
+ */
+function useCanBan(userId: string): boolean | null | undefined {
+	const viewer = useViewer()
+	const asks =
+		(viewer?.permissions.includes('moderation.ban') ?? false) && viewer?.user?.id !== userId
+	const [answer, setAnswer] = useState<{ userId: string; canBan: boolean | null }>()
+	useEffect(() => {
+		if (!asks) return undefined
+		const controller = new AbortController()
+		getForumJson<{ canBan: boolean }>(
+			`/ext/${EXT_ID}/can-ban?userId=${encodeURIComponent(userId)}`,
+			controller.signal,
+		).then(
+			({ canBan }) => setAnswer({ userId, canBan }),
+			() => {
+				if (!controller.signal.aborted) setAnswer({ userId, canBan: null })
+			},
+		)
+		return () => controller.abort()
+	}, [asks, userId])
+	return asks && answer?.userId === userId ? answer.canBan : undefined
+}
+
 /** `user.profile.tabs` (status): shows only prominent ban banner when banned (+ unban action for staff). */
 export function UserBanTab({ profile }: { profile: UserProfileDto }) {
 	const { t } = useLingui()
-	const viewer = useViewer()
 	const banStatus = banStatusOf(profile.ext[EXT_ID])
-	const isStaff = viewer?.permissions.includes('moderation.ban') ?? false
-	const isSelf = viewer?.user?.id === profile.user.id
-	const isTargetAdmin = profile.roles.includes('admin')
-	const canManage = isStaff && !isSelf && !isTargetAdmin
+	const canManage = useCanBan(profile.user.id)
 
 	if (!banStatus.banned) {
 		return null
@@ -95,7 +118,7 @@ export function UserBanTab({ profile }: { profile: UserProfileDto }) {
 					</p>
 				)}
 
-				{canManage && <UnbanForm key="unban" userId={profile.user.id} />}
+				{canManage === true && <UnbanForm key="unban" user={profile.user} />}
 			</Panel>
 		</section>
 	)
@@ -109,7 +132,7 @@ export function UserBanManagement({ profile }: { profile: UserProfileDto }) {
 	const isStaff = viewer?.permissions.includes('moderation.ban') ?? false
 	const isSelf = viewer?.user?.id === profile.user.id
 	const isTargetAdmin = profile.roles.includes('admin')
-	const canManage = isStaff && !isSelf && !isTargetAdmin
+	const canManage = useCanBan(profile.user.id)
 
 	if (!isStaff || isSelf) return null
 
@@ -142,30 +165,48 @@ export function UserBanManagement({ profile }: { profile: UserProfileDto }) {
 							<Tag tone="success" icon={ShieldCheck}>
 								<Trans>正常</Trans>
 							</Tag>
-							{isTargetAdmin && (
-								<span className="text-ink-weak text-meta">
-									<Trans>管理员不可封禁</Trans>
-								</span>
-							)}
 						</>
 					)}
+					{canManage === null && (
+						<span role="alert" className="text-danger text-meta">
+							<Trans>无法确认能否封禁，请刷新页面重试</Trans>
+						</span>
+					)}
+					{canManage === false && (
+						<span className="text-ink-weak text-meta">
+							{isTargetAdmin ? t`管理员不可封禁` : t`只能封禁角色权重低于你的账号`}
+						</span>
+					)}
 				</div>
-				{canManage &&
-					(banStatus.banned ? (
-						<UnbanForm key="manage-unban" userId={profile.user.id} />
-					) : (
-						<BanForm key="manage-ban" userId={profile.user.id} />
-					))}
+				{canManage === true && (
+					<>
+						<BanForm
+							key={banStatus.banned ? 'edit-ban' : 'new-ban'}
+							user={profile.user}
+							current={banStatus.banned ? banStatus : null}
+						/>
+						{banStatus.banned && <UnbanForm key="manage-unban" user={profile.user} />}
+					</>
+				)}
 			</Panel>
 		</section>
 	)
 }
 
-function BanForm({ userId }: { userId: string }) {
+function BanForm({
+	user,
+	current,
+}: {
+	user: UserProfileDto['user']
+	/** The ban being changed, or null for a new one. */
+	current: UserBanStatusDto | null
+}) {
 	const { t, i18n } = useLingui()
 	const revalidator = useRevalidator()
 	const action = useExtAction(EXT_ID)
-	const [reason, setReason] = useState('')
+	const userId = user.id
+	const { displayName, handle } = user
+	const [reason, setReason] = useState(current?.reason ?? '')
 	const [duration, setDuration] = useState('24')
 	const [confirming, setConfirming] = useState(false)
 	const [handledData, setHandledData] = useState(action.data)
@@ -175,7 +216,7 @@ function BanForm({ userId }: { userId: string }) {
 	if (!submitting && actionOk(action.data) === true && action.data !== handledData) {
 		setHandledData(action.data)
 		setConfirming(false)
-		setReason('')
+		if (current === null) setReason('')
 	}
 
 	useEffect(() => {
@@ -226,7 +267,7 @@ function BanForm({ userId }: { userId: string }) {
 				</label>
 				<label className="flex flex-col gap-1">
 					<span className="text-ink-weak text-meta">
-						<Trans>封禁时长</Trans>
+						{current === null ? t`封禁时长` : t`从现在起再封禁`}
 					</span>
 					<NativeSelect
 						value={duration}
@@ -247,15 +288,22 @@ function BanForm({ userId }: { userId: string }) {
 					isPending={submitting}
 					isDisabled={trimmedReason.length === 0 || submitting}
 				>
-					<Trans>封禁账号</Trans>
+					{current === null ? t`封禁账号` : t`修改封禁`}
 				</Button>
 			</div>
+			<p className="text-ink-weak text-meta">
+				<Trans>原因只有对方本人和有封禁权限的人能看到。</Trans>
+			</p>
 			<ConfirmDialog
 				isOpen={confirming}
 				onOpenChange={setConfirming}
-				title={t`确认封禁该账号？`}
+				title={
+					current === null
+						? t`确认封禁 ${displayName}（@${handle}）？`
+						: t`确认修改 ${displayName}（@${handle}）的封禁？`
+				}
 				body={t`时长：${durationText}。原因：${trimmedReason}`}
-				confirmLabel={t`确认封禁`}
+				confirmLabel={current === null ? t`确认封禁` : t`确认修改`}
 				isPending={submitting}
 				error={error}
 				onConfirm={executeBan}
@@ -264,8 +312,10 @@ function BanForm({ userId }: { userId: string }) {
 	)
 }
 
-function UnbanForm({ userId }: { userId: string }) {
+function UnbanForm({ user }: { user: UserProfileDto['user'] }) {
 	const { t } = useLingui()
+	const userId = user.id
+	const { displayName, handle } = user
 	const revalidator = useRevalidator()
 	const action = useExtAction(EXT_ID)
 	const [note, setNote] = useState('')
@@ -321,7 +371,7 @@ function UnbanForm({ userId }: { userId: string }) {
 			<ConfirmDialog
 				isOpen={confirming}
 				onOpenChange={setConfirming}
-				title={t`确认解除封禁？`}
+				title={t`确认解除 ${displayName}（@${handle}）的封禁？`}
 				body={t`解除后该成员将恢复正常发帖与互动权限。`}
 				confirmLabel={t`确认解封`}
 				confirmTone="primary"
