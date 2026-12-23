@@ -57,6 +57,8 @@ export const Catalog = z.object({
 	items: z.array(CatalogEntry),
 	total: z.number().int(),
 	pageSize: z.number().int(),
+	/** Versions and reports that wait for a reviewer; only a reviewer is told. */
+	waiting: z.number().int().optional(),
 })
 export type Catalog = z.infer<typeof Catalog>
 

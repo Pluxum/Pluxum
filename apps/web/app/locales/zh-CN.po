@@ -41,6 +41,11 @@ msgstr "{0} 次"
 msgid "{0} 次 · {1} 错误"
 msgstr "{0} 次 · {1} 错误"
 
+#. placeholder {0}: data.waiting
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "{0} 项待处理"
+msgstr "{0} 项待处理"
+
 #. placeholder {0}: formatBytes(review.totalBytes, i18n.locale)
 #. placeholder {1}: review.fileCount
 #: app/routes/admin-plugin-install.tsx
@@ -2518,6 +2523,10 @@ msgstr "备注（可选）"
 msgid "复制"
 msgstr "复制"
 
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "复制包名"
+msgstr "复制包名"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "复制地址"
 msgstr "复制地址"
@@ -3007,6 +3016,7 @@ msgid "已处理"
 msgstr "已处理"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
+#: ../../plugins/market/src/web/catalog.tsx
 msgid "已复制"
 msgstr "已复制"
 
@@ -3186,6 +3196,10 @@ msgstr "已附加投票、悬赏或现场模式时不可设为定时或胶囊"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已驳回"
 msgstr "已驳回"
+
+#: app/routes/admin.tsx
+msgid "市场"
+msgstr "市场"
 
 #: app/components/admin/market-browser.tsx
 #: app/routes/admin-plugin-install.tsx
@@ -3519,6 +3533,10 @@ msgstr "所有使用安全清单的站点都会禁止安装它，并自动停用
 msgid "所有回复会一并删除。"
 msgstr "所有回复会一并删除。"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "打开插件市场"
+msgstr "打开插件市场"
+
 #: app/routes/admin-overview.tsx
 msgid "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
 msgstr "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
@@ -3730,6 +3748,7 @@ msgstr "插件启动失败，已恢复原来的插件"
 msgid "插件声明了 npm 依赖，但不会自动安装；如果作者没有把它们打包进来，插件会启动失败："
 msgstr "插件声明了 npm 依赖，但不会自动安装；如果作者没有把它们打包进来，插件会启动失败："
 
+#: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/market/src/web/review.tsx
 msgid "插件审核"
 msgstr "插件审核"

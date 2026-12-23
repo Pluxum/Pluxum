@@ -104,7 +104,8 @@ beforeEach(() => {
 		if (pathname === '/api/forum/meta') return Response.json(meta())
 		if (pathname === `${ext}/search`) {
 			const items = searchParams.get('q') === 'none' ? [] : [ENTRY]
-			return Response.json({ items, total: items.length, pageSize: 20 })
+			const waiting = permissions.includes('market.review') ? 2 : undefined
+			return Response.json({ items, total: items.length, pageSize: 20, waiting })
 		}
 		if (pathname === `${ext}/plugin` && searchParams.get('id') === 'hello') {
 			return Response.json(DETAIL)
@@ -173,20 +174,42 @@ describe('market pages', () => {
 		expect(text()).toContain('已举报')
 	})
 
+	it('copies the package name', async () => {
+		const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined)
+		Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+		await open('/market/p/hello')
+		const button = container.querySelector<HTMLButtonElement>('button[aria-label="复制包名"]')
+		await act(async () => button?.click())
+		expect(writeText).toHaveBeenCalledWith(ENTRY.package)
+		expect(text()).toContain('已复制')
+		Reflect.deleteProperty(navigator, 'clipboard')
+	})
+
 	it('gives authors a workflow for this market', async () => {
 		await open('/market/submit')
 		expect(text()).toContain('MARKET: https://market.test')
 		expect(workflowFor('https://m.test')).toContain('ACTION: ${{ inputs.action }}')
 	})
 
+	it('leads reviewers to the review desk', async () => {
+		await open('/market')
+		expect(container.querySelector('a[href="/admin/market"]')).toBeNull()
+		await act(async () => root?.unmount())
+		permissions = ['market.review']
+		await open('/market')
+		expect(container.querySelector('a[href="/admin/market"]')?.textContent).toBe(
+			'插件审核2 项待处理',
+		)
+	})
+
 	it('keeps the review desk to reviewers', async () => {
-		await open('/market/review')
+		await open('/admin/market')
 		expect(text()).toContain('没有权限审核插件')
 	})
 
 	it('shows why a version is held and lists it once approved', async () => {
 		permissions = ['market.review']
-		await open('/market/review')
+		await open('/admin/market')
 		expect(text()).toContain('v1.1.0 → v1.2.0')
 		expect(text()).toContain('新增联网地址: b.example')
 		expect(text()).toContain('PLUXUM_SAFETY_LIST_KEYS=market:abc')
@@ -201,7 +224,7 @@ describe('market pages', () => {
 
 	it('asks before a recall is withdrawn', async () => {
 		permissions = ['market.review']
-		await open('/market/review')
+		await open('/admin/market')
 		await click('撤销召回')
 		expect(posts).toEqual([])
 		expect(document.body.textContent).toContain('撤销召回 PXA-3？')

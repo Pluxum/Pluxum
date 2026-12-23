@@ -41,6 +41,11 @@ msgstr "{0} runs"
 msgid "{0} 次 · {1} 错误"
 msgstr "{0} runs · {1} errors"
 
+#. placeholder {0}: data.waiting
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "{0} 项待处理"
+msgstr "{0} waiting"
+
 #. placeholder {0}: formatBytes(review.totalBytes, i18n.locale)
 #. placeholder {1}: review.fileCount
 #: app/routes/admin-plugin-install.tsx
@@ -2518,6 +2523,10 @@ msgstr "Note (optional)"
 msgid "复制"
 msgstr "Copy"
 
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "复制包名"
+msgstr "Copy package name"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "复制地址"
 msgstr "Copy URL"
@@ -3007,6 +3016,7 @@ msgid "已处理"
 msgstr "Resolved"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
+#: ../../plugins/market/src/web/catalog.tsx
 msgid "已复制"
 msgstr "Copied"
 
@@ -3186,6 +3196,10 @@ msgstr "Scheduling is unavailable when a poll, bounty, or live mode is attached"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已驳回"
 msgstr "Dismissed"
+
+#: app/routes/admin.tsx
+msgid "市场"
+msgstr "Market"
 
 #: app/components/admin/market-browser.tsx
 #: app/routes/admin-plugin-install.tsx
@@ -3519,6 +3533,10 @@ msgstr "Every site that uses the safety list refuses to install it and stops it 
 msgid "所有回复会一并删除。"
 msgstr "All replies will be deleted with it."
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "打开插件市场"
+msgstr "Open the plugin market"
+
 #: app/routes/admin-overview.tsx
 msgid "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
 msgstr "Extra wait time after subtracting the {loopBaselineMs} ms sampling baseline"
@@ -3730,6 +3748,7 @@ msgstr "The plugin failed to start; the previous state was restored"
 msgid "插件声明了 npm 依赖，但不会自动安装；如果作者没有把它们打包进来，插件会启动失败："
 msgstr "The plugin declares npm dependencies, which are not installed automatically. If the author did not bundle them, the plugin will fail to start:"
 
+#: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/market/src/web/review.tsx
 msgid "插件审核"
 msgstr "Plugin review"
