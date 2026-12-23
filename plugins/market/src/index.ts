@@ -273,7 +273,8 @@ export class ForumMarketPlugin extends definePlugin({
 				{
 					node: REVIEW_NODE,
 					label: '审核插件',
-					description: '审核插件版本、处理举报，以及召回插件。召回会影响所有使用安全清单的站点',
+					description:
+						'审核插件版本、处理举报，以及召回插件。召回会影响所有使用安全清单的站点。还需要能进入管理后台',
 					default: 'admin',
 				},
 			],
@@ -286,7 +287,7 @@ export class ForumMarketPlugin extends definePlugin({
 					id: 'review',
 					label: '插件审核',
 					keywords: ['market', 'review'],
-					href: '/market/review',
+					href: '/admin/market',
 					permission: REVIEW_NODE,
 				},
 			],
@@ -325,7 +326,14 @@ export class ForumMarketPlugin extends definePlugin({
 			login: false,
 			input: SearchInput,
 			output: Catalog,
-			handle: async ({ input }) => Result.ok(await this.search(input.q, input.page)),
+			handle: async ({ principal, input }) => {
+				const found = await this.search(input.q, input.page)
+				return Result.ok(
+					this.forum.can(principal, REVIEW_NODE)
+						? { ...found, waiting: await this.countWaiting() }
+						: found,
+				)
+			},
 		})
 		api.registerExtAction({
 			extId: EXT_ID,
@@ -911,6 +919,14 @@ export class ForumMarketPlugin extends definePlugin({
 		this.ctx.log.info('Plugin version reviewed', { ...input, by: reviewer })
 		await this.changed()
 		return done()
+	}
+
+	private async countWaiting(): Promise<number> {
+		const [held, open] = await Promise.all([
+			this.ctx.db.$count(versions, eq(versions.status, 'held')),
+			this.ctx.db.$count(reports, isNull(reports.resolvedAt)),
+		])
+		return held + open
 	}
 
 	private async desk(): Promise<ReviewDesk> {

@@ -77,11 +77,11 @@ the other secrets.
 
 `PLUXUM_MARKET_SERVER=true` turns this forum into a market: `/market` lists plugins, authors list
 theirs from GitHub Actions as `/market/submit` explains, and admins review and recall on
-`/market/review` (permission `market.review`). Run no third-party plugins on such a site: they could
+`/admin/market` (permission `market.review`). Run no third-party plugins on such a site: they could
 read the signing key.
 
 - The key that signs the safety list is made on first use and kept with the other encrypted secrets.
-  `/market/review` shows its public half and the two settings other forums need.
+  `/admin/market` shows its public half and the two settings other forums need.
 - Make a spare with `node scripts/safety-list-key.mjs spare-2027` and keep its private line offline.
   Forums should trust both public keys from the start. If the market's key leaks or is lost, put the
   spare's private line into the market plugin's setting, then have forums drop the old key.

@@ -12,6 +12,7 @@ import {
 	DialogModal,
 	EmptyState,
 	FormError,
+	IconButton,
 	Notice,
 	PageHeader,
 	Pager,
@@ -23,8 +24,8 @@ import {
 	Timestamp,
 	useStageNavigate,
 } from '@pluxum/ui'
-import { Blocks, Flag, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { Blocks, Check, Copy, Flag, Plus, ShieldCheck } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 import type { Catalog, CatalogEntry, PluginDetail } from '../contract.ts'
 import { EXT_ID, REPORT_MAX } from '../shared.ts'
@@ -68,10 +69,23 @@ function CatalogPage({ data }: WebPluginPageProps<CatalogData>) {
 				title={t`插件市场`}
 				description={t`插件由作者从 npm 发布，安装时站点直接从 npm 下载。`}
 				actions={
-					<ButtonLink to="/market/submit" tone="secondary" size="sm">
-						<Plus aria-hidden size={14} />
-						<Trans>上架插件</Trans>
-					</ButtonLink>
+					<>
+						{data.waiting !== undefined && (
+							<ButtonLink to="/admin/market" tone="secondary" size="sm">
+								<ShieldCheck aria-hidden size={14} />
+								<Trans>插件审核</Trans>
+								{data.waiting > 0 && (
+									<Tag tone="warning">
+										<Trans>{data.waiting} 项待处理</Trans>
+									</Tag>
+								)}
+							</ButtonLink>
+						)}
+						<ButtonLink to="/market/submit" tone="secondary" size="sm">
+							<Plus aria-hidden size={14} />
+							<Trans>上架插件</Trans>
+						</ButtonLink>
+					</>
 				}
 			/>
 			<form
@@ -136,11 +150,12 @@ function Marks({ entry }: { entry: CatalogEntry }) {
 function CatalogRow({ entry }: { entry: CatalogEntry }) {
 	const { i18n } = useLingui()
 	return (
-		<li className="px-4 py-3">
+		<li className="hover:bg-hover relative px-4 py-3 transition-colors">
 			<div className="flex flex-wrap items-center gap-2">
+				{/* The link's box covers the row, so the whole row is clickable. */}
 				<StageLink
 					to={`/market/p/${encodeURIComponent(entry.id)}`}
-					className="text-ink-strong font-bold hover:underline"
+					className="text-ink-strong font-bold after:absolute after:inset-0"
 				>
 					{localized(entry.title, i18n.locale) || entry.id}
 				</StageLink>
@@ -188,7 +203,10 @@ function PluginPage({ data }: WebPluginPageProps<PluginDetail>) {
 						<p>
 							<Trans>在自己站点的“后台 › 插件 › 安装”里填写这个包名：</Trans>
 						</p>
-						<code className="text-ink-strong font-mono break-all select-all">{data.package}</code>
+						<div className="flex items-center gap-1">
+							<code className="text-ink-strong font-mono break-all select-all">{data.package}</code>
+							<CopyButton text={data.package} />
+						</div>
 						<p className="text-ink-weak text-meta">
 							<Trans>插件能读写整个站点。“已审核”表示有人看过这个版本，不保证没有问题。</Trans>
 						</p>
@@ -263,6 +281,34 @@ function PluginPage({ data }: WebPluginPageProps<PluginDetail>) {
 					</Panel>
 				</section>
 			</div>
+		</>
+	)
+}
+
+function CopyButton({ text }: { text: string }) {
+	const { t } = useLingui()
+	const [copied, setCopied] = useState(false)
+	useEffect(() => {
+		if (!copied) return undefined
+		const timer = setTimeout(() => setCopied(false), 2000)
+		return () => clearTimeout(timer)
+	}, [copied])
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(text)
+			setCopied(true)
+		} catch {
+			// Refused, or no secure connection: the name can still be selected.
+		}
+	}
+	return (
+		<>
+			<IconButton size="sm" label={t`复制包名`} className="shrink-0" onPress={() => void copy()}>
+				{copied ? <Check aria-hidden className="text-success" /> : <Copy aria-hidden />}
+			</IconButton>
+			<span role="status" className="text-ink-weak shrink-0 text-meta">
+				{copied && <Trans>已复制</Trans>}
+			</span>
 		</>
 	)
 }

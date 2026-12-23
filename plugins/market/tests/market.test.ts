@@ -552,7 +552,7 @@ describe('the safety list', () => {
 
 describe('reports and the review desk', () => {
 	it('takes reports from members and shows them to reviewers only', async () => {
-		const { call, desk, listFirst, alice, admin } = await setUp()
+		const { call, read, desk, listFirst, alice, admin } = await setUp()
 		await listFirst()
 		const report = { id: 'hello', reason: 'It mines coins' }
 		expect(await call('report', report)).toMatchObject({ status: 401 })
@@ -561,6 +561,9 @@ describe('reports and the review desk', () => {
 		expect(
 			await call('decide', { package: NAME, version: '1.0.0', approve: false }, alice),
 		).toMatchObject({ status: 403 })
+		expect((await read<Catalog>('search', admin)).waiting).toBe(1)
+		expect(await read<Catalog>('search', alice)).not.toHaveProperty('waiting')
+		expect(await read<Catalog>('search')).not.toHaveProperty('waiting')
 		const [open] = (await desk()).reports
 		expect(open).toMatchObject({ pluginId: 'hello', reason: 'It mines coins' })
 		expect(await call('resolve-report', { id: open?.id }, admin)).toMatchObject({ status: 200 })

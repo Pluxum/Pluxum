@@ -8,7 +8,6 @@ import {
 	FormError,
 	NativeSelect,
 	Notice,
-	PageHeader,
 	Panel,
 	postExtJson,
 	SectionLabel,
@@ -16,7 +15,7 @@ import {
 	Tag,
 	Timestamp,
 } from '@pluxum/ui'
-import { ShieldAlert, ShieldCheck } from 'lucide-react'
+import { ArrowRight, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useRevalidator } from 'react-router'
 
@@ -25,8 +24,10 @@ import { ADVISORY_LEVELS, EXT_ID, REASON_MAX, REVIEW_NODE } from '../shared.ts'
 import { AdvisoryNotice, Capabilities, findingText, LEVELS, localized } from './labels.tsx'
 
 export const reviewPage = defineWebPluginPage<ReviewDesk | null>({
-	path: '/market/review',
+	// Inside the admin frame: its route there draws this page, and the frame asks for `admin.access`.
+	path: '/admin/market',
 	nav: true,
+	wide: true,
 	loader: async ({ api, meta }) => ({
 		title: msg`插件审核`,
 		data: meta.viewer.permissions.includes(REVIEW_NODE)
@@ -62,16 +63,17 @@ function useDeskAction() {
 function ReviewPage({ data }: WebPluginPageProps<ReviewDesk | null>) {
 	const { t } = useLingui()
 	if (data === null) {
-		return (
-			<>
-				<PageHeader title={t`插件审核`} />
-				<EmptyState icon={ShieldAlert} title={t`没有权限审核插件`} />
-			</>
-		)
+		return <EmptyState icon={ShieldAlert} title={t`没有权限审核插件`} />
 	}
 	return (
 		<>
-			<PageHeader title={t`插件审核`} />
+			<StageLink
+				to="/market"
+				className="text-ink-weak hover:text-ink-strong mb-4 inline-flex items-center gap-1.5"
+			>
+				<Trans>打开插件市场</Trans>
+				<ArrowRight aria-hidden size={14} />
+			</StageLink>
 			<div className="flex flex-col gap-6">
 				<section>
 					<SectionLabel>

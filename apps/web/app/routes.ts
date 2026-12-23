@@ -54,6 +54,8 @@ export default [
 			route('check', 'routes/admin-check.tsx'),
 			route('plugins', 'routes/admin-plugins.tsx'),
 			route('plugins/install', 'routes/admin-plugin-install.tsx'),
+			// The market plugin's review desk, drawn inside the admin frame while it runs.
+			route('market', 'routes/plugin-page.tsx', { id: 'routes/admin-market' }),
 			route('ops', 'routes/admin-ops.tsx'),
 			route('audit', 'routes/admin-audit.tsx'),
 		]),
