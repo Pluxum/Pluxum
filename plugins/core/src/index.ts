@@ -397,6 +397,15 @@ export type UpdateCategoryInput = Readonly<{
 /** Who posts anonymously: whether members may ask for it, and the categories where everyone does. */
 type AnonymityPolicy = Readonly<{ allowsOptIn: () => boolean; category: (slug: string) => boolean }>
 
+/** A staff action recorded by a feature plugin (e.g. revealing anonymous identities) for the moderation log. */
+export type ModerationLogRecord = Readonly<{
+	actorId: string
+	action: string
+	targetType: string
+	targetId: string
+	detail?: string | null
+}>
+
 /** A note goes to a `stream` category with an empty `title`. */
 export type CreateThreadInput = Readonly<{
 	categoryId: string
@@ -589,11 +598,38 @@ export class ForumCorePlugin extends definePlugin({
 	private readonly entityExtensions = new EntityExtensionRegistry()
 	private readonly dtoTransforms = new DtoTransformRegistry()
 	private anonymityPolicy?: AnonymityPolicy
+	private readonly moderationLoggers = new Map<
+		string,
+		(entry: ModerationLogRecord) => Promise<void>
+	>()
 
 	registerAnonymityPolicy(policy: AnonymityPolicy): () => void {
 		this.anonymityPolicy = policy
 		return () => {
 			if (this.anonymityPolicy === policy) this.anonymityPolicy = undefined
+		}
+	}
+
+	/** Registers a sink that persists staff actions from feature plugins into the moderation audit log. */
+	registerModerationLogger(
+		id: string,
+		record: (entry: ModerationLogRecord) => Promise<void>,
+	): () => void {
+		this.moderationLoggers.set(id, record)
+		return () => {
+			if (this.moderationLoggers.get(id) === record) this.moderationLoggers.delete(id)
+		}
+	}
+
+	/** Records a staff action to every active moderation log sink. */
+	async recordModerationLog(entry: ModerationLogRecord): Promise<void> {
+		for (const [id, record] of this.moderationLoggers) {
+			try {
+				// oxlint-disable-next-line no-await-in-loop -- typically a single sink.
+				await record(entry)
+			} catch (error) {
+				this.ctx.log.error('moderation logger failed', { error, loggerId: id, action: entry.action })
+			}
 		}
 	}
 

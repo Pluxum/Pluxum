@@ -35,6 +35,7 @@ type BountyData = Readonly<{
 	status: string
 	expiresAt: string
 	winnerPostId: string | null
+	canAward: boolean
 }>
 
 type WalletData = Readonly<{
@@ -68,6 +69,7 @@ function bountyOf(thread: ThreadDto): BountyData | null {
 		status: value.status,
 		expiresAt: value.expiresAt,
 		winnerPostId: typeof value.winnerPostId === 'string' ? value.winnerPostId : null,
+		canAward: value.canAward === true,
 	}
 }
 
@@ -411,7 +413,7 @@ export function AwardBountyAction({
 		!post.deleted &&
 		viewer !== null &&
 		post.author.id !== viewer.id &&
-		(context.thread.author.id === viewer.id || context.can.moderate) &&
+		bounty.canAward &&
 		!(solvedActive && context.thread.kind === 'topic')
 
 	const awardMutation = useMutation({
@@ -487,7 +489,9 @@ export function PointsBadge({ user }: { user: UserDto }) {
 export function PointsTab({ profile }: { profile: UserProfileDto }) {
 	const { i18n } = useLingui()
 	const viewer = useViewer()
-	const canView = viewer?.user?.id === profile.user.id || viewer?.roles.includes('admin') === true
+	const canView =
+		viewer?.user?.id === profile.user.id ||
+		viewer?.permissions.includes('bounty.manage') === true
 
 	const query = useQuery({
 		queryKey: [EXT_ID, 'wallet', profile.user.id],

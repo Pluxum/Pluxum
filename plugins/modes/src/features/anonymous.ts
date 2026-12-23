@@ -164,11 +164,17 @@ export class AnonymousFeature extends Feature {
 			.where(eq(anonymousAliases.threadId, located.value.threadId))
 			.orderBy(asc(anonymousAliases.aliasNumber))
 		const users = await Promise.all(rows.map((r) => this.forum.getUser(r.userId)))
-		// Every reveal leaves a trace of who looked.
+		// Every reveal leaves a trace of who looked, both in process logs and the moderation audit log.
 		this.log.warn('anonymous identities revealed', {
 			actorId: principal.userId,
 			threadId: located.value.threadId,
 			aliases: rows.length,
+		})
+		await this.forum.recordModerationLog({
+			actorId: principal.userId,
+			action: 'anonymous.revealed',
+			targetType: 'thread',
+			targetId: located.value.threadId,
 		})
 		return Result.ok({
 			threadId: located.value.threadId,

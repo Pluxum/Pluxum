@@ -7,6 +7,8 @@ import type { ForumCorePlugin } from './index.ts'
  */
 const METHODS = [
 	'registerAnonymityPolicy',
+	'registerModerationLogger',
+	'recordModerationLog',
 	'protectThreads',
 	'anonymousThreadIds',
 	'scheduledPublication',

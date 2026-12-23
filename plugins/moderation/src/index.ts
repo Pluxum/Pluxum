@@ -390,6 +390,18 @@ export class ForumModerationPlugin extends definePlugin({
 			beforeWrite: (event) => this.onBeforeWrite(event),
 		})
 
+		this.ctx.onDispose(
+			forum.registerModerationLogger(MODERATION_EXT_ID, async (entry) => {
+				await this.ctx.db.insert(moderationLogs).values({
+					actorId: entry.actorId,
+					action: entry.action,
+					targetType: entry.targetType,
+					targetId: entry.targetId,
+					detail: entry.detail ?? null,
+				})
+			}),
+		)
+
 		forum.registerEntityExtension({
 			id: MODERATION_EXT_ID,
 			entity: 'user',

@@ -82,6 +82,7 @@ const LOG_ACTION_META: Readonly<
 	'user.banned': { label: msg`封禁账号`, tone: 'danger' },
 	'user.ban_updated': { label: msg`修改封禁`, tone: 'danger' },
 	'user.unbanned': { label: msg`解除封禁`, tone: 'accent' },
+	'anonymous.revealed': { label: msg`查看匿名身份`, tone: 'warning' },
 }
 
 function isQueueStatus(value: string | null): value is ModerationQueueStatus {

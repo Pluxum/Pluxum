@@ -672,4 +672,27 @@ describe('ForumModerationPlugin', () => {
 		).toBe(403)
 		expect((await asAlice.get(`/ext/${MODERATION_EXT_ID}/logs`)).status).toBe(403)
 	})
+
+	it('records external moderation log entries such as anonymous identity reveals', async () => {
+		const { harness, core, modUser, thread } = await setUp()
+		await using _h = harness
+
+		await core.recordModerationLog({
+			actorId: modUser.id,
+			action: 'anonymous.revealed',
+			targetType: 'thread',
+			targetId: thread.id,
+		})
+
+		const res = await client(harness, modUser.id).get(`/ext/${MODERATION_EXT_ID}/logs`)
+		expect(res.status).toBe(200)
+		const logs = res.body as ModerationLogPageDto
+		const entry = logs.items.find((item) => item.action === 'anonymous.revealed')
+		expect(entry).toBeDefined()
+		expect(entry?.actor.id).toBe(modUser.id)
+		expect(entry?.targetType).toBe('thread')
+		expect(entry?.targetId).toBe(thread.id)
+		expect(entry?.targetTitle).toBe(thread.title)
+		expect(entry?.targetPath).toBe(`/t/${thread.id}`)
+	})
 })
