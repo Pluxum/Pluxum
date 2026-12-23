@@ -262,12 +262,21 @@ describe('ForumModerationPlugin', () => {
 		expect(threadReport.body.targetType).toBe('thread')
 		expect(threadReport.body.targetId).toBe(spamThread.id)
 
+		// Deleting a whole thread has to be asked for; refused, the report stays open
+		const unconfirmed = await client(harness, modUser.id).post(
+			`/ext/${MODERATION_EXT_ID}/resolve`,
+			{ reportId: threadReport.body.id, decision: 'resolved', deleteTarget: true },
+		)
+		expect(unconfirmed.status).toBe(409)
+		expect((await client(harness).get(`/threads/${spamThread.id}`)).status).toBe(200)
+
 		const resolvedThread = await client(harness, modUser.id).post(
 			`/ext/${MODERATION_EXT_ID}/resolve`,
 			{
 				reportId: threadReport.body.id,
 				decision: 'resolved',
 				deleteTarget: true,
+				deleteThread: true,
 			},
 		)
 		expect(resolvedThread.status).toBe(200)
@@ -320,6 +329,12 @@ describe('ForumModerationPlugin', () => {
 			revokedSessions: 2,
 		})
 		expect(revokedUsers).toEqual([bobUser.id])
+		expect(await core.signInRefusal(bobUser.id)).toMatchObject({ key: 'ban.cannot_sign_in' })
+		expect(await core.signInRefusal(modUser.id)).toBeNull()
+
+		// The reason is for Bob and moderators only
+		const publicProfile: UserProfileDto = (await client(harness).get(`/users/${bobUser.id}`)).body
+		expect(publicProfile.ext[MODERATION_EXT_ID]).toEqual({ banned: true, expiresAt: null })
 
 		// User profile exposes `ext['forum-moderation']` while banned
 		const bannedProfileRes = await client(harness, modUser.id).get(`/users/${bobUser.id}`)
@@ -430,6 +445,132 @@ describe('ForumModerationPlugin', () => {
 
 		const unbannedProfile: UserProfileDto = (await client(harness).get(`/users/${bobUser.id}`)).body
 		expect(unbannedProfile.ext[MODERATION_EXT_ID]).toBeUndefined()
+	})
+
+	it('shows what was reported, settles each report once, and can reopen it', async () => {
+		await using env = await setUp()
+		const { harness, core, aliceUser, adminUser, modUser, bob, category } = env
+		const asMod = client(harness, modUser.id)
+
+		const spam = (
+			await core.createThread(bob, { categoryId: category.id, title: '广告', body: '**买**这个' })
+		).unwrap()
+		const opening = (await core.getThread(bob, spam.id)).unwrap().posts.items[0]
+		if (!opening) throw new Error('Expected opening post')
+		;(await core.createPost(bob, { threadId: spam.id, body: '顶一下' })).unwrap()
+
+		const report = async (userId: string) => {
+			const created = await client(harness, userId).post(`/ext/${MODERATION_EXT_ID}/report`, {
+				postId: opening.id,
+				reason: '广告',
+			})
+			expect(created.status).toBe(200)
+			return String(created.body.id)
+		}
+		const first = await report(aliceUser.id)
+		const second = await report(adminUser.id)
+
+		const queue = await asMod.get(`/ext/${MODERATION_EXT_ID}/queue`)
+		expect(queue.body.items[0].target).toEqual({
+			title: '广告',
+			excerpt: '买 这个',
+			floor: 1,
+			opening: true,
+			replyCount: 1,
+			otherOpenReports: 1,
+		})
+
+		// A report on the opening post takes the thread with it, so that must be said
+		const resolve = (reportId: string, extra: Record<string, unknown>) =>
+			asMod.post(`/ext/${MODERATION_EXT_ID}/resolve`, { reportId, ...extra })
+		const refused = await resolve(first, { decision: 'resolved', deleteTarget: true })
+		expect(refused.status).toBe(409)
+		expect((await asMod.get(`/ext/${MODERATION_EXT_ID}/queue`)).body.openCount).toBe(2)
+
+		expect((await resolve(first, { decision: 'dismissed' })).status).toBe(200)
+		// A stale page cannot overrule it
+		const stale = await resolve(first, {
+			decision: 'resolved',
+			deleteTarget: true,
+			deleteThread: true,
+		})
+		expect(stale.status).toBe(409)
+		expect((await core.locatePost(bob, opening.id)).isOk()).toBe(true)
+
+		const reopened = await asMod.post(`/ext/${MODERATION_EXT_ID}/reopen`, { reportId: first })
+		expect(reopened.body).toMatchObject({ status: 'open', resolvedBy: null })
+
+		// Deleting the target closes every open report about it
+		const removed = await resolve(first, {
+			decision: 'resolved',
+			deleteTarget: true,
+			deleteThread: true,
+		})
+		expect(removed.status).toBe(200)
+		const after = await asMod.get(`/ext/${MODERATION_EXT_ID}/queue?status=all`)
+		expect(after.body.openCount).toBe(0)
+		expect(after.body.items.find((item: { id: string }) => item.id === second)).toMatchObject({
+			status: 'resolved',
+		})
+
+		const kept = (
+			await core.createThread(bob, { categoryId: category.id, title: '保留的主题', body: '正文' })
+		).unwrap()
+		const reply = (await core.createPost(bob, { threadId: kept.id, body: '违规回复' })).unwrap()
+		const third = await client(harness, aliceUser.id).post(`/ext/${MODERATION_EXT_ID}/report`, {
+			postId: reply.id,
+			reason: '违规',
+		})
+		// `deleteThread` never widens the deletion of a reply
+		expect(
+			(
+				await resolve(String(third.body.id), {
+					decision: 'resolved',
+					deleteTarget: true,
+					deleteThread: true,
+				})
+			).status,
+		).toBe(200)
+		expect((await client(harness).get(`/threads/${kept.id}`)).status).toBe(200)
+
+		const logs: ModerationLogPageDto = (await asMod.get(`/ext/${MODERATION_EXT_ID}/logs`)).body
+		expect(logs.items[0]).toMatchObject({
+			targetTitle: '保留的主题',
+			targetPath: `/t/${kept.id}/${reply.id}`,
+		})
+	})
+
+	it('holds a bot to its owner’s ban and lets a ban be changed by those who may ban', async () => {
+		await using env = await setUp()
+		const { harness, core, adminUser, modUser, aliceUser, bobUser, category, thread } = env
+		const bot = (await core.ensureUser({ subject: 'test:bot', displayName: 'Bot' })).unwrap()
+		core.registerAccountOwners({
+			id: 'test-bots',
+			ownerOf: (userId) => (userId === bot.id ? bobUser.id : null),
+		})
+
+		const canBan = async (actor: string, userId: string) =>
+			(await client(harness, actor).get(`/ext/${MODERATION_EXT_ID}/can-ban?userId=${userId}`)).body
+		expect(await canBan(modUser.id, bobUser.id)).toEqual({ canBan: true })
+		expect(await canBan(modUser.id, adminUser.id)).toEqual({ canBan: false })
+		expect(await canBan(aliceUser.id, bobUser.id)).toEqual({ canBan: false })
+
+		const ban = (body: Record<string, unknown>) =>
+			client(harness, modUser.id).post(`/ext/${MODERATION_EXT_ID}/ban`, {
+				userId: bobUser.id,
+				...body,
+			})
+		expect((await ban({ reason: '刷屏', durationHours: 1 })).status).toBe(200)
+		const botPrincipal = await core.principalOf(bot.id)
+		expect(
+			core.can(botPrincipal, 'post.create', { categoryId: category.id, threadId: thread.id }),
+		).toBe(false)
+
+		expect((await ban({ reason: '屡犯' })).body).toMatchObject({ reason: '屡犯', expiresAt: null })
+		const logs: ModerationLogPageDto = (
+			await client(harness, modUser.id).get(`/ext/${MODERATION_EXT_ID}/logs`)
+		).body
+		expect(logs.items.map((item) => item.action)).toEqual(['user.ban_updated', 'user.banned'])
 	})
 
 	it('automatically lifts temporary bans once expiresAt has passed', async () => {

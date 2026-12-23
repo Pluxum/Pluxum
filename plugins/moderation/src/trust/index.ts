@@ -1,6 +1,7 @@
 import type {
 	ForumApiService,
 	ForumApi,
+	ForumAuth,
 	ForumResult,
 	PostAdmitEvent,
 	PostAfterWriteEvent,
@@ -13,6 +14,7 @@ import {
 	isSignedIn,
 	noticeDetail,
 	noticeFields,
+	rateSubject,
 	type PermissionNodeDef,
 	type Principal,
 } from '@pluxum/domain'
@@ -22,11 +24,17 @@ import { Result } from 'better-result'
 import { eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { migrationsDir } from '../migrations.ts'
-import { trustProfiles, trustTables } from './database.ts'
+import { trustProfiles, trustReadThreads, trustTables } from './database.ts'
 
-type _EnsureServices = [ForumApi, ForumApiService, PostsApi]
+type _EnsureServices = [ForumApi, ForumApiService, ForumAuth, PostsApi]
 
-export { trustProfiles, trustSchema, trustTables, type TrustTables } from './database.ts'
+export {
+	trustProfiles,
+	trustReadThreads,
+	trustSchema,
+	trustTables,
+	type TrustTables,
+} from './database.ts'
 
 /** `src/` and `dist/` sit at the same depth, so one path serves both. */
 export const TRUST_MIGRATIONS_DIR = migrationsDir('trust')
@@ -36,7 +44,16 @@ export const TRUST_POLICY_ID = 'forum-trust.gates'
 export const TRUST_HOOK_ID = 'forum-trust.watch'
 
 const HOUR_MS = 3_600_000
-const EXTERNAL_URL_RE = /https?:\/\/[^\s)>"']+/iu
+/** What the first heartbeat may credit: the interval the web client reports at. */
+const FIRST_HEARTBEAT_SECONDS = 30
+/** Links in sanitized post HTML, whose attribute values escape only these characters. */
+const LINK_HREF = /<a\s[^>]*?href="([^"]*)"/giu
+const ATTRIBUTE_ENTITIES: Readonly<Record<string, string>> = {
+	'&amp;': '&',
+	'&lt;': '<',
+	'&gt;': '>',
+	'&quot;': '"',
+}
 
 export const TRUST_PERMISSION_NODES: readonly PermissionNodeDef[] = Object.freeze([
 	{
@@ -91,12 +108,9 @@ export type UserTrustExt = Readonly<{
 	pinned: boolean
 }>
 
-const TrustStatusDto = z.object({
-	userId: z.string(),
-	level: z.number().int().min(0).max(3),
+const TrustDetail = z.object({
 	computedLevel: z.number().int().min(0).max(3),
 	pinnedLevel: z.number().int().min(0).max(3).nullable(),
-	label: z.string(),
 	visitDays: z.number().int().min(0),
 	threadsEntered: z.number().int().min(0),
 	readSeconds: z.number().int().min(0),
@@ -114,6 +128,20 @@ const TrustStatusDto = z.object({
 		})
 		.nullable(),
 })
+
+/**
+ * Everyone may see a member's level. The figures behind it count anonymous posts and reading, so
+ * only the member and those who set levels get them.
+ */
+const TrustStatusDto = z.object({
+	userId: z.string(),
+	level: z.number().int().min(0).max(3),
+	label: z.string(),
+	...TrustDetail.partial().shape,
+})
+type TrustStatus = z.infer<typeof TrustStatusDto>
+type TrustRow = typeof trustProfiles.$inferSelect
+type TrustActivity = Readonly<{ posts: number; likesReceived: number }>
 
 const StatusInput = z.object({
 	userId: z.string().max(64).optional(),
@@ -137,6 +165,15 @@ function noticeIdFor(userId: string, level: number): string {
 	return deterministicUuid(`trust:${userId}:${level}`)
 }
 
+function linkTargets(html: string): string[] {
+	return [...html.matchAll(LINK_HREF)].map((match) =>
+		(match[1] ?? '').replaceAll(
+			/&(?:amp|lt|gt|quot);/g,
+			(entity) => ATTRIBUTE_ENTITIES[entity] ?? '',
+		),
+	)
+}
+
 /**
  * Progressive trust levels TL0–TL3 (信任等级).
  * Evaluates activity stats, blocks TL0 external links via permission policies + synchronous
@@ -144,16 +181,12 @@ function noticeIdFor(userId: string, level: number): string {
  */
 export class ForumTrustPlugin extends definePlugin({
 	id: 'trust',
-	inject: ['forum', 'api', 'posts'],
+	inject: ['forum', 'api', 'auth', 'posts'],
 	config: ForumTrustConfig,
 	database: trustTables,
 }) {
 	/** Cached effective trust level per user so `permissionPolicy` and `beforeWrite` stay synchronous. */
 	private readonly levelCache = new Map<string, number>()
-	/** Sliding 1h write timestamps per TL0 user. */
-	private readonly recentWrites = new Map<string, number[]>()
-	/** Deduplicated `(userId:threadId)` pairs visited in this run for `threadsEntered`. */
-	private readonly visitedPairs = new Map<string, Set<string>>()
 
 	override async setup(): Promise<void> {
 		const existing = await this.ctx.db
@@ -191,9 +224,8 @@ export class ForumTrustPlugin extends definePlugin({
 			id: `${TRUST_EXT_ID}.removal`,
 			remove: async ({ userId }) => {
 				await this.ctx.db.delete(trustProfiles).where(eq(trustProfiles.userId, userId))
+				await this.ctx.db.delete(trustReadThreads).where(eq(trustReadThreads.userId, userId))
 				this.levelCache.delete(userId)
-				this.recentWrites.delete(userId)
-				this.visitedPairs.delete(userId)
 			},
 		})
 		this.forum.registerEntityExtension({
@@ -221,6 +253,8 @@ export class ForumTrustPlugin extends definePlugin({
 			login: true,
 			input: HeartbeatInput,
 			output: TrustStatusDto,
+			// Every open thread tab reports twice a minute.
+			rate: { limit: 60, windowSeconds: 60, bucket: 'actions' },
 			handle: ({ principal, input }) => this.recordHeartbeat(principal, input),
 		})
 		this.api.registerExtAction({
@@ -234,8 +268,6 @@ export class ForumTrustPlugin extends definePlugin({
 		})
 		this.ctx.onDispose(() => {
 			this.levelCache.clear()
-			this.recentWrites.clear()
-			this.visitedPairs.clear()
 		})
 	}
 
@@ -243,28 +275,39 @@ export class ForumTrustPlugin extends definePlugin({
 		return principal.roles.includes('admin') || principal.roles.includes('moderator')
 	}
 
-	private admitWrite(event: PostAdmitEvent) {
+	/** Takes a TL0 member's write out of the hour's allowance; a bot spends its owner's. */
+	private async admitWrite(event: PostAdmitEvent) {
 		if (event.kind !== 'thread.create' && event.kind !== 'post.create') return undefined
-		const userId = event.principal.userId
+		const userId = rateSubject(event.principal)
 		if (userId === null || this.isStaff(event.principal)) return undefined
-		const level = this.levelCache.get(userId) ?? 0
-		if (level > 0) return undefined
-		const now = Date.now()
-		const cutoff = now - HOUR_MS
-		const recent = (this.recentWrites.get(userId) ?? []).filter((ts) => ts > cutoff)
-		this.recentWrites.set(userId, recent)
-		if (recent.length >= this.ctx.config.tl0HourlyPostLimit) {
-			const oldest = recent[0] ?? now
-			const seconds = Math.max(1, Math.ceil((oldest + HOUR_MS - now) / 1000))
-			return {
-				code: 'rate_limited' as const,
-				...errorDetail('rate.limited', {
-					bucket: event.kind === 'thread.create' ? 'threads' : 'replies',
-					seconds,
-				}),
-			}
+		if ((this.levelCache.get(userId) ?? 0) > 0) return undefined
+		const verdict = await this.ctx.rates.consume(
+			`tl0:${userId}`,
+			this.ctx.config.tl0HourlyPostLimit,
+			HOUR_MS,
+		)
+		if (verdict.allowed) return undefined
+		return {
+			code: 'rate_limited' as const,
+			...errorDetail('rate.limited', {
+				bucket: event.kind === 'thread.create' ? 'threads' : 'replies',
+				seconds: Math.max(1, Math.ceil(verdict.retryAfterMs / 1000)),
+			}),
 		}
-		return undefined
+	}
+
+	/** Whether the body, as readers will see it, links anywhere but this forum. */
+	private linksOutside(body: string): boolean {
+		const preview = this.forum.previewBody(body)
+		if (preview.isErr()) return false
+		const origin = this.auth.publicOrigin()
+		// Relative links stay on the base; without a public address no absolute link is ours.
+		const base = new URL(origin ?? 'http://forum.invalid').origin
+		return linkTargets(preview.value.bodyHtml).some((href) => {
+			const url = URL.parse(href, base)
+			if (url === null || (url.protocol !== 'http:' && url.protocol !== 'https:')) return false
+			return url.origin !== base
+		})
 	}
 
 	private checkLinks(event: PostBeforeWriteEvent) {
@@ -276,10 +319,10 @@ export class ForumTrustPlugin extends definePlugin({
 			return undefined
 		}
 		if (!this.ctx.config.tl0BlockExternalLinks || this.isStaff(event.principal)) return undefined
-		if (!EXTERNAL_URL_RE.test(event.body)) return undefined
 		if (this.forum.can(event.principal, 'trust.links', { categoryId: event.categoryId })) {
 			return undefined
 		}
+		if (!this.linksOutside(event.body)) return undefined
 		return {
 			code: 'forbidden' as const,
 			...errorDetail('trust.links_locked', { minLevel: 1 }),
@@ -288,10 +331,6 @@ export class ForumTrustPlugin extends definePlugin({
 
 	private async onPostWritten(event: PostAfterWriteEvent): Promise<void> {
 		if (event.kind !== 'thread.created' && event.kind !== 'post.created') return
-		const now = Date.now()
-		const recent = (this.recentWrites.get(event.authorId) ?? []).filter((ts) => ts > now - HOUR_MS)
-		recent.push(now)
-		this.recentWrites.set(event.authorId, recent)
 		await this.recompute(event.authorId, {})
 	}
 
@@ -316,41 +355,45 @@ export class ForumTrustPlugin extends definePlugin({
 		return out
 	}
 
+	/** Reads what is stored; only the member's own heartbeats record visits. */
 	async getStatus(
 		principal: Principal,
 		requestedUserId?: string,
-	): Promise<ForumResult<z.infer<typeof TrustStatusDto>>> {
+	): Promise<ForumResult<TrustStatus>> {
 		const targetId = requestedUserId ?? principal.userId
 		if (targetId === null || !isEntityId(targetId)) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'user' }))
 		}
 		const user = await this.forum.getUser(targetId)
 		if (user.isErr()) return Result.err(user.error)
-		return Result.ok(await this.recompute(targetId, {}))
+		const [row] = await this.ctx.db
+			.select()
+			.from(trustProfiles)
+			.where(eq(trustProfiles.userId, targetId))
+		if (principal.userId !== targetId && !this.forum.can(principal, 'trust.manage')) {
+			const level = row ? (row.pinnedLevel ?? row.level) : 0
+			return Result.ok({ userId: targetId, level, label: TRUST_LABELS[level] ?? `TL${level}` })
+		}
+		return Result.ok(this.statusOf(targetId, row, await this.activityOf(targetId)))
 	}
 
 	async recordHeartbeat(
 		principal: Principal,
 		input: z.infer<typeof HeartbeatInput>,
-	): Promise<ForumResult<z.infer<typeof TrustStatusDto>>> {
+	): Promise<ForumResult<TrustStatus>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		const located = await this.forum.locateThread(principal, input.threadId)
 		if (located.isErr()) return Result.err(located.error)
-		let seen = this.visitedPairs.get(userId)
-		if (!seen) {
-			seen = new Set()
-			this.visitedPairs.set(userId, seen)
-		}
-		const newThread = !seen.has(located.value.threadId)
-		if (newThread) {
-			if (seen.size > 200) seen.clear()
-			seen.add(located.value.threadId)
-		}
+		const [firstRead] = await this.ctx.db
+			.insert(trustReadThreads)
+			.values({ userId, threadId: located.value.threadId })
+			.onConflictDoNothing()
+			.returning()
 		return Result.ok(
 			await this.recompute(userId, {
-				addThread: newThread ? 1 : 0,
-				addSeconds: input.seconds,
+				addThread: firstRead === undefined ? 0 : 1,
+				heartbeatSeconds: input.seconds,
 			}),
 		)
 	}
@@ -359,7 +402,7 @@ export class ForumTrustPlugin extends definePlugin({
 		principal: Principal,
 		userId: string,
 		level: number | null,
-	): Promise<ForumResult<z.infer<typeof TrustStatusDto>>> {
+	): Promise<ForumResult<TrustStatus>> {
 		if (principal.userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		if (!this.forum.can(principal, 'trust.manage', {})) {
 			return Result.err(failure('forbidden', 'permission.denied'))
@@ -441,102 +484,95 @@ export class ForumTrustPlugin extends definePlugin({
 		return null
 	}
 
+	private async activityOf(userId: string): Promise<TrustActivity> {
+		const [activity, received] = await Promise.all([
+			this.forum.userActivityStats(userId),
+			this.posts.receivedCounts(userId),
+		])
+		return { posts: activity?.postCount ?? 0, likesReceived: received.likes + received.useful }
+	}
+
+	/** The full status of a stored row (none yet for a member never seen). */
+	private statusOf(
+		userId: string,
+		row: TrustRow | undefined,
+		activity: TrustActivity,
+	): TrustStatus {
+		const computedLevel = row?.level ?? 0
+		const pinnedLevel = row?.pinnedLevel ?? null
+		const level = pinnedLevel ?? computedLevel
+		return {
+			userId,
+			level,
+			computedLevel,
+			pinnedLevel,
+			label: TRUST_LABELS[level] ?? `TL${level}`,
+			visitDays: row?.visitDays ?? 0,
+			threadsEntered: row?.threadsEntered ?? 0,
+			readSeconds: row?.readSeconds ?? 0,
+			...activity,
+			canPostLinks: !this.ctx.config.tl0BlockExternalLinks || level >= 1,
+			nextRequirements: this.nextRequirementsOf(level),
+		}
+	}
+
 	private async recompute(
 		userId: string,
 		delta: Readonly<{
 			addThread?: number
-			addSeconds?: number
+			/** Set for the member's own heartbeat, which also counts as visiting today. */
+			heartbeatSeconds?: number
 			pinnedOverride?: number | null
 		}>,
-	): Promise<z.infer<typeof TrustStatusDto>> {
-		const [activity, rx] = await Promise.all([
-			this.forum.userActivityStats(userId),
-			this.posts.receivedCounts(userId),
-		])
-		const posts = activity?.postCount ?? 0
-		const likesReceived = rx.likes + rx.useful
-		const today = utcDay()
+	): Promise<TrustStatus> {
+		const activity = await this.activityOf(userId)
 
-		const updated = await this.ctx.db.transaction(async (tx) => {
+		const { previous, row } = await this.ctx.db.transaction(async (tx) => {
 			const [current] = await tx
 				.select()
 				.from(trustProfiles)
 				.where(eq(trustProfiles.userId, userId))
+				.for('update')
 
-			const prevEffective = current ? (current.pinnedLevel ?? current.level) : 0
-			const visitDays = current
-				? current.lastVisitDay === today
-					? current.visitDays
-					: current.visitDays + 1
-				: 1
-			const threadsEntered = (current?.threadsEntered ?? 0) + (delta.addThread ?? 0)
-			const readSeconds = (current?.readSeconds ?? 0) + (delta.addSeconds ?? 0)
-			const computed = this.computeLevel({
-				visitDays,
-				threadsEntered,
-				readSeconds,
-				posts,
-				likesReceived,
-			})
-			const pinnedLevel =
-				delta.pinnedOverride !== undefined ? delta.pinnedOverride : (current?.pinnedLevel ?? null)
-			const effective = pinnedLevel ?? computed
-
-			await tx
-				.insert(trustProfiles)
-				.values({
-					userId,
-					level: computed,
-					pinnedLevel,
-					threadsEntered,
-					readSeconds,
-					visitDays,
-					lastVisitDay: today,
-					updatedAt: new Date(),
-				})
-				.onConflictDoUpdate({
-					target: trustProfiles.userId,
-					set: {
-						level: computed,
-						pinnedLevel,
-						threadsEntered,
-						readSeconds,
-						visitDays,
-						lastVisitDay: today,
-						updatedAt: new Date(),
-					},
-				})
-
-			return {
-				prevEffective,
-				computed,
-				pinnedLevel,
-				effective,
-				visitDays,
-				threadsEntered,
-				readSeconds,
+			const now = new Date()
+			const today = utcDay(now)
+			const beat = delta.heartbeatSeconds
+			// Never more than the time that has passed, however many tabs report.
+			const elapsed = current?.lastHeartbeatAt
+				? Math.max(0, Math.round((now.getTime() - current.lastHeartbeatAt.getTime()) / 1000))
+				: FIRST_HEARTBEAT_SECONDS
+			const visitsToday = beat !== undefined && current?.lastVisitDay !== today
+			const stats = {
+				visitDays: (current?.visitDays ?? 0) + (visitsToday ? 1 : 0),
+				threadsEntered: (current?.threadsEntered ?? 0) + (delta.addThread ?? 0),
+				readSeconds: (current?.readSeconds ?? 0) + Math.min(beat ?? 0, elapsed),
 			}
+			const next = {
+				...stats,
+				level: this.computeLevel({ ...stats, ...activity }),
+				pinnedLevel:
+					delta.pinnedOverride !== undefined
+						? delta.pinnedOverride
+						: (current?.pinnedLevel ?? null),
+				lastVisitDay: beat === undefined ? (current?.lastVisitDay ?? null) : today,
+				lastHeartbeatAt: beat === undefined ? (current?.lastHeartbeatAt ?? null) : now,
+				updatedAt: now,
+			}
+			const [saved] = await tx
+				.insert(trustProfiles)
+				.values({ userId, ...next })
+				.onConflictDoUpdate({ target: trustProfiles.userId, set: next })
+				.returning()
+			if (!saved) throw new Error('Trust profile upsert returned no row')
+			return { previous: current, row: saved }
 		})
 
-		this.levelCache.set(userId, updated.effective)
-		if (updated.effective > updated.prevEffective) {
-			await this.notifyPromotion(userId, updated.effective)
+		const status = this.statusOf(userId, row, activity)
+		this.levelCache.set(userId, status.level)
+		if (status.level > (previous ? (previous.pinnedLevel ?? previous.level) : 0)) {
+			await this.notifyPromotion(userId, status.level)
 		}
-
-		return {
-			userId,
-			level: updated.effective,
-			computedLevel: updated.computed,
-			pinnedLevel: updated.pinnedLevel,
-			label: TRUST_LABELS[updated.effective] ?? `TL${updated.effective}`,
-			visitDays: updated.visitDays,
-			threadsEntered: updated.threadsEntered,
-			readSeconds: updated.readSeconds,
-			posts,
-			likesReceived,
-			canPostLinks: !this.ctx.config.tl0BlockExternalLinks || updated.effective >= 1,
-			nextRequirements: this.nextRequirementsOf(updated.effective),
-		}
+		return status
 	}
 
 	private async notifyPromotion(userId: string, level: number): Promise<void> {
