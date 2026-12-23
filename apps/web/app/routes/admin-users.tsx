@@ -26,6 +26,8 @@ export default function AdminUsersRoute({ loaderData }: Route.ComponentProps) {
 	const { t } = useLingui()
 	const { users, query, roleId } = loaderData
 	const roleName = useRoleName()
+	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const canManageRoles = viewer?.permissions.includes('roles.manage') === true
 	const roles = useRouteLoaderData<typeof rootLoader>('root')?.meta?.roleList ?? []
 	const categories = useRouteLoaderData<typeof stageLoader>('routes/forum-stage')?.categories ?? []
 	const searching = useNavigation().location?.pathname === '/admin/users'
@@ -68,9 +70,9 @@ export default function AdminUsersRoute({ loaderData }: Route.ComponentProps) {
 				<span className="text-ink-faint ml-auto text-meta tabular-nums">{t`${total} 人`}</span>
 			</Form>
 			<Rows empty={t`没有找到用户`}>
-				{users.items.map((user) => (
-					<li key={user.id}>
-						<StageLink to={`/admin/users/${user.id}`} className={`${ROW} hover:bg-hover`}>
+				{users.items.map((user) => {
+					const rowContent = (
+						<>
 							<UserAvatar user={user} />
 							<span className="min-w-0 flex-1 basis-40">
 								<span className="text-ink-strong block truncate font-bold">{user.displayName}</span>
@@ -100,9 +102,20 @@ export default function AdminUsersRoute({ loaderData }: Route.ComponentProps) {
 								iso={user.createdAt}
 								className="text-ink-faint w-20 text-right text-micro"
 							/>
-						</StageLink>
-					</li>
-				))}
+						</>
+					)
+					return (
+						<li key={user.id}>
+							{canManageRoles ? (
+								<StageLink to={`/admin/users/${user.id}`} className={`${ROW} hover:bg-hover`}>
+									{rowContent}
+								</StageLink>
+							) : (
+								<div className={ROW}>{rowContent}</div>
+							)}
+						</li>
+					)
+				})}
 			</Rows>
 			<Pager page={users.page} pageSize={users.pageSize} total={users.total} />
 		</>

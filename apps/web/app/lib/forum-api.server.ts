@@ -389,10 +389,10 @@ export const forumApi = {
 			request,
 			`/posts/${encodeURIComponent(id)}/location`,
 		),
-	updatePost: (request: Request, id: string, body: string) =>
+	updatePost: (request: Request, id: string, body: string, baseEditedAt?: string | null) =>
 		call<PostDto>(request, `/posts/${encodeURIComponent(id)}`, {
 			method: 'PATCH',
-			body: { body },
+			body: baseEditedAt === undefined ? { body } : { body, baseEditedAt },
 		}),
 	deletePost: (request: Request, id: string) =>
 		call<null>(request, `/posts/${encodeURIComponent(id)}`, {

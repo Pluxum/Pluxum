@@ -24,12 +24,14 @@ import { i18nFromRequest } from '../lib/i18n.server'
 import { t as tm } from '@lingui/core/macro'
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-	const [roles, members] = await Promise.all([
+	const [roles, members, categories] = await Promise.all([
 		forumApi.adminRoles(request),
 		forumApi.adminCategoryMembers(request, params.categoryId),
+		forumApi.adminCategories(request),
 	])
 	const view = orThrow(roles)
-	const category = view.categories.find((item) => item.id === params.categoryId)
+	const categoryList = orThrow(categories)
+	const category = categoryList.find((item) => item.id === params.categoryId)
 	if (category === undefined) {
 		throw data(tm(await i18nFromRequest(request))`版块不存在`, { status: 404 })
 	}
@@ -163,6 +165,9 @@ function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string 
 						{i18n._(preset.label)}
 					</Button>
 				))}
+				<span className="text-ink-faint ml-1 text-micro">
+					<Trans>预设会重置所有角色（含自定义角色）在该版块的查看、发主题与回复覆盖</Trans>
+				</span>
 			</div>
 			<Panel className="overflow-x-auto">
 				<table className="w-full text-left text-meta">

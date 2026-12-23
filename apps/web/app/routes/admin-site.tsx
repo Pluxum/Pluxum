@@ -311,6 +311,15 @@ function CategoryForm({ category, onClose }: { category?: AdminCategoryDto; onCl
 						placeholder="general"
 						className="input w-full"
 					/>
+					<span className="text-ink-faint text-micro">
+						{category !== undefined ? (
+							<Trans>修改标识会导致旧 /c/ 链接失效</Trans>
+						) : /[^\x00-\x7f]/.test(name) && slug.trim() === '' ? (
+							<Trans>中文名称无法自动生成标识，请填写英文或数字</Trans>
+						) : (
+							<Trans>仅支持小写字母、数字和连字符</Trans>
+						)}
+					</span>
 				</label>
 			</div>
 			<label className="flex flex-col gap-1">

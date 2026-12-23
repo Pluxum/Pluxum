@@ -1,6 +1,7 @@
 // The moderation page now served from `@pluxum/moderation/web`: the route table, the loader
 // against the host's in-process API (who may see what), and the page with its resolve actions.
-import type { ModerationLogDto, ModerationReportDto, UserDto } from '@pluxum/domain'
+import type { ModerationLogDto, ModerationReportStatus, UserDto } from '@pluxum/domain'
+import type { ModerationReportItem } from '../../../plugins/moderation/src/index'
 import { act } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -26,7 +27,7 @@ const apiCalls: string[] = []
 const posts: Array<{ path: string; body: unknown; status?: number }> = []
 let resolveFails = false
 
-function report(id: string, status: ModerationReportDto['status']): ModerationReportDto {
+function report(id: string, status: ModerationReportStatus): ModerationReportItem {
 	return {
 		id,
 		targetType: 'post',
@@ -41,6 +42,14 @@ function report(id: string, status: ModerationReportDto['status']): ModerationRe
 		resolvedBy: null,
 		resolvedAt: null,
 		createdAt: '2026-12-01T00:00:00.000Z',
+		target: {
+			title: 'Reported thread',
+			excerpt: 'Reported body',
+			floor: 2,
+			opening: false,
+			replyCount: 0,
+			otherOpenReports: 0,
+		},
 	}
 }
 

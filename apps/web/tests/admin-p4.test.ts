@@ -25,7 +25,6 @@ import {
 	countPluginsByStatus,
 	extractPluginConfigDefaults,
 	fetchAdminRuntimeJson,
-	formatAuditCsv,
 	formatOidcProviderName,
 	isSudoRequiredError,
 	mutateAdminRuntimeJson,
@@ -114,40 +113,12 @@ describe('admin-p4 helpers', () => {
 				createdAt: '2026-12-19T12:00:00.000Z',
 			}),
 		).toBe('—')
-
-		const entries: AdminAuditEntry[] = [
-			{
-				id: 'a1',
-				actorId: '=CMD|calc!A0',
-				action: 'config.update',
-				targetType: '+target',
-				targetId: 'mail, "primary"',
-				detail: { note: 'line1\nline2', key: 'value' },
-				createdAt: '2026-12-19T12:00:00.000Z',
-			},
-			{
-				id: 'a2',
-				actorId: '@admin',
-				action: '-drop',
-				targetType: '\ttab',
-				targetId: '\rcr',
-				detail: null,
-				createdAt: '2026-12-19T12:01:00.000Z',
-			},
-		]
-		const csv = formatAuditCsv(entries)
-		expect(csv.endsWith('\r\n')).toBe(true)
-		expect(csv.split('\r\n')[0]).toBe('id,actor_id,action,target_type,target_id,detail,created_at')
-		expect(csv).toContain("a1,'=CMD|calc!A0,config.update,'+target")
-		expect(csv).toContain('"mail, ""primary"""')
-		expect(csv).toContain('"{""note"":""line1\\nline2"",""key"":""value""}"')
-		expect(csv).toContain("a2,'@admin,'-drop,'\ttab")
-		expect(csv).toContain('"\'\rcr"')
 	})
 
 	it('extracts non-secret defaults and validates config schemas including configured secrets', () => {
 		const defaultsSchema: PluginConfigSchema = {
 			type: 'object',
+			required: ['smtp'],
 			properties: {
 				enabled: { type: 'boolean', default: true },
 				retries: { type: 'integer', default: 3 },
@@ -248,13 +219,14 @@ describe('admin-p4 helpers', () => {
 			'bounty-expire',
 			'digest-send',
 			'jobs-run-scheduled',
+			'recount',
 		])
 		const resolved = resolveAdminOpsActions(['redis-ping', 'og-cache-clear'])
 		expect(resolved.filter((item) => item.available).map((item) => item.key)).toEqual([
 			'redis-ping',
 			'og-cache-clear',
 		])
-		expect(resolved.filter((item) => !item.available)).toHaveLength(5)
+		expect(resolved.filter((item) => !item.available)).toHaveLength(6)
 		expect(resolveAdminOpsActions(undefined).every((item) => !item.available)).toBe(true)
 
 		expect(formatOidcProviderName('Sign in with FSAG')).toBe('FSAG')
@@ -371,7 +343,7 @@ describe('admin-p4 helpers', () => {
 				ok: false,
 				status: 403,
 				code: 'SUDO_REQUIRED',
-				message: 'Sudo required',
+				message: '请先验证身份后再继续操作',
 				sudoRequired: true,
 				unauthenticated: false,
 				unavailable: false,
@@ -759,7 +731,7 @@ describe('AdminOpsRoute', () => {
 		expect(container.textContent).toContain('Connection refused')
 		expect(container.textContent).toContain('In-memory fallback')
 		expect(container.textContent).toContain('db')
-		expect(container.textContent).toContain('1 / 7')
+		expect(container.textContent).toContain('1 / 8')
 		expect(container.textContent).toContain('暂未接入')
 
 		const fallbackTag = [...container.querySelectorAll('.tag, [data-tone]')].find(
@@ -773,9 +745,9 @@ describe('AdminOpsRoute', () => {
 		const actionButtons = [...container.querySelectorAll('button')].filter(
 			(button) => button.textContent?.includes('执行') || button.textContent?.includes('暂未接入'),
 		)
-		expect(actionButtons).toHaveLength(7)
+		expect(actionButtons).toHaveLength(8)
 		expect(actionButtons.filter((button) => !button.disabled)).toHaveLength(1)
-		expect(actionButtons.filter((button) => button.disabled)).toHaveLength(6)
+		expect(actionButtons.filter((button) => button.disabled)).toHaveLength(7)
 
 		await act(async () => root.unmount())
 	})

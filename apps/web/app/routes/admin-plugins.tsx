@@ -37,6 +37,7 @@ import { PageConflicts } from '../components/admin/page-conflicts'
 import { Advisories, SafetyListPanel } from '../components/admin/plugin-safety'
 import {
 	PluginConfigForm,
+	savePluginConfigDraft,
 	type PluginConfigSubmitMeta,
 	type PluginConfigSubmitResult,
 } from '../components/admin/plugin-config-form'
@@ -91,8 +92,6 @@ const UNKNOWN_STATUS_META: { label: MessageDescriptor; tone: TagTone; dot: strin
 	tone: 'neutral',
 	dot: 'bg-ink-faint',
 }
-
-const PROTECTED_PLUGIN_IDS = new Set(['host-ingress', 'core'])
 
 /** Selecting a plugin shows data the page already has, so it stays instant. */
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
@@ -237,7 +236,28 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const core = plugins.find((plugin) => plugin.id === 'core')
 	const [query, setQuery] = useState(initialQuery)
 	const [statusFilter, setStatusFilter] = useState(initialStatus)
-	const [configurableOnly, setConfigurableOnly] = useState(false)
+	const [configurableOnly, setConfigurableOnly] = useState(searchParams.get('configurable') === '1')
+	const draftGetterRef = useRef<(() => Record<string, unknown>) | null>(null)
+	// Keep searchParams in sync when navigating from overview links or refreshing.
+	const urlStatus = searchParams.get('status') ?? ''
+	const urlQuery = searchParams.get('q') ?? ''
+	const urlConfigurable = searchParams.get('configurable') === '1'
+	useEffect(() => {
+		setStatusFilter(urlStatus)
+		setQuery(urlQuery)
+		setConfigurableOnly(urlConfigurable)
+	}, [urlStatus, urlQuery, urlConfigurable])
+	const setFilterParam = (key: 'status' | 'q' | 'configurable', value: string) => {
+		setSearchParams(
+			(prev) => {
+				const next = new URLSearchParams(prev)
+				if (value === '') next.delete(key)
+				else next.set(key, value)
+				return next
+			},
+			{ replace: true, preventScrollReset: true },
+		)
+	}
 	// Derive selection from React Router's searchParams so revalidation and epoch reloads keep `?plugin=`.
 	const urlPlugin = searchParams.get('plugin') ?? ''
 	const selectedId = urlPlugin !== '' && plugins.some((p) => p.id === urlPlugin) ? urlPlugin : null
@@ -260,6 +280,13 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const [installNotice, setInstallNotice] = useState<string | null>(null)
 	const [feedbackByPlugin, setFeedbackByPlugin] = useState<Record<string, PluginFeedback>>({})
 	const adminSudo = useAdminSudo(sudo, sudoCallback)
+	useEffect(() => {
+		adminSudo.setBeforeOidc(() => {
+			if (!selectedId || !draftGetterRef.current) return
+			savePluginConfigDraft(selectedId, draftGetterRef.current())
+		})
+		return () => adminSudo.setBeforeOidc(null)
+	}, [adminSudo, selectedId])
 
 	// An open detail is one entry in the history, whichever plugin it shows: back closes it.
 	const fromList = openedFromList(location.state)
@@ -392,7 +419,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		setTogglingId(plugin.id)
 		setPluginFeedback(plugin.id, undefined)
 		setOptimisticEnabled((prev) => ({ ...prev, [plugin.id]: nextEnabled }))
-		const result = await mutateAdminRuntimeJson<unknown>(
+		const result = await mutateAdminRuntimeJson<{ plugin?: AdminPluginRecord }>(
 			`/admin/plugins/${encodeURIComponent(plugin.id)}/${action}`,
 			{ method: 'POST' },
 		)
@@ -400,6 +427,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			clearOptimistic(plugin.id)
 			setTogglingId(null)
 			if (result.sudoRequired) {
+				adminSudo.requestChallenge(() => togglePlugin(plugin, nextEnabled))
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
 					sudoRequired: true,
@@ -420,11 +448,21 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			})
 			return
 		}
-		const message = nextEnabled ? t`插件已启用` : t`插件已停用`
+		const returnedStatus = result.data?.plugin?.status
+		const failedStart =
+			nextEnabled && (returnedStatus === 'failed' || returnedStatus === 'missing-deps')
+		const message = failedStart
+			? returnedStatus === 'missing-deps'
+				? t`插件已标记启用，但缺少依赖`
+				: t`插件已标记启用，但启动失败`
+			: nextEnabled
+				? t`插件已启用`
+				: t`插件已停用`
+		const tone: PluginFeedback['tone'] = failedStart ? 'warning' : 'success'
 		await refreshAfterChange(plugin.id, message)
 		clearOptimistic(plugin.id)
 		setTogglingId(null)
-		setPluginFeedback(plugin.id, { tone: 'success', message })
+		setPluginFeedback(plugin.id, { tone, message })
 	}
 
 	const deletePluginSecret = async (pluginId: string, secretKey: string) => {
@@ -436,6 +474,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		if (!result.ok) {
 			if (result.sudoRequired) {
 				const message = t`需验证身份：${result.message}`
+				adminSudo.requestChallenge()
 				setPluginFeedback(pluginId, {
 					tone: 'warning',
 					sudoRequired: true,
@@ -479,12 +518,25 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		if (!result.ok) {
 			if (result.sudoRequired) {
 				const message = t`需验证身份：${result.message}`
+				adminSudo.requestChallenge()
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
 					sudoRequired: true,
 					message,
 				})
 				return { ok: false, error: message }
+			}
+			if (result.code === 'revision_conflict') {
+				void revalidator.revalidate()
+				return { ok: false, error: result.message }
+			}
+			if (result.code === 'SECRET_REENTRY_REQUIRED') {
+				return {
+					ok: false,
+					error: result.message,
+					...(result.field ? { field: result.field } : {}),
+					...(result.secret ? { secret: result.secret } : {}),
+				}
 			}
 			if (result.unavailable) {
 				return {
@@ -506,9 +558,9 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 
 	const renderDetailPanel = (plugin: AdminPluginRecord) => {
 		const statusInfo = STATUS_META[plugin.status] ?? UNKNOWN_STATUS_META
-		const isProtected = PROTECTED_PLUGIN_IDS.has(plugin.id)
+		const isProtected = plugin.protected === true
 		const hasSchema = plugin.configSchema !== undefined && plugin.configSchema !== null
-		const missingDeps = plugin.missingDependencies ?? []
+		const missingDeps = plugin.missing ?? plugin.missingDependencies ?? []
 		const missingText = missingDeps.join(', ')
 		const secretKeys = plugin.secretKeys ?? []
 		const effectiveEnabled =
@@ -539,6 +591,18 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							)}
 						</div>
 						<div className="flex shrink-0 items-center gap-1.5">
+							{plugin.loaded !== false && effectiveEnabled && plugin.status === 'missing-deps' && (
+								<Button
+									type="button"
+									size="sm"
+									tone="primary"
+									isPending={toggling}
+									isDisabled={(togglingId !== null && !toggling) || configDirty}
+									onPress={() => void togglePlugin(plugin, true)}
+								>
+									<Trans>启动</Trans>
+								</Button>
+							)}
 							{plugin.loaded !== false && (
 								<Button
 									type="button"
@@ -656,6 +720,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							revision={plugin.configRevision}
 							onSubmit={(value, meta) => savePluginConfig(plugin, value, meta)}
 							onDirtyChange={setConfigDirty}
+							draftGetterRef={draftGetterRef}
 						/>
 					) : (
 						<Notice tone="info">
@@ -700,26 +765,32 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 					)}
 
 					{plugin.installed && (
-						<InstalledVersions
-							pluginId={plugin.id}
-							installed={plugin.installed}
-							onSudoRequired={() =>
-								setPluginFeedback(plugin.id, {
-									tone: 'warning',
-									sudoRequired: true,
-									message: t`请先验证身份，再重试`,
-								})
-							}
-							onChanged={async (message, uninstalled) => {
-								setPluginFeedback(plugin.id, uninstalled ? undefined : { tone: 'success', message })
-								setInstallNotice(uninstalled ? message : null)
-								if (uninstalled) {
-									leaving.current = true
-									dropPlugin()
-								}
-								await refreshAfterChange(uninstalled ? null : plugin.id, message)
-							}}
-						/>
+						<fieldset disabled={configDirty} className="m-0 min-w-0 border-0 p-0">
+							<InstalledVersions
+								pluginId={plugin.id}
+								installed={plugin.installed}
+								onSudoRequired={() => {
+									adminSudo.requestChallenge()
+									setPluginFeedback(plugin.id, {
+										tone: 'warning',
+										sudoRequired: true,
+										message: t`请先验证身份，再重试`,
+									})
+								}}
+								onChanged={async (message, uninstalled) => {
+									setPluginFeedback(
+										plugin.id,
+										uninstalled ? undefined : { tone: 'success', message },
+									)
+									setInstallNotice(uninstalled ? message : null)
+									if (uninstalled) {
+										leaving.current = true
+										dropPlugin()
+									}
+									await refreshAfterChange(uninstalled ? null : plugin.id, message)
+								}}
+							/>
+						</fieldset>
 					)}
 				</div>
 			</Panel>
@@ -754,35 +825,43 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 					<AdminSudoPanel sudo={adminSudo} />
 					{installNotice && <Notice tone="success">{installNotice}</Notice>}
 					{core && forum && (
-						<ReplacementChoices
-							running={forum.extensions}
-							choices={forum.replacements}
-							onSave={async (replacements) => {
-								const saved = await savePluginConfig(
-									core,
-									{ ...core.configValue, replacements },
-									{ revision: core.configRevision, secrets: {}, changedSecretKeys: [] },
-								)
-								return saved.ok ? null : saved.error
-							}}
-						/>
+						<fieldset disabled={configDirty} className="m-0 min-w-0 border-0 p-0">
+							<ReplacementChoices
+								running={forum.extensions}
+								choices={forum.replacements}
+								onSave={async (replacements) => {
+									const saved = await savePluginConfig(
+										core,
+										{ ...core.configValue, replacements },
+										{ revision: core.configRevision, secrets: {}, changedSecretKeys: [] },
+									)
+									return saved.ok ? null : saved.error
+								}}
+							/>
+						</fieldset>
 					)}
 
-					<SafetyListPanel
-						list={safetyList}
-						unlocked={sudo.active}
-						unlockButton={<AdminSudoButton sudo={adminSudo} />}
-						onChanged={async (message) => {
-							setInstallNotice(message)
-							await refreshAfterChange(null, message)
-						}}
-					/>
+					<fieldset disabled={configDirty} className="m-0 min-w-0 border-0 p-0">
+						<SafetyListPanel
+							list={safetyList}
+							unlocked={adminSudo.status.active}
+							unlockButton={<AdminSudoButton sudo={adminSudo} />}
+							onChanged={async (message) => {
+								setInstallNotice(message)
+								await refreshAfterChange(null, message)
+							}}
+						/>
+					</fieldset>
 
 					<div className="flex flex-wrap items-center gap-2">
 						<input
 							type="search"
 							value={query}
-							onChange={(event) => setQuery(event.currentTarget.value)}
+							onChange={(event) => {
+								const next = event.currentTarget.value
+								setQuery(next)
+								setFilterParam('q', next)
+							}}
 							aria-label={t`搜索插件`}
 							placeholder={t`搜索插件`}
 							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-56 border outline-none"
@@ -791,7 +870,11 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							value={statusFilter}
 							aria-label={t`按状态筛选`}
 							className="w-32"
-							onChange={(event) => setStatusFilter(event.currentTarget.value)}
+							onChange={(event) => {
+								const next = event.currentTarget.value
+								setStatusFilter(next)
+								setFilterParam('status', next)
+							}}
 						>
 							<option value="">{t`全部状态`}</option>
 							<option value="running">{t`运行中`}</option>
@@ -804,7 +887,11 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 						<button
 							type="button"
 							aria-pressed={configurableOnly}
-							onClick={() => setConfigurableOnly((prev) => !prev)}
+							onClick={() => {
+								const next = !configurableOnly
+								setConfigurableOnly(next)
+								setFilterParam('configurable', next ? '1' : '')
+							}}
 							className={`flex h-control cursor-pointer items-center gap-1.5 rounded-[2px] border px-3 text-meta whitespace-nowrap ${
 								configurableOnly
 									? 'border-accent bg-selected text-ink-strong font-bold'
@@ -846,7 +933,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								>
 									{filtered.map((plugin) => {
 										const statusInfo = STATUS_META[plugin.status] ?? UNKNOWN_STATUS_META
-										const isProtected = PROTECTED_PLUGIN_IDS.has(plugin.id)
+										const isProtected = plugin.protected === true
 										const isSelected = selectedId === plugin.id
 										const hasSchema =
 											plugin.configSchema !== undefined && plugin.configSchema !== null
@@ -1025,6 +1112,11 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 					if (!open) setDisablingPlugin(null)
 				}}
 				title={disablingPlugin ? t`停用插件 ${disablingPlugin.id}？` : t`停用插件？`}
+				body={
+					disablingPlugin && (disablingPlugin.dependents?.length ?? 0) > 0
+						? t`以下依赖它的运行中插件也会一并停止：${disablingPlugin.dependents!.join('、')}`
+						: undefined
+				}
 				confirmLabel={t`停用`}
 				onConfirm={async () => {
 					if (disablingPlugin === null) return

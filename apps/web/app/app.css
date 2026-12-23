@@ -262,7 +262,7 @@
 	--segment-foreground: var(--c-text-strong);
 	--field-background: var(--c-page);
 	--field-foreground: var(--c-text-strong);
-	--field-placeholder: color-mix(in srgb, var(--c-text-weak) 60%, transparent);
+	--field-placeholder: var(--c-text-faint);
 	--field-border: var(--c-line);
 	--field-border-width: 1px;
 	--field-hover: var(--c-page);

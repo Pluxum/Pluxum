@@ -10,6 +10,7 @@ import {
 	EmptyState,
 	formatDateTime,
 	NativeSelect,
+	Notice,
 	Pager,
 	Panel,
 	Tag,
@@ -163,7 +164,7 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 						onPress={exportJson}
 					>
 						<Download aria-hidden size={14} />
-						JSON
+						<Trans>JSON（当前页）</Trans>
 					</Button>
 					{items.length === 0 ? (
 						<Button type="button" size="sm" tone="ghost" isDisabled>
@@ -182,6 +183,16 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 					)}
 				</div>
 			</Form>
+
+			<Notice tone="info">
+				<span className="text-meta">
+					<Trans>封禁、解封与举报处理记录请前往</Trans>{' '}
+					<StageLink to="/moderation" className="text-ink-strong font-bold underline">
+						<Trans>审核日志</Trans>
+					</StageLink>
+					<Trans>查看。</Trans>
+				</span>
+			</Notice>
 
 			{!available ? (
 				<EmptyState icon={FileClock} title={t`审计日志接口尚未接入`} />

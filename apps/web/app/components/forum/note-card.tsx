@@ -216,13 +216,21 @@ export function NoteCard({
 					{thread.latestReply !== undefined && (
 						<LatestReply
 							reply={thread.latestReply}
-							href={`${href}?floor=${thread.latestReply.number}`}
+							href={appendQueryParam(href, 'floor', String(thread.latestReply.number))}
 						/>
 					)}
 				</div>
 			</div>
 		</li>
 	)
+}
+
+function appendQueryParam(href: string, key: string, value: string): string {
+	const [base, hash] = href.split('#', 2)
+	const [path, query] = (base ?? href).split('?', 2)
+	const params = new URLSearchParams(query ?? '')
+	params.set(key, value)
+	return `${path}?${params.toString()}${hash !== undefined ? `#${hash}` : ''}`
 }
 
 /**

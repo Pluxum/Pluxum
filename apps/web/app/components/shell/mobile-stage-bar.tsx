@@ -198,6 +198,7 @@ export function MobileCategoryBar({
  */
 export function MobileThreadBar({
 	threadId,
+	postsTotal,
 	canReply,
 	locked,
 	loginHref,
@@ -254,26 +255,29 @@ export function MobileThreadBar({
 		return () => mql.removeEventListener('change', onChange)
 	}, [replyOpen])
 
-	const [jumpDirection, setJumpDirection] = useState<'top' | 'bottom'>('bottom')
-	useEffect(() => {
-		const mql = window.matchMedia('(min-width: 1024px)')
-		const update = () => {
-			if (mql.matches) return
-			setJumpDirection(resolveFloorJumpDirection(window.scrollY))
-		}
-		update()
-		window.addEventListener('scroll', update, { passive: true })
-		return () => window.removeEventListener('scroll', update)
-	}, [])
-
-	const handleFloorJump = () => {
+	const handleJumpTop = () => {
 		const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 			? 'auto'
 			: 'smooth'
-		if (jumpDirection === 'top') {
-			window.scrollTo({ top: 0, behavior })
-			return
+		window.scrollTo({ top: 0, behavior })
+	}
+
+	const handleJumpLatest = () => {
+		if (postsTotal !== undefined && postsTotal > 0) {
+			const url = new URL(window.location.href)
+			const pageSize = 20
+			const lastPage = Math.max(1, Math.ceil(postsTotal / pageSize))
+			const currentPage = Number(url.searchParams.get('page') ?? '1') || 1
+			if (lastPage > currentPage) {
+				url.searchParams.set('floor', String(postsTotal))
+				url.searchParams.set('page', String(lastPage))
+				window.location.assign(`${url.pathname}${url.search}`)
+				return
+			}
 		}
+		const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+			? 'auto'
+			: 'smooth'
 		const posts = document.querySelectorAll<HTMLElement>('li[id^="post-"]')
 		const lastPost = posts[posts.length - 1]
 		const target = lastPost ?? document.querySelector<HTMLElement>('main')
@@ -286,11 +290,8 @@ export function MobileThreadBar({
 
 	// Jumping through the floors is an occasional move, so it sits in the menu with the rest.
 	const barMenu: MenuItem[] = [
-		{
-			id: 'floor-jump',
-			label: jumpDirection === 'top' ? t`回到顶部` : t`跳到最新回复`,
-			onAction: handleFloorJump,
-		},
+		{ id: 'floor-top', label: t`回到顶部`, onAction: handleJumpTop },
+		{ id: 'floor-latest', label: t`跳到最新回复`, onAction: handleJumpLatest },
 		...menu,
 	]
 

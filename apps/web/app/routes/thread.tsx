@@ -282,7 +282,14 @@ export async function action({ request, params, url: location }: Route.ActionArg
 			return result.ok ? null : failed(intent, result)
 		}
 		case 'edit-post': {
-			const result = await forumApi.updatePost(request, postId, textField(form, 'body'))
+			const hasBase = form.has('baseEditedAt')
+			const rawBase = textField(form, 'baseEditedAt').trim()
+			const result = await forumApi.updatePost(
+				request,
+				postId,
+				textField(form, 'body'),
+				hasBase ? (rawBase === '' ? null : rawBase) : undefined,
+			)
 			return result.ok ? { ok: true as const, intent, postId } : failed(intent, result, postId)
 		}
 		case 'delete-post': {
@@ -440,11 +447,16 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 			id: 'copy-link',
 			label: t`复制短链`,
 			onAction: () => {
-				void navigator.clipboard?.writeText(`${window.location.origin}/t/${thread.ref}`)
-				setCopiedFor(thread.ref)
-				window.setTimeout(() => {
-					setCopiedFor((current) => (current === thread.ref ? undefined : current))
-				}, 2000)
+				if (typeof navigator.clipboard?.writeText !== 'function') return
+				void navigator.clipboard
+					.writeText(`${window.location.origin}/t/${thread.ref}`)
+					.then(() => {
+						setCopiedFor(thread.ref)
+						window.setTimeout(() => {
+							setCopiedFor((current) => (current === thread.ref ? undefined : current))
+						}, 2000)
+					})
+					.catch(() => undefined)
 			},
 		},
 	]
@@ -516,7 +528,11 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		actionData.intent === 'rename'
 			? actionData.error
 			: undefined
-	const attachWarning = new URLSearchParams(location.search).get('attachWarning') ?? undefined
+	const rawAttachWarning = new URLSearchParams(location.search).get('attachWarning')
+	const attachWarning =
+		rawAttachWarning === '1' || rawAttachWarning === 'poll' || rawAttachWarning === 'schedule'
+			? rawAttachWarning
+			: undefined
 	const loginHref =
 		forum?.viewer.user === null && forum.auth.loginAvailable
 			? signInHref(forum.auth, `${location.pathname}${location.search}`)
@@ -644,7 +660,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 			)}
 			{attachWarning !== undefined && (
 				<Notice tone="warning" className="mb-3">
-					{t`主题已发布，但部分附加选项未能生效：${attachWarning}`}
+					<Trans>主题已发布，但部分附加选项未能生效，请进入主题后重试。</Trans>
 				</Notice>
 			)}
 			{threadError !== undefined && !renaming && !moving && <FormError message={threadError} />}
@@ -960,6 +976,7 @@ function ReplyArea({
 					required
 					maxLength={bodyMax}
 					rows={5}
+					busy={submitting}
 					placeholder={t`写下你的回复`}
 					deferRich
 					draftKey={`reply:${threadId}`}

@@ -218,7 +218,11 @@ export function HoverCards() {
 			closeNow()
 		}
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === 'Escape' && openRef.current !== null) closeNow()
+			if (event.key === 'Escape' && openRef.current !== null) {
+				event.preventDefault()
+				event.stopPropagation()
+				closeNow()
+			}
 		}
 		if (canHover) {
 			document.addEventListener('mouseover', onOver)
@@ -227,7 +231,7 @@ export function HoverCards() {
 		document.addEventListener('focusin', onFocusIn)
 		document.addEventListener('focusout', onFocusOut)
 		window.addEventListener('scroll', onScroll, { capture: true, passive: true })
-		window.addEventListener('keydown', onKeyDown)
+		window.addEventListener('keydown', onKeyDown, true)
 		return () => {
 			cancel()
 			if (canHover) {
@@ -237,7 +241,7 @@ export function HoverCards() {
 			document.removeEventListener('focusin', onFocusIn)
 			document.removeEventListener('focusout', onFocusOut)
 			window.removeEventListener('scroll', onScroll, { capture: true })
-			window.removeEventListener('keydown', onKeyDown)
+			window.removeEventListener('keydown', onKeyDown, true)
 		}
 	}, [maybeExecute, cancel, closeNow])
 

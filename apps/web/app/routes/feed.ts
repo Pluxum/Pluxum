@@ -142,18 +142,21 @@ async function buildFeed(
 export async function loader({ request, params }: LoaderFunctionArgs) {
 	const url = new URL(request.url)
 	// Behind the TLS proxy request.url says http://; links in a feed must be the public ones.
-	const origin = process.env.FORUM_WEB_PUBLIC_ORIGIN || url.origin
-	const key = url.pathname
-	const hit = cache.get(key)
+	const configuredOrigin = process.env.FORUM_WEB_PUBLIC_ORIGIN?.trim()
+	const origin = configuredOrigin || url.origin
+	const key = `${origin}${url.pathname}`
+	const hit = configuredOrigin ? cache.get(key) : undefined
 	if (hit !== undefined && hit.expires > Date.now()) return atom(hit.body)
 	const feed = await buildFeed(request, params, origin, `${origin}${url.pathname}`)
 	if (feed === null) return notFound()
 	const body = renderAtom(feed)
-	cache.delete(key)
-	cache.set(key, { expires: Date.now() + TTL_MS, body })
-	if (cache.size > CACHE_MAX) {
-		const oldest = cache.keys().next()
-		if (!oldest.done) cache.delete(oldest.value)
+	if (configuredOrigin) {
+		cache.delete(key)
+		cache.set(key, { expires: Date.now() + TTL_MS, body })
+		if (cache.size > CACHE_MAX) {
+			const oldest = cache.keys().next()
+			if (!oldest.done) cache.delete(oldest.value)
+		}
 	}
 	return atom(body)
 }

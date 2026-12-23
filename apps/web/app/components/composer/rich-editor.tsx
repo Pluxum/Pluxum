@@ -344,6 +344,23 @@ export function RichEditor({
 				'aria-multiline': 'true',
 				'aria-label': label,
 			},
+			handlePaste: (view, event) => {
+				const text = event.clipboardData?.getData('text/plain')
+				const html = event.clipboardData?.getData('text/html')
+				if (!text || html) return false
+				// Keep syntax the rich editor would drop (angle-bracket placeholders, HTML comments, task lists).
+				if (!/[<>]|^\s*[-*+]\s+\[[ xX]\]/m.test(text)) return false
+				let preserved = false
+				try {
+					preserved = roundTrip(text, extensions) === text
+				} catch {
+					preserved = false
+				}
+				if (preserved) return false
+				event.preventDefault()
+				view.dispatch(view.state.tr.insertText(text))
+				return true
+			},
 		},
 		onUpdate: ({ editor: current }) => changed.current(markdownOf(current)),
 	})

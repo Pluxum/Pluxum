@@ -7,7 +7,19 @@ import { useEffect, useRef } from 'react'
 const BASE = '/api/forum/ext/forum-drafts'
 
 /** How long typing must pause before the text is saved. */
-export const DRAFT_SAVE_DELAY_MS = 1200
+const DRAFT_SAVE_DELAY_MS = 1200
+
+/** Fired when a form action fails over the network so editors flush unsaved text immediately. */
+export const DRAFT_FLUSH_EVENT = 'pluxum:draft-flush'
+const DRAFT_CLEAR_EVENT = 'pluxum:draft-clear'
+
+/** Clears a draft on the server and tells any other mounted box using the same key to empty itself. */
+export function broadcastDraftClear(key: string): void {
+	if (typeof window !== 'undefined') {
+		window.dispatchEvent(new CustomEvent<string>(DRAFT_CLEAR_EVENT, { detail: key }))
+	}
+	void storeDraft(key, '')
+}
 
 /** Browsers refuse a keepalive request body over 64 KiB; a larger one is sent without it. */
 const KEEPALIVE_MAX = 60_000
@@ -26,7 +38,7 @@ function unavailable(status: number): boolean {
 }
 
 /** The saved text of a box, or `''` when there is none or it cannot be read. */
-export async function fetchDraft(key: string, signal?: AbortSignal): Promise<string> {
+async function fetchDraft(key: string, signal?: AbortSignal): Promise<string> {
 	if (!available) return ''
 	try {
 		const response = await fetch(`${BASE}/get?key=${encodeURIComponent(key)}`, {
@@ -74,6 +86,7 @@ export function useDraft({
 	value,
 	pristine,
 	restore,
+	onCleared,
 	formOf,
 }: {
 	/** Undefined: no draft for this field. */
@@ -82,6 +95,8 @@ export function useDraft({
 	/** Whether the visitor has not typed in the field yet. */
 	pristine: () => boolean
 	restore: (body: string) => void
+	/** Called when another mounted box using the same key cleared the draft after sending. */
+	onCleared?: () => void
 	/** The element whose form's submission ends the draft. */
 	formOf: () => HTMLElement | null
 }): void {
@@ -93,11 +108,13 @@ export function useDraft({
 	const latestValue = useRef(value)
 	const latestPristine = useRef(pristine)
 	const latestRestore = useRef(restore)
+	const latestOnCleared = useRef(onCleared)
 	useEffect(() => {
 		latestKey.current = key
 		latestValue.current = value
 		latestPristine.current = pristine
 		latestRestore.current = restore
+		latestOnCleared.current = onCleared
 	})
 
 	const flush = (keepalive = false) => {
@@ -137,13 +154,32 @@ export function useDraft({
 			pending.current = null
 		}
 		const onHide = () => flush(true)
+		const onFlushNow = () => {
+			submitted.current = false
+			if (latestValue.current !== saved.current) {
+				pending.current = latestValue.current
+			}
+			flush(true)
+		}
+		const onClear = (event: Event) => {
+			if (!(event instanceof CustomEvent) || event.detail !== key) return
+			saver.cancel()
+			pending.current = null
+			saved.current = ''
+			submitted.current = true
+			latestOnCleared.current?.()
+		}
 		const form = formOf()?.closest('form')
 		form?.addEventListener('submit', onSubmit)
 		window.addEventListener('pagehide', onHide)
+		window.addEventListener(DRAFT_FLUSH_EVENT, onFlushNow)
+		window.addEventListener(DRAFT_CLEAR_EVENT, onClear)
 		return () => {
 			controller.abort()
 			form?.removeEventListener('submit', onSubmit)
 			window.removeEventListener('pagehide', onHide)
+			window.removeEventListener(DRAFT_FLUSH_EVENT, onFlushNow)
+			window.removeEventListener(DRAFT_CLEAR_EVENT, onClear)
 			// Closing the box or moving on keeps what was typed.
 			if (!submitted.current) flush(true)
 		}

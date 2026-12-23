@@ -19,6 +19,11 @@ export interface JsonSchemaUiHints {
 	readonly group?: string
 	readonly sensitive?: boolean
 	readonly hidden?: boolean
+	readonly enumLabels?: Readonly<Record<string, string>>
+	readonly step?: number
+	readonly itemLabel?: string
+	readonly addLabel?: string
+	readonly secretTarget?: string
 }
 
 export interface JsonSchemaProperty {
@@ -61,6 +66,9 @@ export interface AdminPluginRecord {
 	readonly provides?: string
 	readonly error?: string
 	readonly missingDependencies?: readonly string[]
+	readonly protected?: boolean
+	readonly dependents?: readonly string[]
+	readonly missing?: readonly string[]
 	readonly version?: string
 	readonly source?: string
 	readonly enabled?: boolean
@@ -219,6 +227,7 @@ export type AdminOpsActionKey =
 	| 'bounty-expire'
 	| 'digest-send'
 	| 'jobs-run-scheduled'
+	| 'recount'
 
 export interface AdminOpsActionCatalogEntry {
 	readonly key: AdminOpsActionKey
@@ -237,6 +246,7 @@ export const ADMIN_OPS_ACTION_CATALOG: readonly AdminOpsActionCatalogEntry[] = [
 	{ key: 'bounty-expire', endpoint: '/admin/ops/bounty-expire' },
 	{ key: 'digest-send', endpoint: '/admin/ops/digest-send' },
 	{ key: 'jobs-run-scheduled', endpoint: '/admin/ops/jobs-run-scheduled' },
+	{ key: 'recount', endpoint: '/admin/ops/recount' },
 ]
 
 /** Marks each cataloged ops action as available based on backend-reported `availableActions`. */
@@ -257,6 +267,8 @@ export type AdminRuntimeMutationResult<T> =
 			status: number
 			code?: string
 			message: string
+			field?: string
+			secret?: string
 			sudoRequired: boolean
 			unauthenticated: boolean
 			unavailable: boolean
@@ -332,11 +344,12 @@ export function isSecretField(schema: JsonSchemaProperty): boolean {
 	)
 }
 
-/** Extracts default values from a JSON Schema object, omitting write-only secrets. */
+/** Extracts default values from a JSON Schema object, omitting write-only secrets and optional objects. */
 export function extractPluginConfigDefaults(
 	schema: PluginConfigSchema | JsonSchemaProperty | null | undefined,
 ): Record<string, unknown> {
 	if (!schema || !schema.properties) return {}
+	const required = new Set(schema.required ?? [])
 	const defaults: Record<string, unknown> = {}
 	for (const [key, prop] of Object.entries(schema.properties)) {
 		if (isSecretField(prop)) continue
@@ -345,7 +358,7 @@ export function extractPluginConfigDefaults(
 			continue
 		}
 		const primaryType = schemaPrimaryType(prop)
-		if (primaryType === 'object' && prop.properties !== undefined) {
+		if (primaryType === 'object' && prop.properties !== undefined && required.has(key)) {
 			const nested = extractPluginConfigDefaults(prop)
 			if (Object.keys(nested).length > 0) defaults[key] = nested
 		}
@@ -615,43 +628,6 @@ export function summarizeAuditDetail(entry: AdminAuditEntry): string {
 	return '—'
 }
 
-const CSV_FORMULA_TRIGGER_RE = /^[=+\-@\t\r]/
-
-function csvCell(value: unknown): string {
-	if (value === null || value === undefined) return ''
-	const text =
-		typeof value === 'string'
-			? value
-			: typeof value === 'number' || typeof value === 'boolean'
-				? String(value)
-				: JSON.stringify(value)
-	const neutralized = CSV_FORMULA_TRIGGER_RE.test(text) ? `'${text}` : text
-	if (/[",\r\n]/.test(neutralized)) {
-		return `"${neutralized.replaceAll('"', '""')}"`
-	}
-	return neutralized
-}
-
-const AUDIT_CSV_HEADER = 'id,actor_id,action,target_type,target_id,detail,created_at'
-
-/** Formats audit log entries as RFC 4180 CSV text with formula-injection neutralization, matching backend `serializeAuditLogCsv`. */
-export function formatAuditCsv(entries: readonly AdminAuditEntry[]): string {
-	const rows = entries.map((entry) =>
-		[
-			entry.id,
-			entry.actorId ?? '',
-			entry.action,
-			entry.targetType ?? '',
-			entry.targetId ?? '',
-			entry.detail === undefined || entry.detail === null ? '' : JSON.stringify(entry.detail),
-			entry.createdAt,
-		]
-			.map(csvCell)
-			.join(','),
-	)
-	return `${[AUDIT_CSV_HEADER, ...rows].join('\r\n')}\r\n`
-}
-
 /** Client-safe download helper for JSON/CSV exports. */
 export function downloadTextFile(filename: string, content: string, mimeType: string): void {
 	if (typeof document === 'undefined' || typeof URL === 'undefined') return
@@ -715,6 +691,9 @@ function formatRuntimeErrorMessage(code: string, status: number, rawMessage: str
 	if (status === 401 || code === 'unauthorized') return '登录状态已失效，请重新登录'
 	if (status === 501 || code === 'not_implemented') return '当前站点暂未启用此功能'
 	if (code === 'protected_plugin') return rawMessage || '核心内置插件不允许停用'
+	if (code === 'SUDO_REQUIRED') return '请先验证身份后再继续操作'
+	if (code === 'SECRET_REENTRY_REQUIRED') return '目标地址已更改，请重新填写对应密钥'
+	if (code === 'revision_conflict') return '配置已被其他人修改，已自动拉取最新版本号，请确认后重试'
 	if (code === 'secret_write_failed')
 		return rawMessage ? `密钥保存失败：${rawMessage}` : '密钥保存失败'
 	if (code === 'config_apply_failed')
@@ -725,11 +704,23 @@ function formatRuntimeErrorMessage(code: string, status: number, rawMessage: str
 function extractApiError(
 	body: unknown,
 	status: number,
-): { readonly code: string; readonly message: string } {
+): {
+	readonly code: string
+	readonly message: string
+	readonly field?: string
+	readonly secret?: string
+} {
 	if (isPlainObject(body) && isPlainObject(body.error)) {
 		const code = typeof body.error.code === 'string' ? body.error.code : 'internal'
 		const rawMessage = typeof body.error.message === 'string' ? body.error.message : ''
-		return { code, message: formatRuntimeErrorMessage(code, status, rawMessage) }
+		const field = typeof body.error.field === 'string' ? body.error.field : undefined
+		const secret = typeof body.error.secret === 'string' ? body.error.secret : undefined
+		return {
+			code,
+			message: formatRuntimeErrorMessage(code, status, rawMessage),
+			...(field !== undefined ? { field } : {}),
+			...(secret !== undefined ? { secret } : {}),
+		}
 	}
 	const code = status === 401 ? 'unauthorized' : status >= 500 ? 'unavailable' : 'internal'
 	return { code, message: formatRuntimeErrorMessage(code, status, '') }
@@ -802,6 +793,8 @@ export async function mutateAdminRuntimeJson<T>(
 					? 'unavailable'
 					: error.code,
 			message: error.message,
+			...(error.field !== undefined ? { field: error.field } : {}),
+			...(error.secret !== undefined ? { secret: error.secret } : {}),
 			sudoRequired,
 			unauthenticated: response.status === 401 || error.code === 'unauthorized',
 			unavailable,

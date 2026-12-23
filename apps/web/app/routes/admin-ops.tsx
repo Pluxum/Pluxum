@@ -22,8 +22,7 @@ import { useState } from 'react'
 import { data, useRevalidator } from 'react-router'
 
 import type { Route } from './+types/admin-ops'
-import { StageLink } from '../components/stage/stage'
-import { Button, Notice, Panel, SectionLabel, Tag, type TagTone } from '@pluxum/ui'
+import { Button, ConfirmDialog, Notice, Panel, SectionLabel, Tag, type TagTone } from '@pluxum/ui'
 import {
 	ADMIN_OPS_COMPONENT_KEYS,
 	fetchAdminRuntimeJson,
@@ -83,7 +82,18 @@ const OPS_ACTION_META: Readonly<
 		description: msg`发布到期的定时帖，解锁到期的时间胶囊`,
 		icon: Timer,
 	},
+	recount: {
+		label: msg`重算计数`,
+		description: msg`按实际帖子重新统计主题回复数与版块主题数`,
+		icon: RefreshCw,
+	},
 }
+
+const CONFIRM_ACTIONS: ReadonlySet<AdminOpsActionKey> = new Set([
+	'digest-send',
+	'search-reindex',
+	'recount',
+])
 
 interface ActionFeedback {
 	readonly tone: 'success' | 'warning' | 'danger' | 'info'
@@ -148,6 +158,11 @@ export function describeOpsResult(
 			const unlocked = count('unlocked')
 			return i18n._(msg`已发布 ${published} 个，已解锁 ${unlocked} 个`)
 		}
+		case 'recount': {
+			const threads = count('threads')
+			const categories = count('categories')
+			return i18n._(msg`已修正 ${threads} 个主题、${categories} 个版块`)
+		}
 		default:
 			return undefined
 	}
@@ -181,6 +196,10 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 	const { t, i18n } = useLingui()
 	const revalidator = useRevalidator()
 	const [pendingKey, setPendingKey] = useState<string | null>(null)
+	const [confirmAction, setConfirmAction] = useState<{
+		readonly key: AdminOpsActionKey
+		readonly endpoint: string
+	} | null>(null)
 	const [feedbackByKey, setFeedbackByKey] = useState<Record<string, ActionFeedback>>({})
 
 	const actions = resolveAdminOpsActions(ops?.availableActions)
@@ -411,7 +430,13 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 										tone={action.available ? 'secondary' : 'ghost'}
 										isPending={pending}
 										isDisabled={!action.available || (pendingKey !== null && !pending)}
-										onPress={() => void runAction(action.key, action.endpoint)}
+										onPress={() => {
+											if (CONFIRM_ACTIONS.has(action.key)) {
+												setConfirmAction({ key: action.key, endpoint: action.endpoint })
+												return
+											}
+											void runAction(action.key, action.endpoint)
+										}}
 									>
 										{action.available ? (
 											<>
@@ -428,17 +453,7 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 										tone={feedback.tone}
 										icon={feedback.sudoRequired ? ShieldAlert : undefined}
 									>
-										<div className="flex flex-wrap items-center justify-between gap-2">
-											<span className="text-meta">{feedback.message}</span>
-											{feedback.sudoRequired && (
-												<StageLink
-													to="/admin/plugins"
-													className="text-ink-strong text-meta font-bold underline"
-												>
-													<Trans>前往验证身份</Trans>
-												</StageLink>
-											)}
-										</div>
+										<span className="text-meta">{feedback.message}</span>
 									</Notice>
 								)}
 							</Panel>
@@ -446,6 +461,33 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 					})}
 				</div>
 			</section>
+
+			<ConfirmDialog
+				isOpen={confirmAction !== null}
+				onOpenChange={(open) => {
+					if (!open) setConfirmAction(null)
+				}}
+				title={
+					confirmAction
+						? t`确认执行「${i18n._(OPS_ACTION_META[confirmAction.key].label)}」？`
+						: t`确认执行操作？`
+				}
+				body={
+					confirmAction?.key === 'digest-send'
+						? t`将立即向所有符合条件的订阅用户发送本周摘要邮件，发出后无法撤回。`
+						: confirmAction?.key === 'search-reindex'
+							? t`将重建全站搜索索引，期间可能增加数据库负载。`
+							: t`将重新统计主题与版块计数，期间可能产生短暂查询压力。`
+				}
+				confirmLabel={t`确认执行`}
+				confirmTone={confirmAction?.key === 'digest-send' ? 'danger' : 'primary'}
+				onConfirm={async () => {
+					if (!confirmAction) return
+					const { key, endpoint } = confirmAction
+					setConfirmAction(null)
+					await runAction(key, endpoint)
+				}}
+			/>
 		</div>
 	)
 }

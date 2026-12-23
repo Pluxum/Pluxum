@@ -10,6 +10,7 @@ import { RoleDot } from '../components/forum/role-manager'
 import { StageLink } from '../components/stage/stage'
 import {
 	Button,
+	ConfirmDialog,
 	Crumbs,
 	FormError,
 	MetaItem,
@@ -73,10 +74,11 @@ function Roles({ userId, held, view }: Props) {
 	const [roleId, setRoleId] = useState('')
 	const [scope, setScope] = useState<string | null>(null)
 	const [expiry, setExpiry] = useState(NO_EXPIRY)
+	const [confirmAdmin, setConfirmAdmin] = useState(false)
 	const expiresAt = expiryIso(expiry)
 	const path = (id: string) => `/users/${userId}/roles/${encodeURIComponent(id)}`
 
-	const add = async () => {
+	const submitAdd = async () => {
 		if (roleId === '' || expiresAt === undefined) return
 		const result = await change.send('add', 'PUT', path(roleId), {
 			categoryId: roleId === 'admin' ? null : scope,
@@ -85,7 +87,16 @@ function Roles({ userId, held, view }: Props) {
 		if (result.ok) {
 			setRoleId('')
 			setExpiry(NO_EXPIRY)
+			setConfirmAdmin(false)
 		}
+	}
+
+	const add = async () => {
+		if (roleId === 'admin') {
+			setConfirmAdmin(true)
+			return
+		}
+		await submitAdd()
 	}
 
 	return (
@@ -103,7 +114,7 @@ function Roles({ userId, held, view }: Props) {
 							<HeldRow
 								key={`${entry.roleId}|${entry.categoryId ?? ''}`}
 								expiresAt={entry.expiresAt}
-								question={t`撤销角色「${name}」？`}
+								question={t`撤销在「${scopeName(i18n, entry.categoryId, names)}」的角色「${name}」？`}
 								removeLabel={t`撤销`}
 								onRemove={() =>
 									change.sendOrThrow('remove', 'DELETE', `${path(entry.roleId)}${query}`)
@@ -161,6 +172,16 @@ function Roles({ userId, held, view }: Props) {
 				</div>
 				<FormError message={change.error} />
 			</div>
+			<ConfirmDialog
+				isOpen={confirmAdmin}
+				onOpenChange={setConfirmAdmin}
+				title={t`授予管理员角色？`}
+				body={t`管理员拥有全站最高权限，可访问后台并管理所有用户、角色与插件。`}
+				confirmLabel={t`确认授予`}
+				confirmTone="danger"
+				isPending={change.pending === 'add'}
+				onConfirm={submitAdd}
+			/>
 		</section>
 	)
 }
@@ -252,7 +273,15 @@ function Grants({ userId, held, view }: Props) {
 					<ScopeSelect
 						categories={view.categories}
 						value={scope}
-						onChange={setScope}
+						onChange={(nextScope) => {
+							setScope(nextScope)
+							if (nextScope !== null && choice !== '' && choice !== PATTERN) {
+								const valid = view.groups.some((group) =>
+									group.nodes.some((item) => item.node === choice && item.contextual),
+								)
+								if (!valid) setChoice('')
+							}
+						}}
 						className="w-36"
 					/>
 					<Segmented

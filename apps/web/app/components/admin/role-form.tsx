@@ -3,7 +3,8 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
 import { IMPLIED_ROLES, useAdminChange, useRoleName } from '../../lib/admin'
-import { Button, FormError, ConfirmDialog } from '@pluxum/ui'
+import { Button, FormError, ConfirmDialog, Notice } from '@pluxum/ui'
+import { LeaveGuard } from '../leave-guard'
 import { Check } from './fields'
 
 const COLORS = [
@@ -60,6 +61,8 @@ export function RoleForm({
 	const [badge, setBadge] = useState(role?.badge ?? true)
 	const [description, setDescription] = useState(role?.description ?? '')
 	const [removing, setRemoving] = useState(false)
+	const [savedNotice, setSavedNotice] = useState(false)
+	const [weightError, setWeightError] = useState<string | undefined>()
 	const builtIn = role?.builtIn === true
 	const { min, max } = view.weightRange
 	const roleLabel = role === undefined ? '' : roleName(role.id)
@@ -71,9 +74,30 @@ export function RoleForm({
 			!excluded.has(candidate.id) &&
 			candidate.weight <= Number(weight),
 	)
+	const overweightParents = view.roles.filter(
+		(candidate) => parents.includes(candidate.id) && candidate.weight > Number(weight),
+	)
+	const parentOptions = [
+		...eligible,
+		...overweightParents.filter((item) => !eligible.some((e) => e.id === item.id)),
+	]
+	const dirty =
+		name !== (role?.name ?? '') ||
+		description !== (role?.description ?? '') ||
+		color !== (role?.color ?? null) ||
+		badge !== (role?.badge ?? true) ||
+		(!builtIn &&
+			(Number(weight) !== (role?.weight ?? 100) ||
+				JSON.stringify(parents) !== JSON.stringify(role?.parents ?? [])))
 
 	const save = async (event: React.FormEvent) => {
 		event.preventDefault()
+		if (!builtIn && overweightParents.length > 0) {
+			setWeightError(t`请先取消勾选权重高于当前值的父角色，或调高当前权重。`)
+			return
+		}
+		setWeightError(undefined)
+		setSavedNotice(false)
 		const fields = {
 			name,
 			description,
@@ -83,7 +107,7 @@ export function RoleForm({
 				? {}
 				: {
 						weight: Number(weight),
-						parents: parents.filter((parent) => eligible.some((item) => item.id === parent)),
+						parents,
 					}),
 		}
 		const result =
@@ -94,6 +118,7 @@ export function RoleForm({
 					})
 				: await change.send('save', 'PATCH', `/admin/roles/${encodeURIComponent(role.id)}`, fields)
 		if (!result.ok) return
+		setSavedNotice(true)
 		// The API answers with the role it saved.
 		const saved = result.value
 		if (typeof saved === 'object' && saved !== null && 'id' in saved) {
@@ -147,26 +172,35 @@ export function RoleForm({
 							className="input w-32"
 						/>
 					</label>
-					{eligible.length > 0 && (
+					{parentOptions.length > 0 && (
 						<fieldset>
 							<legend className="label">
 								<Trans>继承自</Trans>
 							</legend>
-							<div className="flex flex-wrap gap-x-4">
-								{eligible.map((candidate) => (
-									<Check
-										key={candidate.id}
-										label={roleName(candidate.id)}
-										checked={parents.includes(candidate.id)}
-										onChange={(checked) =>
-											setParents(
-												checked
-													? [...parents, candidate.id]
-													: parents.filter((parent) => parent !== candidate.id),
-											)
-										}
-									/>
-								))}
+							<div className="flex flex-wrap gap-x-4 gap-y-1">
+								{parentOptions.map((candidate) => {
+									const tooHigh = candidate.weight > Number(weight)
+									return (
+										<span key={candidate.id} className={tooHigh ? 'text-warning' : undefined}>
+											<Check
+												label={
+													tooHigh
+														? t`${roleName(candidate.id)}（权重过高，需取消或调高权重）`
+														: roleName(candidate.id)
+												}
+												checked={parents.includes(candidate.id)}
+												onChange={(checked) => {
+													setWeightError(undefined)
+													setParents(
+														checked
+															? [...parents, candidate.id]
+															: parents.filter((parent) => parent !== candidate.id),
+													)
+												}}
+											/>
+										</span>
+									)
+								})}
 							</div>
 						</fieldset>
 					)}
@@ -213,7 +247,24 @@ export function RoleForm({
 					className="input w-full"
 				/>
 			</label>
-			<FormError message={change.error} />
+			<FormError message={weightError ?? change.error} />
+			{savedNotice && (
+				<Notice tone="success">
+					<Trans>已保存</Trans>
+				</Notice>
+			)}
+			<LeaveGuard
+				dirty={dirty}
+				onDiscard={() => {
+					setName(role?.name ?? '')
+					setDescription(role?.description ?? '')
+					setColor(role?.color ?? null)
+					setBadge(role?.badge ?? true)
+					setWeight(String(role?.weight ?? 100))
+					setParents(role?.parents ?? [])
+					setWeightError(undefined)
+				}}
+			/>
 			<div className="flex items-center justify-end gap-2">
 				{role !== undefined && !builtIn && (
 					<Button type="button" tone="ghost" className="mr-auto" onPress={() => setRemoving(true)}>

@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { Button, FormError, NativeSelect, Notice, Tag } from '@pluxum/ui'
 import {
@@ -16,7 +16,29 @@ import {
 
 export type PluginConfigSubmitResult =
 	| Readonly<{ ok: true }>
-	| Readonly<{ ok: false; error: string }>
+	| Readonly<{ ok: false; error: string; field?: string; secret?: string }>
+
+const DRAFT_STORAGE_PREFIX = 'pluxum:admin-config-draft:'
+
+export function savePluginConfigDraft(pluginId: string, draft: Record<string, unknown>): void {
+	try {
+		window.sessionStorage.setItem(`${DRAFT_STORAGE_PREFIX}${pluginId}`, JSON.stringify(draft))
+	} catch {
+		// sessionStorage may be blocked in private windows.
+	}
+}
+
+function takePluginConfigDraft(pluginId: string): Record<string, unknown> | null {
+	try {
+		const raw = window.sessionStorage.getItem(`${DRAFT_STORAGE_PREFIX}${pluginId}`)
+		if (!raw) return null
+		window.sessionStorage.removeItem(`${DRAFT_STORAGE_PREFIX}${pluginId}`)
+		const parsed: unknown = JSON.parse(raw)
+		return isPlainObject(parsed) ? parsed : null
+	} catch {
+		return null
+	}
+}
 
 export interface PluginConfigSubmitMeta {
 	/** Flat map of non-empty newly typed secrets keyed by dot-path (top-level fields use their leaf key). */
@@ -40,6 +62,8 @@ export interface PluginConfigFormProps {
 	) => Promise<PluginConfigSubmitResult | void> | PluginConfigSubmitResult | void
 	/** Whether leaving now would lose edits: not while they are being saved, nor once the form is gone. */
 	onDirtyChange?: (dirty: boolean) => void
+	/** Receives a callback returning the current non-secret draft (used before an OIDC sudo redirect). */
+	draftGetterRef?: React.RefObject<(() => Record<string, unknown>) | null>
 }
 
 function stripSecretsFromObject(
@@ -241,7 +265,10 @@ function defaultForSchema(prop: JsonSchemaProperty): unknown {
 	const type = schemaPrimaryType(prop)
 	if (type === 'boolean') return false
 	if (type === 'number' || type === 'integer') return 0
-	if (type === 'object') return extractPluginConfigDefaults(prop)
+	if (type === 'object' && prop.properties !== undefined) {
+		return extractPluginConfigDefaults(prop)
+	}
+	if (type === 'object') return {}
 	if (type === 'array') return []
 	return ''
 }
@@ -261,6 +288,7 @@ export function PluginConfigForm({
 	disabled = false,
 	onSubmit,
 	onDirtyChange,
+	draftGetterRef,
 }: PluginConfigFormProps) {
 	const { t } = useLingui()
 	const formId = useId()
@@ -271,17 +299,40 @@ export function PluginConfigForm({
 	const [draft, setDraft] = useState<Record<string, unknown>>(() => cloneConfigValue(baseline))
 	const [secretDraft, setSecretDraft] = useState<Map<string, string>>(() => new Map())
 	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+	const [jsonErrors, setJsonErrors] = useState<Record<string, string>>({})
 	const [submitError, setSubmitError] = useState<string | undefined>(undefined)
 	const [savedNotice, setSavedNotice] = useState(false)
 	const [pending, setPending] = useState(false)
 	const [seenBaselineKey, setSeenBaselineKey] = useState(baselineKey)
 	const [resetToken, setResetToken] = useState(0)
 
+	// Restore a non-secret draft stashed before an OIDC sudo redirect.
+	useEffect(() => {
+		const stashed = takePluginConfigDraft(pluginId)
+		if (stashed) {
+			setDraft(stashed)
+			setResetToken((prev) => prev + 1)
+		}
+	}, [pluginId])
+
+	const draftRef = useRef(draft)
+	useEffect(() => {
+		draftRef.current = draft
+	}, [draft])
+	useEffect(() => {
+		if (!draftGetterRef) return
+		draftGetterRef.current = () => draftRef.current
+		return () => {
+			draftGetterRef.current = null
+		}
+	}, [draftGetterRef])
+
 	if (seenBaselineKey !== baselineKey) {
 		setSeenBaselineKey(baselineKey)
 		setDraft(cloneConfigValue(baseline))
 		setSecretDraft(new Map())
 		setFieldErrors({})
+		setJsonErrors({})
 		setSubmitError(undefined)
 		setSavedNotice(false)
 		setResetToken(resetToken + 1)
@@ -333,10 +384,24 @@ export function PluginConfigForm({
 		})
 	}
 
+	const updateJsonError = useCallback((path: string, message: string | undefined) => {
+		setJsonErrors((prev) => {
+			if (message === undefined) {
+				if (!(path in prev)) return prev
+				const next = { ...prev }
+				delete next[path]
+				return next
+			}
+			if (prev[path] === message) return prev
+			return { ...prev, [path]: message }
+		})
+	}, [])
+
 	const handleReset = () => {
 		setDraft(cloneConfigValue(baseline))
 		setSecretDraft(new Map())
 		setFieldErrors({})
+		setJsonErrors({})
 		setSubmitError(undefined)
 		setSavedNotice(false)
 		setResetToken((prev) => prev + 1)
@@ -345,6 +410,12 @@ export function PluginConfigForm({
 	const handleSubmit = async (event: React.FormEvent) => {
 		event.preventDefault()
 		if (disabled || pending) return
+		if (Object.keys(jsonErrors).length > 0) {
+			setFieldErrors((prev) => ({ ...prev, ...jsonErrors }))
+			setSubmitError(t`请先修正格式不正确的 JSON 配置项`)
+			setSavedNotice(false)
+			return
+		}
 		const built = buildConfigAndSecrets(schema, draft, secretDraft)
 		const validationErrors = validateConfigValue(schema, built.validationTarget, {
 			configuredSecrets: configuredSecretSet,
@@ -367,6 +438,11 @@ export function PluginConfigForm({
 			})
 			if (result && !result.ok) {
 				setSubmitError(result.error)
+				if (result.secret) {
+					setFieldErrors({ [result.secret]: result.error })
+				} else if (result.field) {
+					setFieldErrors({ [result.field]: result.error })
+				}
 				return
 			}
 			setSecretDraft(new Map())
@@ -417,6 +493,7 @@ export function PluginConfigForm({
 							configuredSecrets={configuredSecretSet}
 							onChange={updateField}
 							onSecretChange={updateSecret}
+							onJsonErrorChange={updateJsonError}
 							secretDraft={secretDraft}
 							resetToken={resetToken}
 						/>
@@ -473,6 +550,7 @@ interface SchemaFieldProps {
 	configuredSecrets: ReadonlySet<string>
 	onChange: (path: string, value: unknown) => void
 	onSecretChange: (path: string, value: string) => void
+	onJsonErrorChange: (path: string, message: string | undefined) => void
 	resetToken: number
 }
 
@@ -490,6 +568,7 @@ function SchemaField({
 	configuredSecrets,
 	onChange,
 	onSecretChange,
+	onJsonErrorChange,
 	resetToken,
 }: SchemaFieldProps) {
 	const { t } = useLingui()
@@ -517,41 +596,86 @@ function SchemaField({
 	}
 
 	if (primaryType === 'object' && schema.properties !== undefined) {
+		const isOptional = !required && schema.default === undefined
+		const enabled = !isOptional || isPlainObject(value)
 		const objValue = isPlainObject(value) ? value : {}
 		const nestedRequired = new Set(schema.required ?? [])
 		return (
 			<fieldset className="border-line bg-page/40 flex flex-col gap-3 rounded-[2px] border p-3">
-				<legend className="text-ink-strong px-1 text-ui font-bold">
-					{label}
-					{required && <span className="text-danger ml-1">*</span>}
+				<legend className="text-ink-strong flex items-center gap-2 px-1 text-ui font-bold">
+					{isOptional && (
+						<input
+							type="checkbox"
+							checked={enabled}
+							disabled={disabled}
+							aria-label={t`启用 ${label}`}
+							onChange={(event) => {
+								if (event.currentTarget.checked) {
+									onChange(path, extractPluginConfigDefaults(schema))
+								} else {
+									onChange(path, undefined)
+								}
+							}}
+							className="size-3.5 accent-[var(--c-accent)]"
+						/>
+					)}
+					<span>
+						{label}
+						{required && <span className="text-danger ml-1">*</span>}
+					</span>
 				</legend>
 				{schema.description && (
 					<p className="text-ink-weak -mt-1 text-meta">{schema.description}</p>
 				)}
-				{orderedEntries(schema).map(([childKey, childSchema]) => {
-					const childPath = `${path}.${childKey}`
-					return (
-						<SchemaField
-							key={childPath}
-							fieldId={`${fieldId}-${childKey}`}
-							name={childKey}
-							path={childPath}
-							schema={childSchema}
-							value={objValue[childKey]}
-							secretValue={secretDraft.get(childPath) ?? ''}
-							secretDraft={secretDraft}
-							required={nestedRequired.has(childKey)}
-							disabled={disabled}
-							errors={errors}
-							configuredSecrets={configuredSecrets}
-							onChange={onChange}
-							onSecretChange={onSecretChange}
-							resetToken={resetToken}
-						/>
-					)
-				})}
+				{enabled ? (
+					orderedEntries(schema).map(([childKey, childSchema]) => {
+						const childPath = `${path}.${childKey}`
+						return (
+							<SchemaField
+								key={childPath}
+								fieldId={`${fieldId}-${childKey}`}
+								name={childKey}
+								path={childPath}
+								schema={childSchema}
+								value={objValue[childKey]}
+								secretValue={secretDraft.get(childPath) ?? ''}
+								secretDraft={secretDraft}
+								required={nestedRequired.has(childKey)}
+								disabled={disabled}
+								errors={errors}
+								configuredSecrets={configuredSecrets}
+								onChange={onChange}
+								onSecretChange={onSecretChange}
+								onJsonErrorChange={onJsonErrorChange}
+								resetToken={resetToken}
+							/>
+						)
+					})
+				) : (
+					<p className="text-ink-faint text-meta">
+						<Trans>未启用</Trans>
+					</p>
+				)}
 				{error && <p className="field-error text-danger">{error}</p>}
 			</fieldset>
+		)
+	}
+
+	if (primaryType === 'object' && schema.properties === undefined) {
+		return (
+			<JsonObjectField
+				fieldId={fieldId}
+				label={label}
+				description={schema.description}
+				required={required}
+				value={value}
+				disabled={disabled}
+				error={error}
+				path={path}
+				resetToken={resetToken}
+				onChange={(next) => onChange(path, next)}
+				onJsonErrorChange={onJsonErrorChange}
+			/>
 		)
 	}
 
@@ -563,6 +687,7 @@ function SchemaField({
 				description={schema.description}
 				required={required}
 				itemsSchema={schema.items}
+				uiHints={schema['x-ui']}
 				value={Array.isArray(value) ? value : []}
 				disabled={disabled}
 				error={error}
@@ -570,12 +695,14 @@ function SchemaField({
 				path={path}
 				resetToken={resetToken}
 				onChange={(next) => onChange(path, next)}
+				onJsonErrorChange={onJsonErrorChange}
 			/>
 		)
 	}
 
 	if (schema.enum !== undefined && schema.enum.length > 0) {
 		const enumOptions = schema.enum
+		const enumLabels = schema['x-ui']?.enumLabels
 		const currentIndex = enumOptions.findIndex((option) => Object.is(option, value))
 		return (
 			<div className="flex flex-col gap-1">
@@ -599,11 +726,14 @@ function SchemaField({
 					}}
 				>
 					<option value="">{t`请选择`}</option>
-					{enumOptions.map((option, index) => (
-						<option key={formatEnumOption(option)} value={String(index)}>
-							{schema.enumNames?.[index] ?? formatEnumOption(option)}
-						</option>
-					))}
+					{enumOptions.map((option, index) => {
+						const raw = formatEnumOption(option)
+						return (
+							<option key={raw} value={String(index)}>
+								{enumLabels?.[raw] ?? schema.enumNames?.[index] ?? raw}
+							</option>
+						)
+					})}
 				</NativeSelect>
 				{schema.description && <p className="description text-ink-faint">{schema.description}</p>}
 				{error && <p className="field-error text-danger">{error}</p>}
@@ -649,7 +779,7 @@ function SchemaField({
 					id={fieldId}
 					name={path}
 					type="number"
-					step={primaryType === 'integer' ? 1 : 'any'}
+					step={schema['x-ui']?.step ?? (primaryType === 'integer' ? 1 : 'any')}
 					min={schema.minimum}
 					max={schema.maximum}
 					placeholder={schema['x-ui']?.placeholder}
@@ -788,12 +918,100 @@ function SecretField({
 	)
 }
 
+function JsonObjectField({
+	fieldId,
+	label,
+	description,
+	required,
+	value,
+	disabled,
+	error,
+	path,
+	resetToken,
+	onChange,
+	onJsonErrorChange,
+}: {
+	fieldId: string
+	label: string
+	description?: string
+	required: boolean
+	value: unknown
+	disabled: boolean
+	error?: string
+	path: string
+	resetToken: number
+	onChange: (next: unknown) => void
+	onJsonErrorChange: (path: string, message: string | undefined) => void
+}) {
+	const { t } = useLingui()
+	const valueJson = useMemo(
+		() => JSON.stringify(isPlainObject(value) ? value : {}, null, 2),
+		[value],
+	)
+	const [jsonText, setJsonText] = useState(valueJson)
+	const [jsonError, setJsonError] = useState<string | undefined>(undefined)
+	const [seenValueJson, setSeenValueJson] = useState(valueJson)
+	const [seenResetToken, setSeenResetToken] = useState(resetToken)
+
+	if (seenResetToken !== resetToken || seenValueJson !== valueJson) {
+		setSeenResetToken(resetToken)
+		setSeenValueJson(valueJson)
+		setJsonText(valueJson)
+		setJsonError(undefined)
+	}
+
+	useEffect(() => {
+		onJsonErrorChange(path, jsonError)
+		return () => onJsonErrorChange(path, undefined)
+	}, [path, jsonError, onJsonErrorChange])
+
+	return (
+		<div className="flex flex-col gap-1">
+			<label htmlFor={fieldId} className="label">
+				{label}
+				{required && <span className="text-danger ml-1">*</span>}
+			</label>
+			<textarea
+				id={fieldId}
+				rows={4}
+				disabled={disabled}
+				value={jsonText}
+				onChange={(event) => {
+					const raw = event.currentTarget.value
+					setJsonText(raw)
+					if (raw.trim() === '') {
+						setJsonError(undefined)
+						onChange(undefined)
+						return
+					}
+					try {
+						const parsed: unknown = JSON.parse(raw)
+						if (!isPlainObject(parsed)) {
+							setJsonError(t`需要填写 JSON 对象`)
+							return
+						}
+						setJsonError(undefined)
+						setSeenValueJson(JSON.stringify(parsed, null, 2))
+						onChange(parsed)
+					} catch {
+						setJsonError(t`JSON 格式不正确`)
+					}
+				}}
+				className="textarea border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent w-full border font-mono text-meta outline-none"
+			/>
+			{description && <p className="description text-ink-faint">{description}</p>}
+			{(jsonError ?? error) && <p className="field-error text-danger">{jsonError ?? error}</p>}
+		</div>
+	)
+}
+
 function ArrayField({
 	fieldId,
 	label,
 	description,
 	required,
 	itemsSchema,
+	uiHints,
 	value,
 	disabled,
 	error,
@@ -801,12 +1019,14 @@ function ArrayField({
 	path,
 	resetToken,
 	onChange,
+	onJsonErrorChange,
 }: {
 	fieldId: string
 	label: string
 	description?: string
 	required: boolean
 	itemsSchema?: JsonSchemaProperty
+	uiHints?: JsonSchemaProperty['x-ui']
 	value: readonly unknown[]
 	disabled: boolean
 	error?: string
@@ -814,6 +1034,7 @@ function ArrayField({
 	path: string
 	resetToken: number
 	onChange: (next: unknown[]) => void
+	onJsonErrorChange: (path: string, message: string | undefined) => void
 }) {
 	const { t } = useLingui()
 	const nextKeyRef = useRef(value.length)
@@ -830,6 +1051,53 @@ function ArrayField({
 		setSeenValueJson(valueJson)
 		setJsonText(valueJson)
 		setJsonError(undefined)
+	}
+
+	useEffect(() => {
+		onJsonErrorChange(path, jsonError)
+		return () => onJsonErrorChange(path, undefined)
+	}, [path, jsonError, onJsonErrorChange])
+
+	if (itemsSchema?.enum && itemsSchema.enum.length > 0) {
+		const enumOptions = itemsSchema.enum
+		const enumLabels = itemsSchema['x-ui']?.enumLabels ?? uiHints?.enumLabels
+		return (
+			<fieldset className="flex flex-col gap-2">
+				<legend className="label">
+					{label}
+					{required && <span className="text-danger ml-1">*</span>}
+				</legend>
+				{description && <p className="description text-ink-faint">{description}</p>}
+				<div className="flex flex-wrap gap-x-4 gap-y-2">
+					{enumOptions.map((option, index) => {
+						const raw = formatEnumOption(option)
+						const checked = value.some((item) => Object.is(item, option))
+						return (
+							<label
+								key={raw}
+								className="text-ink flex cursor-pointer items-center gap-2 text-meta select-none"
+							>
+								<input
+									type="checkbox"
+									checked={checked}
+									disabled={disabled}
+									onChange={(event) => {
+										if (event.currentTarget.checked) {
+											onChange(checked ? [...value] : [...value, option])
+										} else {
+											onChange(value.filter((item) => !Object.is(item, option)))
+										}
+									}}
+									className="size-3.5 accent-[var(--c-accent)]"
+								/>
+								<span>{enumLabels?.[raw] ?? itemsSchema.enumNames?.[index] ?? raw}</span>
+							</label>
+						)
+					})}
+				</div>
+				{error && <p className="field-error text-danger">{error}</p>}
+			</fieldset>
+		)
 	}
 
 	const itemType = itemsSchema ? schemaPrimaryType(itemsSchema) : undefined
@@ -906,7 +1174,7 @@ function ArrayField({
 				</span>
 				<Button type="button" size="sm" tone="secondary" isDisabled={disabled} onPress={appendRow}>
 					<Plus aria-hidden size={14} />
-					<Trans>添加项</Trans>
+					{uiHints?.addLabel ?? <Trans>添加项</Trans>}
 				</Button>
 			</div>
 			{description && <p className="description text-ink-faint -mt-1">{description}</p>}
@@ -929,7 +1197,9 @@ function ArrayField({
 									className="border-line bg-page/40 flex flex-col gap-2 rounded-[2px] border p-2.5"
 								>
 									<div className="flex items-center justify-between">
-										<span className="text-ink-faint text-micro tabular-nums">#{index + 1}</span>
+										<span className="text-ink-faint text-micro tabular-nums">
+											{uiHints?.itemLabel ? `${uiHints.itemLabel} #${index + 1}` : `#${index + 1}`}
+										</span>
 										<Button
 											type="button"
 											size="sm"
@@ -964,6 +1234,7 @@ function ArrayField({
 												updateRow(index, setNestedValue(itemObj, relativePath.split('.'), nextVal))
 											}}
 											onSecretChange={() => {}}
+											onJsonErrorChange={onJsonErrorChange}
 										/>
 									))}
 								</div>

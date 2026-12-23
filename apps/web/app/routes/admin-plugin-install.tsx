@@ -33,6 +33,7 @@ import {
 } from '../lib/admin-p4'
 import { marketEdition } from '../lib/market.server'
 import { reviewPageConflicts } from '../lib/page-conflicts.server'
+import { keepNoticeAcrossReload } from '../lib/reload-notice'
 import {
 	describeInstallFailure,
 	formatBytes,
@@ -142,8 +143,9 @@ export function AdminPluginInstallView({
 					<ReviewDetails review={review} pageConflicts={pageConflicts} />
 					<ConfirmPanel
 						review={review}
-						unlocked={sudo.active}
+						unlocked={adminSudo.status.active}
 						unlockButton={<AdminSudoButton sudo={adminSudo} />}
+						onSudoRequired={(retry) => adminSudo.requestChallenge(retry)}
 						leaveTo={fromMarket ?? `${INSTALL_PAGE}?name=${encodeURIComponent(review.packageName)}`}
 					/>
 				</>
@@ -239,7 +241,7 @@ function ReviewDetails({
 	review: PluginReview
 	pageConflicts: readonly PageConflict[]
 }) {
-	const { i18n } = useLingui()
+	const { t, i18n } = useLingui()
 	const timeZone = useUiTimeZone()
 	const dependencies = Object.entries(review.dependencies)
 	const pending = review.migrations.filter((migration) => !migration.applied).length
@@ -499,15 +501,17 @@ function ConfirmPanel({
 	review,
 	unlocked,
 	unlockButton,
+	onSudoRequired,
 	leaveTo,
 }: {
 	review: PluginReview
 	unlocked: boolean
 	unlockButton: ReactNode
+	onSudoRequired: (retry?: () => Promise<void> | void) => void
 	/** Where an admin who does not install it goes. */
 	leaveTo: string
 }) {
-	const { i18n } = useLingui()
+	const { t, i18n } = useLingui()
 	const navigate = useStageNavigate()
 	const [overrideCooldown, setOverrideCooldown] = useState(false)
 	const [acknowledgeSql, setAcknowledgeSql] = useState(false)
@@ -540,10 +544,14 @@ function ConfirmPanel({
 		})
 		setPending(null)
 		if (!result.ok) {
+			if (result.sudoRequired) onSudoRequired(() => confirm())
 			setFailure(result)
 			return
 		}
-		await navigate(`/admin/plugins?plugin=${encodeURIComponent(result.data.pluginId)}`)
+		const target = `/admin/plugins?plugin=${encodeURIComponent(result.data.pluginId)}`
+		await keepNoticeAcrossReload({ pluginId: result.data.pluginId, message: t`插件已安装` }, () =>
+			Promise.resolve(navigate(target)),
+		)
 	}
 
 	const discard = async () => {

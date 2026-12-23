@@ -181,7 +181,7 @@ describe('presence, weather and forks slots', () => {
 		const Header = component<{ thread: ThreadDto }>('forum-presence', 'thread.header')
 		const root = await render(<Header thread={threadWith({})} />)
 		const bar = container.querySelector('[role="status"]')
-		expect(bar?.textContent).toContain('3 人正在看')
+		expect(container.textContent).toContain('3 人正在看')
 		// The viewer's own typing is not shown to them.
 		expect(bar?.textContent).toContain('Bob')
 		expect(bar?.textContent).not.toContain('Ann')

@@ -100,8 +100,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 			attachBounty(request, form, result.value.id),
 		])
 	).filter((msg): msg is string => msg !== null && msg !== '')
-	const warning =
-		attachErrors.length > 0 ? `?attachWarning=${encodeURIComponent(attachErrors.join('；'))}` : ''
+	const warning = attachErrors.length > 0 ? '?attachWarning=1' : ''
 	return redirect(`/c/${category.slug}/t/${result.value.ref}${warning}`)
 }
 
@@ -162,6 +161,7 @@ export default function ThreadNew({ loaderData, actionData }: Route.ComponentPro
 							required
 							maxLength={limits?.postBodyMax}
 							rows={12}
+							busy={submitting}
 							draftKey="topic"
 							opening
 							openingKind="topic"

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { serve } from '@hono/node-server'
 import {
 	ACTIVITYPUB_MIGRATIONS_DIR,
 	AGENTS_MIGRATIONS_DIR,
@@ -183,7 +184,6 @@ function resolveStorageManager(
 		env: process.env,
 		configStore: new PgConfigStore(db),
 		secretStore: new PgSecretStore(db, keyring),
-		legacyBaseDir: process.env.PLUXUM_STORAGE_LEGACY_BASE_DIR?.trim() || process.cwd(),
 	}).then((resolved) => resolved.manager)
 }
 
@@ -449,13 +449,15 @@ async function bootWebHost(): Promise<HostBootState> {
 				return { ok: false, status, message }
 			}
 		},
-		// Plugin state carries error text; only accounts that may open /admin see it.
+		// Plugin state carries error text; only browser sessions that may open /admin see it.
 		authorizeAdminActor: async (request) => {
 			const auth = runtime.getService('auth')
 			const forum = runtime.getService('forum')
 			if (!auth || !forum) return null
 			const authentication = await auth.authenticate(request)
 			if (authentication.status !== 'authenticated') return null
+			// Personal access tokens always carry `scopes`; /admin is session-only.
+			if (authentication.scopes !== undefined) return null
 			const allowed = forum.can(await forum.principalOf(authentication.userId), 'admin.access')
 			return allowed ? authentication.userId : null
 		},
@@ -509,6 +511,11 @@ async function bootWebHost(): Promise<HostBootState> {
 				const modes = runtime.getService('modes')
 				if (!modes) throw new Error('Modes plugin is not running')
 				return { ok: true, ...(await modes.runScheduled()) }
+			},
+			recount: async () => {
+				const forum = runtime.getService('forum')
+				if (!forum) throw new Error('Forum service is not running')
+				return { ok: true, ...(await forum.recountTotals()) }
 			},
 		},
 	})
@@ -610,11 +617,166 @@ async function bootWebHost(): Promise<HostBootState> {
 			})
 			return ctx
 		},
-		port: Number(process.env.PORT ?? 3000),
-		hostname: process.env.HOST?.trim() || '127.0.0.1',
+		listen: false,
 	})
 
-	return { rootApp }
+	const wrappedApp = wrapHostSecurityAndLimits(rootApp, production)
+	const shouldListen =
+		production && process.env.IS_RR_BUILD_REQUEST !== 'yes' && process.env.PLUXUM_NO_LISTEN !== '1'
+	if (shouldListen) {
+		const server = serve({
+			fetch: wrappedApp.fetch,
+			port: Number(process.env.PORT ?? 3000),
+			hostname: process.env.HOST?.trim() || '127.0.0.1',
+		})
+		if ('keepAliveTimeout' in server) {
+			server.keepAliveTimeout = 65_000
+		}
+		if ('headersTimeout' in server) {
+			server.headersTimeout = 66_000
+		}
+		if ('requestTimeout' in server) {
+			server.requestTimeout = 0
+		}
+	}
+
+	return { rootApp: wrappedApp }
+}
+
+const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024
+const UPLOAD_MAX_BODY_BYTES = 32 * 1024 * 1024
+const UPLOAD_PATH_RE = /^\/api\/forum\/ext\/forum-attachments(?:\/|$)/
+const SECURITY_SKIP_RE =
+	/^\/(?:plugin-assets\/|api\/forum\/ext\/(?:forum-attachments|forum-og)\/|ap\/|\.well-known\/)/
+
+function maxBodyBytesFor(pathname: string): number {
+	return UPLOAD_PATH_RE.test(pathname) ? UPLOAD_MAX_BODY_BYTES : DEFAULT_MAX_BODY_BYTES
+}
+
+function isHttpsRequest(request: Request): boolean {
+	const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim()
+	if (proto) return proto === 'https'
+	return new URL(request.url).protocol === 'https:'
+}
+
+function readBodyWithinLimit(request: Request, limit: number): Promise<ArrayBuffer | null> {
+	const contentLength = request.headers.get('content-length')
+	if (contentLength !== null) {
+		const parsed = Number(contentLength)
+		if (Number.isFinite(parsed) && parsed > limit) return Promise.resolve(null)
+	}
+	const body = request.body
+	if (!body) return Promise.resolve(new ArrayBuffer(0))
+	return (async () => {
+		const reader = body.getReader()
+		const chunks: Uint8Array[] = []
+		let total = 0
+		try {
+			while (true) {
+				// oxlint-disable-next-line no-await-in-loop -- stream chunks arrive sequentially.
+				const { done, value } = await reader.read()
+				if (done) break
+				total += value.byteLength
+				if (total > limit) {
+					await reader.cancel().catch(() => {})
+					return null
+				}
+				chunks.push(value)
+			}
+		} finally {
+			reader.releaseLock()
+		}
+		const merged = new Uint8Array(total)
+		let offset = 0
+		for (const chunk of chunks) {
+			merged.set(chunk, offset)
+			offset += chunk.byteLength
+		}
+		return merged.buffer
+	})()
+}
+
+function applySecurityHeaders(response: Response, request: Request, production: boolean): Response {
+	const contentType = response.headers.get('content-type') ?? ''
+	if (!contentType.includes('text/html')) return response
+	const pathname = new URL(request.url).pathname
+	if (SECURITY_SKIP_RE.test(pathname)) return response
+	const headers = new Headers(response.headers)
+	headers.set('X-Content-Type-Options', 'nosniff')
+	headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+	headers.set('X-Frame-Options', 'DENY')
+	if (!headers.has('Content-Security-Policy')) {
+		headers.set(
+			'Content-Security-Policy',
+			"frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+		)
+	}
+	if (!headers.has('Content-Security-Policy-Report-Only')) {
+		// Report-only until inline hydration scripts and third-party plugin assets are validated with nonces.
+		headers.set(
+			'Content-Security-Policy-Report-Only',
+			"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+		)
+	}
+	if (production && isHttpsRequest(request)) {
+		headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+	}
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	})
+}
+
+function wrapHostSecurityAndLimits(inner: Hono, production: boolean): Hono {
+	const wrapped = Object.create(inner) as Hono
+	wrapped.fetch = async (request, env, executionCtx) => {
+		const req = request instanceof Request ? request : new Request(request)
+		const method = req.method.toUpperCase()
+		let forwardReq = req
+		if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+			const limit = maxBodyBytesFor(new URL(req.url).pathname)
+			const contentLength = req.headers.get('content-length')
+			const declared = contentLength !== null ? Number(contentLength) : NaN
+			if (Number.isFinite(declared) && declared > limit) {
+				return new Response(
+					JSON.stringify({
+						error: { code: 'payload_too_large', message: 'Request body too large' },
+					}),
+					{
+						status: 413,
+						headers: { 'content-type': 'application/json; charset=utf-8' },
+					},
+				)
+			}
+			if (req.body !== null) {
+				const buffered = await readBodyWithinLimit(req, limit)
+				if (buffered === null) {
+					return new Response(
+						JSON.stringify({
+							error: { code: 'payload_too_large', message: 'Request body too large' },
+						}),
+						{
+							status: 413,
+							headers: { 'content-type': 'application/json; charset=utf-8' },
+						},
+					)
+				}
+				const headers = new Headers(req.headers)
+				headers.set('content-length', String(buffered.byteLength))
+				forwardReq = new Request(req.url, {
+					method: req.method,
+					headers,
+					body: buffered,
+					redirect: req.redirect,
+					signal: req.signal,
+				})
+			}
+		}
+		const response = await inner.fetch(forwardReq, env, executionCtx)
+		return applySecurityHeaders(response, forwardReq, production)
+	}
+	return wrapped
 }
 
 const booted = await getOrCreateDevSingleton('pluxum-web:bootedServer', () => bootWebHost())

@@ -658,7 +658,10 @@ function AnswerInFloor({
 				title={t`放弃正在编写的回复？`}
 				body={t`当前内容尚未发送，取消后将收起回复框。`}
 				confirmLabel={t`放弃回复`}
-				onConfirm={onCancel}
+				onConfirm={() => {
+					void storeDraft(draftKey, '')
+					onCancel()
+				}}
 			/>
 		</>
 	)
@@ -713,6 +716,7 @@ function EditPost({
 				<FormError message={error} />
 				<input type="hidden" name="intent" value="edit-post" />
 				<input type="hidden" name="postId" value={post.id} />
+				<input type="hidden" name="baseEditedAt" value={post.editedAt ?? ''} />
 				<Composer
 					label={t`编辑内容`}
 					hideLabel
@@ -723,6 +727,7 @@ function EditPost({
 					renderedHtml={post.bodyFormat === 'markdown' ? post.bodyHtml : undefined}
 					rows={Math.min(16, Math.max(4, post.body.split('\n').length + 1))}
 					autoFocus
+					busy={submitting}
 					draftKey={`edit:${post.id}`}
 					onValueChange={setValue}
 				/>

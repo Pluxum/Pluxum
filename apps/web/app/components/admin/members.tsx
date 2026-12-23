@@ -11,7 +11,7 @@ import {
 	useRoleName,
 } from '../../lib/admin'
 import { StageLink } from '../stage/stage'
-import { Button, FormError, MetaItem, MetaList, NativeSelect } from '@pluxum/ui'
+import { Button, ConfirmDialog, FormError, MetaItem, MetaList, NativeSelect } from '@pluxum/ui'
 import { ExpiryPicker, ScopeSelect, UserPicker, type PickedUser } from './fields'
 import { HeldRow, Rows } from './rows'
 
@@ -44,6 +44,7 @@ export function Members({
 	const [chosenRole, setChosenRole] = useState('')
 	const [scope, setScope] = useState<string | null>(null)
 	const [expiry, setExpiry] = useState(NO_EXPIRY)
+	const [confirmOverwrite, setConfirmOverwrite] = useState(false)
 	const names = {
 		role: roleName,
 		category: (id: string) => categories.find((item) => item.id === id)?.name ?? id,
@@ -51,18 +52,34 @@ export function Members({
 	const role = roleId ?? chosenRole
 	// Administrators are never scoped to one category.
 	const scopable = categoryId === undefined && role !== 'admin'
+	const targetScope = categoryId ?? (scopable ? scope : null)
 	const expiresAt = expiryIso(expiry)
+	const existingMember =
+		user !== null && role !== ''
+			? members.find(
+					(m) => m.userId === user.id && m.roleId === role && m.categoryId === targetScope,
+				)
+			: undefined
 
-	const add = async () => {
+	const submitAdd = async () => {
 		if (user === null || role === '' || expiresAt === undefined) return
 		const result = await change.send('add', 'PUT', rolePath(user.id, role), {
-			categoryId: categoryId ?? (scopable ? scope : null),
+			categoryId: targetScope,
 			expiresAt,
 		})
 		if (result.ok) {
 			setUser(null)
 			setExpiry(NO_EXPIRY)
+			setConfirmOverwrite(false)
 		}
+	}
+
+	const add = async () => {
+		if (existingMember !== undefined) {
+			setConfirmOverwrite(true)
+			return
+		}
+		await submitAdd()
 	}
 
 	return (
@@ -109,7 +126,7 @@ export function Members({
 						<HeldRow
 							key={`${member.userId}|${member.roleId}|${member.categoryId ?? ''}`}
 							expiresAt={member.expiresAt}
-							question={t`撤销「${name}」的角色？`}
+							question={t`撤销「${name}」在「${scopeName(i18n, member.categoryId, names)}」的「${roleName(member.roleId)}」？`}
 							removeLabel={t`撤销`}
 							onRemove={() =>
 								change.sendOrThrow(
@@ -144,6 +161,19 @@ export function Members({
 					)
 				})}
 			</Rows>
+			<ConfirmDialog
+				isOpen={confirmOverwrite && user !== null && existingMember !== undefined}
+				onOpenChange={setConfirmOverwrite}
+				title={t`覆盖现有任期？`}
+				body={
+					user && existingMember
+						? t`${user.displayName} 已持有「${roleName(role)}」（${existingMember.expiresAt ? existingMember.expiresAt : t`永久`}），继续将更新为新设期限。`
+						: undefined
+				}
+				confirmLabel={t`确认更新`}
+				isPending={change.pending === 'add'}
+				onConfirm={submitAdd}
+			/>
 		</div>
 	)
 }

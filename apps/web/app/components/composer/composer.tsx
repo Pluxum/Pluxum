@@ -45,14 +45,13 @@ function rememberMode(mode: Mode): void {
 let loadedRich: RichModule | null = null
 
 /** Pure check for whether a composer box should start directly in rich mode on mount. */
-export function shouldStartRich({
+function shouldStartRich({
 	format,
 	hasRichModule,
 	sourcePreferred,
 	deferRich,
 }: {
 	format: string
-	source?: string
 	hasRichModule: boolean
 	sourcePreferred: boolean
 	deferRich: boolean
@@ -67,7 +66,6 @@ function initialMode(format: string, source: string, deferRich: boolean): Mode {
 		currentRich === null ||
 		!shouldStartRich({
 			format,
-			source,
 			hasRichModule: true,
 			sourcePreferred: preferredMode() === 'source',
 			deferRich,
@@ -160,6 +158,7 @@ export function Composer({
 	draftKey,
 	opening = false,
 	openingKind,
+	busy = false,
 	onValueChange,
 }: {
 	name?: string
@@ -190,6 +189,8 @@ export function Composer({
 	opening?: boolean
 	/** Distinguishes full topics from quick notes when `opening` is true. */
 	openingKind?: 'topic' | 'note'
+	/** Ignores duplicate submit shortcuts while the enclosing form is submitting. */
+	busy?: boolean
 	/** Notifies parent controls when the text value changes (used for dirty guards). */
 	onValueChange?: (value: string) => void
 }) {
@@ -222,6 +223,12 @@ export function Composer({
 	useEffect(() => {
 		editorState.current = { rich, extra }
 	}, [rich, extra])
+	const busyRef = useRef(busy)
+	const submitLockRef = useRef(false)
+	useEffect(() => {
+		busyRef.current = busy
+		if (!busy) submitLockRef.current = false
+	}, [busy])
 	useDraft({
 		key: draftKey,
 		value,
@@ -239,6 +246,12 @@ export function Composer({
 			) {
 				setMode('source')
 			}
+		},
+		onCleared: () => {
+			latest.current = defaultValue
+			restored.current = null
+			setValue(defaultValue)
+			setRestoreCount((count) => count + 1)
 		},
 		formOf: () => root.current,
 	})
@@ -316,8 +329,30 @@ export function Composer({
 	}
 
 	function submit() {
-		root.current?.closest('form')?.requestSubmit()
+		if (busyRef.current || submitLockRef.current) return
+		const form = root.current?.closest('form')
+		if (!form) return
+		submitLockRef.current = true
+		form.requestSubmit()
 	}
+	// Release the synchronous submit lock if validation stopped submission before navigation began.
+	useEffect(() => {
+		const form = root.current?.closest('form')
+		if (!form) return undefined
+		const onSubmit = (event: Event) => {
+			if (busyRef.current) {
+				event.preventDefault()
+				event.stopPropagation()
+				return
+			}
+			// Reset after a tick when no navigation/fetcher takes over via `busy`.
+			window.setTimeout(() => {
+				if (!busyRef.current) submitLockRef.current = false
+			}, 400)
+		}
+		form.addEventListener('submit', onSubmit)
+		return () => form.removeEventListener('submit', onSubmit)
+	}, [])
 	// Ctrl/⌘+Enter sends from the Markdown box; the rich editor binds it in its own keymap, ahead
 	// of its hard break, and its handling marks the key as done, so this does not send twice.
 	useHotkey('Mod+Enter', submit, { target: root })
@@ -403,9 +438,15 @@ export function Composer({
 			type="button"
 			className={`button button--ghost button--sm text-ink-weak${framed ? '' : ' ml-auto'}`}
 			onClick={() => {
-				if (!showRich && !fits) {
-					setConfirmRichSwitch(true)
-					return
+				if (!showRich) {
+					const current = latest.current
+					const safe =
+						current.trim() === '' ||
+						(extra !== null && keepsSource(rich, extra.extensions, current))
+					if (!safe) {
+						setConfirmRichSwitch(true)
+						return
+					}
 				}
 				choose(showRich ? 'source' : 'rich')
 			}}

@@ -567,7 +567,10 @@ describe('v2 Web isolated integration acceptance', () => {
 		expect(txtUpload.body.isImage).toBe(false)
 		expect(txtUpload.body.contentType).toBe('text/plain')
 
-		const downloadedPng = await env.request(pngUpload.body.url)
+		// Unattached uploads are only visible to their uploader until a public post references them.
+		expect((await env.request(pngUpload.body.url)).status).toBe(404)
+
+		const downloadedPng = await env.request(pngUpload.body.url, { jar: aliceJar })
 		expect(downloadedPng.status).toBe(200)
 		expect(downloadedPng.headers.get('content-type')).toBe('image/png')
 		expect(downloadedPng.headers.get('x-content-type-options')).toBe('nosniff')
@@ -577,11 +580,12 @@ describe('v2 Web isolated integration acceptance', () => {
 		expect(Buffer.from(await downloadedPng.arrayBuffer())).toEqual(TINY_PNG)
 
 		const cachedPng = await env.request(pngUpload.body.url, {
+			jar: aliceJar,
 			headers: { 'if-none-match': pngEtag },
 		})
 		expect(cachedPng.status).toBe(304)
 
-		const downloadedTxt = await env.request(txtUpload.body.url)
+		const downloadedTxt = await env.request(txtUpload.body.url, { jar: aliceJar })
 		expect(downloadedTxt.status).toBe(200)
 		expect(downloadedTxt.headers.get('content-type')).toBe('text/plain')
 		expect(downloadedTxt.headers.get('content-disposition')).toContain('attachment')
