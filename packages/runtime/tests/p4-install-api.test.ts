@@ -370,7 +370,8 @@ describe('plugin install admin API', () => {
 				body: { error: { code: 'ADVISORY_BLOCKED', details: { advisory: { id: 'PXA-1' } } } },
 			})
 
-			host.runtime.getSudo().revoke(SESSION)
+			// Advance past the sudo TTL so the grant expires.
+			host.runtime.getSudo().grant(SESSION, 'password', Date.now() - 15 * 60 * 1000)
 			expect(await host.call('PUT', SAFETY, { autoDisable: false })).toMatchObject({
 				status: 403,
 				body: { error: { code: 'SUDO_REQUIRED' } },

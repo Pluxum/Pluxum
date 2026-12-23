@@ -2,14 +2,11 @@ import { definePlugin, ServiceUnavailableError } from '@pluxum/sdk'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
-	addKeyToKeyring,
 	createKeyring,
 	decryptSecret,
 	encryptSecret,
 	generateSecretKeyPair,
 	PluxumRuntime,
-	reencryptSecret,
-	removeKeyFromKeyring,
 	scanDestructiveSql,
 	topoSortPlugins,
 } from '../src/index'
@@ -66,12 +63,6 @@ describe('@pluxum/runtime core mechanics', () => {
 			{ id: 'b', inject: ['a'], provides: 'b' },
 		])
 		expect(cyclic.cycles).toEqual(['a', 'b'])
-
-		const dup = topoSortPlugins([
-			{ id: 'p1', provides: 'cache' },
-			{ id: 'p2', provides: 'cache' },
-		])
-		expect(dup.duplicateProviders).toEqual({ cache: ['p1', 'p2'] })
 	})
 
 	it('cascades restarts for both inject and optional dependents and proxies throw after stop', async () => {
@@ -296,8 +287,7 @@ describe('@pluxum/runtime core mechanics', () => {
 
 	it('encrypts secrets with jose X25519 JWE + AAD scope checks and rotates keyring zero-downtime', async () => {
 		const k1 = await generateSecretKeyPair('k1')
-		const k2 = await generateSecretKeyPair('k2')
-		let keyring = createKeyring([k1], 'k1')
+		const keyring = createKeyring([k1], 'k1')
 
 		const jwe = await encryptSecret(
 			k1.publicJwk,
@@ -322,25 +312,11 @@ describe('@pluxum/runtime core mechanics', () => {
 			decryptSecret(keyring, { pluginId: 'auth', secretKey: 'otherKey' }, jwe),
 		).rejects.toThrow(/scope mismatch/)
 
-		// Rotate key: add k2, re-encrypt, remove k1.
-		keyring = addKeyToKeyring(keyring, k2, true)
-		const rotatedJwe = await reencryptSecret(
-			keyring,
-			{ pluginId: 'auth', secretKey: 'oidc.clientSecret' },
-			jwe,
-		)
-		keyring = removeKeyFromKeyring(keyring, 'k1')
-
+		// Decrypting with a keyring that lacks `k1` fails.
+		const otherKeyring = createKeyring([await generateSecretKeyPair('k2')], 'k2')
 		await expect(
-			decryptSecret(keyring, { pluginId: 'auth', secretKey: 'oidc.clientSecret' }, jwe),
+			decryptSecret(otherKeyring, { pluginId: 'auth', secretKey: 'oidc.clientSecret' }, jwe),
 		).rejects.toThrow(/unknown keyring kid/)
-
-		const rotatedPlain = await decryptSecret(
-			keyring,
-			{ pluginId: 'auth', secretKey: 'oidc.clientSecret' },
-			rotatedJwe,
-		)
-		expect(rotatedPlain).toBe('super-secret-value')
 	})
 
 	it('detects destructive SQL DDL while ignoring comments and string literals', () => {

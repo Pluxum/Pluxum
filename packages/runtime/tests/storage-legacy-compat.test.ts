@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MemoryConfigStore } from '../src/config/store.ts'
 import { resolveRuntimeStorage } from '../src/infra/legacy-storage.ts'
@@ -132,26 +132,6 @@ async function startSimulatedS3Server(options: { requireAuth?: boolean } = {}) {
 	}
 }
 
-function encodePluxS3Components(value: string): string[] {
-	const alphabet = 'abcdefghijklmnopqrstuvwxyz234567'
-	const bytes = Buffer.from(value, 'utf8')
-	let bits = 0
-	let bitCount = 0
-	let encoded = ''
-	for (const byte of bytes) {
-		bits = (bits << 8) | byte
-		bitCount += 8
-		while (bitCount >= 5) {
-			bitCount -= 5
-			encoded += alphabet[(bits >>> bitCount) & 31]
-		}
-	}
-	if (bitCount > 0) encoded += alphabet[(bits << (5 - bitCount)) & 31]
-	const out: string[] = []
-	for (let i = 0; i < encoded.length; i += 100) out.push(encoded.slice(i, i + 100))
-	return out
-}
-
 const cleanups: Array<() => Promise<void>> = []
 afterEach(async () => {
 	while (cleanups.length > 0) {
@@ -211,7 +191,7 @@ describe('legacy S3 storage & object path compatibility', () => {
 		expect(await attachments.exists('avatars/u1/legacy.png')).toBe(false)
 	})
 
-	it('supports anonymous remote S3 and Pluxel legacy local bucket layouts', async () => {
+	it('supports anonymous remote S3 with unprefixed fallback', async () => {
 		const sim = await startSimulatedS3Server({ requireAuth: false })
 		cleanups.push(() => sim.close())
 		sim.seed('attachments/a1/anon.txt', 'hello-anon', 'text/plain')
@@ -223,95 +203,9 @@ describe('legacy S3 storage & object path compatibility', () => {
 		const anonObj = await anonMgr.forPlugin('attachments').get('attachments/a1/anon.txt')
 		expect(Buffer.from(anonObj?.body ?? []).toString('utf8')).toBe('hello-anon')
 		expect(sim.requests.some((r) => r.authorized)).toBe(false)
-
-		// Synthesize both SimpleLocalS3Client (`forum-buckets/<hex>`) and LocalS3Client (`v1/objects/.object`).
-		const legacyRoot = await makeTempDir('pluxum-legacy-local-')
-		const v2Root = await makeTempDir('pluxum-v2-local-')
-
-		const simpleKey = 'attachments/legacy-simple/doc.txt'
-		const simpleDigest = createHash('sha256').update(simpleKey, 'utf8').digest('hex')
-		const simpleDir = resolve(
-			legacyRoot,
-			'forum-buckets',
-			Buffer.from('local', 'utf8').toString('hex'),
-			simpleDigest.slice(0, 2),
-		)
-		await mkdir(simpleDir, { recursive: true })
-		await writeFile(resolve(simpleDir, `${simpleDigest}.bin`), 'simple-legacy-bytes', 'utf8')
-		await writeFile(
-			resolve(simpleDir, `${simpleDigest}.json`),
-			JSON.stringify({
-				key: simpleKey,
-				contentType: 'text/plain',
-				etag: createHash('sha256').update('simple-legacy-bytes').digest('hex'),
-				size: 19,
-				lastModified: new Date().toISOString(),
-			}),
-		)
-
-		const v1Key = 'avatars/u9/v1.png'
-		const v1Payload = Buffer.from([9, 8, 7, 6])
-		const v1ObjPath = resolve(
-			legacyRoot,
-			'buckets',
-			...encodePluxS3Components('local'),
-			'v1',
-			'objects',
-			...encodePluxS3Components(v1Key),
-			'.object',
-		)
-		await mkdir(dirname(v1ObjPath), { recursive: true })
-		const v1Header = Buffer.from(
-			JSON.stringify({
-				version: 1,
-				key: v1Key,
-				size: v1Payload.byteLength,
-				contentType: 'image/png',
-				etag: createHash('sha256').update(v1Payload).digest('hex'),
-				lastModifiedMs: Date.now(),
-				headers: {},
-			}),
-			'utf8',
-		)
-		const footer = Buffer.allocUnsafe(12)
-		footer.writeUInt32BE(v1Header.byteLength, 0)
-		Buffer.from('PLUXS301', 'ascii').copy(footer, 4)
-		await writeFile(v1ObjPath, Buffer.concat([v1Payload, v1Header, footer]))
-
-		const localMgr = new RuntimeStorageManager(
-			{ type: 'local', rootDir: v2Root },
-			{
-				legacyFallbacks: [
-					{
-						type: 'pluxel-local',
-						rootDir: legacyRoot,
-						bucketName: 'local',
-						plugins: ['attachments'],
-					},
-					{
-						type: 'pluxel-storage-local',
-						rootDir: legacyRoot,
-						bucketName: 'local',
-						plugins: ['attachments'],
-					},
-				],
-			},
-		)
-
-		const storage = localMgr.forPlugin('attachments')
-		expect(Buffer.from((await storage.get(simpleKey))?.body ?? []).toString('utf8')).toBe(
-			'simple-legacy-bytes',
-		)
-		expect([...((await storage.get(v1Key))?.body ?? [])]).toEqual([9, 8, 7, 6])
-		await storage.put('attachments/new/file.txt', 'v2-data', { contentType: 'text/plain' })
-		expect(
-			Buffer.from((await storage.get('attachments/new/file.txt'))?.body ?? []).toString('utf8'),
-		).toBe('v2-data')
-		await storage.delete(simpleKey)
-		expect(await storage.exists(simpleKey)).toBe(false)
 	})
 
-	it('resolves S3_BUCKETS and migrated pluxum.config/pluxum.secrets storage wiring in priority order', async () => {
+	it('resolves stored pluxum.config/pluxum.secrets storage wiring in priority order', async () => {
 		const sim = await startSimulatedS3Server({ requireAuth: true })
 		cleanups.push(() => sim.close())
 		sim.seed('attachments/legacy/readme.md', '# Hello', 'text/markdown')
@@ -356,7 +250,7 @@ describe('legacy S3 storage & object path compatibility', () => {
 			JSON.stringify({ accessKeyId: 'synth-id', secretAccessKey: 'synth-secret' }),
 		)
 
-		// 1. Migrated stored config + JWE secret resolves `media` bucket and reads unprefixed S3 objects.
+		// 1. Stored config + JWE secret resolves `media` bucket and reads unprefixed S3 objects.
 		const fromStored = await resolveRuntimeStorage({
 			dataDir,
 			env: {},
@@ -385,14 +279,32 @@ describe('legacy S3 storage & object path compatibility', () => {
 			).toString('utf8'),
 		).toBe('# Hello')
 
-		// 3. PLUXUM_STORAGE_LEGACY_COMPAT=false disables unprefixed fallback.
+		// 3. `legacyObjectCompat: false` in stored config disables unprefixed fallback.
+		await configStore.set(
+			'storage',
+			{
+				buckets: [
+					{
+						id: 'media',
+						backend: {
+							type: 'remote',
+							endpoint: sim.endpoint,
+							region: 'auto',
+							credentials: { type: 'vault', namespace: 'forum-storage' },
+						},
+					},
+				],
+				activeBucketId: 'media',
+				legacyObjectCompat: false,
+			},
+			1,
+		)
 		const noCompat = await resolveRuntimeStorage({
 			dataDir,
 			env: {
 				PLUXUM_STORAGE_S3_ENDPOINT: sim.endpoint,
 				PLUXUM_STORAGE_S3_ACCESS_KEY_ID: 'synth-id',
 				PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY: 'synth-secret',
-				PLUXUM_STORAGE_LEGACY_COMPAT: 'false',
 			},
 			configStore,
 			secretStore,
@@ -400,33 +312,5 @@ describe('legacy S3 storage & object path compatibility', () => {
 		expect(
 			await noCompat.manager.forPlugin('attachments').get('attachments/legacy/readme.md'),
 		).toBeNull()
-
-		// 4. Legacy S3_BUCKETS env works when stored storage config is absent.
-		const emptyConfigStore = new MemoryConfigStore()
-		await emptyConfigStore.set('attachments', { bucketId: 'media' }, 0)
-		const fromS3Buckets = await resolveRuntimeStorage({
-			dataDir,
-			env: {
-				S3_BUCKETS: JSON.stringify([
-					{
-						id: 'media',
-						backend: {
-							type: 'remote',
-							endpoint: sim.endpoint,
-							region: 'us-east-1',
-							credentials: { type: 'anonymous' },
-						},
-					},
-				]),
-			},
-			configStore: emptyConfigStore,
-			secretStore,
-		})
-		expect(fromS3Buckets.source).toBe('env-s3-buckets')
-		expect(fromS3Buckets.driver).toMatchObject({
-			type: 's3',
-			endpoint: sim.endpoint,
-			region: 'us-east-1',
-		})
 	})
 })

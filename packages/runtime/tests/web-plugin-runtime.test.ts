@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { PLUGIN_EPOCH_HEADER } from '../src/http'
-import { PluginEpochTracker } from '../src/web'
 import {
 	collectWebPluginPages,
 	findPluginPageConflicts,
@@ -8,21 +6,6 @@ import {
 	type PluginPageConflict,
 	type RegisteredWebPluginPage,
 } from '../src/web/pages.ts'
-
-describe('@pluxum/runtime/web frontend plugin helpers (P0.7)', () => {
-	it('detects X-Pluxum-Plugin-Epoch changes', () => {
-		const tracker = new PluginEpochTracker(1)
-		expect(tracker.needsFullReload).toBe(false)
-
-		expect(
-			tracker.observeResponse(new Response(null, { headers: { [PLUGIN_EPOCH_HEADER]: '1' } })),
-		).toBe(false)
-		expect(
-			tracker.observeResponse(new Response(null, { headers: { [PLUGIN_EPOCH_HEADER]: '2' } })),
-		).toBe(true)
-		expect(tracker.epoch).toBe(2)
-	})
-})
 
 describe('@pluxum/runtime/web plugin page matching (P3)', () => {
 	it('strips every trailing slash from the URL and from page patterns', () => {

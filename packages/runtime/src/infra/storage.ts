@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { access, mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import type { PluginStorage, StoredObject } from '@pluxum/sdk'
 import { S3mini } from 's3mini'
@@ -31,20 +31,6 @@ export type RuntimeLegacyStorageFallback =
 			Readonly<{
 				/** Read/exists/delete fallback to unprefixed keys on the primary driver (same S3 bucket or local dir). */
 				type: 'unprefixed'
-			}>)
-	| (LegacyFallbackBase &
-			Readonly<{
-				/** Read/exists/delete fallback to Pluxel `ForumStoragePlugin` local bucket (`<rootDir>/forum-buckets/<hex(bucketName)>`). */
-				type: 'pluxel-local'
-				rootDir: string
-				bucketName?: string
-			}>)
-	| (LegacyFallbackBase &
-			Readonly<{
-				/** Read/exists/delete fallback to `@pluxel/plugin-storage` `LocalS3Client` v1 layout (`<rootDir>/buckets/.../v1/objects/.../.object`). */
-				type: 'pluxel-storage-local'
-				rootDir: string
-				bucketName?: string
 			}>)
 	| (LegacyFallbackBase & RuntimeStorageS3Config)
 
@@ -176,134 +162,6 @@ function createHashedLocalBackend(objectsDir: string): StorageBackend {
 	}
 }
 
-const PLUXS3_BASE32_ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567'
-const PLUXS3_PATH_CHUNK_LENGTH = 100
-const PLUXS3_FOOTER_MAGIC = Buffer.from('PLUXS301', 'ascii')
-const PLUXS3_FOOTER_BYTES = 4 + PLUXS3_FOOTER_MAGIC.byteLength
-const PLUXS3_MAX_HEADER_BYTES = 64 * 1024
-
-function encodePluxS3PathComponents(value: string): string[] {
-	const bytes = Buffer.from(value, 'utf8')
-	let bits = 0
-	let bitCount = 0
-	let encoded = ''
-	for (const byte of bytes) {
-		bits = (bits << 8) | byte
-		bitCount += 8
-		while (bitCount >= 5) {
-			bitCount -= 5
-			encoded += PLUXS3_BASE32_ALPHABET[(bits >>> bitCount) & 31]
-		}
-	}
-	if (bitCount > 0) encoded += PLUXS3_BASE32_ALPHABET[(bits << (5 - bitCount)) & 31]
-	const components: string[] = []
-	for (let offset = 0; offset < encoded.length; offset += PLUXS3_PATH_CHUNK_LENGTH) {
-		components.push(encoded.slice(offset, offset + PLUXS3_PATH_CHUNK_LENGTH))
-	}
-	return components
-}
-
-async function readExact(
-	file: Awaited<ReturnType<typeof open>>,
-	target: Buffer,
-	offset = 0,
-): Promise<void> {
-	if (offset >= target.byteLength) return
-	const { bytesRead } = await file.read(target, offset, target.byteLength - offset, offset)
-	if (bytesRead === 0) return
-	await readExact(file, target, offset + bytesRead)
-}
-
-async function readPluxelStorageV1Object(
-	objectPath: string,
-	readBody: boolean,
-): Promise<StoredObject | null> {
-	let file
-	try {
-		file = await open(objectPath, 'r')
-	} catch (error) {
-		if (isEnoent(error)) return null
-		throw error
-	}
-	try {
-		const info = await file.stat()
-		if (!info.isFile() || info.size < PLUXS3_FOOTER_BYTES) {
-			throw new Error(`Corrupt Pluxel v1 local object: ${objectPath}`)
-		}
-		const footer = Buffer.allocUnsafe(PLUXS3_FOOTER_BYTES)
-		await file.read(footer, 0, PLUXS3_FOOTER_BYTES, info.size - PLUXS3_FOOTER_BYTES)
-		if (!footer.subarray(4).equals(PLUXS3_FOOTER_MAGIC)) {
-			throw new Error(`Invalid Pluxel v1 local object footer: ${objectPath}`)
-		}
-		const headerLength = footer.readUInt32BE(0)
-		if (headerLength === 0 || headerLength > PLUXS3_MAX_HEADER_BYTES) {
-			throw new Error(`Invalid Pluxel v1 local object header length: ${objectPath}`)
-		}
-		const headerStart = info.size - PLUXS3_FOOTER_BYTES - headerLength
-		if (headerStart < 0) {
-			throw new Error(`Corrupt Pluxel v1 local object layout: ${objectPath}`)
-		}
-		const headerBytes = Buffer.allocUnsafe(headerLength)
-		await file.read(headerBytes, 0, headerLength, headerStart)
-		const parsed: unknown = JSON.parse(headerBytes.toString('utf8'))
-		if (
-			typeof parsed !== 'object' ||
-			parsed === null ||
-			Reflect.get(parsed, 'version') !== 1 ||
-			Reflect.get(parsed, 'size') !== headerStart
-		) {
-			throw new Error(`Invalid Pluxel v1 local object metadata: ${objectPath}`)
-		}
-		const body = Buffer.allocUnsafe(readBody ? headerStart : 0)
-		if (readBody && headerStart > 0) {
-			await readExact(file, body)
-		}
-		const contentType = Reflect.get(parsed, 'contentType')
-		const etag = Reflect.get(parsed, 'etag')
-		return {
-			body: new Uint8Array(body),
-			contentType: typeof contentType === 'string' ? contentType : 'application/octet-stream',
-			etag: typeof etag === 'string' ? etag : undefined,
-		}
-	} finally {
-		await file.close().catch(() => {})
-	}
-}
-
-function createPluxelStorageV1LocalBackend(rootDir: string, bucketName: string): StorageBackend {
-	const objectsRoot = resolve(
-		rootDir,
-		'buckets',
-		...encodePluxS3PathComponents(bucketName),
-		'v1',
-		'objects',
-	)
-	const objectPath = (key: string) =>
-		resolve(objectsRoot, ...encodePluxS3PathComponents(key), '.object')
-
-	return {
-		async put() {
-			throw new Error('Legacy Pluxel local storage fallback does not accept writes')
-		},
-		async get(key) {
-			return readPluxelStorageV1Object(objectPath(key), true)
-		},
-		async delete(key) {
-			await unlink(objectPath(key)).catch(ignoreEnoent)
-		},
-		async exists(key) {
-			try {
-				const target = objectPath(key)
-				const info = await stat(target)
-				return info.isFile() && (await readPluxelStorageV1Object(target, false)) !== null
-			} catch (error) {
-				if (isEnoent(error)) return false
-				throw error
-			}
-		},
-	}
-}
-
 export class RuntimeStorageManager {
 	private readonly primary: StorageBackend
 	private readonly legacyFallbacks: readonly ActiveLegacyFallback[]
@@ -318,24 +176,6 @@ export class RuntimeStorageManager {
 			const readOnly = fallback.readOnly ?? false
 			if (fallback.type === 'unprefixed') {
 				return { backend: this.primary, plugins, readOnly }
-			}
-			if (fallback.type === 'pluxel-local') {
-				const safeBucket = Buffer.from(fallback.bucketName ?? 'default', 'utf8').toString('hex')
-				return {
-					backend: createHashedLocalBackend(resolve(fallback.rootDir, 'forum-buckets', safeBucket)),
-					plugins,
-					readOnly,
-				}
-			}
-			if (fallback.type === 'pluxel-storage-local') {
-				return {
-					backend: createPluxelStorageV1LocalBackend(
-						resolve(fallback.rootDir),
-						fallback.bucketName ?? 'default',
-					),
-					plugins,
-					readOnly,
-				}
 			}
 			return { backend: createS3Backend(fallback), plugins, readOnly }
 		})

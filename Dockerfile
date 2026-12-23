@@ -20,12 +20,14 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 	deploy --prod --ignore-scripts /out/web
 
 FROM ${NODE_IMAGE} AS pluxum
+ARG PLUXUM_VERSION=0.0.0
 LABEL org.opencontainers.image.source=https://github.com/itzdrli/Pluxum \
 	org.opencontainers.image.description="Pluxum forum (single-process React Router SSR + Hono API + PluxumRuntime)" \
 	org.opencontainers.image.licenses=AGPL-3.0-only
 ENV NODE_ENV=production \
 	HOST=0.0.0.0 \
 	PORT=3000 \
+	PLUXUM_VERSION=${PLUXUM_VERSION} \
 	PLUXUM_DATA_DIR=/data \
 	FONT_FILES='["/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"]'
 # CA certificates for outbound HTTPS / OIDC, and a CJK font for social card images (see FONT_FILES).

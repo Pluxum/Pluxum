@@ -2,14 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { chmod, link, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { decodeProtectedHeader } from 'jose'
-import { ensureRuntimeSystemSchema, runTx, type RuntimeDatabase } from '../db/driver.ts'
-import { isEnoent, runSequential } from '../internal.ts'
+import { ensureRuntimeSystemSchema, type RuntimeDatabase } from '../db/driver.ts'
+import { isEnoent } from '../internal.ts'
 import {
 	createKeyring,
 	decryptSecret,
 	encryptSecret,
 	generateSecretKeyPair,
-	reencryptSecret,
 	SECRET_JWE_ALG,
 	SECRET_JWE_ENC,
 	type SecretKeyPair,
@@ -154,8 +153,6 @@ export class MemorySecretStore extends CachedSecretStore {
 }
 
 export class PgSecretStore extends CachedSecretStore {
-	private readonly db: RuntimeDatabase
-
 	constructor(db: RuntimeDatabase, keyring: SecretKeyring) {
 		super(
 			{
@@ -197,58 +194,6 @@ export class PgSecretStore extends CachedSecretStore {
 			},
 			keyring,
 		)
-		this.db = db
-	}
-
-	/**
-	 * Re-encrypts every secret not already under `nextKeyring.currentKid` (judged by both the
-	 * `kid` column and the JWE protected header) inside one transaction, serialized across
-	 * processes by an advisory lock.
-	 */
-	async rotateAll(nextKeyring: SecretKeyring): Promise<number> {
-		await ensureRuntimeSystemSchema(this.db)
-		const rotated = await this.db.withAdvisoryLock('pluxum:secrets:rotate', (session) =>
-			runTx(session, async (tx) => {
-				const res = await tx.execute(
-					`SELECT "plugin_id", "secret_key", "jwe", "kid" FROM "pluxum"."secrets"
-					 ORDER BY "plugin_id", "secret_key" FOR UPDATE`,
-				)
-				const pending = res.rows.flatMap((row) => {
-					const pluginId = typeof row.plugin_id === 'string' ? row.plugin_id : undefined
-					const secretKey = typeof row.secret_key === 'string' ? row.secret_key : undefined
-					const jwe = typeof row.jwe === 'string' ? row.jwe : undefined
-					if (!pluginId || !secretKey || !jwe) return []
-					if (row.kid === nextKeyring.currentKid && headerKid(jwe) === nextKeyring.currentKid) {
-						return []
-					}
-					return [{ pluginId, secretKey, jwe }]
-				})
-				await runSequential(pending, async (item) => {
-					const nextJwe = await reencryptSecret(
-						nextKeyring,
-						{ pluginId: item.pluginId, secretKey: item.secretKey },
-						item.jwe,
-					)
-					await tx.execute(
-						`UPDATE "pluxum"."secrets" SET "jwe" = $3, "kid" = $4, "updated_at" = now()
-						 WHERE "plugin_id" = $1 AND "secret_key" = $2`,
-						[item.pluginId, item.secretKey, nextJwe, nextKeyring.currentKid],
-					)
-				})
-				return pending.length
-			}),
-		)
-		this.plaintextCache.clear()
-		return rotated
-	}
-}
-
-function headerKid(jwe: string): string | undefined {
-	try {
-		const kid = decodeProtectedHeader(jwe).kid
-		return typeof kid === 'string' ? kid : undefined
-	} catch {
-		return undefined
 	}
 }
 

@@ -36,13 +36,10 @@ export {
 	type SecretInput,
 } from './lifecycle/container.ts'
 export {
-	addKeyToKeyring,
 	createKeyring,
 	decryptSecret,
 	encryptSecret,
 	generateSecretKeyPair,
-	reencryptSecret,
-	removeKeyFromKeyring,
 	SECRET_JWE_ALG,
 	SECRET_JWE_ENC,
 	type SecretKeyPair,
@@ -111,7 +108,6 @@ export {
 	LegacyStorageBucketSchema,
 	LegacyStorageBucketsSchema,
 	MigratedStorageConfigSchema,
-	parseS3BucketsJson,
 	resolveRuntimeStorage,
 	S3AccessKeyCredentialsSchema,
 	selectLegacyBucket,
@@ -130,18 +126,13 @@ export {
 	MemoryAuditLogStore,
 	PgAuditLogStore,
 	serializeAuditLogCsv,
-	serializeAuditLogJson,
 	type AuditLogEntry,
 	type AuditLogFilter,
 	type AuditLogPage,
 	type AuditLogStore,
 	type RecordAuditLogInput,
 } from './audit/store.ts'
-export {
-	filterPluginsForSafeMode,
-	isSafeModeEnabled,
-	type SafeModeFilterResult,
-} from './loader/safe-mode.ts'
+export { isSafeModeEnabled } from './loader/safe-mode.ts'
 export {
 	EventLoopMonitor,
 	PluginMetricsRegistry,

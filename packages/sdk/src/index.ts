@@ -26,7 +26,9 @@ export type * from './services.ts'
  *
  * - 1.1.0: the `post.reactions` slot, `useNavigationGuard` and `whenPageUnlocks` in `@pluxum/ui`.
  * - 1.2.0: `rate` on ext actions, `forum.screenText`, `anonymous` and `scheduled` on write events,
- *   `ownerId` on a bot's principal.
+ *   `ownerId` on a bot's principal. Removed unused web exports (`commands`, `hotkeys`, `admin.pages`,
+ *   `WebPluginProvider`, `WebPluginContext`, `useForum`, `usePluginConfig`, `PluginSlot`), which
+ *   the host never mounted or read.
  */
 export const PLUGIN_API_VERSION = '1.2.0'
 
@@ -502,7 +504,6 @@ export interface PluxumPackageMetadata {
 	readonly optional?: readonly string[]
 	readonly provides?: string | null
 	readonly capabilities?: PluxumCapabilitiesManifest
-	readonly legacyExtId?: string
 	readonly entry?: string
 }
 

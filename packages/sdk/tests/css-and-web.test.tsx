@@ -1,15 +1,9 @@
 // @vitest-environment happy-dom
-import { act, type ReactElement } from 'react'
+import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 import { validatePluginCss } from '../src/build'
-import {
-	defineWebPlugin,
-	PluginSlot,
-	useForum,
-	usePluginConfig,
-	WebPluginProvider,
-} from '../src/web'
+import { defineWebPlugin, PluginErrorBoundary } from '../src/web'
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -48,25 +42,18 @@ body { margin: 0; }
 	})
 })
 
-function BrokenBanner() {
+function BrokenBanner(): ReactNode {
 	throw new Error('boom from broken slot')
 }
 
 function HealthyBanner() {
-	const forum = useForum()
-	const cfg = usePluginConfig('healthy')
-	const greeting = typeof cfg?.greeting === 'string' ? cfg.greeting : ''
-	return (
-		<span>
-			site={String(forum.siteName)} greeting={greeting}
-		</span>
-	)
+	return <span>healthy-banner</span>
 }
 
-describe('@pluxum/sdk/web slot runtime and ErrorBoundary isolation', () => {
-	it('provides forum/config hooks and isolates failing slot components', () => {
-		const broken = defineWebPlugin({ slots: { 'home.banner': BrokenBanner } })
-		const healthy = defineWebPlugin({ slots: { 'home.banner': HealthyBanner } })
+describe('@pluxum/sdk/web PluginErrorBoundary isolation', () => {
+	it('isolates failing components so healthy siblings continue rendering', () => {
+		const spec = defineWebPlugin({ slots: { 'home.banner': HealthyBanner } })
+		expect(Object.isFrozen(spec)).toBe(true)
 
 		const container = document.createElement('div')
 		document.body.append(container)
@@ -74,23 +61,18 @@ describe('@pluxum/sdk/web slot runtime and ErrorBoundary isolation', () => {
 		try {
 			act(() => {
 				root.render(
-					<WebPluginProvider
-						value={{
-							epoch: 2,
-							plugins: [
-								{ id: 'broken', spec: broken },
-								{ id: 'healthy', spec: healthy },
-							],
-							pluginConfigs: { healthy: { greeting: 'hello-world' } },
-							forum: { siteName: 'Pluxum' },
-						}}
-					>
-						<PluginSlot name="home.banner" />
-					</WebPluginProvider>,
+					<div>
+						<PluginErrorBoundary pluginId="broken">
+							<BrokenBanner />
+						</PluginErrorBoundary>
+						<PluginErrorBoundary pluginId="healthy">
+							<HealthyBanner />
+						</PluginErrorBoundary>
+					</div>,
 				)
 			})
 			expect(container.innerHTML).toContain('data-plugin-error="broken"')
-			expect(container.innerHTML).toContain('site=Pluxum greeting=hello-world')
+			expect(container.innerHTML).toContain('healthy-banner')
 		} finally {
 			act(() => {
 				root.unmount()
@@ -167,74 +149,5 @@ describe('@pluxum/sdk/build CSS validator hardening (P3)', () => {
 			validatePluginCss(`@layer plugin { :where(.card, .panel) .title { color: red; } }`),
 		).toEqual([])
 		expect(validatePluginCss(`@layer plugin { .card:is(.a, .b) { color: red; } }`)).toEqual([])
-	})
-})
-
-function ConfigProbe(props: { readonly id: string }) {
-	const cfg = usePluginConfig(props.id)
-	return <span>cfg={cfg === undefined ? 'none' : JSON.stringify(cfg)}</span>
-}
-
-function render(element: ReactElement): string {
-	const container = document.createElement('div')
-	document.body.append(container)
-	const root = createRoot(container)
-	try {
-		act(() => {
-			root.render(element)
-		})
-		return container.innerHTML
-	} finally {
-		act(() => {
-			root.unmount()
-		})
-		container.remove()
-	}
-}
-
-describe('@pluxum/sdk/web P3 hook and slot fixes', () => {
-	it('usePluginConfig ignores prototype keys', () => {
-		const value = {
-			epoch: 1,
-			plugins: [],
-			pluginConfigs: { real: { a: 1 } },
-			forum: {},
-		}
-		for (const key of ['toString', '__proto__', 'constructor', 'hasOwnProperty']) {
-			expect(
-				render(
-					<WebPluginProvider value={value}>
-						<ConfigProbe id={key} />
-					</WebPluginProvider>,
-				),
-			).toContain('cfg=none')
-		}
-		expect(
-			render(
-				<WebPluginProvider value={value}>
-					<ConfigProbe id="real" />
-				</WebPluginProvider>,
-			),
-		).toContain('cfg={"a":1}')
-	})
-
-	it('PluginSlot renders nothing when no plugin fills the slot', () => {
-		const other = defineWebPlugin({ slots: { 'home.banner': () => <b>x</b> } })
-		const html = render(
-			<WebPluginProvider
-				value={{ epoch: 1, plugins: [{ id: 'other', spec: other }], pluginConfigs: {}, forum: {} }}
-			>
-				<PluginSlot name="thread.footer" />
-			</WebPluginProvider>,
-		)
-		expect(html).toBe('')
-		const filled = render(
-			<WebPluginProvider
-				value={{ epoch: 1, plugins: [{ id: 'other', spec: other }], pluginConfigs: {}, forum: {} }}
-			>
-				<PluginSlot name="home.banner" />
-			</WebPluginProvider>,
-		)
-		expect(filled).toContain('data-plugin-slot="home.banner"')
 	})
 })

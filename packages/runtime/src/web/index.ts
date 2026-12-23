@@ -2,7 +2,6 @@ import { FRONTEND_SHARED_MODULES } from '@pluxum/sdk/web'
 import { createRequire } from 'node:module'
 import { resolve as pathResolve } from 'node:path'
 import type { Plugin as VitePlugin } from 'vite'
-import { PLUGIN_EPOCH_HEADER } from '../http/constants.ts'
 
 const VIRTUAL_SHARED_PREFIX = '\0pluxum-shared:'
 
@@ -124,43 +123,6 @@ export function pluxumSharedModulesVite(options: PluxumSharedModulesViteOptions 
 				source: `${JSON.stringify({ imports }, null, 2)}\n`,
 			})
 		},
-	}
-}
-
-/**
- * Tracks `X-Pluxum-Plugin-Epoch` returned by API calls on the client so SPA navigation
- * falls back to a full document reload once plugins are installed/reloaded on the server.
- */
-export class PluginEpochTracker {
-	private currentEpoch: number | null
-	private needsReload = false
-
-	constructor(initialEpoch: number | null = null) {
-		this.currentEpoch = initialEpoch
-	}
-
-	get epoch(): number | null {
-		return this.currentEpoch
-	}
-
-	get needsFullReload(): boolean {
-		return this.needsReload
-	}
-
-	observeResponse(response: Pick<Response, 'headers'>): boolean {
-		const raw = response.headers.get(PLUGIN_EPOCH_HEADER)
-		if (!raw) return this.needsReload
-		const parsed = Number(raw)
-		if (!Number.isSafeInteger(parsed) || parsed <= 0) return this.needsReload
-		if (this.currentEpoch === null) {
-			this.currentEpoch = parsed
-			return this.needsReload
-		}
-		if (parsed !== this.currentEpoch) {
-			this.currentEpoch = parsed
-			this.needsReload = true
-		}
-		return this.needsReload
 	}
 }
 

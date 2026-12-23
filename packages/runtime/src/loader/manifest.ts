@@ -37,7 +37,6 @@ export interface TopoSortResult {
 	readonly order: readonly string[]
 	readonly missingDependencies: readonly MissingDependencyInfo[]
 	readonly cycles: readonly string[]
-	readonly duplicateProviders: Readonly<Record<string, readonly string[]>>
 }
 
 const strings = z.array(z.string())
@@ -75,7 +74,6 @@ const PackageJson = z.object({
 		optional: strings.default([]),
 		provides: z.string().nullable().default(null),
 		capabilities: Capabilities.optional(),
-		legacyExtId: z.string().optional(),
 		entry: z.string().optional(),
 	}),
 })
@@ -196,11 +194,6 @@ export function topoSortPlugins(descriptors: readonly PluginTopologyDescriptor[]
 	}
 	const providerOf = (service: string): string | undefined => providersByService.get(service)?.[0]
 
-	const duplicateProviders: Record<string, readonly string[]> = {}
-	for (const [service, ids] of providersByService) {
-		if (ids.length > 1) duplicateProviders[service] = ids
-	}
-
 	const blocked = new Map<string, Set<string>>()
 	let changed = true
 	while (changed) {
@@ -278,6 +271,5 @@ export function topoSortPlugins(descriptors: readonly PluginTopologyDescriptor[]
 		order,
 		missingDependencies,
 		cycles,
-		duplicateProviders,
 	}
 }

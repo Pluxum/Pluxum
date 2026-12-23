@@ -70,9 +70,6 @@ const workspacePackageNames = new Set(
 for (const { manifestPath, manifest } of packageManifests) {
 	for (const field of dependencyFields) {
 		for (const [name, specifier] of Object.entries(manifest[field] ?? {})) {
-			if (name.startsWith('@pluxel/')) {
-				errors.push(`${relative(manifestPath)}: ${field}.${name} must not depend on @pluxel/*`)
-			}
 			// A `*-peer` catalog holds published peer ranges only; installs use the main catalog.
 			const catalogNames = (catalogEntries.get(name) ?? []).filter(
 				(catalogName) => field === 'peerDependencies' || !isPeerCatalog(catalogName),
@@ -97,9 +94,6 @@ const reusablePackageSources = await Promise.all(
 )
 for (const { packageRoot, sources } of reusablePackageSources) {
 	const rel = relative(packageRoot)
-	if (/^\s*@Plugin\s*\(\s*\{/m.test(sources)) {
-		errors.push(`${rel} declares a legacy @Plugin; move it to plugins/ or an app fixture`)
-	}
 	if (
 		rel !== 'packages/sdk' &&
 		rel !== 'packages/runtime' &&
@@ -107,18 +101,6 @@ for (const { packageRoot, sources } of reusablePackageSources) {
 	) {
 		errors.push(`${rel} declares a concrete plugin; move it to plugins/ or an app fixture`)
 	}
-}
-
-const legacyFiles = await Promise.all(
-	pluginPackageRoots.flat().flatMap((pluginRoot) =>
-		['src/workbench.ts', 'src/workbench.md'].map(async (legacyFile) => {
-			const fullPath = resolve(pluginRoot, legacyFile)
-			return (await isFile(fullPath)) ? fullPath : undefined
-		}),
-	),
-)
-for (const legacyFile of legacyFiles.filter(Boolean)) {
-	errors.push(`${relative(legacyFile)} is a legacy Workbench file`)
 }
 
 if (errors.length > 0) {

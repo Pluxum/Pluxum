@@ -19,10 +19,11 @@
 - 开发服务：`pnpm dev` 在前台启动单进程 `apps/web`（`:3000`）。生产部署走 Docker（`Dockerfile` / `compose.yaml`，见 `docs/deploy.md`）。
 - 检查与构建：
   - `pnpm run check` / `pnpm run fix`：运行 Oxfmt 与 Oxlint（含类型检查与 `@pluxum/sdk/oxlint` 跨插件隔离规则）。
-  - `pnpm run governance`：运行 `scripts/check-workspace-governance.mjs`，校验 workspace catalog、禁止 `@pluxel/*` 残留及插件目录规范。
+  - `pnpm run governance`：运行 `scripts/check-workspace-governance.mjs`，校验 workspace catalog 及插件目录规范。
   - `pnpm run build`：按依赖顺序编译全部 `packages/*` 与 `plugins/*`，最后执行 `apps/web` 的 `react-router build`。
   - `pnpm run test`：各包 `vitest run`；需要先 `pnpm run build`（测试会加载依赖包的 `dist`）。
   - `pnpm run verify`（CI 同样运行它）：依次执行 `governance`、`check`、`build`、`test` 与 `apps/web` 的类型检查。
+  - 插件编写指南见 `docs/plugins.md`。
 
 ## 约束
 

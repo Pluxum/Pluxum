@@ -75,7 +75,6 @@
 		"zod": "catalog:validation"
 	},
 	"devDependencies": {
-		"@electric-sql/pglite-tools": "catalog:tooling",
 		"@types/node": "catalog:tooling",
 		"@types/npm-registry-fetch": "catalog:tooling",
 		"@types/pg": "catalog:tooling",
@@ -110,6 +109,10 @@
 			"./web": {
 				"types": "./dist/web/index.d.mts",
 				"default": "./dist/web/index.mjs"
+			},
+			"./web/pages": {
+				"types": "./dist/web/pages.d.mts",
+				"default": "./dist/web/pages.mjs"
 			},
 			"./testing": {
 				"types": "./dist/testing/index.d.mts",

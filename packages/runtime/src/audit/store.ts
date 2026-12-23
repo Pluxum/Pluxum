@@ -280,22 +280,6 @@ export class PgAuditLogStore implements AuditLogStore {
 	}
 }
 
-export function serializeAuditLogJson(entries: readonly AuditLogEntry[]): string {
-	return JSON.stringify(
-		entries.map((entry) => ({
-			id: entry.id,
-			actorId: entry.actorId,
-			action: entry.action,
-			targetType: entry.targetType,
-			targetId: entry.targetId,
-			detail: entry.detail,
-			createdAt: entry.createdAt.toISOString(),
-		})),
-		null,
-		2,
-	)
-}
-
 const FORMULA_TRIGGER_RE = /^[=+\-@\t\r]/
 
 function escapeCsvCell(value: string): string {

@@ -554,7 +554,7 @@ describe('PluginInstallerEngine', () => {
 		await expect(
 			engine.confirmInstall({
 				sessionId: 'admin-session',
-				stagedReview: staged,
+				reviewId: staged.reviewId,
 				async runMigrations() {
 					throw new Error('migration exploded')
 				},
@@ -590,7 +590,7 @@ describe('PluginInstallerEngine', () => {
 		})
 	})
 
-	it('handles upgrade version retention, rollback, restart threshold, and uninstall with audit logs', async () => {
+	it('handles upgrade version retention, rollback, and uninstall with audit logs', async () => {
 		const now = Date.UTC(2026, 11, 20, 12, 0, 0)
 		const sudo = new SudoManager()
 		sudo.grant('admin-session', 'oidc', now)
@@ -600,7 +600,6 @@ describe('PluginInstallerEngine', () => {
 			registryStore,
 			sudo,
 			auditLog,
-			restartThreshold: 3,
 			now: () => now,
 		})
 
@@ -620,7 +619,7 @@ describe('PluginInstallerEngine', () => {
 			now,
 		})
 		expect(installRes.action).toBe('plugin.install')
-		expect(engine.getReloadCount()).toBe(0)
+		expect(installRes.reloadCount).toBe(0)
 
 		const v2Staged = await engine.stageReview({
 			stagedDir: v2Dir,
@@ -634,7 +633,7 @@ describe('PluginInstallerEngine', () => {
 		})
 		expect(upgradeRes.action).toBe('plugin.upgrade')
 		expect(upgradeRes.previousVersion).toBe('1.0.0')
-		expect(engine.getReloadCount()).toBe(1)
+		expect(upgradeRes.reloadCount).toBe(1)
 		expect(engine.isRestartSuggested()).toBe(false)
 
 		// Previous version is retained for rollback.
@@ -669,10 +668,10 @@ describe('PluginInstallerEngine', () => {
 		expect(rollbackRes.plugin.version).toBe('1.0.0')
 		expect(rollbackRes.version.active).toBe(true)
 		expect((await registryStore.getVersion('notes', '2.0.0'))?.active).toBe(false)
-		expect(engine.getReloadCount()).toBe(2)
+		expect(rollbackRes.reloadCount).toBe(2)
 		expect(engine.isRestartSuggested()).toBe(false)
 
-		// One more rollback triggers custom restartThreshold=3.
+		// Custom threshold passed directly to isRestartSuggested.
 		const rollbackRes2 = await engine.rollbackToVersion({
 			sessionId: 'admin-session',
 			actorId: 'admin-1',
@@ -681,13 +680,12 @@ describe('PluginInstallerEngine', () => {
 			now: now + 3000,
 		})
 		expect(rollbackRes2.reloadCount).toBe(3)
-		expect(rollbackRes2.restartSuggested).toBe(true)
+		expect(engine.isRestartSuggested(3)).toBe(true)
 		expect(engine.isRestartSuggested(10)).toBe(false)
 
 		// Uninstall enforces sudo.
-		sudo.revoke('admin-session')
 		await expect(
-			engine.uninstall({ sessionId: 'admin-session', pluginId: 'notes' }),
+			engine.uninstall({ sessionId: 'other-session', pluginId: 'notes' }),
 		).rejects.toBeInstanceOf(SudoRequiredError)
 
 		sudo.grant('admin-session', 'password', now + 4000)
@@ -705,7 +703,6 @@ describe('PluginInstallerEngine', () => {
 		expect(uninstallRes.deleted).toBe(true)
 		// ESM modules cannot be unloaded: uninstalling counts as a reload too.
 		expect(uninstallRes.reloadCount).toBe(4)
-		expect(engine.getReloadCount()).toBe(4)
 		expect(uninstallRes.previousVersion).toBe('2.0.0')
 		expect(await registryStore.getPlugin('notes')).toBeNull()
 
@@ -718,7 +715,7 @@ describe('PluginInstallerEngine', () => {
 			'plugin.install',
 		])
 	})
-	it('rejects forged or tampered staged reviews that were not produced by stageReview', async () => {
+	it('rejects unknown review IDs and mismatched review digests', async () => {
 		const now = Date.UTC(2026, 11, 20, 12, 0, 0)
 		const sudo = new SudoManager()
 		sudo.grant('admin-session', 'password', now)
@@ -740,30 +737,28 @@ describe('PluginInstallerEngine', () => {
 		})
 		const foreign = await otherEngine.stageReview({ stagedDir: dir, source: 'forged' })
 		await expect(
-			engine.confirmInstall({ sessionId: 'admin-session', stagedReview: foreign }),
+			engine.confirmInstall({ sessionId: 'admin-session', reviewId: foreign.reviewId }),
 		).rejects.toMatchObject({ code: 'INVALID_REVIEW' })
 
 		const staged = await engine.stageReview({
 			stagedDir: dir,
 			publishedAt: now - 48 * 60 * 60 * 1000,
 		})
-		// Same reviewId, different digest (e.g. a hand-edited review object).
+		// Same reviewId, mismatched expectedReviewDigest.
 		await expect(
 			engine.confirmInstall({
 				sessionId: 'admin-session',
-				stagedReview: { ...staged, reviewDigest: '0'.repeat(64) },
+				reviewId: staged.reviewId,
+				expectedReviewDigest: '0'.repeat(64),
 			}),
 		).rejects.toMatchObject({ code: 'INVALID_REVIEW' })
-		// Matching id/digest but a swapped review payload: the stored review is what gets installed.
+		// Valid reviewId and digest confirms the stored review.
 		const result = await engine.confirmInstall({
 			sessionId: 'admin-session',
-			stagedReview: {
-				...staged,
-				review: { ...staged.review, symlinkViolations: [], cooldownBlocked: false, id: 'evil' },
-			},
+			reviewId: staged.reviewId,
+			expectedReviewDigest: staged.reviewDigest,
 		})
 		expect(result.plugin.id).toBe('forge-target')
-		expect(await registryStore.getPlugin('evil')).toBeNull()
 	})
 
 	it('re-verifies staged files before migrating and before activating (TOCTOU)', async () => {

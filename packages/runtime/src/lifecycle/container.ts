@@ -1083,8 +1083,8 @@ export class PluxumRuntime {
 			entry.enabled && !(this.safeMode && entry.source === 'external')
 		const candidates = new Set(ids)
 		for (const entry of this.plugins.values()) {
-			const waiting = entry.status === 'stopped' || entry.status === 'missing-deps'
-			if (waiting && mayRun(entry)) candidates.add(entry.id)
+			// Only plugins paused for a missing service auto-resume; an explicitly stopped one stays stopped.
+			if (entry.status === 'missing-deps' && mayRun(entry)) candidates.add(entry.id)
 		}
 		const sorted = this.startOrder()
 		// The sort leaves out plugins without a provider; named ones still report what they miss.

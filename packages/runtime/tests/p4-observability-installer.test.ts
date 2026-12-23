@@ -437,18 +437,6 @@ describe('SudoManager', () => {
 		const atExpiry = t0 + DEFAULT_SUDO_TTL_MS
 		expect(manager.status('sess-1', atExpiry)).toEqual({ active: false, remainingMs: 0 })
 		expect(() => manager.require('sess-1', atExpiry)).toThrow(SudoRequiredError)
-
-		// Prune removes only expired sessions.
-		manager.grant('sess-old', 'password', t0)
-		manager.grant('sess-new', 'oidc', t0 + 500_000)
-		expect(manager.prune(atExpiry)).toBe(1)
-		expect(manager.status('sess-old', atExpiry).active).toBe(false)
-		expect(manager.status('sess-new', atExpiry).active).toBe(true)
-
-		// Revoke removes active session.
-		expect(manager.revoke('sess-new')).toBe(true)
-		expect(manager.revoke('sess-new')).toBe(false)
-		expect(manager.status('sess-new', atExpiry).active).toBe(false)
 	})
 
 	it('validates constructor ttlMs and empty sessionId', () => {

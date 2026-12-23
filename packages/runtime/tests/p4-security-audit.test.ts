@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { CompactEncrypt, decodeProtectedHeader, importJWK } from 'jose'
+import { CompactEncrypt, importJWK } from 'jose'
 import { Client, Pool } from 'pg'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -10,7 +10,6 @@ import {
 	MemoryAuditLogStore,
 	PgAuditLogStore,
 	serializeAuditLogCsv,
-	serializeAuditLogJson,
 } from '../src/audit/store.ts'
 import {
 	createPgliteRuntimeDatabase,
@@ -21,7 +20,7 @@ import {
 } from '../src/db/driver.ts'
 import { createPluxumHttpApp, serveSafeFile } from '../src/http/index.ts'
 import { PluxumRuntime } from '../src/lifecycle/container.ts'
-import { filterPluginsForSafeMode, isSafeModeEnabled } from '../src/loader/safe-mode.ts'
+import { isSafeModeEnabled } from '../src/loader/safe-mode.ts'
 import { readMigrationsFromDir, runPluginMigrations } from '../src/migrate/runner.ts'
 import { scanDestructiveSql } from '../src/migrate/sql-safety.ts'
 import {
@@ -439,13 +438,6 @@ describe('MemoryAuditLogStore and serializers (P4 audit)', () => {
 			},
 		]
 
-		const json: unknown = JSON.parse(serializeAuditLogJson(entries))
-		expect(json).toHaveLength(2)
-		expect(json).toMatchObject([
-			{ createdAt: '2026-12-19T12:34:56.000Z' },
-			{ actorId: null, detail: null },
-		])
-
 		const csv = serializeAuditLogCsv(entries)
 		expect(csv.startsWith('id,actor_id,action,target_type,target_id,detail,created_at\r\n')).toBe(
 			true,
@@ -638,35 +630,6 @@ describe('secret JWE hardening (P4 secrets)', () => {
 		expect(await store.get('demo', 'api-token')).toBe('hunter2')
 	})
 
-	it('rotateAll re-encrypts rows whose JWE header kid is stale even if the kid column is current', async () => {
-		const k1 = await generateSecretKeyPair('k1')
-		const k2 = await generateSecretKeyPair('k2')
-		const db = await createPgliteRuntimeDatabase()
-		try {
-			const store = new PgSecretStore(db, createKeyring([k1], 'k1'))
-			await store.set('demo', 'a', 'alpha')
-			await store.set('demo', 'b', 'beta')
-			// Simulate a row whose column says k2 while the JWE itself is still under k1.
-			await db.execute(`UPDATE "pluxum"."secrets" SET "kid" = 'k2' WHERE "secret_key" = 'b'`)
-
-			const next = createKeyring([k1, k2], 'k2')
-			expect(await store.rotateAll(next)).toBe(2)
-			const rows = await db.execute(
-				`SELECT "secret_key", "jwe", "kid" FROM "pluxum"."secrets" ORDER BY "secret_key"`,
-			)
-			for (const row of rows.rows) {
-				expect(row.kid).toBe('k2')
-				expect(typeof row.jwe === 'string' ? decodeProtectedHeader(row.jwe).kid : null).toBe('k2')
-			}
-			const rotated = new PgSecretStore(db, createKeyring([k2], 'k2'))
-			expect(await rotated.get('demo', 'a')).toBe('alpha')
-			expect(await rotated.get('demo', 'b')).toBe('beta')
-			expect(await store.rotateAll(next)).toBe(0)
-		} finally {
-			await db.close()
-		}
-	})
-
 	it('creates the keyring file atomically with mode 0600 and no leftover temp files', async () => {
 		const dir = await mkdtemp(resolve(tmpdir(), 'pluxum-keyring-'))
 		tempDirs.push(dir)
@@ -729,25 +692,6 @@ describe('safe mode helpers (P4 safe-mode)', () => {
 		expect(isSafeModeEnabled({ PLUXUM_SAFE_MODE: ' 1 ' })).toBe(true)
 		expect(isSafeModeEnabled({ PLUXUM_SAFE_MODE: 'true' })).toBe(true)
 		expect(isSafeModeEnabled({ PLUXUM_SAFE_MODE: ' TRUE ' })).toBe(true)
-	})
-
-	it('keeps only builtin plugins active when safe mode is enabled', () => {
-		const plugins = [
-			{ id: 'core', source: 'builtin' },
-			{ id: 'implicit-builtin' },
-			{ id: 'third-party', source: 'external' },
-			{ id: 'uploaded', source: 'upload' },
-		]
-
-		const normal = filterPluginsForSafeMode(plugins, { PLUXUM_SAFE_MODE: '0' })
-		expect(normal.safeMode).toBe(false)
-		expect(normal.active).toEqual(plugins)
-		expect(normal.skipped).toEqual([])
-
-		const safe = filterPluginsForSafeMode(plugins, { PLUXUM_SAFE_MODE: '1' })
-		expect(safe.safeMode).toBe(true)
-		expect(safe.active.map((p) => p.id)).toEqual(['core', 'implicit-builtin'])
-		expect(safe.skipped.map((p) => p.id)).toEqual(['third-party', 'uploaded'])
 	})
 })
 
