@@ -16,6 +16,7 @@ it.each(['https://cdn.example', 'http://forum.example', 'https://forum.example:8
 			Cookie: 'sample=value',
 			'Proxy-Authorization': 'test',
 			Accept: 'application/json',
+			'X-Api-Key': 'test',
 		})
 		const next = new URL(target)
 		const outbound = redirectInit(origin, next, { headers, timeoutMs: 1000 })

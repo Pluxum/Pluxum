@@ -54,6 +54,9 @@ const Capabilities = z.object({
 	hooks: strings.optional(),
 })
 
+/** Rows of `pluxum.config` that belong to the host, which a plugin of the same ID would overwrite. */
+const RESERVED_PLUGIN_IDS: ReadonlySet<string> = new Set(['storage', 'plugin-safety'])
+
 const PackageJson = z.object({
 	name: z.string(),
 	version: z.string(),
@@ -61,7 +64,10 @@ const PackageJson = z.object({
 	module: z.string().optional(),
 	exports: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
 	pluxum: z.object({
-		id: z.string().regex(PLUGIN_ID_RE, 'must be a valid plugin id'),
+		id: z
+			.string()
+			.regex(PLUGIN_ID_RE, 'must be a valid plugin id')
+			.refine((id) => !RESERVED_PLUGIN_IDS.has(id), 'is reserved by the host'),
 		engine: z.string().optional(),
 		title: z.record(z.string(), z.string()).optional(),
 		category: z.string().optional(),
@@ -126,13 +132,11 @@ function pickEntrySpecifier(pkg: z.infer<typeof PackageJson>): string {
 	return pkg.pluxum.entry || exported || pkg.module || pkg.main || 'dist/server.mjs'
 }
 
-/**
- * Reads an unpacked external plugin directory purely from `package.json` and
- * `migrations/*.sql` without importing or executing any plugin JavaScript.
- */
-export async function readPluginManifest(pluginDir: string): Promise<StaticPluginReview> {
-	const resolvedDir = resolve(pluginDir)
-	const pkgJson: unknown = JSON.parse(await readFile(resolve(resolvedDir, 'package.json'), 'utf8'))
+/** Checks a parsed `package.json` and resolves its entry inside the plugin directory. */
+export async function parsePluginManifest(
+	resolvedDir: string,
+	pkgJson: unknown,
+): Promise<{ readonly manifest: PluxumPackageManifest; readonly entryPath: string }> {
 	const parsed = PackageJson.safeParse(pkgJson)
 	if (!parsed.success) {
 		throw new TypeError(
@@ -140,11 +144,7 @@ export async function readPluginManifest(pluginDir: string): Promise<StaticPlugi
 		)
 	}
 	const pkg = parsed.data
-	const migrationsDir = resolve(resolvedDir, 'migrations')
-	const scripts = await readMigrationsFromDir(migrationsDir)
-
 	return {
-		pluginDir: resolvedDir,
 		entryPath: await resolveSafeEntryPath(resolvedDir, pickEntrySpecifier(pkg)),
 		manifest: {
 			name: pkg.name,
@@ -154,6 +154,24 @@ export async function readPluginManifest(pluginDir: string): Promise<StaticPlugi
 			exports: typeof pkg.exports === 'object' ? pkg.exports : undefined,
 			pluxum: pkg.pluxum,
 		},
+	}
+}
+
+/**
+ * Reads an unpacked external plugin directory purely from `package.json` and
+ * `migrations/*.sql` without importing or executing any plugin JavaScript.
+ */
+export async function readPluginManifest(pluginDir: string): Promise<StaticPluginReview> {
+	const resolvedDir = resolve(pluginDir)
+	const pkgJson: unknown = JSON.parse(await readFile(resolve(resolvedDir, 'package.json'), 'utf8'))
+	const { manifest, entryPath } = await parsePluginManifest(resolvedDir, pkgJson)
+	const migrationsDir = resolve(resolvedDir, 'migrations')
+	const scripts = await readMigrationsFromDir(migrationsDir)
+
+	return {
+		pluginDir: resolvedDir,
+		entryPath,
+		manifest,
 		migrations: scripts.map(({ filename, sql }) => ({
 			filename,
 			path: resolve(migrationsDir, filename),

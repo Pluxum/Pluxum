@@ -100,6 +100,11 @@ export interface UiMeta {
 	readonly addLabel?: string
 	readonly defaultItem?: Readonly<Record<string, unknown>>
 	readonly widget?: UiWidget
+	/**
+	 * On a field that says where a secret is sent (an issuer, a server address): that secret's key.
+	 * Changing the field while the secret is stored requires entering the secret again.
+	 */
+	readonly secretTarget?: string
 }
 
 export interface JsonSchemaFieldMeta {
@@ -160,7 +165,6 @@ export interface PluginJobEnqueueOptions {
 
 export interface PluginJobs {
 	every(interval: string, name: string, handler: () => void | Promise<void>): Promise<void>
-	at(when: Date | string, name: string, handler: () => void | Promise<void>): Promise<void>
 	enqueue(name: string, payload?: unknown, options?: PluginJobEnqueueOptions): Promise<void>
 	work(name: string, handler: (payload: unknown) => void | Promise<void>): Promise<void>
 	memoryEvery(interval: string, name: string, handler: () => void | Promise<void>): () => void

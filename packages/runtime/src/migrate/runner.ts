@@ -8,7 +8,7 @@ import {
 	type SqlExecutor,
 } from '../db/driver.ts'
 import { isEnoent, runSequential } from '../internal.ts'
-import { sha256Hex } from './sql-safety.ts'
+import { sha256Hex, splitMigrationStatements } from './sql-safety.ts'
 
 export interface MigrationScript {
 	readonly filename: string
@@ -103,13 +103,6 @@ export async function readMigrationsFromDir(migrationsDir: string): Promise<Migr
 	)
 }
 
-function splitMigrationStatements(sql: string): string[] {
-	return sql
-		.split('--> statement-breakpoint')
-		.map((part) => part.trim())
-		.filter((part) => part.length > 0)
-}
-
 function quoteIdent(ident: string): string {
 	return `"${ident.replaceAll('"', '""')}"`
 }
@@ -190,8 +183,8 @@ export async function runPluginMigrations(
 			const statements = splitMigrationStatements(migration.sql)
 			await runTx(session, async (tx) => {
 				await tx.execute(`SET LOCAL search_path TO ${quoteIdent(schemaName)}, public`)
-				await runSequential(statements, async (statement) => {
-					await tx.execute(statement)
+				await runSequential(statements, async ({ text }) => {
+					await tx.execute(text)
 				})
 				await tx.execute(
 					`INSERT INTO "pluxum"."migrations" ("plugin_id", "filename", "sha256") VALUES ($1, $2, $3)`,

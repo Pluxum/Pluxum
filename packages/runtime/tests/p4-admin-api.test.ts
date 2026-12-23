@@ -246,6 +246,7 @@ describe('Pluxum admin HTTP APIs (P4 Track D)', () => {
 
 		const { app } = createPluxumHttpApp({
 			runtime,
+			allowsOrigin: () => true,
 			authorizeAdminActor: (request) => request.headers.get('x-admin-actor'),
 			getAdminSessionId: (request) => request.headers.get('x-admin-session'),
 			requireSudoForSecrets: options?.requireSudoForSecrets,
@@ -351,7 +352,7 @@ describe('Pluxum admin HTTP APIs (P4 Track D)', () => {
 		}
 	})
 
-	it('handles PUT /plugins/:id/config (200, 404, 409, 422, and sudo gate on secrets)', async () => {
+	it('handles PUT /plugins/:id/config (200, 404, 409, 422, and the sudo gate)', async () => {
 		const { runtime, app } = await setupTestApp()
 		try {
 			const headers = {
@@ -359,6 +360,17 @@ describe('Pluxum admin HTTP APIs (P4 Track D)', () => {
 				'x-admin-session': 'sess-1',
 				'content-type': 'application/json',
 			}
+
+			// 403 SUDO_REQUIRED for any config change without active sudo, secrets or not.
+			const plainRes = await app.request('/api/forum/admin/plugins/demo/config', {
+				method: 'PUT',
+				headers,
+				body: JSON.stringify({ value: { retries: 1 } }),
+			})
+			expect(plainRes.status).toBe(403)
+			expect(await plainRes.json()).toMatchObject({ error: { code: 'SUDO_REQUIRED' } })
+			expect((await runtime.getConfigSnapshot('demo')).revision).toBe(0)
+			runtime.getSudo().grant('sess-1', 'password')
 
 			// 404 for unknown plugin.
 			const missingRes = await app.request('/api/forum/admin/plugins/nonexistent/config', {
@@ -376,20 +388,7 @@ describe('Pluxum admin HTTP APIs (P4 Track D)', () => {
 			})
 			expect(invalidRes.status).toBe(422)
 
-			// 403 SUDO_REQUIRED when setting a non-empty secret without active sudo (config stays unchanged).
-			const noSudoRes = await app.request('/api/forum/admin/plugins/demo/config', {
-				method: 'PUT',
-				headers,
-				body: JSON.stringify({
-					value: { endpoint: 'https://should-not-save.example', retries: 1 },
-					secrets: { apiKey: 'sk-live-super-secret' },
-				}),
-			})
-			expect(noSudoRes.status).toBe(403)
-			expect(await noSudoRes.json()).toMatchObject({ error: { code: 'SUDO_REQUIRED' } })
-			expect((await runtime.getConfigSnapshot('demo')).revision).toBe(0)
-
-			// Empty secret strings do not trigger sudo requirement.
+			// Empty secret strings are left unchanged.
 			const okConfigRes = await app.request('/api/forum/admin/plugins/demo/config', {
 				method: 'PUT',
 				headers,
@@ -413,8 +412,7 @@ describe('Pluxum admin HTTP APIs (P4 Track D)', () => {
 			})
 			expect(conflictRes.status).toBe(409)
 
-			// Grant sudo and save config + secret together.
-			runtime.getSudo().grant('sess-1', 'password')
+			// Save config + secret together.
 			const okWithSecret = await app.request('/api/forum/admin/plugins/demo/config', {
 				method: 'PUT',
 				headers,
@@ -707,6 +705,7 @@ describe('Pluxum admin HTTP APIs (P4 hardening)', () => {
 
 		const { app } = createPluxumHttpApp({
 			runtime,
+			allowsOrigin: () => true,
 			authorizeAdminActor: (request) => request.headers.get('x-admin-actor'),
 			isAdminRequestAuthenticated: (request) => request.headers.has('x-signed-in'),
 			getAdminSessionId: (request) => request.headers.get('x-admin-session'),
@@ -751,7 +750,11 @@ describe('Pluxum admin HTTP APIs (P4 hardening)', () => {
 		}
 		runtime.registerBuiltIn(DemoPlugin)
 		await runtime.startAll()
-		const { app } = createPluxumHttpApp({ runtime, authorizeAdminActor: () => 'admin' })
+		const { app } = createPluxumHttpApp({
+			runtime,
+			allowsOrigin: () => true,
+			authorizeAdminActor: () => 'admin',
+		})
 		try {
 			const res = await app.request('/api/forum/admin/plugins/demo/secrets/apiKey', {
 				method: 'PUT',
@@ -997,6 +1000,7 @@ describe('Pluxum admin HTTP APIs (P4 hardening)', () => {
 	it('rolls back a config the plugin cannot restart with and audits the failure', async () => {
 		const { runtime, app } = await setupHardenedApp()
 		try {
+			runtime.getSudo().grant('sess-h', 'password')
 			const reloadsBefore = runtime.getReloadCount()
 			const res = await app.request('/api/forum/admin/plugins/demo/config', {
 				method: 'PUT',
@@ -1084,6 +1088,7 @@ describe('Pluxum admin HTTP APIs (P4 hardening)', () => {
 					?.operations.map((op) => op.name) ?? []
 
 			expect(opNames('demo')).toContain('setup')
+			runtime.getSudo().grant('sess-h', 'password')
 
 			const res = await app.request('/api/forum/admin/plugins/demo/config', {
 				method: 'PUT',

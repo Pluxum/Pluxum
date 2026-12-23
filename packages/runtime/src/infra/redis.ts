@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import type { PluginRedis, RedisScriptDefinition } from '@pluxum/sdk'
+import type pino from 'pino'
 import { createClient } from 'redis'
+import { createRuntimeLogger } from '../observability/logger.ts'
 
 export interface RedisClient {
 	readonly isOpen: boolean
@@ -89,9 +91,11 @@ export class RuntimeRedisManager implements RedisManagerLike {
 	private readonly clients = new Map<string, RedisClient>()
 	private readonly scriptHashes = new WeakMap<RedisScriptDefinition, string>()
 	private connected = false
+	private readonly logger: pino.Logger
 
-	constructor(configs: readonly RedisConnectionConfig[]) {
+	constructor(configs: readonly RedisConnectionConfig[], logger = createRuntimeLogger()) {
 		this.configs = configs
+		this.logger = logger
 	}
 
 	get available(): boolean {
@@ -129,7 +133,18 @@ export class RuntimeRedisManager implements RedisManagerLike {
 							cfg.pingIntervalMs && cfg.pingIntervalMs > 0 ? cfg.pingIntervalMs : undefined,
 						socket: { connectTimeout: cfg.connectTimeoutMs ?? 10_000 },
 					})
-					client.on('error', () => {})
+					// A reconnecting client repeats its error; log each change of state once.
+					let down = false
+					client.on('error', (error: unknown) => {
+						if (down) return
+						down = true
+						this.logger.warn({ connection: cfg.id, error }, 'Redis connection lost')
+					})
+					client.on('ready', () => {
+						if (!down) return
+						down = false
+						this.logger.info({ connection: cfg.id }, 'Redis connection restored')
+					})
 					await client.connect()
 					opened.push([cfg.id, client])
 				}),
