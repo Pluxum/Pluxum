@@ -36,8 +36,14 @@ export const PollDto = z.object({
 })
 export type PollDto = z.infer<typeof PollDto>
 
-/** What a thread's `ext['forum-polls']` holds, for lists: whether its poll still takes votes. */
-export type ThreadPoll = Readonly<{ open: boolean }>
+/**
+ * What a thread's `ext['forum-polls']` holds: whether its poll still takes votes, for lists, and
+ * on an anonymous thread whether the viewer may add one as the author they are not shown as.
+ */
+export type ThreadPoll = Readonly<{ open?: boolean; canCreate?: true }>
+
+const CREATE_RATE = { limit: 10, windowSeconds: 60 } as const
+const VOTE_RATE = { limit: 30, windowSeconds: 60 } as const
 
 const Id = z.string().max(64)
 const CreateInput = z.object({
@@ -125,7 +131,7 @@ export class PollsFeature extends Feature {
 		this.forum.registerEntityExtension({
 			id: POLLS_EXT_ID,
 			entity: 'thread',
-			load: (threadIds) => this.threadPolls(threadIds),
+			load: (threadIds, viewer) => this.threadPolls(threadIds, viewer),
 		})
 		this.forum.registerUiSlots({
 			id: POLLS_EXT_ID,
@@ -140,6 +146,7 @@ export class PollsFeature extends Feature {
 			action: 'create',
 			method: 'POST',
 			login: true,
+			rate: CREATE_RATE,
 			input: CreateInput,
 			output: PollDto,
 			handle: ({ principal, input }) => this.create(principal, input),
@@ -149,6 +156,7 @@ export class PollsFeature extends Feature {
 			action: 'vote',
 			method: 'POST',
 			login: true,
+			rate: VOTE_RATE,
 			input: VoteInput,
 			output: PollDto,
 			handle: ({ principal, input }) => this.vote(principal, input.threadId, input.choices),
@@ -239,8 +247,11 @@ export class PollsFeature extends Feature {
 		)
 	}
 
-	/** Which of the given threads have a poll, and whether it is open. */
-	private async threadPolls(threadIds: readonly string[]): Promise<Map<string, ThreadPoll>> {
+	/** Which of the given threads have a poll and whether it is open, or may still be given one. */
+	private async threadPolls(
+		threadIds: readonly string[],
+		viewer: Principal,
+	): Promise<Map<string, ThreadPoll>> {
 		const ids = threadIds.filter(isEntityId)
 		if (ids.length === 0) return new Map()
 		const rows = await this.db
@@ -248,12 +259,17 @@ export class PollsFeature extends Feature {
 			.from(polls)
 			.where(inArray(polls.threadId, ids))
 		const now = Date.now()
-		return new Map(
+		const out = new Map<string, ThreadPoll>(
 			rows.map((row) => [
 				row.threadId,
 				{ open: row.closesAt === null || row.closesAt.getTime() > now },
 			]),
 		)
+		const without = ids.filter((id) => !out.has(id))
+		for (const id of await this.ownAnonymousThreads(without, viewer)) {
+			out.set(id, { canCreate: true })
+		}
+		return out
 	}
 
 	private async pollOf(threadId: string): Promise<PollRow | null> {
@@ -276,7 +292,8 @@ export class PollsFeature extends Feature {
 		if (thread === undefined) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'thread' }))
 		}
-		if (thread.author.id !== principal.userId) {
+		const starter = await this.starterOf(thread.id)
+		if (starter === null || starter !== principal.userId) {
 			return Result.err(failure('forbidden', 'polls.not_author'))
 		}
 		if (!this.forum.can(principal, 'polls.create', { categoryId: thread.categoryId })) {
@@ -323,7 +340,7 @@ export class PollsFeature extends Feature {
 				.values({
 					threadId: thread.id,
 					postId: opening.value.postId,
-					authorId: thread.author.id,
+					authorId: starter,
 					question,
 					multiple: input.multiple ?? false,
 					publicVoters: input.publicVoters ?? false,
@@ -376,6 +393,12 @@ export class PollsFeature extends Feature {
 			return Result.err(failure('invalid', 'polls.choices'))
 		}
 		await this.db.transaction(async (tx) => {
+			// One member's two requests must not both delete and then both insert.
+			await tx
+				.select({ threadId: polls.threadId })
+				.from(polls)
+				.where(eq(polls.threadId, row.threadId))
+				.for('update')
 			await tx
 				.delete(pollVotes)
 				.where(and(eq(pollVotes.threadId, row.threadId), eq(pollVotes.userId, userId)))
