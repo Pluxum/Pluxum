@@ -37,6 +37,7 @@ const FINDINGS: Readonly<Record<FindingCode, MessageDescriptor>> = {
 	'publisher-changed': msg`换了发布账号`,
 	'new-network': msg`新增联网地址`,
 	'new-capability': msg`新增能力`,
+	'new-browser-code': msg`新增访客浏览器代码`,
 	'destructive-sql': msg`有可能丢数据的 SQL`,
 	vulnerability: msg`OSV 漏洞库有记录`,
 }

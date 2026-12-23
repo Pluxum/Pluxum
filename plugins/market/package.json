@@ -44,7 +44,6 @@
 		"@pluxum/runtime": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
 		"@pluxum/ui": "workspace:*",
-		"@tanstack/react-query": "catalog:frontend",
 		"better-result": "catalog:backend",
 		"drizzle-orm": "catalog:backend",
 		"jose": "catalog:prod",

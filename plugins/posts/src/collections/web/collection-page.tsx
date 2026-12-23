@@ -308,7 +308,10 @@ function EditDialog({
 	return (
 		<DialogModal
 			isOpen={isOpen}
-			onOpenChange={onOpenChange}
+			onOpenChange={(next) => {
+				if (!next && busy) return
+				onOpenChange(next)
+			}}
 			size="md"
 			title={<Trans>编辑收藏夹</Trans>}
 			onSubmit={(event) => {
@@ -326,7 +329,7 @@ function EditDialog({
 			}}
 			footer={
 				<>
-					<Button tone="ghost" size="sm" onPress={() => onOpenChange(false)}>
+					<Button tone="ghost" size="sm" isDisabled={busy} onPress={() => onOpenChange(false)}>
 						<Trans>取消</Trans>
 					</Button>
 					<Button tone="primary" size="sm" type="submit" isPending={busy}>

@@ -24,7 +24,7 @@ import { VersionWatcher } from './watch.ts'
 
 export type { MarketRemotes } from './context.ts'
 export { SAFETY_LIST_FILE } from './safety-list.ts'
-export { EXT_ID as MARKET_EXT_ID, REVIEW_NODE as MARKET_REVIEW_NODE } from './shared.ts'
+export { EXT_ID as MARKET_EXT_ID } from './shared.ts'
 
 export const MARKET_MIGRATIONS_DIR = migrationsDir('market')
 

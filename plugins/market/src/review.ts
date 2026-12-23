@@ -1,13 +1,13 @@
 // The people's side of the market: members report plugins, reviewers decide and recall.
 import { failure } from '@pluxum/domain'
-import type { ForumResult } from '@pluxum/sdk'
+import { isUniqueViolation, type ForumResult } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
 import semver from 'semver'
 
 import { activeRecalls, byPackage, byVersion, type MarketCatalog } from './catalog.ts'
 import { HOUR_MS, iso, type MarketContext } from './context.ts'
-import type { DecidedVersion, ReviewDesk } from './contract.ts'
+import type { DecidedVersion, LookupPackage, RecallPreview, ReviewDesk } from './contract.ts'
 import { advisories, packages, reports, versions } from './database.ts'
 import type { SafetyListSigner } from './safety-list.ts'
 import type { VersionStatus } from './shared.ts'
@@ -82,46 +82,188 @@ export class PluginReviews {
 			eq(versions.version, input.version),
 			inArray(versions.status, DECIDABLE[approve ? 'approve' : 'reject']),
 		)
-		const decided = await this.ctx.db.transaction(async (tx) => {
-			// Locked, so that of two reviewers who decide at once the second is told.
-			const [row] = await tx.select().from(versions).where(isRow).for('update')
-			if (!row) return false
-			const accepted = row.findings.flatMap(({ code, detail }) =>
-				code === 'vulnerability' && detail !== undefined ? [detail] : [],
-			)
-			await tx
-				.update(versions)
-				.set({
-					status: approve ? 'listed' : 'rejected',
-					reviewed: approve,
-					reviewedBy: reviewer,
-					reviewedAt: new Date(this.ctx.now()),
-					reviewNote: input.note || null,
-					...(approve ? { acceptedVulns: [...new Set([...row.acceptedVulns, ...accepted])] } : {}),
-				})
-				.where(isRow)
-			// Whoever approves a version from another repository accepts that repository.
-			const { repositoryUrl, repositoryId, ownerId } = row
-			if (approve && repositoryUrl && repositoryId && ownerId) {
-				await tx
-					.update(packages)
-					.set({ repositoryUrl, repositoryId, ownerId })
+		let outcome:
+			| { ok: true }
+			| { ok: false; code: 'outdated' }
+			| { ok: false; code: 'taken'; pluginId: string }
+		try {
+			outcome = await this.ctx.db.transaction(async (tx) => {
+				// Locked, so that of two reviewers who decide at once the second is told.
+				const [row] = await tx.select().from(versions).where(isRow).for('update')
+				if (!row) return { ok: false as const, code: 'outdated' as const }
+
+				const [pkg] = await tx
+					.select()
+					.from(packages)
 					.where(eq(packages.name, input.package))
+					.for('update')
+				if (!pkg) return { ok: false as const, code: 'outdated' as const }
+
+				const existingListed = approve
+					? await tx
+							.select()
+							.from(versions)
+							.where(and(eq(versions.package, input.package), eq(versions.status, 'listed')))
+					: []
+				const newestListed = existingListed.toSorted(byVersion)[0]
+
+				if (approve && pkg.status === 'active' && !pkg.claimed) {
+					const [other] = await tx
+						.select({ name: packages.name })
+						.from(packages)
+						.where(
+							and(
+								eq(packages.pluginId, pkg.pluginId),
+								eq(packages.claimed, true),
+								ne(packages.name, pkg.name),
+							),
+						)
+					if (other) {
+						return { ok: false as const, code: 'taken' as const, pluginId: pkg.pluginId }
+					}
+				}
+
+				const accepted = row.findings.flatMap(({ code, detail }) =>
+					code === 'vulnerability' && detail !== undefined ? [detail] : [],
+				)
+				await tx
+					.update(versions)
+					.set({
+						status: approve ? 'listed' : 'rejected',
+						reviewed: approve,
+						reviewedBy: reviewer,
+						reviewedAt: new Date(this.ctx.now()),
+						reviewNote: input.note || null,
+						...(approve
+							? { acceptedVulns: [...new Set([...row.acceptedVulns, ...accepted])] }
+							: {}),
+					})
+					.where(isRow)
+
+				if (approve) {
+					// Only the newest (or first) approved version may transfer repository ownership.
+					const isNewestOrEqual = newestListed === undefined || byVersion(row, newestListed) <= 0
+					const { repositoryUrl, repositoryId, ownerId } = row
+					await tx
+						.update(packages)
+						.set({
+							...(pkg.status === 'active' ? { claimed: true } : {}),
+							...(isNewestOrEqual && repositoryUrl && repositoryId && ownerId
+								? { repositoryUrl, repositoryId, ownerId }
+								: {}),
+						})
+						.where(eq(packages.name, input.package))
+				} else {
+					const remaining = await tx.$count(
+						versions,
+						and(eq(versions.package, input.package), eq(versions.status, 'listed')),
+					)
+					if (remaining === 0 && pkg.claimed) {
+						await tx
+							.update(packages)
+							.set({ claimed: false })
+							.where(eq(packages.name, input.package))
+					}
+				}
+				return { ok: true as const }
+			})
+		} catch (error) {
+			if (!isUniqueViolation(error)) throw error
+			return Result.err({
+				code: 'conflict',
+				message: `Plugin ID for "${input.package}" is already claimed by another package`,
+			} as const)
+		}
+		if (!outcome.ok) {
+			if (outcome.code === 'taken') {
+				return Result.err({
+					code: 'conflict',
+					message: `Plugin ID "${outcome.pluginId}" is already claimed by another package`,
+				} as const)
 			}
-			return true
-		})
-		if (!decided) return outdated()
+			return outdated()
+		}
 		this.ctx.log.info('Plugin version reviewed', { ...input, by: reviewer })
 		await this.ctx.changed()
 		return done()
+	}
+
+	async lookupPackage(name: string): Promise<ForumResult<LookupPackage>> {
+		const [pkg] = await this.ctx.db.select().from(packages).where(eq(packages.name, name))
+		if (!pkg) return Result.err(failure('not_found', 'entity.not_found', { entity: 'plugin' }))
+		const rows = await this.ctx.db.select().from(versions).where(eq(versions.package, name))
+		return Result.ok({
+			package: pkg.name,
+			id: pkg.pluginId,
+			status: pkg.status,
+			versions: rows.toSorted(byVersion).map((row) => ({
+				version: row.version,
+				status: row.status,
+				reviewed: row.reviewed,
+				publishedAt: iso(row.publishedAt),
+			})),
+		})
+	}
+
+	async previewRecall(name: string, range: string): Promise<ForumResult<RecallPreview>> {
+		if (semver.validRange(range) === null) {
+			return Result.err(failure('invalid', 'market.range_invalid'))
+		}
+		const [pkg] = await this.ctx.db.select().from(packages).where(eq(packages.name, name))
+		if (!pkg) {
+			return Result.ok({ package: name, exists: false, matchingVersions: [] })
+		}
+		const rows = await this.ctx.db.select().from(versions).where(eq(versions.package, name))
+		const matchingVersions = rows
+			.toSorted(byVersion)
+			.filter((row) => semver.satisfies(row.version, range, { includePrerelease: true }))
+			.map((row) => row.version)
+		return Result.ok({ package: name, exists: true, matchingVersions })
 	}
 
 	async recall(reviewer: string, recall: Recall): Promise<ForumResult<{ ok: true }>> {
 		if (semver.validRange(recall.versions) === null) {
 			return Result.err(failure('invalid', 'market.range_invalid'))
 		}
+		const [pkg] = await this.ctx.db
+			.select({ name: packages.name })
+			.from(packages)
+			.where(eq(packages.name, recall.package))
+		if (!pkg) {
+			return Result.err(failure('not_found', 'entity.not_found', { entity: 'plugin' }))
+		}
 		await this.ctx.db.insert(advisories).values({ ...recall, createdBy: reviewer })
 		this.ctx.log.warn('Plugin recalled', { ...recall, by: reviewer })
+		await this.ctx.changed()
+		return done()
+	}
+
+	async updateRecall(
+		reviewer: string,
+		number: number,
+		patch: Readonly<{
+			reason?: Record<string, string>
+			fixedIn?: string | null
+		}>,
+	): Promise<ForumResult<{ ok: true }>> {
+		if (
+			patch.fixedIn !== undefined &&
+			patch.fixedIn !== null &&
+			semver.valid(patch.fixedIn) !== patch.fixedIn
+		) {
+			return Result.err(failure('invalid', 'market.range_invalid'))
+		}
+		const set: Partial<typeof advisories.$inferInsert> = {}
+		if (patch.reason !== undefined) set.reason = patch.reason
+		if (patch.fixedIn !== undefined) set.fixedIn = patch.fixedIn
+		if (Object.keys(set).length === 0) return done()
+		const [row] = await this.ctx.db
+			.update(advisories)
+			.set(set)
+			.where(and(eq(advisories.number, number), isNull(advisories.withdrawnAt)))
+			.returning()
+		if (!row) return outdated()
+		this.ctx.log.warn('Plugin recall updated', { number, ...patch, by: reviewer })
 		await this.ctx.changed()
 		return done()
 	}

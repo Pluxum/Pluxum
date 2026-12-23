@@ -230,6 +230,24 @@ export function ScheduleToolbarButton({
 	const active = !hasConflictingFeature && mode !== 'none' && isoValue !== ''
 	const scheduleAt = active && mode === 'scheduled' ? isoValue : ''
 	const capsuleUnlockAt = active && mode === 'capsule' ? isoValue : ''
+	const shortTime =
+		active && localValue.length >= 16 ? localValue.slice(5, 16).replace('T', ' ') : ''
+	const timezoneLabel = (() => {
+		if (!open) return ''
+		try {
+			const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+			const offsetMinutes = -new Date().getTimezoneOffset()
+			const sign = offsetMinutes >= 0 ? '+' : '-'
+			const abs = Math.abs(offsetMinutes)
+			const hours = String(Math.floor(abs / 60))
+			const mins = abs % 60
+			const offset =
+				mins === 0 ? `UTC${sign}${hours}` : `UTC${sign}${hours}:${String(mins).padStart(2, '0')}`
+			return tz ? `${tz}（${offset}）` : offset
+		} catch {
+			return ''
+		}
+	})()
 
 	return (
 		<>
@@ -240,16 +258,28 @@ export function ScheduleToolbarButton({
 				aria-pressed={active}
 				disabled={hasConflictingFeature}
 				title={
-					hasConflictingFeature ? t`已附加投票、悬赏或现场模式时不可设为定时或胶囊` : undefined
+					hasConflictingFeature
+						? t`已附加投票、悬赏或现场模式时不可设为定时或胶囊`
+						: active && shortTime !== ''
+							? shortTime
+							: undefined
 				}
 				onClick={openPicker}
 				className={`button button--ghost button--sm disabled:opacity-50 ${active ? 'composer-tool--active' : 'text-ink-weak'}`}
 			>
 				<CalendarClock aria-hidden />
 				{mode === 'scheduled' && active ? (
-					<Trans>已设定时</Trans>
+					shortTime !== '' ? (
+						<Trans>定时 {shortTime}</Trans>
+					) : (
+						<Trans>已设定时</Trans>
+					)
 				) : mode === 'capsule' && active ? (
-					<Trans>已设时间胶囊</Trans>
+					shortTime !== '' ? (
+						<Trans>胶囊 {shortTime}</Trans>
+					) : (
+						<Trans>已设时间胶囊</Trans>
+					)
 				) : (
 					<Trans>定时 / 胶囊</Trans>
 				)}
@@ -326,8 +356,13 @@ export function ScheduleToolbarButton({
 					</button>
 				</div>
 				<label className="flex flex-col gap-1">
-					<span className="label">
+					<span className="label flex flex-wrap items-baseline justify-between gap-2">
 						<Trans>目标时间</Trans>
+						{timezoneLabel !== '' && (
+							<span className="text-ink-weak text-micro font-normal">
+								<Trans>本地时区：{timezoneLabel}</Trans>
+							</span>
+						)}
 					</span>
 					<input
 						type="datetime-local"

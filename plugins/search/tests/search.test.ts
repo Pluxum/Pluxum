@@ -101,12 +101,22 @@ describe('tokenize & snippet helpers', () => {
 		expect(tokenizer.tokenizeForQuery('乒乓球拍 PostgreSQL?!')).toEqual(['乒乓球拍', 'postgresql'])
 		expect(tokenizer.tokenizeForQuery('   ？？？……   ')).toEqual([])
 
-		tokenizer.insertWord('派鲁克塞尔')
-		expect(tokenizer.tokenizeForQuery('欢迎来到派鲁克塞尔论坛')).toContain('派鲁克塞尔')
+		const customTokenizer = createSearchTokenizer(['派鲁克塞尔'])
+		expect(customTokenizer.tokenizeForQuery('欢迎来到派鲁克塞尔论坛')).toContain('派鲁克塞尔')
 
-		const dictTokenizer = createSearchTokenizer()
-		dictTokenizer.loadDict(new TextEncoder().encode('云原生架构 100000 nz\n'))
+		const dictTokenizer = createSearchTokenizer(['云原生架构'])
 		expect(dictTokenizer.tokenizeForQuery('采用云原生架构部署')).toContain('云原生架构')
+	})
+
+	it('strips pathological markup inputs in linear time', () => {
+		const cases = [`a${'\n'.repeat(20_000)}b`, `---${' '.repeat(20_000)}x`, '['.repeat(20_000)]
+		for (const input of cases) {
+			const started = performance.now()
+			stripMarkup(input)
+			const elapsed = performance.now() - started
+			// Generous threshold to avoid CI flakiness while catching quadratic regressions.
+			expect(elapsed).toBeLessThan(500)
+		}
 	})
 })
 
@@ -358,13 +368,16 @@ describe('ForumSearchPlugin', () => {
 		).unwrap()
 		;(await core.deletePost(alice, deletedBeforeStart.id)).unwrap()
 
-		// Enable ForumSearchPlugin mid-flight -> backfills existing visible posts
+		// Enable ForumSearchPlugin mid-flight -> registers immediately, backfills in background
 		harness.register(ForumSearchPlugin, { migrations: SEARCH_MIGRATIONS_DIR })
 		await harness.runtime.start('search')
 
 		const metaRunning: MetaDto = (await client(harness).get('/meta')).body
 		expect(metaRunning.search.available).toBe(true)
 		expect(core.searchAvailable()).toBe(true)
+
+		// Join the background backfill so assertions see the finished index.
+		await harness.runtime.getService('search')?.reindex()
 
 		expect((await core.search(alice, { query: '分布式事务' })).unwrap().total).toBe(1)
 		expect((await core.search(alice, { query: 'Raft' })).unwrap().total).toBe(1)
@@ -385,6 +398,7 @@ describe('ForumSearchPlugin', () => {
 
 		// Restart ForumSearchPlugin -> reconciles both offline deletion and offline creation
 		await harness.runtime.start('search')
+		await harness.runtime.getService('search')?.reindex()
 		expect((await core.search(alice, { query: 'Raft' })).unwrap().total).toBe(0)
 		expect((await core.search(alice, { query: '向量时钟' })).unwrap().total).toBe(1)
 
@@ -394,6 +408,61 @@ describe('ForumSearchPlugin', () => {
 		if (!restartedCore) throw new Error('the forum service is not active')
 		expect(harness.runtime.getState('search')?.status).toBe('running')
 		expect(restartedCore.searchAvailable()).toBe(true)
+		await harness.runtime.getService('search')?.reindex()
 		expect((await restartedCore.search(alice, { query: '向量时钟' })).unwrap().total).toBe(1)
+	})
+
+	it('excludes anonymous threads from the index and hides spoilers in snippets', async () => {
+		await using harness = await createTestRuntime()
+		const { core, alice, aliceUser, general } = await setUp(harness)
+
+		// Spoiler thread: inline and block spoilers must not appear in snippetHtml
+		await core.createThread(alice, {
+			categoryId: general.id,
+			title: '剧透测试电影结局讨论',
+			body: '公开前缀 ||凶手是管家|| 中间文字\n:::剧透 结局\n主角其实早已醒来\n:::\n公开后缀',
+		})
+
+		const spoilerSearch = (await core.search(alice, { query: '电影结局' })).unwrap()
+		expect(spoilerSearch.total).toBe(1)
+		const snippet = spoilerSearch.items[0]?.snippetHtml ?? ''
+		expect(snippet).toContain('公开前缀')
+		expect(snippet).toContain('公开后缀')
+		expect(snippet).not.toContain('凶手是管家')
+		expect(snippet).not.toContain('主角其实早已醒来')
+
+		// Anonymous thread: never indexed even when searching with authorId filter
+		const disposeAnon = core.registerAnonymityPolicy({
+			allowsOptIn: () => true,
+			category: () => false,
+		})
+		try {
+			const anonThread = (
+				await core.createThread(alice, {
+					categoryId: general.id,
+					title: '匿名树洞秘密代号琥珀',
+					body: '这是一条匿名正文包含唯一词翡翠。',
+					anonymous: true,
+				})
+			).unwrap()
+			await core.createPost(alice, {
+				threadId: anonThread.id,
+				body: '匿名回复包含唯一词蓝宝石。',
+			})
+
+			expect((await core.search(alice, { query: '琥珀' })).unwrap().total).toBe(0)
+			expect(
+				(await core.search(alice, { query: '翡翠', authorId: aliceUser.id })).unwrap().total,
+			).toBe(0)
+			expect(
+				(await core.search(alice, { query: '蓝宝石', authorId: aliceUser.id })).unwrap().total,
+			).toBe(0)
+
+			// Reindex skips unchanged visible documents and keeps anonymous ones excluded
+			expect(await harness.runtime.getService('search')?.reindex()).toBe(1)
+			expect((await core.search(alice, { query: '翡翠' })).unwrap().total).toBe(0)
+		} finally {
+			disposeAnon()
+		}
 	})
 })

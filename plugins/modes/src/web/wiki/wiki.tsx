@@ -1,10 +1,19 @@
 import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { BookOpen } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { useExtAction, useThread, useViewer } from '@pluxum/sdk/web'
-import { MetaItem, MetaList, Tag, ConfirmDialog, ErrorDialog, type MenuItem } from '@pluxum/ui'
+import {
+	ConfirmDialog,
+	ErrorDialog,
+	MetaItem,
+	MetaList,
+	postExtJson,
+	Tag,
+	type MenuItem,
+} from '@pluxum/ui'
 
 const EXT_ID = 'forum-wiki'
 
@@ -49,7 +58,8 @@ export function WikiAction({
 	post: PostDto
 	setMenuItems: (items: readonly MenuItem[]) => void
 }) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
+	const revalidator = useRevalidator()
 	const viewer = useViewer()?.user ?? null
 	const context = useThread()
 	const action = useExtAction(EXT_ID)
@@ -69,17 +79,18 @@ export function WikiAction({
 	const [confirmDisable, setConfirmDisable] = useState(false)
 	const errorOpen = error !== undefined && dismissedError !== errorData
 
-	const submitToggle = useCallback(() => {
-		submit('toggle', { postId: post.id, enabled: !active })
-	}, [submit, post.id, active])
+	const submitDisableAsync = useCallback(async () => {
+		await postExtJson(EXT_ID, 'toggle', { postId: post.id, enabled: false }, { i18n })
+		await revalidator.revalidate()
+	}, [post.id, i18n, revalidator])
 
 	const toggle = useCallback(() => {
 		if (active) {
 			setConfirmDisable(true)
 			return
 		}
-		submitToggle()
-	}, [active, submitToggle])
+		submit('toggle', { postId: post.id, enabled: true })
+	}, [active, submit, post.id])
 
 	useEffect(() => {
 		if (!available) {
@@ -105,7 +116,7 @@ export function WikiAction({
 				body={t`取消后其他成员将无法继续直接编辑此主楼内容。`}
 				confirmLabel={t`取消协作`}
 				confirmTone="secondary"
-				onConfirm={submitToggle}
+				onConfirm={submitDisableAsync}
 			/>
 			<ErrorDialog
 				isOpen={errorOpen}

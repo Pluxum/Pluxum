@@ -131,20 +131,24 @@ export function ForwardAction({
 		)
 	}
 
+	const busy = fetcher.state !== 'idle'
 	return (
 		<DialogModal
 			isOpen={open}
-			onOpenChange={setOpen}
+			onOpenChange={(next) => {
+				if (!next && busy) return
+				setOpen(next)
+			}}
 			size="lg"
 			title={<Trans>转发</Trans>}
 			bodyClassName="flex flex-col gap-2"
 			onSubmit={submit}
 			footer={
 				<>
-					<Button tone="ghost" size="sm" onPress={() => setOpen(false)}>
+					<Button tone="ghost" size="sm" isDisabled={busy} onPress={() => setOpen(false)}>
 						<Trans>取消</Trans>
 					</Button>
-					<Button tone="primary" size="sm" type="submit" isPending={fetcher.state !== 'idle'}>
+					<Button tone="primary" size="sm" type="submit" isPending={busy}>
 						<Send aria-hidden />
 						<Trans context="verb">发布</Trans>
 					</Button>

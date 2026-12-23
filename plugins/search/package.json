@@ -32,13 +32,13 @@
 	"dependencies": {
 		"@node-rs/jieba": "catalog:backend",
 		"@pluxum/core": "workspace:*",
+		"@pluxum/domain": "workspace:*",
 		"@pluxum/sdk": "workspace:*",
 		"drizzle-orm": "catalog:backend",
 		"zod": "catalog:validation"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "catalog:prod",
-		"@pluxum/domain": "workspace:*",
 		"@pluxum/runtime": "workspace:*",
 		"@types/node": "catalog:tooling",
 		"tsdown": "catalog:tooling",

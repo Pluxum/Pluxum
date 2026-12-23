@@ -275,7 +275,7 @@ export function BountyToolbarButton({
 							type="number"
 							min={10}
 							max={500}
-							step={5}
+							step={1}
 							autoFocus
 							value={amountInput}
 							onChange={(e) => {

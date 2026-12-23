@@ -2,11 +2,11 @@
 import { failure } from '@pluxum/domain'
 import { isUniqueViolation, type ForumResult } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 
 import { HOUR_MS, messageOf, type MarketContext } from './context.ts'
 import type { Registered } from './contract.ts'
-import { packages } from './database.ts'
+import { packages, versions } from './database.ts'
 import { readActionsToken } from './github.ts'
 import { inspectVersion, type Inspection } from './inspect.ts'
 import { findVulnerabilities, type Vulnerability } from './osv.ts'
@@ -81,31 +81,52 @@ export class AuthorListing {
 			} as const)
 		}
 
+		const [claimedBy] = await this.ctx.db
+			.select({ name: packages.name })
+			.from(packages)
+			.where(
+				and(eq(packages.pluginId, pluginId), eq(packages.claimed, true), ne(packages.name, name)),
+			)
+		if (claimedBy) {
+			return refuse(`Plugin ID "${pluginId}" is taken`)
+		}
+
 		const [known] = await this.ctx.db.select().from(packages).where(eq(packages.name, name))
 		const now = new Date(this.ctx.now())
 		if (known) {
 			if (known.pluginId !== pluginId) {
 				return refuse(`${name} is listed as plugin "${known.pluginId}", not "${pluginId}"`)
 			}
-			await this.ctx.db
-				.update(packages)
-				.set({ status: 'active', ...(known.status === 'withdrawn' ? { watchFrom: now } : {}) })
-				.where(eq(packages.name, name))
-		} else {
+			const reactivate = known.status === 'withdrawn'
+			const listedCount = reactivate
+				? await this.ctx.db.$count(
+						versions,
+						and(eq(versions.package, name), eq(versions.status, 'listed')),
+					)
+				: 0
 			try {
-				await this.ctx.db.insert(packages).values({
-					name,
-					pluginId,
-					repositoryUrl: row.repositoryUrl,
-					repositoryId: row.repositoryId,
-					ownerId: row.ownerId,
-					registeredAt: now,
-					watchFrom: row.publishedAt ?? now,
-				})
+				await this.ctx.db
+					.update(packages)
+					.set({
+						status: 'active',
+						...(reactivate ? { watchFrom: now, claimed: listedCount > 0 } : {}),
+					})
+					.where(eq(packages.name, name))
 			} catch (error) {
 				if (!isUniqueViolation(error)) throw error
 				return refuse(`Plugin ID "${pluginId}" is taken`)
 			}
+		} else {
+			await this.ctx.db.insert(packages).values({
+				name,
+				pluginId,
+				claimed: false,
+				repositoryUrl: row.repositoryUrl,
+				repositoryId: row.repositoryId,
+				ownerId: row.ownerId,
+				registeredAt: now,
+				watchFrom: row.publishedAt ?? now,
+			})
 		}
 		const [pkg] = await this.ctx.db.select().from(packages).where(eq(packages.name, name))
 		if (!pkg) throw new Error(`Package "${name}" was not stored`)
@@ -128,7 +149,7 @@ export class AuthorListing {
 		if (calling.isErr()) return Result.err(calling.error)
 		const [row] = await this.ctx.db
 			.update(packages)
-			.set({ status: 'withdrawn' })
+			.set({ status: 'withdrawn', claimed: false })
 			.where(and(eq(packages.name, name), eq(packages.repositoryId, calling.value.id)))
 			.returning()
 		if (!row) return Result.err(failure('not_found', 'entity.not_found', { entity: 'plugin' }))

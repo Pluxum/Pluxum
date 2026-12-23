@@ -153,6 +153,7 @@ export function AcceptAction({ post, setMenuItems }: PostActionsProps) {
 	// The failed answer itself, while idle: dismissing it hides the dialog until the next failure.
 	const errorData: unknown = error === undefined ? null : action.data
 
+	const [dismissedConfirmError, setDismissedConfirmError] = useState<unknown>(null)
 	const [wasBusy, setWasBusy] = useState(false)
 	if (busy && !wasBusy) {
 		setWasBusy(true)
@@ -168,11 +169,13 @@ export function AcceptAction({ post, setMenuItems }: PostActionsProps) {
 
 	const requestToggle = useCallback(() => {
 		if (openBounty !== null) {
+			// Hide any stale error from a prior attempt when reopening the confirm dialog.
+			setDismissedConfirmError(errorData)
 			setConfirmBounty(true)
 			return
 		}
 		executeToggle()
-	}, [openBounty, executeToggle])
+	}, [openBounty, errorData, executeToggle])
 
 	// A accepts (or un-accepts) the floor under the pointer, as the menu item does.
 	const target = useIsTargetPost(post.number)
@@ -211,8 +214,11 @@ export function AcceptAction({ post, setMenuItems }: PostActionsProps) {
 				confirmLabel={t`确认采纳并发奖`}
 				confirmTone="primary"
 				isPending={busy}
-				error={error}
-				onConfirm={executeToggle}
+				error={confirmBounty && errorData !== dismissedConfirmError ? error : undefined}
+				onConfirm={() => {
+					setDismissedConfirmError(null)
+					executeToggle()
+				}}
 			/>
 			<ErrorDialog
 				isOpen={errorOpen}

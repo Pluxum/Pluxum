@@ -1,6 +1,6 @@
 import { isRecord, type PostDto, type ThreadDto } from '@pluxum/domain'
 import { Radio, Sparkles, StopCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
@@ -120,6 +120,10 @@ export function LiveHeader({ thread }: { thread: ThreadDto }) {
 	const [confirmingEnd, setConfirmingEnd] = useState(false)
 	const [ending, setEnding] = useState(false)
 	const [error, setError] = useState<string | undefined>(undefined)
+	const revalidateRef = useRef(revalidator.revalidate)
+	useEffect(() => {
+		revalidateRef.current = revalidator.revalidate
+	})
 
 	const isLive = live?.status === 'live'
 	const canEnd =
@@ -160,7 +164,7 @@ export function LiveHeader({ thread }: { thread: ThreadDto }) {
 						})
 					}
 					if (isRecord(json) && json.status !== 'live') {
-						void revalidator.revalidate()
+						void revalidateRef.current()
 						return
 					}
 					timer = window.setTimeout(() => void step(myGen, true), 0)
@@ -188,7 +192,7 @@ export function LiveHeader({ thread }: { thread: ThreadDto }) {
 			document.removeEventListener('visibilitychange', onVisibility)
 			controller?.abort()
 		}
-	}, [isLive, autoStream, thread.id, thread.replyCount, revalidator])
+	}, [isLive, autoStream, thread.id, thread.replyCount])
 
 	if (live === null) return null
 
@@ -333,6 +337,9 @@ export function LiveAction({
 	const { submit, busy, error } = action
 	const [confirmingEnd, setConfirmingEnd] = useState(false)
 	const [errorOpen, setErrorOpen] = useState(false)
+	const [lastOp, setLastOp] = useState<'start' | 'end' | null>(null)
+	const [dismissedConfirmError, setDismissedConfirmError] = useState<unknown>(null)
+	const errorData: unknown = error === undefined ? null : action.data
 
 	const live = context ? liveOf(context.thread) : null
 	const isLive = live?.status === 'live'
@@ -369,14 +376,16 @@ export function LiveAction({
 				disabled: busy,
 				onAction: () => {
 					if (isLive) {
+						setDismissedConfirmError(errorData)
 						setConfirmingEnd(true)
 						return
 					}
+					setLastOp('start')
 					submit('start', { threadId })
 				},
 			},
 		])
-	}, [available, isLive, busy, threadId, submit, setMenuItems, t])
+	}, [available, isLive, busy, threadId, errorData, submit, setMenuItems, t])
 
 	if (!available || context === null) return null
 
@@ -389,13 +398,17 @@ export function LiveAction({
 				body={t`结束后将停止实时流并自动在主题下发表一份现场回顾纪要回复。`}
 				confirmLabel={t`确认结束`}
 				isPending={busy}
-				error={error}
-				onConfirm={() => submit('end', { threadId: context.thread.id })}
+				error={confirmingEnd && errorData !== dismissedConfirmError ? error : undefined}
+				onConfirm={() => {
+					setDismissedConfirmError(null)
+					setLastOp('end')
+					submit('end', { threadId: context.thread.id })
+				}}
 			/>
 			<ErrorDialog
 				isOpen={errorOpen}
 				onClose={() => setErrorOpen(false)}
-				title={<Trans>无法开启现场模式</Trans>}
+				title={lastOp === 'end' ? <Trans>无法结束现场模式</Trans> : <Trans>无法开启现场模式</Trans>}
 				error={error}
 			/>
 		</>

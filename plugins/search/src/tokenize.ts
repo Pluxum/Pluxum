@@ -19,8 +19,8 @@ const DEFAULT_SNIPPET_CHARS = 160
 const SNIPPET_LEADING_CHARS = 36
 
 const BLOCK_HTML_TAG =
-	/<\/?(?:address|article|aside|blockquote|br|dd|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/giu
-const INLINE_HTML_TAG = /<\/?[A-Za-z][^>\n]*>/gu
+	/<\/?(?:address|article|aside|blockquote|br|dd|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^<>\n]{0,2000}>/giu
+const INLINE_HTML_TAG = /<\/?[A-Za-z][^<>\n]{0,2000}>/gu
 
 const HTML_ENTITIES: Readonly<Record<string, string>> = {
 	'&nbsp;': ' ',
@@ -64,8 +64,7 @@ export function stripMarkup(source: string): string {
 	text = text.replaceAll(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/giu, ' ')
 
 	// Markdown images keep their alt text (never raw attachment/external URLs); links keep label text.
-	text = text.replaceAll(/!\[([^\]]*)\]\([^)\n]+\)/g, ' $1 ')
-	text = text.replaceAll(/\[([^\]]+)\]\([^)\n]+\)/g, '$1')
+	text = stripMarkdownLinks(text)
 
 	// Block HTML tags separate words; inline tags unwrap in place so CJK runs do not gain stray spaces.
 	text = text.replaceAll(BLOCK_HTML_TAG, ' ')
@@ -75,18 +74,15 @@ export function stripMarkup(source: string): string {
 	// GFM tables: the cell text stays, the pipes and the `| --- |` delimiter row go.
 	text = stripTables(text)
 
-	// Block-level Markdown markers.
-	text = text.replaceAll(/^\s*(?:[-*_]\s*){3,}\s*$/gm, ' ')
-	text = text.replaceAll(/^\s*#{1,6}\s+/gm, '')
-	text = text.replaceAll(/^\s*(?:>\s*)+/gm, '')
-	text = text.replaceAll(/^\s*(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?/gm, '')
+	// Block-level Markdown markers (line-by-line so repeated newlines/spaces stay linear).
+	text = stripBlockMarkers(text)
 
 	// Inline emphasis / strikethrough markers; preserve underscores inside identifiers (`ts_rank_cd`).
-	text = text.replaceAll(/\*\*([^*\n]+)\*\*/g, '$1')
-	text = text.replaceAll(/__([^_\n]+)__/g, '$1')
-	text = text.replaceAll(/~~([^~\n]+)~~/g, '$1')
-	text = text.replaceAll(/\*([^*\n]+)\*/g, '$1')
-	text = text.replaceAll(/(^|[^\p{L}\p{N}_])_([^_\n]+)_(?=$|[^\p{L}\p{N}_])/gu, '$1$2')
+	text = stripInlineDelim(text, '**')
+	text = stripInlineDelim(text, '__')
+	text = stripInlineDelim(text, '~~')
+	text = stripInlineDelim(text, '*')
+	text = stripInlineUnderscore(text)
 
 	// Restore stashed code spans and collapse whitespace.
 	text = text.replaceAll(/\uE000CODE(\d+)\uE001/g, (_, rawIndex: string) => {
@@ -97,8 +93,179 @@ export function stripMarkup(source: string): string {
 	return text.replaceAll(/\s+/g, ' ').trim()
 }
 
+/**
+ * Linear-time Markdown link/image stripper: avoids quadratic regex backtracking on repeated `[`.
+ * Images keep their alt text padded with spaces; links keep their label text.
+ */
+function stripMarkdownLinks(text: string): string {
+	if (!text.includes('](')) return text
+	let out = ''
+	let cursor = 0
+	const len = text.length
+	while (cursor < len) {
+		const mid = text.indexOf('](', cursor)
+		if (mid === -1) {
+			out += text.slice(cursor)
+			break
+		}
+		const nlBefore = text.lastIndexOf('\n', mid)
+		const lineStart = nlBefore >= cursor ? nlBefore + 1 : cursor
+		const open = text.lastIndexOf('[', mid - 1)
+		if (open < lineStart) {
+			out += text.slice(cursor, mid + 2)
+			cursor = mid + 2
+			continue
+		}
+		const close = text.indexOf(')', mid + 2)
+		const nlAfter = text.indexOf('\n', mid + 2)
+		if (close === -1 || close === mid + 2 || (nlAfter !== -1 && nlAfter < close)) {
+			out += text.slice(cursor, mid + 2)
+			cursor = mid + 2
+			continue
+		}
+		const isImage = open > cursor && text[open - 1] === '!'
+		const label = text.slice(open + 1, mid)
+		if (isImage) {
+			out += `${text.slice(cursor, open - 1)} ${label} `
+			cursor = close + 1
+		} else if (label.length > 0) {
+			out += `${text.slice(cursor, open)}${label}`
+			cursor = close + 1
+		} else {
+			out += text.slice(cursor, mid + 2)
+			cursor = mid + 2
+		}
+	}
+	return out
+}
+
+function isHorizontalRule(line: string): boolean {
+	let markerCount = 0
+	for (let i = 0; i < line.length; i++) {
+		const ch = line[i]
+		if (ch === '-' || ch === '*' || ch === '_') {
+			markerCount++
+		} else if (ch !== ' ' && ch !== '\t') {
+			return false
+		}
+	}
+	return markerCount >= 3
+}
+
+const HEADING_MARKER = /^[^\S\n]*#{1,6}[^\S\n]+/
+const BLOCKQUOTE_MARKER = /^[^\S\n]*(?:>[^\S\n]*)+/
+const LIST_MARKER = /^[^\S\n]*(?:[-*+]|\d+\.)[^\S\n]+(?:\[[ xX]\][^\S\n]+)?/
+
+function stripBlockMarkers(text: string): string {
+	const lines = text.split('\n')
+	for (let i = 0; i < lines.length; i++) {
+		const raw = lines[i] ?? ''
+		if (raw.length === 0) continue
+		if (isHorizontalRule(raw)) {
+			lines[i] = ' '
+			continue
+		}
+		let line = raw
+		line = line.replace(HEADING_MARKER, '')
+		line = line.replace(BLOCKQUOTE_MARKER, '')
+		line = line.replace(LIST_MARKER, '')
+		lines[i] = line
+	}
+	return lines.join('\n')
+}
+
+/** Linear-time inline delimiter stripper for `**`, `__`, `~~`, `*` (never crosses newlines). */
+function stripInlineDelim(text: string, delim: string): string {
+	if (!text.includes(delim)) return text
+	const dlen = delim.length
+	const firstChar = delim[0]!
+	let out = ''
+	let cursor = 0
+	while (cursor < text.length) {
+		const open = text.indexOf(delim, cursor)
+		if (open === -1) {
+			out += text.slice(cursor)
+			break
+		}
+		const contentStart = open + dlen
+		const nl = text.indexOf('\n', contentStart)
+		const close = text.indexOf(delim, contentStart)
+		if (close === -1 || close === contentStart || (nl !== -1 && nl < close)) {
+			out += text.slice(cursor, contentStart)
+			cursor = contentStart
+			continue
+		}
+		// Reject content containing single delim char (e.g. `*` inside `*a*`).
+		if (dlen === 1 && text.indexOf(firstChar, contentStart) !== close) {
+			out += text.slice(cursor, contentStart)
+			cursor = contentStart
+			continue
+		}
+		out += text.slice(cursor, open) + text.slice(contentStart, close)
+		cursor = close + dlen
+	}
+	return out
+}
+
+const IDENT_CHAR = /[\p{L}\p{N}_]/u
+
+function stripInlineUnderscore(text: string): string {
+	if (!text.includes('_')) return text
+	let out = ''
+	let cursor = 0
+	while (cursor < text.length) {
+		const open = text.indexOf('_', cursor)
+		if (open === -1) {
+			out += text.slice(cursor)
+			break
+		}
+		const prev = open > 0 ? text[open - 1]! : ''
+		if (prev !== '' && IDENT_CHAR.test(prev)) {
+			out += text.slice(cursor, open + 1)
+			cursor = open + 1
+			continue
+		}
+		const close = text.indexOf('_', open + 1)
+		const nl = text.indexOf('\n', open + 1)
+		if (close === -1 || close === open + 1 || (nl !== -1 && nl < close)) {
+			out += text.slice(cursor, open + 1)
+			cursor = open + 1
+			continue
+		}
+		const next = close + 1 < text.length ? text[close + 1]! : ''
+		if (next !== '' && IDENT_CHAR.test(next)) {
+			out += text.slice(cursor, open + 1)
+			cursor = open + 1
+			continue
+		}
+		out += text.slice(cursor, open) + text.slice(open + 1, close)
+		cursor = close + 1
+	}
+	return out
+}
+
 /** A GFM table's delimiter row: `| --- | :-: |`, at least one cell, pipes optional at the ends. */
-const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/
+function isTableDelimiter(line: string): boolean {
+	if (!line.includes('-')) return false
+	const trimmed = line.trim()
+	if (trimmed.length === 0) return false
+	const inner = trimmed.replace(/^\|/, '').replace(/\|$/, '')
+	const cells = inner.split('|')
+	if (cells.length === 0) return false
+	for (const cell of cells) {
+		const c = cell.trim()
+		if (c.length === 0) return false
+		let start = 0
+		let end = c.length
+		if (c[start] === ':') start++
+		if (end > start && c[end - 1] === ':') end--
+		if (end <= start) return false
+		for (let i = start; i < end; i++) {
+			if (c[i] !== '-') return false
+		}
+	}
+	return true
+}
 
 /**
  * Replaces each GFM table (a header row, its delimiter row and the rows after it up to a blank
@@ -110,7 +277,7 @@ function stripTables(text: string): string {
 	for (let index = 0; index < lines.length; index++) {
 		const header = lines[index] ?? ''
 		const delimiter = lines[index + 1]
-		if (delimiter === undefined || !header.includes('|') || !TABLE_DELIMITER.test(delimiter)) {
+		if (delimiter === undefined || !header.includes('|') || !isTableDelimiter(delimiter)) {
 			out.push(header)
 			continue
 		}
@@ -174,10 +341,6 @@ function formatDictLine(
 }
 
 export type SearchTokenizer = Readonly<{
-	/** Loads extra Jieba dictionary lines (`word [freq [tag]]`) from a UTF-8 buffer. */
-	loadDict: (dictBytes: Uint8Array) => void
-	/** Inserts a single custom word into this tokenizer's dictionary. */
-	insertWord: (word: string, freq?: number, tag?: string) => void
 	/** Search-mode segmentation (`cutForSearch(text, true)`) joined by spaces for `to_tsvector`. */
 	tokenizeForIndex: (plainText: string) => string
 	/** Precise-mode segmentation (`cut(query, true)`) deduplicated for `plainto_tsquery` & snippets. */
@@ -188,15 +351,6 @@ export type SearchTokenizer = Readonly<{
 export function createSearchTokenizer(customWords: readonly string[] = []): SearchTokenizer {
 	const jieba = Jieba.withDict(dict)
 	const encoder = new TextEncoder()
-
-	const loadDict = (dictBytes: Uint8Array): void => {
-		if (dictBytes.byteLength > 0) jieba.loadDict(dictBytes)
-	}
-
-	const insertWord = (word: string, freq = CUSTOM_WORD_FREQ, tag = CUSTOM_WORD_TAG): void => {
-		const line = formatDictLine(word, freq, tag)
-		if (line) jieba.loadDict(encoder.encode(`${line}\n`))
-	}
 
 	if (customWords.length > 0) {
 		const lines: string[] = []
@@ -210,8 +364,6 @@ export function createSearchTokenizer(customWords: readonly string[] = []): Sear
 	}
 
 	return {
-		loadDict,
-		insertWord,
 		tokenizeForIndex(plainText: string): string {
 			const normalized = normalizeForSearch(plainText)
 			if (!normalized) return ''

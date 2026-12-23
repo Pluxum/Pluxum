@@ -143,21 +143,30 @@ function PollEditor({
 	return (
 		<DialogModal
 			isOpen={isOpen}
-			onOpenChange={onOpenChange}
+			onOpenChange={(next) => {
+				if (!next && busy) return
+				onOpenChange(next)
+			}}
 			size="md"
 			title={<Trans>投票</Trans>}
 			onSubmit={(event) => {
 				event.preventDefault()
-				if (ready) onSave({ ...draft, options: filled })
+				if (ready && !busy) onSave({ ...draft, options: filled })
 			}}
 			footer={
 				<>
 					{onRemove !== undefined && (
-						<Button tone="ghost" size="sm" className="text-danger mr-auto" onPress={onRemove}>
+						<Button
+							tone="ghost"
+							size="sm"
+							isDisabled={busy}
+							className="text-danger mr-auto"
+							onPress={onRemove}
+						>
 							<Trans>移除投票</Trans>
 						</Button>
 					)}
-					<Button tone="ghost" size="sm" onPress={() => onOpenChange(false)}>
+					<Button tone="ghost" size="sm" isDisabled={busy} onPress={() => onOpenChange(false)}>
 						<Trans>取消</Trans>
 					</Button>
 					<Button tone="primary" size="sm" type="submit" isDisabled={!ready} isPending={busy}>
@@ -469,6 +478,7 @@ export function PollFooter({ post }: { post: PostDto }) {
 											type={poll.multiple ? 'checkbox' : 'radio'}
 											name={`poll-${post.id}`}
 											className="accent-accent size-4"
+											disabled={busy}
 											checked={checked}
 											onChange={() => toggle(position)}
 										/>
@@ -550,7 +560,12 @@ export function PollFooter({ post }: { post: PostDto }) {
 						{choosing ? (
 							<>
 								{changing && (
-									<Button tone="ghost" size="sm" onPress={() => setChanging(false)}>
+									<Button
+										tone="ghost"
+										size="sm"
+										isDisabled={busy}
+										onPress={() => setChanging(false)}
+									>
 										<Trans>取消</Trans>
 									</Button>
 								)}

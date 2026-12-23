@@ -4,10 +4,14 @@ import { useEffect, useState } from 'react'
 import { usePostHotkey } from '@pluxum/sdk/web'
 import { postExtJson } from '@pluxum/ui'
 
-function markRead(threadId: string, signal?: AbortSignal): Promise<unknown> {
-	return postExtJson(READS_EXT_ID, 'mark', { threadId }, { signal }).catch(() => {
-		// Best effort: the thread simply stays unread until the next view.
-	})
+function markRead(threadId: string, signal?: AbortSignal): Promise<boolean> {
+	return postExtJson(READS_EXT_ID, 'mark', { threadId }, { signal }).then(
+		() => true,
+		() => {
+			// Best effort: the thread simply stays unread until the next view.
+			return false
+		},
+	)
 }
 
 /**
@@ -29,8 +33,9 @@ export function MarkThreadRead({ thread, atEnd }: { thread: ThreadDto; atEnd: bo
 	usePostHotkey(
 		'thread.markRead',
 		() => {
-			setMarkedFor(threadId)
-			void markRead(threadId)
+			void markRead(threadId).then((ok) => {
+				if (ok) setMarkedFor(threadId)
+			})
 		},
 		{ enabled: unread && !marked },
 	)

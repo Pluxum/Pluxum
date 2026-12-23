@@ -160,6 +160,9 @@ export function reasonsToHold(
 			? [{ code: 'publisher-changed', detail: row.publisher ?? undefined } as const]
 			: []),
 		...(previous ? newAbilities(row.capabilities ?? {}, previous.capabilities) : []),
+		...(previous && row.hasBrowserCode === true && !previous.hasBrowserCode
+			? [{ code: 'new-browser-code' } as const]
+			: []),
 		...(destructiveSql ? [{ code: 'destructive-sql' } as const] : []),
 	]
 }

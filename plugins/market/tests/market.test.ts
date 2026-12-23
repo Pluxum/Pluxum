@@ -28,7 +28,14 @@ import {
 	type FakeNpmRegistry,
 	type TarEntry,
 } from '../../../packages/runtime/tests/helpers/npm-fixture.ts'
-import type { Catalog, PluginDetail, Registered, ReviewDesk } from '../src/contract.ts'
+import type {
+	Catalog,
+	LookupPackage,
+	PluginDetail,
+	RecallPreview,
+	Registered,
+	ReviewDesk,
+} from '../src/contract.ts'
 import {
 	ForumMarketPlugin,
 	MARKET_EXT_ID,
@@ -68,6 +75,7 @@ let github: Awaited<ReturnType<typeof generateKeyPair>>
 let clock: number
 /** What OSV answers, by `name@version`. */
 const vulns = new Map<string, readonly string[]>()
+const osvFail = new Set<string>()
 let osvDown = false
 let remotes: MarketRemotes
 let market: ForumMarketPlugin
@@ -244,7 +252,9 @@ beforeAll(async () => {
 			if (!url.startsWith('https://api.osv.dev/')) return fetch(url, init)
 			if (osvDown) return new Response(null, { status: 503 })
 			const query = JSON.parse(typeof init?.body === 'string' ? init.body : '')
-			const found = vulns.get(`${query.package.name}@${query.version}`) ?? []
+			const key = `${query.package.name}@${query.version}`
+			if (osvFail.has(key)) return new Response(null, { status: 500 })
+			const found = vulns.get(key) ?? []
 			return Response.json({ vulns: found.map((id) => ({ id, summary: `About ${id}` })) })
 		},
 		registryUrl: registry.url,
@@ -265,6 +275,7 @@ afterAll(() => registry.close())
 beforeEach(async () => {
 	clock = Date.UTC(2026, 11, 22)
 	vulns.clear()
+	osvFail.clear()
 	osvDown = false
 	await registry.close()
 	registry = await startFakeNpmRegistry()
@@ -370,6 +381,50 @@ describe('listing a package', () => {
 		expect(await ids()).toEqual([])
 		expect(await register()).toMatchObject({ status: 200, body: { status: 'listed' } })
 		expect(await ids()).toEqual(['hello@1.0.0'])
+	})
+
+	it('lets unapproved packages share a plugin ID until one is approved, and releases on reject or withdraw', async () => {
+		const { call, register, decide, admin } = await setUp()
+		const squatter = 'pluxum-plugin-squatter'
+		const real = 'pluxum-plugin-real'
+		publish('1.0.0', { pluginId: 'shared', repositoryId: '100' }, squatter)
+		publish('1.0.0', { pluginId: 'shared', repositoryId: '200' }, real)
+
+		expect(await register(squatter, await token('100'))).toMatchObject({
+			status: 200,
+			body: { status: 'held' },
+		})
+		// Second unapproved package can coexist with the same plugin ID.
+		expect(await register(real, await token('200'))).toMatchObject({
+			status: 200,
+			body: { status: 'held' },
+		})
+
+		// First approval claims the ID; second approval conflicts.
+		expect(
+			await call('decide', { package: real, version: '1.0.0', approve: true }, admin),
+		).toMatchObject({
+			status: 200,
+		})
+		expect(
+			await call('decide', { package: squatter, version: '1.0.0', approve: true }, admin),
+		).toMatchObject({ status: 409 })
+
+		// Rejecting the approved version releases the ID claim.
+		expect(
+			await call('decide', { package: real, version: '1.0.0', approve: false }, admin),
+		).toMatchObject({ status: 200 })
+		expect(
+			await call('decide', { package: squatter, version: '1.0.0', approve: true }, admin),
+		).toMatchObject({ status: 200 })
+
+		// Withdrawing also releases the ID claim.
+		expect(await call('withdraw', { package: squatter, token: await token('100') })).toMatchObject({
+			status: 200,
+		})
+		expect(
+			await call('decide', { package: real, version: '1.0.0', approve: true }, admin),
+		).toMatchObject({ status: 200 })
 	})
 })
 
@@ -627,5 +682,108 @@ describe('reports and the review desk', () => {
 		expect(await decide('1.0.0', true)).toMatchObject({ status: 200 })
 		expect(await ids()).toEqual(['hello@1.0.0'])
 		expect((await desk()).decided).toMatchObject([{ status: 'listed', note: null }])
+	})
+
+	it('holds updates adding browser code, protects repo ownership on old approvals, and supports lookup/recall editing', async () => {
+		const { call, read, decide, desk, listFirst, forumList, admin } = await setUp()
+		await listFirst()
+
+		// Auto-listed 1.1.0 with no browser code
+		publish('1.1.0', { at: '2026-12-21T00:00:00.000Z' })
+		// 1.2.0 adds browser code -> must be held with `new-browser-code`
+		publish('1.2.0', {
+			at: '2026-12-21T01:00:00.000Z',
+			files: [{ path: 'package/dist/web/client.mjs', content: 'export default {}' }],
+		})
+		await market.poll()
+		expect((await desk()).held).toMatchObject([
+			{ version: '1.2.0', findings: [{ code: 'new-browser-code' }] },
+		])
+
+		// Lookup finds auto-listed 1.1.0 even though it is not in recent `decided`
+		const lookup = await read<LookupPackage>(`package-versions?package=${NAME}`, admin)
+		expect(lookup.versions.map((v) => `${v.version}:${v.status}`)).toEqual([
+			'1.2.0:held',
+			'1.1.0:listed',
+			'1.0.0:listed',
+		])
+
+		// Approving an older version from a different repository does not overwrite ownership
+		publish('0.9.5', { at: '2026-12-21T02:00:00.000Z', repositoryId: '999' })
+		await market.poll()
+		expect(await decide('0.9.5', true)).toMatchObject({ status: 200 })
+		// Original repo (100) still owns the package and can withdraw it
+		expect(await call('withdraw', { package: NAME, token: await token('999') })).toMatchObject({
+			status: 404,
+		})
+
+		// Recall validates package exists & supports preview + editing reason/fixedIn
+		const missing = await call(
+			'recall',
+			{
+				package: 'pluxum-plugin-ghost',
+				versions: '<2.0.0',
+				level: 'vulnerable',
+				reason: { en: 'x' },
+			},
+			admin,
+		)
+		expect(missing).toMatchObject({ status: 404 })
+		const previewMissing = await read<RecallPreview>(
+			'preview-recall?package=pluxum-plugin-ghost&versions=%3C2.0.0',
+			admin,
+		)
+		expect(previewMissing).toMatchObject({ exists: false, matchingVersions: [] })
+		const previewHit = await read<RecallPreview>(
+			`preview-recall?package=${NAME}&versions=%3C1.2.0`,
+			admin,
+		)
+		expect(previewHit.exists).toBe(true)
+		expect(previewHit.matchingVersions).toContain('1.1.0')
+		expect(previewHit.matchingVersions).not.toContain('1.2.0')
+
+		expect(
+			await call(
+				'recall',
+				{
+					package: NAME,
+					versions: '<1.2.0',
+					level: 'vulnerable',
+					reason: { en: 'Initial reason' },
+				},
+				admin,
+			),
+		).toMatchObject({ status: 200 })
+		const [{ id } = { id: '' }] = (await desk()).advisories
+		expect(
+			await call(
+				'update-recall',
+				{ id, reason: { 'zh-CN': '已更新原因', en: 'Updated reason' }, fixedIn: '1.2.0' },
+				admin,
+			),
+		).toMatchObject({ status: 200 })
+		expect((await forumList()).advisoriesFor(NAME, '1.1.0')).toMatchObject([
+			{ id, reason: { 'zh-CN': '已更新原因', en: 'Updated reason' }, fixedIn: '1.2.0' },
+		])
+		expect(await call('update-recall', { id, fixedIn: null }, admin)).toMatchObject({ status: 200 })
+		expect((await forumList()).advisoriesFor(NAME, '1.1.0')[0]).not.toHaveProperty('fixedIn')
+		expect(await call('withdraw', { package: NAME, token: await token('100') })).toMatchObject({
+			status: 200,
+		})
+	})
+
+	it('backs off a failing OSV recheck so subsequent versions are still checked', async () => {
+		const { desk, listFirst } = await setUp()
+		await listFirst()
+		// 1.0.0 of NAME fails OSV; 1.1.0 succeeds and gets held for GHSA-2
+		publish('1.1.0', { at: '2026-12-21T00:00:00.000Z' })
+		await market.poll()
+		osvFail.add(`${NAME}@1.0.0`)
+		vulns.set(`${NAME}@1.1.0`, ['GHSA-2'])
+		clock += 25 * HOUR
+		await market.poll()
+		expect((await desk()).held).toMatchObject([
+			{ package: NAME, version: '1.1.0', findings: [{ code: 'vulnerability', detail: 'GHSA-2' }] },
+		])
 	})
 })

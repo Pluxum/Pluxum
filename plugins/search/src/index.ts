@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import type {
 	IndexablePost,
@@ -7,6 +8,7 @@ import type {
 	SearchProviderResult,
 } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
+import { hideSpoilersInSource } from '@pluxum/domain'
 import { definePlugin, type PluginDatabase } from '@pluxum/sdk'
 import { and, count, desc, eq, gt, inArray, lte, notInArray, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
@@ -70,6 +72,7 @@ type PreparedDocument = Readonly<{
 	plainBody: string
 	titleTokens: string
 	bodyTokens: string
+	contentHash: string
 	createdAt: Date
 }>
 
@@ -81,6 +84,36 @@ type ActiveBackfillState = {
 
 function sameWords(a: readonly string[], b: readonly string[]): boolean {
 	return a.length === b.length && a.every((word, index) => word === b[index])
+}
+
+function hashWords(customWords: readonly string[]): string {
+	return createHash('sha256').update(JSON.stringify(customWords)).digest('hex')
+}
+
+function computeContentHash(
+	wordsHash: string,
+	input: {
+		categoryId: string
+		authorId: string
+		opening: boolean
+		title: string
+		body: string
+		createdAt: string
+	},
+): string {
+	return createHash('sha256')
+		.update(
+			JSON.stringify([
+				wordsHash,
+				input.categoryId,
+				input.authorId,
+				input.opening,
+				input.title,
+				input.body,
+				input.createdAt,
+			]),
+		)
+		.digest('hex')
 }
 
 function vectorExpression(titleTokens: string, bodyTokens: string): SQL {
@@ -117,11 +150,13 @@ export class ForumSearchPlugin extends definePlugin({
 	database: searchTables,
 }) {
 	private tokenizer!: SearchTokenizer
+	private wordsHash = ''
 	private activeBackfill: ActiveBackfillState | null = null
 	private rebuildInFlight: Promise<number> | null = null
 
 	override async setup(): Promise<SearchApi> {
 		this.tokenizer = createSearchTokenizer(this.ctx.config.customWords)
+		this.wordsHash = hashWords(this.ctx.config.customWords)
 
 		this.forum.registerUserRemoval({
 			id: 'forum-search.removal',
@@ -150,6 +185,7 @@ export class ForumSearchPlugin extends definePlugin({
 		this.ctx.onConfigChange((next, prev) => {
 			if (sameWords(prev.customWords, next.customWords)) return
 			this.tokenizer = createSearchTokenizer(next.customWords)
+			this.wordsHash = hashWords(next.customWords)
 			// A rebuild already running may have used the old words for some posts: run another after it.
 			const previous = this.rebuildInFlight ?? Promise.resolve(0)
 			void previous
@@ -165,18 +201,25 @@ export class ForumSearchPlugin extends definePlugin({
 				)
 		})
 
-		// Register the incremental hook before backfilling so concurrent writes are never missed.
+		// Register hook and provider first so search is available immediately while backfilling.
 		this.forum.registerPostHook({
 			id: SEARCH_POST_HOOK_ID,
 			afterWrite: (event) => this.onPostAfterWrite(event),
 		})
-
-		await this.rebuildIndex(stopController.signal)
-
 		this.forum.registerSearchProvider({
 			id: SEARCH_PROVIDER_ID,
 			search: (query) => this.searchPosts(query),
 		})
+
+		// Run incremental backfill in the background; unchanged documents are skipped by content hash.
+		void this.rebuildIndex(stopController.signal).then(
+			(indexed) => this.ctx.log.info('search background backfill finished', { indexed }),
+			(error: unknown) => {
+				if (!stopController.signal.aborted) {
+					this.ctx.log.error('search background backfill failed', { error })
+				}
+			},
+		)
 
 		return { reindex: () => this.rebuildIndex(stopController.signal) }
 	}
@@ -231,20 +274,48 @@ export class ForumSearchPlugin extends definePlugin({
 		}
 
 		const keepIds = new Set<string>(state.touchedPosts)
+		const candidateItems: Array<{ item: IndexablePost; hash: string }> = []
+		const wordsHash = this.wordsHash
 		for (const item of batch) {
-			if (!state.deletedPosts.has(item.postId) && !state.deletedThreads.has(item.threadId)) {
-				keepIds.add(item.postId)
+			if (state.deletedPosts.has(item.postId) || state.deletedThreads.has(item.threadId)) continue
+			keepIds.add(item.postId)
+			if (!state.touchedPosts.has(item.postId)) {
+				candidateItems.push({
+					item,
+					hash: computeContentHash(wordsHash, {
+						categoryId: item.categoryId,
+						authorId: item.authorId,
+						opening: item.opening,
+						title: item.threadTitle,
+						body: item.body,
+						createdAt: item.createdAt,
+					}),
+				})
 			}
 		}
 
-		const toUpsert = batch
-			.filter(
-				(item) =>
-					!state.deletedPosts.has(item.postId) &&
-					!state.deletedThreads.has(item.threadId) &&
-					!state.touchedPosts.has(item.postId),
-			)
-			.map((item) => this.prepareIndexable(item))
+		const existingHashes = new Map<string, string>()
+		if (candidateItems.length > 0) {
+			const existingRows = await this.ctx.db
+				.select({
+					postId: searchDocuments.postId,
+					contentHash: searchDocuments.contentHash,
+				})
+				.from(searchDocuments)
+				.where(
+					inArray(
+						searchDocuments.postId,
+						candidateItems.map(({ item }) => item.postId),
+					),
+				)
+			for (const row of existingRows) {
+				existingHashes.set(row.postId, row.contentHash)
+			}
+		}
+
+		const toUpsert = candidateItems
+			.filter(({ item, hash }) => existingHashes.get(item.postId) !== hash)
+			.map(({ item, hash }) => this.prepareIndexable(item, hash))
 
 		await this.ctx.db.transaction(async (tx) => {
 			const staleWhere =
@@ -264,22 +335,26 @@ export class ForumSearchPlugin extends definePlugin({
 			}
 		})
 
-		if (isLastBatch || lastPostId === undefined) return toUpsert.length
-		return toUpsert.length + (await this.backfillBatch(lastPostId, state, signal))
+		const indexedInBatch = candidateItems.length
+		if (isLastBatch || lastPostId === undefined) return indexedInBatch
+		return indexedInBatch + (await this.backfillBatch(lastPostId, state, signal))
 	}
 
-	private prepareDocument(input: {
-		postId: string
-		threadId: string
-		categoryId: string
-		authorId: string
-		opening: boolean
-		title: string
-		body: string
-		createdAt: string
-	}): PreparedDocument {
+	private prepareDocument(
+		input: {
+			postId: string
+			threadId: string
+			categoryId: string
+			authorId: string
+			opening: boolean
+			title: string
+			body: string
+			createdAt: string
+		},
+		contentHash?: string,
+	): PreparedDocument {
 		const cleanTitle = stripMarkup(input.title) || input.title.trim()
-		const plainBody = stripMarkup(input.body)
+		const plainBody = stripMarkup(hideSpoilersInSource(input.body))
 		const titleTokens = input.opening ? this.tokenizer.tokenizeForIndex(cleanTitle) : ''
 		const bodyTokens = this.tokenizer.tokenizeForIndex(plainBody)
 		return {
@@ -292,21 +367,25 @@ export class ForumSearchPlugin extends definePlugin({
 			plainBody,
 			titleTokens,
 			bodyTokens,
+			contentHash: contentHash ?? computeContentHash(this.wordsHash, input),
 			createdAt: new Date(input.createdAt),
 		}
 	}
 
-	private prepareIndexable(item: IndexablePost): PreparedDocument {
-		return this.prepareDocument({
-			postId: item.postId,
-			threadId: item.threadId,
-			categoryId: item.categoryId,
-			authorId: item.authorId,
-			opening: item.opening,
-			title: item.threadTitle,
-			body: item.body,
-			createdAt: item.createdAt,
-		})
+	private prepareIndexable(item: IndexablePost, contentHash: string): PreparedDocument {
+		return this.prepareDocument(
+			{
+				postId: item.postId,
+				threadId: item.threadId,
+				categoryId: item.categoryId,
+				authorId: item.authorId,
+				opening: item.opening,
+				title: item.threadTitle,
+				body: item.body,
+				createdAt: item.createdAt,
+			},
+			contentHash,
+		)
 	}
 
 	private async upsertDocuments(
@@ -327,6 +406,7 @@ export class ForumSearchPlugin extends definePlugin({
 					plainBody: doc.plainBody,
 					titleTokens: doc.titleTokens,
 					bodyTokens: doc.bodyTokens,
+					contentHash: doc.contentHash,
 					searchVector: vectorExpression(doc.titleTokens, doc.bodyTokens),
 					createdAt: doc.createdAt,
 				})),
@@ -342,6 +422,7 @@ export class ForumSearchPlugin extends definePlugin({
 					plainBody: sql`excluded.plain_body`,
 					titleTokens: sql`excluded.title_tokens`,
 					bodyTokens: sql`excluded.body_tokens`,
+					contentHash: sql`excluded.content_hash`,
 					searchVector: sql`excluded.search_vector`,
 					createdAt: sql`excluded.created_at`,
 				},
@@ -350,6 +431,12 @@ export class ForumSearchPlugin extends definePlugin({
 
 	private async onPostAfterWrite(event: PostAfterWriteEvent): Promise<void> {
 		const backfill = this.activeBackfill
+		// Anonymous threads must never enter the index (and any prior rows are purged if toggled).
+		if (event.anonymous) {
+			backfill?.deletedThreads.add(event.threadId)
+			await this.ctx.db.delete(searchDocuments).where(eq(searchDocuments.threadId, event.threadId))
+			return
+		}
 		switch (event.kind) {
 			case 'thread.created': {
 				backfill?.deletedPosts.delete(event.postId)

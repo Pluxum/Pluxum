@@ -30,6 +30,7 @@ export const FINDING_CODES = [
 	'publisher-changed',
 	'new-network',
 	'new-capability',
+	'new-browser-code',
 	'destructive-sql',
 	'vulnerability',
 ] as const
