@@ -23,8 +23,10 @@ import { data, useRevalidator } from 'react-router'
 
 import type { Route } from './+types/admin-ops'
 import { Button, ConfirmDialog, Notice, Panel, SectionLabel, Tag, type TagTone } from '@pluxum/ui'
+import { ADMIN_COMPONENT_LABELS, adminHealthTone } from '../lib/admin-catalog'
 import {
 	ADMIN_OPS_COMPONENT_KEYS,
+	describeAdminRuntimeError,
 	fetchAdminRuntimeJson,
 	isPlainObject,
 	mutateAdminRuntimeJson,
@@ -34,15 +36,6 @@ import {
 	type AdminOpsComponentStatus,
 	type AdminOpsResponse,
 } from '../lib/admin-p4'
-
-const COMPONENT_LABELS: Readonly<Record<AdminOpsComponentKey, MessageDescriptor>> = {
-	db: msg`数据库`,
-	redis: msg`Redis`,
-	cache: msg`缓存`,
-	storage: msg`存储`,
-	jobs: msg`任务队列`,
-	workers: msg`Worker 池`,
-}
 
 const OPS_ACTION_META: Readonly<
 	Record<
@@ -98,14 +91,6 @@ const CONFIRM_ACTIONS: ReadonlySet<AdminOpsActionKey> = new Set([
 interface ActionFeedback {
 	readonly tone: 'success' | 'warning' | 'danger' | 'info'
 	readonly message: string
-	readonly sudoRequired?: boolean
-}
-
-function statusTone(status: string | undefined): TagTone {
-	if (status === 'ok' || status === 'healthy') return 'success'
-	if (status === 'degraded' || status === 'warning') return 'warning'
-	if (status === 'error' || status === 'down') return 'danger'
-	return 'neutral'
 }
 
 function componentIcon(key: string): LucideIcon {
@@ -175,7 +160,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	}
 	return {
 		available: result.ok,
-		error: !result.ok && result.available ? result.message : undefined,
+		error: !result.ok ? (result.available ? result.message : `HTTP ${result.status}`) : undefined,
 		ops: result.ok ? result.value : null,
 	}
 }
@@ -224,32 +209,11 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 		const result = await mutateAdminRuntimeJson<unknown>(endpoint, { method: 'POST' })
 		setPendingKey(null)
 		if (!result.ok) {
-			if (result.sudoRequired) {
-				setFeedbackByKey((prev) => ({
-					...prev,
-					[key]: {
-						tone: 'warning',
-						sudoRequired: true,
-						message: t`需验证身份：${result.message}`,
-					},
-				}))
-				return
-			}
-			if (result.unavailable) {
-				setFeedbackByKey((prev) => ({
-					...prev,
-					[key]: {
-						tone: 'info',
-						message: t`接口未接入`,
-					},
-				}))
-				return
-			}
 			setFeedbackByKey((prev) => ({
 				...prev,
 				[key]: {
 					tone: 'danger',
-					message: t`执行失败：${result.message}`,
+					message: t`执行失败：${describeAdminRuntimeError(i18n, result)}`,
 				},
 			}))
 			return
@@ -266,9 +230,9 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 	}
 
 	const labelOfComponent = (key: string): string => {
-		if (key in COMPONENT_LABELS) {
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by key in COMPONENT_LABELS
-			return i18n._(COMPONENT_LABELS[key as AdminOpsComponentKey])
+		if (key in ADMIN_COMPONENT_LABELS) {
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by key in ADMIN_COMPONENT_LABELS
+			return i18n._(ADMIN_COMPONENT_LABELS[key as AdminOpsComponentKey])
 		}
 		return key
 	}
@@ -298,8 +262,8 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 			)}
 
 			{!available && (
-				<Notice tone="info" icon={Wrench}>
-					{error !== undefined ? t`运维状态加载失败：${error}` : t`/admin/ops 未接入`}
+				<Notice tone="danger" icon={Wrench}>
+					{t`运维状态加载失败：${error ?? 'HTTP 404'}`}
 				</Notice>
 			)}
 
@@ -326,7 +290,7 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 							<Trans>整体状态</Trans>
 						</span>
 						<div className="mt-1">
-							<Tag tone={statusTone(ops?.status)}>
+							<Tag tone={adminHealthTone(ops?.status)}>
 								{ops?.status === 'ok' || ops?.status === 'healthy'
 									? t`正常`
 									: ops?.status === 'degraded'
@@ -449,10 +413,7 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 									</Button>
 								</div>
 								{feedback && (
-									<Notice
-										tone={feedback.tone}
-										icon={feedback.sudoRequired ? ShieldAlert : undefined}
-									>
+									<Notice tone={feedback.tone}>
 										<span className="text-meta">{feedback.message}</span>
 									</Notice>
 								)}

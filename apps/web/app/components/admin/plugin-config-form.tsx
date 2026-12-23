@@ -290,7 +290,7 @@ export function PluginConfigForm({
 	onDirtyChange,
 	draftGetterRef,
 }: PluginConfigFormProps) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const formId = useId()
 	const baseline = useMemo(() => buildBaseline(schema, initialValue), [schema, initialValue])
 	const baselineKey = useMemo(() => JSON.stringify(baseline), [baseline])
@@ -420,6 +420,7 @@ export function PluginConfigForm({
 		const built = buildConfigAndSecrets(schema, draft, secretDraft)
 		const validationErrors = validateConfigValue(schema, built.validationTarget, {
 			configuredSecrets: configuredSecretSet,
+			i18n,
 		})
 		if (Object.keys(validationErrors).length > 0) {
 			setFieldErrors(validationErrors)

@@ -49,7 +49,6 @@ afterEach(async () => {
 async function open(plugins: Plugins, refresh: () => Promise<void> | void = () => {}) {
 	let loads = 0
 	const loaderData: PageProps['loaderData'] = {
-		available: true,
 		epoch: 1,
 		safeMode: false,
 		restartSuggested: false,

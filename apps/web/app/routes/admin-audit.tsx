@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react'
 import { data, Form, useNavigation } from 'react-router'
 
 import type { Route } from './+types/admin-audit'
+import { UserPicker, type PickedUser } from '../components/admin/fields'
 import { StageLink } from '../components/stage/stage'
 import {
 	Button,
@@ -33,10 +34,9 @@ import {
 	buildAuditQueryString,
 	downloadTextFile,
 	fetchAdminRuntimeJson,
-	type AdminAuditEntry,
 	type AdminAuditResponse,
 } from '../lib/admin-p4'
-import { pageParam } from '../lib/forum-api.server'
+import { forumApi, pageParam } from '../lib/forum-api.server'
 
 const DEFAULT_PAGE_SIZE = 25
 
@@ -46,28 +46,41 @@ export async function loader({ request }: Route.LoaderArgs) {
 		action: url.searchParams.get('action')?.trim() ?? '',
 		targetType: url.searchParams.get('targetType')?.trim() ?? '',
 		actorId: url.searchParams.get('actorId')?.trim() ?? '',
+		since: url.searchParams.get('since')?.trim() ?? '',
+		until: url.searchParams.get('until')?.trim() ?? '',
 		page: pageParam(request),
 		pageSize: DEFAULT_PAGE_SIZE,
 	}
 	const qs = buildAuditQueryString(filter)
 	const result = await fetchAdminRuntimeJson<AdminAuditResponse>(request, `/admin/audit${qs}`)
-	if (!result.ok && result.available) {
-		throw data(result.message, { status: result.status })
+	if (!result.ok) {
+		throw data(result.available ? result.message : `HTTP ${result.status}`, {
+			status: result.status,
+		})
 	}
-	const audit = result.ok
-		? result.value
-		: {
-				items: [] as readonly AdminAuditEntry[],
-				total: 0,
-				page: filter.page,
-				pageSize: DEFAULT_PAGE_SIZE,
-			}
+	const audit = result.value
 	const actors = audit.items.length > 0 ? await resolveAuditActors(request, audit.items) : {}
+	let selectedActor: PickedUser | null = null
+	if (filter.actorId !== '') {
+		const fromPage = actors[filter.actorId]
+		if (fromPage) {
+			selectedActor = { id: fromPage.id, handle: fromPage.handle, displayName: fromPage.displayName }
+		} else {
+			const profile = await forumApi.userProfile(request, filter.actorId)
+			if (profile.ok) {
+				selectedActor = {
+					id: profile.value.user.id,
+					handle: profile.value.user.handle,
+					displayName: profile.value.user.displayName,
+				}
+			}
+		}
+	}
 	return {
-		available: result.ok,
 		filter,
 		audit,
 		actors,
+		selectedActor,
 	}
 }
 
@@ -75,7 +88,13 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
 	const timeZone = useUiTimeZone()
 	const navigation = useNavigation()
-	const { available, filter, audit, actors } = loaderData
+	const { filter, audit, actors, selectedActor } = loaderData
+	const [pickedActor, setPickedActor] = useState<PickedUser | null>(selectedActor)
+	const [trackedActorId, setTrackedActorId] = useState(filter.actorId)
+	if (trackedActorId !== filter.actorId) {
+		setTrackedActorId(filter.actorId)
+		setPickedActor(selectedActor)
+	}
 	const [expandedId, setExpandedId] = useState<string | null>(null)
 	const [rawJsonId, setRawJsonId] = useState<string | null>(null)
 	const searching = navigation.location?.pathname === '/admin/audit'
@@ -83,7 +102,12 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 	const total = audit.total
 	const page = audit.page ?? filter.page
 	const pageSize = audit.pageSize ?? DEFAULT_PAGE_SIZE
-	const hasFilter = filter.action !== '' || filter.targetType !== '' || filter.actorId !== ''
+	const hasFilter =
+		filter.action !== '' ||
+		filter.targetType !== '' ||
+		filter.actorId !== '' ||
+		filter.since !== '' ||
+		filter.until !== ''
 	const knownTargetTypeValues = new Set(AUDIT_TARGET_TYPES.map((item) => item.value))
 	const hasCustomTargetType =
 		filter.targetType !== '' && !knownTargetTypeValues.has(filter.targetType)
@@ -135,14 +159,26 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 					{hasCustomTargetType && <option value={filter.targetType}>{filter.targetType}</option>}
 				</NativeSelect>
 
+				<input type="hidden" name="actorId" value={pickedActor?.id ?? ''} />
+				<UserPicker picked={pickedActor} onPick={setPickedActor} className="w-48" />
+
 				<input
-					key={`actorId:${filter.actorId}`}
-					type="text"
-					name="actorId"
-					defaultValue={filter.actorId}
-					aria-label={t`操作人 ID`}
-					placeholder={t`操作人 ID`}
-					className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent w-44 border outline-none"
+					key={`since:${filter.since}`}
+					type="date"
+					name="since"
+					defaultValue={filter.since}
+					aria-label={t`开始日期`}
+					title={t`开始日期`}
+					className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent w-36 border outline-none"
+				/>
+				<input
+					key={`until:${filter.until}`}
+					type="date"
+					name="until"
+					defaultValue={filter.until}
+					aria-label={t`结束日期`}
+					title={t`结束日期`}
+					className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent w-36 border outline-none"
 				/>
 
 				<Button type="submit" tone="secondary" isPending={searching}>
@@ -196,9 +232,7 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 				</span>
 			</Notice>
 
-			{!available ? (
-				<EmptyState icon={FileClock} title={t`审计日志接口尚未接入`} />
-			) : items.length === 0 ? (
+			{items.length === 0 ? (
 				<EmptyState icon={FileClock} title={t`没有匹配的审计记录`} />
 			) : (
 				<>

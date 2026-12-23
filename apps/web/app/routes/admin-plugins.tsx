@@ -60,6 +60,7 @@ import {
 } from '@pluxum/ui'
 import { getPluginMeta, PLUGIN_CATEGORY_LABELS } from '../lib/admin-catalog'
 import {
+	describeAdminRuntimeError,
 	fetchAdminRuntimeJson,
 	mutateAdminRuntimeJson,
 	type AdminPluginRecord,
@@ -184,17 +185,18 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		fetchAdminRuntimeJson<AdminSudoStatus>(request, '/admin/sudo'),
 		fetchAdminRuntimeJson<PluginSafety>(request, '/admin/plugin-safety'),
 	])
-	if (!result.ok && result.available) {
-		throw data(result.message, { status: result.status })
+	if (!result.ok) {
+		throw data(result.available ? result.message : `HTTP ${result.status}`, {
+			status: result.status,
+		})
 	}
 	return {
-		available: result.ok,
-		epoch: result.ok ? result.value.epoch : 0,
-		safeMode: result.ok ? result.value.safeMode === true : false,
-		restartSuggested: result.ok ? result.value.restartSuggested === true : false,
-		plugins: result.ok ? result.value.plugins : [],
-		pageConflicts: result.ok ? await installedPageConflicts(context.get(pluxumServerContext)) : {},
-		installAvailable: result.ok ? result.value.installAvailable === true : false,
+		epoch: result.value.epoch,
+		safeMode: result.value.safeMode === true,
+		restartSuggested: result.value.restartSuggested === true,
+		plugins: result.value.plugins,
+		pageConflicts: await installedPageConflicts(context.get(pluxumServerContext)),
+		installAvailable: result.value.installAvailable === true,
 		safetyList: (safetyResult.ok ? safetyResult.value : NO_PLUGIN_SAFETY).list,
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
 		sudoCallback,
@@ -215,7 +217,6 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const navigate = useNavigate()
 	const [searchParams, setSearchParams] = useSearchParams()
 	const {
-		available,
 		epoch,
 		safeMode,
 		restartSuggested,
@@ -424,20 +425,13 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
 					sudoRequired: true,
-					message: t`需验证身份：${result.message}`,
-				})
-				return
-			}
-			if (result.unavailable) {
-				setPluginFeedback(plugin.id, {
-					tone: 'info',
-					message: t`接口未接入`,
+					message: describeAdminRuntimeError(i18n, result),
 				})
 				return
 			}
 			setPluginFeedback(plugin.id, {
 				tone: 'danger',
-				message: result.message || t`切换插件状态失败，请稍后再试`,
+				message: describeAdminRuntimeError(i18n, result, t`切换插件状态失败，请稍后再试`),
 			})
 			return
 		}
@@ -466,7 +460,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		)
 		if (!result.ok) {
 			if (result.sudoRequired) {
-				const message = t`需验证身份：${result.message}`
+				const message = describeAdminRuntimeError(i18n, result)
 				adminSudo.requestChallenge()
 				setPluginFeedback(pluginId, {
 					tone: 'warning',
@@ -475,12 +469,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				})
 				throw new Error(message)
 			}
-			if (result.unavailable) {
-				const message = t`接口未接入`
-				setPluginFeedback(pluginId, { tone: 'info', message })
-				throw new Error(message)
-			}
-			const message = result.message || t`删除密钥失败，请稍后再试`
+			const message = describeAdminRuntimeError(i18n, result, t`删除密钥失败，请稍后再试`)
 			setPluginFeedback(pluginId, { tone: 'danger', message })
 			throw new Error(message)
 		}
@@ -510,7 +499,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		)
 		if (!result.ok) {
 			if (result.sudoRequired) {
-				const message = t`需验证身份：${result.message}`
+				const message = describeAdminRuntimeError(i18n, result)
 				adminSudo.requestChallenge()
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
@@ -521,25 +510,19 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			}
 			if (result.code === 'revision_conflict') {
 				void revalidator.revalidate()
-				return { ok: false, error: result.message }
+				return { ok: false, error: describeAdminRuntimeError(i18n, result) }
 			}
 			if (result.code === 'SECRET_REENTRY_REQUIRED') {
 				return {
 					ok: false,
-					error: result.message,
+					error: describeAdminRuntimeError(i18n, result),
 					...(result.field ? { field: result.field } : {}),
 					...(result.secret ? { secret: result.secret } : {}),
 				}
 			}
-			if (result.unavailable) {
-				return {
-					ok: false,
-					error: t`接口未接入`,
-				}
-			}
 			return {
 				ok: false,
-				error: result.message || t`保存插件配置失败，请稍后再试`,
+				error: describeAdminRuntimeError(i18n, result, t`保存插件配置失败，请稍后再试`),
 			}
 		}
 		await refreshAfterChange(plugin.id, t`配置已保存`)
@@ -811,11 +794,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				</Notice>
 			)}
 
-			{!available ? (
-				<EmptyState icon={Puzzle} title={t`插件管理接口尚未接入`} />
-			) : (
-				<>
-					<AdminSudoPanel sudo={adminSudo} />
+			<AdminSudoPanel sudo={adminSudo} />
 					{installNotice && <Notice tone="success">{installNotice}</Notice>}
 					{core && forum && (
 						<fieldset disabled={configDirty} className="m-0 min-w-0 border-0 p-0">
@@ -1083,8 +1062,6 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							)}
 						</div>
 					)}
-				</>
-			)}
 
 			<LeaveGuard
 				dirty={configDirty}
