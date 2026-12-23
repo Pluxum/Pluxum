@@ -47,14 +47,6 @@ export type AdminGrantDto = Readonly<{
 	expiresAt: string | null
 }>
 
-/** A grant to set; `value` null removes it. */
-export type AdminGrantChange = Readonly<{
-	node: string
-	categoryId: string | null
-	value: boolean | null
-	expiresAt?: string | null
-}>
-
 export type AdminRoleDto = Readonly<{
 	id: string
 	name: string

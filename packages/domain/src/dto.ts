@@ -323,7 +323,14 @@ export type ThreadDetailDto = Readonly<{
 export type PostVersionDto = Readonly<{
 	/** 1 for the original, counting up to the current body. */
 	number: number
+	/** What `PUT /posts/:id/history/:revisionId` names; null for the current body. */
+	revisionId: string | null
+	/** Empty for a hidden version, except to those who moderate the thread. */
 	body: string
+	/** Withdrawn from the public history by the author or a moderator. */
+	hidden: boolean
+	/** Whether the viewer may hide it, or show it again when it is hidden. */
+	canHide: boolean
 	/** Who wrote this version: the author for the original, then whoever made each edit. */
 	editor: UserDto
 	createdAt: string
@@ -332,6 +339,8 @@ export type PostVersionDto = Readonly<{
 /** A post's edit history, oldest version first; one version when it was never edited. */
 export type PostHistoryDto = Readonly<{
 	postId: string
+	/** How many of the oldest versions a long history leaves out. */
+	omitted: number
 	versions: PostVersionDto[]
 }>
 
@@ -578,5 +587,3 @@ export type ApiError = Readonly<{
 	key?: ErrorKey
 	params?: ErrorParams
 }>
-
-export type ApiErrorDto = Readonly<{ error: ApiError }>

@@ -46,7 +46,6 @@ describe('forum cache plugin', () => {
 	it('renders a post body once and serves the same HTML afterwards', async () => {
 		await using env = await boot()
 		const { core, admin, category } = env
-		expect(core.cacheId()).toBe('forum-cache.cache')
 		const thread = (
 			await core.createThread(admin, { categoryId: category.id, title: '缓存', body: '只渲染一次' })
 		).unwrap()
@@ -93,7 +92,6 @@ describe('forum cache plugin', () => {
 
 		// Without the plugin the core reads fresh, and keeps working.
 		await harness.runtime.stop('cache')
-		expect(core.cacheId()).toBeNull()
 		;(await post('第三个')).unwrap()
 		expect((await core.listRecentThreads(GUEST)).total).toBe(3)
 	})

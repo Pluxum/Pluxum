@@ -139,11 +139,13 @@ export type ErrorSpecs = {
 	'category.stream_undeletable': undefined
 	'category.not_empty': undefined
 	'category.kind_changed': undefined
+	'category.slug_anonymous': undefined
 	'thread.note_no_title': undefined
 	'thread.note_untitled': undefined
 	'thread.convert_needs_title': undefined
 	'thread.topic_not_to_stream': undefined
 	'thread.locked': undefined
+	'thread.move_exposes': undefined
 	'post.opening_undeletable': undefined
 	'post.edited_meanwhile': undefined
 	// Following, solved answers
@@ -181,6 +183,7 @@ export type ErrorSpecs = {
 	'capsule.already_exists': undefined
 	'capsule.locked_edit': undefined
 	'anonymous.disabled': undefined
+	'anonymous.unavailable': undefined
 	'activitypub.disabled': undefined
 	'activitypub.blocked_domain': undefined
 	'activitypub.remote_error': undefined
@@ -371,11 +374,13 @@ export const ERROR_TEXT: Texts = {
 	'category.stream_undeletable': () => '动态版块不能删除',
 	'category.not_empty': () => '版块内已有主题，不能删除',
 	'category.kind_changed': () => '版块类型已变化，请重试',
+	'category.slug_anonymous': () => '匿名设置按标识登记了这个版块，请先在匿名设置里移除它再改标识',
 	'thread.note_no_title': () => '动态不需要标题',
 	'thread.note_untitled': () => '动态没有标题',
 	'thread.convert_needs_title': () => '转为主题帖需要一个标题',
 	'thread.topic_not_to_stream': () => '主题帖不能移到动态里',
 	'thread.locked': () => '主题已锁定，不能回复',
+	'thread.move_exposes': () => '能看到目标版块的人更多，只有版主可以这样移动主题',
 	'post.opening_undeletable': () => '主楼不能单独删除，请删除整个主题',
 	'post.edited_meanwhile': () => '这条帖子在你编辑期间被改过，请核对后再保存',
 	'follow.self': () => '不能关注自己',
@@ -410,6 +415,7 @@ export const ERROR_TEXT: Texts = {
 	'schedule.too_far': ({ days }) => `计划时间不能超过 ${days} 天后`,
 	'capsule.already_exists': () => '这个帖子已经封存为时间胶囊了',
 	'capsule.locked_edit': () => '时间胶囊在解锁前不能编辑正文',
+	'anonymous.unavailable': () => '这个版块默认匿名，但匿名功能现在不可用，请稍后再发',
 	'anonymous.disabled': () => '当前不允许将已有主题切换为匿名树洞',
 	'activitypub.disabled': () => '联邦功能（ActivityPub）当前未启用',
 	'activitypub.blocked_domain': () => '该联邦域名已被屏蔽',

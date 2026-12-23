@@ -37,12 +37,26 @@ function codePoints(value: string): number {
 	return Array.from(value).length
 }
 
-/** Single-line text: trimmed, inner whitespace collapsed, control characters rejected. */
+/** Characters that reorder the text around them, so a name or title could pose as another. */
+const BIDI_CONTROL = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u
+/** Characters without ink: format controls, fillers and blank letters. Emoji keep their joiners. */
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2800\s]/gu
+
+/** Whether anything would show on the page. */
+function isVisible(value: string): boolean {
+	return value.replaceAll(INVISIBLE, '') !== ''
+}
+
+/**
+ * Single-line text: trimmed, inner whitespace collapsed; control and direction-changing characters
+ * are rejected, and text nobody could see counts as empty.
+ */
 function singleLine(input: string, field: FieldName, max: number): Validated<string> {
 	if (typeof input !== 'string') return invalid(errorDetail('field.not_text', { field }))
 	const value = input.trim().replaceAll(/\s+/g, ' ')
-	if (!value) return invalid(errorDetail('field.empty', { field }))
-	if (/\p{Cc}/u.test(value)) return invalid(errorDetail('field.bad_chars', { field }))
+	if (!isVisible(value)) return invalid(errorDetail('field.empty', { field }))
+	if (/\p{Cc}/u.test(value) || BIDI_CONTROL.test(value))
+		return invalid(errorDetail('field.bad_chars', { field }))
 	if (codePoints(value) > max) return invalid(errorDetail('field.too_long', { field, max }))
 	return valid(value)
 }
@@ -91,7 +105,7 @@ export function validatePostBody(
 		.replaceAll(/\r\n?/g, '\n')
 		.replace(/^(?:[ \t]*\n)+/, '')
 		.trimEnd()
-	if (!value.trim()) return invalid(errorDetail('field.empty', { field: 'content' }))
+	if (!isVisible(value)) return invalid(errorDetail('field.empty', { field: 'content' }))
 	if (value.includes('\0')) return invalid(errorDetail('field.bad_chars', { field: 'content' }))
 	const limit = Math.min(max, LIMITS.postBodyMax)
 	if (codePoints(value) > limit)
@@ -195,14 +209,6 @@ export function parseFloorNumber(raw: unknown): number | null {
 	if (typeof raw !== 'string' || !FLOOR_NUMBER.test(raw)) return null
 	const floor = Number(raw)
 	return Number.isSafeInteger(floor) && floor >= 1 ? floor : null
-}
-
-/** 1-based thread page that holds the given 1-based post floor number. */
-export function floorPageOf(floor: number, pageSize: number = LIMITS.pageSizeDefault): number {
-	const safeFloor = Number.isSafeInteger(floor) && floor >= 1 ? floor : 1
-	const safeSize =
-		Number.isSafeInteger(pageSize) && pageSize >= 1 ? pageSize : LIMITS.pageSizeDefault
-	return Math.ceil(safeFloor / safeSize)
 }
 
 export function validateHandle(input: string): Validated<string> {

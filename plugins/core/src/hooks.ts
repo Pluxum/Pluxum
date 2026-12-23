@@ -1,4 +1,4 @@
-import type { ForumError, ThreadKind } from '@pluxum/domain'
+import type { ForumError } from '@pluxum/domain'
 import type {
 	PostAdmitEvent,
 	PostAdmitRejection,
@@ -19,11 +19,6 @@ export function answeredAuthorOf(
 	event: Extract<PostAfterWriteEvent, Readonly<{ kind: 'post.created' }>>,
 ): string {
 	return event.replyToAuthorId ?? event.parentAuthorId ?? event.threadAuthorId
-}
-
-/** How a notice names the place of a post: `《title》` for a topic, `动态` for a note. */
-export function threadPlace(kind: ThreadKind, title: string): string {
-	return kind === 'note' ? '动态' : `《${title}》`
 }
 
 function isRejectionCode(value: unknown): value is PostHookRejectionCode {
@@ -75,10 +70,6 @@ export class PostHookRegistry {
 		return () => {
 			if (this.entries.get(id) === contribution) this.entries.delete(id)
 		}
-	}
-
-	ids(): string[] {
-		return [...this.entries.keys()]
 	}
 
 	/**

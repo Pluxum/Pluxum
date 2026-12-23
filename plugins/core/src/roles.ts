@@ -3,6 +3,9 @@
 // wait on the database; each change rewrites the rows and recompiles.
 import { randomUUID } from 'node:crypto'
 import {
+	BUILT_IN_PARENTS,
+	BUILT_IN_ROLES,
+	BUILT_IN_WEIGHTS,
 	compileModel,
 	errorDetail,
 	expandRoles,
@@ -20,6 +23,7 @@ import {
 	ROLE_WEIGHT_MIN,
 	slugify,
 	topWeight,
+	type BuiltInRole,
 	type ErrorDetail,
 	type ForumError,
 	type ForumErrorCode,
@@ -47,7 +51,6 @@ import {
 	inArray,
 	isNotNull,
 	isNull,
-	ne,
 	or,
 	sql,
 } from 'drizzle-orm'
@@ -74,6 +77,11 @@ const ADMIN_PROTECTED_NODES = new Set([
 	'category.view',
 	'category.*',
 ])
+
+/** What an admin must keep whatever is denied below them: without these nothing can be undone. */
+const ADMIN_LIFELINE = ['admin.access', 'roles.manage'] as const
+
+type Transaction = Parameters<Parameters<PluginDatabase<CoreTables>['transaction']>[0]>[0]
 
 const fail = (code: ForumErrorCode, detail: ErrorDetail): Outcome<never> =>
 	Result.err(failureOf(code, detail))
@@ -208,7 +216,7 @@ export type CategoryMemberDto = RoleMemberDto & Readonly<{ roleId: string }>
 const NAME_MAX = 32
 const DESCRIPTION_MAX = 200
 const COLOR = /^#[0-9a-f]{6}$/
-const BUILT_IN_NAMES: Readonly<Record<string, string>> = {
+const BUILT_IN_NAMES: Readonly<Record<BuiltInRole, string>> = {
 	guest: '游客',
 	member: '成员',
 	moderator: '版主',
@@ -250,6 +258,27 @@ export class RoleStore {
 
 	private async read(): Promise<void> {
 		const roleRows = await this.db.select().from(roles)
+		// The migration writes the built-in roles; grants and assignments refer to their rows, so one
+		// removed by hand comes back here.
+		const missing = BUILT_IN_ROLES.filter((id) => !roleRows.some((row) => row.id === id))
+		if (missing.length > 0) {
+			roleRows.push(
+				...(await this.db.transaction((tx) =>
+					tx
+						.insert(roles)
+						.values(
+							missing.map((id) => ({
+								id,
+								name: BUILT_IN_NAMES[id],
+								weight: BUILT_IN_WEIGHTS[id],
+								parents: [...BUILT_IN_PARENTS[id]],
+							})),
+						)
+						.onConflictDoNothing()
+						.returning(),
+				)),
+			)
+		}
 		const grantRows = await this.db.select().from(roleGrants)
 		this.rows = roleRows
 		const byRole = new Map<RoleId, PermissionGrant[]>()
@@ -264,13 +293,30 @@ export class RoleStore {
 
 	/** Rebuilds the model from the rows held and the nodes registered now. */
 	recompile(): void {
+		this.compiled = this.modelWith(this.grants)
+	}
+
+	/** The model as it is, or would be, with these role grants. */
+	private modelWith(grants: ReadonlyMap<RoleId, readonly PermissionGrant[]>): PermissionModel {
 		const defs: RoleDef[] = this.rows.map((row) => ({
 			id: row.id,
 			weight: row.weight,
 			parents: row.parents,
-			grants: this.grants.get(row.id) ?? [],
+			grants: grants.get(row.id) ?? [],
 		}))
-		this.compiled = compileModel(defs, this.nodes.nodes())
+		return compileModel(defs, this.nodes.nodes())
+	}
+
+	/** Whether a change takes from an admin what they need to undo it. */
+	private locksOut(
+		admin: Principal,
+		after: Readonly<{ model?: PermissionModel; admin?: Principal }>,
+	): boolean {
+		return ADMIN_LIFELINE.some(
+			(node) =>
+				resolvePermission(this.compiled, admin, node).value &&
+				!resolvePermission(after.model ?? this.compiled, after.admin ?? admin, node).value,
+		)
 	}
 
 	resolve(
@@ -302,7 +348,7 @@ export class RoleStore {
 				const row = stored.get(role.id)
 				return {
 					id: role.id,
-					name: row?.name ?? BUILT_IN_NAMES[role.id] ?? role.id,
+					name: row?.name ?? role.id,
 					weight: role.weight,
 					color: row?.color ?? null,
 					badge: row?.badge ?? false,
@@ -497,6 +543,28 @@ export class RoleStore {
 		)
 	}
 
+	/**
+	 * Whether the actor holds everything a role gives, so that handing it out (or inheriting from it)
+	 * gives nobody more than the actor has. Asked node by node, defaults and inheritance included.
+	 */
+	private holdsAllOf(authority: Authority, actor: Principal, roleId: RoleId): boolean {
+		if (authority.admin) return true
+		const holder: Principal = { userId: '__preview__', roles: ['member', roleId] }
+		const contexts = new Set<string | null>([null])
+		for (const role of this.compiled.closure.get(roleId) ?? []) {
+			for (const grant of role.grants) contexts.add(grant.categoryId)
+		}
+		const nodes = [...this.compiled.nodes.values()]
+		return [...contexts].every((categoryId) =>
+			nodes.every(
+				(def) =>
+					(categoryId !== null && !def.contextual) ||
+					!this.resolve(holder, def.node, categoryId).value ||
+					this.resolve(actor, def.node, categoryId).value,
+			),
+		)
+	}
+
 	/** Roles the actor may give or take, strongest first. */
 	assignableFor(actor: Principal): RoleDto[] {
 		const authority = this.authority(actor)
@@ -505,7 +573,8 @@ export class RoleStore {
 			(role) =>
 				!isImpliedRole(role.id) &&
 				this.below(authority.value, role.weight) &&
-				this.below(authority.value, this.maxClosureWeight(role.id)),
+				this.below(authority.value, this.maxClosureWeight(role.id)) &&
+				this.holdsAllOf(authority.value, actor, role.id),
 		)
 	}
 
@@ -595,7 +664,7 @@ export class RoleStore {
 		if (authority.isErr()) return authority
 		const fields = this.fields(input, null)
 		if (fields.isErr()) return fields
-		const rawId = typeof input?.id === 'string' ? input.id.trim() : ''
+		const rawId = input.id?.trim() ?? ''
 		let roleId: string
 		if (rawId === '') {
 			roleId = this.deriveRoleId(fields.value.name ?? '')
@@ -607,7 +676,7 @@ export class RoleStore {
 		const weight = fields.value.weight ?? 100
 		const parents = fields.value.parents ?? []
 		if (!this.below(authority.value, weight)) return forbidden(errorDetail('role.outranked'))
-		const parentError = this.parentsInvalid(authority.value, roleId, parents, weight)
+		const parentError = this.parentsInvalid(authority.value, actor, roleId, parents, weight)
 		if (parentError) return parentError
 		const inserted = await this.db.transaction(async (tx) => {
 			const [existing] = await tx.select({ id: roles.id }).from(roles).where(eq(roles.id, roleId))
@@ -660,6 +729,7 @@ export class RoleStore {
 		if (parents !== undefined || weight !== undefined) {
 			const parentError = this.parentsInvalid(
 				authority.value,
+				actor,
 				roleId,
 				effectiveParents,
 				effectiveWeight,
@@ -682,19 +752,8 @@ export class RoleStore {
 			...(weight === undefined ? {} : { weight }),
 			...(parents === undefined ? {} : { parents: [...parents] }),
 		}
-		await this.db.transaction(async (tx) => {
-			// A built-in role may have no row yet (a hand-cleaned database): write one.
-			await tx
-				.insert(roles)
-				.values({
-					id: roleId,
-					name: BUILT_IN_NAMES[roleId] ?? roleId,
-					weight: current.weight,
-					parents: [...current.parents],
-					...change,
-				})
-				.onConflictDoUpdate({ target: roles.id, set: change })
-		})
+		if (Object.keys(change).length === 0) return this.detail(roleId)
+		await this.db.transaction((tx) => tx.update(roles).set(change).where(eq(roles.id, roleId)))
 		await this.load()
 		return this.detail(roleId)
 	}
@@ -753,31 +812,31 @@ export class RoleStore {
 			value: boolean | null
 		}> = []
 		const categoryCheckIds = new Set<string>()
-		for (const item of items) {
-			const role = this.compiled.roles.get(item.roleId)
-			if (!role) return invalid(errorDetail('role.unknown'))
+		for (const { roleId, change } of items) {
+			const { node, value, categoryId } = change
+			// Names the refused change, so a page that saves many at once can point at it.
+			const at = (detail: ErrorDetail): ErrorDetail => ({ ...detail, params: { roleId, node } })
+			const role = this.compiled.roles.get(roleId)
+			if (!role) return invalid(at(errorDetail('role.unknown')))
 			if (
 				!this.below(authority.value, role.weight) ||
-				!this.below(authority.value, this.maxClosureWeight(item.roleId))
+				!this.below(authority.value, this.maxClosureWeight(roleId))
 			) {
-				return forbidden(errorDetail('role.outranked'))
+				return forbidden(at(errorDetail('role.outranked')))
 			}
-			const node = item.change?.node
-			if (!isPermissionPattern(node)) return invalid(errorDetail('permission.node_invalid'))
-			const value = item.change.value
-			const categoryId = item.change.categoryId ?? null
+			if (!isPermissionPattern(node)) return invalid(at(errorDetail('permission.node_invalid')))
 			if (role.id === 'admin' && value === false && ADMIN_PROTECTED_NODES.has(node)) {
-				return invalid(errorDetail('role.built_in'))
+				return invalid(at(errorDetail('role.built_in')))
 			}
 			if (categoryId !== null) {
 				if (!isEntityId(categoryId)) return notFound('category')
 				const def = this.compiled.nodes.get(node)
-				if (def && !def.contextual) return invalid(errorDetail('permission.node_invalid'))
+				if (def && !def.contextual) return invalid(at(errorDetail('permission.node_invalid')))
 				categoryCheckIds.add(categoryId)
 			}
 			const existing = this.compiled.index.get(role.id)?.get(`${categoryId ?? ''}|${node}`)
 			if (!this.mayGrant(authority.value, actor, node, categoryId, value, existing)) {
-				return forbidden(errorDetail('role.grant_unheld'))
+				return forbidden(at(errorDetail('role.grant_unheld')))
 			}
 			validated.push({ role, node, categoryId, value })
 		}
@@ -795,6 +854,19 @@ export class RoleStore {
 		for (const entry of validated) {
 			deduped.set(`${entry.role.id}|${entry.categoryId ?? ''}|${entry.node}`, entry)
 		}
+		// Denials reach admins through the roles they inherit from, `member` and wildcards included.
+		const after = new Map<RoleId, PermissionGrant[]>(this.grants)
+		for (const { role, node, categoryId, value } of deduped.values()) {
+			const others = (after.get(role.id) ?? []).filter(
+				(grant) => grant.node !== node || grant.categoryId !== categoryId,
+			)
+			after.set(role.id, value === null ? others : [...others, { node, categoryId, value }])
+		}
+		const admin: Principal = { userId: '__preview__', roles: ['member', 'admin'] }
+		if (this.locksOut(admin, { model: this.modelWith(after) })) {
+			return invalid(errorDetail('role.admin_lockout'))
+		}
+
 		const toDelete: Array<(typeof validated)[number]> = []
 		const toUpsert: Array<(typeof validated)[number] & { value: boolean }> = []
 		for (const entry of deduped.values()) {
@@ -821,26 +893,6 @@ export class RoleStore {
 					)
 			}
 			if (toUpsert.length > 0) {
-				const roleMap = new Map(toUpsert.map((entry) => [entry.role.id, entry.role]))
-				const existingRoles = await tx
-					.select({ id: roles.id })
-					.from(roles)
-					.where(inArray(roles.id, [...roleMap.keys()]))
-				const existingIds = new Set(existingRoles.map((row) => row.id))
-				const missingRoles = [...roleMap.values()].filter((role) => !existingIds.has(role.id))
-				if (missingRoles.length > 0) {
-					await tx
-						.insert(roles)
-						.values(
-							missingRoles.map((role) => ({
-								id: role.id,
-								name: BUILT_IN_NAMES[role.id] ?? role.id,
-								weight: role.weight,
-								parents: [...role.parents],
-							})),
-						)
-						.onConflictDoNothing()
-				}
 				await tx
 					.insert(roleGrants)
 					.values(
@@ -921,6 +973,9 @@ export class RoleStore {
 		if (authority.isErr()) return authority
 		const checked = await this.mayChangeUser(authority.value, userId, roleId)
 		if (checked.isErr()) return checked
+		if (!this.holdsAllOf(authority.value, actor, roleId)) {
+			return forbidden(errorDetail('role.grant_unheld'))
+		}
 		const expiry = parseExpiry(expiresAt)
 		if (expiry === undefined) return invalid(errorDetail('role.expiry_invalid'))
 		return this.assign(userId, roleId, expiry, categoryId)
@@ -952,10 +1007,8 @@ export class RoleStore {
 		if (!this.below(authority.value, topWeight(this.compiled, target))) {
 			return forbidden(errorDetail('role.outranked'))
 		}
-		const node = change?.node
+		const { node, value, categoryId } = change
 		if (!isPermissionPattern(node)) return invalid(errorDetail('permission.node_invalid'))
-		const value = change.value
-		const categoryId = change.categoryId ?? null
 		if (categoryId !== null) {
 			if (!isEntityId(categoryId)) return notFound('category')
 			const def = this.compiled.nodes.get(node)
@@ -967,11 +1020,23 @@ export class RoleStore {
 			if (!found) return notFound('category')
 		}
 		const existingRow = target.grants?.find((g) => g.node === node && g.categoryId === categoryId)
-		if (!this.mayGrant(authority.value, actor, node, categoryId, value, existingRow?.value)) {
+		const expiry = parseExpiry(change.expiresAt)
+		if (expiry === undefined) return invalid(errorDetail('role.expiry_invalid'))
+		// A denial written over a longer one ends it early, which is taking it away.
+		const heldUntil = Date.parse(existingRow?.expiresAt ?? '') || Infinity
+		const shortens = existingRow?.value === false && (expiry?.getTime() ?? Infinity) < heldUntil
+		const effect = value === false && shortens ? null : value
+		if (!this.mayGrant(authority.value, actor, node, categoryId, effect, existingRow?.value)) {
 			return forbidden(errorDetail('role.grant_unheld'))
 		}
-		const expiry = parseExpiry(change.expiresAt ?? null)
-		if (expiry === undefined) return invalid(errorDetail('role.expiry_invalid'))
+		const kept = (target.grants ?? []).filter((grant) => grant !== existingRow)
+		const after = {
+			...target,
+			grants: value === null ? kept : [...kept, { node, categoryId, value }],
+		}
+		if (target.roles.includes('admin') && this.locksOut(target, { admin: after })) {
+			return invalid(errorDetail('role.admin_lockout'))
+		}
 		await this.db.transaction(async (tx) => {
 			const key = and(
 				eq(userGrants.userId, userId),
@@ -1019,42 +1084,13 @@ export class RoleStore {
 					.where(eq(categories.id, categoryId))
 				if (!cat) return notFound('category')
 			}
-			if (roleId === 'admin' && categoryId === null && expiresAt !== null) {
-				const [heldPermanent] = await tx
-					.select({ value: count() })
-					.from(userRoles)
-					.where(
-						and(
-							eq(userRoles.role, 'admin'),
-							eq(userRoles.userId, userId),
-							isNull(userRoles.categoryId),
-							isNull(userRoles.expiresAt),
-						),
-					)
-				const [otherPermanent] = await tx
-					.select({ value: count() })
-					.from(userRoles)
-					.where(
-						and(
-							eq(userRoles.role, 'admin'),
-							ne(userRoles.userId, userId),
-							isNull(userRoles.categoryId),
-							isNull(userRoles.expiresAt),
-						),
-					)
-				if ((heldPermanent?.value ?? 0) > 0 && (otherPermanent?.value ?? 0) === 0) {
-					return invalid(errorDetail('role.last_admin'))
-				}
-			}
-			if (!(await tx.select({ id: roles.id }).from(roles).where(eq(roles.id, roleId))).length) {
-				const role = this.compiled.roles.get(roleId)
-				if (!role) return invalid(errorDetail('role.unknown'))
-				await tx.insert(roles).values({
-					id: roleId,
-					name: BUILT_IN_NAMES[roleId] ?? roleId,
-					weight: role.weight,
-					parents: [...role.parents],
-				})
+			if (
+				roleId === 'admin' &&
+				categoryId === null &&
+				expiresAt !== null &&
+				(await this.isLastAdmin(tx, userId))
+			) {
+				return invalid(errorDetail('role.last_admin'))
 			}
 			await tx
 				.insert(userRoles)
@@ -1076,33 +1112,8 @@ export class RoleStore {
 		if (!isEntityId(userId)) return notFound('user')
 		if (categoryId !== null && !isEntityId(categoryId)) return notFound('category')
 		return this.db.transaction(async (tx) => {
-			if (roleId === 'admin' && categoryId === null) {
-				const now = new Date()
-				const [others] = await tx
-					.select({ value: count() })
-					.from(userRoles)
-					.where(
-						and(
-							eq(userRoles.role, 'admin'),
-							ne(userRoles.userId, userId),
-							isNull(userRoles.categoryId),
-							isNull(userRoles.expiresAt),
-						),
-					)
-				const [held] = await tx
-					.select({ value: count() })
-					.from(userRoles)
-					.where(
-						and(
-							eq(userRoles.role, 'admin'),
-							eq(userRoles.userId, userId),
-							isNull(userRoles.categoryId),
-							or(isNull(userRoles.expiresAt), gt(userRoles.expiresAt, now)),
-						),
-					)
-				if ((held?.value ?? 0) > 0 && (others?.value ?? 0) === 0) {
-					return invalid(errorDetail('role.last_admin'))
-				}
+			if (roleId === 'admin' && categoryId === null && (await this.isLastAdmin(tx, userId))) {
+				return invalid(errorDetail('role.last_admin'))
 			}
 			await tx
 				.delete(userRoles)
@@ -1117,6 +1128,22 @@ export class RoleStore {
 				)
 			return Result.ok(undefined)
 		})
+	}
+
+	/**
+	 * Whether the account is the only lasting admin. Holds every lasting admin's row until the
+	 * transaction ends, so two of them cannot both leave on the strength of the other.
+	 */
+	async isLastAdmin(tx: Transaction, userId: string): Promise<boolean> {
+		const admins = await tx
+			.select({ userId: userRoles.userId })
+			.from(userRoles)
+			.where(
+				and(eq(userRoles.role, 'admin'), isNull(userRoles.categoryId), isNull(userRoles.expiresAt)),
+			)
+			.orderBy(asc(userRoles.id))
+			.for('update')
+		return admins.length > 0 && admins.every((admin) => admin.userId === userId)
 	}
 
 	// ── Checks ─────────────────────────────────────────────────────────────────────────────
@@ -1153,16 +1180,13 @@ export class RoleStore {
 	/** Checks the given fields; absent ones stay absent. */
 	private fields(input: RolePatch, roleId: string | null): Outcome<RolePatch> {
 		const out: { -readonly [K in keyof RolePatch]: RolePatch[K] } = {}
-		if (input === null || typeof input !== 'object')
-			return invalid(errorDetail('role.name_invalid'))
 		if (input.name !== undefined || roleId === null) {
-			const name = typeof input.name === 'string' ? input.name.trim() : ''
+			const name = input.name?.trim() ?? ''
 			if (name.length === 0 || name.length > NAME_MAX)
 				return invalid(errorDetail('role.name_invalid'))
 			out.name = name
 		}
 		if (input.description !== undefined) {
-			if (typeof input.description !== 'string') return invalid(errorDetail('role.name_invalid'))
 			out.description = input.description.trim().slice(0, DESCRIPTION_MAX)
 		}
 		if (input.weight !== undefined) {
@@ -1173,29 +1197,21 @@ export class RoleStore {
 			out.weight = weight
 		}
 		if (input.parents !== undefined) {
-			if (!Array.isArray(input.parents) || !input.parents.every((id) => typeof id === 'string')) {
-				return invalid(errorDetail('role.parent_invalid'))
-			}
 			out.parents = [...new Set(input.parents)]
 		}
 		if (input.color !== undefined) {
-			if (input.color === null) {
-				out.color = null
-			} else if (typeof input.color === 'string') {
-				const normalized = input.color.trim().toLowerCase()
-				if (!COLOR.test(normalized)) return invalid(errorDetail('role.color_invalid'))
-				out.color = normalized
-			} else {
-				return invalid(errorDetail('role.color_invalid'))
-			}
+			const color = input.color?.trim().toLowerCase() ?? null
+			if (color !== null && !COLOR.test(color)) return invalid(errorDetail('role.color_invalid'))
+			out.color = color
 		}
 		if (input.badge !== undefined) out.badge = input.badge
 		return Result.ok(out)
 	}
 
-	/** Rejects unknown/implied parents, cycles, inverted weights, and parents above the actor. */
+	/** Rejects unknown/implied parents, cycles, inverted weights, and parents above or beyond the actor. */
 	private parentsInvalid(
 		authority: Authority,
+		actor: Principal,
 		roleId: string,
 		parents: readonly string[],
 		targetWeight: number,
@@ -1212,6 +1228,11 @@ export class RoleStore {
 			}
 			if (!this.below(authority, this.maxClosureWeight(parentId))) {
 				return forbidden(errorDetail('role.outranked'))
+			}
+			// One it already inherits from was somebody else's decision.
+			const inherited = this.compiled.roles.get(roleId)?.parents.includes(parentId) === true
+			if (!inherited && !this.holdsAllOf(authority, actor, parentId)) {
+				return forbidden(errorDetail('role.grant_unheld'))
 			}
 		}
 		return null
@@ -1251,7 +1272,6 @@ function toGrant(row: typeof userGrants.$inferSelect): PermissionGrant {
 /** A future time, or null for never; undefined when invalid or not in the future. */
 function parseExpiry(value: string | null | undefined): Date | null | undefined {
 	if (value === null || value === undefined) return null
-	if (typeof value !== 'string') return undefined
 	const time = Date.parse(value)
 	if (!Number.isFinite(time) || time <= Date.now()) return undefined
 	return new Date(time)

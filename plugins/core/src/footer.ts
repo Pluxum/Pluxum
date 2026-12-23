@@ -103,15 +103,12 @@ export class FooterLinkRegistry {
 	}
 
 	/**
-	 * The registered links merged after `base` (the forum's configured footer): a contributor
-	 * column whose title matches one already there joins it, and a repeated icon href is dropped.
+	 * The registered links: contributors naming the same column title share it, and a repeated icon
+	 * href is dropped.
 	 */
-	list(base: FooterLinksDto = { groups: [], icons: [] }): FooterLinksDto {
-		const groups: Array<{ title: string; links: FooterLinkDto[] }> = base.groups.map((group) => ({
-			title: group.title,
-			links: [...group.links],
-		}))
-		const icons: Array<FooterLinkDto & { icon: FooterIcon }> = [...base.icons]
+	list(): FooterLinksDto {
+		const groups: Array<{ title: string; links: FooterLinkDto[] }> = []
+		const icons: Array<FooterLinkDto & { icon: FooterIcon }> = []
 		for (const entry of this.entries.values()) {
 			if (entry.group !== undefined && (entry.links?.length ?? 0) > 0) {
 				let column = groups.find((existing) => existing.title === entry.group)
@@ -133,9 +130,9 @@ export class FooterLinkRegistry {
 		return [...this.entries.values()].some((entry) => entry.siteLinks === true)
 	}
 
-	/** `base` (the configured notes) followed by the registered ones, without repeats. */
-	notes(base: readonly string[] = []): string[] {
-		const notes = [...base]
+	/** The registered notes, without repeats. */
+	notes(): string[] {
+		const notes: string[] = []
 		for (const entry of this.entries.values()) {
 			for (const note of entry.notes ?? []) if (!notes.includes(note)) notes.push(note)
 		}

@@ -93,6 +93,14 @@ export const updateThreadBody = z.object({
 
 export const postBody = z.object({ body: text(LIMITS.postBodyMax) })
 
+export const updatePostBody = z.object({
+	...postBody.shape,
+	/** `editedAt` of the version the edit started from; see `UpdatePostInput`. */
+	baseEditedAt: z.string().max(40).nullable().optional(),
+})
+
+export const postVersionBody = z.object({ hidden: z.boolean() })
+
 export const createPostBody = z.object({
 	body: text(LIMITS.postBodyMax),
 	parentId: z.string().max(64).optional(),
