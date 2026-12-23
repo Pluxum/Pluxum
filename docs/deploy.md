@@ -25,7 +25,8 @@ Fill in `.env`:
   `PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY`, `PLUXUM_STORAGE_S3_REGION`); leave empty to store uploads
   on local disk inside the `pluxum-data` volume (`/data/storage`).
 - Optional plugin market (`PLUXUM_MARKET_URL`): its address, so that admins can browse it in
-  `/admin/market`. Installs still download from npm. There is no official market yet.
+  `/admin/market` and install from a plugin's page. Installs still download from npm, and nothing
+  runs before the admin has confirmed the review. There is no official market yet.
 - Optional plugin safety list (`PLUXUM_SAFETY_LIST_URL`, `PLUXUM_SAFETY_LIST_KEYS`), see
   [below](#plugin-safety-list). Empty by default.
 
@@ -79,6 +80,10 @@ the other secrets.
 theirs from GitHub Actions as `/market/submit` explains, and admins review and recall on
 `/admin/market/review` (permission `market.review`). Run no third-party plugins on such a site: they could
 read the signing key.
+
+A site is one or the other. With `PLUXUM_MARKET_SERVER=true` it has the review desk, its plugin pages
+only offer the package name to copy, and `PLUXUM_MARKET_URL` is ignored. Other sites have no review
+desk and install straight from the market's pages in their own `/admin/market`.
 
 - The key that signs the safety list is made on first use and kept with the other encrypted secrets.
   `/admin/market/review` shows its public half and the two settings other forums need.

@@ -1,10 +1,13 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { defineWebPluginPage, type WebPluginPageProps } from '@pluxum/sdk/web'
-import { Notice, PageHeader, Panel, SectionLabel } from '@pluxum/ui'
+import { Crumbs, Notice, PageHeader, Panel, SectionLabel } from '@pluxum/ui'
 
 import type { ListingInfo } from '../contract.ts'
 import { EXT_ID } from '../shared.ts'
+import { CopyBlock } from './copy.tsx'
+
+const WORKFLOW_FILE = '.github/workflows/market.yml'
 
 export const listingPage = defineWebPluginPage<ListingInfo>({
 	path: '/market/submit',
@@ -52,6 +55,7 @@ function ListingPage({ data }: WebPluginPageProps<ListingInfo>) {
 	return (
 		<>
 			<PageHeader title={t`上架插件`} />
+			<Crumbs items={[{ label: t`插件市场`, to: '/market' }, { label: t`上架插件` }]} />
 			<div className="flex flex-col gap-5">
 				<section>
 					<SectionLabel>
@@ -76,22 +80,37 @@ function ListingPage({ data }: WebPluginPageProps<ListingInfo>) {
 					<SectionLabel>
 						<Trans>步骤</Trans>
 					</SectionLabel>
-					<p className="mb-2">
-						<Trans>
-							把下面的文件存为仓库里的 .github/workflows/market.yml，然后在 GitHub 的 Actions
-							页面手动运行一次，选择 register。市场凭 GitHub
-							签发的身份确认仓库是你的，不需要账号或密钥。
-						</Trans>
-					</p>
 					{data.origin === null ? (
 						<Notice tone="warning">
 							<Trans>这个站点还没有设置公开地址，暂时不能上架。</Trans>
 						</Notice>
 					) : (
-						<pre className="bg-panel text-ink-strong overflow-x-auto rounded-[2px] p-4 font-mono text-meta">
-							{workflowFor(data.origin)}
-						</pre>
+						<ol className="flex list-decimal flex-col gap-3 pl-5">
+							<li>
+								<p className="mb-2">
+									<Trans>
+										把下面的文件存为仓库里的{' '}
+										<code className="font-mono break-all select-all">{WORKFLOW_FILE}</code>。
+									</Trans>
+								</p>
+								<CopyBlock text={workflowFor(data.origin)} label={<Trans>复制文件内容</Trans>} />
+							</li>
+							<li>
+								<Trans>
+									在 GitHub 的 Actions 页面打开 Pluxum market，点 Run workflow，选择 register。
+								</Trans>
+							</li>
+							<li>
+								<Trans>
+									在运行日志的最后一行看结果：held 表示等待审核，listed 表示已上架，refused
+									或报错会写明原因。
+								</Trans>
+							</li>
+						</ol>
 					)}
+					<p className="text-ink-weak mt-3 text-meta">
+						<Trans>市场凭 GitHub 签发的身份确认仓库是你的，不需要账号或密钥。</Trans>
+					</p>
 				</section>
 				<section>
 					<SectionLabel>
@@ -105,6 +124,9 @@ function ListingPage({ data }: WebPluginPageProps<ListingInfo>) {
 							<Trans>
 								新版本如果增加了能力或联网地址，或者换了仓库、换了发布账号，会先等人审核。
 							</Trans>
+						</li>
+						<li>
+							<Trans>被拒绝时，重新运行 workflow 能在日志里看到理由。改好后发布新版本即可。</Trans>
 						</li>
 						<li>
 							<Trans>要下架，运行同一个 workflow，选择 withdraw。</Trans>

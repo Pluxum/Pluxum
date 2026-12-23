@@ -1,22 +1,28 @@
-// Which plugin market this forum's admins browse: the one it is pointed at, or the one it runs.
+// The plugin market comes in two editions, chosen by the environment:
+//
+// - `official`: this site runs the market. Everyone browses it at /market and copies package
+//   names, reviewers work at /admin/market/review, and nothing installs from it here.
+// - `client`: admins browse another site's market at /admin/market and install from it.
+import { data } from 'react-router'
+
+export type MarketEdition = 'official' | 'client'
 
 const setting = (name: string) => process.env[name]?.trim() ?? ''
 
-export const runsMarket = (): boolean => setting('PLUXUM_MARKET_SERVER') === 'true'
-
-/** Where the market's pages are for a browser: an origin, '' for this very site, null for none. */
-export function marketPagesOrigin(): string | null {
-	const url = setting('PLUXUM_MARKET_URL')
-	if (url !== '') return url
-	return runsMarket() ? '' : null
+/** Running the market wins over pointing at one: its site installs no plugins of others. */
+export function marketEdition(): MarketEdition | null {
+	if (setting('PLUXUM_MARKET_SERVER') === 'true') return 'official'
+	return setting('PLUXUM_MARKET_URL') === '' ? null : 'client'
 }
 
-/** Where the server reads the catalogue. Its own market it asks over the address it listens on. */
-export function marketApiOrigin(): string | undefined {
-	const url = setting('PLUXUM_MARKET_URL')
-	if (url !== '') return url
-	if (!runsMarket()) return undefined
-	const host = setting('HOST')
-	const local = host === '' || host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host
-	return `http://${local.includes(':') ? `[${local}]` : local}:${setting('PORT') || '3000'}`
+/** Address of the market this site's admins install from. */
+export function clientMarketUrl(): string | undefined {
+	return marketEdition() === 'client' ? setting('PLUXUM_MARKET_URL') : undefined
+}
+
+/** The same for a page that is only there with a market to install from. */
+export function requireClientMarket(): string {
+	const url = clientMarketUrl()
+	if (url === undefined) throw data(null, { status: 404 })
+	return url
 }

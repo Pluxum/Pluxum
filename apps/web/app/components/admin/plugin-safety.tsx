@@ -13,18 +13,33 @@ import {
 } from '../../lib/plugin-safety'
 import { StageLink } from '../stage/stage'
 
-function AdvisoryText({ advisory }: { advisory: PluginAdvisory }) {
+function AdvisoryText({
+	advisory,
+	unaffected,
+}: {
+	advisory: PluginAdvisory
+	unaffected: string | undefined
+}) {
 	const { i18n } = useLingui()
 	const reason = localizedTitle(advisory.reason, i18n.locale)
 	const { fixedIn, replacement } = advisory
 	return (
 		<>
-			<p className="font-bold">{i18n._(ADVISORY_LEVELS[advisory.level].label)}</p>
+			<p className="font-bold">
+				{i18n._(ADVISORY_LEVELS[advisory.level].label)}{' '}
+				<span className="font-mono font-normal">{advisory.versions}</span>
+			</p>
 			{reason && <p className="text-meta break-words">{reason}</p>}
-			{fixedIn && (
+			{unaffected !== undefined ? (
 				<p className="text-meta">
-					<Trans>v{fixedIn} 已修复，请升级。</Trans>
+					<Trans>v{unaffected} 不受影响。</Trans>
 				</p>
+			) : (
+				fixedIn && (
+					<p className="text-meta">
+						<Trans>v{fixedIn} 已修复，请升级。</Trans>
+					</p>
+				)
 			)}
 			{replacement && (
 				<p className="text-meta">
@@ -62,15 +77,18 @@ function AfterQuarantine() {
 export function Advisories({
 	advisories,
 	quarantined = false,
+	unaffected,
 }: {
 	advisories: readonly PluginAdvisory[]
 	quarantined?: boolean
+	/** The version on show, when these recalls are only about others. */
+	unaffected?: string
 }) {
 	return advisories.map((advisory) => (
 		<Notice
 			key={advisory.id}
 			tone={
-				advisory.level === 'abandoned'
+				advisory.level === 'abandoned' || unaffected !== undefined
 					? 'info'
 					: advisory.level === 'vulnerable'
 						? 'warning'
@@ -78,7 +96,7 @@ export function Advisories({
 			}
 			icon={ShieldAlert}
 		>
-			<AdvisoryText advisory={advisory} />
+			<AdvisoryText advisory={advisory} unaffected={unaffected} />
 			{advisory.level === 'malicious' && quarantined && <AfterQuarantine />}
 		</Notice>
 	))

@@ -406,6 +406,7 @@ describe('plugin install admin API', () => {
 		})
 		const server = createServer((request, response) => {
 			asked.push(request.url ?? '')
+			if (request.url?.endsWith('id=gone')) response.statusCode = 404
 			response.end(body)
 		})
 		await new Promise<void>((done) => {
@@ -425,19 +426,55 @@ describe('plugin install admin API', () => {
 				body: {
 					total: 2,
 					items: [
-						{ id: 'greeter', compatible: true, installedVersion: '1.0.0', reviewed: true },
+						{
+							id: 'greeter',
+							compatible: true,
+							installedVersion: '1.0.0',
+							upgrade: true,
+							reviewed: true,
+						},
 						{ id: 'later', compatible: false, installedVersion: null, reviewed: false },
 					],
 				},
 			})
 			expect(asked).toEqual(['/api/forum/ext/forum-market/search?q=a+b&page=2'])
 			expect((await host.call('GET', MARKET, undefined, '')).status).toBe(403)
+			body = JSON.stringify({
+				id: 'greeter',
+				package: NAME,
+				version: '1.0.0',
+				engine: '^1.0.0',
+				repositoryUrl: 'javascript:alert(1)',
+				capabilities: { network: ['a.example'], hooks: 7 },
+				advisories: ['<1.0.0', '<=1.0.0'].map((versions) => ({
+					...advisory({ package: NAME }),
+					versions,
+				})),
+			})
+			expect(await host.call('GET', `${MARKET}/greeter`)).toMatchObject({
+				status: 200,
+				body: {
+					compatible: true,
+					installedVersion: '1.0.0',
+					upgrade: false,
+					repositoryUrl: null,
+					capabilities: { network: ['a.example'] },
+					advisories: [
+						{ versions: '<1.0.0', affectsCurrent: false },
+						{ versions: '<=1.0.0', affectsCurrent: true },
+					],
+				},
+			})
+			expect(asked.at(-1)).toBe('/api/forum/ext/forum-market/plugin?id=greeter')
+			expect((await host.call('GET', `${MARKET}/gone`)).status).toBe(404)
+			expect((await host.call('GET', `${MARKET}/greeter`, undefined, '')).status).toBe(403)
 			body = '<html>'
 			expect(await host.call('GET', MARKET)).toMatchObject({
 				status: 502,
 				body: { error: { code: 'MARKET_UNAVAILABLE' } },
 			})
 			expect((await boot().call('GET', MARKET)).status).toBe(404)
+			expect((await boot().call('GET', `${MARKET}/greeter`)).status).toBe(404)
 		} finally {
 			server.close()
 		}

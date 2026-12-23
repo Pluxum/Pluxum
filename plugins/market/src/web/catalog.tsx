@@ -9,10 +9,10 @@ import {
 import {
 	Button,
 	ButtonLink,
+	Crumbs,
 	DialogModal,
 	EmptyState,
 	FormError,
-	IconButton,
 	Notice,
 	PageHeader,
 	Pager,
@@ -24,11 +24,12 @@ import {
 	Timestamp,
 	useStageNavigate,
 } from '@pluxum/ui'
-import { Blocks, Check, Copy, Flag, Plus, ShieldCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Blocks, Flag, Plus, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 
 import type { Catalog, CatalogEntry, PluginDetail } from '../contract.ts'
 import { EXT_ID, REPORT_MAX } from '../shared.ts'
+import { CopyButton, CopyPackageIcon } from './copy.tsx'
 import { AdvisoryNotice, Capabilities, LEVELS, localized } from './labels.tsx'
 
 type CatalogData = Catalog & Readonly<{ q: string; page: number }>
@@ -67,7 +68,7 @@ function CatalogPage({ data }: WebPluginPageProps<CatalogData>) {
 		<>
 			<PageHeader
 				title={t`插件市场`}
-				description={t`插件由作者从 npm 发布，安装时站点直接从 npm 下载。`}
+				description={t`找到插件后复制包名，在自己站点的后台安装。`}
 				actions={
 					<>
 						{data.waiting !== undefined && (
@@ -113,7 +114,17 @@ function CatalogPage({ data }: WebPluginPageProps<CatalogData>) {
 				</Button>
 			</form>
 			{data.items.length === 0 ? (
-				<EmptyState icon={Blocks} title={data.q === '' ? t`还没有插件` : t`没有找到插件`} />
+				<EmptyState
+					icon={Blocks}
+					title={data.q === '' ? t`还没有插件` : t`没有找到插件`}
+					action={
+						data.q === '' ? undefined : (
+							<ButtonLink to="/market" size="sm">
+								<Trans>清除搜索</Trans>
+							</ButtonLink>
+						)
+					}
+				/>
 			) : (
 				<Panel as="ul" className="divide-line-soft divide-y">
 					{data.items.map((entry) => (
@@ -168,7 +179,10 @@ function CatalogRow({ entry }: { entry: CatalogEntry }) {
 			{entry.description !== '' && (
 				<p className="text-ink mt-0.5 break-words">{entry.description}</p>
 			)}
-			<p className="text-ink-weak font-mono text-micro break-all">{entry.package}</p>
+			<div className="flex items-center gap-1">
+				<span className="text-ink-weak font-mono text-micro break-all">{entry.package}</span>
+				<CopyPackageIcon name={entry.package} />
+			</div>
 		</li>
 	)
 }
@@ -176,37 +190,42 @@ function CatalogRow({ entry }: { entry: CatalogEntry }) {
 function PluginPage({ data }: WebPluginPageProps<PluginDetail>) {
 	const { i18n, t } = useLingui()
 	const { version } = data
+	const title = localized(data.title, i18n.locale) || data.id
 	const kilobytes = Math.max(1, Math.round(data.totalBytes / 1024))
 	const npmUrl = `https://www.npmjs.com/package/${data.package}`
 	return (
 		<>
-			<PageHeader
-				title={localized(data.title, i18n.locale) || data.id}
-				description={data.description}
-				actions={<ReportButton id={data.id} />}
-			/>
+			<PageHeader title={title} actions={<ReportButton id={data.id} />} />
+			<Crumbs items={[{ label: t`插件市场`, to: '/market' }, { label: title }]} />
 			<div className="flex flex-col gap-5">
+				{data.description !== '' && <p className="break-words">{data.description}</p>}
 				<p className="text-ink-weak flex flex-wrap items-center gap-2.5 text-meta">
 					<span>v{version}</span>
 					<Marks entry={data} />
 					{data.publishedAt !== null && <Timestamp iso={data.publishedAt} />}
 				</p>
 				{data.advisories.map((advisory) => (
-					<AdvisoryNotice key={advisory.id} advisory={advisory} />
+					<AdvisoryNotice
+						key={advisory.id}
+						advisory={advisory}
+						unaffected={advisory.affectsCurrent ? undefined : version}
+					/>
 				))}
 				{data.deprecated !== null && <Notice tone="warning">{data.deprecated}</Notice>}
 				<section>
 					<SectionLabel>
 						<Trans>安装</Trans>
 					</SectionLabel>
-					<Panel className="flex flex-col gap-1 px-4 py-3">
-						<p>
-							<Trans>在自己站点的“后台 › 插件 › 安装”里填写这个包名：</Trans>
-						</p>
-						<div className="flex items-center gap-1">
+					<Panel className="flex flex-col gap-2 px-4 py-3">
+						<div className="flex flex-wrap items-center gap-3">
 							<code className="text-ink-strong font-mono break-all select-all">{data.package}</code>
-							<CopyButton text={data.package} />
+							<CopyButton text={data.package} tone="primary" size="md">
+								<Trans>复制包名</Trans>
+							</CopyButton>
 						</div>
+						<p>
+							<Trans>在自己站点的“管理 › 插件 › 安装插件”里粘贴它。</Trans>
+						</p>
 						<p className="text-ink-weak text-meta">
 							<Trans>插件能读写整个站点。“已审核”表示有人看过这个版本，不保证没有问题。</Trans>
 						</p>
@@ -281,34 +300,6 @@ function PluginPage({ data }: WebPluginPageProps<PluginDetail>) {
 					</Panel>
 				</section>
 			</div>
-		</>
-	)
-}
-
-function CopyButton({ text }: { text: string }) {
-	const { t } = useLingui()
-	const [copied, setCopied] = useState(false)
-	useEffect(() => {
-		if (!copied) return undefined
-		const timer = setTimeout(() => setCopied(false), 2000)
-		return () => clearTimeout(timer)
-	}, [copied])
-	const copy = async () => {
-		try {
-			await navigator.clipboard.writeText(text)
-			setCopied(true)
-		} catch {
-			// Refused, or no secure connection: the name can still be selected.
-		}
-	}
-	return (
-		<>
-			<IconButton size="sm" label={t`复制包名`} className="shrink-0" onPress={() => void copy()}>
-				{copied ? <Check aria-hidden className="text-success" /> : <Copy aria-hidden />}
-			</IconButton>
-			<span role="status" className="text-ink-weak shrink-0 text-meta">
-				{copied && <Trans>已复制</Trans>}
-			</span>
 		</>
 	)
 }

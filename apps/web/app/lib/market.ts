@@ -1,0 +1,47 @@
+// The market's plugins as /admin shows them on a site that installs from one.
+import type { PluginReviewCapabilities } from './plugin-install'
+import type { PluginAdvisory, PluginAdvisoryLevel } from './plugin-safety'
+
+export interface MarketEntry {
+	readonly id: string
+	readonly package: string
+	readonly title: Readonly<Record<string, string>>
+	readonly description: string
+	readonly version: string
+	readonly engine: string | null
+	readonly publishedAt: string | null
+	readonly reviewed: boolean
+	readonly deprecated: string | null
+	readonly advisory: string | null
+	/** Works with this Pluxum. */
+	readonly compatible: boolean
+	readonly installedVersion: string | null
+	/** What is installed is older than `version`. */
+	readonly upgrade: boolean
+}
+
+export interface MarketPage {
+	readonly items: readonly MarketEntry[]
+	readonly total: number
+	readonly pageSize: number
+}
+
+export interface MarketPlugin extends MarketEntry {
+	readonly repositoryUrl: string | null
+	readonly publisher: string | null
+	readonly capabilities: PluginReviewCapabilities
+	readonly hasBrowserCode: boolean
+	readonly totalBytes: number
+	readonly versions: ReadonlyArray<{
+		readonly version: string
+		readonly publishedAt: string | null
+		readonly reviewed: boolean
+		readonly advisory: PluginAdvisoryLevel | (string & {}) | null
+	}>
+	readonly advisories: ReadonlyArray<
+		PluginAdvisory & {
+			/** It is about `version`, not only about others. */
+			readonly affectsCurrent: boolean
+		}
+	>
+}

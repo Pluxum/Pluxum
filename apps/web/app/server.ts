@@ -101,7 +101,7 @@ import type { Hono } from 'hono'
 import { RouterContextProvider } from 'react-router'
 import { setInProcessApiFetch } from './lib/forum-api.server'
 import { setInstalledPluginMessages } from './lib/installed-plugins.server'
-import { marketApiOrigin, runsMarket } from './lib/market.server'
+import { clientMarketUrl, marketEdition } from './lib/market.server'
 import type { HostRoutes } from './lib/page-conflicts.server'
 import { setInstalledWebPlugins } from './lib/web-plugins'
 import { pluxumServerContext } from './server-context'
@@ -377,7 +377,7 @@ async function bootWebHost(): Promise<HostBootState> {
 	const { app: httpApp, ingress } = createPluxumHttpApp({
 		runtime,
 		installer,
-		marketUrl: marketApiOrigin(),
+		marketUrl: clientMarketUrl(),
 		// Secret writes need a live sudo grant on the caller's own browser session.
 		requireSudoForSecrets: true,
 		getAdminSessionId: async (request) => {
@@ -548,8 +548,8 @@ async function bootWebHost(): Promise<HostBootState> {
 		['search', ForumSearchPlugin, { migrations: SEARCH_MIGRATIONS_DIR }],
 		['og', ForumOgPlugin],
 		['activitypub', ForumActivityPubPlugin, { migrations: ACTIVITYPUB_MIGRATIONS_DIR }],
-		// Only the site that runs the market needs it; every other forum just reads it.
-		...(runsMarket()
+		// Only the official edition runs it; every other forum installs from it in /admin.
+		...(marketEdition() === 'official'
 			? [['market', ForumMarketPlugin, { migrations: MARKET_MIGRATIONS_DIR }] as const]
 			: []),
 	]

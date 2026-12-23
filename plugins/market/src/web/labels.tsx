@@ -19,6 +19,14 @@ export const LEVELS: Readonly<
 	malicious: { label: msg`恶意插件`, tone: 'danger', notice: 'danger' },
 }
 
+/** What forums that follow the safety list do about each level. */
+export const LEVEL_EFFECTS: Readonly<Record<AdvisoryLevel, MessageDescriptor>> = {
+	abandoned: msg`只提示，仍能安装和运行。`,
+	vulnerable: msg`警告并建议升级，仍能安装和运行。`,
+	blocked: msg`不能再安装或升级到这些版本，已经装上的继续运行。`,
+	malicious: msg`不能安装，已经装上的自动停用、保留数据。`,
+}
+
 const FINDINGS: Readonly<Record<FindingCode, MessageDescriptor>> = {
 	'invalid-package': msg`安装包有问题`,
 	'no-provenance': msg`没有来源证明`,
@@ -36,20 +44,33 @@ const FINDINGS: Readonly<Record<FindingCode, MessageDescriptor>> = {
 export const findingText = (i18n: I18n, { code, detail }: Finding): string =>
 	detail === undefined ? i18n._(FINDINGS[code]) : `${i18n._(FINDINGS[code])}: ${detail}`
 
-export function AdvisoryNotice({ advisory }: { advisory: Advisory }) {
+export function AdvisoryNotice({
+	advisory,
+	unaffected,
+}: {
+	advisory: Advisory
+	/** The version on show, when this recall is only about others. */
+	unaffected?: string | undefined
+}) {
 	const { i18n } = useLingui()
 	const { versions, fixedIn, replacement } = advisory
 	return (
-		<Notice tone={LEVELS[advisory.level].notice}>
+		<Notice tone={unaffected === undefined ? LEVELS[advisory.level].notice : 'info'}>
 			<p className="font-bold">
 				{i18n._(LEVELS[advisory.level].label)}{' '}
 				<span className="font-mono font-normal">{versions}</span>
 			</p>
 			<p className="text-meta break-words">{localized(advisory.reason, i18n.locale)}</p>
-			{fixedIn !== undefined && (
+			{unaffected !== undefined ? (
 				<p className="text-meta">
-					<Trans>v{fixedIn} 已修复，请升级。</Trans>
+					<Trans>v{unaffected} 不受影响。</Trans>
 				</p>
+			) : (
+				fixedIn !== undefined && (
+					<p className="text-meta">
+						<Trans>v{fixedIn} 已修复，请升级。</Trans>
+					</p>
+				)
 			)}
 			{replacement !== undefined && (
 				<p className="text-meta">

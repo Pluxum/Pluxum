@@ -5,26 +5,45 @@ import { mutateAdminRuntimeJson } from '../../lib/admin-p4'
 import type { InstallFailure, PluginReview } from '../../lib/plugin-install'
 
 export const INSTALL_PAGE = '/admin/plugins/install'
+/** Names the market plugin an install started from, so that leaving it leads back there. */
+export const FROM_MARKET_PARAM = 'market'
 
-/** Downloads and checks a package, then opens its review; `failure` says why it could not. */
+export const marketPluginPage = (id: string) => `/admin/market/p/${encodeURIComponent(id)}`
+
+export interface ReviewRequest {
+	readonly name: string
+	/** npm's latest when absent. */
+	readonly version?: string
+	/** The plugin's ID when it was picked in the market. */
+	readonly marketId?: string
+}
+
+/**
+ * Downloads and checks a package, then opens its review. `pending` and `failure` name the package
+ * they are about, so a list can show them where the admin pressed.
+ */
 export function usePluginReview() {
 	const navigate = useStageNavigate()
-	const [pending, setPending] = useState(false)
-	const [failure, setFailure] = useState<InstallFailure | null>(null)
-	const start = async (name: string, version = '') => {
-		if (pending || name === '') return
-		setPending(true)
+	const [pending, setPending] = useState<string | null>(null)
+	const [failure, setFailure] = useState<(InstallFailure & { readonly name: string }) | null>(null)
+	const start = async ({ name, version, marketId }: ReviewRequest) => {
+		if (pending !== null || name === '') return
+		setPending(name)
 		setFailure(null)
 		const result = await mutateAdminRuntimeJson<PluginReview>('/admin/plugin-reviews', {
 			method: 'POST',
 			body: JSON.stringify({ name, version: version || undefined }),
 		})
-		setPending(false)
+		setPending(null)
 		if (!result.ok) {
-			setFailure(result)
+			setFailure({ ...result, name })
 			return
 		}
-		await navigate(`${INSTALL_PAGE}?review=${encodeURIComponent(result.data.reviewId)}`)
+		const query = new URLSearchParams({ review: result.data.reviewId })
+		if (marketId !== undefined) query.set(FROM_MARKET_PARAM, marketId)
+		await navigate(`${INSTALL_PAGE}?${query}`)
 	}
 	return { pending, failure, start }
 }
+
+export type PluginReviewStarter = ReturnType<typeof usePluginReview>

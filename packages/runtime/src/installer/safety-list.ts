@@ -12,9 +12,9 @@ const MAX_LIST_BYTES = 8 * 1024 * 1024
 const REQUEST_TIMEOUT_MS = 15_000
 
 /** Mildest first. The two last ones refuse an install; the last one also stops a running plugin. */
-const LEVELS = ['abandoned', 'vulnerable', 'blocked', 'malicious'] as const
+export const ADVISORY_LEVELS = ['abandoned', 'vulnerable', 'blocked', 'malicious'] as const
 
-export type PluginAdvisoryLevel = (typeof LEVELS)[number]
+export type PluginAdvisoryLevel = (typeof ADVISORY_LEVELS)[number]
 
 const HttpsUrl = z.url({ protocol: /^https$/ })
 
@@ -28,7 +28,7 @@ const AdvisorySchema = z.object({
 		.max(1000)
 		.refine((range) => semver.validRange(range) !== null, 'must be a semver range')
 		.default('*'),
-	level: z.enum(LEVELS),
+	level: z.enum(ADVISORY_LEVELS),
 	/** What is wrong, by language. */
 	reason: z.record(z.string(), z.string().max(2000)).default({}),
 	/** First version without the problem. */
@@ -231,7 +231,7 @@ export class PluginSafetyList {
 			.filter((advisory) =>
 				semver.satisfies(version, advisory.versions, { includePrerelease: true }),
 			)
-			.toSorted((a, b) => LEVELS.indexOf(b.level) - LEVELS.indexOf(a.level))
+			.toSorted((a, b) => ADVISORY_LEVELS.indexOf(b.level) - ADVISORY_LEVELS.indexOf(a.level))
 	}
 
 	/** Whether the market reviewed exactly this tarball. A list past its date vouches for nothing. */
