@@ -235,6 +235,8 @@ type ActionFailure = Readonly<{
 	error: string
 	postId?: string
 	parentId?: string
+	/** An edit refused because the post was edited since it was opened. */
+	conflict?: boolean
 }>
 
 function failed(
@@ -290,7 +292,14 @@ export async function action({ request, params, url: location }: Route.ActionArg
 				textField(form, 'body'),
 				hasBase ? (rawBase === '' ? null : rawBase) : undefined,
 			)
-			return result.ok ? { ok: true as const, intent, postId } : failed(intent, result, postId)
+			if (result.ok) return { ok: true as const, intent, postId }
+			const body: ActionFailure = {
+				intent,
+				error: result.error.message,
+				postId,
+				conflict: result.status === 409,
+			}
+			return data(body, { status: result.status })
 		}
 		case 'delete-post': {
 			const result = await forumApi.deletePost(request, postId)

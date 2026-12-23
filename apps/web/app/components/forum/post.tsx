@@ -2,7 +2,7 @@ import type { PageDto, PostDto } from '@pluxum/domain'
 import type { ReplaceableComponentProps } from '@pluxum/sdk/web'
 import { ChevronDown, ChevronUp, MessageSquareReply, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Form, Link, useActionData, useFetcher, useNavigation } from 'react-router'
+import { Form, Link, useActionData, useFetcher, useNavigation, useRevalidator } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { useActiveEditor } from '../../lib/active-editors'
@@ -667,7 +667,8 @@ function AnswerInFloor({
 	)
 }
 
-function EditPost({
+/** Exported for tests. */
+export function EditPost({
 	post,
 	bodyMax,
 	onDone,
@@ -681,13 +682,31 @@ function EditPost({
 }) {
 	const { t } = useLingui()
 	useActiveEditor(true)
-	const fetcher = useFetcher<{ ok?: boolean; error?: string; postId?: string }>()
+	const fetcher = useFetcher<{
+		ok?: boolean
+		error?: string
+		postId?: string
+		conflict?: boolean
+	}>()
+	const { revalidate } = useRevalidator()
 	const submitting = fetcher.state !== 'idle'
-	const [value, setValue] = useState(post.body)
+	// The version being edited. The page may load a newer one meanwhile; taking its time along would
+	// let this text overwrite it unasked.
+	const [opened] = useState(post)
+	const [base, setBase] = useState(post.editedAt ?? '')
+	const [value, setValue] = useState(opened.body)
 	const [wasSubmitting, setWasSubmitting] = useState(false)
 	const [unexpectedFailure, setUnexpectedFailure] = useState<string | undefined>(undefined)
 	const [confirmDiscard, setConfirmDiscard] = useState(false)
 	const error = fetcher.state === 'idle' ? (fetcher.data?.error ?? unexpectedFailure) : undefined
+
+	// Refused over a newer version: load it, show it, and let the next save replace it knowingly.
+	const conflict = fetcher.data?.conflict === true
+	useEffect(() => {
+		if (conflict) void revalidate()
+	}, [conflict, revalidate])
+	const newer = conflict && post.editedAt !== opened.editedAt
+	if (newer && !submitting && base !== (post.editedAt ?? '')) setBase(post.editedAt ?? '')
 
 	if (submitting && !wasSubmitting) {
 		setWasSubmitting(true)
@@ -703,7 +722,7 @@ function EditPost({
 	}
 
 	const tryCancel = () => {
-		if (value !== post.body) {
+		if (value !== opened.body) {
 			setConfirmDiscard(true)
 			return
 		}
@@ -716,19 +735,30 @@ function EditPost({
 				<FormError message={error} />
 				<input type="hidden" name="intent" value="edit-post" />
 				<input type="hidden" name="postId" value={post.id} />
-				<input type="hidden" name="baseEditedAt" value={post.editedAt ?? ''} />
+				<input type="hidden" name="baseEditedAt" value={base} />
+				{newer && (
+					<details className="text-meta">
+						<summary className="cursor-pointer">
+							<Trans>查看帖子现在的内容（再次保存会用你的内容替换它）</Trans>
+						</summary>
+						<pre className="border-line bg-sunken/35 mt-2 max-h-64 overflow-auto rounded-[2px] border p-3 whitespace-pre-wrap">
+							{post.body}
+						</pre>
+					</details>
+				)}
 				<Composer
 					label={t`编辑内容`}
 					hideLabel
 					required
 					maxLength={bodyMax}
-					defaultValue={post.body}
+					defaultValue={opened.body}
 					// Only a Markdown rendering can tell whether the rich editor would change the post.
-					renderedHtml={post.bodyFormat === 'markdown' ? post.bodyHtml : undefined}
-					rows={Math.min(16, Math.max(4, post.body.split('\n').length + 1))}
+					renderedHtml={opened.bodyFormat === 'markdown' ? opened.bodyHtml : undefined}
+					rows={Math.min(16, Math.max(4, opened.body.split('\n').length + 1))}
 					autoFocus
 					busy={submitting}
 					draftKey={`edit:${post.id}`}
+					draftBase={base}
 					onValueChange={setValue}
 				/>
 				<div className="flex justify-end gap-2">

@@ -256,6 +256,15 @@ describe('ForumPostsPlugin', () => {
 		).unwrap()
 		expect(await read(`reply:${thread.id}`)).toBe(`reply:${thread.id}`)
 		expect((await asAlice.post(`${DRAFTS}/save`, { key: 'Bad Key', body: 'x' })).status).toBe(422)
+
+		// An edit's draft remembers the version it was written over; a later save replaces it.
+		const edit = (base?: string) =>
+			asAlice.post(`${DRAFTS}/save`, { key: 'edit:1', body: 'x', ...(base ? { base } : {}) })
+		const baseOf = async () => (await asAlice.get(`${DRAFTS}/get?key=edit:1`)).body.base
+		await edit('v1')
+		expect(await baseOf()).toBe('v1')
+		await edit()
+		expect(await baseOf()).toBeNull()
 	})
 
 	it('flags a thread as unread only after the member has seen it and it moves on', async () => {

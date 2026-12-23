@@ -64,6 +64,8 @@ export const drafts = postsSchema.table(
 		userId: uuid('user_id').notNull(),
 		key: text('key').notNull(),
 		body: text('body').notNull(),
+		/** The version of a post this was written over; null for new writing. */
+		base: text('base'),
 		updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
