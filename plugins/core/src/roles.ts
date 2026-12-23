@@ -34,6 +34,7 @@ import {
 	type Principal,
 	type RoleDef,
 	type RoleDto,
+	type AdminViewerDto,
 	type RoleId,
 	type ScopedRole,
 	type UserRoleDto,
@@ -510,6 +511,13 @@ export class RoleStore {
 		return authority.admin || weight < authority.weight
 	}
 
+	/** Whether a role and everything it inherits stay below the actor. */
+	private mayEdit(authority: Authority, role: Readonly<{ id: string; weight: number }>): boolean {
+		return (
+			this.below(authority, role.weight) && this.below(authority, this.maxClosureWeight(role.id))
+		)
+	}
+
 	private maxClosureWeight(roleId: string): number {
 		return (
 			(this.compiled.closure.get(roleId) ?? [])[0]?.weight ??
@@ -572,10 +580,40 @@ export class RoleStore {
 		return this.list().filter(
 			(role) =>
 				!isImpliedRole(role.id) &&
-				this.below(authority.value, role.weight) &&
-				this.below(authority.value, this.maxClosureWeight(role.id)) &&
+				this.mayEdit(authority.value, role) &&
 				this.holdsAllOf(authority.value, actor, role.id),
 		)
+	}
+
+	/** What the actor may change on the roles pages, by the rules the changes themselves check. */
+	reachOf(actor: Principal, categoryIds: readonly string[]): AdminViewerDto {
+		const authority = this.authority(actor)
+		if (authority.isErr()) {
+			return { admin: false, editable: [], assignable: [], maxWeight: 0, held: {} }
+		}
+		const { admin, weight } = authority.value
+		const held: Record<string, string[]> = {}
+		if (!admin) {
+			const nodes = [...this.compiled.nodes.values()]
+			for (const categoryId of [null, ...categoryIds]) {
+				held[categoryId ?? ''] = nodes
+					.filter(
+						(def) =>
+							(categoryId === null || def.contextual) &&
+							this.resolve(actor, def.node, categoryId).value,
+					)
+					.map((def) => def.node)
+			}
+		}
+		return {
+			admin,
+			editable: [...this.compiled.roles.values()]
+				.filter((role) => this.mayEdit(authority.value, role))
+				.map((role) => role.id),
+			assignable: this.assignableFor(actor).map((role) => role.id),
+			maxWeight: admin ? ROLE_WEIGHT_MAX : Math.min(ROLE_WEIGHT_MAX, weight - 1),
+			held,
+		}
 	}
 
 	async roleMembers(actor: Principal, roleId: string): Promise<Outcome<RoleMemberDto[]>> {
@@ -709,10 +747,7 @@ export class RoleStore {
 		if (authority.isErr()) return authority
 		const current = this.compiled.roles.get(roleId)
 		if (!current) return invalid(errorDetail('role.unknown'))
-		if (
-			!this.below(authority.value, current.weight) ||
-			!this.below(authority.value, this.maxClosureWeight(roleId))
-		) {
+		if (!this.mayEdit(authority.value, current)) {
 			return forbidden(errorDetail('role.outranked'))
 		}
 		const fields = this.fields(patch, roleId)
@@ -764,10 +799,7 @@ export class RoleStore {
 		const current = this.compiled.roles.get(roleId)
 		if (!current) return invalid(errorDetail('role.unknown'))
 		if (isBuiltInRole(roleId)) return invalid(errorDetail('role.built_in'))
-		if (
-			!this.below(authority.value, current.weight) ||
-			!this.below(authority.value, this.maxClosureWeight(roleId))
-		) {
+		if (!this.mayEdit(authority.value, current)) {
 			return forbidden(errorDetail('role.outranked'))
 		}
 		await this.db.transaction(async (tx) => {
@@ -815,13 +847,13 @@ export class RoleStore {
 		for (const { roleId, change } of items) {
 			const { node, value, categoryId } = change
 			// Names the refused change, so a page that saves many at once can point at it.
-			const at = (detail: ErrorDetail): ErrorDetail => ({ ...detail, params: { roleId, node } })
+			const at = (detail: ErrorDetail): ErrorDetail => ({
+				...detail,
+				params: { roleId, node, ...(categoryId === null ? {} : { categoryId }) },
+			})
 			const role = this.compiled.roles.get(roleId)
 			if (!role) return invalid(at(errorDetail('role.unknown')))
-			if (
-				!this.below(authority.value, role.weight) ||
-				!this.below(authority.value, this.maxClosureWeight(roleId))
-			) {
+			if (!this.mayEdit(authority.value, role)) {
 				return forbidden(at(errorDetail('role.outranked')))
 			}
 			if (!isPermissionPattern(node)) return invalid(at(errorDetail('permission.node_invalid')))
@@ -1250,8 +1282,7 @@ export class RoleStore {
 		const target = await this.principalOf(userId)
 		if (target === null) return notFound('user')
 		if (
-			!this.below(authority, role.weight) ||
-			!this.below(authority, this.maxClosureWeight(roleId)) ||
+			!this.mayEdit(authority, role) ||
 			!this.below(authority, topWeight(this.compiled, target))
 		) {
 			return forbidden(errorDetail('role.outranked'))

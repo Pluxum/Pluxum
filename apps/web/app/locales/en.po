@@ -491,6 +491,10 @@ msgstr "{weeks, plural, one {in # week} other {in # weeks}}"
 msgid "{what}过于频繁，请 {wait}后再试"
 msgstr "{what} too fast. Try again in {wait}"
 
+#: app/components/admin/save-bar.tsx
+msgid "「{role}」的「{permission}」（{scope}）：{reason}"
+msgstr "“{permission}” for “{role}” ({scope}): {reason}"
+
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "「定时发布」到时间后才会自动发出主题，此前仅自己可见。"
 msgstr "Scheduled topics stay hidden until publish time and are published automatically."
@@ -897,6 +901,10 @@ msgstr "Changes from the previous version"
 msgid "专注阅读"
 msgstr "Focus reading"
 
+#: app/components/composer/composer.tsx
+msgid "丢弃"
+msgstr "Discard"
+
 #: app/components/dock/composer-dock.tsx
 msgid "丢弃并关闭"
 msgstr "Discard & Close"
@@ -1227,9 +1235,21 @@ msgstr "The author has deprecated this version: {0}"
 msgid "你关注的时间胶囊已解锁"
 msgstr "A time capsule you subscribed to has unlocked"
 
+#: app/components/admin/members.tsx
+msgid "你只能分配权重低于你、且权限不超出你的角色"
+msgstr "You can only assign roles that weigh less than yours and give nothing you don’t have"
+
+#: app/routes/admin-role.tsx
+msgid "你只能授予自己拥有的权限，其余选项不可选"
+msgstr "You can only grant permissions you have; the other choices are disabled"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "你已屏蔽对方，解除屏蔽后才能发私信"
 msgstr "You blocked this person. Unblock them to send messages."
+
+#: app/routes/admin-user.tsx
+msgid "你没有这项权限，只能把它设为禁止"
+msgstr "You don’t have this permission, so you can only deny it"
 
 #: app/lib/notices.ts
 msgid "你的信任等级已提升至 TL{level}"
@@ -2742,6 +2762,10 @@ msgstr "Profile"
 msgid "基础设施"
 msgstr "Infrastructure"
 
+#: app/components/composer/composer.tsx
+msgid "填入那份修改"
+msgstr "Use those changes"
+
 #: ../../plugins/market/src/web/catalog.tsx
 msgid "声明的能力"
 msgstr "Declared capabilities"
@@ -3417,6 +3441,10 @@ msgstr "Spoiler revealed, click to hide"
 #: app/components/admin/plugin-safety.tsx
 msgid "已开启自动停用"
 msgstr "Automatic disabling is on"
+
+#: app/components/composer/composer.tsx
+msgid "已恢复上次没保存的修改"
+msgstr "Restored your unsaved changes"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "已截止"
@@ -4953,6 +4981,10 @@ msgstr "Earlier messages"
 msgid "替代插件的包名（可不填）"
 msgstr "Package to use instead (optional)"
 
+#: app/components/composer/composer.tsx
+msgid "有一份没保存的修改，但帖子在那之后又被改过，所以没有自动填入"
+msgstr "You have unsaved changes, but the post was edited after them, so they were not filled in"
+
 #: app/components/admin/market-parts.tsx
 msgid "有召回提示"
 msgstr "Has a recall notice"
@@ -5238,6 +5270,10 @@ msgstr "View full audit"
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看帖子"
 msgstr "View post"
+
+#: app/components/forum/post.tsx
+msgid "查看帖子现在的内容（再次保存会用你的内容替换它）"
+msgstr "See the post as it is now (saving again replaces it with yours)"
 
 #: app/routes/category.tsx
 msgid "查看待发布队列"
@@ -5857,6 +5893,10 @@ msgstr "Failed to generate summary"
 #: app/routes/login.tsx
 msgid "用外部账号登录"
 msgstr "Sign in with another account"
+
+#: app/components/composer/composer.tsx
+msgid "用当前版本"
+msgstr "Use the current version"
 
 #: app/components/admin/fields.tsx
 #: app/components/admin/permission-check.tsx
@@ -7337,6 +7377,15 @@ msgstr "This version was recalled and cannot be installed"
 #: ../../plugins/market/src/web/listing.tsx
 msgid "这个站点还没有设置公开地址，暂时不能上架。"
 msgstr "This site has no public address yet, so nothing can be listed."
+
+#: app/components/admin/role-form.tsx
+#: app/routes/admin-role.tsx
+msgid "这个角色的权重不低于你，你只能查看"
+msgstr "This role doesn’t weigh less than yours, so you can only view it"
+
+#: app/routes/admin-user.tsx
+msgid "这个账号的权重不低于你，你只能查看它的角色和授权"
+msgstr "This account doesn’t weigh less than you, so you can only view its roles and grants"
 
 #: ../../plugins/market/src/web/review.tsx
 msgid "这些包最近一次检查没有完成，会自动重试"

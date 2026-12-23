@@ -491,6 +491,10 @@ msgstr "{weeks, plural, other {#周后}}"
 msgid "{what}过于频繁，请 {wait}后再试"
 msgstr "{what}过于频繁，请 {wait}后再试"
 
+#: app/components/admin/save-bar.tsx
+msgid "「{role}」的「{permission}」（{scope}）：{reason}"
+msgstr "「{role}」的「{permission}」（{scope}）：{reason}"
+
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "「定时发布」到时间后才会自动发出主题，此前仅自己可见。"
 msgstr "「定时发布」到时间后才会自动发出主题，此前仅自己可见。"
@@ -897,6 +901,10 @@ msgstr "与上一版的差异"
 msgid "专注阅读"
 msgstr "专注阅读"
 
+#: app/components/composer/composer.tsx
+msgid "丢弃"
+msgstr "丢弃"
+
 #: app/components/dock/composer-dock.tsx
 msgid "丢弃并关闭"
 msgstr "丢弃并关闭"
@@ -1227,9 +1235,21 @@ msgstr "作者已弃用这个版本：{0}"
 msgid "你关注的时间胶囊已解锁"
 msgstr "你关注的时间胶囊已解锁"
 
+#: app/components/admin/members.tsx
+msgid "你只能分配权重低于你、且权限不超出你的角色"
+msgstr "你只能分配权重低于你、且权限不超出你的角色"
+
+#: app/routes/admin-role.tsx
+msgid "你只能授予自己拥有的权限，其余选项不可选"
+msgstr "你只能授予自己拥有的权限，其余选项不可选"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "你已屏蔽对方，解除屏蔽后才能发私信"
 msgstr "你已屏蔽对方，解除屏蔽后才能发私信"
+
+#: app/routes/admin-user.tsx
+msgid "你没有这项权限，只能把它设为禁止"
+msgstr "你没有这项权限，只能把它设为禁止"
 
 #: app/lib/notices.ts
 msgid "你的信任等级已提升至 TL{level}"
@@ -2742,6 +2762,10 @@ msgstr "基本资料"
 msgid "基础设施"
 msgstr "基础设施"
 
+#: app/components/composer/composer.tsx
+msgid "填入那份修改"
+msgstr "填入那份修改"
+
 #: ../../plugins/market/src/web/catalog.tsx
 msgid "声明的能力"
 msgstr "声明的能力"
@@ -3417,6 +3441,10 @@ msgstr "已展开剧透，点击隐藏"
 #: app/components/admin/plugin-safety.tsx
 msgid "已开启自动停用"
 msgstr "已开启自动停用"
+
+#: app/components/composer/composer.tsx
+msgid "已恢复上次没保存的修改"
+msgstr "已恢复上次没保存的修改"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "已截止"
@@ -4953,6 +4981,10 @@ msgstr "更早的消息"
 msgid "替代插件的包名（可不填）"
 msgstr "替代插件的包名（可不填）"
 
+#: app/components/composer/composer.tsx
+msgid "有一份没保存的修改，但帖子在那之后又被改过，所以没有自动填入"
+msgstr "有一份没保存的修改，但帖子在那之后又被改过，所以没有自动填入"
+
 #: app/components/admin/market-parts.tsx
 msgid "有召回提示"
 msgstr "有召回提示"
@@ -5238,6 +5270,10 @@ msgstr "查看完整审计"
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看帖子"
 msgstr "查看帖子"
+
+#: app/components/forum/post.tsx
+msgid "查看帖子现在的内容（再次保存会用你的内容替换它）"
+msgstr "查看帖子现在的内容（再次保存会用你的内容替换它）"
 
 #: app/routes/category.tsx
 msgid "查看待发布队列"
@@ -5857,6 +5893,10 @@ msgstr "生成摘要失败"
 #: app/routes/login.tsx
 msgid "用外部账号登录"
 msgstr "用外部账号登录"
+
+#: app/components/composer/composer.tsx
+msgid "用当前版本"
+msgstr "用当前版本"
 
 #: app/components/admin/fields.tsx
 #: app/components/admin/permission-check.tsx
@@ -7337,6 +7377,15 @@ msgstr "这个版本已被召回，不能安装"
 #: ../../plugins/market/src/web/listing.tsx
 msgid "这个站点还没有设置公开地址，暂时不能上架。"
 msgstr "这个站点还没有设置公开地址，暂时不能上架。"
+
+#: app/components/admin/role-form.tsx
+#: app/routes/admin-role.tsx
+msgid "这个角色的权重不低于你，你只能查看"
+msgstr "这个角色的权重不低于你，你只能查看"
+
+#: app/routes/admin-user.tsx
+msgid "这个账号的权重不低于你，你只能查看它的角色和授权"
+msgstr "这个账号的权重不低于你，你只能查看它的角色和授权"
 
 #: ../../plugins/market/src/web/review.tsx
 msgid "这些包最近一次检查没有完成，会自动重试"

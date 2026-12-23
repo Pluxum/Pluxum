@@ -14,6 +14,7 @@ import {
 	ADMIN_PROTECTED_NODES,
 	compileAdminModel,
 	draftedGrant,
+	mayStage,
 	previewRole,
 	stageGrant,
 	useRoleName,
@@ -56,6 +57,7 @@ export default function AdminCategoryRoute({ loaderData, params }: Route.Compone
 					members={members}
 					roles={view.roles}
 					categories={view.categories}
+					viewer={view.viewer}
 					categoryId={category.id}
 				/>
 			</section>
@@ -143,7 +145,7 @@ function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string 
 		value: boolean | null,
 	) => stageGrant(view, next, { roleId, node, categoryId, value })
 
-	const apply = (preset: Preset) => {
+	const applied = (preset: Preset) => {
 		const next = new Map(draft)
 		for (const role of roles) {
 			for (const node of ['category.view', 'thread.create', 'post.create']) {
@@ -151,7 +153,7 @@ function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string 
 			}
 		}
 		for (const [roleId, node, value] of preset.grants) stage(next, roleId, node, value)
-		setDraft(next)
+		return next
 	}
 
 	return (
@@ -160,11 +162,20 @@ function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string 
 				<Trans>版块权限</Trans>
 			</SectionLabel>
 			<div className="mb-3 flex flex-wrap items-center gap-1.5">
-				{PRESETS.map((preset) => (
-					<Button key={preset.id} size="sm" tone="outline" onPress={() => apply(preset)}>
-						{i18n._(preset.label)}
-					</Button>
-				))}
+				{PRESETS.map((preset) => {
+					const next = applied(preset)
+					return (
+						<Button
+							key={preset.id}
+							size="sm"
+							tone="outline"
+							isDisabled={![...next.values()].every((change) => mayStage(view, change))}
+							onPress={() => setDraft(next)}
+						>
+							{i18n._(preset.label)}
+						</Button>
+					)
+				})}
 				<span className="text-ink-faint ml-1 text-micro">
 					<Trans>预设会重置所有角色（含自定义角色）在该版块的查看、发主题与回复覆盖</Trans>
 				</span>
@@ -197,6 +208,8 @@ function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string 
 									if (role.id === 'guest' && !node.guestAllowed) {
 										return <td key={role.id} />
 									}
+									const may = (value: boolean | null) =>
+										mayStage(view, { roleId: role.id, node: node.node, categoryId, value })
 									const choice = choiceOf(draftedGrant(view, draft, role.id, node.node, categoryId))
 									const allowed = previewRole(model, role.id, node.node, categoryId).value
 									const name = roleName(role.id)
@@ -213,10 +226,12 @@ function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string 
 													setDraft(stage(new Map(draft), role.id, node.node, valueOfChoice(next)))
 												}}
 											>
-												<option value="inherit">{allowed ? t`默认可` : t`默认否`}</option>
-												<option value="allow">{t`允许`}</option>
+												<option value="inherit" disabled={!may(null)}>
+													{allowed ? t`默认可` : t`默认否`}
+												</option>
+												<option value="allow" disabled={!may(true)}>{t`允许`}</option>
 												{!(role.id === 'admin' && ADMIN_PROTECTED_NODES.has(node.node)) && (
-													<option value="deny">{t`禁止`}</option>
+													<option value="deny" disabled={!may(false)}>{t`禁止`}</option>
 												)}
 											</NativeSelect>
 										</td>
@@ -227,7 +242,7 @@ function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string 
 					</tbody>
 				</table>
 			</Panel>
-			<GrantSaveBar draft={draft} onReset={() => setDraft(new Map())} />
+			<GrantSaveBar view={view} draft={draft} onReset={() => setDraft(new Map())} />
 		</section>
 	)
 }

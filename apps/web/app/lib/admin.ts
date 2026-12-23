@@ -12,6 +12,7 @@ import {
 	isNodeGuestEligible,
 	resolvePermission,
 	type AdminRolesDto,
+	type AdminViewerDto,
 	type PermissionModel,
 	type PermissionResolution,
 	type PermissionSource,
@@ -42,9 +43,18 @@ export const ADMIN_PROTECTED_NODES: ReadonlySet<string> = new Set([
 
 export type ChangeResult =
 	| Readonly<{ ok: true; value: unknown }>
-	| Readonly<{ ok: false; error: string }>
+	| Readonly<{ ok: false; error: string; params: Readonly<Record<string, unknown>> }>
 
 type Method = 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+/** What a refusal says it is about, such as the role and node of one change among many. */
+function errorParamsOf(answer: unknown): Readonly<Record<string, unknown>> {
+	if (typeof answer !== 'object' || answer === null || !('error' in answer)) return {}
+	const { error } = answer
+	if (typeof error !== 'object' || error === null || !('params' in error)) return {}
+	const { params } = error
+	return typeof params === 'object' && params !== null ? { ...params } : {}
+}
 
 /**
  * Sends one change to the forum API and reloads the page's data when it went through. `key`
@@ -83,7 +93,7 @@ export function useAdminChange() {
 			if (!response.ok) {
 				const message = apiErrorTextOfBody(i18n, answer) ?? failed
 				setError(message)
-				return { ok: false, error: message }
+				return { ok: false, error: message, params: errorParamsOf(answer) }
 			}
 			await leave?.()
 			await queryClient.invalidateQueries({ queryKey: ['admin'] })
@@ -91,7 +101,7 @@ export function useAdminChange() {
 			return { ok: true, value: answer }
 		} catch {
 			setError(failed)
-			return { ok: false, error: failed }
+			return { ok: false, error: failed, params: {} }
 		} finally {
 			setPending(null)
 		}
@@ -180,6 +190,31 @@ export function stageGrant(
 	if (value === storedGrant(view, roleId, node, categoryId)) draft.delete(key)
 	else draft.set(key, change)
 	return draft
+}
+
+/** Whether the viewer may change a grant that is now `stored` to `value`. */
+export function mayGrant(
+	viewer: AdminViewerDto,
+	node: string,
+	categoryId: string | null,
+	value: boolean | null,
+	stored: boolean | null,
+): boolean {
+	if (viewer.admin || value === false) return true
+	// Lifting a denial gives as much as allowing does.
+	if (value === null && stored !== false) return true
+	return viewer.held[categoryId ?? '']?.includes(node) ?? false
+}
+
+/** Whether the viewer may set this in a role; putting it back to what is stored always works. */
+export function mayStage(view: AdminRolesDto, change: GrantDraftItem): boolean {
+	const { roleId, node, categoryId, value } = change
+	const stored = storedGrant(view, roleId, node, categoryId)
+	return (
+		value === stored ||
+		(view.viewer.editable.includes(roleId) &&
+			mayGrant(view.viewer, node, categoryId, value, stored))
+	)
 }
 
 /** The body of `POST /admin/roles/grants`. */

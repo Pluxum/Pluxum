@@ -222,6 +222,17 @@ describe('roles and permission nodes', () => {
 		const assignable = (await core.userRoles(manager, idOf(bob))).unwrap().assignable
 		expect(assignable.map((role) => role.id)).toEqual(['helper'])
 
+		// What the roles pages are told matches what the changes above were allowed.
+		const reach = core.roleReach(manager, [])
+		expect(reach).toMatchObject({ admin: false, assignable: ['helper'] })
+		expect(reach.editable.toSorted()).toEqual(['guest', 'helper', 'member'])
+		expect(reach.maxWeight).toBe(499)
+		expect(reach.held['']).toContain('thread.moderate')
+		expect(reach.held['']).not.toContain('category.manage')
+		expect(core.canManageUser(manager, await core.principalOf(idOf(admin)))).toBe(false)
+		expect(core.roleReach(admin, [])).toMatchObject({ admin: true, held: {} })
+		expect(core.roleReach(bob, [])).toMatchObject({ editable: [], assignable: [], held: {} })
+
 		// Admins are not bound by weight, but the last admin stays.
 		expect(await codeOf(core.unassignRole(admin, idOf(admin), 'admin'))).toBe('role.last_admin')
 		;(await core.assignRole(admin, idOf(bob), 'admin')).unwrap()

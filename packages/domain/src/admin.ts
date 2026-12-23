@@ -70,6 +70,23 @@ export type AdminPermissionNodeDto = Readonly<{
 	guestAllowed: boolean
 }>
 
+/**
+ * What the viewer may change, so pages leave out or disable the rest. The API checks every change
+ * by the same rules.
+ */
+export type AdminViewerDto = Readonly<{
+	/** An administrator may change everything; `held` is then empty. */
+	admin: boolean
+	/** Roles whose settings, grants and members the viewer may change. */
+	editable: readonly string[]
+	/** Roles the viewer may hand out, or let another role inherit. */
+	assignable: readonly string[]
+	/** The most a role made or changed by the viewer may weigh. */
+	maxWeight: number
+	/** Nodes the viewer holds and so may grant, by category ID; `''` is the whole site. */
+	held: Readonly<Record<string, readonly string[]>>
+}>
+
 /** Everything the roles page draws. */
 export type AdminRolesDto = Readonly<{
 	roles: readonly AdminRoleDto[]
@@ -80,6 +97,7 @@ export type AdminRolesDto = Readonly<{
 	}>[]
 	categories: readonly Readonly<{ id: string; name: string }>[]
 	weightRange: Readonly<{ min: number; max: number }>
+	viewer: AdminViewerDto
 }>
 
 export type AdminRoleMemberDto = Readonly<{
@@ -100,6 +118,8 @@ export type AdminUserPermissionsDto = Readonly<{
 		expiresAt: string | null
 	}>[]
 	grants: readonly AdminGrantDto[]
+	/** Whether the viewer outranks the account and so may change these. */
+	manageable: boolean
 }>
 
 /** Whose permission a check simulates. A role is checked as a member who holds it. */

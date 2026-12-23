@@ -71,6 +71,7 @@ import {
 	type BrandAssetKind,
 	type UserDto,
 	type UserProfileDto,
+	type AdminViewerDto,
 } from '@pluxum/domain'
 import {
 	definePlugin,
@@ -817,6 +818,11 @@ export class ForumCorePlugin extends definePlugin({
 		return outranksIn(this.roles.model, actor, target)
 	}
 
+	/** Whether the actor may change the account's roles and grants. */
+	canManageUser(actor: Principal, target: Principal): boolean {
+		return this.roles.canManageTarget(actor, target)
+	}
+
 	/** Every role, strongest first, as everyone may see it. */
 	roleList(): RoleDto[] {
 		return this.roles.list()
@@ -849,6 +855,11 @@ export class ForumCorePlugin extends definePlugin({
 	roleDetails(principal: Principal): ForumResult<RoleDetail[]> {
 		if (!this.can(principal, 'roles.manage')) return denied(principal)
 		return Result.ok(this.roles.details())
+	}
+
+	/** What the principal may change on the roles pages; `categoryIds` are the scopes to answer for. */
+	roleReach(principal: Principal, categoryIds: readonly string[]): AdminViewerDto {
+		return this.roles.reachOf(principal, categoryIds)
 	}
 
 	createRole(principal: Principal, input: RoleInput): Promise<ForumResult<RoleDetail>> {
@@ -894,7 +905,7 @@ export class ForumCorePlugin extends definePlugin({
 		const held = await this.roles.userPermissions(principal, userId)
 		if (held.isErr()) return held
 		const target = await this.principalOf(userId)
-		const canManage = this.roles.canManageTarget(principal, target)
+		const canManage = this.canManageUser(principal, target)
 		return Result.ok({
 			roles: held.value.roles,
 			assignable: canManage ? this.roles.assignableFor(principal) : [],

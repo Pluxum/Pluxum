@@ -13,11 +13,12 @@ import { ROW, Rows } from '../components/admin/rows'
 import { GrantSaveBar } from '../components/admin/save-bar'
 import { RoleDot } from '../components/forum/role-manager'
 import { StageLink, useStageNavigate } from '../components/stage/stage'
-import { Button, Crumbs, MetaItem, MetaList, SectionLabel, Tag } from '@pluxum/ui'
+import { Button, Crumbs, MetaItem, MetaList, Notice, SectionLabel, Tag } from '@pluxum/ui'
 import {
 	ADMIN_PROTECTED_NODES,
 	compileAdminModel,
 	draftedGrant,
+	mayStage,
 	IMPLIED_ROLES,
 	previewRole,
 	sourceText,
@@ -104,13 +105,14 @@ function RolePage({
 					members={members.map((member) => ({ ...member, roleId: role.id }))}
 					roles={view.roles}
 					categories={view.categories}
+					viewer={view.viewer}
 					roleId={role.id}
 				/>
 			)}
 			{tab === 'settings' && (
 				<RoleForm view={view} role={role} onDeleted={() => navigate('/admin/roles')} />
 			)}
-			<GrantSaveBar draft={draft} onReset={() => setDraft(new Map())} />
+			<GrantSaveBar view={view} draft={draft} onReset={() => setDraft(new Map())} />
 		</div>
 	)
 }
@@ -134,6 +136,8 @@ function Grants({
 	const [onlySet, setOnlySet] = useState(false)
 	const model = compileAdminModel(view, draft)
 	const valueOf = (node: string) => draftedGrant(view, draft, role.id, node, categoryId)
+	const may = (node: string, value: boolean | null) =>
+		mayStage(view, { roleId: role.id, node, categoryId, value })
 	const stage = (node: string, value: boolean | null) =>
 		setDraft(stageGrant(view, new Map(draft), { roleId: role.id, node, categoryId, value }))
 	const counts = new Map<string | null, number>()
@@ -157,6 +161,15 @@ function Grants({
 
 	return (
 		<div className="flex flex-col gap-5">
+			{!view.viewer.admin && (
+				<Notice>
+					{view.viewer.editable.includes(role.id) ? (
+						<Trans>你只能授予自己拥有的权限，其余选项不可选</Trans>
+					) : (
+						<Trans>这个角色的权重不低于你，你只能查看</Trans>
+					)}
+				</Notice>
+			)}
 			<div className="flex flex-wrap items-center gap-2">
 				<ScopeSelect
 					categories={view.categories}
@@ -208,9 +221,19 @@ function Grants({
 										value={choiceOf(valueOf(node.node))}
 										onChange={(next) => stage(node.node, valueOfChoice(next))}
 										options={[
-											{ id: 'inherit', label: t`继承` },
-											{ id: 'allow', label: t`允许`, tone: 'success' },
-											{ id: 'deny', label: t`禁止`, tone: 'danger', disabled: locked },
+											{ id: 'inherit', label: t`继承`, disabled: !may(node.node, null) },
+											{
+												id: 'allow',
+												label: t`允许`,
+												tone: 'success',
+												disabled: !may(node.node, true),
+											},
+											{
+												id: 'deny',
+												label: t`禁止`,
+												tone: 'danger',
+												disabled: locked || !may(node.node, false),
+											},
 										]}
 									/>
 								</li>
@@ -220,7 +243,14 @@ function Grants({
 				</section>
 			))}
 
-			<Patterns view={view} role={role} categoryId={categoryId} draft={draft} stage={stage} />
+			<Patterns
+				view={view}
+				role={role}
+				categoryId={categoryId}
+				draft={draft}
+				may={may}
+				stage={stage}
+			/>
 		</div>
 	)
 }
@@ -231,12 +261,14 @@ function Patterns({
 	role,
 	categoryId,
 	draft,
+	may,
 	stage,
 }: {
 	view: AdminRolesDto
 	role: AdminRoleDto
 	categoryId: string | null
 	draft: ReadonlyMap<string, GrantDraftItem>
+	may: (node: string, value: boolean | null) => boolean
 	stage: (node: string, value: boolean | null) => void
 }) {
 	const { t } = useLingui()
@@ -271,7 +303,12 @@ function Patterns({
 							<li key={node} className={ROW}>
 								<span className="text-ink-strong min-w-0 flex-1 truncate font-mono">{node}</span>
 								<Tag tone={value ? 'success' : 'danger'}>{value ? t`允许` : t`禁止`}</Tag>
-								<Button size="sm" tone="ghost" onPress={() => stage(node, null)}>
+								<Button
+									size="sm"
+									tone="ghost"
+									isDisabled={!may(node, null)}
+									onPress={() => stage(node, null)}
+								>
 									<Trans>移除</Trans>
 								</Button>
 							</li>
@@ -286,13 +323,22 @@ function Patterns({
 						placeholder="thread.*"
 						className="input w-48 font-mono"
 					/>
-					<Button size="sm" tone="secondary" isDisabled={typed === ''} onPress={() => add(true)}>
+					<Button
+						size="sm"
+						tone="secondary"
+						isDisabled={typed === '' || !may(typed, true)}
+						onPress={() => add(true)}
+					>
 						<Trans>允许</Trans>
 					</Button>
 					<Button
 						size="sm"
 						tone="secondary"
-						isDisabled={typed === '' || (role.id === 'admin' && ADMIN_PROTECTED_NODES.has(typed))}
+						isDisabled={
+							typed === '' ||
+							(role.id === 'admin' && ADMIN_PROTECTED_NODES.has(typed)) ||
+							!may(typed, false)
+						}
 						onPress={() => add(false)}
 					>
 						<Trans>禁止</Trans>

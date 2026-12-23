@@ -29,6 +29,8 @@ const METHODS = [
 	'setRoleGrant',
 	'setRoleGrantsBatch',
 	'userPermissions',
+	'canManageUser',
+	'roleReach',
 	'userRoles',
 	'assignRole',
 	'unassignRole',

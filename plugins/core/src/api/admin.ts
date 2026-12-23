@@ -225,7 +225,9 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 	})
 
 	app.get('/users/:id/permissions', async (c) => {
-		const found = valueOf(await forum.userPermissions(c.get('principal'), c.req.param('id')))
+		const principal = c.get('principal')
+		const userId = c.req.param('id')
+		const found = valueOf(await forum.userPermissions(principal, userId))
 		const dto: AdminUserPermissionsDto = {
 			roles: found.roles.map((role) => ({
 				roleId: role.roleId,
@@ -233,6 +235,7 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 				expiresAt: role.expiresAt,
 			})),
 			grants: found.grants.map(grantDto),
+			manageable: forum.canManageUser(principal, await forum.principalOf(userId)),
 		}
 		return c.json(dto)
 	})
@@ -277,6 +280,10 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 			})),
 			categories: categories.map((category) => ({ id: category.id, name: category.name })),
 			weightRange: { min: ROLE_WEIGHT_MIN, max: ROLE_WEIGHT_MAX },
+			viewer: forum.roleReach(
+				principal,
+				categories.map((category) => category.id),
+			),
 		}
 		return c.json(dto)
 	})
