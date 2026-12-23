@@ -122,5 +122,84 @@ describe('ForumBountyPlugin', () => {
 		)
 		expect(attempts.filter((result) => result.status === 200)).toHaveLength(1)
 		expect((await client(harness, alice.id).get('/ext/forum-bounty/wallet')).body.balance).toBe(0)
+
+		// Liking again after taking a like back pays nothing more.
+		const wallet = async (viewer: string | undefined, userId: string) =>
+			(await client(harness, viewer).get(`/ext/forum-bounty/wallet?userId=${userId}`)).body
+		const earned = (await wallet(bob.id, bob.id)).balance
+		for (const on of [false, true, false, true]) {
+			await client(harness, alice.id).post('/ext/forum-reactions/react', {
+				postId: bobAnswer.id,
+				on,
+			})
+		}
+		expect((await wallet(bob.id, bob.id)).balance).toBe(earned)
+
+		// Others see the balance alone; the holder of `bounty.manage` sees the rest.
+		const seen = await wallet(undefined, bob.id)
+		expect(seen).toEqual({ userId: bob.id, balance: earned, ledger: [] })
+		expect((await wallet(adminUser.id, bob.id)).earnedTotal).toBeTypeOf('number')
+		// Reading writes nothing: a new initial balance still applies to accounts never touched.
+		const carol = (await core.ensureUser({ subject: 'test:carol', displayName: 'Carol' })).unwrap()
+		expect((await wallet(undefined, carol.id)).balance).toBe(100)
+	})
+
+	it('changes no points and takes no bounty in an anonymous thread', async () => {
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR })
+		harness.register(ForumBountyPlugin, { migrations: BOUNTY_MIGRATIONS_DIR })
+		await harness.runtime.startAll()
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
+		core.registerAnonymityPolicy({ allowsOptIn: () => true, category: () => true })
+		core.registerDtoTransform({
+			id: 'test.mask',
+			required: true,
+			transformThreads: (threads) => [...threads],
+			transformPosts: (posts) => [...posts],
+		})
+		const adminUser = (
+			await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
+		).unwrap()
+		;(await core.grantRole(adminUser.id, 'admin')).unwrap()
+		const alice = (await core.ensureUser({ subject: 'test:alice', displayName: 'Alice' })).unwrap()
+		const bob = (await core.ensureUser({ subject: 'test:bob', displayName: 'Bob' })).unwrap()
+		const adminP = await core.principalOf(adminUser.id)
+		const talk = (await core.createCategory(adminP, { name: 'Hole', slug: 'hole' })).unwrap()
+		const thread = (
+			await core.createThread(await core.principalOf(alice.id), {
+				categoryId: talk.id,
+				title: 'Secret',
+				body: 'Who am I?',
+			})
+		).unwrap()
+		const answer = (
+			await core.createPost(await core.principalOf(bob.id), {
+				threadId: thread.id,
+				body: 'Somebody.',
+			})
+		).unwrap()
+
+		const liked = await client(harness, alice.id).post('/ext/forum-reactions/react', {
+			postId: answer.id,
+			on: true,
+		})
+		expect(liked.status).toBe(200)
+		const created = await client(harness, alice.id).post('/ext/forum-bounty/create', {
+			threadId: thread.id,
+			amount: 20,
+		})
+		expect(created.status).toBe(403)
+		expect(created.body.error.key).toBe('bounty.anonymous')
+		for (const user of [alice, bob]) {
+			expect((await client(harness, user.id).get('/ext/forum-bounty/wallet')).body).toMatchObject({
+				balance: 100,
+				earnedTotal: 0,
+				ledger: [],
+			})
+		}
 	})
 })

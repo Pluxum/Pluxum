@@ -40,24 +40,6 @@ export type ThreadForksExt = Readonly<{
 	forkedToCount: number
 }>
 
-export type ForkEdge = Readonly<{
-	sourceThreadId: string
-	targetThreadId: string
-	count: number
-}>
-
-export type ForksApi = Readonly<{
-	listEdges(
-		options?: Readonly<{ threadIds?: readonly string[]; limit?: number }>,
-	): Promise<ForkEdge[]>
-}>
-
-declare module '@pluxum/sdk' {
-	interface Services {
-		forks: ForksApi
-	}
-}
-
 const CreateInput = z.object({
 	postId: z.string().max(64),
 	categoryId: z.string().max(64),
@@ -79,18 +61,17 @@ function forkNoticeId(forkId: string): string {
 /**
  * Topic forking from any floor (从某楼分叉出新主题).
  * Creates a new thread referencing the source floor, stores bidirectional links filtered by
- * category visibility, notifies the source post author, and exposes `listEdges()` for the graph.
+ * category visibility and notifies the source post author.
  */
 export class ForumForksPlugin extends definePlugin({
 	id: 'forks',
 	inject: ['forum', 'api'],
-	provides: 'forks',
 	database: forksTables,
 }) {
 	/** Prevents recursive `entityExtension -> getThreadSummaries -> entityExtension` loops. */
 	private readonly extGuard = new AsyncLocalStorage<boolean>()
 
-	override setup(): ForksApi {
+	override setup(): void {
 		this.forum.registerUserRemoval({
 			id: `${FORKS_EXT_ID}.removal`,
 			remove: async ({ userId, ghostId }) => {
@@ -127,32 +108,6 @@ export class ForumForksPlugin extends definePlugin({
 			output: CreateOutput,
 			handle: ({ principal, input }) => this.createFork(principal, input),
 		})
-		return {
-			listEdges: (options) => this.listEdges(options),
-		}
-	}
-
-	/** Edges for the thread relation graph plugin (C12). */
-	async listEdges(
-		options: Readonly<{ threadIds?: readonly string[]; limit?: number }> = {},
-	): Promise<ForkEdge[]> {
-		const ids = options.threadIds?.filter(isEntityId)
-		if (ids !== undefined && ids.length === 0) return []
-		const limit = Math.min(Math.max(1, options.limit ?? 200), 500)
-		const rows = await this.ctx.db
-			.select({
-				sourceThreadId: forks.sourceThreadId,
-				targetThreadId: forks.targetThreadId,
-			})
-			.from(forks)
-			.where(
-				ids === undefined
-					? undefined
-					: or(inArray(forks.sourceThreadId, ids), inArray(forks.targetThreadId, ids)),
-			)
-			.orderBy(desc(forks.createdAt))
-			.limit(limit)
-		return rows.map((row) => ({ ...row, count: 1 }))
 	}
 
 	async postExt(postIds: readonly string[], viewer: Principal): Promise<Map<string, PostForksExt>> {
@@ -277,19 +232,24 @@ export class ForumForksPlugin extends definePlugin({
 		})
 		if (created.isErr()) return Result.err(created.error)
 
-		const [row] = await this.ctx.db
-			.insert(forks)
-			.values({
-				sourceThreadId: source.threadId,
-				sourcePostId: source.postId,
-				sourcePostNumber: source.postNumber,
-				sourceCategoryId: source.resource.categoryId ?? source.threadId,
-				targetThreadId: created.value.id,
-				targetCategoryId: targetCat.id,
-				createdBy: userId,
-			})
-			.returning()
-		if (!row) throw new Error('Fork insert returned no row')
+		let row: { id: string } | undefined
+		try {
+			;[row] = await this.ctx.db
+				.insert(forks)
+				.values({
+					sourceThreadId: source.threadId,
+					sourcePostId: source.postId,
+					sourcePostNumber: source.postNumber,
+					targetThreadId: created.value.id,
+					createdBy: userId,
+				})
+				.returning({ id: forks.id })
+			if (!row) throw new Error('Fork insert returned no row')
+		} catch (error) {
+			// A thread without its link would be a stray duplicate once the member tries again.
+			await this.forum.deleteThread(principal, created.value.id)
+			throw error
+		}
 
 		if (source.authorId !== userId) {
 			await this.notifyForked(row.id, source.authorId, userId, created.value, targetCat.slug)
@@ -345,20 +305,6 @@ export class ForumForksPlugin extends definePlugin({
 					.where(
 						or(eq(forks.sourceThreadId, event.threadId), eq(forks.targetThreadId, event.threadId)),
 					)
-				return
-			case 'thread.updated':
-				if (event.categoryId !== event.previousCategoryId) {
-					await this.ctx.db.transaction(async (tx) => {
-						await tx
-							.update(forks)
-							.set({ sourceCategoryId: event.categoryId })
-							.where(eq(forks.sourceThreadId, event.threadId))
-						await tx
-							.update(forks)
-							.set({ targetCategoryId: event.categoryId })
-							.where(eq(forks.targetThreadId, event.threadId))
-					})
-				}
 				return
 			default:
 		}

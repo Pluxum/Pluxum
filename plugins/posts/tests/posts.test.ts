@@ -244,6 +244,17 @@ describe('ForumPostsPlugin', () => {
 		await reply(alice.id, 'sent')
 		expect(await read(`reply:${thread.id}`)).toBe('')
 		expect(await read('note')).toBe('note')
+
+		// A scheduled publication leaves alone whatever the author is writing now.
+		await save(`reply:${thread.id}`)
+		;(
+			await env.core.createPost(
+				await env.core.principalOf(alice.id),
+				{ threadId: thread.id, body: 'queued earlier' },
+				crypto.randomUUID(),
+			)
+		).unwrap()
+		expect(await read(`reply:${thread.id}`)).toBe(`reply:${thread.id}`)
 		expect((await asAlice.post(`${DRAFTS}/save`, { key: 'Bad Key', body: 'x' })).status).toBe(422)
 	})
 

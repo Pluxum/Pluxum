@@ -108,6 +108,9 @@ const Followed = z.object({
 
 type Row = typeof collections.$inferSelect
 
+/** How often one member may change collections: every added thread can notify many followers. */
+const WRITE_RATE = { limit: 30, windowSeconds: 60 }
+
 /** A UUID (version 8, name-based) for the notice that a followed collection got a thread. */
 export function collectionNoticeId(collectionId: string, threadId: string, userId: string): string {
 	return deterministicUuid(`collection:${collectionId}:${threadId}:${userId}`)
@@ -230,6 +233,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 			action: 'create',
 			method: 'POST',
 			login: true,
+			rate: WRITE_RATE,
 			input: CreateInput,
 			output: CollectionSummary,
 			handle: ({ principal, input }) => this.create(principal, input),
@@ -239,6 +243,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 			action: 'update',
 			method: 'POST',
 			login: true,
+			rate: WRITE_RATE,
 			input: UpdateInput,
 			output: CollectionSummary,
 			handle: ({ principal, input }) => this.update(principal, input),
@@ -248,6 +253,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 			action: 'delete',
 			method: 'POST',
 			login: true,
+			rate: WRITE_RATE,
 			input: z.object({ id: Id }),
 			output: Deleted,
 			handle: ({ principal, input }) => this.remove(principal, input.id),
@@ -257,6 +263,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 			action: 'save',
 			method: 'POST',
 			login: true,
+			rate: WRITE_RATE,
 			input: SaveInput,
 			output: Saved,
 			handle: ({ principal, input }) =>
@@ -267,22 +274,33 @@ export class ForumCollectionsPlugin extends definePlugin({
 			action: 'follow',
 			method: 'POST',
 			login: true,
+			rate: { ...WRITE_RATE, bucket: 'follows' },
 			input: FollowInput,
 			output: Followed,
 			handle: ({ principal, input }) => this.follow(principal, input.id, input.on),
 		})
 	}
 
-	/** Item and follower counts of the given collections. */
+	/**
+	 * Item and follower counts of the given collections. With `reader`, only the items in categories
+	 * the reader may see: a larger number would tell that there are threads they cannot.
+	 */
 	private async countsOf(
 		ids: readonly string[],
+		reader?: Principal,
 	): Promise<Map<string, Readonly<{ items: number; followers: number }>>> {
 		if (ids.length === 0) return new Map()
+		const visible = reader && (await this.forum.listCategories(reader)).map((c) => c.id)
 		const [items, followers] = await Promise.all([
 			this.ctx.db
 				.select({ id: collectionItems.collectionId, value: count() })
 				.from(collectionItems)
-				.where(inArray(collectionItems.collectionId, [...ids]))
+				.where(
+					and(
+						inArray(collectionItems.collectionId, [...ids]),
+						visible && inArray(collectionItems.categoryId, visible),
+					),
+				)
 				.groupBy(collectionItems.collectionId),
 			this.ctx.db
 				.select({ id: collectionFollows.collectionId, value: count() })
@@ -300,8 +318,11 @@ export class ForumCollectionsPlugin extends definePlugin({
 		)
 	}
 
-	private async summariesOf(rows: readonly Row[]): Promise<CollectionSummary[]> {
-		const counts = await this.countsOf(rows.map((row) => row.id))
+	private async summariesOf(rows: readonly Row[], reader: Principal): Promise<CollectionSummary[]> {
+		const counts = await this.countsOf(
+			rows.map((row) => row.id),
+			reader,
+		)
 		return rows.map((row) => ({
 			id: row.id,
 			name: row.name,
@@ -352,7 +373,10 @@ export class ForumCollectionsPlugin extends definePlugin({
 							),
 						)
 		const holding = new Set(held.map((row) => row.id))
-		const counts = await this.countsOf(rows.map((row) => row.id))
+		const counts = await this.countsOf(
+			rows.map((row) => row.id),
+			principal,
+		)
 		return rows.map((row) => ({
 			id: row.id,
 			name: row.name,
@@ -379,7 +403,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 					: and(eq(collections.ownerId, user.value.id), eq(collections.public, true)),
 			)
 			.orderBy(desc(collections.updatedAt))
-		return Result.ok({ items: await this.summariesOf(rows) })
+		return Result.ok({ items: await this.summariesOf(rows, principal) })
 	}
 
 	/** One page of a collection, newest additions first, of the threads the reader may see. */
@@ -422,7 +446,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 		const total = counted?.value ?? 0
 		const ids = found.map((item) => item.threadId)
 		const followed = followRows[0] !== undefined
-		const [summary] = await this.summariesOf([row])
+		const [summary] = await this.summariesOf([row], principal)
 		const owner = await this.forum.getUser(row.ownerId)
 		const items = await this.forum.getThreadSummaries(principal, ids)
 		return Result.ok({
@@ -483,7 +507,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 				return Result.err(saved.error)
 			}
 		}
-		const [summary] = await this.summariesOf([row])
+		const [summary] = await this.summariesOf([row], principal)
 		return Result.ok(summary)
 	}
 
@@ -513,7 +537,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 			})
 			.where(eq(collections.id, row.id))
 			.returning()
-		const [summary] = await this.summariesOf([updated ?? row])
+		const [summary] = await this.summariesOf([updated ?? row], principal)
 		return Result.ok(summary)
 	}
 
@@ -540,7 +564,8 @@ export class ForumCollectionsPlugin extends definePlugin({
 	): Promise<ForumResult<Readonly<{ id: string; contains: boolean; items: number }>>> {
 		const row = await this.owned(principal, collectionId)
 		if (row === null) return notFound()
-		const itemsOf = async () => (await this.countsOf([row.id])).get(row.id)?.items ?? 0
+		const itemsOf = async (reader?: Principal) =>
+			(await this.countsOf([row.id], reader)).get(row.id)?.items ?? 0
 		if (!on) {
 			if (isEntityId(threadId)) {
 				await this.ctx.db
@@ -549,7 +574,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 						and(eq(collectionItems.collectionId, row.id), eq(collectionItems.threadId, threadId)),
 					)
 			}
-			return Result.ok({ id: row.id, contains: false, items: await itemsOf() })
+			return Result.ok({ id: row.id, contains: false, items: await itemsOf(principal) })
 		}
 		const thread = await this.forum.locateThread(principal, threadId)
 		if (thread.isErr()) return Result.err(thread.error)
@@ -577,7 +602,7 @@ export class ForumCollectionsPlugin extends definePlugin({
 		if (added && row.public) {
 			await this.notifyFollowers(row, thread.value.threadId, thread.value.threadRef)
 		}
-		return Result.ok({ id: row.id, contains: true, items: await itemsOf() })
+		return Result.ok({ id: row.id, contains: true, items: await itemsOf(principal) })
 	}
 
 	async follow(
@@ -587,24 +612,26 @@ export class ForumCollectionsPlugin extends definePlugin({
 	): Promise<ForumResult<Readonly<{ id: string; followed: boolean; followers: number }>>> {
 		if (principal.userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		const userId = principal.userId
-		const row = await this.visible(principal, id)
-		// Only a public collection can be followed; a private one may still be left.
-		if (row === null || (on && !row.public)) return notFound()
-		if (row.ownerId === userId) return Result.err(failure('invalid', 'collections.follow_own'))
-		if (on) {
-			await this.ctx.db
-				.insert(collectionFollows)
-				.values({ collectionId: row.id, userId })
-				.onConflictDoNothing()
-		} else {
-			await this.ctx.db
+		const followersOf = async (collectionId: string) =>
+			(await this.countsOf([collectionId])).get(collectionId)?.followers ?? 0
+		if (!on) {
+			// Leaving needs no sight of the collection: it may have turned private since.
+			if (!isEntityId(id)) return notFound()
+			const left = await this.ctx.db
 				.delete(collectionFollows)
-				.where(
-					and(eq(collectionFollows.collectionId, row.id), eq(collectionFollows.userId, userId)),
-				)
+				.where(and(eq(collectionFollows.collectionId, id), eq(collectionFollows.userId, userId)))
+				.returning({ id: collectionFollows.collectionId })
+			if (left.length === 0 && (await this.visible(principal, id)) === null) return notFound()
+			return Result.ok({ id, followed: false, followers: await followersOf(id) })
 		}
-		const followers = (await this.countsOf([row.id])).get(row.id)?.followers ?? 0
-		return Result.ok({ id: row.id, followed: on, followers })
+		const row = await this.visible(principal, id)
+		if (row === null || !row.public) return notFound()
+		if (row.ownerId === userId) return Result.err(failure('invalid', 'collections.follow_own'))
+		await this.ctx.db
+			.insert(collectionFollows)
+			.values({ collectionId: row.id, userId })
+			.onConflictDoNothing()
+		return Result.ok({ id: row.id, followed: true, followers: await followersOf(row.id) })
 	}
 
 	/** Tells the followers of a public collection, who can see the thread, that it got one more. */

@@ -205,6 +205,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 		const max = count(params, 'max')
 		return t(i18n)`悬赏积分需在 ${min} 到 ${max} 之间`
 	},
+	'bounty.anonymous': (i18n) => t(i18n)`匿名主题不支持悬赏`,
 	'schedule.in_past': (i18n) => t(i18n)`计划时间必须晚于现在`,
 	'schedule.too_far': (i18n, params) => {
 		const days = count(params, 'days')
