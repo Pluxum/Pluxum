@@ -259,7 +259,10 @@ function RecallForm() {
 	const review = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault()
 		const form = new FormData(event.currentTarget)
-		const text = (name: string) => String(form.get(name) ?? '').trim() || undefined
+		const text = (name: string) => {
+			const value = form.get(name)
+			return (typeof value === 'string' && value.trim()) || undefined
+		}
 		setDraft({
 			package: text('package'),
 			versions: text('versions'),

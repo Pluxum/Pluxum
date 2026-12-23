@@ -79,7 +79,8 @@ function CatalogPage({ data }: WebPluginPageProps<CatalogData>) {
 				className="mb-4 flex gap-2"
 				onSubmit={(event) => {
 					event.preventDefault()
-					const q = String(new FormData(event.currentTarget).get('q') ?? '').trim()
+					const value = new FormData(event.currentTarget).get('q')
+					const q = typeof value === 'string' ? value.trim() : ''
 					void navigate(q === '' ? '/market' : `/market?q=${encodeURIComponent(q)}`)
 				}}
 			>

@@ -243,7 +243,7 @@ beforeAll(async () => {
 		fetch: async (url, init) => {
 			if (!url.startsWith('https://api.osv.dev/')) return fetch(url, init)
 			if (osvDown) return new Response(null, { status: 503 })
-			const query = JSON.parse(String(init?.body))
+			const query = JSON.parse(typeof init?.body === 'string' ? init.body : '')
 			const found = vulns.get(`${query.package.name}@${query.version}`) ?? []
 			return Response.json({ vulns: found.map((id) => ({ id, summary: `About ${id}` })) })
 		},
