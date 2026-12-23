@@ -10,11 +10,11 @@ import { StageLink } from '../components/stage/stage'
 import { PageHeader, SegmentNav, TabIndicator } from '@pluxum/ui'
 import { fetchAdminRuntimeJson } from '../lib/admin-p4'
 import { forumApi, orThrow } from '../lib/forum-api.server'
-import { isExtensionRunning } from '../lib/extensions'
 import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
 import { NO_PLUGIN_SAFETY, type PluginSafety } from '../lib/plugin-safety'
 import { onlyPanelChanged } from '../lib/revalidate'
+import { hasMarket } from '../lib/market'
 import { marketEdition } from '../lib/market.server'
 import { pageTitle } from '../lib/site'
 import { defineStage } from '../lib/stage'
@@ -71,8 +71,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	return {
 		manageRoles: viewer.can.manageRoles,
 		installsFromMarket: marketEdition() === 'client',
-		reviewsMarket:
-			isExtensionRunning(forum, 'forum-market') && viewer.permissions.includes('market.review'),
+		reviewsMarket: hasMarket(forum) && viewer.permissions.includes('market.review'),
 		pluginSafety: safety.ok ? safety.value : NO_PLUGIN_SAFETY,
 	}
 }

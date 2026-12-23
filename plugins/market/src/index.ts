@@ -133,10 +133,5 @@ export class ForumMarketPlugin extends definePlugin({
 				},
 			],
 		})
-		this.forum.registerFooterLinks({
-			id: EXT_ID,
-			group: '插件',
-			links: [{ label: '插件市场', href: '/market' }],
-		})
 	}
 }

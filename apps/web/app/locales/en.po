@@ -3913,6 +3913,8 @@ msgstr "Plugin enabled"
 
 #: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/market/src/web/listing.tsx
+#: app/components/shell/mobile-nav-drawer.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin.tsx
 msgid "插件市场"
