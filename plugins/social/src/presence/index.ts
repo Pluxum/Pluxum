@@ -1,6 +1,6 @@
 import { type ForumApiService, ACTIVITY_WAIT_MAX_MS, type ForumResult } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
-import { isEntityId, type Principal } from '@pluxum/domain'
+import { type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { z } from 'zod'
@@ -11,6 +11,8 @@ export const PRESENCE_EXT_ID = 'forum-presence'
 export const VIEWER_TTL_MS = 45_000
 /** Typing indicator expires after 8 seconds without a typing ping. */
 export const TYPING_TTL_MS = 8_000
+/** Maximum distinct guest clients tracked per thread. */
+export const MAX_GUESTS_PER_THREAD = 200
 
 const TyperDto = z.object({
 	userId: z.string(),
@@ -71,6 +73,7 @@ export class ForumPresencePlugin extends definePlugin({
 			action: 'ping',
 			method: 'POST',
 			login: false,
+			rate: { limit: 60, windowSeconds: 60, bucket: 'actions' },
 			input: PingInput,
 			output: PresenceState,
 			handle: ({ principal, input }) =>
@@ -160,7 +163,9 @@ export class ForumPresencePlugin extends definePlugin({
 		viewerId: string | null,
 		anonymous: boolean,
 	): PresenceState {
-		this.pruneThread(threadId, now)
+		if (this.pruneThread(threadId, now)) {
+			this.forum.publishBus([`presence:${threadId}`])
+		}
 		const state = this.threads.get(threadId)
 		if (!state) return { viewers: 0, typers: [], version: 0 }
 		return {
@@ -189,7 +194,7 @@ export class ForumPresencePlugin extends definePlugin({
 		const threadId = located.value.threadId
 		const anonymous = await this.isAnonymous(threadId)
 		const now = Date.now()
-		const cleanClient = clientId.trim().slice(0, 64)
+		const cleanClient = clientId.trim()
 		const key =
 			principal.userId !== null ? `u:${principal.userId}:${cleanClient}` : `g:${cleanClient}`
 
@@ -209,12 +214,23 @@ export class ForumPresencePlugin extends definePlugin({
 
 		const state = this.getOrCreate(threadId)
 		const hadViewer = state.viewers.has(key)
-		state.viewers.set(key, { userId: principal.userId, expiresAt: now + VIEWER_TTL_MS })
-		let changed = !hadViewer
+		let changed = false
+		if (!hadViewer && principal.userId === null) {
+			let guests = 0
+			for (const entry of state.viewers.values()) {
+				if (entry.userId === null) guests += 1
+			}
+			if (guests < MAX_GUESTS_PER_THREAD) {
+				state.viewers.set(key, { userId: null, expiresAt: now + VIEWER_TTL_MS })
+				changed = true
+			}
+		} else {
+			state.viewers.set(key, { userId: principal.userId, expiresAt: now + VIEWER_TTL_MS })
+			changed = !hadViewer
+		}
 
-		if (principal.userId !== null && isEntityId(principal.userId)) {
+		if (principal.userId !== null) {
 			if (options.typing === true) {
-				const hadTyper = state.typers.has(principal.userId)
 				const existing = state.typers.get(principal.userId)
 				if (existing) {
 					existing.expiresAt = now + TYPING_TTL_MS
@@ -227,7 +243,7 @@ export class ForumPresencePlugin extends definePlugin({
 							displayName: user.value.displayName,
 							expiresAt: now + TYPING_TTL_MS,
 						})
-						if (!hadTyper) changed = true
+						changed = true
 					}
 				}
 			} else if (options.typing === false && state.typers.delete(principal.userId)) {

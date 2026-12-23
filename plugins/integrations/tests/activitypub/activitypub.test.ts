@@ -1,18 +1,14 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { ForumApiPlugin, CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import { createFakeAuthPlugin, createTestRuntime } from '@pluxum/runtime/testing'
-import { afterEach, describe, expect, it } from 'vitest'
-import {
-	ACTIVITYPUB_MIGRATIONS_DIR,
-	ForumActivityPubPlugin,
-	setActivityPubFetchForTest,
-} from '../../src/index.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ACTIVITYPUB_MIGRATIONS_DIR, ForumActivityPubPlugin } from '../../src/index.ts'
 import { signRequestHeaders } from '../../src/activitypub/signatures.ts'
 
 const FakeAuth = createFakeAuthPlugin({ publicOrigin: 'https://forum.example' })
 
 afterEach(() => {
-	setActivityPubFetchForTest(undefined)
+	vi.restoreAllMocks()
 })
 
 describe('ForumActivityPubPlugin', () => {
@@ -31,7 +27,7 @@ describe('ForumActivityPubPlugin', () => {
 		const remoteActor = 'https://remote.example/users/carol'
 		const remoteInbox = 'https://remote.example/users/carol/inbox'
 
-		setActivityPubFetchForTest((url, init) => {
+		vi.spyOn(ForumActivityPubPlugin.prototype, 'sendHttp').mockImplementation((url, init) => {
 			if (url === remoteActor) {
 				return Promise.resolve(
 					new Response(
@@ -169,7 +165,11 @@ describe('ForumActivityPubPlugin', () => {
 			body: followBody,
 		})
 		expect(signedInbox.status).toBe(202)
-		expect(deliveries.some((d) => d.url === remoteInbox && d.body.includes('"Accept"'))).toBe(true)
+		await vi.waitFor(() => {
+			expect(deliveries.some((d) => d.url === remoteInbox && d.body.includes('"Accept"'))).toBe(
+				true,
+			)
+		})
 
 		// Publishing a new public post pushes signed Create(Note) to Carol's inbox!
 		const second = (
@@ -180,14 +180,16 @@ describe('ForumActivityPubPlugin', () => {
 			})
 		).unwrap()
 		expect(second.id).toBeTruthy()
-		expect(
-			deliveries.some(
-				(d) =>
-					d.url === remoteInbox &&
-					d.body.includes('"Create"') &&
-					d.headers.Signature?.includes('rsa-sha256'),
-			),
-		).toBe(true)
+		await vi.waitFor(() => {
+			expect(
+				deliveries.some(
+					(d) =>
+						d.url === remoteInbox &&
+						d.body.includes('"Create"') &&
+						d.headers.Signature?.includes('rsa-sha256'),
+				),
+			).toBe(true)
+		})
 	})
 
 	it('withdraws profile slot and disables endpoints when enabled is false', async () => {

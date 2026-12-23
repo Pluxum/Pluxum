@@ -5,7 +5,7 @@ import { failure, isEntityId, sniffRasterImage, type Principal } from '@pluxum/d
 import type { ExtFileObject, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, lt, notExists, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { attachments, attachmentsTables, postAttachments, userAvatars } from './database.ts'
 
@@ -45,6 +45,8 @@ const DOCUMENT_LABELS: Readonly<Record<DocumentType, string>> = {
 /** Hard ceilings: the upload actions accept base64 bodies only this large. */
 const ATTACHMENT_CEILING_MIB = 20
 const AVATAR_CEILING_MIB = 5
+const UNREFERENCED_MAX_AGE_MS = 7 * 86_400_000
+const DEFAULT_QUOTA_MIB = 500
 
 const mebibytes = (fallback: number, ceiling: number, title: string, description: string) =>
 	z
@@ -55,15 +57,19 @@ const mebibytes = (fallback: number, ceiling: number, title: string, description
 		.meta({ title, description, 'x-ui': { step: 0.5 } })
 
 export const ForumAttachmentsConfig = z.object({
-	// Stored configs carry it; runtime storage uses it to select a bucket from legacy S3_BUCKETS / migrated config.
+	// Stored configs carry it; ignored by the single-bucket storage backend.
 	bucketId: z
 		.string()
 		.regex(/^[a-z][a-z0-9._-]{0,63}$/)
 		.default('default')
 		.meta({
 			title: '存储桶',
-			description: '兼容旧多桶配置',
+			description: '保留以兼容旧配置',
 		}),
+	quotaMiB: z.number().int().min(1).max(100_000).default(DEFAULT_QUOTA_MIB).meta({
+		title: '每账号附件配额（MiB）',
+		description: '超出后无法继续上传附件',
+	}),
 	attachmentMaxMiB: mebibytes(
 		5,
 		ATTACHMENT_CEILING_MIB,
@@ -228,7 +234,14 @@ export class ForumAttachmentsPlugin extends definePlugin({
 	config: ForumAttachmentsConfig,
 	database: attachmentsTables,
 }) {
-	override setup(): void {
+	private backfillComplete = false
+	private disposed = false
+
+	override async setup(): Promise<void> {
+		this.disposed = false
+		this.ctx.onDispose(() => {
+			this.disposed = true
+		})
 		// A removed account's avatar goes; its uploads stay in the posts, as Ghost's.
 		this.forum.registerUserRemoval({
 			id: `${ATTACHMENTS_EXT_ID}.removal`,
@@ -273,13 +286,14 @@ export class ForumAttachmentsPlugin extends definePlugin({
 		})
 		this.api.registerExtFile({
 			extId: ATTACHMENTS_EXT_ID,
-			read: ({ fileId, ifNoneMatch }) => this.readFile(fileId, ifNoneMatch),
+			read: ({ principal, fileId, ifNoneMatch }) => this.readFile(principal, fileId, ifNoneMatch),
 		})
 		this.api.registerExtAction({
 			extId: ATTACHMENTS_EXT_ID,
 			action: 'upload-avatar',
 			method: 'POST',
 			login: true,
+			rate: { limit: 30, windowSeconds: 60, bucket: 'uploads' },
 			input: UploadAvatarInput,
 			output: AvatarActionResult,
 			handle: ({ principal, input }) => this.uploadAvatar(principal, input),
@@ -307,9 +321,17 @@ export class ForumAttachmentsPlugin extends definePlugin({
 			action: 'upload',
 			method: 'POST',
 			login: true,
+			rate: { limit: 30, windowSeconds: 60, bucket: 'uploads' },
 			input: UploadAttachmentInput,
 			output: AttachmentItem,
 			handle: ({ principal, input }) => this.uploadAttachment(principal, input),
+		})
+
+		await this.ctx.jobs.every('6h', 'cleanup-unreferenced-attachments', () =>
+			this.cleanupUnreferenced(),
+		)
+		void this.backfillPostReferences().catch((error: unknown) => {
+			this.ctx.log.warn('attachment reference backfill failed', { error })
 		})
 	}
 
@@ -517,6 +539,19 @@ export class ForumAttachmentsPlugin extends definePlugin({
 				}),
 			)
 		}
+		const quotaBytes = this.ctx.config.quotaMiB * MEBIBYTE
+		const [usageRow] = await this.ctx.db
+			.select({ total: sql<number>`coalesce(sum(${attachments.size}), 0)::bigint` })
+			.from(attachments)
+			.where(and(eq(attachments.uploaderId, uploaderId), eq(attachments.purpose, 'attachment')))
+		if (Number(usageRow?.total ?? 0) + bytes.byteLength > quotaBytes) {
+			return Result.err(
+				failure('forbidden', 'quota.reached', {
+					what: 'attachments',
+					max: this.ctx.config.quotaMiB,
+				}),
+			)
+		}
 
 		const requestedType = input.contentType.trim().toLowerCase()
 		const sniffedImage = sniffRasterImage(bytes)
@@ -592,8 +627,31 @@ export class ForumAttachmentsPlugin extends definePlugin({
 		}
 	}
 
+	private async canViewAttachment(
+		principal: Principal,
+		row: typeof attachments.$inferSelect,
+	): Promise<boolean> {
+		if (row.purpose === 'avatar') return true
+		if (principal.userId !== null && principal.userId === row.uploaderId) return true
+		const refs = await this.ctx.db
+			.select({ postId: postAttachments.postId })
+			.from(postAttachments)
+			.where(eq(postAttachments.attachmentId, row.id))
+		if (refs.length === 0) {
+			// Before the startup reference backfill finishes, preserve reads of older unindexed files.
+			return !this.backfillComplete
+		}
+		for (const ref of refs) {
+			// oxlint-disable-next-line no-await-in-loop -- stop at the first visible post.
+			const located = await this.forum.locatePost(principal, ref.postId)
+			if (located.isOk()) return true
+		}
+		return false
+	}
+
 	/** Reads an attachment or avatar from storage for `GET /api/forum/ext/forum-attachments/files/:id`. */
 	private async readFile(
+		principal: Principal,
 		fileId: string,
 		ifNoneMatch?: string | null,
 	): Promise<ForumResult<ExtFileObject | 'not_modified'>> {
@@ -601,6 +659,9 @@ export class ForumAttachmentsPlugin extends definePlugin({
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'file' }))
 		const [row] = await this.ctx.db.select().from(attachments).where(eq(attachments.id, fileId))
 		if (!row) return Result.err(failure('not_found', 'entity.not_found', { entity: 'file' }))
+		if (!(await this.canViewAttachment(principal, row))) {
+			return Result.err(failure('not_found', 'entity.not_found', { entity: 'file' }))
+		}
 
 		const etag = `"${row.sha256}"`
 		if (
@@ -623,8 +684,61 @@ export class ForumAttachmentsPlugin extends definePlugin({
 			size: row.size,
 			filename: row.filename,
 			etag,
-			immutable: true,
+			immutable: row.purpose === 'avatar',
 		})
+	}
+
+	private async backfillPostReferences(): Promise<void> {
+		let afterPostId: string | undefined
+		while (!this.disposed) {
+			// oxlint-disable-next-line no-await-in-loop -- paginated backfill.
+			const page = await this.forum.listIndexablePosts({ afterPostId, limit: 200 })
+			if (page.length === 0) break
+			for (const post of page) {
+				const ids = extractAttachmentIds(post.body)
+				if (ids.length > 0) {
+					// oxlint-disable-next-line no-await-in-loop -- sequential writes keep DB load light.
+					await this.syncPostAttachments(post.postId, ids)
+				}
+			}
+			afterPostId = page.at(-1)?.postId
+			if (page.length < 200) break
+		}
+		if (!this.disposed) this.backfillComplete = true
+	}
+
+	private async cleanupUnreferenced(): Promise<void> {
+		if (!this.backfillComplete || this.disposed) return
+		const cutoff = new Date(Date.now() - UNREFERENCED_MAX_AGE_MS)
+		const stale = await this.ctx.db
+			.select({ id: attachments.id, objectKey: attachments.objectKey })
+			.from(attachments)
+			.where(
+				and(
+					eq(attachments.purpose, 'attachment'),
+					lt(attachments.createdAt, cutoff),
+					notExists(
+						this.ctx.db
+							.select({ one: sql`1` })
+							.from(postAttachments)
+							.where(eq(postAttachments.attachmentId, attachments.id)),
+					),
+					isNull(
+						this.ctx.db
+							.select({ id: userAvatars.attachmentId })
+							.from(userAvatars)
+							.where(eq(userAvatars.attachmentId, attachments.id))
+							.limit(1),
+					),
+				),
+			)
+			.limit(200)
+		for (const item of stale) {
+			// oxlint-disable-next-line no-await-in-loop -- delete row and object together.
+			await this.ctx.db.delete(attachments).where(eq(attachments.id, item.id))
+			// oxlint-disable-next-line no-await-in-loop -- see above.
+			await this.deleteStoredObject(item.objectKey)
+		}
 	}
 
 	private async onPostAfterWrite(event: PostAfterWriteEvent): Promise<void> {

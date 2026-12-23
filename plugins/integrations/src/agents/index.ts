@@ -13,7 +13,7 @@ import {
 import { failure, isEntityId, isRecord, LIMITS, plainExcerpt, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { accessTokens, agentsTables, aiCache, botAccounts, webhooks } from './database.ts'
 
@@ -36,12 +36,23 @@ export const AGENTS_MIGRATIONS_DIR = existsSync(distMigrationsDir)
 	: devMigrationsDir
 
 export const AGENTS_EXT_ID = 'forum-agents'
+export const AGENTS_MANAGE_NODE = 'agents.manage'
 export const LLM_API_KEY_SECRET = 'llm-api-key'
 
 const ALL_TOKEN_SCOPES = ['read', 'write', 'mcp'] as const
 const DEFAULT_WEBHOOK_EVENTS = ['thread.created', 'post.created'] as const
 const WEBHOOK_TIMEOUT_MS = 5_000
+const WEBHOOK_QUEUE_MAX = 500
+const WEBHOOK_CONCURRENCY = 4
+const WEBHOOK_MAX_RETRIES = 3
+const WEBHOOK_AUTO_DISABLE_AFTER = 10
 const LLM_TIMEOUT_MS = 20_000
+const MAX_BOTS_PER_OWNER = 5
+const MAX_TOKENS_PER_ACCOUNT = 20
+const MAX_WEBHOOKS_PER_OWNER = 10
+const DEFAULT_TOKEN_TTL_DAYS = 90
+const AI_CACHE_MAX_AGE_MS = 30 * 86_400_000
+const AI_CACHE_MAX_ROWS = 5_000
 
 export const ForumAgentsConfig = z.object({
 	enableAiAssist: z
@@ -72,9 +83,25 @@ export const ForumAgentsConfig = z.object({
 		.boolean()
 		.default(true)
 		.meta({ title: '启用事件 Webhook', 'x-ui': { widget: 'switch' } }),
-	llmBaseUrl: z.string().default('https://api.openai.com/v1').meta({
-		title: 'OpenAI 兼容 API Base URL',
-	}),
+	llmBaseUrl: z
+		.string()
+		.default('https://api.openai.com/v1')
+		.meta({
+			title: 'OpenAI 兼容 API Base URL',
+			'x-ui': { secretTarget: LLM_API_KEY_SECRET },
+		}),
+	/**
+	 * Declares the input only: the admin form stores what is typed as this plugin's secret of the
+	 * same name (`llm-api-key`).
+	 */
+	[LLM_API_KEY_SECRET]: z
+		.string()
+		.optional()
+		.meta({
+			title: 'LLM API Key',
+			description: '仅保存在服务端密钥存储中；留空保留已存密钥',
+			'x-ui': { widget: 'password' },
+		}),
 	llmModel: z.string().default('gpt-4o-mini').meta({ title: 'LLM 模型名称' }),
 })
 export type ForumAgentsConfig = z.infer<typeof ForumAgentsConfig>
@@ -97,6 +124,7 @@ const BotDto = z.object({
 	displayName: z.string(),
 	description: z.string(),
 	modelLabel: z.string(),
+	disabledAt: z.string().nullable(),
 	createdAt: z.string(),
 })
 
@@ -116,6 +144,9 @@ const CreateBotOutput = z.object({
 	tokenPrefix: z.string(),
 })
 
+const DeleteBotInput = z.object({ userId: z.string().min(1).max(64) })
+const DeleteBotOutput = z.object({ userId: z.string(), disabled: z.boolean() })
+
 const TokenDto = z.object({
 	id: z.string(),
 	userId: z.string(),
@@ -123,6 +154,7 @@ const TokenDto = z.object({
 	tokenPrefix: z.string(),
 	scopes: z.array(z.string()),
 	lastUsedAt: z.string().nullable(),
+	expiresAt: z.string().nullable(),
 	revokedAt: z.string().nullable(),
 	createdAt: z.string(),
 })
@@ -133,6 +165,7 @@ const CreateTokenInput = z.object({
 	name: z.string().min(1).max(80),
 	botUserId: z.string().max(64).optional(),
 	scopes: z.array(z.string()).optional(),
+	expiresInDays: z.union([z.literal(30), z.literal(90), z.literal(365), z.null()]).optional(),
 })
 
 const CreateTokenOutput = z.object({
@@ -148,6 +181,8 @@ const WebhookDto = z.object({
 	url: z.string(),
 	events: z.array(z.string()),
 	enabled: z.boolean(),
+	consecutiveFailures: z.number().int(),
+	lastError: z.string().nullable(),
 	createdAt: z.string(),
 })
 
@@ -310,16 +345,66 @@ function mcpJsonRpcError(id: unknown, code: number, message: string, status = 20
  * AI Bot accounts, Personal Access Tokens (`plx_...`), signed outgoing webhooks, Streamable HTTP
  * MCP server (`/api/forum/mcp`), and AI thread/post helpers (`@pluxum/integrations`).
  */
+type WebhookTask = {
+	hookId: string
+	url: string
+	secret: string
+	eventKind: string
+	payload: string
+	attempt: number
+}
+
 export class ForumAgentsPlugin extends definePlugin({
 	id: 'agents',
 	inject: ['forum', 'api', 'auth'],
 	config: ForumAgentsConfig,
 	database: agentsTables,
 }) {
-	override setup(): void {
+	/** In-memory bot -> owner map kept in sync for synchronous `registerAccountOwners` lookups. */
+	private readonly botOwners = new Map<string, string>()
+	private readonly webhookQueue: WebhookTask[] = []
+	private readonly webhookTimers = new Set<ReturnType<typeof setTimeout>>()
+	private activeWebhookWorkers = 0
+	private disposed = false
+
+	override async setup(): Promise<void> {
+		this.disposed = false
 		const config = this.ctx.config
 		const hasDevSettings =
 			config.enableBots || config.enableTokens || config.enableMcp || config.enableWebhooks
+
+		const allBots = await this.ctx.db
+			.select({ userId: botAccounts.userId, ownerId: botAccounts.ownerId })
+			.from(botAccounts)
+		for (const row of allBots) this.botOwners.set(row.userId, row.ownerId)
+
+		this.forum.registerPermissions({
+			id: AGENTS_EXT_ID,
+			label: 'Bot 与开发者',
+			nodes: [
+				{
+					node: AGENTS_MANAGE_NODE,
+					label: '管理 Bot 与令牌',
+					description: '创建或停用自己的 AI Bot 账号',
+					default: 'member',
+					contextual: false,
+				},
+			],
+		})
+		this.forum.registerAccountOwners({
+			id: `${AGENTS_EXT_ID}.owners`,
+			ownerOf: (userId) => this.botOwners.get(userId) ?? null,
+		})
+		this.forum.registerSignOut({
+			id: `${AGENTS_EXT_ID}.signout`,
+			signedOut: ({ userId }) => this.revokeAllForOwnerAndBots(userId),
+		})
+		this.ctx.onDispose(() => {
+			this.disposed = true
+			this.webhookQueue.length = 0
+			for (const timer of this.webhookTimers) clearTimeout(timer)
+			this.webhookTimers.clear()
+		})
 
 		if (config.enableTokens) {
 			this.auth.registerRequestAuthenticator({
@@ -331,17 +416,29 @@ export class ForumAgentsPlugin extends definePlugin({
 		this.forum.registerUserRemoval({
 			id: `${AGENTS_EXT_ID}.removal`,
 			remove: async ({ userId, ghostId }) => {
+				const now = new Date()
+				const ownedBots = await this.ownedBotIds(userId)
 				await this.ctx.db.transaction(async (tx) => {
-					await tx.delete(accessTokens).where(eq(accessTokens.userId, userId))
+					const toRevoke = [userId, ...ownedBots]
+					await tx
+						.update(accessTokens)
+						.set({ revokedAt: now })
+						.where(and(inArray(accessTokens.userId, toRevoke), isNull(accessTokens.revokedAt)))
 					await tx.delete(webhooks).where(eq(webhooks.ownerId, userId))
-					await tx.delete(botAccounts).where(eq(botAccounts.userId, userId))
 					await tx
 						.update(botAccounts)
-						.set({ ownerId: ghostId })
+						.set({ disabledAt: now })
+						.where(and(eq(botAccounts.userId, userId), isNull(botAccounts.disabledAt)))
+					await tx
+						.update(botAccounts)
+						.set({ ownerId: ghostId, disabledAt: now })
 						.where(eq(botAccounts.ownerId, userId))
 				})
+				for (const botId of ownedBots) this.botOwners.set(botId, ghostId)
 			},
 		})
+
+		await this.ctx.jobs.every('6h', 'prune-ai-cache', () => this.pruneAiCache())
 
 		this.forum.registerEntityExtension({
 			id: AGENTS_EXT_ID,
@@ -436,6 +533,15 @@ export class ForumAgentsPlugin extends definePlugin({
 		})
 		this.api.registerExtAction({
 			extId: AGENTS_EXT_ID,
+			action: 'delete-bot',
+			method: 'POST',
+			login: true,
+			input: DeleteBotInput,
+			output: DeleteBotOutput,
+			handle: ({ principal, input }) => this.deleteBot(principal, input.userId),
+		})
+		this.api.registerExtAction({
+			extId: AGENTS_EXT_ID,
 			action: 'list-tokens',
 			method: 'GET',
 			login: true,
@@ -502,7 +608,8 @@ export class ForumAgentsPlugin extends definePlugin({
 			extId: AGENTS_EXT_ID,
 			action: 'summarize',
 			method: 'POST',
-			login: false,
+			login: true,
+			rate: { limit: 20, windowSeconds: 3600, bucket: 'ai' },
 			input: SummarizeInput,
 			output: SummarizeOutput,
 			handle: ({ principal, input }) => this.summarizeThread(principal, input.threadId),
@@ -511,7 +618,8 @@ export class ForumAgentsPlugin extends definePlugin({
 			extId: AGENTS_EXT_ID,
 			action: 'translate',
 			method: 'POST',
-			login: false,
+			login: true,
+			rate: { limit: 20, windowSeconds: 3600, bucket: 'ai' },
 			input: TranslateInput,
 			output: TranslateOutput,
 			handle: ({ principal, input }) =>
@@ -536,10 +644,17 @@ export class ForumAgentsPlugin extends definePlugin({
 		if (!rawToken?.startsWith('plx_')) return null
 
 		const tokenHash = sha256Hex(rawToken)
+		const now = new Date()
 		const [row] = await this.ctx.db
 			.select({ id: accessTokens.id, userId: accessTokens.userId, scopes: accessTokens.scopes })
 			.from(accessTokens)
-			.where(and(eq(accessTokens.tokenHash, tokenHash), isNull(accessTokens.revokedAt)))
+			.where(
+				and(
+					eq(accessTokens.tokenHash, tokenHash),
+					isNull(accessTokens.revokedAt),
+					or(isNull(accessTokens.expiresAt), gt(accessTokens.expiresAt, now)),
+				),
+			)
 		if (!row) return null
 		const scope = new URL(request.url).pathname.endsWith('/mcp')
 			? 'mcp'
@@ -561,6 +676,108 @@ export class ForumAgentsPlugin extends definePlugin({
 		return { status: 'authenticated', userId: row.userId, scopes: row.scopes }
 	}
 
+	private async revokeAllForOwnerAndBots(userId: string): Promise<void> {
+		const botIds = await this.ownedBotIds(userId)
+		const ids = [userId, ...botIds]
+		await this.ctx.db
+			.update(accessTokens)
+			.set({ revokedAt: new Date() })
+			.where(and(inArray(accessTokens.userId, ids), isNull(accessTokens.revokedAt)))
+	}
+
+	private async pruneAiCache(): Promise<void> {
+		const cutoff = new Date(Date.now() - AI_CACHE_MAX_AGE_MS)
+		await this.ctx.db.delete(aiCache).where(lt(aiCache.createdAt, cutoff))
+		const overflow = await this.ctx.db
+			.select({ cacheKey: aiCache.cacheKey })
+			.from(aiCache)
+			.orderBy(desc(aiCache.createdAt))
+			.offset(AI_CACHE_MAX_ROWS)
+			.limit(1000)
+		if (overflow.length > 0) {
+			await this.ctx.db.delete(aiCache).where(
+				inArray(
+					aiCache.cacheKey,
+					overflow.map((row) => row.cacheKey),
+				),
+			)
+		}
+	}
+
+	private enqueueWebhook(task: WebhookTask): void {
+		if (this.disposed || this.webhookQueue.length >= WEBHOOK_QUEUE_MAX) {
+			this.ctx.log.warn('webhook queue full; dropping delivery', { hookId: task.hookId })
+			return
+		}
+		this.webhookQueue.push(task)
+		this.pumpWebhookQueue()
+	}
+
+	private pumpWebhookQueue(): void {
+		while (!this.disposed && this.activeWebhookWorkers < WEBHOOK_CONCURRENCY) {
+			const next = this.webhookQueue.shift()
+			if (!next) return
+			this.activeWebhookWorkers += 1
+			void this.runWebhookTask(next).finally(() => {
+				this.activeWebhookWorkers -= 1
+				this.pumpWebhookQueue()
+			})
+		}
+	}
+
+	private async runWebhookTask(task: WebhookTask): Promise<void> {
+		let errText: string | null = null
+		let ok = false
+		try {
+			const signature = createHmac('sha256', task.secret).update(task.payload).digest('hex')
+			const res = await this.ctx.http.fetch(task.url, {
+				method: 'POST',
+				headers: {
+					'content-type': 'application/json; charset=utf-8',
+					'x-pluxum-event': task.eventKind,
+					'x-pluxum-signature': `sha256=${signature}`,
+				},
+				body: task.payload,
+				timeoutMs: WEBHOOK_TIMEOUT_MS,
+			})
+			ok = res.ok
+			if (!ok) errText = `HTTP ${res.status}`
+			await res.body?.cancel()
+		} catch (error) {
+			errText = error instanceof Error ? error.message : String(error)
+		}
+
+		if (this.disposed) return
+		if (ok) {
+			await this.ctx.db
+				.update(webhooks)
+				.set({ consecutiveFailures: 0, lastError: null })
+				.where(eq(webhooks.id, task.hookId))
+				.catch(() => undefined)
+			return
+		}
+
+		if (task.attempt < WEBHOOK_MAX_RETRIES) {
+			const delayMs = 1000 * 4 ** task.attempt
+			const timer = setTimeout(() => {
+				this.webhookTimers.delete(timer)
+				this.enqueueWebhook({ ...task, attempt: task.attempt + 1 })
+			}, delayMs)
+			this.webhookTimers.add(timer)
+			return
+		}
+
+		await this.ctx.db
+			.update(webhooks)
+			.set({
+				consecutiveFailures: sql`${webhooks.consecutiveFailures} + 1`,
+				lastError: (errText ?? 'delivery failed').slice(0, 200),
+				enabled: sql`CASE WHEN ${webhooks.consecutiveFailures} + 1 >= ${WEBHOOK_AUTO_DISABLE_AFTER} THEN false ELSE ${webhooks.enabled} END`,
+			})
+			.where(eq(webhooks.id, task.hookId))
+			.catch(() => undefined)
+	}
+
 	private async dispatchWebhooks(event: PostAfterWriteEvent): Promise<void> {
 		if (!this.ctx.config.enableWebhooks) return
 		const rows = await this.ctx.db.select().from(webhooks).where(eq(webhooks.enabled, true))
@@ -580,41 +797,39 @@ export class ForumAgentsPlugin extends definePlugin({
 			},
 		})
 
-		await Promise.allSettled(
-			targets.map(async (hook) => {
-				const owner = await this.forum.principalOf(hook.ownerId)
-				if (
-					!owner.userId ||
-					!this.forum.can(owner, 'category.view', { categoryId: event.categoryId })
-				)
-					return
-				if (
-					event.kind !== 'thread.deleted' &&
-					(await this.forum.locateThread(owner, event.threadId)).isErr()
-				)
-					return
-				if (
-					event.kind === 'thread.deleted' &&
-					!this.forum.can(owner, 'thread.view', {
-						categoryId: event.categoryId,
-						threadId: event.threadId,
-						authorId: event.authorId,
-					})
-				)
-					return
-				const signature = createHmac('sha256', hook.secret).update(payload).digest('hex')
-				await this.ctx.http.fetch(hook.url, {
-					method: 'POST',
-					headers: {
-						'content-type': 'application/json; charset=utf-8',
-						'x-pluxum-event': event.kind,
-						'x-pluxum-signature': `sha256=${signature}`,
-					},
-					body: payload,
-					timeoutMs: WEBHOOK_TIMEOUT_MS,
+		for (const hook of targets) {
+			// oxlint-disable-next-line no-await-in-loop -- owner visibility checks stay bounded by webhook cap.
+			const owner = await this.forum.principalOf(hook.ownerId)
+			if (
+				!owner.userId ||
+				!this.forum.can(owner, 'category.view', { categoryId: event.categoryId })
+			)
+				continue
+			if (
+				event.kind !== 'thread.deleted' &&
+				// oxlint-disable-next-line no-await-in-loop -- see above.
+				(await this.forum.locateThread(owner, event.threadId)).isErr()
+			)
+				continue
+			if (
+				event.kind === 'thread.deleted' &&
+				!this.forum.can(owner, 'thread.view', {
+					categoryId: event.categoryId,
+					threadId: event.threadId,
+					authorId: event.authorId,
 				})
-			}),
-		)
+			)
+				continue
+			// Enqueue without waiting for the remote HTTP delivery so write hooks return immediately.
+			this.enqueueWebhook({
+				hookId: hook.id,
+				url: hook.url,
+				secret: hook.secret,
+				eventKind: event.kind,
+				payload,
+				attempt: 0,
+			})
+		}
 	}
 
 	// ── Bots & Tokens ───────────────────────────────────────────────────────────────────────
@@ -649,6 +864,7 @@ export class ForumAgentsPlugin extends definePlugin({
 						displayName: user.value.displayName,
 						description: row.description,
 						modelLabel: row.modelLabel,
+						disabledAt: row.disabledAt ? row.disabledAt.toISOString() : null,
 						createdAt: row.createdAt.toISOString(),
 					}
 				}),
@@ -665,6 +881,21 @@ export class ForumAgentsPlugin extends definePlugin({
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		if (!this.ctx.config.enableBots) return Result.err(failure('forbidden', 'feature.disabled'))
+		if (
+			!this.forum.can(principal, AGENTS_MANAGE_NODE) ||
+			(!this.forum.can(principal, 'thread.create') && !this.forum.can(principal, 'post.create'))
+		) {
+			return Result.err(failure('forbidden', 'permission.denied'))
+		}
+		const [botCountRow] = await this.ctx.db
+			.select({ value: count() })
+			.from(botAccounts)
+			.where(and(eq(botAccounts.ownerId, ownerId), isNull(botAccounts.disabledAt)))
+		if ((botCountRow?.value ?? 0) >= MAX_BOTS_PER_OWNER) {
+			return Result.err(
+				failure('forbidden', 'quota.reached', { what: 'bots', max: MAX_BOTS_PER_OWNER }),
+			)
+		}
 
 		const displayName = input.displayName.trim()
 		if (displayName === '') {
@@ -684,6 +915,7 @@ export class ForumAgentsPlugin extends definePlugin({
 		const pat = mintPatToken()
 		const tokenId = randomUUID()
 		const now = new Date()
+		const expiresAt = new Date(now.getTime() + DEFAULT_TOKEN_TTL_DAYS * 86_400_000)
 
 		await this.ctx.db.transaction(async (tx) => {
 			await tx.insert(botAccounts).values({
@@ -700,9 +932,11 @@ export class ForumAgentsPlugin extends definePlugin({
 				tokenPrefix: pat.prefix,
 				tokenHash: pat.hash,
 				scopes: [...ALL_TOKEN_SCOPES],
+				expiresAt,
 				createdAt: now,
 			})
 		})
+		this.botOwners.set(botUser.id, ownerId)
 
 		return Result.ok({
 			bot: {
@@ -712,12 +946,42 @@ export class ForumAgentsPlugin extends definePlugin({
 				displayName: botUser.displayName,
 				description,
 				modelLabel,
+				disabledAt: null,
 				createdAt: now.toISOString(),
 			},
 			token: pat.raw,
 			tokenId,
 			tokenPrefix: pat.prefix,
 		})
+	}
+
+	async deleteBot(
+		principal: Principal,
+		botUserId: string,
+	): Promise<ForumResult<z.infer<typeof DeleteBotOutput>>> {
+		const ownerId = principal.userId
+		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		if (!isEntityId(botUserId)) {
+			return Result.err(failure('not_found', 'entity.not_found', { entity: 'bot' }))
+		}
+		const [bot] = await this.ctx.db
+			.select()
+			.from(botAccounts)
+			.where(and(eq(botAccounts.userId, botUserId), eq(botAccounts.ownerId, ownerId)))
+		if (!bot) return Result.err(failure('not_found', 'entity.not_found', { entity: 'bot' }))
+
+		const now = new Date()
+		await this.ctx.db.transaction(async (tx) => {
+			await tx
+				.update(botAccounts)
+				.set({ disabledAt: bot.disabledAt ?? now })
+				.where(eq(botAccounts.userId, botUserId))
+			await tx
+				.update(accessTokens)
+				.set({ revokedAt: now })
+				.where(and(eq(accessTokens.userId, botUserId), isNull(accessTokens.revokedAt)))
+		})
+		return Result.ok({ userId: botUserId, disabled: true })
 	}
 
 	async listTokens(principal: Principal): Promise<ForumResult<z.infer<typeof TokenListOutput>>> {
@@ -740,6 +1004,7 @@ export class ForumAgentsPlugin extends definePlugin({
 				tokenPrefix: row.tokenPrefix,
 				scopes: row.scopes,
 				lastUsedAt: row.lastUsedAt ? row.lastUsedAt.toISOString() : null,
+				expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
 				revokedAt: row.revokedAt ? row.revokedAt.toISOString() : null,
 				createdAt: row.createdAt.toISOString(),
 			})),
@@ -768,11 +1033,31 @@ export class ForumAgentsPlugin extends definePlugin({
 			if (!isEntityId(candidate)) {
 				return Result.err(failure('not_found', 'entity.not_found', { entity: 'bot' }))
 			}
-			const botIds = await this.ownedBotIds(callerId)
-			if (!botIds.includes(candidate)) {
+			const [bot] = await this.ctx.db
+				.select({ userId: botAccounts.userId, disabledAt: botAccounts.disabledAt })
+				.from(botAccounts)
+				.where(and(eq(botAccounts.userId, candidate), eq(botAccounts.ownerId, callerId)))
+			if (!bot || bot.disabledAt !== null) {
 				return Result.err(failure('forbidden', 'permission.denied'))
 			}
 			targetUserId = candidate
+		}
+
+		const now = new Date()
+		const [tokenCountRow] = await this.ctx.db
+			.select({ value: count() })
+			.from(accessTokens)
+			.where(
+				and(
+					eq(accessTokens.userId, targetUserId),
+					isNull(accessTokens.revokedAt),
+					or(isNull(accessTokens.expiresAt), gt(accessTokens.expiresAt, now)),
+				),
+			)
+		if ((tokenCountRow?.value ?? 0) >= MAX_TOKENS_PER_ACCOUNT) {
+			return Result.err(
+				failure('forbidden', 'quota.reached', { what: 'tokens', max: MAX_TOKENS_PER_ACCOUNT }),
+			)
 		}
 
 		const scopes = normalizeScopes(input.scopes)
@@ -780,7 +1065,8 @@ export class ForumAgentsPlugin extends definePlugin({
 			return Result.err(failure('invalid', 'request.invalid'))
 		const pat = mintPatToken()
 		const id = randomUUID()
-		const now = new Date()
+		const ttlDays = input.expiresInDays === undefined ? DEFAULT_TOKEN_TTL_DAYS : input.expiresInDays
+		const expiresAt = ttlDays === null ? null : new Date(now.getTime() + ttlDays * 86_400_000)
 
 		await this.ctx.db.insert(accessTokens).values({
 			id,
@@ -789,6 +1075,7 @@ export class ForumAgentsPlugin extends definePlugin({
 			tokenPrefix: pat.prefix,
 			tokenHash: pat.hash,
 			scopes,
+			expiresAt,
 			createdAt: now,
 		})
 
@@ -800,6 +1087,7 @@ export class ForumAgentsPlugin extends definePlugin({
 				tokenPrefix: pat.prefix,
 				scopes,
 				lastUsedAt: null,
+				expiresAt: expiresAt ? expiresAt.toISOString() : null,
 				revokedAt: null,
 				createdAt: now.toISOString(),
 			},
@@ -850,6 +1138,8 @@ export class ForumAgentsPlugin extends definePlugin({
 				url: webhooks.url,
 				events: webhooks.events,
 				enabled: webhooks.enabled,
+				consecutiveFailures: webhooks.consecutiveFailures,
+				lastError: webhooks.lastError,
 				createdAt: webhooks.createdAt,
 			})
 			.from(webhooks)
@@ -861,6 +1151,8 @@ export class ForumAgentsPlugin extends definePlugin({
 				url: row.url,
 				events: row.events,
 				enabled: row.enabled,
+				consecutiveFailures: row.consecutiveFailures,
+				lastError: row.lastError,
 				createdAt: row.createdAt.toISOString(),
 			})),
 		})
@@ -873,6 +1165,15 @@ export class ForumAgentsPlugin extends definePlugin({
 		const ownerId = principal.userId
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		if (!this.ctx.config.enableWebhooks) return Result.err(failure('forbidden', 'feature.disabled'))
+		const [hookCountRow] = await this.ctx.db
+			.select({ value: count() })
+			.from(webhooks)
+			.where(eq(webhooks.ownerId, ownerId))
+		if ((hookCountRow?.value ?? 0) >= MAX_WEBHOOKS_PER_OWNER) {
+			return Result.err(
+				failure('forbidden', 'quota.reached', { what: 'webhooks', max: MAX_WEBHOOKS_PER_OWNER }),
+			)
+		}
 
 		const url = input.url.trim()
 		if (!publicHttpUrl(url)) {
@@ -896,7 +1197,15 @@ export class ForumAgentsPlugin extends definePlugin({
 			createdAt: now,
 		})
 		return Result.ok({
-			item: { id, url, events, enabled: true, createdAt: now.toISOString() },
+			item: {
+				id,
+				url,
+				events,
+				enabled: true,
+				consecutiveFailures: 0,
+				lastError: null,
+				createdAt: now.toISOString(),
+			},
 			secret,
 		})
 	}

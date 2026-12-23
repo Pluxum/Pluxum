@@ -16,6 +16,7 @@ export type MailMessage = Readonly<{
 	subject: string
 	text: string
 	html: string
+	headers?: Readonly<Record<string, string>>
 }>
 
 /** Who the mail is from and where links point; taken from the plugin and site settings. */
@@ -79,6 +80,7 @@ export function notificationMail(
 	site: MailSite,
 	locale: MailLocale = DEFAULT_MAIL_LOCALE,
 	templates: MailTemplates = DEFAULT_TEMPLATES[locale],
+	unsubscribeUrl?: string,
 ): MailMessage {
 	const link = linkTo(site, notification.path)
 	const settings = linkTo(site, `/u/${notification.recipientId}`)
@@ -94,12 +96,14 @@ export function notificationMail(
 	const view = render('viewLabel')
 	const footer = render('footer')
 	const settingsLabel = render('settingsLabel')
+	const unsubLabel = locale === 'en' ? 'Unsubscribe' : '退订此类邮件'
 	const text = [
 		body,
 		...(link ? [`${view}: ${link}`] : []),
 		`—\n${site.name}`,
 		footer,
 		...(settings ? [`${settingsLabel}: ${settings}`] : []),
+		...(unsubscribeUrl ? [`${unsubLabel}: ${unsubscribeUrl}`] : []),
 	]
 		.filter(Boolean)
 		.join('\n\n')
@@ -109,10 +113,25 @@ export function notificationMail(
 	const settingsHtml = settings
 		? `<br><a href="${escapeHtml(settings)}" style="color:#77756f">${escapeHtml(settingsLabel)}</a>`
 		: ''
+	const unsubHtml = unsubscribeUrl
+		? `<br><a href="${escapeHtml(unsubscribeUrl)}" style="color:#77756f">${escapeHtml(unsubLabel)}</a>`
+		: ''
+	const headers = unsubscribeUrl
+		? {
+				'List-Unsubscribe': `<${unsubscribeUrl}>`,
+				'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+			}
+		: undefined
 	return {
 		to,
 		subject: subjectOf(render('notificationSubject') || values.title || site.name),
 		text,
-		html: layout(site, locale, bodyHtml(body) + button, escapeHtml(footer) + settingsHtml),
+		html: layout(
+			site,
+			locale,
+			bodyHtml(body) + button,
+			escapeHtml(footer) + settingsHtml + unsubHtml,
+		),
+		...(headers === undefined ? {} : { headers }),
 	}
 }

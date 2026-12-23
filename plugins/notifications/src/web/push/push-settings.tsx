@@ -73,6 +73,25 @@ type View =
 			subscribed: boolean
 	  }>
 
+/**
+ * Best-effort cleanup for sign-out: removes this browser's Web Push subscription on both the
+ * server and the browser so the next person on this device does not receive the old account's
+ * notifications. Safe to call when push or service workers are unavailable.
+ */
+export async function unsubscribeThisBrowser(): Promise<void> {
+	if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+	try {
+		const registration = await navigator.serviceWorker.getRegistration()
+		if (registration === undefined) return
+		const subscription = await registration.pushManager.getSubscription()
+		if (subscription === null) return
+		await call('unsubscribe', { endpoint: subscription.endpoint }).catch(() => undefined)
+		await subscription.unsubscribe().catch(() => undefined)
+	} catch {
+		// Never block logout on push cleanup.
+	}
+}
+
 /** `user.profile.tabs` (own profile only): push notices on this device. */
 export function PushSettings({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
@@ -130,7 +149,11 @@ export function PushSettings({ profile }: { profile: UserProfileDto }) {
 	async function turnOn(publicKey: string) {
 		const permission = await Notification.requestPermission()
 		if (permission !== 'granted') {
-			setError(t`浏览器已拒绝通知权限`)
+			setError(
+				permission === 'denied'
+					? t`浏览器已拒绝通知权限，请前往浏览器站点设置中重新允许。`
+					: t`浏览器未授予通知权限`,
+			)
 			return
 		}
 		const existing = await navigator.serviceWorker.getRegistration()
@@ -147,19 +170,29 @@ export function PushSettings({ profile }: { profile: UserProfileDto }) {
 			applicationServerKey: keyBytes(publicKey),
 		})
 		const keys = subscription.toJSON().keys ?? {}
-		await call('subscribe', {
-			endpoint: subscription.endpoint,
-			p256dh: keys.p256dh ?? '',
-			auth: keys.auth ?? '',
-			locale: isLocaleId(i18n.locale) ? i18n.locale : DEFAULT_LOCALE,
-		})
+		try {
+			await call('subscribe', {
+				endpoint: subscription.endpoint,
+				p256dh: keys.p256dh ?? '',
+				auth: keys.auth ?? '',
+				locale: isLocaleId(i18n.locale) ? i18n.locale : DEFAULT_LOCALE,
+			})
+		} catch (failure) {
+			// Avoid leaving an orphaned browser subscription the server does not know about.
+			await subscription.unsubscribe().catch(() => undefined)
+			throw failure
+		}
 		setView({ kind: 'ready', publicKey, subscription, subscribed: true })
 	}
 
 	async function turnOff(publicKey: string, subscription: PushSubscription | null) {
 		if (subscription !== null) {
-			await call('unsubscribe', { endpoint: subscription.endpoint })
-			await subscription.unsubscribe()
+			try {
+				await call('unsubscribe', { endpoint: subscription.endpoint })
+			} catch {
+				// Still remove locally so the browser stops receiving notifications.
+			}
+			await subscription.unsubscribe().catch(() => undefined)
 		}
 		setView({ kind: 'ready', publicKey, subscription: null, subscribed: false })
 	}
@@ -188,7 +221,7 @@ export function PushSettings({ profile }: { profile: UserProfileDto }) {
 			const sent =
 				typeof result === 'object' && result !== null && 'sent' in result && result.sent === true
 			if (sent) setTested(true)
-			else setError(t`推送订阅失败，请重试`)
+			else setError(t`测试推送发送失败，请重试`)
 		} catch {
 			setError(t`操作失败，请重试`)
 		} finally {

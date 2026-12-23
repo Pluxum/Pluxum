@@ -1,15 +1,15 @@
 import { isRecord, isUnverified, type UserProfileDto } from '@pluxum/domain'
 import { t as tm } from '@lingui/core/macro'
-import { X } from 'lucide-react'
+import { MailX, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { useMeta, useViewer } from '@pluxum/sdk/web'
 import {
+	Button,
 	IconButton,
 	FormError,
-	Notice,
 	Panel,
 	SectionLabel,
 	StageLink,
@@ -242,7 +242,29 @@ export function DigestSettings({ profile }: { profile: UserProfileDto }) {
 	})
 
 	const prefs = prefsQuery.data
-	if (!isSelf || !prefs || !prefs.mailAvailable) return null
+	if (!isSelf) return null
+	if (prefsQuery.isError) {
+		return (
+			<section aria-labelledby="digest-settings-heading">
+				<SectionLabel>
+					<span id="digest-settings-heading">
+						<Trans>每周摘要邮件</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
+					<FormError
+						message={
+							prefsQuery.error instanceof Error ? prefsQuery.error.message : tm(i18n)`加载失败`
+						}
+					/>
+					<Button tone="secondary" size="sm" onPress={() => void prefsQuery.refetch()}>
+						<Trans>重试</Trans>
+					</Button>
+				</Panel>
+			</section>
+		)
+	}
+	if (!prefs || !prefs.mailAvailable) return null
 
 	return (
 		<section aria-labelledby="digest-settings-heading">
@@ -252,26 +274,30 @@ export function DigestSettings({ profile }: { profile: UserProfileDto }) {
 				</span>
 			</SectionLabel>
 			<Panel className="flex flex-col gap-2.5 px-4 py-2.5">
-				{unverified && (
-					<Notice tone="warning">
-						<Trans>邮箱尚未验证，验证后才会实际投递每周摘要邮件。</Trans>
-					</Notice>
-				)}
 				<FormError
 					message={toggleMutation.error instanceof Error ? toggleMutation.error.message : undefined}
 				/>
-				<label className="flex cursor-pointer items-center gap-2.5">
-					<input
-						type="checkbox"
-						className="accent-accent size-4"
-						checked={prefs.weeklyEnabled}
-						disabled={toggleMutation.isPending}
-						onChange={(event) => toggleMutation.mutate(event.currentTarget.checked)}
-					/>
-					<span>
-						<Trans>每周发送高热话题摘要邮件</Trans>
-					</span>
-				</label>
+				{unverified ? (
+					<p className="text-ink-weak flex items-start gap-2">
+						<MailX aria-hidden className="mt-0.5 size-4 shrink-0" />
+						<span>
+							<Trans>账号未验证邮箱，无法接收邮件。</Trans>
+						</span>
+					</p>
+				) : (
+					<label className="flex cursor-pointer items-center gap-2.5">
+						<input
+							type="checkbox"
+							className="accent-accent size-4"
+							checked={prefs.weeklyEnabled}
+							disabled={toggleMutation.isPending}
+							onChange={(event) => toggleMutation.mutate(event.currentTarget.checked)}
+						/>
+						<span>
+							<Trans>每周发送高热话题摘要邮件</Trans>
+						</span>
+					</label>
+				)}
 			</Panel>
 		</section>
 	)

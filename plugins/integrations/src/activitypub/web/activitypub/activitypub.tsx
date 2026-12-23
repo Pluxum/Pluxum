@@ -6,13 +6,22 @@ import { useSearchParams } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import { useViewer } from '@pluxum/sdk/web'
-import { Button, FormError, Panel, SectionLabel, Tag, getForumJson, postExtJson } from '@pluxum/ui'
+import {
+	Button,
+	ConfirmDialog,
+	FormError,
+	Panel,
+	SectionLabel,
+	Tag,
+	getForumJson,
+	postExtJson,
+} from '@pluxum/ui'
 
 const EXT_ID = 'forum-activitypub'
 
 type ActorSummary = Readonly<{
 	actorUri: string
-	inboxUri: string
+	inboxUri?: string
 	status?: string
 }>
 
@@ -29,11 +38,11 @@ type ActivityPubStatus = Readonly<{
 function parseActorList(raw: unknown): ActorSummary[] {
 	if (!Array.isArray(raw)) return []
 	return raw.flatMap((entry: unknown) =>
-		isRecord(entry) && typeof entry.actorUri === 'string' && typeof entry.inboxUri === 'string'
+		isRecord(entry) && typeof entry.actorUri === 'string'
 			? [
 					{
 						actorUri: entry.actorUri,
-						inboxUri: entry.inboxUri,
+						inboxUri: typeof entry.inboxUri === 'string' ? entry.inboxUri : undefined,
 						status: typeof entry.status === 'string' ? entry.status : undefined,
 					},
 				]
@@ -75,7 +84,7 @@ export function FediverseTab({ profile }: { profile: UserProfileDto }) {
 	const isSelf = viewer?.id === profile.user.id
 	const queryClient = useQueryClient()
 	const [acct, setAcct] = useState('')
-	const [unfollowingUri, setUnfollowingUri] = useState<string | null>(null)
+	const [confirmUnfollow, setConfirmUnfollow] = useState<string | null>(null)
 
 	const statusQuery = useQuery({
 		queryKey: [EXT_ID, 'status', profile.user.handle],
@@ -93,6 +102,9 @@ export function FediverseTab({ profile }: { profile: UserProfileDto }) {
 		mutationFn: async (handleAcct: string) => {
 			await postExtJson(EXT_ID, 'follow', { acct: handleAcct }, { i18n })
 		},
+		onMutate: () => {
+			unfollowMutation.reset()
+		},
 		onSuccess: () => {
 			setAcct('')
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'status', profile.user.handle] })
@@ -103,10 +115,13 @@ export function FediverseTab({ profile }: { profile: UserProfileDto }) {
 		mutationFn: async (actorUri: string) => {
 			await postExtJson(EXT_ID, 'unfollow', { actorUri }, { i18n })
 		},
+		onMutate: () => {
+			followMutation.reset()
+		},
 		onSuccess: () => {
+			setConfirmUnfollow(null)
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'status', profile.user.handle] })
 		},
-		onSettled: () => setUnfollowingUri(null),
 	})
 
 	if (inSettings && !isSelf) return null
@@ -195,53 +210,66 @@ export function FediverseTab({ profile }: { profile: UserProfileDto }) {
 							<Trans>跨站关注</Trans>
 						</Button>
 					</form>
-					<FormError message={followError ?? unfollowError} />
+					<FormError message={followError} />
+					<FormError message={unfollowError} />
 					{status.following.length > 0 && (
 						<div className="border-line-soft border-t pt-2.5">
 							<div className="label mb-1.5">
 								<Trans>已关注的远程账号</Trans>
 							</div>
 							<ul className="divide-y divide-line-soft text-meta">
-								{status.following.map((target) => {
-									const busy = unfollowMutation.isPending && unfollowingUri === target.actorUri
-									return (
-										<li
-											key={target.actorUri}
-											className="flex items-center justify-between gap-2 py-1.5"
-										>
-											<span className="text-ink min-w-0 truncate">{target.actorUri}</span>
-											<div className="flex shrink-0 items-center gap-2">
-												{target.status && (
-													<Tag tone={target.status === 'accepted' ? 'success' : 'neutral'}>
-														{target.status === 'accepted'
-															? t`已接受`
-															: target.status === 'pending'
-																? t`待确认`
-																: target.status}
-													</Tag>
-												)}
-												<Button
-													size="sm"
-													tone="ghost"
-													className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
-													isPending={busy}
-													isDisabled={unfollowMutation.isPending && !busy}
-													onPress={() => {
-														setUnfollowingUri(target.actorUri)
-														unfollowMutation.mutate(target.actorUri)
-													}}
-												>
-													<UserMinus aria-hidden />
-													<Trans>取关</Trans>
-												</Button>
-											</div>
-										</li>
-									)
-								})}
+								{status.following.map((target) => (
+									<li
+										key={target.actorUri}
+										className="flex items-center justify-between gap-2 py-1.5"
+									>
+										<span className="text-ink min-w-0 truncate">{target.actorUri}</span>
+										<div className="flex shrink-0 items-center gap-2">
+											{target.status && (
+												<Tag tone={target.status === 'accepted' ? 'success' : 'neutral'}>
+													{target.status === 'accepted'
+														? t`已接受`
+														: target.status === 'pending'
+															? t`待确认`
+															: target.status}
+												</Tag>
+											)}
+											<Button
+												size="sm"
+												tone="ghost"
+												className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+												isDisabled={unfollowMutation.isPending}
+												onPress={() => {
+													unfollowMutation.reset()
+													setConfirmUnfollow(target.actorUri)
+												}}
+											>
+												<UserMinus aria-hidden />
+												<Trans>取关</Trans>
+											</Button>
+										</div>
+									</li>
+								))}
 							</ul>
 						</div>
 					)}
 				</Panel>
+				<ConfirmDialog
+					isOpen={confirmUnfollow !== null}
+					onOpenChange={(next) => {
+						if (!next) setConfirmUnfollow(null)
+					}}
+					title={t`取消关注该远程账号？`}
+					body={confirmUnfollow ?? ''}
+					confirmLabel={t`确认取关`}
+					isPending={unfollowMutation.isPending}
+					error={unfollowError}
+					onConfirm={async () => {
+						if (confirmUnfollow !== null) {
+							await unfollowMutation.mutateAsync(confirmUnfollow)
+						}
+					}}
+				/>
 			</section>
 		)
 	}

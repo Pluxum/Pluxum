@@ -7,6 +7,7 @@ import {
 } from '@pluxum/core'
 import {
 	failure,
+	GUEST,
 	isEntityId,
 	isNoticeKey,
 	normalizePage,
@@ -24,7 +25,7 @@ import {
 } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, count, desc, eq, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { notifications, notificationsTables } from './database.ts'
 
@@ -162,14 +163,20 @@ export class ForumNotificationsPlugin extends definePlugin({
 		// A removed account's inbox goes; what it did to others now reads as Ghost's.
 		this.forum.registerUserRemoval({
 			id: `${NOTIFICATIONS_EXT_ID}.removal`,
-			remove: ({ userId, ghostId }) =>
-				this.ctx.db.transaction(async (tx) => {
+			remove: async ({ userId, ghostId }) => {
+				const ghost = await this.forum.getUser(ghostId)
+				const ghostName = ghost.isOk() ? ghost.value.displayName : 'Ghost'
+				await this.ctx.db.transaction(async (tx) => {
 					await tx.delete(notifications).where(eq(notifications.recipientId, userId))
 					await tx
 						.update(notifications)
-						.set({ actorId: ghostId })
+						.set({
+							actorId: ghostId,
+							titleParams: sql`CASE WHEN ${notifications.titleParams} ? 'actor' THEN jsonb_set(${notifications.titleParams}, '{actor}', to_jsonb(${ghostName}::text)) ELSE ${notifications.titleParams} END`,
+						})
 						.where(eq(notifications.actorId, userId))
-				}),
+				})
+			},
 		})
 		// The excerpt length is read per notification, so a new value applies without a restart.
 		this.ctx.onConfigChange(() => {})
@@ -262,13 +269,17 @@ export class ForumNotificationsPlugin extends definePlugin({
 		if (!isEntityId(notification.recipientId)) {
 			throw new TypeError('Invalid notification recipientId')
 		}
-		const id = isEntityId(notification.id) ? notification.id : crypto.randomUUID()
+		if (!isEntityId(notification.id)) {
+			throw new TypeError('Invalid notification id')
+		}
 		const parsedTime = Date.parse(notification.createdAt)
-		const createdAt = Number.isNaN(parsedTime) ? new Date() : new Date(parsedTime)
+		if (Number.isNaN(parsedTime)) {
+			throw new TypeError('Invalid notification createdAt')
+		}
 		await this.ctx.db
 			.insert(notifications)
 			.values({
-				id,
+				id: notification.id,
 				recipientId: notification.recipientId,
 				kind: notification.kind,
 				title: notification.title,
@@ -279,16 +290,49 @@ export class ForumNotificationsPlugin extends definePlugin({
 				threadId: optionalEntityId(notification.threadId),
 				postId: optionalEntityId(notification.postId),
 				actorId: optionalEntityId(notification.actor?.id),
-				createdAt,
+				createdAt: new Date(parsedTime),
 			})
 			.onConflictDoNothing({ target: notifications.id })
 	}
 
 	private async onPostAfterWrite(event: PostAfterWriteEvent): Promise<void> {
+		if (event.kind === 'post.deleted') {
+			if (isEntityId(event.postId)) {
+				await this.ctx.db
+					.update(notifications)
+					.set({ body: null })
+					.where(eq(notifications.postId, event.postId))
+			}
+			return
+		}
+		if (event.kind === 'thread.deleted') {
+			if (isEntityId(event.threadId)) {
+				await this.ctx.db
+					.update(notifications)
+					.set({ body: null })
+					.where(eq(notifications.threadId, event.threadId))
+			}
+			return
+		}
+		if (event.kind === 'thread.updated') {
+			const movedHidden =
+				event.categoryId !== event.previousCategoryId &&
+				!this.forum.can(GUEST, 'category.view', { categoryId: event.categoryId })
+			if ((event.anonymous || movedHidden) && isEntityId(event.threadId)) {
+				await this.ctx.db
+					.update(notifications)
+					.set({ body: null, ...(event.anonymous ? { actorId: null } : {}) })
+					.where(eq(notifications.threadId, event.threadId))
+			}
+			return
+		}
 		if (event.kind !== 'post.created') return
 		const recipientId = answeredAuthorOf(event)
 		if (recipientId === event.authorId) return
 		if (!isEntityId(recipientId)) return
+		if (!isEntityId(event.postId)) {
+			throw new TypeError('Invalid postId in post.created event')
+		}
 
 		const actorResult = await this.forum.getUser(event.authorId)
 		const actor: UserDto = actorResult.isOk()
@@ -296,7 +340,7 @@ export class ForumNotificationsPlugin extends definePlugin({
 			: placeholderUser(event.authorId, 'member')
 		const excerpt = summarizeReplyBody(event.body, this.ctx.config.excerptChars)
 		const notification: ForumNotification = {
-			id: isEntityId(event.postId) ? event.postId : crypto.randomUUID(),
+			id: event.postId,
 			recipientId,
 			kind: event.parentId === null ? 'thread.reply' : 'post.reply',
 			...noticeFields(replyNotice(actor.displayName, event)),

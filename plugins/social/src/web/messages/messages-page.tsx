@@ -1,6 +1,6 @@
 import { loginHref } from '@pluxum/domain'
 import { LogIn, MessagesSquare, PenSquare, Users } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
@@ -243,9 +243,17 @@ function StartDialog({
 	const [title, setTitle] = useState('')
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | undefined>()
+	const mountedRef = useRef(true)
+	useEffect(() => {
+		mountedRef.current = true
+		return () => {
+			mountedRef.current = false
+		}
+	}, [])
 	const group = picked.length > 1
 
 	async function start() {
+		if (busy || picked.length === 0) return
 		setBusy(true)
 		setError(undefined)
 		try {
@@ -258,33 +266,43 @@ function StartDialog({
 					)
 				: await messagesApi.start(first.id)
 			onCreated()
-			onClose()
-			void navigate(`/messages/${id}`)
+			if (mountedRef.current) {
+				onClose()
+				void navigate(`/messages/${id}`)
+			}
 		} catch (failure) {
-			setError(
-				(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
-					t`操作失败，请重试`,
-			)
+			if (mountedRef.current) {
+				setError(
+					(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
+						t`操作失败，请重试`,
+				)
+			}
 		} finally {
-			setBusy(false)
+			if (mountedRef.current) setBusy(false)
 		}
 	}
 
 	return (
 		<DialogModal
 			isOpen
-			onOpenChange={(next) => !next && onClose()}
+			onOpenChange={(next) => {
+				if (!next && !busy) onClose()
+			}}
+			onSubmit={(event) => {
+				event.preventDefault()
+				void start()
+			}}
 			title={<Trans>发起聊天</Trans>}
 			footer={
 				<>
-					<Button tone="ghost" onPress={onClose}>
+					<Button tone="ghost" isDisabled={busy} onPress={onClose}>
 						<Trans>取消</Trans>
 					</Button>
 					<Button
 						tone="primary"
+						type="submit"
 						isPending={busy}
 						isDisabled={picked.length === 0 || busy}
-						onPress={() => void start()}
 					>
 						{group ? <Trans>创建群聊</Trans> : <Trans>开始</Trans>}
 					</Button>
@@ -297,11 +315,12 @@ function StartDialog({
 				<input
 					type="text"
 					value={title}
+					disabled={busy}
 					maxLength={40}
 					placeholder={t`群聊名称（可选）`}
 					aria-label={t`群聊名称`}
 					onChange={(event) => setTitle(event.currentTarget.value)}
-					className="border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent h-control w-full rounded-[2px] border px-2.5 text-ui outline-none"
+					className="border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent h-control w-full rounded-[2px] border px-2.5 text-ui outline-none disabled:opacity-60"
 				/>
 			)}
 		</DialogModal>

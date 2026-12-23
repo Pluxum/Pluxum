@@ -1,9 +1,10 @@
 import type { ForumApiService, ForumAuth, ForumResult } from '@pluxum/core'
-import { failure, type ForumNotification, type NoticeKey, type Principal } from '@pluxum/domain'
+import { failure, type ForumNotification, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, desc, eq, notInArray } from 'drizzle-orm'
 import { z } from 'zod'
+import { noticeTitleForLocale } from '../mail/templates.ts'
 import { migrationsDir } from '../migrations.ts'
 import { pushSubscriptions, pushTables } from './database.ts'
 import {
@@ -62,30 +63,6 @@ const OptionalEndpointInput = z.object({ endpoint: Endpoint.optional() })
 
 const TestResult = z.object({ sent: z.boolean() })
 
-/** English titles; the Chinese one comes finished with each notification. */
-const EN_TITLES: {
-	[K in NoticeKey]: (params: Readonly<Record<string, string | number>>) => string
-} = {
-	'notice.reply.topic': (p) => `${p.actor} replied to your thread “${p.title}”`,
-	'notice.reply.note': (p) => `${p.actor} replied to your note`,
-	'notice.reply.in_topic': (p) => `${p.actor} replied to you in “${p.title}”`,
-	'notice.reply.in_note': (p) => `${p.actor} replied to you in a note`,
-	'notice.mention.in_topic': (p) => `${p.actor} mentioned you in “${p.title}”`,
-	'notice.mention.in_note': (p) => `${p.actor} mentioned you in a note`,
-	'notice.follow': (p) => `${p.actor} followed you`,
-	'notice.accepted': (p) => `${p.actor} accepted your answer`,
-	'notice.quoted': (p) => `${p.actor} reposted your post`,
-	'notice.collection': (p) => `${p.actor} added to “${p.name}”`,
-	'notice.message': (p) => `${p.actor} sent you a message`,
-	'notice.annotated': (p) =>
-		p.title ? `${p.actor} annotated your post in “${p.title}”` : `${p.actor} annotated your note`,
-	'notice.forked': (p) => `${p.actor} forked “${p.title}” from your post`,
-	'notice.capsule_unlocked': (p) =>
-		p.title ? `Time capsule “${p.title}” unlocked` : 'A time capsule you follow unlocked',
-	'notice.bounty_awarded': (p) => `${p.actor} awarded you ${p.amount} pts bounty in “${p.title}”`,
-	'notice.trust_upgraded': (p) => `Trust level upgraded to TL${p.level}`,
-}
-
 function clip(text: string, max: number): string {
 	const chars = Array.from(text)
 	return chars.length <= max ? text : `${chars.slice(0, max - 1).join('')}…`
@@ -99,12 +76,8 @@ export function pushMessage(
 	>,
 	locale: PushLocale,
 ): Readonly<{ title: string; body: string; url: string; tag: string }> {
-	const english =
-		locale === 'en' && notification.titleKey !== undefined
-			? EN_TITLES[notification.titleKey](notification.titleParams ?? {})
-			: undefined
 	return {
-		title: clip(english ?? notification.title, 160),
+		title: clip(noticeTitleForLocale(notification, locale), 160),
 		body: clip(notification.body ?? '', 240),
 		url: notification.path?.startsWith('/') === true ? notification.path : '/notifications',
 		tag: notification.id,
@@ -141,6 +114,12 @@ export class ForumPushPlugin extends definePlugin({
 		this.forum.registerUserRemoval({
 			id: `${PUSH_EXT_ID}.removal`,
 			remove: async ({ userId }) => {
+				await this.ctx.db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId))
+			},
+		})
+		this.forum.registerSignOut({
+			id: `${PUSH_EXT_ID}.signout`,
+			signedOut: async ({ userId }) => {
 				await this.ctx.db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId))
 			},
 		})

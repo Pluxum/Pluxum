@@ -11,6 +11,7 @@ import { MailSettings } from './web/mail/mail-settings.tsx'
 import { NotificationBell } from './web/notifications/bell.tsx'
 import { notificationsPage } from './web/notifications/notifications-page.tsx'
 import { PushSettings } from './web/push/push-settings.tsx'
+export { unsubscribeThisBrowser } from './web/push/push-settings.tsx'
 
 export const webPlugins = defineWebPlugins({
 	'forum-notifications': {

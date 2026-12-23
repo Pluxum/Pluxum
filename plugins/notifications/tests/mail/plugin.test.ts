@@ -171,7 +171,9 @@ describe('forum mail plugin', () => {
 		expect((await sendTest())?.to).toMatch(/^a.*\*.*@/)
 		expect(smtp.mails).toHaveLength(1)
 		expect(smtp.mails[0]?.to).toEqual(['<alice@example.com>'])
-		expect(textOf(smtp.mails[0]?.data ?? '')).toContain('的邮件发送正常')
+		expect(textOf(smtp.mails[0]?.data ?? '')).toContain(
+			'这是一封测试邮件：Pluxum 的 SMTP 设置可以正常发信。',
+		)
 
 		// Nobody listens there: the SMTP error reaches the caller instead of the log.
 		await configure({ port: 1 })

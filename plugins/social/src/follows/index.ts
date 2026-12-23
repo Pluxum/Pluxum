@@ -64,6 +64,9 @@ const FollowInput = z.object({
 	on: z.boolean(),
 })
 
+/** Lets its holders follow people and categories. */
+const FOLLOW_NODE = 'follows.create'
+
 /** A UUID (version 8, name-based) for the notice of one person following another. */
 export function followNoticeId(followerId: string, targetId: string): string {
 	return deterministicUuid(`follow:${followerId}:${targetId}`)
@@ -115,6 +118,19 @@ export class ForumFollowsPlugin extends definePlugin({
 			entity: 'user',
 			load: (userIds, viewer) => this.summaries(userIds, viewer),
 		})
+		this.forum.registerPermissions({
+			id: FOLLOWS_EXT_ID,
+			label: '关注',
+			nodes: [
+				{
+					node: FOLLOW_NODE,
+					label: '关注用户和版块',
+					description: '关注或取消关注其他用户与版块',
+					default: 'member',
+					contextual: false,
+				},
+			],
+		})
 		this.forum.registerUiSlots({
 			id: FOLLOWS_EXT_ID,
 			slots: ['user.header', 'category.header', 'user.profile.tabs'],
@@ -124,6 +140,7 @@ export class ForumFollowsPlugin extends definePlugin({
 			action: 'follow',
 			method: 'POST',
 			login: true,
+			rate: { limit: 60, windowSeconds: 60, bucket: 'follows' },
 			input: FollowInput,
 			output: FollowState,
 			handle: ({ principal, input }) => this.follow(principal, input.kind, input.id, input.on),
@@ -144,8 +161,11 @@ export class ForumFollowsPlugin extends definePlugin({
 			login: true,
 			input: z.object({}),
 			output: FollowPreference,
-			handle: async ({ principal }) =>
-				Result.ok({ notify: await this.notifies(principal.userId ?? '') }),
+			handle: async ({ principal }) => {
+				if (principal.userId === null)
+					return Result.err(failure('unauthenticated', 'auth.required'))
+				return Result.ok({ notify: await this.notifies(principal.userId) })
+			},
 		})
 		this.api.registerExtAction({
 			extId: FOLLOWS_EXT_ID,
@@ -239,6 +259,9 @@ export class ForumFollowsPlugin extends definePlugin({
 	): Promise<ForumResult<FollowState>> {
 		const followerId = principal.userId
 		if (followerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		if (!this.forum.can(principal, FOLLOW_NODE)) {
+			return Result.err(failure('forbidden', 'permission.denied'))
+		}
 		const target = await this.target(principal, kind, ref)
 		if (target.isErr()) return Result.err(target.error)
 		const targetId = target.value

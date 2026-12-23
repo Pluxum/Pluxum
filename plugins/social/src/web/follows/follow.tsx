@@ -55,17 +55,22 @@ function useFollow(kind: 'user' | 'category', id: string, saved: FollowState | n
 			followers: Math.max(0, shown.followers + (asked ? 1 : -1)),
 		}
 	}
-	const toggle = (on: boolean) => action.submit('follow', { kind, id, on })
-	return { shown, error: action.error, toggle }
+	const toggle = (on: boolean) => {
+		if (action.busy) return
+		action.submit('follow', { kind, id, on })
+	}
+	return { shown, busy: action.busy, error: action.error, toggle }
 }
 
 function FollowButton({
 	followed,
+	busy,
 	onPress,
 	label,
 	unfollowLabel,
 }: {
 	followed: boolean
+	busy: boolean
 	onPress: () => void
 	label: string
 	/** Names the undo, e.g. 取消关注; a separate message because words cannot be glued per language. */
@@ -77,6 +82,8 @@ function FollowButton({
 			tone={followed ? 'secondary' : 'primary'}
 			size="sm"
 			aria-pressed={followed}
+			isPending={busy}
+			isDisabled={busy}
 			{...{ title: followed ? unfollowLabel : label }}
 			onPress={onPress}
 		>
@@ -91,7 +98,7 @@ export function UserFollow({ user, compact }: { user: UserDto; compact: boolean 
 	const { t } = useLingui()
 	const viewer = useViewer()
 	const summary = summaryOf(user.ext?.[EXT_ID])
-	const { shown, error, toggle } = useFollow(
+	const { shown, busy, error, toggle } = useFollow(
 		'user',
 		user.id,
 		summary === null ? null : { id: user.id, ...summary },
@@ -114,6 +121,7 @@ export function UserFollow({ user, compact }: { user: UserDto; compact: boolean 
 				<span className={compact ? 'ml-auto' : ''}>
 					<FollowButton
 						followed={shown.followed}
+						busy={busy}
 						label={t({ message: '关注', context: 'verb' })}
 						unfollowLabel={t`取消关注`}
 						onPress={() => toggle(!shown.followed)}
@@ -145,7 +153,7 @@ export function CategoryFollow({ category }: { category: CategoryDto }) {
 			),
 	})
 	const saved = loaded.data?.id === category.id ? loaded.data : null
-	const { shown, error, toggle } = useFollow('category', category.id, saved)
+	const { shown, busy, error, toggle } = useFollow('category', category.id, saved)
 	if (shown === null) return null
 	const signedIn = viewer?.user != null
 	if (!signedIn && shown.followers === 0) return null
@@ -155,6 +163,7 @@ export function CategoryFollow({ category }: { category: CategoryDto }) {
 			{signedIn && (
 				<FollowButton
 					followed={shown.followed}
+					busy={busy}
 					label={t`关注版块`}
 					unfollowLabel={t`取消关注版块`}
 					onPress={() => toggle(!shown.followed)}

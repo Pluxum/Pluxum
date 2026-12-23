@@ -33,9 +33,13 @@ export function UploadButton({ insert }: { insert: InsertAttachment }) {
 		setError(null)
 		setBusy(true)
 		try {
-			const tooLarge = files.find((file) => file.size > limits.attachmentMaxBytes)
-			const tooLargeName = tooLarge?.name ?? ''
-			if (tooLarge !== undefined) setError(t`“${tooLargeName}”超过 ${maxSize}。`)
+			const failures: string[] = []
+			for (const file of files) {
+				if (file.size > limits.attachmentMaxBytes) {
+					const name = file.name
+					failures.push(t`“${name}”超过 ${maxSize}`)
+				}
+			}
 			const results = await Promise.all(
 				files
 					.filter((file) => file.size <= limits.attachmentMaxBytes)
@@ -50,9 +54,10 @@ export function UploadButton({ insert }: { insert: InsertAttachment }) {
 			// Links go in the order the files were picked.
 			for (const result of results) {
 				const item = result.ok ? attachmentOf(result.value) : null
-				if (item === null) setError(result.ok ? t`上传失败，请重试` : result.error)
+				if (item === null) failures.push(result.ok ? t`上传失败，请重试` : result.error)
 				else insert({ kind: item.isImage ? 'image' : 'link', text: item.filename, href: item.url })
 			}
+			if (failures.length > 0) setError(failures.join('；'))
 		} catch {
 			setError(t`读取文件失败。`)
 		} finally {
@@ -86,18 +91,13 @@ export function UploadButton({ insert }: { insert: InsertAttachment }) {
 				{busy ? t`上传中…` : t`附件`}
 			</button>
 			{error !== null && (
-				<span
-					role="alert"
-					className="text-danger inline-flex max-w-52 items-center gap-1 text-meta"
-				>
-					<span className="truncate" title={error}>
-						{error}
-					</span>
+				<span role="alert" className="text-danger inline-flex items-start gap-1 text-meta">
+					<span className="break-words">{error}</span>
 					<button
 						type="button"
 						aria-label={t`关闭错误提示`}
 						onClick={() => setError(null)}
-						className="text-ink-weak hover:text-ink-strong shrink-0 cursor-pointer"
+						className="text-ink-weak hover:text-ink-strong inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center p-1"
 					>
 						<X aria-hidden size={12} />
 					</button>

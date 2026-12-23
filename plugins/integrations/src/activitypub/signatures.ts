@@ -1,7 +1,12 @@
-import { createHash, createSign, createVerify, generateKeyPairSync } from 'node:crypto'
+import { createHash, createSign, createVerify, generateKeyPair } from 'node:crypto'
+import { promisify } from 'node:util'
 
-export function generateActorKeyPair(): Readonly<{ publicKeyPem: string; privateKeyPem: string }> {
-	const { publicKey, privateKey } = generateKeyPairSync('rsa', {
+const generateKeyPairAsync = promisify(generateKeyPair)
+
+export async function generateActorKeyPair(): Promise<
+	Readonly<{ publicKeyPem: string; privateKeyPem: string }>
+> {
+	const { publicKey, privateKey } = await generateKeyPairAsync('rsa', {
 		modulusLength: 2048,
 		publicKeyEncoding: { type: 'spki', format: 'pem' },
 		privateKeyEncoding: { type: 'pkcs8', format: 'pem' },

@@ -107,7 +107,7 @@ export function PeoplePicker({
 							<button
 								type="button"
 								aria-label={t`移除 ${user.displayName}`}
-								className="text-ink-weak hover:text-ink-strong cursor-pointer"
+								className="text-ink-weak hover:text-ink-strong inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center p-1"
 								onClick={() => onChange(picked.filter((other) => other.id !== user.id))}
 							>
 								<X aria-hidden size={12} />
@@ -123,6 +123,7 @@ export function PeoplePicker({
 				role="combobox"
 				aria-expanded={shown.length > 0}
 				aria-controls="people-picker-list"
+				aria-activedescendant={shown.length > 0 ? `people-picker-option-${clampedIdx}` : undefined}
 				placeholder={t`输入昵称或用户名`}
 				aria-label={t`添加成员`}
 				onChange={(event) => {
@@ -167,19 +168,20 @@ export function PeoplePicker({
 					{shown.map((user, index) => {
 						const isActive = index === clampedIdx
 						return (
-							<li key={user.id} role="option" aria-selected={isActive}>
-								<button
-									type="button"
-									onMouseMove={() => setActiveIdx(index)}
-									className={`flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left ${
-										isActive ? 'bg-selected' : 'hover:bg-hover'
-									}`}
-									onClick={() => add(user)}
-								>
-									<UserAvatar user={user} size="sm" />
-									<span className="text-ink-strong truncate">{user.displayName}</span>
-									<span className="text-ink-weak truncate font-mono text-meta">@{user.handle}</span>
-								</button>
+							<li
+								key={user.id}
+								id={`people-picker-option-${index}`}
+								role="option"
+								aria-selected={isActive}
+								onMouseMove={() => setActiveIdx(index)}
+								onClick={() => add(user)}
+								className={`flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-left ${
+									isActive ? 'bg-selected' : 'hover:bg-hover'
+								}`}
+							>
+								<UserAvatar user={user} size="sm" />
+								<span className="text-ink-strong truncate">{user.displayName}</span>
+								<span className="text-ink-weak truncate font-mono text-meta">@{user.handle}</span>
 							</li>
 						)
 					})}
@@ -188,8 +190,10 @@ export function PeoplePicker({
 				typedNow !== '' &&
 				(isLoadingSuggestions ? (
 					<p className="text-ink-weak text-meta">{t`正在查找成员…`}</p>
+				) : options !== null ? (
+					<p className="text-ink-weak text-meta">{t`未找到匹配成员`}</p>
 				) : (
-					options !== null && <p className="text-ink-weak text-meta">{t`未找到匹配成员`}</p>
+					<p className="text-ink-weak text-meta">{t`按 Enter 添加 @${typedNow}`}</p>
 				))
 			)}
 		</div>

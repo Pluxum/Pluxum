@@ -54,6 +54,42 @@ const NOTIFICATIONS_EXT_ID = 'forum-notifications'
 /** A time line between messages more than this far apart. */
 const GAP_MS = 10 * 60_000
 
+/** Unsent composer drafts kept across conversation switches within this tab. */
+const drafts = new Map<string, string>()
+
+const DRAFT_STORAGE_KEY = 'pluxum.messages.drafts'
+function readDraft(conversationId: string): string {
+	const cached = drafts.get(conversationId)
+	if (cached !== undefined) return cached
+	if (typeof sessionStorage === 'undefined') return ''
+	try {
+		const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY)
+		if (raw === null) return ''
+		const parsed: unknown = JSON.parse(raw)
+		if (typeof parsed === 'object' && parsed !== null && conversationId in parsed) {
+			const value = (parsed as Record<string, unknown>)[conversationId]
+			if (typeof value === 'string') {
+				drafts.set(conversationId, value)
+				return value
+			}
+		}
+	} catch {
+		// Ignore storage errors.
+	}
+	return ''
+}
+
+function writeDraft(conversationId: string, value: string): void {
+	if (value === '') drafts.delete(conversationId)
+	else drafts.set(conversationId, value)
+	if (typeof sessionStorage === 'undefined') return
+	try {
+		sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(Object.fromEntries(drafts)))
+	} catch {
+		// Ignore storage quota errors.
+	}
+}
+
 /** `/messages/:id`: one conversation, in the pane the inbox page gives it. */
 export function Conversation({
 	data,
@@ -128,6 +164,8 @@ function OpenConversation({
 
 	// Tracks the scrollHeight before prepending older messages so useLayoutEffect restores synchronously.
 	const prependScrollRef = useRef<number | null>(null)
+	const [prependTick, setPrependTick] = useState(0)
+	const [olderError, setOlderError] = useState<string | undefined>()
 
 	// Follows new messages to the bottom unless the reader scrolled up to read older ones.
 	useLayoutEffect(() => {
@@ -135,6 +173,7 @@ function OpenConversation({
 			lastLayoutId.current = id
 			stick.current = true
 			prependScrollRef.current = null
+			setOlderError(undefined)
 		}
 		const element = list.current
 		if (element === null) return
@@ -144,8 +183,9 @@ function OpenConversation({
 			return
 		}
 		if (stick.current) element.scrollTop = element.scrollHeight
-	}, [messages.length, id])
+	}, [messages.length, prependTick, id])
 
+	const { t, i18n } = useLingui()
 	const [loadingOlder, setLoadingOlder] = useState(false)
 	async function loadOlder() {
 		const requestId = id
@@ -153,11 +193,19 @@ function OpenConversation({
 		const element = list.current
 		if (first === undefined || element === null) return
 		setLoadingOlder(true)
+		setOlderError(undefined)
 		try {
 			const older = await messagesApi.get(requestId, first.seq)
 			if (activeIdRef.current !== requestId) return
-			prependScrollRef.current = element.scrollHeight
-			stick.current = false
+			const known = new Set(messages.map((message) => message.id))
+			const hasFresh = older.messages.some((message) => !known.has(message.id))
+			if (hasFresh) {
+				prependScrollRef.current = element.scrollHeight
+				stick.current = false
+				setPrependTick((tick) => tick + 1)
+			} else {
+				prependScrollRef.current = null
+			}
 			setShown((current) =>
 				current.conversation.id === requestId
 					? {
@@ -167,8 +215,13 @@ function OpenConversation({
 						}
 					: current,
 			)
-		} catch {
-			// The button stays; trying again is the remedy.
+		} catch (failure) {
+			if (activeIdRef.current === requestId) {
+				setOlderError(
+					(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
+						t`加载更早的消息失败，请重试`,
+				)
+			}
 		} finally {
 			if (activeIdRef.current === requestId) setLoadingOlder(false)
 		}
@@ -197,14 +250,15 @@ function OpenConversation({
 			<ol
 				ref={list}
 				className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3"
-				aria-live="polite"
+				role="log"
 				onScroll={(event) => {
 					const element = event.currentTarget
 					stick.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80
 				}}
 			>
 				{shown.hasMore && (
-					<li className="flex justify-center pb-2">
+					<li className="flex flex-col items-center gap-1 pb-2">
+						<FormError message={olderError} />
 						<Button
 							tone="ghost"
 							size="sm"
@@ -229,8 +283,12 @@ function OpenConversation({
 				key={`composer:${id}`}
 				conversationId={id}
 				onSent={(message) => {
-					stick.current = true
-					setShown((current) => ({ ...current, messages: merged(current.messages, [message]) }))
+					if (activeIdRef.current !== message.conversationId) return
+					setShown((current) => {
+						if (current.conversation.id !== message.conversationId) return current
+						stick.current = true
+						return { ...current, messages: merged(current.messages, [message]) }
+					})
 					refresh()
 				}}
 			/>
@@ -297,10 +355,22 @@ function MessageComposer({
 	onSent: (message: MessageDto) => void
 }) {
 	const { t, i18n } = useLingui()
-	const [text, setText] = useState('')
+	const [text, setText] = useState(() => readDraft(conversationId))
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | undefined>()
 	const field = useRef<HTMLTextAreaElement>(null)
+	const mountedRef = useRef(true)
+	useEffect(() => {
+		mountedRef.current = true
+		return () => {
+			mountedRef.current = false
+		}
+	}, [])
+
+	function updateText(next: string) {
+		setText(next)
+		writeDraft(conversationId, next)
+	}
 
 	async function send() {
 		const body = text.trim()
@@ -308,16 +378,19 @@ function MessageComposer({
 		setBusy(true)
 		setError(undefined)
 		try {
-			onSent(await messagesApi.send(conversationId, body))
-			setText('')
+			const sent = await messagesApi.send(conversationId, body)
+			writeDraft(conversationId, '')
+			onSent(sent)
+			if (mountedRef.current) setText('')
 		} catch (failure) {
-			setError(
-				(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
-					t`发送失败，请重试。`,
-			)
+			if (mountedRef.current) {
+				setError(
+					(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
+						t`发送失败，请重试。`,
+				)
+			}
 		} finally {
-			setBusy(false)
-			requestAnimationFrame(() => field.current?.focus())
+			if (mountedRef.current) setBusy(false)
 		}
 	}
 
@@ -335,11 +408,12 @@ function MessageComposer({
 					ref={field}
 					value={text}
 					rows={1}
-					disabled={busy}
+					readOnly={busy}
+					aria-busy={busy}
 					maxLength={MESSAGE_BODY_MAX}
 					placeholder={t`写消息…`}
 					aria-label={t`消息内容`}
-					onChange={(event) => setText(event.currentTarget.value)}
+					onChange={(event) => updateText(event.currentTarget.value)}
 					onKeyDown={(event) => {
 						// Enter sends; Shift+Enter (and the IME confirming a word) adds a line.
 						if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -347,7 +421,7 @@ function MessageComposer({
 							void send()
 						}
 					}}
-					className="border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent field-sizing-content max-h-40 min-h-control flex-1 resize-none rounded-[2px] border px-2.5 py-[calc((var(--h-control)_-_2px_-_1lh)/2)] text-ui leading-5 outline-none disabled:opacity-60"
+					className="border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent field-sizing-content max-h-40 min-h-control flex-1 resize-none rounded-[2px] border px-2.5 py-[calc((var(--h-control)_-_2px_-_1lh)/2)] text-ui leading-5 outline-none read-only:opacity-60"
 				/>
 				<Button
 					tone="primary"
@@ -377,11 +451,28 @@ function ConversationHead({
 }) {
 	const { t, i18n } = useLingui()
 	const navigate = useStageNavigate()
-	const [dialog, setDialog] = useState<'rename' | 'add' | 'members' | 'leave' | null>(null)
+	const [dialog, setDialog] = useState<'rename' | 'add' | 'members' | 'leave' | 'block' | null>(
+		null,
+	)
+	const [blocked, setBlocked] = useState<boolean | null>(null)
 	const name = conversationName(conversation, viewerId)
 	const other = conversation.kind === 'direct' ? otherMember(conversation, viewerId) : undefined
 	const owner = conversation.ownerId === viewerId
 	const count = conversation.members.length
+	useEffect(() => {
+		if (other === undefined) {
+			setBlocked(null)
+			return undefined
+		}
+		let live = true
+		void messagesApi.blockState(other.id).then(
+			(state) => live && setBlocked(state.blocked),
+			() => undefined,
+		)
+		return () => {
+			live = false
+		}
+	}, [other])
 	const items: MenuItem[] =
 		conversation.kind === 'group'
 			? [
@@ -394,7 +485,16 @@ function ConversationHead({
 						: []),
 					{ id: 'leave', label: t`退出群聊`, danger: true, onAction: () => setDialog('leave') },
 				]
-			: []
+			: other !== undefined
+				? [
+						{
+							id: 'block',
+							label: blocked ? t`解除屏蔽` : t`屏蔽该用户`,
+							danger: !blocked,
+							onAction: () => setDialog('block'),
+						},
+					]
+				: []
 	const fail = (failure: unknown) =>
 		(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
 		t`操作失败，请重试`
@@ -493,6 +593,26 @@ function ConversationHead({
 					}}
 				/>
 			)}
+			{dialog === 'block' && other !== undefined && (
+				<TextDialog
+					title={
+						blocked ? t`解除屏蔽「${other.displayName}」？` : t`屏蔽「${other.displayName}」？`
+					}
+					confirm={blocked ? t`解除屏蔽` : t`屏蔽`}
+					danger={!blocked}
+					onClose={() => setDialog(null)}
+					onConfirm={async () => {
+						try {
+							const next = !(blocked === true)
+							const result = await messagesApi.block(other.id, next)
+							setBlocked(result.blocked)
+							return null
+						} catch (failure) {
+							return fail(failure)
+						}
+					}}
+				/>
+			)}
 		</header>
 	)
 }
@@ -519,27 +639,32 @@ function TextDialog({
 	const [text, setText] = useState(initial ?? '')
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | null>(null)
+	async function submit() {
+		if (busy) return
+		setBusy(true)
+		setError(null)
+		const failure = await onConfirm(text)
+		setBusy(false)
+		if (failure === null) onClose()
+		else setError(failure)
+	}
 	return (
 		<DialogModal
 			isOpen
-			onOpenChange={(next) => !next && onClose()}
+			onOpenChange={(next) => {
+				if (!next && !busy) onClose()
+			}}
+			onSubmit={(event) => {
+				event.preventDefault()
+				void submit()
+			}}
 			title={title}
 			footer={
 				<>
-					<Button tone="ghost" onPress={onClose}>
+					<Button tone="ghost" isDisabled={busy} onPress={onClose}>
 						<Trans>取消</Trans>
 					</Button>
-					<Button
-						tone={danger ? 'danger' : 'primary'}
-						isPending={busy}
-						onPress={async () => {
-							setBusy(true)
-							const failure = await onConfirm(text)
-							setBusy(false)
-							if (failure === null) onClose()
-							else setError(failure)
-						}}
-					>
+					<Button tone={danger ? 'danger' : 'primary'} type="submit" isPending={busy}>
 						{confirm}
 					</Button>
 				</>
@@ -553,9 +678,10 @@ function TextDialog({
 							type="text"
 							value={text}
 							maxLength={40}
+							disabled={busy}
 							aria-label={t`群聊名称`}
 							onChange={(event) => setText(event.currentTarget.value)}
-							className="border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent h-control w-full rounded-[2px] border px-2.5 text-ui outline-none"
+							className="border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent h-control w-full rounded-[2px] border px-2.5 text-ui outline-none disabled:opacity-60"
 						/>
 					)}
 				</>
@@ -577,33 +703,45 @@ function AddMembersDialog({
 	const [picked, setPicked] = useState<MessageUser[]>([])
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | null>(null)
+	async function submit() {
+		if (busy || picked.length === 0) return
+		setBusy(true)
+		setError(null)
+		const failure = await onAdd(picked)
+		setBusy(false)
+		if (failure === null) onClose()
+		else setError(failure)
+	}
 	return (
 		<DialogModal
 			isOpen
-			onOpenChange={(next) => !next && onClose()}
+			onOpenChange={(next) => {
+				if (!next && !busy) onClose()
+			}}
+			onSubmit={(event) => {
+				event.preventDefault()
+				void submit()
+			}}
 			title={t`添加成员`}
 			footer={
 				<>
-					<Button tone="ghost" onPress={onClose}>
+					<Button tone="ghost" isDisabled={busy} onPress={onClose}>
 						<Trans>取消</Trans>
 					</Button>
 					<Button
 						tone="primary"
+						type="submit"
 						isPending={busy}
-						isDisabled={picked.length === 0}
-						onPress={async () => {
-							setBusy(true)
-							const failure = await onAdd(picked)
-							setBusy(false)
-							if (failure === null) onClose()
-							else setError(failure)
-						}}
+						isDisabled={picked.length === 0 || busy}
 					>
 						<Trans>添加</Trans>
 					</Button>
 				</>
 			}
 		>
+			<p className="text-ink-weak text-meta">
+				<Trans>新加入的成员可以看到本群的全部历史消息。</Trans>
+			</p>
 			<FormError message={error ?? undefined} />
 			<PeoplePicker
 				picked={picked}

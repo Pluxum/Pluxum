@@ -12,6 +12,7 @@ type ThreadProps = Readonly<{ thread: ThreadDto }>
 const EXT_ID = 'forum-presence'
 const HEARTBEAT_MS = 20_000
 const TYPING_THROTTLE_MS = 3_000
+const POLL_WAIT_SECONDS = '20'
 
 type Typer = Readonly<{ userId: string; handle: string; displayName: string }>
 type PresenceView = Readonly<{ viewers: number; typers: readonly Typer[]; version: number }>
@@ -64,7 +65,7 @@ export function PresenceHeader({ thread }: ThreadProps) {
 			try {
 				const qs = new URLSearchParams({
 					threadId: thread.id,
-					...(wait ? { wait: '1', version: String(version) } : {}),
+					...(wait ? { wait: POLL_WAIT_SECONDS, version: String(version) } : {}),
 				})
 				const res = await fetch(`/api/forum/ext/${EXT_ID}/state?${qs.toString()}`, {
 					headers: { accept: 'application/json' },
@@ -114,11 +115,7 @@ export function PresenceHeader({ thread }: ThreadProps) {
 				)
 	const viewerCount = state.viewers
 	return (
-		<div
-			role="status"
-			aria-live="polite"
-			className="text-ink-weak animate-notice-in flex min-w-0 items-center gap-x-3 text-meta"
-		>
+		<div className="text-ink-weak animate-notice-in flex min-w-0 items-center gap-x-3 text-meta">
 			{viewerCount > 0 && (
 				<span className="flex shrink-0 items-center gap-1 tabular-nums">
 					<Eye aria-hidden size={13} />
@@ -126,7 +123,11 @@ export function PresenceHeader({ thread }: ThreadProps) {
 				</span>
 			)}
 			{otherTypers.length > 0 && (
-				<span className="text-accent flex min-w-0 items-center gap-1">
+				<span
+					role="status"
+					aria-live="polite"
+					className="text-accent flex min-w-0 items-center gap-1"
+				>
 					<PenLine aria-hidden size={13} className="shrink-0" />
 					<span className="truncate">{t`${names} 正在回复…`}</span>
 				</span>
@@ -137,15 +138,21 @@ export function PresenceHeader({ thread }: ThreadProps) {
 
 /** `thread.view`: reports viewer heartbeat and typing status while the thread is visible. */
 export function PresenceReporter({ thread }: ThreadProps) {
-	const viewer = useViewer()?.user ?? null
+	const viewerId = useViewer()?.user?.id ?? null
 	const lastTypingAt = useRef(0)
 
 	useEffect(() => {
 		const clientId = getClientId()
 		let active = true
+		let sentLeaving = false
 
 		const sendPing = (options?: { typing?: boolean; leaving?: boolean; keepalive?: boolean }) => {
-			if (!active && !options?.leaving) return
+			if (options?.leaving) {
+				if (sentLeaving) return
+				sentLeaving = true
+			} else if (!active) {
+				return
+			}
 			void postExtJson(
 				EXT_ID,
 				'ping',
@@ -171,7 +178,7 @@ export function PresenceReporter({ thread }: ThreadProps) {
 		document.addEventListener('visibilitychange', onVisibility)
 
 		const onInput = (event: Event) => {
-			if (viewer === null) return
+			if (viewerId === null) return
 			const target = event.target
 			if (!(target instanceof Element)) return
 			if (!target.matches('textarea[name="body"], .composer-editor[contenteditable="true"]')) return
@@ -193,7 +200,7 @@ export function PresenceReporter({ thread }: ThreadProps) {
 			window.removeEventListener('pagehide', onPageHide)
 			sendPing({ leaving: true, keepalive: true })
 		}
-	}, [thread.id, viewer])
+	}, [thread.id, viewerId])
 
 	return null
 }

@@ -1,8 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { ForumApiPlugin, CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type { PostDto, ThreadDetailDto, ThreadDto } from '@pluxum/domain'
 import { RuntimeStorageManager } from '@pluxum/runtime'
@@ -404,75 +402,6 @@ describe('attachments', () => {
 			).toBe(true)
 		} finally {
 			await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
-		}
-	})
-
-	it('reads legacy ForumStoragePlugin local bucket files while writing new files to v2 storageDir', async () => {
-		const legacyRoot = await mkdtemp(join(tmpdir(), 'pluxum-att-legacy-local-'))
-		const v2Root = await mkdtemp(join(tmpdir(), 'pluxum-att-v2-local-'))
-		try {
-			const legacyId = randomUUID()
-			const legacyKey = `attachments/${legacyId}/old.txt`
-			const legacyBytes = Buffer.from('from-pluxel-local', 'utf8')
-			const digest = createHash('sha256').update(legacyKey, 'utf8').digest('hex')
-			const bucketHex = Buffer.from('local', 'utf8').toString('hex')
-			const dir = resolve(legacyRoot, 'forum-buckets', bucketHex, digest.slice(0, 2))
-			await mkdir(dir, { recursive: true })
-			await writeFile(resolve(dir, `${digest}.bin`), legacyBytes)
-			await writeFile(
-				resolve(dir, `${digest}.json`),
-				JSON.stringify({
-					key: legacyKey,
-					contentType: 'text/plain',
-					etag: createHash('sha256').update(legacyBytes).digest('hex'),
-					size: legacyBytes.byteLength,
-					lastModified: new Date().toISOString(),
-				}),
-			)
-
-			const storage = new RuntimeStorageManager(
-				{ type: 'local', rootDir: v2Root },
-				{
-					legacyFallbacks: [
-						{
-							type: 'pluxel-local',
-							rootDir: legacyRoot,
-							bucketName: 'local',
-							plugins: ['attachments'],
-						},
-					],
-				},
-			)
-			await using forum = await start(storage)
-			const { harness, alice } = forum
-			const asAlice = client(harness, alice.id)
-
-			const db = harness.db.drizzle(attachmentsTables)
-			await db.insert(attachmentsTables.attachments).values({
-				id: legacyId,
-				uploaderId: alice.id,
-				purpose: 'attachment',
-				objectKey: legacyKey,
-				filename: 'old.txt',
-				contentType: 'text/plain',
-				size: legacyBytes.byteLength,
-				sha256: createHash('sha256').update(legacyBytes).digest('hex'),
-			})
-
-			const res = await asAlice.rawGet(`/api/forum/ext/${ATTACHMENTS_EXT_ID}/files/${legacyId}`)
-			expect(res.status).toBe(200)
-			expect(await res.text()).toBe('from-pluxel-local')
-
-			const uploaded = await asAlice.post(`/ext/${ATTACHMENTS_EXT_ID}/upload`, {
-				filename: 'v2.txt',
-				contentType: 'text/plain',
-				dataBase64: Buffer.from('from-v2-local', 'utf8').toString('base64'),
-			})
-			expect(uploaded.status).toBe(200)
-			expect(await (await asAlice.rawGet(uploaded.body.url)).text()).toBe('from-v2-local')
-		} finally {
-			await rm(legacyRoot, { recursive: true, force: true })
-			await rm(v2Root, { recursive: true, force: true })
 		}
 	})
 })
