@@ -1,3 +1,4 @@
+import { isRecord } from '@pluxum/domain'
 import { ArrowLeft, Send } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -54,39 +55,32 @@ const NOTIFICATIONS_EXT_ID = 'forum-notifications'
 /** A time line between messages more than this far apart. */
 const GAP_MS = 10 * 60_000
 
-/** Unsent composer drafts kept across conversation switches within this tab. */
-const drafts = new Map<string, string>()
+const DRAFTS_KEY = 'pluxum.messages.drafts'
 
-const DRAFT_STORAGE_KEY = 'pluxum.messages.drafts'
-function readDraft(conversationId: string): string {
-	const cached = drafts.get(conversationId)
-	if (cached !== undefined) return cached
-	if (typeof sessionStorage === 'undefined') return ''
+/** Unsent text by conversation, kept while the tab is open. */
+function readDrafts(): Record<string, string> {
 	try {
-		const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY)
-		if (raw === null) return ''
-		const parsed: unknown = JSON.parse(raw)
-		if (typeof parsed === 'object' && parsed !== null && conversationId in parsed) {
-			const value = (parsed as Record<string, unknown>)[conversationId]
-			if (typeof value === 'string') {
-				drafts.set(conversationId, value)
-				return value
-			}
-		}
+		const saved: unknown = JSON.parse(sessionStorage.getItem(DRAFTS_KEY) ?? '{}')
+		if (!isRecord(saved)) return {}
+		return Object.fromEntries(
+			Object.entries(saved).filter(
+				(entry): entry is [string, string] => typeof entry[1] === 'string',
+			),
+		)
 	} catch {
-		// Ignore storage errors.
+		return {}
 	}
-	return ''
 }
 
-function writeDraft(conversationId: string, value: string): void {
-	if (value === '') drafts.delete(conversationId)
-	else drafts.set(conversationId, value)
-	if (typeof sessionStorage === 'undefined') return
+function writeDraft(conversationId: string, text: string): void {
+	const { [conversationId]: _, ...others } = readDrafts()
 	try {
-		sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(Object.fromEntries(drafts)))
+		sessionStorage.setItem(
+			DRAFTS_KEY,
+			JSON.stringify(text === '' ? others : { ...others, [conversationId]: text }),
+		)
 	} catch {
-		// Ignore storage quota errors.
+		// Storage is full or blocked: the text lives in the box alone.
 	}
 }
 
@@ -355,7 +349,7 @@ function MessageComposer({
 	onSent: (message: MessageDto) => void
 }) {
 	const { t, i18n } = useLingui()
-	const [text, setText] = useState(() => readDraft(conversationId))
+	const [text, setText] = useState('')
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string | undefined>()
 	const field = useRef<HTMLTextAreaElement>(null)
@@ -366,6 +360,13 @@ function MessageComposer({
 			mountedRef.current = false
 		}
 	}, [])
+
+	// After hydration: the server cannot know the draft.
+	useEffect(() => {
+		const draft = readDrafts()[conversationId]
+		// oxlint-disable-next-line react/set-state-in-effect -- the server cannot read session storage, so this waits for hydration.
+		if (draft !== undefined) setText((current) => (current === '' ? draft : current))
+	}, [conversationId])
 
 	function updateText(next: string) {
 		setText(next)
@@ -454,25 +455,24 @@ function ConversationHead({
 	const [dialog, setDialog] = useState<'rename' | 'add' | 'members' | 'leave' | 'block' | null>(
 		null,
 	)
-	const [blocked, setBlocked] = useState<boolean | null>(null)
+	const [blockState, setBlockState] = useState<{ userId: string; blocked: boolean } | null>(null)
 	const name = conversationName(conversation, viewerId)
 	const other = conversation.kind === 'direct' ? otherMember(conversation, viewerId) : undefined
 	const owner = conversation.ownerId === viewerId
 	const count = conversation.members.length
+	const otherId = other?.id
+	const blocked = blockState !== null && blockState.userId === otherId && blockState.blocked
 	useEffect(() => {
-		if (other === undefined) {
-			setBlocked(null)
-			return undefined
-		}
+		if (otherId === undefined) return undefined
 		let live = true
-		void messagesApi.blockState(other.id).then(
-			(state) => live && setBlocked(state.blocked),
+		void messagesApi.blockState(otherId).then(
+			(state) => live && setBlockState({ userId: otherId, blocked: state.blocked }),
 			() => undefined,
 		)
 		return () => {
 			live = false
 		}
-	}, [other])
+	}, [otherId])
 	const items: MenuItem[] =
 		conversation.kind === 'group'
 			? [
@@ -603,9 +603,9 @@ function ConversationHead({
 					onClose={() => setDialog(null)}
 					onConfirm={async () => {
 						try {
-							const next = !(blocked === true)
+							const next = !blocked
 							const result = await messagesApi.block(other.id, next)
-							setBlocked(result.blocked)
+							setBlockState({ userId: other.id, blocked: result.blocked })
 							return null
 						} catch (failure) {
 							return fail(failure)

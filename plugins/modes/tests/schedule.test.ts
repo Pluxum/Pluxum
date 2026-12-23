@@ -251,7 +251,10 @@ describe('ForumModesPlugin (schedule)', () => {
 		refuseThreads = false
 
 		// The queue holds a limited number of posts per member.
-		for (let i = 0; i < 20; i += 1) expect((await queue(`Post ${i}`)).status).toBe(200)
+		for (let i = 0; i < 20; i += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- the limit counts what is already queued.
+			expect((await queue(`Post ${i}`)).status).toBe(200)
+		}
 		const over = await queue('One too many')
 		expect(over.body.error.key).toBe('quota.reached')
 
@@ -265,6 +268,7 @@ describe('ForumModesPlugin (schedule)', () => {
 		refuseEdits = true
 		let at = now + 3_700_000
 		for (let attempt = 0; attempt < 5; attempt += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- each attempt follows the last.
 			await tick(at)
 			at += 3_600_000
 		}

@@ -229,8 +229,13 @@ export class ForumOgPlugin extends definePlugin({
 				etag,
 			})
 		}
-		const rateKey = `og:render:${principal.userId ?? 'guest'}`
-		const decision = await this.ctx.rates.consume(rateKey, 30, 60_000)
+		// Guests share one allowance, link previews and crawlers among them, so it is larger.
+		const { userId } = principal
+		const decision = await this.ctx.rates.consume(
+			`og:render:${userId ?? 'guest'}`,
+			userId === null ? 120 : 30,
+			60_000,
+		)
 		if (!decision.allowed) {
 			const seconds = Math.max(1, Math.ceil(decision.retryAfterMs / 1000))
 			return Result.err(failure('rate_limited', 'rate.limited', { bucket: 'actions', seconds }))

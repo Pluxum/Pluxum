@@ -497,4 +497,48 @@ describe('ForumAgentsPlugin', () => {
 		})
 		expect(sumRes.status).toBe(200)
 	})
+
+	it('keeps bots from making bots, and ends them with their owner', async () => {
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumAgentsPlugin, { migrations: AGENTS_MIGRATIONS_DIR })
+		await harness.runtime.startAll()
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
+		const alice = (await core.ensureUser({ subject: 'test:alice', displayName: 'Alice' })).unwrap()
+		const boss = (await core.ensureUser({ subject: 'test:boss', displayName: 'Boss' })).unwrap()
+		;(await core.grantRole(boss.id, 'admin')).unwrap()
+		const talk = (
+			await core.createCategory(await core.principalOf(boss.id), { name: 'Talk' })
+		).unwrap()
+		const post = (action: string, headers: Record<string, string>, body: unknown) =>
+			harness.request(`/api/forum/ext/forum-agents/${action}`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', ...headers },
+				body: JSON.stringify(body),
+			})
+		const asAlice = { 'x-test-user': alice.id }
+		const created = await post('create-bot', asAlice, { displayName: 'Bot', handleHint: 'bot' })
+		expect(created.status).toBe(200)
+		const { token, bot } = await created.json()
+		const asBot = { authorization: `Bearer ${token}` }
+		const nested = await post('create-bot', asBot, { displayName: 'Bot 2', handleHint: 'bot-2' })
+		expect(nested.status).toBe(403)
+
+		const write = () =>
+			harness.request('/api/forum/threads', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', ...asBot },
+				body: JSON.stringify({ categoryId: talk.id, title: 'By the bot', body: 'Hello' }),
+			})
+		expect((await write()).status).toBe(201)
+		;(await core.removeUser(alice.id)).unwrap()
+		expect((await write()).status).toBe(401)
+		// What the bot wrote still says who it is.
+		expect((await core.getUser(bot.userId)).unwrap().ext?.['forum-agents']).toMatchObject({
+			bot: true,
+		})
+	})
 })

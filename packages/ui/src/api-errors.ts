@@ -34,6 +34,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'request.unparsable': (i18n) => t(i18n)`请求内容无法解析`,
 	'request.method': (i18n) => t(i18n)`请求方法不支持`,
 	'request.cross_site': (i18n) => t(i18n)`不允许跨站请求`,
+	'request.too_large': (i18n) => t(i18n)`提交的内容过大`,
 	'route.not_found': (i18n) => t(i18n)`接口不存在`,
 	'server.internal': (i18n) => t(i18n)`服务器内部错误`,
 	'login.unavailable': (i18n) => t(i18n)`登录服务暂不可用`,
@@ -154,6 +155,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'follow.self': (i18n) => t(i18n)`不能关注自己`,
 	'messages.self': (i18n) => t(i18n)`不能给自己发私信`,
 	'messages.closed': (i18n) => t(i18n)`对方不接收你的私信`,
+	'messages.blocked': (i18n) => t(i18n)`你已屏蔽对方，解除屏蔽后才能发私信`,
 	'messages.members_max': (i18n, params) => {
 		const max = count(params, 'max')
 		return t(i18n)`群聊最多 ${max} 人`

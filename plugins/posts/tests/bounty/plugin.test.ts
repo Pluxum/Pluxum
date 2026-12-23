@@ -128,6 +128,7 @@ describe('ForumBountyPlugin', () => {
 			(await client(harness, viewer).get(`/ext/forum-bounty/wallet?userId=${userId}`)).body
 		const earned = (await wallet(bob.id, bob.id)).balance
 		for (const on of [false, true, false, true]) {
+			// oxlint-disable-next-line no-await-in-loop -- each like follows the last.
 			await client(harness, alice.id).post('/ext/forum-reactions/react', {
 				postId: bobAnswer.id,
 				on,
@@ -195,6 +196,7 @@ describe('ForumBountyPlugin', () => {
 		expect(created.status).toBe(403)
 		expect(created.body.error.key).toBe('bounty.anonymous')
 		for (const user of [alice, bob]) {
+			// oxlint-disable-next-line no-await-in-loop -- one member at a time.
 			expect((await client(harness, user.id).get('/ext/forum-bounty/wallet')).body).toMatchObject({
 				balance: 100,
 				earnedTotal: 0,

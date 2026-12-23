@@ -1,10 +1,10 @@
 import { isRecord, type PostDto, type ThreadDto, type UserProfileDto } from '@pluxum/domain'
-import { Bell, BellOff, CalendarClock, Lock, Trash2, Unlock } from 'lucide-react'
+import { Bell, BellOff, CalendarClock, FileInput, Lock, Trash2, Unlock } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { useComposerOptions, useExtAction, useViewer } from '@pluxum/sdk/web'
+import { useComposerOptions, useExtAction, useExtensionRunning, useViewer } from '@pluxum/sdk/web'
 import {
 	Button,
 	EmptyState,
@@ -19,6 +19,7 @@ import {
 	DialogModal,
 	getForumJson,
 	postExtJson,
+	apiErrorText,
 } from '@pluxum/ui'
 
 const EXT_ID = 'forum-schedule'
@@ -28,15 +29,24 @@ type CapsuleData = Readonly<{
 	unlocked: boolean
 	subscriberCount: number
 	subscribed: boolean
+	failed: boolean
+	/** Sent to the author of a failed capsule only. */
+	sealedBody: string | null
 }>
 
 type ScheduledItem = Readonly<{
 	id: string
 	kind: string
+	threadId: string | null
 	title: string | null
 	body: string
 	scheduledAt: string
 	status: string
+	error: Readonly<{
+		message: string
+		key?: string
+		params?: Record<string, string | number>
+	}> | null
 }>
 
 function capsuleOf(entity: ThreadDto | PostDto): CapsuleData | null {
@@ -55,6 +65,24 @@ function capsuleOf(entity: ThreadDto | PostDto): CapsuleData | null {
 		unlocked: value.unlocked,
 		subscriberCount: value.subscriberCount,
 		subscribed: value.subscribed,
+		failed: value.failed === true,
+		sealedBody: typeof value.sealedBody === 'string' ? value.sealedBody : null,
+	}
+}
+
+function parseItemError(value: unknown): ScheduledItem['error'] {
+	if (!isRecord(value) || typeof value.message !== 'string') return null
+	const params = isRecord(value.params)
+		? Object.fromEntries(
+				Object.entries(value.params).flatMap(([key, entry]) =>
+					typeof entry === 'string' || typeof entry === 'number' ? [[key, entry] as const] : [],
+				),
+			)
+		: undefined
+	return {
+		message: value.message,
+		...(typeof value.key === 'string' ? { key: value.key } : {}),
+		...(params ? { params } : {}),
 	}
 }
 
@@ -64,6 +92,7 @@ function parseScheduledList(raw: unknown): ScheduledItem[] {
 		isRecord(entry) &&
 		typeof entry.id === 'string' &&
 		typeof entry.kind === 'string' &&
+		(entry.threadId === null || typeof entry.threadId === 'string') &&
 		(entry.title === null || typeof entry.title === 'string') &&
 		typeof entry.body === 'string' &&
 		typeof entry.scheduledAt === 'string' &&
@@ -72,10 +101,12 @@ function parseScheduledList(raw: unknown): ScheduledItem[] {
 					{
 						id: entry.id,
 						kind: entry.kind,
+						threadId: entry.threadId,
 						title: entry.title,
 						body: entry.body,
 						scheduledAt: entry.scheduledAt,
 						status: entry.status,
+						error: parseItemError(entry.error),
 					},
 				]
 			: [],
@@ -84,9 +115,49 @@ function parseScheduledList(raw: unknown): ScheduledItem[] {
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
+/** The zone a `datetime-local` value is read in: the browser's, named with its current offset. */
+function browserZone(): string {
+	const minutes = -new Date().getTimezoneOffset()
+	const sign = minutes < 0 ? '-' : '+'
+	const abs = Math.abs(minutes)
+	const offset = `UTC${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}`
+	return `${Intl.DateTimeFormat().resolvedOptions().timeZone} ${offset}`
+}
+
+function shortTime(iso: string): string {
+	return new Date(iso).toLocaleString(undefined, {
+		month: 'numeric',
+		day: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit',
+	})
+}
+
+/** The draft boxes a queued post goes back into. */
+function draftsOf(item: ScheduledItem): ReadonlyArray<Readonly<{ key: string; body: string }>> {
+	if (item.kind === 'post') return [{ key: `reply:${item.threadId ?? ''}`, body: item.body }]
+	if (item.title === null) return [{ key: 'note', body: item.body }]
+	return [
+		{ key: 'topic:title', body: item.title },
+		{ key: 'topic', body: item.body },
+	]
+}
+
 function defaultFutureInput(): string {
 	const future = new Date(Date.now() + 2 * 3_600_000)
 	return `${future.getFullYear()}-${pad2(future.getMonth() + 1)}-${pad2(future.getDate())}T${pad2(future.getHours())}:${pad2(future.getMinutes())}`
+}
+
+/** Stands in while nothing is being removed; its queries are disabled then. */
+const EMPTY_ITEM: ScheduledItem = {
+	id: '',
+	kind: 'post',
+	threadId: null,
+	title: null,
+	body: '',
+	scheduledAt: '',
+	status: '',
+	error: null,
 }
 
 /** `thread.badges`: "时间胶囊" / "已解封" tag on capsule threads. */
@@ -101,11 +172,17 @@ export function CapsuleBadge({
 	if (capsule === null) return null
 	return (
 		<Tag
-			tone={capsule.unlocked ? 'success' : 'warning'}
+			tone={capsule.unlocked ? 'success' : capsule.failed ? 'neutral' : 'warning'}
 			icon={capsule.unlocked ? Unlock : Lock}
 			className={tagClassName}
 		>
-			{capsule.unlocked ? <Trans>胶囊已解封</Trans> : <Trans>时间胶囊</Trans>}
+			{capsule.unlocked ? (
+				<Trans>胶囊已解封</Trans>
+			) : capsule.failed ? (
+				<Trans>胶囊解封失败</Trans>
+			) : (
+				<Trans>时间胶囊</Trans>
+			)}
 		</Tag>
 	)
 }
@@ -122,6 +199,18 @@ export function CapsuleFooter({ post }: { post: PostDto }) {
 
 	const count = capsule.subscriberCount
 	const { error } = action
+	if (capsule.failed) {
+		return (
+			<div className="px-4 pb-3 lg:px-5">
+				<div className="border-line bg-control/50 flex flex-col gap-2 rounded-[2px] border px-3 py-2 text-meta">
+					<p className="text-ink">
+						<Trans>这个时间胶囊没能解封。</Trans>
+					</p>
+					{capsule.sealedBody !== null && <SealedText text={capsule.sealedBody} />}
+				</div>
+			</div>
+		)
+	}
 	return (
 		<div className="px-4 pb-3 lg:px-5">
 			<div className="border-line bg-control/50 flex flex-col gap-2 rounded-[2px] border px-3 py-2 text-meta">
@@ -166,6 +255,37 @@ export function CapsuleFooter({ post }: { post: PostDto }) {
 				</div>
 			</div>
 		</div>
+	)
+}
+
+/** The sealed text of a failed capsule, for its author to take back. */
+function SealedText({ text }: { text: string }) {
+	const { t } = useLingui()
+	const [copied, setCopied] = useState<'done' | 'refused' | null>(null)
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(text)
+			setCopied('done')
+		} catch {
+			setCopied('refused')
+		}
+	}
+	return (
+		<>
+			<p className="text-ink-weak">
+				<Trans>原文只有你能看到。你可以复制它，再编辑这条帖子手动发出。</Trans>
+			</p>
+			<textarea readOnly rows={6} value={text} aria-label={t`胶囊原文`} className="input w-full" />
+			<div className="flex items-center gap-2">
+				<Button size="sm" tone="secondary" onPress={() => void copy()}>
+					<Trans>复制原文</Trans>
+				</Button>
+				<span role="status" className="text-ink-weak">
+					{copied === 'done' && <Trans>已复制</Trans>}
+					{copied === 'refused' && <Trans>浏览器不允许复制，请手动选中</Trans>}
+				</span>
+			</div>
+		</>
 	)
 }
 
@@ -230,24 +350,6 @@ export function ScheduleToolbarButton({
 	const active = !hasConflictingFeature && mode !== 'none' && isoValue !== ''
 	const scheduleAt = active && mode === 'scheduled' ? isoValue : ''
 	const capsuleUnlockAt = active && mode === 'capsule' ? isoValue : ''
-	const shortTime =
-		active && localValue.length >= 16 ? localValue.slice(5, 16).replace('T', ' ') : ''
-	const timezoneLabel = (() => {
-		if (!open) return ''
-		try {
-			const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-			const offsetMinutes = -new Date().getTimezoneOffset()
-			const sign = offsetMinutes >= 0 ? '+' : '-'
-			const abs = Math.abs(offsetMinutes)
-			const hours = String(Math.floor(abs / 60))
-			const mins = abs % 60
-			const offset =
-				mins === 0 ? `UTC${sign}${hours}` : `UTC${sign}${hours}:${String(mins).padStart(2, '0')}`
-			return tz ? `${tz}（${offset}）` : offset
-		} catch {
-			return ''
-		}
-	})()
 
 	return (
 		<>
@@ -258,28 +360,16 @@ export function ScheduleToolbarButton({
 				aria-pressed={active}
 				disabled={hasConflictingFeature}
 				title={
-					hasConflictingFeature
-						? t`已附加投票、悬赏或现场模式时不可设为定时或胶囊`
-						: active && shortTime !== ''
-							? shortTime
-							: undefined
+					hasConflictingFeature ? t`已附加投票、悬赏或现场模式时不可设为定时或胶囊` : undefined
 				}
 				onClick={openPicker}
 				className={`button button--ghost button--sm disabled:opacity-50 ${active ? 'composer-tool--active' : 'text-ink-weak'}`}
 			>
 				<CalendarClock aria-hidden />
 				{mode === 'scheduled' && active ? (
-					shortTime !== '' ? (
-						<Trans>定时 {shortTime}</Trans>
-					) : (
-						<Trans>已设定时</Trans>
-					)
+					<Trans>定时于 {shortTime(isoValue)}</Trans>
 				) : mode === 'capsule' && active ? (
-					shortTime !== '' ? (
-						<Trans>胶囊 {shortTime}</Trans>
-					) : (
-						<Trans>已设时间胶囊</Trans>
-					)
+					<Trans>胶囊 {shortTime(isoValue)} 解封</Trans>
 				) : (
 					<Trans>定时 / 胶囊</Trans>
 				)}
@@ -356,13 +446,8 @@ export function ScheduleToolbarButton({
 					</button>
 				</div>
 				<label className="flex flex-col gap-1">
-					<span className="label flex flex-wrap items-baseline justify-between gap-2">
-						<Trans>目标时间</Trans>
-						{timezoneLabel !== '' && (
-							<span className="text-ink-weak text-micro font-normal">
-								<Trans>本地时区：{timezoneLabel}</Trans>
-							</span>
-						)}
+					<span className="label">
+						<Trans>目标时间（{browserZone()}）</Trans>
 					</span>
 					<input
 						type="datetime-local"
@@ -387,13 +472,17 @@ export function ScheduleToolbarButton({
 	)
 }
 
-/** `user.profile.tabs` (own profile): lists scheduled posts with cancellation support. */
+/** `user.profile.tabs` (own profile): lists queued posts, with their text and a way back. */
 export function ScheduleTab({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
 	const viewer = useViewer()
 	const isSelf = viewer?.user?.id === profile.user.id
+	const draftsOn = useExtensionRunning('forum-drafts')
 	const queryClient = useQueryClient()
-	const [confirmingItem, setConfirmingItem] = useState<ScheduledItem | null>(null)
+	const [removing, setRemoving] = useState<Readonly<{
+		item: ScheduledItem
+		toDraft: boolean
+	}> | null>(null)
 
 	const listQuery = useQuery({
 		queryKey: [EXT_ID, 'mine'],
@@ -402,25 +491,52 @@ export function ScheduleTab({ profile }: { profile: UserProfileDto }) {
 			parseScheduledList(await getForumJson(`/ext/${EXT_ID}/mine`, signal)),
 	})
 
+	// Whether going back to draft would write over something.
+	const occupied = useQuery({
+		queryKey: [EXT_ID, 'occupied', removing?.item.id],
+		enabled: removing?.toDraft === true,
+		gcTime: 0,
+		queryFn: async ({ signal }) => {
+			const found = await Promise.all(
+				draftsOf(removing?.item ?? EMPTY_ITEM).map(({ key }) =>
+					getForumJson<{ body?: unknown }>(
+						`/ext/forum-drafts/get?key=${encodeURIComponent(key)}`,
+						signal,
+					),
+				),
+			)
+			return found.some((draft) => typeof draft.body === 'string' && draft.body !== '')
+		},
+	})
+
 	const cancelMutation = useMutation({
-		mutationFn: async (id: string) => {
-			await postExtJson(EXT_ID, 'cancel', { id }, { i18n })
+		mutationFn: async ({ item, toDraft }: { item: ScheduledItem; toDraft: boolean }) => {
+			// The draft is saved first, so a failure leaves the post queued rather than lost.
+			if (toDraft) {
+				await Promise.all(
+					draftsOf(item).map((draft) => postExtJson('forum-drafts', 'save', draft, { i18n })),
+				)
+			}
+			await postExtJson(EXT_ID, 'cancel', { id: item.id }, { i18n })
 		},
 		onSuccess: () => {
-			setConfirmingItem(null)
+			setRemoving(null)
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'mine'] })
 		},
 	})
 
 	if (!isSelf) return null
+	const heading = (
+		<SectionLabel>
+			<span id="schedule-heading">
+				<Trans>待发布的定时内容</Trans>
+			</span>
+		</SectionLabel>
+	)
 	if (listQuery.isLoading) {
 		return (
 			<section aria-labelledby="schedule-heading">
-				<SectionLabel>
-					<span id="schedule-heading">
-						<Trans>待发布的定时内容</Trans>
-					</span>
-				</SectionLabel>
+				{heading}
 				<Panel className="text-ink-weak px-4 py-3 text-meta">
 					<Trans>加载中…</Trans>
 				</Panel>
@@ -430,11 +546,7 @@ export function ScheduleTab({ profile }: { profile: UserProfileDto }) {
 	if (listQuery.isError) {
 		return (
 			<section aria-labelledby="schedule-heading">
-				<SectionLabel>
-					<span id="schedule-heading">
-						<Trans>待发布的定时内容</Trans>
-					</span>
-				</SectionLabel>
+				{heading}
 				<Panel className="flex flex-col gap-3 px-4 py-3">
 					<FormError message={t`定时内容列表加载失败`} />
 					<Button
@@ -450,15 +562,13 @@ export function ScheduleTab({ profile }: { profile: UserProfileDto }) {
 		)
 	}
 
-	const pending = (listQuery.data ?? []).filter((item) => item.status === 'pending')
-	if (pending.length === 0) {
+	const queued = (listQuery.data ?? []).filter(
+		(item) => item.status === 'pending' || item.status === 'failed',
+	)
+	if (queued.length === 0) {
 		return (
 			<section aria-labelledby="schedule-heading">
-				<SectionLabel>
-					<span id="schedule-heading">
-						<Trans>待发布的定时内容</Trans>
-					</span>
-				</SectionLabel>
+				{heading}
 				<EmptyState
 					icon={CalendarClock}
 					title={t`暂无待发布的定时内容`}
@@ -468,55 +578,77 @@ export function ScheduleTab({ profile }: { profile: UserProfileDto }) {
 		)
 	}
 
-	const confirmingTitle = confirmingItem ? confirmingItem.title || t`定时回复` : ''
+	const open = (item: ScheduledItem, toDraft: boolean) => {
+		cancelMutation.reset()
+		setRemoving({ item, toDraft })
+	}
+	const removingTitle = removing ? removing.item.title || t`定时回复` : ''
 	const cancelError =
 		cancelMutation.error instanceof Error ? cancelMutation.error.message : undefined
 
 	return (
 		<section aria-labelledby="schedule-heading">
-			<SectionLabel>
-				<span id="schedule-heading">
-					<Trans>待发布的定时内容</Trans>
-				</span>
-			</SectionLabel>
+			{heading}
 			<Panel className="divide-y divide-line-soft">
-				{pending.map((item) => (
-					<div key={item.id} className="flex items-center justify-between gap-3 px-4 py-3 text-ui">
-						<div className="min-w-0 flex-1">
-							<p className="text-ink-strong truncate font-bold">{item.title || t`定时回复`}</p>
-							<p className="text-ink-weak text-meta">
-								<Trans>预计发布：</Trans>
-								<Timestamp iso={item.scheduledAt} />
-							</p>
+				{queued.map((item) => (
+					<div key={item.id} className="flex flex-col gap-2 px-4 py-3 text-ui">
+						<div className="flex flex-wrap items-center justify-between gap-3">
+							<div className="min-w-0 flex-1">
+								<p className="text-ink-strong truncate font-bold">{item.title || t`定时回复`}</p>
+								<p className="text-ink-weak text-meta">
+									{item.status === 'failed' ? (
+										<Trans>发布失败，原定时间：</Trans>
+									) : (
+										<Trans>预计发布：</Trans>
+									)}
+									<Timestamp iso={item.scheduledAt} />
+								</p>
+							</div>
+							{draftsOn && (
+								<Button size="sm" tone="ghost" onPress={() => open(item, true)}>
+									<FileInput aria-hidden />
+									<Trans>取消并放回草稿</Trans>
+								</Button>
+							)}
+							<Button
+								size="sm"
+								tone="ghost"
+								className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+								onPress={() => open(item, false)}
+							>
+								<Trash2 aria-hidden />
+								<Trans>取消</Trans>
+							</Button>
 						</div>
-						<Button
-							size="sm"
-							tone="ghost"
-							className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
-							isPending={cancelMutation.isPending && confirmingItem?.id === item.id}
-							onPress={() => {
-								cancelMutation.reset()
-								setConfirmingItem(item)
-							}}
-						>
-							<Trash2 aria-hidden />
-							<Trans>取消</Trans>
-						</Button>
+						{item.error !== null && <FormError message={apiErrorText(i18n, item.error)} />}
+						<details className="text-meta">
+							<summary className="text-ink-weak hover:text-ink-strong cursor-pointer">
+								<Trans>查看正文</Trans>
+							</summary>
+							<p className="text-ink mt-1 whitespace-pre-wrap break-words">{item.body}</p>
+						</details>
 					</div>
 				))}
 			</Panel>
 			<ConfirmDialog
-				isOpen={confirmingItem !== null}
-				onOpenChange={(open) => {
-					if (!open && !cancelMutation.isPending) setConfirmingItem(null)
+				isOpen={removing !== null}
+				onOpenChange={(next) => {
+					if (!next && !cancelMutation.isPending) setRemoving(null)
 				}}
-				title={t`取消待发布的「${confirmingTitle}」？`}
-				body={t`取消后该定时内容将被移除且不会自动发布，无法恢复。`}
+				title={t`取消待发布的「${removingTitle}」？`}
+				body={
+					removing?.toDraft !== true
+						? t`取消后该定时内容将被移除且不会自动发布，无法恢复。`
+						: occupied.data === true
+							? t`正文会放回草稿并覆盖那里已有的草稿，定时发布同时取消。`
+							: t`正文会放回草稿，定时发布同时取消。`
+				}
 				confirmLabel={t`确认取消`}
-				isPending={cancelMutation.isPending}
+				confirmTone={removing?.toDraft === true ? 'primary' : 'danger'}
+				isPending={cancelMutation.isPending || (removing?.toDraft === true && occupied.isFetching)}
 				error={cancelError}
-				onConfirm={async () => {
-					if (confirmingItem !== null) await cancelMutation.mutateAsync(confirmingItem.id)
+				onConfirm={() => {
+					if (removing !== null) cancelMutation.mutate(removing)
 				}}
 			/>
 		</section>

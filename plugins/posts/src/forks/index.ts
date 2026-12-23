@@ -10,7 +10,7 @@ import {
 } from '@pluxum/domain'
 import { definePlugin, deterministicUuid } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { asc, desc, eq, inArray, or } from 'drizzle-orm'
+import { asc, eq, inArray, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { migrationsDirOf } from '../migrations-dir.ts'
 import { forks, forksTables } from './database.ts'

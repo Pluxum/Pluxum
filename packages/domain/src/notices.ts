@@ -76,6 +76,25 @@ export function noticeFields(
 	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
 }
 
+/**
+ * A stored title without its actor's name, for when they went anonymous or their account is gone:
+ * worded again from its key, or, for a title without one, with the name replaced.
+ */
+export function renameNoticeActor(
+	notice: Readonly<{ title: string; titleKey: string | null; titleParams: NoticeParams | null }>,
+	name: string,
+): Readonly<{ title: string; titleParams: NoticeParams | null }> {
+	const before = notice.titleParams?.actor
+	if (typeof before !== 'string') return notice
+	const titleParams = { ...notice.titleParams, actor: name }
+	if (!isNoticeKey(notice.titleKey)) {
+		return { title: notice.title.replaceAll(before, name), titleParams }
+	}
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parameters were written for this very key.
+	const text = NOTICE_TEXT[notice.titleKey] as (params: NoticeParams) => string
+	return { title: text(titleParams), titleParams }
+}
+
 export function isNoticeKey(value: unknown): value is NoticeKey {
 	return typeof value === 'string' && Object.hasOwn(NOTICE_TEXT, value)
 }
@@ -95,12 +114,6 @@ export function placeholderUser(
 	kind: PlaceholderKind = 'unknown',
 ): Readonly<{ id: string; handle: string; displayName: string; ext: ExtensionData }> {
 	return { id, handle: id, displayName: PLACEHOLDER_NAME[kind], ext: { placeholder: kind } }
-}
-
-/** The kind of a placeholder user, or null for a real one. */
-export function placeholderKindOf(user: Readonly<{ ext?: ExtensionData }>): PlaceholderKind | null {
-	const marker: unknown = user.ext?.placeholder
-	return PLACEHOLDER_KINDS.find((kind) => kind === marker) ?? null
 }
 
 export type NotificationTargetKind = 'post' | 'profile' | 'message' | 'collection' | 'other'

@@ -476,12 +476,12 @@ export class ForumAccountsPlugin extends definePlugin({
 			if (!taken) return null
 			// The link went to the account's address (a changed address drops old links), so
 			// following it confirms that address too.
-			const [account] = await tx
+			const [updated] = await tx
 				.update(accounts)
 				.set({ passwordHash, passwordChangedAt: new Date() })
 				.where(eq(accounts.id, taken.accountId))
 				.returning()
-			if (account?.emailVerifiedAt === null) {
+			if (updated?.emailVerifiedAt === null) {
 				await tx
 					.update(accounts)
 					.set({ emailVerifiedAt: new Date() })
@@ -489,7 +489,7 @@ export class ForumAccountsPlugin extends definePlugin({
 				await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, taken.accountId))
 			}
 			await tx.delete(passwordResets).where(eq(passwordResets.accountId, taken.accountId))
-			return account ?? null
+			return updated ?? null
 		})
 		if (account === null) throw refuse('invalid', errorDetail('account.reset_invalid'))
 		const { userId } = account

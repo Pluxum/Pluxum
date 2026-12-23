@@ -6,6 +6,7 @@ import {
 	noticeDetail,
 	noticeFields,
 	placeholderUser,
+	rateSubject,
 	type Principal,
 	type UserDto,
 } from '@pluxum/domain'
@@ -525,7 +526,7 @@ export class ForumMessagesPlugin extends definePlugin({
 		if (existing !== undefined) return Result.ok({ id: existing.id })
 		const allowed = await this.mayReach(principal, targetId)
 		if (allowed.isErr()) return Result.err(allowed.error)
-		const limited = this.limited(this.startRate, userId)
+		const limited = this.limited(this.startRate, principal)
 		if (limited) return Result.err(limited)
 		const id = await this.ctx.db.transaction(async (tx) => {
 			const [made] = await tx
@@ -571,7 +572,7 @@ export class ForumMessagesPlugin extends definePlugin({
 		if (others.value.length + 1 > GROUP_MEMBERS_MAX) {
 			return Result.err(failure('invalid', 'messages.members_max', { max: GROUP_MEMBERS_MAX }))
 		}
-		const limited = this.limited(this.startRate, userId)
+		const limited = this.limited(this.startRate, principal)
 		if (limited) return Result.err(limited)
 		const id = await this.ctx.db.transaction(async (tx) => {
 			const [made] = await tx
@@ -619,7 +620,7 @@ export class ForumMessagesPlugin extends definePlugin({
 				if (allowed.isErr()) return Result.err(allowed.error)
 			}
 		}
-		const limited = this.limited(this.sendRate, userId)
+		const limited = this.limited(this.sendRate, principal)
 		if (limited) return Result.err(limited)
 		const row = await this.ctx.db.transaction(async (tx) => {
 			const [written] = await tx
@@ -819,11 +820,15 @@ export class ForumMessagesPlugin extends definePlugin({
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		const target = await this.forum.getUser(targetRef, principal)
 		if (target.isErr()) return Result.err(target.error)
+		return Result.ok({ blocked: await this.hasBlocked(userId, target.value.id) })
+	}
+
+	private async hasBlocked(blockerId: string, blockedId: string): Promise<boolean> {
 		const [row] = await this.ctx.db
 			.select({ blockedId: blocks.blockedId })
 			.from(blocks)
-			.where(and(eq(blocks.blockerId, userId), eq(blocks.blockedId, target.value.id)))
-		return Result.ok({ blocked: row !== undefined })
+			.where(and(eq(blocks.blockerId, blockerId), eq(blocks.blockedId, blockedId)))
+		return row !== undefined
 	}
 
 	// ── Helpers ────────────────────────────────────────────────────────────
@@ -837,8 +842,9 @@ export class ForumMessagesPlugin extends definePlugin({
 		return Result.ok(principal.userId)
 	}
 
-	private limited(window: RateWindow, userId: string) {
-		const seconds = window.take(userId)
+	private limited(window: RateWindow, principal: Principal) {
+		// A bot spends its owner's allowance.
+		const seconds = window.take(rateSubject(principal) ?? '')
 		return seconds === 0
 			? null
 			: failure('rate_limited', 'rate.limited', { bucket: 'messages', seconds })
@@ -850,24 +856,19 @@ export class ForumMessagesPlugin extends definePlugin({
 		if (targetId === (await this.forum.findGhostId())) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
-		if (principal.userId !== null) {
-			const [blocked] = await this.ctx.db
-				.select({ blockerId: blocks.blockerId })
-				.from(blocks)
-				.where(
-					or(
-						and(eq(blocks.blockerId, targetId), eq(blocks.blockedId, principal.userId)),
-						and(eq(blocks.blockerId, principal.userId), eq(blocks.blockedId, targetId)),
-					),
-				)
-				.limit(1)
-			if (blocked !== undefined) return Result.err(failure('forbidden', 'messages.closed'))
+		const viewerId = principal.userId ?? ''
+		if (await this.hasBlocked(viewerId, targetId)) {
+			return Result.err(failure('forbidden', 'messages.blocked'))
 		}
 		if (this.forum.can(principal, CONTACT_ANYONE)) return Result.ok(undefined)
+		// A block reads like a closed inbox, so it is not given away.
+		if (await this.hasBlocked(targetId, viewerId)) {
+			return Result.err(failure('forbidden', 'messages.closed'))
+		}
 		const allow = await this.allowOf(targetId)
 		if (allow === 'nobody') return Result.err(failure('forbidden', 'messages.closed'))
 		if (allow === 'following') {
-			const follows = await this.forum.followsUser(targetId, principal.userId ?? '')
+			const follows = await this.forum.followsUser(targetId, viewerId)
 			// Without a follow plugin there is no one to follow: the setting cannot be met, so it lapses.
 			if (follows === false) return Result.err(failure('forbidden', 'messages.closed'))
 		}
@@ -1081,8 +1082,13 @@ export class ForumMessagesPlugin extends definePlugin({
 		author: UserRef,
 		memberRows: readonly Readonly<{ userId: string; lastReadSeq: number }>[],
 	): Promise<void> {
+		const mutedBy = await this.ctx.db
+			.select({ id: blocks.blockerId })
+			.from(blocks)
+			.where(eq(blocks.blockedId, message.authorId))
+		const muted = new Set(mutedBy.map((row) => row.id))
 		for (const member of memberRows) {
-			if (member.userId === message.authorId) continue
+			if (member.userId === message.authorId || muted.has(member.userId)) continue
 			if (this.presence.isLooking(member.userId, message.conversationId)) continue
 			try {
 				// oxlint-disable-next-line no-await-in-loop -- a conversation is at most twenty people.

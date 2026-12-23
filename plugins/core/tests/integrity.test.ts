@@ -105,8 +105,8 @@ describe('anonymous threads', () => {
 					? null
 					: value,
 			)
-			expect(anonymousPart, name).not.toContain(alice.userId)
-			expect(anonymousPart, name).not.toContain(bob.userId)
+			const leaked = [alice, bob].filter(({ userId }) => anonymousPart.includes(String(userId)))
+			expect({ name, leaked }).toEqual({ name, leaked: [] })
 		}
 		// The rest of the page is as it always was.
 		expect(reads.recent.items.find((item) => item.id === named.id)?.author.id).toBe(alice.userId)
@@ -201,19 +201,21 @@ describe('post history', () => {
 	})
 })
 
+const ids = async (list: Promise<ReadonlyArray<{ id: string }>>) => (await list).map(({ id }) => id)
+
 describe('search results', () => {
 	it('shows what a hit is now, and drops what the reader may no longer see', async () => {
 		await using env = await boot()
 		const { core, admin, alice, bob, category } = env
 		const staff = (await core.createCategory(admin, { name: 'Staff' })).unwrap()
 		for (const roleId of ['guest', 'member']) {
-			;(
-				await core.setRoleGrant(admin, roleId, {
-					node: 'category.view',
-					categoryId: staff.id,
-					value: false,
-				})
-			).unwrap()
+			// oxlint-disable-next-line no-await-in-loop -- one role at a time.
+			const granted = await core.setRoleGrant(admin, roleId, {
+				node: 'category.view',
+				categoryId: staff.id,
+				value: false,
+			})
+			granted.unwrap()
 		}
 		;(
 			await core.setRoleGrant(admin, 'admin', {
@@ -351,8 +353,6 @@ describe('categories in admin', () => {
 				value: false,
 			})
 		).unwrap()
-		const ids = async (list: Promise<ReadonlyArray<{ id: string }>>) =>
-			(await list).map(({ id }) => id)
 		expect(await ids(core.listCategories(admin))).not.toContain(second.id)
 		expect(await ids(core.manageableCategories(admin))).toContain(second.id)
 		expect(await ids(core.manageableCategories(alice))).not.toContain(second.id)

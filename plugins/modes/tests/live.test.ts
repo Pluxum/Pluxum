@@ -116,6 +116,7 @@ describe('ForumModesPlugin (live)', () => {
 		const asAlice = client(harness, alice.id)
 		expect((await asAlice.post('/ext/forum-live/start', { threadId: thread.id })).status).toBe(200)
 		for (let i = 1; i <= 105; i += 1) {
+			// oxlint-disable-next-line no-await-in-loop -- floors are numbered in order.
 			;(await core.createPost(bobP, { threadId: thread.id, body: `said ||secret|| ${i}` })).unwrap()
 		}
 		const ends = await Promise.all([

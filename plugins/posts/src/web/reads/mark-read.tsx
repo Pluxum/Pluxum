@@ -32,10 +32,8 @@ export function MarkThreadRead({ thread, atEnd }: { thread: ThreadDto; atEnd: bo
 	}, [atEnd, unread, marked, threadId])
 	usePostHotkey(
 		'thread.markRead',
-		() => {
-			void markRead(threadId).then((ok) => {
-				if (ok) setMarkedFor(threadId)
-			})
+		async () => {
+			if (await markRead(threadId)) setMarkedFor(threadId)
 		},
 		{ enabled: unread && !marked },
 	)

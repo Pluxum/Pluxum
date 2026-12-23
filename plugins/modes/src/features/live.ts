@@ -218,6 +218,7 @@ export class LiveFeature extends Feature {
 		const participants = new Set<string>()
 		let latest: PostDto[] = []
 		for (let after = 1; ;) {
+			// oxlint-disable-next-line no-await-in-loop -- each page starts where the last ended.
 			const page = await this.forum.listPostsSince(principal, threadId, after, 100)
 			if (page.isErr()) break
 			const said = page.value.filter((post) => Date.parse(post.createdAt) >= since.getTime())

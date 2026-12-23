@@ -85,6 +85,7 @@ export type ErrorSpecs = {
 	'request.unparsable': undefined
 	'request.method': undefined
 	'request.cross_site': undefined
+	'request.too_large': undefined
 	'route.not_found': undefined
 	'server.internal': undefined
 	'login.unavailable': undefined
@@ -153,6 +154,7 @@ export type ErrorSpecs = {
 	// Messages
 	'messages.self': undefined
 	'messages.closed': undefined
+	'messages.blocked': undefined
 	'messages.members_max': { max: number }
 	'solved.not_allowed': undefined
 	'solved.note': undefined
@@ -323,6 +325,7 @@ export const ERROR_TEXT: Texts = {
 	'request.unparsable': () => '请求内容无法解析',
 	'request.method': () => '请求方法不支持',
 	'request.cross_site': () => '不允许跨站请求',
+	'request.too_large': () => '提交的内容过大',
 	'route.not_found': () => '接口不存在',
 	'server.internal': () => '服务器内部错误',
 	'login.unavailable': () => '登录服务暂时不可用，请稍后再试',
@@ -387,6 +390,7 @@ export const ERROR_TEXT: Texts = {
 	'follow.self': () => '不能关注自己',
 	'messages.self': () => '不能给自己发私信',
 	'messages.closed': () => '对方不接收你的私信',
+	'messages.blocked': () => '你已屏蔽对方，解除屏蔽后才能发私信',
 	'messages.members_max': ({ max }) => `群聊最多 ${max} 人`,
 	'solved.not_allowed': () => '只有楼主或版主可以采纳答案',
 	'solved.note': () => '动态不能采纳答案',

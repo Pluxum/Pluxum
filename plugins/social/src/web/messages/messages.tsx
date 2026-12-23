@@ -130,8 +130,9 @@ export function MessageSettings({ profile }: { profile: UserProfileDto }) {
 	const viewer = useViewer()
 	const isSelf = viewer?.user?.id === profile.user.id
 	const [allow, setAllow] = useState<MessageAllow | null>(null)
-	const [loadError, setLoadError] = useState<string | undefined>()
-	const [reloadKey, setReloadKey] = useState(0)
+	const [attempt, setAttempt] = useState(0)
+	const [failed, setFailed] = useState<{ attempt: number; error: string } | null>(null)
+	const loadError = failed?.attempt === attempt ? failed.error : undefined
 	const [blockedUsers, setBlockedUsers] = useState<
 		Array<{ id: string; handle: string; displayName: string }>
 	>([])
@@ -141,25 +142,24 @@ export function MessageSettings({ profile }: { profile: UserProfileDto }) {
 	useEffect(() => {
 		if (!isSelf) return undefined
 		let live = true
-		setLoadError(undefined)
-		void Promise.all([messagesApi.settings(), messagesApi.blocks()]).then(
-			([settings, blocks]) => {
+		const load = async () => {
+			try {
+				const [settings, blocks] = await Promise.all([messagesApi.settings(), messagesApi.blocks()])
 				if (!live) return
 				setAllow(settings.allow)
 				setBlockedUsers(blocks.items)
-			},
-			(failure: unknown) => {
+			} catch (failure) {
 				if (!live) return
-				setLoadError(
-					(failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null) ??
-						t`加载私信设置失败`,
-				)
-			},
-		)
+				const known =
+					failure instanceof MessagesError ? apiErrorTextOfBody(i18n, failure.body) : null
+				setFailed({ attempt, error: known ?? t`加载私信设置失败` })
+			}
+		}
+		void load()
 		return () => {
 			live = false
 		}
-	}, [isSelf, reloadKey, i18n, t])
+	}, [isSelf, attempt, i18n, t])
 
 	if (!isSelf) return null
 	if (loadError !== undefined) {
@@ -172,7 +172,7 @@ export function MessageSettings({ profile }: { profile: UserProfileDto }) {
 				</SectionLabel>
 				<Panel className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
 					<FormError message={loadError} />
-					<Button tone="secondary" size="sm" onPress={() => setReloadKey((k) => k + 1)}>
+					<Button tone="secondary" size="sm" onPress={() => setAttempt(attempt + 1)}>
 						<Trans>重试</Trans>
 					</Button>
 				</Panel>

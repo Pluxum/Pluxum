@@ -384,7 +384,7 @@ describe('listing a package', () => {
 	})
 
 	it('lets unapproved packages share a plugin ID until one is approved, and releases on reject or withdraw', async () => {
-		const { call, register, decide, admin } = await setUp()
+		const { call, register, admin } = await setUp()
 		const squatter = 'pluxum-plugin-squatter'
 		const real = 'pluxum-plugin-real'
 		publish('1.0.0', { pluginId: 'shared', repositoryId: '100' }, squatter)

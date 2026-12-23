@@ -341,10 +341,6 @@ function mcpJsonRpcError(id: unknown, code: number, message: string, status = 20
 	return Response.json({ jsonrpc: '2.0', id: rpcIdOf(id), error: { code, message } }, { status })
 }
 
-/**
- * AI Bot accounts, Personal Access Tokens (`plx_...`), signed outgoing webhooks, Streamable HTTP
- * MCP server (`/api/forum/mcp`), and AI thread/post helpers (`@pluxum/integrations`).
- */
 type WebhookTask = {
 	hookId: string
 	url: string
@@ -354,6 +350,10 @@ type WebhookTask = {
 	attempt: number
 }
 
+/**
+ * AI Bot accounts, Personal Access Tokens (`plx_...`), signed outgoing webhooks, Streamable HTTP
+ * MCP server (`/api/forum/mcp`), and AI thread/post helpers (`@pluxum/integrations`).
+ */
 export class ForumAgentsPlugin extends definePlugin({
 	id: 'agents',
 	inject: ['forum', 'api', 'auth'],
@@ -416,24 +416,17 @@ export class ForumAgentsPlugin extends definePlugin({
 		this.forum.registerUserRemoval({
 			id: `${AGENTS_EXT_ID}.removal`,
 			remove: async ({ userId, ghostId }) => {
-				const now = new Date()
 				const ownedBots = await this.ownedBotIds(userId)
 				await this.ctx.db.transaction(async (tx) => {
-					const toRevoke = [userId, ...ownedBots]
-					await tx
-						.update(accessTokens)
-						.set({ revokedAt: now })
-						.where(and(inArray(accessTokens.userId, toRevoke), isNull(accessTokens.revokedAt)))
+					await tx.delete(accessTokens).where(inArray(accessTokens.userId, [userId, ...ownedBots]))
 					await tx.delete(webhooks).where(eq(webhooks.ownerId, userId))
+					await tx.delete(botAccounts).where(eq(botAccounts.userId, userId))
 					await tx
 						.update(botAccounts)
-						.set({ disabledAt: now })
-						.where(and(eq(botAccounts.userId, userId), isNull(botAccounts.disabledAt)))
-					await tx
-						.update(botAccounts)
-						.set({ ownerId: ghostId, disabledAt: now })
+						.set({ ownerId: ghostId, disabledAt: new Date() })
 						.where(eq(botAccounts.ownerId, userId))
 				})
+				this.botOwners.delete(userId)
 				for (const botId of ownedBots) this.botOwners.set(botId, ghostId)
 			},
 		})
@@ -527,6 +520,8 @@ export class ForumAgentsPlugin extends definePlugin({
 			scopes: ALL_TOKEN_SCOPES,
 			method: 'POST',
 			login: true,
+			// Switched-off bots do not count against the number an account may have, new ones do here.
+			rate: { limit: 10, windowSeconds: 86_400, bucket: 'actions' },
 			input: CreateBotInput,
 			output: CreateBotOutput,
 			handle: ({ principal, input }) => this.createBot(principal, input),
@@ -882,6 +877,8 @@ export class ForumAgentsPlugin extends definePlugin({
 		if (ownerId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		if (!this.ctx.config.enableBots) return Result.err(failure('forbidden', 'feature.disabled'))
 		if (
+			// A bot with bots of its own would get around the limit and its owner's restrictions.
+			principal.ownerId !== undefined ||
 			!this.forum.can(principal, AGENTS_MANAGE_NODE) ||
 			(!this.forum.can(principal, 'thread.create') && !this.forum.can(principal, 'post.create'))
 		) {

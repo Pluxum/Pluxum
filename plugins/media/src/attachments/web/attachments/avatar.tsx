@@ -106,7 +106,7 @@ export function AvatarEditor({ profile }: { profile: UserProfileDto }) {
 		} catch (failure) {
 			const message = failure instanceof Error ? failure.message : t`操作失败，请重试`
 			setError(message)
-			throw new Error(message)
+			throw new Error(message, { cause: failure })
 		} finally {
 			setBusy(null)
 		}

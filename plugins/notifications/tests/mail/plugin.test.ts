@@ -264,4 +264,30 @@ describe('mail composition', () => {
 		expect(message.html).not.toContain('<b>标题')
 		expect(message.text).not.toContain('http')
 	})
+
+	it('unsubscribes through the signed link in the mail, and only through it', async () => {
+		const { harness, core, smtp, signUp, configure, idle } = await boot()
+		await configure()
+		const alice = await signUp('Alice')
+		await core.setContactEmail(alice.id, 'alice@example.org')
+		await core.deliverNotification(notice(alice.id, '有新回复'))
+		await idle()
+		const mail = textOf(smtp.mails[0]?.data ?? '')
+		expect(mail).toMatch(/List-Unsubscribe-Post: List-Unsubscribe=One-Click/i)
+		const link = /https:\/\/forum\.test\/unsubscribe\?token=[^\s"<>]+/.exec(mail)?.[0]
+		const token = new URL(link ?? '').searchParams.get('token') ?? ''
+
+		const guest = client(harness, undefined)
+		const check = (value: string) =>
+			guest.get(`${EXT}/unsubscribe-check?${new URLSearchParams({ token: value })}`)
+		expect((await check(token)).body).toEqual({ valid: true, scope: 'mail' })
+		expect((await check(`${token.slice(0, -4)}AAAA`)).body).toEqual({ valid: false, scope: null })
+		const forged = await guest.post(`${EXT}/unsubscribe`, { token: `${token.slice(0, -4)}AAAA` })
+		expect(forged.status).toBe(422)
+
+		// Opening the link changed nothing; confirming does.
+		expect((await client(harness, alice.id).get(`${EXT}/address`)).body.enabled).toBe(true)
+		expect((await guest.post(`${EXT}/unsubscribe`, { token })).status).toBe(200)
+		expect((await client(harness, alice.id).get(`${EXT}/address`)).body.enabled).toBe(false)
+	})
 })

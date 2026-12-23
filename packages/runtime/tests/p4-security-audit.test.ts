@@ -30,7 +30,7 @@ import {
 	generateSecretKeyPair,
 	SECRET_JWE_ENC,
 } from '../src/secrets/jwe.ts'
-import { loadOrCreateKeyringFile, MemorySecretStore, PgSecretStore } from '../src/secrets/store.ts'
+import { loadOrCreateKeyringFile, MemorySecretStore } from '../src/secrets/store.ts'
 
 const tempDirs: string[] = []
 

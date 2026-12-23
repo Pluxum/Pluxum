@@ -37,6 +37,12 @@ export const SMTP_PASSWORD_KEY = 'smtp-password'
 /** Secret record (in this plugin's namespace) holding the HMAC key for unsubscribe links. */
 export const UNSUBSCRIBE_SECRET_KEY = 'unsubscribe-secret'
 
+/**
+ * The web app's page behind unsubscribe links: opening it only asks, and its form or a mail client's
+ * one-click POST (RFC 8058) unsubscribes.
+ */
+export const UNSUBSCRIBE_PATH = '/unsubscribe'
+
 export type UnsubscribeScope = 'mail' | 'digest'
 
 const UnsubscribeTokenInput = z.object({ token: z.string().min(1).max(512) })
@@ -115,7 +121,7 @@ export class ForumMailPlugin extends definePlugin({
 	private transactionalQueue!: MailQueue
 	private queue!: MailQueue
 	private digestQueue!: MailQueue
-	private unsubscribeSecret: string | null = null
+	private unsubscribeSecret: Promise<string | null> | null = null
 	private digestUnsubscribe: ((userId: string) => Promise<void>) | null = null
 
 	override async setup(): Promise<MailApi> {
@@ -256,22 +262,22 @@ export class ForumMailPlugin extends definePlugin({
 		this.transport = smtpTransport(config, password)
 	}
 
-	private async loadUnsubscribeSecret(): Promise<string | null> {
-		if (this.unsubscribeSecret !== null) return this.unsubscribeSecret
-		try {
-			const existing = await this.ctx.secrets.get(UNSUBSCRIBE_SECRET_KEY)
-			if (existing !== null && existing.length >= 32) {
-				this.unsubscribeSecret = existing
-				return existing
-			}
-			const generated = randomBytes(32).toString('base64url')
-			await this.ctx.secrets.set(UNSUBSCRIBE_SECRET_KEY, generated)
-			this.unsubscribeSecret = generated
-			return generated
-		} catch (error) {
+	/** The key that signs unsubscribe links, made once; links wait for the same read or creation. */
+	private loadUnsubscribeSecret(): Promise<string | null> {
+		this.unsubscribeSecret ??= this.readOrCreateUnsubscribeSecret().catch((error: unknown) => {
+			this.unsubscribeSecret = null
 			this.ctx.log.warn('unsubscribe secret unavailable; omitting unsubscribe links', { error })
 			return null
-		}
+		})
+		return this.unsubscribeSecret
+	}
+
+	private async readOrCreateUnsubscribeSecret(): Promise<string> {
+		const existing = await this.ctx.secrets.get(UNSUBSCRIBE_SECRET_KEY)
+		if (existing !== null) return existing
+		const generated = randomBytes(32).toString('base64url')
+		await this.ctx.secrets.set(UNSUBSCRIBE_SECRET_KEY, generated)
+		return generated
 	}
 
 	private async signUnsubscribeToken(
@@ -297,12 +303,7 @@ export class ForumMailPlugin extends definePlugin({
 		const secret = await this.loadUnsubscribeSecret()
 		if (secret === null) return null
 		const expected = createHmac('sha256', secret).update(`${scope}.${userId}`).digest()
-		let actual: Buffer
-		try {
-			actual = Buffer.from(sig, 'base64url')
-		} catch {
-			return null
-		}
+		const actual = Buffer.from(sig, 'base64url')
 		if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null
 		return { userId, scope }
 	}
@@ -312,12 +313,7 @@ export class ForumMailPlugin extends definePlugin({
 		if (site.url === undefined) return null
 		const token = await this.signUnsubscribeToken(userId, scope)
 		if (token === null) return null
-		return (
-			linkTo(
-				site,
-				`/api/forum/ext/${MAIL_EXT_ID}/unsubscribe?token=${encodeURIComponent(token)}`,
-			) ?? null
-		)
+		return linkTo(site, `${UNSUBSCRIBE_PATH}?token=${encodeURIComponent(token)}`) ?? null
 	}
 
 	private async applyUnsubscribe(

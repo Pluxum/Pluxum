@@ -250,6 +250,7 @@ export class AnonymousFeature extends Feature {
 				for (const { threadId, nextAlias } of locked) {
 					const value = nextNumByThread.get(threadId) ?? nextAlias
 					if (value === nextAlias) continue
+					// oxlint-disable-next-line no-await-in-loop -- a transaction's connection runs one query at a time.
 					await tx
 						.update(anonymousThreads)
 						.set({ nextAlias: value })

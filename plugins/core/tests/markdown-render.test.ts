@@ -5,6 +5,9 @@ const html = (source: string) => renderMarkdown(source).trim()
 
 const FILE = '/api/forum/ext/forum-attachments/files/0b9e8f1c-3a2d-4c5e-9f10-1234567890ab'
 
+const cells = (columns: number, rows: number) =>
+	`${'|a'.repeat(columns)}|\n${'|-'.repeat(columns)}|\n${'|\n'.repeat(rows)}`
+
 describe('renderMarkdown', () => {
 	it('renders the supported dialect', () => {
 		expect(html('**粗体** _斜体_ ~~删除~~ `code`')).toBe(
@@ -67,8 +70,6 @@ describe('renderMarkdown', () => {
 	})
 
 	it('stays quick on input made to be slow, and shows the rest as typed', () => {
-		const cells = (columns: number, rows: number) =>
-			`${'|a'.repeat(columns)}|\n${'|-'.repeat(columns)}|\n${'|\n'.repeat(rows)}`
 		const sources = [
 			cells(2000, 4000),
 			`${cells(50, 50)}\n`.repeat(40),

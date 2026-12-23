@@ -13,6 +13,7 @@ import {
 	normalizePage,
 	noticeDetail,
 	noticeFields,
+	renameNoticeActor,
 	parseQueryInt,
 	placeholderUser,
 	markdownExcerpt,
@@ -25,7 +26,7 @@ import {
 } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, count, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, count, desc, eq, isNull, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { notifications, notificationsTables } from './database.ts'
 
@@ -41,6 +42,9 @@ export const NOTIFICATIONS_MIGRATIONS_DIR = resolve(
 export const NOTIFICATIONS_EXT_ID = 'forum-notifications'
 export const INBOX_CHANNEL_ID = 'forum-notifications.inbox'
 export const NOTIFICATIONS_POST_HOOK_ID = 'forum-notifications.replies'
+
+/** Names the actor of notices about a topic that went anonymous after they were sent. */
+const ANONYMOUS_ACTOR = '匿名用户'
 
 export const ForumNotificationsConfig = z.object({
 	/** Characters of the reply kept in a reply notification. */
@@ -166,16 +170,8 @@ export class ForumNotificationsPlugin extends definePlugin({
 			remove: async ({ userId, ghostId }) => {
 				const ghost = await this.forum.getUser(ghostId)
 				const ghostName = ghost.isOk() ? ghost.value.displayName : 'Ghost'
-				await this.ctx.db.transaction(async (tx) => {
-					await tx.delete(notifications).where(eq(notifications.recipientId, userId))
-					await tx
-						.update(notifications)
-						.set({
-							actorId: ghostId,
-							titleParams: sql`CASE WHEN ${notifications.titleParams} ? 'actor' THEN jsonb_set(${notifications.titleParams}, '{actor}', to_jsonb(${ghostName}::text)) ELSE ${notifications.titleParams} END`,
-						})
-						.where(eq(notifications.actorId, userId))
-				})
+				await this.ctx.db.delete(notifications).where(eq(notifications.recipientId, userId))
+				await this.replaceActor(eq(notifications.actorId, userId), ghostId, ghostName)
 			},
 		})
 		// The excerpt length is read per notification, so a new value applies without a restart.
@@ -295,6 +291,29 @@ export class ForumNotificationsPlugin extends definePlugin({
 			.onConflictDoNothing({ target: notifications.id })
 	}
 
+	/** Rewrites matching notices to name `name` instead of the person they were about. */
+	private async replaceActor(where: SQL, actorId: string | null, name: string): Promise<void> {
+		await this.ctx.db.transaction(async (tx) => {
+			const rows = await tx
+				.select({
+					id: notifications.id,
+					title: notifications.title,
+					titleKey: notifications.titleKey,
+					titleParams: notifications.titleParams,
+				})
+				.from(notifications)
+				.where(where)
+			for (const { id, ...notice } of rows) {
+				const { title, titleParams } = renameNoticeActor(notice, name)
+				// oxlint-disable-next-line no-await-in-loop -- one transaction runs one statement at a time.
+				await tx
+					.update(notifications)
+					.set({ actorId, title, titleParams })
+					.where(eq(notifications.id, id))
+			}
+		})
+	}
+
 	private async onPostAfterWrite(event: PostAfterWriteEvent): Promise<void> {
 		if (event.kind === 'post.deleted') {
 			if (isEntityId(event.postId)) {
@@ -319,10 +338,9 @@ export class ForumNotificationsPlugin extends definePlugin({
 				event.categoryId !== event.previousCategoryId &&
 				!this.forum.can(GUEST, 'category.view', { categoryId: event.categoryId })
 			if ((event.anonymous || movedHidden) && isEntityId(event.threadId)) {
-				await this.ctx.db
-					.update(notifications)
-					.set({ body: null, ...(event.anonymous ? { actorId: null } : {}) })
-					.where(eq(notifications.threadId, event.threadId))
+				const inThread = eq(notifications.threadId, event.threadId)
+				await this.ctx.db.update(notifications).set({ body: null }).where(inThread)
+				if (event.anonymous) await this.replaceActor(inThread, null, ANONYMOUS_ACTOR)
 			}
 			return
 		}

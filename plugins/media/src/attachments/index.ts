@@ -3,11 +3,17 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { failure, isEntityId, sniffRasterImage, type Principal } from '@pluxum/domain'
 import type { ExtFileObject, ForumResult, PostAfterWriteEvent } from '@pluxum/core'
-import { definePlugin } from '@pluxum/sdk'
+import { definePlugin, type PluginDatabase } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, asc, eq, inArray, isNull, lt, notExists, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { attachments, attachmentsTables, postAttachments, userAvatars } from './database.ts'
+import {
+	attachments,
+	attachmentsTables,
+	postAttachments,
+	userAvatars,
+	type AttachmentsTables,
+} from './database.ts'
 
 export { attachmentsSchema, attachmentsTables, type AttachmentsTables } from './database.ts'
 
@@ -45,7 +51,6 @@ const DOCUMENT_LABELS: Readonly<Record<DocumentType, string>> = {
 /** Hard ceilings: the upload actions accept base64 bodies only this large. */
 const ATTACHMENT_CEILING_MIB = 20
 const AVATAR_CEILING_MIB = 5
-const UNREFERENCED_MAX_AGE_MS = 7 * 86_400_000
 const DEFAULT_QUOTA_MIB = 500
 
 const mebibytes = (fallback: number, ceiling: number, title: string, description: string) =>
@@ -327,9 +332,6 @@ export class ForumAttachmentsPlugin extends definePlugin({
 			handle: ({ principal, input }) => this.uploadAttachment(principal, input),
 		})
 
-		await this.ctx.jobs.every('6h', 'cleanup-unreferenced-attachments', () =>
-			this.cleanupUnreferenced(),
-		)
 		void this.backfillPostReferences().catch((error: unknown) => {
 			this.ctx.log.warn('attachment reference backfill failed', { error })
 		})
@@ -541,7 +543,7 @@ export class ForumAttachmentsPlugin extends definePlugin({
 		}
 		const quotaBytes = this.ctx.config.quotaMiB * MEBIBYTE
 		const [usageRow] = await this.ctx.db
-			.select({ total: sql<number>`coalesce(sum(${attachments.size}), 0)::bigint` })
+			.select({ total: sql<string>`coalesce(sum(${attachments.size}), 0)::bigint` })
 			.from(attachments)
 			.where(and(eq(attachments.uploaderId, uploaderId), eq(attachments.purpose, 'attachment')))
 		if (Number(usageRow?.total ?? 0) + bytes.byteLength > quotaBytes) {
@@ -688,57 +690,31 @@ export class ForumAttachmentsPlugin extends definePlugin({
 		})
 	}
 
+	/**
+	 * Records what older posts link to. A file no post links to is never deleted for it: drafts,
+	 * scheduled posts and plugins' own texts may still carry its URL, and none of them can be asked.
+	 */
 	private async backfillPostReferences(): Promise<void> {
 		let afterPostId: string | undefined
 		while (!this.disposed) {
 			// oxlint-disable-next-line no-await-in-loop -- paginated backfill.
-			const page = await this.forum.listIndexablePosts({ afterPostId, limit: 200 })
+			const page = await this.forum.listIndexablePosts({
+				afterPostId,
+				limit: 200,
+				includeAnonymous: true,
+			})
 			if (page.length === 0) break
 			for (const post of page) {
 				const ids = extractAttachmentIds(post.body)
 				if (ids.length > 0) {
 					// oxlint-disable-next-line no-await-in-loop -- sequential writes keep DB load light.
-					await this.syncPostAttachments(post.postId, ids)
+					await this.addPostAttachments(this.ctx.db, post.postId, ids)
 				}
 			}
 			afterPostId = page.at(-1)?.postId
 			if (page.length < 200) break
 		}
 		if (!this.disposed) this.backfillComplete = true
-	}
-
-	private async cleanupUnreferenced(): Promise<void> {
-		if (!this.backfillComplete || this.disposed) return
-		const cutoff = new Date(Date.now() - UNREFERENCED_MAX_AGE_MS)
-		const stale = await this.ctx.db
-			.select({ id: attachments.id, objectKey: attachments.objectKey })
-			.from(attachments)
-			.where(
-				and(
-					eq(attachments.purpose, 'attachment'),
-					lt(attachments.createdAt, cutoff),
-					notExists(
-						this.ctx.db
-							.select({ one: sql`1` })
-							.from(postAttachments)
-							.where(eq(postAttachments.attachmentId, attachments.id)),
-					),
-					isNull(
-						this.ctx.db
-							.select({ id: userAvatars.attachmentId })
-							.from(userAvatars)
-							.where(eq(userAvatars.attachmentId, attachments.id))
-							.limit(1),
-					),
-				),
-			)
-			.limit(200)
-		for (const item of stale) {
-			// oxlint-disable-next-line no-await-in-loop -- delete row and object together.
-			await this.ctx.db.delete(attachments).where(eq(attachments.id, item.id))
-			// oxlint-disable-next-line no-await-in-loop -- see above.
-			await this.deleteStoredObject(item.objectKey)
-		}
 	}
 
 	private async onPostAfterWrite(event: PostAfterWriteEvent): Promise<void> {
@@ -762,24 +738,30 @@ export class ForumAttachmentsPlugin extends definePlugin({
 	): Promise<void> {
 		await this.ctx.db.transaction(async (tx) => {
 			await tx.delete(postAttachments).where(eq(postAttachments.postId, postId))
-			if (attachmentIds.length === 0) return
-			const existing = await tx
-				.select({ id: attachments.id })
-				.from(attachments)
-				.where(
-					and(inArray(attachments.id, [...attachmentIds]), eq(attachments.purpose, 'attachment')),
-				)
-			const validIds = new Set(existing.map((row) => row.id))
-			const ordered = attachmentIds.filter((id) => validIds.has(id))
-			if (ordered.length === 0) return
-			await tx.insert(postAttachments).values(
-				ordered.map((attachmentId, position) => ({
-					postId,
-					attachmentId,
-					position,
-				})),
-			)
+			await this.addPostAttachments(tx, postId, attachmentIds)
 		})
+	}
+
+	/** Links the uploads among `attachmentIds` to the post, keeping the links it already has. */
+	private async addPostAttachments(
+		db: Pick<PluginDatabase<AttachmentsTables>, 'select' | 'insert'>,
+		postId: string,
+		attachmentIds: readonly string[],
+	): Promise<void> {
+		if (attachmentIds.length === 0) return
+		const existing = await db
+			.select({ id: attachments.id })
+			.from(attachments)
+			.where(
+				and(inArray(attachments.id, [...attachmentIds]), eq(attachments.purpose, 'attachment')),
+			)
+		const validIds = new Set(existing.map((row) => row.id))
+		const ordered = attachmentIds.filter((id) => validIds.has(id))
+		if (ordered.length === 0) return
+		await db
+			.insert(postAttachments)
+			.values(ordered.map((attachmentId, position) => ({ postId, attachmentId, position })))
+			.onConflictDoNothing()
 	}
 }
 

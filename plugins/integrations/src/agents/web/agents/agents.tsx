@@ -43,6 +43,8 @@ import { getForumJson, postExtJson } from '@pluxum/ui'
 
 const EXT_ID = 'forum-agents'
 const ALL_TOKEN_SCOPES = ['read', 'write', 'mcp'] as const
+/** Days a token lasts, by the choice shown. */
+const TOKEN_TTL_DAYS = { '30': 30, '90': 90, '365': 365, never: null } as const
 const WEBHOOK_EVENTS = [
 	'thread.created',
 	'thread.updated',
@@ -361,7 +363,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 	const [tokenName, setTokenName] = useState('')
 	const [tokenOwner, setTokenOwner] = useState('')
 	const [tokenScopes, setTokenScopes] = useState<string[]>([...ALL_TOKEN_SCOPES])
-	const [tokenTtl, setTokenTtl] = useState<'30' | '90' | '365' | 'never'>('90')
+	const [tokenTtl, setTokenTtl] = useState<keyof typeof TOKEN_TTL_DAYS>('90')
 
 	const [hookUrl, setHookUrl] = useState('')
 	const [hookEvents, setHookEvents] = useState<string[]>(['thread.created', 'post.created'])
@@ -755,7 +757,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 									name,
 									botUserId: tokenOwner || undefined,
 									scopes: tokenScopes,
-									expiresInDays: tokenTtl === 'never' ? null : (Number(tokenTtl) as 30 | 90 | 365),
+									expiresInDays: TOKEN_TTL_DAYS[tokenTtl],
 								})
 							}}
 							className="flex flex-col gap-2"

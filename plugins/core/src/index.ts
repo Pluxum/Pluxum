@@ -1423,11 +1423,12 @@ export class ForumCorePlugin extends definePlugin({
 	}
 
 	/**
-	 * For search index backfill: scans visible posts outside anonymous threads in ascending `postId` order so
-	 * an indexer plugin can populate its own tables in batches without importing core tables.
+	 * For search index backfill: scans visible posts in ascending `postId` order so an indexer plugin
+	 * can populate its own tables in batches without importing core tables. Posts in anonymous threads
+	 * come with their real author, so they are left out unless the caller asks and shows no author.
 	 */
 	async listIndexablePosts(
-		options: { afterPostId?: string; limit?: number } = {},
+		options: { afterPostId?: string; limit?: number; includeAnonymous?: boolean } = {},
 	): Promise<IndexablePost[]> {
 		const limit =
 			Number.isSafeInteger(options.limit) && options.limit! >= 1
@@ -1455,7 +1456,7 @@ export class ForumCorePlugin extends definePlugin({
 					and(
 						isNull(posts.deletedAt),
 						isNull(threads.deletedAt),
-						eq(threads.anonymous, false),
+						options.includeAnonymous === true ? undefined : eq(threads.anonymous, false),
 						afterPostId === undefined ? undefined : gt(posts.id, afterPostId),
 					),
 				)

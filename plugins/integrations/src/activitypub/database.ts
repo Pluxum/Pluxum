@@ -39,6 +39,23 @@ export const apFollowing = activitypubSchema.table(
 	(table) => [primaryKey({ columns: [table.userId, table.actorUri] })],
 )
 
+/** Notes that were sent to followers' servers: only those are ever updated or withdrawn there. */
+export const apObjects = activitypubSchema.table(
+	'ap_objects',
+	{
+		objectUri: text('object_uri').primaryKey(),
+		postId: uuid('post_id'),
+		threadId: uuid('thread_id'),
+		direction: text('direction').notNull(),
+		actorUri: text('actor_uri').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [
+		index('ap_objects_post_idx').on(table.postId),
+		index('ap_objects_thread_idx').on(table.threadId),
+	],
+)
+
 /** Delivery queue for outgoing ActivityPub activities. */
 export const apDeliveries = activitypubSchema.table(
 	'ap_deliveries',
@@ -63,5 +80,6 @@ export const activitypubTables = {
 	apFollowers,
 	apFollowing,
 	apDeliveries,
+	apObjects,
 }
 export type ActivityPubTables = typeof activitypubTables

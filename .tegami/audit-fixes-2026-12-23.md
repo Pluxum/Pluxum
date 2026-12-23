@@ -40,4 +40,6 @@ packages:
     `admin.pages`, `WebPluginProvider`, `WebPluginContext`, `useForum`, `usePluginConfig`,
     `PluginSlot`).
 - **Domain & UI (`@pluxum/domain`, `@pluxum/ui`)**:
+  - Added the error texts `messages.blocked` and `request.too_large`, and `renameNoticeActor`;
+    removed `placeholderKindOf`.
   - Updated shared types and admin UI support accompanying the runtime and plugin fixes.

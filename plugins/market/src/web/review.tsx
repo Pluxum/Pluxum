@@ -71,6 +71,7 @@ function errorKeyOfBody(body: unknown): string | undefined {
 	return isRecord(err) && typeof err.key === 'string' ? err.key : undefined
 }
 
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- names the answer's type, as `api.call` does.
 async function getDeskJson<T>(
 	i18n: ReturnType<typeof useLingui>['i18n'],
 	action: string,
@@ -572,7 +573,7 @@ const VERSION_STATUS_LABELS: Readonly<
 }
 
 function LookupPackagePanel({ onDone }: { onDone: (message: string) => void }) {
-	const { t, i18n } = useLingui()
+	const { i18n } = useLingui()
 	const [query, setQuery] = useState('')
 	const [busy, setBusy] = useState(false)
 	const [error, setError] = useState<string>()

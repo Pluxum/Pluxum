@@ -21,9 +21,16 @@ import {
 } from '@pluxum/domain'
 import { definePlugin, type PluginHttpRequestInit } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, count, eq, isNull, lt, lte, or } from 'drizzle-orm'
+import { and, count, eq, isNull, lt, lte, or, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
-import { activitypubTables, apDeliveries, apFollowers, apFollowing, apKeys } from './database.ts'
+import {
+	activitypubTables,
+	apDeliveries,
+	apFollowers,
+	apFollowing,
+	apKeys,
+	apObjects,
+} from './database.ts'
 import { generateActorKeyPair, signRequestHeaders, verifyRequestSignature } from './signatures.ts'
 
 export {
@@ -33,6 +40,7 @@ export {
 	apFollowers,
 	apFollowing,
 	apKeys,
+	apObjects,
 	type ActivityPubTables,
 } from './database.ts'
 
@@ -46,6 +54,8 @@ export const ACTIVITYPUB_EXT_ID = 'forum-activitypub'
 export const ACTIVITYPUB_HOOK_ID = 'forum-activitypub.federate'
 export const ACTIVITYPUB_FOLLOW_NODE = 'activitypub.follow'
 const AP_PRIVATE_KEY_PREFIX = 'ap-key:'
+/** What `ap_keys` holds in place of a private key that is kept as an encrypted secret. */
+const KEY_IN_SECRETS = 'stored-in-secrets'
 const MAX_FOLLOWERS_PER_USER = 500
 const DELIVERY_MAX_ATTEMPTS = 8
 const DELIVERY_CONCURRENCY = 4
@@ -88,6 +98,8 @@ const UnfollowInput = z.object({ actorUri: z.string().min(8).max(500) })
 const UnfollowOutput = z.object({ actorUri: z.string(), unfollowed: z.boolean() })
 type UnfollowOutput = z.infer<typeof UnfollowOutput>
 
+type ActorKeys = Readonly<{ publicKeyPem: string; privateKeyPem: string }>
+
 // Keep service type imports active so `@pluxum/sdk` `Services` augmentation stays visible.
 type _RequiredServices = readonly [ForumApi, ForumApiService, ForumAuth]
 
@@ -103,6 +115,9 @@ export class ForumActivityPubPlugin extends definePlugin({
 	database: activitypubTables,
 }) {
 	private draining = false
+	/** Something was queued while the queue was being worked off. */
+	private drainAgain = false
+	private readonly keyLoads = new Map<string, Promise<ActorKeys>>()
 	private warnedNoOrigin = false
 
 	/** Outbound HTTP request; can be spied on / replaced in tests. */
@@ -135,8 +150,10 @@ export class ForumActivityPubPlugin extends definePlugin({
 					await tx.delete(apKeys).where(eq(apKeys.userId, userId))
 					await tx.delete(apFollowers).where(eq(apFollowers.userId, userId))
 					await tx.delete(apFollowing).where(eq(apFollowing.userId, userId))
+					// Sending one would make a new key for an account that is gone.
+					await tx.delete(apDeliveries).where(eq(apDeliveries.userId, userId))
 				})
-				await this.ctx.secrets.delete(`${AP_PRIVATE_KEY_PREFIX}${userId}`).catch(() => undefined)
+				await this.ctx.secrets.delete(`${AP_PRIVATE_KEY_PREFIX}${userId}`)
 			},
 		})
 		if (this.ctx.config.enabled) {
@@ -251,37 +268,38 @@ export class ForumActivityPubPlugin extends definePlugin({
 		return blocked.some((entry) => hostname === entry || hostname.endsWith(`.${entry}`))
 	}
 
-	private async ensureKeys(
-		userId: string,
-	): Promise<Readonly<{ publicKeyPem: string; privateKeyPem: string }>> {
+	/** An account's key pair, made on first use. One load at a time, so two never make two pairs. */
+	private ensureKeys(userId: string): Promise<ActorKeys> {
+		const running = this.keyLoads.get(userId)
+		if (running) return running
+		const load = this.loadKeys(userId).finally(() => this.keyLoads.delete(userId))
+		this.keyLoads.set(userId, load)
+		return load
+	}
+
+	private async loadKeys(userId: string): Promise<ActorKeys> {
 		const secretKey = `${AP_PRIVATE_KEY_PREFIX}${userId}`
-		const [existing] = await this.ctx.db.select().from(apKeys).where(eq(apKeys.userId, userId))
-		if (existing) {
-			const storedSecret = await this.ctx.secrets.get(secretKey).catch(() => null)
-			if (storedSecret !== null && storedSecret !== '') {
-				return { publicKeyPem: existing.publicKeyPem, privateKeyPem: storedSecret }
-			}
-			// One-time migration from legacy plaintext column to encrypted ctx.secrets.
-			if (existing.privateKeyPem !== '' && existing.privateKeyPem !== 'stored-in-secrets') {
-				await this.ctx.secrets.set(secretKey, existing.privateKeyPem).catch(() => undefined)
+		const [row] = await this.ctx.db.select().from(apKeys).where(eq(apKeys.userId, userId))
+		if (row) {
+			if (row.privateKeyPem !== KEY_IN_SECRETS) {
+				// Stored in the clear by an older version. The row gives it up once the secret is kept.
+				await this.ctx.secrets.set(secretKey, row.privateKeyPem)
 				await this.ctx.db
 					.update(apKeys)
-					.set({ privateKeyPem: 'stored-in-secrets' })
+					.set({ privateKeyPem: KEY_IN_SECRETS })
 					.where(eq(apKeys.userId, userId))
-				return { publicKeyPem: existing.publicKeyPem, privateKeyPem: existing.privateKeyPem }
+				return { publicKeyPem: row.publicKeyPem, privateKeyPem: row.privateKeyPem }
 			}
+			const privateKeyPem = await this.ctx.secrets.get(secretKey)
+			if (privateKeyPem) return { publicKeyPem: row.publicKeyPem, privateKeyPem }
 		}
 		const pair = await generateActorKeyPair()
 		await this.ctx.secrets.set(secretKey, pair.privateKeyPem)
+		const values = { publicKeyPem: pair.publicKeyPem, privateKeyPem: KEY_IN_SECRETS }
 		await this.ctx.db
 			.insert(apKeys)
-			.values({ userId, publicKeyPem: pair.publicKeyPem, privateKeyPem: 'stored-in-secrets' })
-			.onConflictDoNothing()
-		const [stored] = await this.ctx.db.select().from(apKeys).where(eq(apKeys.userId, userId))
-		if (stored && stored.publicKeyPem !== pair.publicKeyPem) {
-			const winner = await this.ctx.secrets.get(secretKey)
-			if (winner) return { publicKeyPem: stored.publicKeyPem, privateKeyPem: winner }
-		}
+			.values({ userId, ...values })
+			.onConflictDoUpdate({ target: apKeys.userId, set: values })
 		return pair
 	}
 
@@ -583,9 +601,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 			return Response.json({ error: 'invalid activity' }, { status: 400 })
 		}
 		const actorUri = activity.actor
-		try {
-			new URL(actorUri)
-		} catch {
+		if (!URL.canParse(actorUri)) {
 			return Response.json({ error: 'invalid actor URI' }, { status: 400 })
 		}
 		if (this.isBlocked(actorUri)) {
@@ -736,11 +752,22 @@ export class ForumActivityPubPlugin extends definePlugin({
 			status: 'pending',
 			nextAttemptAt: new Date(),
 		})
-		void this.drainDeliveries()
+		this.kickDeliveries()
+	}
+
+	/** Starts sending what is due without waiting for it; the job tries again every minute. */
+	private kickDeliveries(): void {
+		this.drainDeliveries().catch((error: unknown) =>
+			this.ctx.log.error('ActivityPub deliveries could not be processed', { error }),
+		)
 	}
 
 	private async drainDeliveries(): Promise<void> {
-		if (this.draining) return
+		if (!this.isEnabled()) return
+		if (this.draining) {
+			this.drainAgain = true
+			return
+		}
 		this.draining = true
 		try {
 			const now = new Date()
@@ -753,16 +780,22 @@ export class ForumActivityPubPlugin extends definePlugin({
 						lt(apDeliveries.updatedAt, cleanupCutoff),
 					),
 				)
-			const due = await this.ctx.db
-				.select()
-				.from(apDeliveries)
-				.where(and(eq(apDeliveries.status, 'pending'), lte(apDeliveries.nextAttemptAt, now)))
-				.limit(DELIVERY_CONCURRENCY * 4)
-			for (let offset = 0; offset < due.length; offset += DELIVERY_CONCURRENCY) {
-				const batch = due.slice(offset, offset + DELIVERY_CONCURRENCY)
-				// oxlint-disable-next-line no-await-in-loop -- intentional concurrency cap.
-				await Promise.allSettled(batch.map((row) => this.attemptDelivery(row)))
-			}
+			let due: Array<typeof apDeliveries.$inferSelect>
+			do {
+				this.drainAgain = false
+				// oxlint-disable-next-line no-await-in-loop -- one batch after the other.
+				due = await this.ctx.db
+					.select()
+					.from(apDeliveries)
+					.where(
+						and(eq(apDeliveries.status, 'pending'), lte(apDeliveries.nextAttemptAt, new Date())),
+					)
+					.orderBy(apDeliveries.nextAttemptAt)
+					.limit(DELIVERY_CONCURRENCY)
+				// Every attempt marks its row delivered, dead or due later, so no row comes up twice.
+				// oxlint-disable-next-line no-await-in-loop -- the batch size caps the connections.
+				await Promise.all(due.map((row) => this.attemptDelivery(row)))
+			} while (due.length > 0 || this.drainAgain)
 		} finally {
 			this.draining = false
 		}
@@ -834,10 +867,12 @@ export class ForumActivityPubPlugin extends definePlugin({
 			.where(eq(apDeliveries.id, row.id))
 	}
 
+	/** Queues an activity for every server that follows the account, and records the `note` it publishes. */
 	private async fanOutActivity(
 		authorId: string,
 		actorUri: string,
 		activity: unknown,
+		note?: typeof apObjects.$inferInsert,
 	): Promise<void> {
 		const followers = await this.ctx.db
 			.select()
@@ -853,99 +888,113 @@ export class ForumActivityPubPlugin extends definePlugin({
 		if (inboxes.length === 0) return
 		const keyId = `${actorUri}#main-key`
 		const activityJson = JSON.stringify(activity)
-		await this.ctx.db.insert(apDeliveries).values(
-			inboxes.map((inboxUri) => ({
-				userId: authorId,
-				keyId,
-				inboxUri,
-				activityJson,
-				attempts: 0,
-				status: 'pending',
-				nextAttemptAt: new Date(),
-			})),
-		)
-		void this.drainDeliveries()
+		await this.ctx.db.transaction(async (tx) => {
+			if (note) await tx.insert(apObjects).values(note).onConflictDoNothing()
+			await tx.insert(apDeliveries).values(
+				inboxes.map((inboxUri) => ({
+					userId: authorId,
+					keyId,
+					inboxUri,
+					activityJson,
+					attempts: 0,
+					status: 'pending',
+					nextAttemptAt: new Date(),
+				})),
+			)
+		})
+		this.kickDeliveries()
 	}
 
 	private async onPostWritten(event: PostAfterWriteEvent): Promise<void> {
 		if (!this.isEnabled()) return
+		switch (event.kind) {
+			case 'thread.created':
+			case 'post.created':
+				return this.publish(event)
+			case 'thread.updated':
+				// Moved out of public sight, its replies go as well.
+				return (await this.isPublic(event))
+					? this.republish(event)
+					: this.withdraw(eq(apObjects.threadId, event.threadId))
+			case 'post.updated':
+				return (await this.isPublic(event))
+					? this.republish(event)
+					: this.withdraw(eq(apObjects.postId, event.postId))
+			case 'post.deleted':
+				return this.withdraw(eq(apObjects.postId, event.postId))
+			case 'thread.deleted':
+				return this.withdraw(eq(apObjects.threadId, event.threadId))
+		}
+	}
+
+	private async isPublic(
+		event: Readonly<{ anonymous: boolean; postId: string }>,
+	): Promise<boolean> {
+		return !event.anonymous && (await this.forum.locatePost(GUEST, event.postId)).isOk()
+	}
+
+	private async publish(
+		event: Extract<PostAfterWriteEvent, Readonly<{ kind: 'thread.created' | 'post.created' }>>,
+	): Promise<void> {
+		if (!(await this.isPublic(event))) return
 		const author = await this.forum.getUser(event.authorId)
 		if (author.isErr()) return
 		const actorUri = this.actorIdFor(author.value.handle)
+		const activity = this.createNoteActivity(actorUri, event)
+		await this.fanOutActivity(
+			event.authorId,
+			actorUri,
+			{ '@context': 'https://www.w3.org/ns/activitystreams', ...activity },
+			{
+				objectUri: activity.object.id,
+				postId: event.postId,
+				threadId: event.threadId,
+				direction: 'outbound',
+				actorUri,
+			},
+		)
+	}
 
-		if (event.kind === 'post.deleted') {
-			const noteId = `${this.origin()}/ap/notes/${event.postId}`
-			await this.fanOutActivity(event.authorId, actorUri, {
-				'@context': 'https://www.w3.org/ns/activitystreams',
-				id: `${noteId}#delete-${randomUUID()}`,
-				type: 'Delete',
-				actor: actorUri,
-				object: noteId,
-			})
-			return
-		}
-		if (event.kind === 'thread.deleted') {
-			const noteId = `${this.origin()}/ap/notes/${event.threadId}`
-			await this.fanOutActivity(event.authorId, actorUri, {
-				'@context': 'https://www.w3.org/ns/activitystreams',
-				id: `${noteId}#delete-${randomUUID()}`,
-				type: 'Delete',
-				actor: actorUri,
-				object: noteId,
-			})
-			return
-		}
-		if (event.kind === 'thread.updated') {
-			const noteId = `${this.origin()}/ap/notes/${event.postId}`
-			const publicOk = await this.forum.locatePost(GUEST, event.postId)
-			if (
-				event.anonymous ||
-				publicOk.isErr() ||
-				(await this.forum.anonymousThreadIds([event.threadId])).size
-			) {
-				await this.fanOutActivity(event.authorId, actorUri, {
-					'@context': 'https://www.w3.org/ns/activitystreams',
-					id: `${noteId}#delete-${randomUUID()}`,
-					type: 'Delete',
-					actor: actorUri,
-					object: noteId,
-				})
-				return
-			}
-			const object = this.noteObject(actorUri, event)
-			await this.fanOutActivity(event.authorId, actorUri, {
-				'@context': 'https://www.w3.org/ns/activitystreams',
-				id: `${object.id}#update-${randomUUID()}`,
-				type: 'Update',
-				actor: actorUri,
-				to: ['https://www.w3.org/ns/activitystreams#Public'],
-				object,
-			})
-			return
-		}
-		if (event.kind === 'post.updated') {
-			const publicOk = await this.forum.locatePost(GUEST, event.postId)
-			if (publicOk.isErr() || (await this.forum.anonymousThreadIds([event.threadId])).size) return
-			const object = this.noteObject(actorUri, event)
-			await this.fanOutActivity(event.authorId, actorUri, {
-				'@context': 'https://www.w3.org/ns/activitystreams',
-				id: `${object.id}#update-${randomUUID()}`,
-				type: 'Update',
-				actor: actorUri,
-				to: ['https://www.w3.org/ns/activitystreams#Public'],
-				object,
-			})
-			return
-		}
-
-		// thread.created / post.created
-		const publicOk = await this.forum.locatePost(GUEST, event.postId)
-		if (publicOk.isErr() || (await this.forum.anonymousThreadIds([event.threadId])).size) return
-		const activity = {
+	/** Sends the new text of a note that was sent before; any other edit stays here. */
+	private async republish(
+		event: Extract<PostAfterWriteEvent, Readonly<{ kind: 'thread.updated' | 'post.updated' }>>,
+	): Promise<void> {
+		const [sent] = await this.ctx.db
+			.select({ actorUri: apObjects.actorUri })
+			.from(apObjects)
+			.where(eq(apObjects.postId, event.postId))
+		if (!sent) return
+		const object = this.noteObject(sent.actorUri, event)
+		await this.fanOutActivity(event.authorId, sent.actorUri, {
 			'@context': 'https://www.w3.org/ns/activitystreams',
-			...this.createNoteActivity(actorUri, event),
+			id: `${object.id}#update-${randomUUID()}`,
+			type: 'Update',
+			actor: sent.actorUri,
+			to: ['https://www.w3.org/ns/activitystreams#Public'],
+			object,
+		})
+	}
+
+	/**
+	 * Asks other servers to delete notes. Only ones that were sent: a request about any other post
+	 * would tell them who wrote an anonymous or private one.
+	 */
+	private async withdraw(which: SQL): Promise<void> {
+		const notes = await this.ctx.db.delete(apObjects).where(which).returning()
+		for (const { objectUri, actorUri } of notes) {
+			const handle = decodeURIComponent(actorUri.slice(actorUri.lastIndexOf('/') + 1))
+			// oxlint-disable-next-line no-await-in-loop -- rarely more than one.
+			const author = await this.forum.findUserByHandle(handle)
+			if (!author) continue
+			// oxlint-disable-next-line no-await-in-loop -- see above.
+			await this.fanOutActivity(author.id, actorUri, {
+				'@context': 'https://www.w3.org/ns/activitystreams',
+				id: `${objectUri}#delete-${randomUUID()}`,
+				type: 'Delete',
+				actor: actorUri,
+				object: objectUri,
+			})
 		}
-		await this.fanOutActivity(event.authorId, actorUri, activity)
 	}
 
 	private async getStatus(principal: Principal, handle: string): Promise<ForumResult<StatusDto>> {

@@ -178,7 +178,7 @@ function stripBlockMarkers(text: string): string {
 function stripInlineDelim(text: string, delim: string): string {
 	if (!text.includes(delim)) return text
 	const dlen = delim.length
-	const firstChar = delim[0]!
+	const firstChar = delim[0]
 	let out = ''
 	let cursor = 0
 	while (cursor < text.length) {
@@ -219,7 +219,7 @@ function stripInlineUnderscore(text: string): string {
 			out += text.slice(cursor)
 			break
 		}
-		const prev = open > 0 ? text[open - 1]! : ''
+		const prev = open > 0 ? text[open - 1] : ''
 		if (prev !== '' && IDENT_CHAR.test(prev)) {
 			out += text.slice(cursor, open + 1)
 			cursor = open + 1
@@ -232,7 +232,7 @@ function stripInlineUnderscore(text: string): string {
 			cursor = open + 1
 			continue
 		}
-		const next = close + 1 < text.length ? text[close + 1]! : ''
+		const next = close + 1 < text.length ? text[close + 1] : ''
 		if (next !== '' && IDENT_CHAR.test(next)) {
 			out += text.slice(cursor, open + 1)
 			cursor = open + 1

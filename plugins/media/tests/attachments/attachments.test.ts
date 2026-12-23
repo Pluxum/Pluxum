@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { resolve } from 'node:path'
 import { ForumApiPlugin, CORE_MIGRATIONS_DIR, ForumCorePlugin } from '@pluxum/core'
 import type { PostDto, ThreadDetailDto, ThreadDto } from '@pluxum/domain'
 import { RuntimeStorageManager } from '@pluxum/runtime'
@@ -10,7 +9,7 @@ import {
 	createTestRuntime,
 	type TestRuntimeHarness,
 } from '@pluxum/runtime/testing'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
 	ATTACHMENTS_EXT_ID,
 	ATTACHMENTS_MIGRATIONS_DIR,
@@ -403,5 +402,42 @@ describe('attachments', () => {
 		} finally {
 			await new Promise<void>((resolveClose) => server.close(() => resolveClose()))
 		}
+	})
+
+	it('finds the uploads older posts link to, in anonymous threads too, and deletes no file', async () => {
+		await using forum = await start()
+		const { harness, core, alice, bob, category } = forum
+		core.registerAnonymityPolicy({ allowsOptIn: () => true, category: () => false })
+		const asAlice = client(harness, alice.id)
+		const upload = async (): Promise<AttachmentItem> =>
+			(
+				await asAlice.post(`/ext/${ATTACHMENTS_EXT_ID}/upload`, {
+					filename: 'a.png',
+					contentType: 'image/png',
+					dataBase64: TINY_PNG.toString('base64'),
+				})
+			).body
+		const linked = await upload()
+		const drafted = await upload()
+		;(
+			await core.createThread(await core.principalOf(alice.id), {
+				categoryId: category.id,
+				title: 'Anonymous',
+				body: `![a](${linked.url})`,
+				anonymous: true,
+			})
+		).unwrap()
+
+		// As an older version left it: links unrecorded.
+		const db = harness.db.drizzle(attachmentsTables)
+		await db.delete(attachmentsTables.postAttachments)
+		await harness.runtime.stop('attachments')
+		await harness.runtime.start('attachments')
+		await vi.waitFor(async () =>
+			expect(await db.select().from(attachmentsTables.postAttachments)).toHaveLength(1),
+		)
+		expect((await client(harness, bob.id).rawGet(linked.url)).status).toBe(200)
+		// A draft may still hold this one.
+		expect((await asAlice.rawGet(drafted.url)).status).toBe(200)
 	})
 })
