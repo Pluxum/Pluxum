@@ -378,8 +378,11 @@ async function bootWebHost(): Promise<HostBootState> {
 		runtime,
 		installer,
 		marketUrl: clientMarketUrl(),
-		// Secret writes need a live sudo grant on the caller's own browser session.
+		// Config and secret writes need a live sudo grant on the caller's own browser session.
 		requireSudoForSecrets: true,
+		// The same rule as for forum writes; without auth only requests without an Origin pass.
+		allowsOrigin: (request) =>
+			runtime.getService('auth')?.allowsOrigin(request) ?? !request.headers.has('origin'),
 		getAdminSessionId: async (request) => {
 			const userId = await authenticatedUserId(request)
 			return userId ? adminSessionKey(userId, request) : null

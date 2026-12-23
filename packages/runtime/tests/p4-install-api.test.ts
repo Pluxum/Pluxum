@@ -88,6 +88,7 @@ function boot(
 		runtime,
 		installer,
 		marketUrl,
+		allowsOrigin: () => true,
 		authorizeAdminActor: (request) => request.headers.get('x-admin'),
 		getAdminSessionId: () => SESSION,
 	})
@@ -278,7 +279,11 @@ describe('plugin install admin API', () => {
 		])
 		expect(denied.map(({ status }) => status)).toEqual([403, 403, 403, 403, 403])
 
-		const { app } = createPluxumHttpApp({ runtime: host.runtime, authorizeAdmin: () => true })
+		const { app } = createPluxumHttpApp({
+			runtime: host.runtime,
+			allowsOrigin: () => true,
+			authorizeAdmin: () => true,
+		})
 		expect((await app.request(REVIEWS, { method: 'POST' })).status).toBe(501)
 		expect(await (await app.request(PLUGINS)).json()).toMatchObject({ installAvailable: false })
 	})

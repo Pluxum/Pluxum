@@ -22,10 +22,13 @@ import type { InstalledPlugin, PluginInstallService } from '../installer/service
 import type { SudoMethod } from '../installer/sudo.ts'
 import {
 	ConfigApplyError,
+	SecretReentryRequiredError,
+	SecretWriteError,
 	type PluginSource,
 	type PluxumRuntime,
 	type PluginStatus,
 	type RegisteredPluginRecord,
+	type SecretInput,
 } from '../lifecycle/container.ts'
 import { runSequential } from '../internal.ts'
 import { PLUGIN_EPOCH_HEADER } from './constants.ts'
@@ -68,6 +71,12 @@ export interface SerializedPluginSummary {
 	readonly provides?: string
 	readonly error?: string
 	readonly missingDependencies?: readonly string[]
+	/** The host cannot run without it, so it cannot be disabled. */
+	readonly protected: boolean
+	/** Running plugins that disabling this one would stop, directly or through each other. */
+	readonly dependents: readonly string[]
+	/** Services it is waiting for. */
+	readonly missing: readonly string[]
 	readonly version?: string
 	readonly source?: PluginSource
 	readonly enabled?: boolean
@@ -108,7 +117,12 @@ export type OidcSudoStartResult =
 	| { readonly ok: false; readonly status?: number; readonly message: string }
 
 /** Built-in plugins the host cannot run without; the admin API refuses to disable them. */
-export const PROTECTED_PLUGIN_IDS: ReadonlySet<string> = new Set(['host-ingress', 'core'])
+export const PROTECTED_PLUGIN_IDS: ReadonlySet<string> = new Set([
+	'host-ingress',
+	'core',
+	'auth',
+	'api',
+])
 
 /** Upper bound on rows a single CSV audit export returns when no page is requested. */
 export const MAX_AUDIT_CSV_EXPORT_ROWS = 5000
@@ -121,7 +135,29 @@ const INGRESS_PREFIXES: Readonly<Record<IngressScope, string>> = {
 	mcp: '/mcp',
 }
 
-export interface CreatePluxumHttpAppOptions {
+/** Whether admin routes can be used at all, and what guards their writes then. */
+export type PluxumHttpAdminAccess =
+	| {
+			/** Without this or `authorizeAdminActor` the runtime admin routes answer 403. */
+			readonly authorizeAdmin?: undefined
+			readonly authorizeAdminActor?: undefined
+			readonly allowsOrigin?: (request: Request) => boolean
+	  }
+	| {
+			/** Decides who may use runtime admin routes. */
+			readonly authorizeAdmin?: (request: Request) => boolean | Promise<boolean>
+			/** Returns the authenticated admin actor ID (or `null` to deny with 403). Takes precedence over `authorizeAdmin`. */
+			readonly authorizeAdminActor?: (request: Request) => string | null | Promise<string | null>
+			/**
+			 * Whether a write may come from the request's `Origin`; a request without the header
+			 * (not a browser) should be allowed. A refused one is answered 403.
+			 */
+			readonly allowsOrigin: (request: Request) => boolean
+	  }
+
+export type CreatePluxumHttpAppOptions = PluxumHttpAppOptions & PluxumHttpAdminAccess
+
+export interface PluxumHttpAppOptions {
 	readonly runtime: PluxumRuntime
 	/** Enables installing plugins from npm; without it those routes answer 501. */
 	readonly installer?: PluginInstallService
@@ -130,15 +166,12 @@ export interface CreatePluxumHttpAppOptions {
 	readonly pluginAssetDirs?: ReadonlyMap<string, string> | (() => ReadonlyMap<string, string>)
 	/** Host routes; they answer wherever no plugin has mounted the scope. */
 	readonly configureRoutes?: (app: Hono) => void
-	/** Decides who may use runtime admin routes. Without it (or `authorizeAdminActor`) those routes answer 403. */
-	readonly authorizeAdmin?: (request: Request) => boolean | Promise<boolean>
-	/** Returns the authenticated admin actor ID (or `null` to deny with 403). Takes precedence over `authorizeAdmin`. */
-	readonly authorizeAdminActor?: (request: Request) => string | null | Promise<string | null>
-	/** Returns the current admin session ID used for sudo status and secret mutation checks. */
+	/** Returns the current admin session ID used for sudo status and config or secret changes. */
 	readonly getAdminSessionId?: (request: Request) => string | null | Promise<string | null>
 	/**
-	 * Whether secret mutations require an active sudo grant. Defaults to `true` (fail closed): without
-	 * `getAdminSessionId` no session can hold a grant, so secret writes answer 403 `SUDO_REQUIRED`.
+	 * Whether config and secret changes require an active sudo grant: either can point a stored
+	 * secret somewhere else. Defaults to `true` (fail closed): without `getAdminSessionId` no session
+	 * can hold a grant, so those writes answer 403 `SUDO_REQUIRED`.
 	 */
 	readonly requireSudoForSecrets?: boolean
 	/**
@@ -206,6 +239,9 @@ async function serializePluginSummary(
 		provides: record.spec.provides,
 		error: record.error?.message,
 		missingDependencies: record.missingDependencies,
+		protected: PROTECTED_PLUGIN_IDS.has(record.id),
+		dependents: runtime.requiredDependents(record.id),
+		missing: record.missingDependencies ?? [],
 		version: record.version,
 		source: record.source,
 		enabled: record.enabled,
@@ -233,6 +269,9 @@ function serializeUnloadedPlugin(
 				? 'failed'
 				: 'stopped',
 		error: record.error ?? undefined,
+		protected: false,
+		dependents: [],
+		missing: [],
 		version: record.version,
 		source: 'external',
 		enabled: record.enabled,
@@ -292,10 +331,6 @@ async function hasRequiredSudo(
 	return options.runtime.getSudo().status(sessionId).active
 }
 
-type SecretInput =
-	| { readonly kind: 'plain'; readonly value: string }
-	| { readonly kind: 'jwe'; readonly jwe: string; readonly kid: string }
-
 /**
  * Reads one secret write: a non-empty plaintext string, or `{ jwe, kid }` encrypted client-side to
  * `GET /secrets/public-key`. `null` means "leave unchanged" (empty string); a string is the error.
@@ -322,6 +357,8 @@ function writeSecret(
 		? runtime.setSecretEncrypted(id, key, input.jwe, input.kid, actorId)
 		: runtime.setSecret(id, key, input.value, actorId)
 }
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error)
@@ -578,6 +615,9 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 	] as const
 	const adminActors = new WeakMap<Request, string | null>()
 	const adminGuard: MiddlewareHandler = async (c, next) => {
+		if (!SAFE_METHODS.has(c.req.method) && options.allowsOrigin?.(c.req.raw) === false) {
+			return c.json({ error: { code: 'forbidden', message: 'Cross-site request refused' } }, 403)
+		}
 		const auth = await resolveAdminActor(c.req.raw, options)
 		if (!auth.allowed) {
 			if (
@@ -597,7 +637,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 
 	const listInstalled = async () => (await options.installer?.listInstalled()) ?? []
 
-	app.get(`${adminBase}/overview`, async (c) => {
+	const readHealth = async (): Promise<'ok' | 'degraded'> => {
 		const summaries = [
 			...options.runtime.list(),
 			...(await listInstalled())
@@ -607,9 +647,14 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		const degraded = summaries.some(
 			({ status }) => status === 'failed' || status === 'missing-deps' || status === 'quarantined',
 		)
+		return degraded ? 'degraded' : 'ok'
+	}
+
+	app.get(`${adminBase}/overview`, async (c) => {
+		const health = await readHealth()
 		const recent = await options.runtime.getAuditStore().list({ limit: 10 })
 		return c.json({
-			health: degraded ? 'degraded' : 'ok',
+			health,
 			version: options.runtime.getVersion(),
 			epoch: options.runtime.getEpoch(),
 			uptimeSeconds: Math.max(0, Math.floor(process.uptime())),
@@ -725,20 +770,17 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 			)
 		}
 
-		if (secretEntries.length > 0 && !(await hasRequiredSudo(c.req.raw, options))) {
+		if (!(await hasRequiredSudo(c.req.raw, options))) {
 			return sudoRequiredResponse(c)
 		}
 
 		const actorId = adminActors.get(c.req.raw) ?? null
-		const configUpdated = body.value !== undefined
 		try {
-			// Secrets-only saves leave the stored config untouched.
-			if (configUpdated) {
-				await options.runtime.updateConfig(id, body.value, {
-					expectedRevision: rawExpectedRevision,
-					actorId,
-				})
-			}
+			await options.runtime.updateConfig(id, body.value, {
+				expectedRevision: rawExpectedRevision,
+				actorId,
+				secrets: secretEntries,
+			})
 		} catch (error) {
 			if (error instanceof ConfigRevisionConflictError) {
 				return c.json(
@@ -753,6 +795,25 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 					409,
 				)
 			}
+			if (error instanceof SecretReentryRequiredError) {
+				return c.json(
+					{
+						error: {
+							code: 'SECRET_REENTRY_REQUIRED',
+							message: error.message,
+							field: error.field,
+							secret: error.secret,
+						},
+					},
+					422,
+				)
+			}
+			if (error instanceof SecretWriteError) {
+				return c.json(
+					{ error: { code: 'secret_write_failed', message: error.message, key: error.key } },
+					failedSecretStatus(error.cause),
+				)
+			}
 			if (isConfigValidationError(error)) {
 				return c.json({ error: { code: 'validation_error', message: error.message } }, 422)
 			}
@@ -762,40 +823,10 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 			return c.json({ error: { code: 'config_apply_failed', message: errorMessage(error) } }, 500)
 		}
 
-		const savedSecrets: string[] = []
-		const failures: Array<{ readonly key: string; readonly error: unknown }> = []
-		await runSequential(secretEntries, async ([key, input]) => {
-			if (failures.length > 0) return
-			try {
-				await writeSecret(options.runtime, id, key, input, actorId)
-				savedSecrets.push(key)
-			} catch (error) {
-				failures.push({ key, error })
-			}
-		})
-
 		const [snapshot, secretKeys] = await Promise.all([
 			options.runtime.getConfigSnapshot(id),
 			options.runtime.listSecretKeys(id),
 		])
-		const failed = failures[0]
-		if (failed) {
-			const { key, error } = failed
-			return c.json(
-				{
-					error: {
-						code: 'secret_write_failed',
-						message: `Secret "${key}" was not saved: ${errorMessage(error)}`,
-						key,
-						configUpdated,
-						savedSecrets,
-						revision: snapshot.revision,
-						secretKeys,
-					},
-				},
-				failedSecretStatus(error),
-			)
-		}
 		return c.json({ ok: true, revision: snapshot.revision, secretKeys })
 	})
 
@@ -837,6 +868,9 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		try {
 			await writeSecret(options.runtime, id, key, input, actorId)
 		} catch (error) {
+			if (error instanceof ConfigApplyError) {
+				return c.json({ error: { code: 'config_apply_failed', message: error.message } }, 422)
+			}
 			return c.json(
 				{ error: { code: 'secret_write_failed', message: errorMessage(error) } },
 				failedSecretStatus(error),
@@ -860,7 +894,14 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		}
 
 		const actorId = adminActors.get(c.req.raw) ?? null
-		await options.runtime.deleteSecret(id, key, actorId)
+		try {
+			await options.runtime.deleteSecret(id, key, actorId)
+		} catch (error) {
+			return c.json(
+				{ error: { code: 'config_apply_failed', message: errorMessage(error) } },
+				error instanceof ConfigApplyError ? 422 : 500,
+			)
+		}
 		const secretKeys = await options.runtime.listSecretKeys(id)
 		return c.json({ ok: true, key, secretKeys })
 	})
@@ -963,9 +1004,9 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		})
 	})
 
-	app.get(`${adminBase}/ops`, (c) => {
+	app.get(`${adminBase}/ops`, async (c) => {
 		return c.json({
-			status: 'ok',
+			status: await readHealth(),
 			version: options.runtime.getVersion(),
 			safeMode: options.runtime.isSafeMode(),
 			restartSuggested: options.runtime.isRestartSuggested(),
@@ -977,13 +1018,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 	app.post(`${adminBase}/ops/:action`, async (c) => {
 		const action = c.req.param('action')
 		const handlers = options.opsHandlers
-		if (!handlers || !Object.hasOwn(handlers, action)) {
-			return c.json(
-				{ error: { code: 'not_found', message: `Unknown ops action "${action}"` } },
-				404,
-			)
-		}
-		const handler = handlers[action]
+		const handler = handlers && Object.hasOwn(handlers, action) ? handlers[action] : undefined
 		if (!handler) {
 			return c.json(
 				{ error: { code: 'not_found', message: `Unknown ops action "${action}"` } },

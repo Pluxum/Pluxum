@@ -177,6 +177,7 @@ describe('@pluxum/runtime/http single-process semantics (P0.2)', () => {
 		expect((await closed.app.request('/api/forum/admin/plugins')).status).toBe(403)
 		const open = createPluxumHttpApp({
 			runtime,
+			allowsOrigin: () => true,
 			authorizeAdmin: (request) => request.headers.get('x-admin') === '1',
 		})
 		expect((await open.app.request('/api/forum/admin/plugins')).status).toBe(403)

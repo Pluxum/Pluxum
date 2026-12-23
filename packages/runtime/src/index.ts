@@ -31,6 +31,9 @@ export {
 	type SecretPublicKey,
 	type SuspendedExternalPlugin,
 	type UpdateConfigOptions,
+	SecretReentryRequiredError,
+	SecretWriteError,
+	type SecretInput,
 } from './lifecycle/container.ts'
 export {
 	addKeyToKeyring,
