@@ -44,10 +44,13 @@ describe('resilientFetch', () => {
 		})
 	})
 
-	it('leaves reads, aborts and answers of actions alone', async () => {
+	it('leaves reads, aborts and answers of actions alone while flushing drafts on action refusals', async () => {
 		const refused = new Response('[]', { status: 400, headers: { 'X-Remix-Response': 'yes' } })
 		vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(refused))
+		const flushed = vi.fn<() => void>()
+		window.addEventListener(DRAFT_FLUSH_EVENT, flushed, { once: true })
 		expect(await resilientFetch(post())).toBe(refused)
+		expect(flushed).toHaveBeenCalledOnce()
 		vi.stubGlobal(
 			'fetch',
 			vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')),

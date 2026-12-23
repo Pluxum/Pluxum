@@ -29,7 +29,7 @@ function railRowClass(active: boolean, pending: boolean): string {
  * The accent bar of the rail's current destination. It carries a view-transition name, so moving
  * from one destination to another slides the bar along the rail.
  */
-export function RailIndicator() {
+function RailIndicator() {
 	return (
 		<span
 			aria-hidden

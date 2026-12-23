@@ -22,12 +22,14 @@ import {
 	Button,
 	ButtonAnchor,
 	ButtonLink,
+	ConfirmDialog,
 	IconButton,
 	FormError,
 	Notice,
 	ActionMenu,
 	type MenuItem,
 } from '@pluxum/ui'
+import { isDraftsAvailable } from '../../lib/drafts'
 import { stepsOutOfHere } from '../../lib/history-trail'
 import { STREAM_LABEL } from '../../lib/stream'
 
@@ -238,6 +240,8 @@ export function MobileThreadBar({
 		navigation.formData?.get('intent') === 'reply' &&
 		navigation.formData?.get('parentId') == null
 	const [replyOpen, setReplyOpen] = useState(false)
+	const [replyText, setReplyText] = useState('')
+	const [confirmDiscard, setConfirmDiscard] = useState(false)
 	const [trackedThreadId, setTrackedThreadId] = useState(threadId)
 	const [wasSubmitting, setWasSubmitting] = useState(false)
 	const [submitCount, setSubmitCount] = useState(0)
@@ -245,6 +249,8 @@ export function MobileThreadBar({
 	if (trackedThreadId !== threadId) {
 		setTrackedThreadId(threadId)
 		setReplyOpen(false)
+		setReplyText('')
+		setConfirmDiscard(false)
 		setWasSubmitting(false)
 	}
 
@@ -254,8 +260,17 @@ export function MobileThreadBar({
 		setWasSubmitting(false)
 		if (replyError === undefined) {
 			setReplyOpen(false)
+			setReplyText('')
 			setSubmitCount((count) => count + 1)
 		}
+	}
+
+	const requestCloseReply = () => {
+		if (!isDraftsAvailable() && replyText.trim() !== '') {
+			setConfirmDiscard(true)
+			return
+		}
+		setReplyOpen(false)
 	}
 
 	useEffect(() => {
@@ -345,41 +360,64 @@ export function MobileThreadBar({
 			</nav>
 
 			{canReply && (
-				<BottomSheet isOpen={replyOpen} onOpenChange={setReplyOpen} title={t`发表回复`}>
-					{(close) => (
-						<Form method="post" className="flex flex-col gap-3">
-							<input type="hidden" name="intent" value="reply" />
-							{locked && (
-								<Notice icon={Lock}>
-									<Trans>主题已锁定，仅版主可回复</Trans>
-								</Notice>
-							)}
-							<FormError message={replyError} />
-							<Composer
-								key={`${threadId}:${submitCount}`}
-								label={t`回复内容`}
-								hideLabel
-								required
-								maxLength={bodyMax}
-								rows={4}
-								placeholder={t`写下你的回复`}
-								autoFocus
-								deferRich
-								draftKey={`reply:${threadId}`}
-							/>
-							{/* Pinned to the sheet's bottom edge, so a short screen (a phone held sideways) never
-							    scrolls the send button out of reach. */}
-							<div className="border-line-soft bg-panel sticky bottom-0 -mx-4 -mb-3 flex justify-end gap-2 border-t px-4 py-3">
-								<Button tone="ghost" onPress={close}>
-									<Trans>取消</Trans>
-								</Button>
-								<Button type="submit" tone="primary" isPending={submitting}>
-									<Trans>发表回复</Trans>
-								</Button>
-							</div>
-						</Form>
-					)}
-				</BottomSheet>
+				<>
+					<BottomSheet
+						isOpen={replyOpen}
+						onOpenChange={(next) => {
+							if (next) setReplyOpen(true)
+							else requestCloseReply()
+						}}
+						title={t`发表回复`}
+					>
+						{() => (
+							<Form method="post" className="flex flex-col gap-3">
+								<input type="hidden" name="intent" value="reply" />
+								{locked && (
+									<Notice icon={Lock}>
+										<Trans>主题已锁定，仅版主可回复</Trans>
+									</Notice>
+								)}
+								<FormError message={replyError} />
+								<Composer
+									key={`${threadId}:${submitCount}`}
+									label={t`回复内容`}
+									hideLabel
+									required
+									maxLength={bodyMax}
+									rows={4}
+									placeholder={t`写下你的回复`}
+									autoFocus
+									deferRich
+									busy={submitting}
+									draftKey={`reply:${threadId}`}
+									onValueChange={setReplyText}
+								/>
+								{/* Pinned to the sheet's bottom edge, so a short screen (a phone held sideways) never
+								    scrolls the send button out of reach. */}
+								<div className="border-line-soft bg-panel sticky bottom-0 -mx-4 -mb-3 flex justify-end gap-2 border-t px-4 py-3">
+									<Button tone="ghost" onPress={requestCloseReply}>
+										<Trans>取消</Trans>
+									</Button>
+									<Button type="submit" tone="primary" isPending={submitting}>
+										<Trans>发表回复</Trans>
+									</Button>
+								</div>
+							</Form>
+						)}
+					</BottomSheet>
+					<ConfirmDialog
+						isOpen={confirmDiscard}
+						onOpenChange={setConfirmDiscard}
+						title={t`放弃正在编写的回复？`}
+						body={t`草稿未保存，关闭后当前内容将会丢失。`}
+						confirmLabel={t`放弃回复`}
+						onConfirm={() => {
+							setConfirmDiscard(false)
+							setReplyOpen(false)
+							setReplyText('')
+						}}
+					/>
+				</>
 			)}
 		</>
 	)

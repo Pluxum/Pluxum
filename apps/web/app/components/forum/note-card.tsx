@@ -15,6 +15,7 @@ import {
 	FormError,
 	MetaItem,
 	MetaList,
+	Notice,
 	Panel,
 	Timestamp,
 	imagesForClick,
@@ -275,7 +276,7 @@ function LatestReply({ reply, href }: { reply: PostDto; href: string }) {
 }
 
 /** What the home route's action answers a note with. */
-type NoteResult = { posted: string } | { noteError: string }
+type NoteResult = { posted: string; pollWarning?: string } | { noteError: string }
 
 /**
  * "发动态": a light box at the top of a feed, like a microblog's. It posts a note (no title, a
@@ -302,6 +303,8 @@ export function NoteComposer({
 	const handled = useRef<string | null>(null)
 	const result = fetcher.state === 'idle' ? fetcher.data : undefined
 	const posted = result !== undefined && 'posted' in result ? result.posted : null
+	const pollWarning =
+		result !== undefined && 'pollWarning' in result ? result.pollWarning : undefined
 	const error = result !== undefined && 'noteError' in result ? result.noteError : undefined
 	useEffect(() => {
 		if (posted === null || handled.current === posted) return
@@ -352,6 +355,11 @@ export function NoteComposer({
 				</div>
 			)}
 			{!open && error !== undefined && <FormError message={error} />}
+			{!open && pollWarning !== undefined && (
+				<Notice tone="warning" className="mt-2">
+					{pollWarning}
+				</Notice>
+			)}
 		</Panel>
 	)
 }

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 /** How long one request may wait on the server for news. */
-export const ACTIVITY_WAIT_S = 25
+const ACTIVITY_WAIT_S = 25
 /**
  * The interval when the server does not hold requests (an older backend, or too many waiting):
  * an answer that comes back at once with nothing new falls back to asking on this timer.
@@ -20,7 +20,7 @@ const ACTIVITY_MAX_DELAY_MS = 5 * 60_000
 const ACTIVITY_HELD_MS = 1_000
 
 /** `path` as a long poll that waits for more than `known`. */
-export function longPollPath(path: string, known: number): string {
+function longPollPath(path: string, known: number): string {
 	return `${path}${path.includes('?') ? '&' : '?'}wait=${ACTIVITY_WAIT_S}&known=${known}`
 }
 

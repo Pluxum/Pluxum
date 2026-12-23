@@ -22,7 +22,7 @@ export function focusFromRequest(request: Request): boolean {
 	return cookieValue(request.headers.get('cookie')) === true
 }
 
-export function focusCookie(on: boolean): string {
+function focusCookie(on: boolean): string {
 	return formatPreferenceCookie(FOCUS_COOKIE, on ? '1' : '0')
 }
 
@@ -60,7 +60,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** Switches focus reading on or off, for every part of the page that follows it. */
-export function setFocusReading(next: boolean): void {
+function setFocusReading(next: boolean): void {
 	writeCookie(next)
 	for (const listener of listeners) listener()
 }

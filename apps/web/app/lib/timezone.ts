@@ -14,7 +14,7 @@ export const TIME_ZONE_COOKIE = 'forum_tz'
 /** What the server uses when it does not know the visitor's zone yet. */
 export const DEFAULT_TIME_ZONE = 'Asia/Shanghai'
 
-export function isTimeZone(value: unknown): value is string {
+function isTimeZone(value: unknown): value is string {
 	if (typeof value !== 'string' || value === '' || value.length > 64) return false
 	try {
 		return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone !== ''
@@ -37,12 +37,12 @@ export function timeZoneFromRequest(request: Pick<Request, 'headers'>): string {
 	return DEFAULT_TIME_ZONE
 }
 
-export function timeZoneCookie(zone: string): string {
+function timeZoneCookie(zone: string): string {
 	return formatPreferenceCookie(TIME_ZONE_COOKIE, encodeURIComponent(zone))
 }
 
 /** The browser's own zone, or null where it cannot say. */
-export function browserTimeZone(): string | null {
+function browserTimeZone(): string | null {
 	const zone: unknown = Intl.DateTimeFormat().resolvedOptions().timeZone
 	return isTimeZone(zone) ? zone : null
 }

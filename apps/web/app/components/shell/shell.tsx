@@ -22,7 +22,7 @@ const LOGIN_ERRORS: Readonly<Record<string, MessageDescriptor>> = {
 }
 
 /** Width of the reading column for standard standalone pages. */
-export const CONTENT_WIDTH = 'mx-auto w-full max-w-[1040px] px-4'
+const CONTENT_WIDTH = 'mx-auto w-full max-w-[1040px] px-4'
 
 /** Top bar, page column and footer around every page, error pages included. */
 export function Shell({

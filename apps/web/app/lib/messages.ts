@@ -137,7 +137,7 @@ function subscribe(listener: Listener): () => void {
 }
 
 /** Seeds the polling cursor from loader data so cold-starting skips already-fetched history. */
-export function seedSeq(seq: number): void {
+function seedSeq(seq: number): void {
 	if (seq > state.seq) state.seq = seq
 }
 

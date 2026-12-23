@@ -107,7 +107,7 @@ const TEXT: Readonly<Record<NoticeKey, (i18n: I18n, params: Params) => string>> 
 }
 
 /** A notification title in the visitor's language, or the API's Chinese one. */
-export function noticeTitle(
+function noticeTitle(
 	i18n: I18n,
 	notice: Readonly<{ title: string; titleKey?: unknown; titleParams?: NoticeParams | null }>,
 ): string {
@@ -116,7 +116,7 @@ export function noticeTitle(
 }
 
 /** The name of a stand-in user (one the API could not look up). */
-export function placeholderName(i18n: I18n, kind: 'unknown' | 'member'): string {
+function placeholderName(i18n: I18n, kind: 'unknown' | 'member'): string {
 	return t(i18n)`${select(kind, { unknown: '未知用户', member: '论坛成员', other: '未知用户' })}`
 }
 
