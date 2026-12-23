@@ -51,6 +51,7 @@ async function open(extensions: string[], replacements: Record<string, string | 
 		],
 		pageConflicts: { greeter: [{ path: '/search', extId: null }] },
 		installAvailable: true,
+		safetyList: null,
 		sudo: { active: true, remainingMs: 60_000, methods: ['password'] },
 		sudoCallback: null,
 		initialStatus: '',

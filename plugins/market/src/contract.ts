@@ -1,0 +1,136 @@
+// What the market answers and its pages and other forums read.
+import { z } from 'zod'
+
+import { ADVISORY_LEVELS, FINDING_CODES, VERSION_STATUSES } from './shared.ts'
+
+/** Why a version did not get listed by itself; `detail` is data (a host, an ID), not a sentence. */
+export const Finding = z.object({ code: z.enum(FINDING_CODES), detail: z.string().optional() })
+export type Finding = z.infer<typeof Finding>
+
+const Text = z.record(z.string(), z.string())
+
+export const Capabilities = z.object({
+	database: z.boolean().optional(),
+	secrets: z.boolean().optional(),
+	storage: z.boolean().optional(),
+	network: z.array(z.string()).readonly().optional(),
+	slots: z.array(z.string()).readonly().optional(),
+	pages: z.array(z.string()).readonly().optional(),
+	permissions: z.array(z.string()).readonly().optional(),
+	hooks: z.array(z.string()).readonly().optional(),
+})
+export type Capabilities = z.infer<typeof Capabilities>
+
+export const Advisory = z.object({
+	id: z.string(),
+	package: z.string(),
+	versions: z.string(),
+	level: z.enum(ADVISORY_LEVELS),
+	reason: Text,
+	fixedIn: z.string().optional(),
+	replacement: z.string().optional(),
+	url: z.string().optional(),
+	publishedAt: z.string(),
+})
+export type Advisory = z.infer<typeof Advisory>
+
+/** A plugin as the catalogue lists it: its newest listed version. */
+export const CatalogEntry = z.object({
+	id: z.string(),
+	package: z.string(),
+	title: Text,
+	description: z.string(),
+	category: z.string().nullable(),
+	version: z.string(),
+	engine: z.string().nullable(),
+	publishedAt: z.string().nullable(),
+	repositoryUrl: z.string(),
+	/** A person looked at this version. */
+	reviewed: z.boolean(),
+	deprecated: z.string().nullable(),
+	/** Worst recall of this version. */
+	advisory: z.enum(ADVISORY_LEVELS).nullable(),
+})
+export type CatalogEntry = z.infer<typeof CatalogEntry>
+
+export const Catalog = z.object({
+	items: z.array(CatalogEntry),
+	total: z.number().int(),
+	pageSize: z.number().int(),
+})
+export type Catalog = z.infer<typeof Catalog>
+
+export const PluginDetail = CatalogEntry.extend({
+	publisher: z.string().nullable(),
+	capabilities: Capabilities,
+	hasBrowserCode: z.boolean(),
+	totalBytes: z.number(),
+	versions: z.array(
+		z.object({
+			version: z.string(),
+			publishedAt: z.string().nullable(),
+			reviewed: z.boolean(),
+			advisory: z.enum(ADVISORY_LEVELS).nullable(),
+		}),
+	),
+	advisories: z.array(Advisory),
+})
+export type PluginDetail = z.infer<typeof PluginDetail>
+
+export const HeldVersion = z.object({
+	package: z.string(),
+	id: z.string(),
+	version: z.string(),
+	/** The listed version it is compared with. */
+	previous: z.string().nullable(),
+	title: Text,
+	description: z.string(),
+	publisher: z.string().nullable(),
+	publishedAt: z.string().nullable(),
+	repositoryUrl: z.string().nullable(),
+	engine: z.string().nullable(),
+	capabilities: Capabilities,
+	hasBrowserCode: z.boolean(),
+	totalBytes: z.number(),
+	findings: z.array(Finding),
+})
+export type HeldVersion = z.infer<typeof HeldVersion>
+
+export const ReviewDesk = z.object({
+	held: z.array(HeldVersion),
+	reports: z.array(
+		z.object({
+			id: z.string(),
+			package: z.string(),
+			pluginId: z.string().nullable(),
+			reason: z.string(),
+			createdAt: z.string(),
+		}),
+	),
+	advisories: z.array(Advisory),
+	failing: z.array(z.object({ package: z.string(), error: z.string() })),
+	/** `null` while there is no key to sign with. */
+	safetyList: z
+		.object({
+			sequence: z.number(),
+			issuedAt: z.string(),
+			/** `<key id>:<public key>`, as PLUXUM_SAFETY_LIST_KEYS takes it. */
+			key: z.string(),
+			url: z.string(),
+		})
+		.nullable(),
+})
+export type ReviewDesk = z.infer<typeof ReviewDesk>
+
+/** What an author needs to know to list a package. */
+export const ListingInfo = z.object({ origin: z.string().nullable() })
+export type ListingInfo = z.infer<typeof ListingInfo>
+
+export const Registered = z.object({
+	package: z.string(),
+	id: z.string(),
+	version: z.string(),
+	status: z.enum(VERSION_STATUSES),
+	findings: z.array(Finding),
+})
+export type Registered = z.infer<typeof Registered>

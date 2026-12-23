@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { PluginInstallError } from './errors.ts'
 import type { NpmAttestation, NpmPluginRelease } from './npm-registry.ts'
-import type { PluginSigstoreInfo } from './review.ts'
+import type { PluginSigstoreInfo, PluginSourceRepository } from './review.ts'
 
 const PROVENANCE_PREDICATE_PREFIX = 'https://slsa.dev/provenance/'
 const VERIFY_TIMEOUT_MS = 15_000
@@ -10,6 +10,7 @@ const VERIFY_TIMEOUT_MS = 15_000
 export interface SigstoreIdentity {
 	readonly issuer?: string
 	readonly subject?: string
+	readonly repository?: PluginSourceRepository
 }
 
 export type SigstoreVerify = (bundle: unknown) => Promise<SigstoreIdentity>
@@ -28,6 +29,36 @@ const StatementSchema = z.object({
 	subject: z.array(z.object({ name: z.string(), digest: z.record(z.string(), z.string()) })),
 })
 
+/**
+ * Certificate fields sigstore fills in from the CI job's token. The signed statement has the same
+ * facts, but that one is written by the job itself.
+ */
+const REPOSITORY_URL_OID = '1.3.6.1.4.1.57264.1.12'
+const REPOSITORY_ID_OID = '1.3.6.1.4.1.57264.1.15'
+const REPOSITORY_OWNER_ID_OID = '1.3.6.1.4.1.57264.1.17'
+
+interface CertificateField {
+	readonly oid?: { readonly id: readonly number[] }
+	readonly value: Uint8Array
+}
+
+/** Reads the source repository out of the extensions of a verified signing certificate. */
+export function readSourceRepository(
+	fields: readonly CertificateField[],
+): PluginSourceRepository | undefined {
+	const read = (oid: string): string | null => {
+		const value = fields.find((field) => field.oid?.id.join('.') === oid)?.value
+		const length = value?.[1]
+		// Each is one DER UTF8String: a tag, the length in one or more bytes, the text.
+		if (value === undefined || value[0] !== 0x0c || length === undefined) return null
+		return Buffer.from(value.subarray(length < 0x80 ? 2 : 2 + (length & 0x7f))).toString('utf8')
+	}
+	const url = read(REPOSITORY_URL_OID)
+	return url
+		? { url, id: read(REPOSITORY_ID_OID), ownerId: read(REPOSITORY_OWNER_ID_OID) }
+		: undefined
+}
+
 /** Verifies against the public sigstore instance; its trust root is cached in `tufCachePath`. */
 export function createSigstoreVerify(options: { readonly tufCachePath: string }): SigstoreVerify {
 	return async (bundle) => {
@@ -41,6 +72,7 @@ export function createSigstoreVerify(options: { readonly tufCachePath: string })
 			return {
 				issuer: signer.identity?.extensions?.issuer,
 				subject: signer.identity?.subjectAlternativeName,
+				repository: readSourceRepository(signer.identity?.oids ?? []),
 			}
 		} catch (error) {
 			const refused =
@@ -120,6 +152,7 @@ export async function verifyNpmProvenance(
 		verified: true,
 		issuer: identity.issuer,
 		subject: identity.subject,
+		repository: identity.repository,
 		transparencyLogUrl:
 			logIndex === undefined ? undefined : `https://search.sigstore.dev/?logIndex=${logIndex}`,
 	}

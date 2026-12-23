@@ -15,7 +15,9 @@ import {
 } from '@pluxum/ui'
 
 import type { Route } from './+types/admin-plugin-install'
+import { MarketBrowser } from '../components/admin/market-browser'
 import { PageConflicts } from '../components/admin/page-conflicts'
+import { Advisories } from '../components/admin/plugin-safety'
 import { AdminSudoButton, AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
 import { StageLink } from '../components/stage/stage'
 import {
@@ -32,6 +34,7 @@ import {
 	type InstallFailure,
 	type PageConflict,
 	type PluginInstallOutcome,
+	type PluginOriginChange,
 	type PluginReview,
 	type PluginReviewCapabilities,
 	type PluginReviewMigration,
@@ -81,11 +84,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 						review.capabilities?.pages ?? [],
 					),
 		reviewExpired: reviewResult !== null && !reviewResult.ok,
+		marketUrl: process.env.PLUXUM_MARKET_URL?.trim() || null,
 	}
 }
 
 export default function AdminPluginInstallRoute({ loaderData }: Route.ComponentProps) {
-	const { sudo, sudoCallback, packageName, review, pageConflicts, reviewExpired } = loaderData
+	const { sudo, sudoCallback, packageName, review, pageConflicts, reviewExpired, marketUrl } =
+		loaderData
 	return (
 		<AdminPluginInstallView
 			key={review?.reviewId ?? ''}
@@ -95,6 +100,7 @@ export default function AdminPluginInstallRoute({ loaderData }: Route.ComponentP
 			review={review}
 			pageConflicts={pageConflicts}
 			reviewExpired={reviewExpired}
+			marketUrl={marketUrl}
 		/>
 	)
 }
@@ -106,6 +112,7 @@ export function AdminPluginInstallView({
 	review,
 	pageConflicts,
 	reviewExpired,
+	marketUrl = null,
 }: {
 	sudo: AdminSudoStatus
 	sudoCallback: string | null
@@ -113,6 +120,8 @@ export function AdminPluginInstallView({
 	review: PluginReview | null
 	pageConflicts: readonly PageConflict[]
 	reviewExpired: boolean
+	/** Origin of the plugin market this forum uses, if any. */
+	marketUrl?: string | null
 }) {
 	const adminSudo = useAdminSudo(sudo, sudoCallback)
 	return (
@@ -130,7 +139,7 @@ export function AdminPluginInstallView({
 				</Notice>
 			)}
 			{review === null ? (
-				<FetchForm packageName={packageName} />
+				<FetchForm packageName={packageName} marketUrl={marketUrl} />
 			) : (
 				<>
 					<AdminSudoPanel sudo={adminSudo} />
@@ -146,7 +155,7 @@ export function AdminPluginInstallView({
 	)
 }
 
-function FetchForm({ packageName }: { packageName: string }) {
+function FetchForm({ packageName, marketUrl }: { packageName: string; marketUrl: string | null }) {
 	const { t, i18n } = useLingui()
 	const navigate = useStageNavigate()
 	const [name, setName] = useState(packageName)
@@ -154,13 +163,13 @@ function FetchForm({ packageName }: { packageName: string }) {
 	const [pending, setPending] = useState(false)
 	const [failure, setFailure] = useState<InstallFailure | null>(null)
 
-	const submit = async () => {
-		if (pending || name.trim() === '') return
+	const submit = async (wanted: string, wantedVersion: string) => {
+		if (pending || wanted === '') return
 		setPending(true)
 		setFailure(null)
 		const result = await mutateAdminRuntimeJson<PluginReview>('/admin/plugin-reviews', {
 			method: 'POST',
-			body: JSON.stringify({ name: name.trim(), version: version.trim() || undefined }),
+			body: JSON.stringify({ name: wanted, version: wantedVersion || undefined }),
 		})
 		setPending(false)
 		if (!result.ok) {
@@ -171,60 +180,73 @@ function FetchForm({ packageName }: { packageName: string }) {
 	}
 
 	return (
-		<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
-			<div>
-				<h2 className="text-ink-strong text-heading font-bold">
-					<Trans>从 npm 安装插件</Trans>
-				</h2>
-				<p className="text-ink-weak mt-1 text-meta">
-					<Trans>先下载并检查，不会运行任何代码。确认审阅内容后才会安装。</Trans>
-				</p>
-			</div>
-			<form
-				className="flex flex-wrap items-end gap-2"
-				onSubmit={(event) => {
-					event.preventDefault()
-					void submit()
-				}}
-			>
-				<label className="flex min-w-0 flex-[2] basis-64 flex-col gap-1">
-					<span className="text-ink-weak text-meta">
-						<Trans>npm 包名</Trans>
-					</span>
-					<input
-						name="name"
-						value={name}
-						onChange={(event) => setName(event.currentTarget.value)}
-						placeholder="@scope/pluxum-plugin-example"
-						autoComplete="off"
-						spellCheck={false}
-						className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
-					/>
-				</label>
-				<label className="flex min-w-0 flex-1 basis-32 flex-col gap-1">
-					<span className="text-ink-weak text-meta">
-						<Trans>版本（可不填）</Trans>
-					</span>
-					<input
-						name="version"
-						value={version}
-						onChange={(event) => setVersion(event.currentTarget.value)}
-						placeholder="latest"
-						autoComplete="off"
-						spellCheck={false}
-						className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
-					/>
-				</label>
-				<Button type="submit" tone="primary" isPending={pending} isDisabled={name.trim() === ''}>
-					{t`下载并审阅`}
-				</Button>
-			</form>
-			{failure && (
-				<Notice tone="danger" animate>
-					<span className="break-words">{describeInstallFailure(failure, i18n)}</span>
-				</Notice>
+		<>
+			<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
+				<div>
+					<h2 className="text-ink-strong text-heading font-bold">
+						<Trans>从 npm 安装插件</Trans>
+					</h2>
+					<p className="text-ink-weak mt-1 text-meta">
+						<Trans>先下载并检查，不会运行任何代码。确认审阅内容后才会安装。</Trans>
+					</p>
+				</div>
+				<form
+					className="flex flex-wrap items-end gap-2"
+					onSubmit={(event) => {
+						event.preventDefault()
+						void submit(name.trim(), version.trim())
+					}}
+				>
+					<label className="flex min-w-0 flex-[2] basis-64 flex-col gap-1">
+						<span className="text-ink-weak text-meta">
+							<Trans>npm 包名</Trans>
+						</span>
+						<input
+							name="name"
+							value={name}
+							onChange={(event) => setName(event.currentTarget.value)}
+							placeholder="@scope/pluxum-plugin-example"
+							autoComplete="off"
+							spellCheck={false}
+							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
+						/>
+					</label>
+					<label className="flex min-w-0 flex-1 basis-32 flex-col gap-1">
+						<span className="text-ink-weak text-meta">
+							<Trans>版本（可不填）</Trans>
+						</span>
+						<input
+							name="version"
+							value={version}
+							onChange={(event) => setVersion(event.currentTarget.value)}
+							placeholder="latest"
+							autoComplete="off"
+							spellCheck={false}
+							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
+						/>
+					</label>
+					<Button type="submit" tone="primary" isPending={pending} isDisabled={name.trim() === ''}>
+						{t`下载并审阅`}
+					</Button>
+				</form>
+				{failure && (
+					<Notice tone="danger" animate>
+						<span className="break-words">{describeInstallFailure(failure, i18n)}</span>
+					</Notice>
+				)}
+			</Panel>
+			{marketUrl !== null && (
+				<MarketBrowser
+					marketUrl={marketUrl}
+					busy={pending}
+					onPick={(picked) => {
+						setName(picked)
+						setVersion('')
+						void submit(picked, '')
+					}}
+				/>
 			)}
-		</Panel>
+		</>
 	)
 }
 
@@ -261,6 +283,11 @@ function ReviewDetails({
 							? `v${review.version}`
 							: `v${review.installedVersion} → v${review.version}`}
 					</Tag>
+					{review.marketReviewed && (
+						<Tag tone="success">
+							<Trans>市场已审核</Trans>
+						</Tag>
+					)}
 				</div>
 				<dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
 					<Fact label={<Trans>npm 包</Trans>}>
@@ -294,6 +321,8 @@ function ReviewDetails({
 						<Trans>作者已弃用这个版本：{review.deprecated}</Trans>
 					</Notice>
 				)}
+				<Advisories advisories={review.advisories} />
+				<OriginChanges changes={review.originChanges} />
 				<Provenance review={review} />
 			</Panel>
 
@@ -384,6 +413,49 @@ function Provenance({ review }: { review: PluginReview }) {
 						</a>
 					</>
 				)}
+			</p>
+		</Notice>
+	)
+}
+
+function OriginChangeText({ change }: { change: PluginOriginChange }) {
+	const { kind, previous, current } = change
+	if (kind === 'publisher-changed') {
+		const next = current ?? '—'
+		return (
+			<Trans>
+				npm 发布账号从 {previous} 变成了 {next}
+			</Trans>
+		)
+	}
+	if (kind === 'provenance-lost') {
+		return <Trans>已安装的版本能证明由 {previous} 构建，这个版本没有来源证明</Trans>
+	}
+	return previous === current ? (
+		<Trans>仓库地址还是 {previous}，但已经不是原来那个仓库或主人</Trans>
+	) : (
+		<Trans>
+			构建它的仓库从 {previous} 变成了 {current}
+		</Trans>
+	)
+}
+
+function OriginChanges({ changes }: { changes: readonly PluginOriginChange[] }) {
+	if (changes.length === 0) return null
+	return (
+		<Notice tone="danger" icon={ShieldAlert}>
+			<p className="font-bold">
+				<Trans>来源和已安装的版本不同</Trans>
+			</p>
+			<ul className="mt-1 list-disc pl-4 text-meta">
+				{changes.map((change) => (
+					<li key={change.kind} className="break-words">
+						<OriginChangeText change={change} />
+					</li>
+				))}
+			</ul>
+			<p className="mt-1 text-meta">
+				<Trans>作者可能换了发布方式，也可能账号或仓库被他人控制。先向作者核实。</Trans>
 			</p>
 		</Notice>
 	)
@@ -502,11 +574,18 @@ function ConfirmPanel({
 	const navigate = useStageNavigate()
 	const [overrideCooldown, setOverrideCooldown] = useState(false)
 	const [acknowledgeSql, setAcknowledgeSql] = useState(false)
+	const [acknowledgeOrigin, setAcknowledgeOrigin] = useState(false)
+	const originChanged = review.originChanges.length > 0
+	const recalled = review.advisories.some(
+		({ level }) => level === 'blocked' || level === 'malicious',
+	)
 	const [pending, setPending] = useState<'install' | 'discard' | null>(null)
 	const [failure, setFailure] = useState<InstallFailure | null>(null)
 	const over = failure?.code !== undefined && FINAL_FAILURES.has(failure.code)
 	const consented =
-		(!review.cooldownBlocked || overrideCooldown) && (!review.hasDestructiveSql || acknowledgeSql)
+		(!review.cooldownBlocked || overrideCooldown) &&
+		(!review.hasDestructiveSql || acknowledgeSql) &&
+		(!originChanged || acknowledgeOrigin)
 	const cooldownHours = Math.round(review.cooldownMs / 3_600_000)
 	const reviewPath = `/admin/plugin-reviews/${encodeURIComponent(review.reviewId)}`
 
@@ -519,6 +598,7 @@ function ConfirmPanel({
 				reviewDigest: review.reviewDigest,
 				overrideCooldown,
 				acknowledgeDestructiveSql: acknowledgeSql,
+				acknowledgeOriginChange: acknowledgeOrigin,
 			}),
 		})
 		setPending(null)
@@ -544,6 +624,11 @@ function ConfirmPanel({
 					<Trans>
 						这个版本发布不足 {cooldownHours} 小时，出问题的版本往往在这段时间内被发现。仍要安装。
 					</Trans>
+				</Consent>
+			)}
+			{originChanged && (
+				<Consent checked={acknowledgeOrigin} onChange={setAcknowledgeOrigin}>
+					<Trans>我已核实来源为什么变了，仍要升级。</Trans>
 				</Consent>
 			)}
 			{review.hasDestructiveSql && (
@@ -576,7 +661,7 @@ function ConfirmPanel({
 					type="button"
 					tone="primary"
 					isPending={pending === 'install'}
-					isDisabled={!unlocked || !consented || over || pending === 'discard'}
+					isDisabled={!unlocked || !consented || recalled || over || pending === 'discard'}
 					onPress={() => void confirm()}
 				>
 					{review.installedVersion === null ? (

@@ -31,6 +31,9 @@ const REVIEW: PluginReview = {
 	integrity: 'sha512-x',
 	publisher: 'alice',
 	publishedAt: '2026-12-01T00:00:00.000Z',
+	marketReviewed: false,
+	originChanges: [],
+	advisories: [],
 	cooldownBlocked: false,
 	cooldownMs: 86_400_000,
 	fileCount: 3,
@@ -167,6 +170,7 @@ describe('install review page', () => {
 					reviewDigest: 'digest-1',
 					overrideCooldown: false,
 					acknowledgeDestructiveSql: false,
+					acknowledgeOriginChange: false,
 				},
 			},
 		])
@@ -212,6 +216,53 @@ describe('install review page', () => {
 		})
 	})
 
+	it('needs a consent for an upgrade that comes from somewhere else', async () => {
+		await renderReview({
+			installedVersion: '1.0.0',
+			originChanges: [
+				{ kind: 'provenance-lost', previous: 'https://github.com/acme/greeter', current: null },
+				{ kind: 'publisher-changed', previous: 'alice', current: 'mallory' },
+			],
+		})
+		expect(container.textContent).toContain('来源和已安装的版本不同')
+		expect(container.textContent).toContain('npm 发布账号从 alice 变成了 mallory')
+		expect(button('升级到 v1.1.0').disabled).toBe(true)
+		await click(container.querySelector<HTMLInputElement>('input[type=checkbox]')!)
+		await click(button('升级到 v1.1.0'))
+		expect(requests[0]?.body).toMatchObject({ acknowledgeOriginChange: true })
+	})
+
+	it('says when a repository kept its address but not its owner', async () => {
+		const url = 'https://github.com/acme/greeter'
+		await renderReview({
+			installedVersion: '1.0.0',
+			originChanges: [{ kind: 'repository-changed', previous: url, current: url }],
+		})
+		expect(container.textContent).toContain('已经不是原来那个仓库或主人')
+	})
+
+	it('shows what the market says and never installs a recalled version', async () => {
+		const advisory = {
+			id: 'PXSA-2026-0001',
+			package: '@acme/greeter',
+			versions: '<1.2.0',
+			reason: { 'zh-CN': '可以读到私信', en: 'Reads private messages' },
+			fixedIn: '1.2.0',
+			publishedAt: '2026-12-20T00:00:00.000Z',
+		}
+		await renderReview({
+			marketReviewed: true,
+			advisories: [{ ...advisory, level: 'vulnerable' }],
+		})
+		expect(container.textContent).toContain('市场已审核')
+		expect(container.textContent).toContain('可以读到私信')
+		expect(container.textContent).toContain('v1.2.0 已修复')
+		expect(button('安装 v1.1.0').disabled).toBe(false)
+
+		await renderReview({ advisories: [{ ...advisory, level: 'blocked' }] })
+		expect(button('安装 v1.1.0').disabled).toBe(true)
+	})
+
 	it('stays locked without re-authentication', async () => {
 		await renderReview({}, false)
 		expect(button('安装 v1.1.0').disabled).toBe(true)
@@ -254,6 +305,8 @@ describe('installed versions', () => {
 						{ version: '1.1.0', installedAt: '2026-12-02T00:00:00.000Z', active: true },
 						{ version: '1.0.0', installedAt: '2026-12-01T00:00:00.000Z', active: false },
 					],
+					advisories: [],
+					quarantined: false,
 				}}
 				onChanged={onChanged}
 				onSudoRequired={onSudoRequired}

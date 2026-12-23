@@ -30,10 +30,19 @@ export interface SymlinkViolation {
 	readonly reason: LinkViolationReason
 }
 
+export interface PluginSourceRepository {
+	readonly url: string
+	/** The forge's own numbers. A freed repository name can be registered again, these cannot. */
+	readonly id: string | null
+	readonly ownerId: string | null
+}
+
 export interface PluginSigstoreInfo {
 	readonly verified: boolean
 	readonly issuer?: string
 	readonly subject?: string
+	/** The repository the CI job ran for, as the certificate names it. */
+	readonly repository?: PluginSourceRepository
 	readonly transparencyLogUrl?: string
 	readonly error?: string
 }

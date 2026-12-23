@@ -1,7 +1,10 @@
 import type { Context, Hono } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { PluginInstallError } from '../installer/errors.ts'
+import { searchMarket } from '../installer/market-catalog.ts'
+import type { PluginOriginChange } from '../installer/origin.ts'
 import type { PluginSigstoreInfo } from '../installer/review.ts'
+import type { PluginAdvisory } from '../installer/safety-list.ts'
 import type {
 	InstalledPlugin,
 	PendingPluginInstall,
@@ -29,6 +32,11 @@ export interface SerializedPluginReview {
 	readonly deprecated?: string
 	/** Absent when the package was published without provenance. */
 	readonly provenance?: PluginSigstoreInfo
+	/** The market reviewed exactly this tarball. */
+	readonly marketReviewed: boolean
+	/** Signs that someone else made this version than the installed one; confirming needs consent. */
+	readonly originChanges: readonly PluginOriginChange[]
+	readonly advisories: readonly PluginAdvisory[]
 	readonly cooldownBlocked: boolean
 	readonly cooldownMs: number
 	readonly fileCount: number
@@ -59,6 +67,20 @@ export interface SerializedInstalledPlugin {
 		readonly installedAt: string
 		readonly active: boolean
 	}>
+	/** What the safety list says about the active version, worst first. */
+	readonly advisories: readonly PluginAdvisory[]
+	/** Stopped because it was recalled as malicious. */
+	readonly quarantined: boolean
+}
+
+/** An installed plugin the safety list warns about. */
+export interface SerializedPluginAlert {
+	readonly pluginId: string
+	readonly packageName: string
+	readonly version: string
+	readonly title?: Readonly<Record<string, string>>
+	readonly quarantined: boolean
+	readonly advisory: PluginAdvisory
 }
 
 function serializeReview(pending: PendingPluginInstall): SerializedPluginReview {
@@ -80,6 +102,9 @@ function serializeReview(pending: PendingPluginInstall): SerializedPluginReview 
 		publishedAt: review.publishedAt,
 		deprecated: pending.deprecated,
 		provenance: review.sigstore,
+		marketReviewed: review.marketReviewed,
+		originChanges: pending.originChanges,
+		advisories: pending.advisories,
 		cooldownBlocked: review.cooldownBlocked,
 		cooldownMs: review.cooldownMs,
 		fileCount: review.fileCount,
@@ -124,7 +149,13 @@ export function serializeInstalledPlugin(plugin: InstalledPlugin): SerializedIns
 			installedAt: entry.installedAt.toISOString(),
 			active: entry.active,
 		})),
+		advisories: plugin.advisories,
+		quarantined: isQuarantined(plugin),
 	}
+}
+
+export function isQuarantined({ record }: InstalledPlugin): boolean {
+	return record.status === 'quarantined'
 }
 
 export function sudoRequiredResponse(c: Context): Response {
@@ -137,6 +168,26 @@ export function sudoRequiredResponse(c: Context): Response {
 		},
 		403,
 	)
+}
+
+async function readSafety(installer: PluginInstallService) {
+	const [list, installed] = await Promise.all([
+		installer.getSafetyStatus(),
+		installer.listInstalled(),
+	])
+	return {
+		list,
+		alerts: installed.flatMap((plugin): SerializedPluginAlert[] =>
+			plugin.advisories.map((advisory) => ({
+				pluginId: plugin.record.id,
+				packageName: plugin.packageName,
+				version: plugin.record.version,
+				title: titleOf(plugin),
+				quarantined: isQuarantined(plugin),
+				advisory,
+			})),
+		),
+	}
 }
 
 function badRequest(c: Context, message: string): Response {
@@ -158,6 +209,8 @@ export interface PluginInstallRoutesOptions {
 	readonly installer: PluginInstallService | undefined
 	readonly actorOf: (request: Request) => string | null
 	readonly sessionOf: (request: Request) => Promise<string | null>
+	/** Origin of the plugin market whose catalogue admins may search. */
+	readonly marketUrl: string | undefined
 }
 
 /**
@@ -246,6 +299,7 @@ export function mountPluginInstallRoutes(app: Hono, options: PluginInstallRoutes
 				actorId: actorOf(c.req.raw),
 				overrideCooldown: body.overrideCooldown === true,
 				acknowledgeDestructiveSql: body.acknowledgeDestructiveSql === true,
+				acknowledgeOriginChange: body.acknowledgeOriginChange === true,
 			})
 			return c.json({
 				ok: true,
@@ -255,6 +309,64 @@ export function mountPluginInstallRoutes(app: Hono, options: PluginInstallRoutes
 				previousVersion: result.previousVersion,
 				epoch: runtime.getEpoch(),
 			})
+		}),
+	)
+
+	app.get(
+		`${adminBase}/plugin-market`,
+		handle(async (c, installer) => {
+			if (options.marketUrl === undefined) {
+				return c.json({ error: { code: 'not_found', message: 'No plugin market is set' } }, 404)
+			}
+			const page = Number(c.req.query('page') ?? '1')
+			const [found, installed] = await Promise.all([
+				searchMarket(options.marketUrl, {
+					q: (c.req.query('q') ?? '').slice(0, 100),
+					page: Number.isSafeInteger(page) && page > 0 ? page : 1,
+				}),
+				installer.listInstalled(),
+			])
+			const versionOf = new Map(
+				installed.map((plugin) => [plugin.packageName, plugin.record.version]),
+			)
+			return c.json({
+				...found,
+				items: found.items.map((item) => ({
+					...item,
+					installedVersion: versionOf.get(item.package) ?? null,
+				})),
+			})
+		}),
+	)
+
+	const safetyBase = `${adminBase}/plugin-safety`
+
+	app.get(
+		safetyBase,
+		handle(async (c, installer) => c.json(await readSafety(installer))),
+	)
+
+	app.put(
+		safetyBase,
+		handle(async (c, installer) => {
+			const body = await readBody(c)
+			if (typeof body?.autoDisable !== 'boolean') {
+				return badRequest(c, 'Body must be { autoDisable: boolean }')
+			}
+			await installer.setAutoDisable({
+				enabled: body.autoDisable,
+				sessionId: (await sessionOf(c.req.raw)) ?? '',
+				actorId: actorOf(c.req.raw),
+			})
+			return c.json(await readSafety(installer))
+		}),
+	)
+
+	app.post(
+		`${safetyBase}/check`,
+		handle(async (c, installer) => {
+			await installer.checkSafety()
+			return c.json(await readSafety(installer))
 		}),
 	)
 

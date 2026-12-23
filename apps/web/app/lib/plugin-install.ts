@@ -2,6 +2,8 @@
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 
+import type { PluginAdvisory } from './plugin-safety'
+
 export interface PluginSqlFinding {
 	readonly kind: string
 	readonly line: number
@@ -47,6 +49,11 @@ export interface PluginReview {
 		readonly subject?: string
 		readonly transparencyLogUrl?: string
 	}
+	/** The market reviewed exactly this package file. */
+	readonly marketReviewed: boolean
+	/** Signs that someone else made this version than the installed one. */
+	readonly originChanges: readonly PluginOriginChange[]
+	readonly advisories: readonly PluginAdvisory[]
 	readonly cooldownBlocked: boolean
 	readonly cooldownMs: number
 	readonly fileCount: number
@@ -59,6 +66,12 @@ export interface PluginReview {
 	readonly dependencies: Readonly<Record<string, string>>
 	readonly hasDestructiveSql: boolean
 	readonly migrations: readonly PluginReviewMigration[]
+}
+
+export interface PluginOriginChange {
+	readonly kind: 'provenance-lost' | 'repository-changed' | 'publisher-changed'
+	readonly previous: string
+	readonly current: string | null
 }
 
 /** A plugin page whose address is taken: by another extension, or by the host itself (null). */
@@ -131,6 +144,8 @@ const INSTALL_ERRORS: Readonly<Record<string, { label: MessageDescriptor; reason
 	STAGED_FILES_CHANGED: { label: msg`插件文件在审阅后被改动，请重新获取` },
 	COOLDOWN_BLOCKED: { label: msg`发布时间过短，需确认跳过等待期` },
 	DESTRUCTIVE_SQL_UNCONFIRMED: { label: msg`需先确认会丢失数据的 SQL` },
+	ORIGIN_CHANGE_UNCONFIRMED: { label: msg`需先确认来源变化` },
+	ADVISORY_BLOCKED: { label: msg`这个版本已被召回，不能安装`, reason: true },
 	MISSING_SERVICES: { label: msg`插件依赖的服务没有运行`, reason: true },
 	SERVICE_CONFLICT: { label: msg`插件提供的服务已由其他插件提供`, reason: true },
 	SAFE_MODE: { label: msg`安全模式下不能安装插件` },

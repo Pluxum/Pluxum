@@ -5,11 +5,14 @@ import { useLayoutEffect, useRef } from 'react'
 import { data, Outlet, useLocation, type ShouldRevalidateFunctionArgs } from 'react-router'
 
 import type { Route } from './+types/admin'
+import { MaliciousPlugins } from '../components/admin/plugin-safety'
 import { StageLink } from '../components/stage/stage'
 import { PageHeader, SegmentNav, TabIndicator } from '@pluxum/ui'
+import { fetchAdminRuntimeJson } from '../lib/admin-p4'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
+import { NO_PLUGIN_SAFETY, type PluginSafety } from '../lib/plugin-safety'
 import { onlyPanelChanged } from '../lib/revalidate'
 import { pageTitle } from '../lib/site'
 import { defineStage } from '../lib/stage'
@@ -58,7 +61,11 @@ export async function loader({ request }: Route.LoaderArgs) {
 			status: viewer.user === null ? 401 : 403,
 		})
 	}
-	return { manageRoles: viewer.can.manageRoles }
+	const safety = await fetchAdminRuntimeJson<PluginSafety>(request, '/admin/plugin-safety')
+	return {
+		manageRoles: viewer.can.manageRoles,
+		pluginSafety: safety.ok ? safety.value : NO_PLUGIN_SAFETY,
+	}
 }
 
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
@@ -68,7 +75,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
 export default function AdminRoute({ loaderData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
 	const { pathname } = useLocation()
-	const { manageRoles } = loaderData
+	const { manageRoles, pluginSafety } = loaderData
 	const current = SECTIONS.find((section) =>
 		[section, ...section.pages].some((entry) => isUnder(pathname, entry.to)),
 	)
@@ -126,6 +133,7 @@ export default function AdminRoute({ loaderData }: Route.ComponentProps) {
 					})}
 				</nav>
 			)}
+			<MaliciousPlugins alerts={pluginSafety.alerts} />
 			<Outlet />
 		</>
 	)

@@ -228,8 +228,17 @@ describe('admin-p4 helpers', () => {
 				{ id: 'd', status: 'missing-deps' },
 				{ id: 'e', status: 'stopped' },
 				{ id: 'f', status: 'registered' },
+				{ id: 'g', status: 'quarantined' },
 			]),
-		).toEqual({ total: 6, running: 2, failed: 1, missingDeps: 1, stopped: 1, registered: 1 })
+		).toEqual({
+			total: 7,
+			running: 2,
+			failed: 1,
+			missingDeps: 1,
+			quarantined: 1,
+			stopped: 1,
+			registered: 1,
+		})
 
 		expect(ADMIN_OPS_ACTION_CATALOG.map((item) => item.key)).toEqual([
 			'redis-ping',

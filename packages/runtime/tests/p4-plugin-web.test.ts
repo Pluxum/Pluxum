@@ -107,6 +107,15 @@ describe('frontends of installed plugins (P4)', () => {
 		expect(await (await get(`${after}/client.mjs`)).text()).toContain('two')
 	})
 
+	it('stops serving the frontend of a recalled plugin, also to open pages', async () => {
+		await install('1.0.0', { 'dist/web/client.mjs': client('one') })
+		const mount = runtime.listWebFrontends()[0]?.bundle.mountId ?? ''
+		const get = assets()
+		expect((await get(`${mount}/client.mjs`)).status).toBe(200)
+		await runtime.suspendExternal('hello', { withdrawWeb: true })
+		expect((await get(`${mount}/client.mjs`)).status).toBe(404)
+	})
+
 	it('renders with server.mjs when the plugin ships one', async () => {
 		await install('1.0.0', {
 			'dist/web/client.mjs': client('browser'),

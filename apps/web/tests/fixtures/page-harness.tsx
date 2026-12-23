@@ -117,6 +117,13 @@ export async function renderPage(container: HTMLElement, pathname: string, meta:
 						loader: routeLoader,
 						Component: Page,
 					},
+					{
+						path: ':p1/:p2/:p3',
+						id: 'routes/plugin-page-3',
+						handle: pluginPageHandle,
+						loader: routeLoader,
+						Component: Page,
+					},
 				],
 			},
 		],

@@ -34,6 +34,7 @@ import {
 	ForumOgPlugin,
 	OG_WORKER_FILE,
 } from '@pluxum/media'
+import { ForumMarketPlugin, MARKET_MIGRATIONS_DIR } from '@pluxum/market'
 import {
 	ANNOTATIONS_MIGRATIONS_DIR,
 	BOUNTY_MIGRATIONS_DIR,
@@ -74,6 +75,7 @@ import {
 	createPgliteRuntimeDatabase,
 	loadOrCreateKeyringFile,
 	parseRedisConnectionsEnv,
+	parseSafetyListEnv,
 	PgConfigStore,
 	PgSecretStore,
 	PluginInstallService,
@@ -367,12 +369,14 @@ async function bootWebHost(): Promise<HostBootState> {
 				runtime,
 				pluginsDir: resolve(dataDir, 'plugins'),
 				registry: process.env.PLUXUM_NPM_REGISTRY?.trim() || undefined,
+				safetyList: parseSafetyListEnv(process.env),
 			}),
 	)
 
 	const { app: httpApp, ingress } = createPluxumHttpApp({
 		runtime,
 		installer,
+		marketUrl: process.env.PLUXUM_MARKET_URL?.trim() || undefined,
 		// Secret writes need a live sudo grant on the caller's own browser session.
 		requireSudoForSecrets: true,
 		getAdminSessionId: async (request) => {
@@ -543,6 +547,10 @@ async function bootWebHost(): Promise<HostBootState> {
 		['search', ForumSearchPlugin, { migrations: SEARCH_MIGRATIONS_DIR }],
 		['og', ForumOgPlugin],
 		['activitypub', ForumActivityPubPlugin, { migrations: ACTIVITYPUB_MIGRATIONS_DIR }],
+		// Only the site that runs the market needs it; every other forum just reads it.
+		...(process.env.PLUXUM_MARKET_SERVER?.trim() === 'true'
+			? [['market', ForumMarketPlugin, { migrations: MARKET_MIGRATIONS_DIR }] as const]
+			: []),
 	]
 	for (const [id, ctor, options] of builtIns) {
 		if (!runtime.getState(id)) runtime.registerBuiltIn(ctor, options)
@@ -551,6 +559,7 @@ async function bootWebHost(): Promise<HostBootState> {
 
 	await runtime.startAll()
 	bindReauthHandler()
+	const stopSafetyChecks = installer.startSafetyChecks()
 
 	const apiFetch = createInProcessFetch(httpApp)
 	setInProcessApiFetch((request) => apiFetch(request))
@@ -562,6 +571,7 @@ async function bootWebHost(): Promise<HostBootState> {
 	const shutdown = async () => {
 		if (closing) return
 		closing = true
+		stopSafetyChecks()
 		await runtime.close().catch(() => {})
 		await redis?.close().catch(() => {})
 		await db.close().catch(() => {})

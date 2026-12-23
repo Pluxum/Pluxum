@@ -51,7 +51,7 @@ export function Shell({
 		: `${CONTENT_WIDTH} flex-1 py-5 lg:py-8`
 	return (
 		<div
-			className={`flex min-h-screen flex-col${isSplitStage ? ' lg:h-dvh lg:overflow-hidden' : ''}`}
+			className={`flex min-h-screen flex-col${isSplitStage ? ' lg:h-dvh lg:overflow-hidden' : ' overflow-x-clip'}`}
 		>
 			<StageMotionSync />
 			<NavigationProgress />

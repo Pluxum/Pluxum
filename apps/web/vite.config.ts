@@ -23,6 +23,7 @@ const WEB_SSR_EXTERNALS = [
 	'@pluxum/moderation',
 	'@pluxum/modes',
 	'@pluxum/notifications',
+	'@pluxum/market',
 	'@pluxum/media',
 	'@pluxum/search',
 	'@pluxum/runtime',

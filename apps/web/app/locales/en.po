@@ -189,8 +189,8 @@ msgid "{days} 天后的回复"
 msgstr "{days, plural, one {Reply after # day} other {Reply after # days}}"
 
 #: ../../packages/ui/src/api-errors.ts
-msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} bot {机器人账号} other {内容}}不存在"
-msgstr "{entity, select, category {Category} user {User} post {Post} thread {Thread} floor {Floor} report {Report} notification {Notification} file {File} conversation {Conversation} tag {Topic} collection {Collection} poll {Poll} annotation {Annotation} fork {Fork} bounty {Bounty} capsule {Time capsule} scheduled_post {Scheduled post} token {Access token} webhook {Webhook} bot {Bot account} other {Item}} not found"
+msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {插件} bot {机器人账号} other {内容}}不存在"
+msgstr "{entity, select, category {Category} user {User} post {Post} thread {Thread} floor {Floor} report {Report} notification {Notification} file {File} conversation {Conversation} tag {Topic} collection {Collection} poll {Poll} annotation {Annotation} fork {Fork} bounty {Bounty} capsule {Time capsule} scheduled_post {Scheduled post} token {Access token} webhook {Webhook} plugin {Plugin} bot {Bot account} other {Item}} not found"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
@@ -582,13 +582,30 @@ msgstr "npm has no such package or version"
 msgid "npm 包"
 msgstr "npm package"
 
+#: ../../plugins/market/src/web/review.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "npm 包名"
 msgstr "npm package name"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "npm 发布账号：{publisher}"
+msgstr "npm publisher: {publisher}"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "npm 发布账号从 {previous} 变成了 {next}"
+msgstr "The npm publisher changed from {previous} to {next}"
+
 #: app/lib/admin-catalog.ts
 msgid "Open Graph 分享图"
 msgstr "Open Graph cards"
+
+#: ../../plugins/market/src/web/labels.tsx
+msgid "OSV 漏洞库有记录"
+msgstr "Known to the OSV database"
+
+#: ../../plugins/market/src/web/listing.tsx
+msgid "package.json 里有 pluxum 字段，写明 id 和 engine。插件 id 先到先得。"
+msgstr "package.json has a pluxum field with an id and an engine. Plugin ids are first come, first served."
 
 #: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "PNG、JPEG、WebP 或 GIF"
@@ -626,6 +643,11 @@ msgstr "TL2 Member"
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL3 核心成员"
 msgstr "TL3 Regular"
+
+#: ../../plugins/market/src/web/labels.tsx
+#: app/components/admin/plugin-safety.tsx
+msgid "v{fixedIn} 已修复，请升级。"
+msgstr "Fixed in v{fixedIn}. Please upgrade."
 
 #: app/lib/admin-catalog.ts
 msgid "Web Push 桌面推送"
@@ -670,6 +692,7 @@ msgid "上一张"
 msgstr "Previous image"
 
 #: ../../packages/ui/src/pager.tsx
+#: app/components/admin/market-browser.tsx
 msgid "上一页"
 msgstr "Previous page"
 
@@ -689,6 +712,16 @@ msgstr "Upload failed. Try again"
 msgid "上传头像"
 msgstr "Upload avatar"
 
+#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/listing.tsx
+msgid "上架插件"
+msgstr "List a plugin"
+
+#. placeholder {0}: list.error
+#: app/components/admin/plugin-safety.tsx
+msgid "上次检查失败，仍在使用已有的清单：{0}"
+msgstr "The last check failed; the list already on this site stays in use: {0}"
+
 #: app/routes/admin-site.tsx
 msgid "上移 {name}"
 msgstr "Move {name} up"
@@ -702,6 +735,7 @@ msgid "下一张"
 msgstr "Next image"
 
 #: ../../packages/ui/src/pager.tsx
+#: app/components/admin/market-browser.tsx
 msgid "下一页"
 msgstr "Next page"
 
@@ -717,6 +751,7 @@ msgstr "The download does not match the checksum published on npm, so it was rej
 msgid "下载原图"
 msgstr "Download original"
 
+#: app/components/admin/market-browser.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "下载并审阅"
 msgstr "Download and review"
@@ -906,6 +941,8 @@ msgstr "Thread collections"
 msgid "主题模式"
 msgstr "Thread Modes"
 
+#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: app/lib/admin-catalog.ts
 msgid "举报"
@@ -927,14 +964,27 @@ msgstr "Reports"
 msgid "举报审核与封禁"
 msgstr "Reports & bans"
 
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "举报插件"
+msgstr "Report plugin"
+
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报状态筛选"
 msgstr "Report status filter"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "举报理由"
+msgstr "Reason for the report"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报队列"
 msgstr "Report queue"
 
+#: ../../plugins/market/src/web/listing.tsx
+msgid "之后"
+msgstr "Afterwards"
+
+#: ../../plugins/market/src/web/labels.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "事件"
 msgstr "Events"
@@ -996,9 +1046,17 @@ msgstr "Fork new topic from #{0}"
 msgid "从 npm 安装插件"
 msgstr "Install a plugin from npm"
 
+#: app/components/admin/market-browser.tsx
+msgid "从市场挑选"
+msgstr "Pick from the market"
+
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "从收藏夹移出"
 msgstr "Remove from collection"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "仓库地址还是 {previous}，但已经不是原来那个仓库或主人"
+msgstr "The repository address is still {previous}, but it is no longer the same repository or owner"
 
 #: app/components/composer/rich-editor.tsx
 msgid "代码块"
@@ -1049,6 +1107,15 @@ msgstr "Size"
 msgid "作用版块"
 msgstr "Target category"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "作者可能换了发布方式，也可能账号或仓库被他人控制。先向作者核实。"
+msgstr "The author may have changed how they publish, or someone else may control the account or repository. Check with the author first."
+
+#: ../../plugins/market/src/web/catalog.tsx
+#: app/components/admin/market-browser.tsx
+msgid "作者已弃用"
+msgstr "Deprecated by its author"
+
 #. placeholder {0}: review.deprecated
 #: app/routes/admin-plugin-install.tsx
 msgid "作者已弃用这个版本：{0}"
@@ -1066,6 +1133,7 @@ msgstr "Your trust level has been upgraded to TL{level}"
 msgid "你离开期间"
 msgstr "While you were away"
 
+#: ../../plugins/market/src/web/labels.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "使用"
 msgstr "Used"
@@ -1129,6 +1197,10 @@ msgstr "Trust level override"
 #: app/routes/home.tsx
 msgid "信息流"
 msgstr "Feed"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "修复版本（可不填）"
+msgstr "Fixed in (optional)"
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "修改"
@@ -1359,6 +1431,10 @@ msgstr "Close new thread"
 msgid "关闭提示"
 msgstr "Dismiss notice"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "关闭自动停用"
+msgstr "Turn off automatic disabling"
+
 #: app/routes/admin-plugins.tsx
 msgid "关闭详情（Esc）"
 msgstr "Close details (Esc)"
@@ -1366,6 +1442,14 @@ msgstr "Close details (Esc)"
 #: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "关闭错误提示"
 msgstr "Dismiss error"
+
+#: app/routes/admin-overview.tsx
+msgid "其中 {quarantined} 个因安全问题停用"
+msgstr "{quarantined} stopped for security reasons"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "其他站点这样使用它："
+msgstr "Other sites use it like this:"
 
 #: app/lib/admin-catalog.ts
 msgid "内存 / Redis 缓存"
@@ -1878,6 +1962,14 @@ msgstr "Uninstall plugin {pluginId}?"
 msgid "原因"
 msgstr "Reason"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "原因（中文）"
+msgstr "Reason (Chinese)"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "原因（英文，可不填）"
+msgstr "Reason (English, optional)"
+
 #: app/components/forum/post-history.tsx
 msgid "原文"
 msgstr "Original"
@@ -1914,6 +2006,10 @@ msgstr "New thread"
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "发布主题奖励"
 msgstr "New topic reward"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "发布于 <0/>"
+msgstr "Published <0/>"
 
 #: app/routes/admin-ops.tsx
 msgid "发布到期的定时帖，解锁到期的时间胶囊"
@@ -2029,6 +2125,7 @@ msgstr "Unfollow"
 
 #: ../../packages/ui/src/overlay.tsx
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
+#: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
@@ -2112,6 +2209,10 @@ msgstr "Unpin"
 msgid "取消采纳"
 msgstr "Unaccept answer"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "受影响的版本（semver 范围）"
+msgstr "Affected versions (semver range)"
+
 #: app/components/admin/installed-versions.tsx
 msgid "只切换代码。数据库保持现状，新版本做过的改动不会撤销。"
 msgstr "Only the code is switched. The database stays as it is, and changes made by the newer version are not undone."
@@ -2143,6 +2244,23 @@ msgstr "You can only manage roles and accounts that rank below you"
 #: app/routes/admin-category.tsx
 msgid "只读"
 msgstr "Read-only"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "召回"
+msgstr "Recall"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "召回 {target}？"
+msgstr "Recall {target}?"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "召回一个插件"
+msgstr "Recall a plugin"
+
+#: ../../plugins/market/src/web/labels.tsx
+#: app/components/admin/plugin-safety.tsx
+msgid "可以换用 <0>{replacement}</0>。"
+msgstr "You can use <0>{replacement}</0> instead."
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "可在发帖或回复工具栏中设置定时发布或时间胶囊。"
@@ -2195,6 +2313,10 @@ msgstr "Name"
 #: app/lib/admin-catalog.ts
 msgid "否"
 msgstr "No"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "含在访客浏览器里运行的代码"
+msgstr "Contains code that runs in visitors' browsers"
 
 #: app/components/composer/composer.tsx
 msgid "含复杂语法，已保持源码模式"
@@ -2292,6 +2414,10 @@ msgstr "Rollback plugin"
 msgid "回答获选发放悬赏"
 msgstr "Bounty awarded"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "因它自动停用的插件会在各站点下次检查时恢复运行。"
+msgstr "Plugins stopped because of it start again when each site next checks the list."
+
 #: ../../packages/ui/src/lightbox.tsx
 #: ../../plugins/media/src/attachments/web/attachments/attachments.tsx
 #: ../../plugins/media/src/attachments/web/attachments/shared.ts
@@ -2309,6 +2435,14 @@ msgstr "Uploads & avatars"
 #: ../../packages/ui/src/api-errors.ts
 msgid "图片文件内容与格式不符"
 msgstr "The image does not match its format"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "在 npm 上查看说明"
+msgstr "Read about it on npm"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "在 npm 上看文件"
+msgstr "See its files on npm"
 
 #: app/components/composer/rich-editor.tsx
 msgid "在下方插入行"
@@ -2335,6 +2469,10 @@ msgstr "Show a badge beside names"
 msgid "在线在场"
 msgstr "Presence"
 
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "在自己站点的“后台 › 插件 › 安装”里填写这个包名："
+msgstr "On your own site, enter this package name under Admin › Plugins › Install:"
+
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "垃圾广告或恶意推广"
 msgstr "Spam or malicious promotion"
@@ -2346,6 +2484,10 @@ msgstr "Profile"
 #: app/routes/admin-overview.tsx
 msgid "基础设施"
 msgstr "Infrastructure"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "声明的能力"
+msgstr "Declared capabilities"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "处理举报"
@@ -2367,6 +2509,7 @@ msgstr "Resolve and delete content"
 msgid "备注：{resolutionNote}"
 msgstr "Note: {resolutionNote}"
 
+#: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "备注（可选）"
 msgstr "Note (optional)"
@@ -2436,6 +2579,10 @@ msgstr "Avatars must be PNG, JPEG, WebP or GIF images"
 msgid "头像图片不能超过 {limit}"
 msgstr "The avatar cannot be larger than {limit}"
 
+#: ../../plugins/market/src/web/listing.tsx
+msgid "如实声明用到的能力和联网地址。"
+msgstr "It declares the capabilities and network addresses it really uses."
+
 #: app/lib/admin-catalog.ts
 msgid "媒体"
 msgstr "Media"
@@ -2454,6 +2601,14 @@ msgstr "Sluggish"
 #: app/routes/admin-plugins.tsx
 msgid "存在需重启生效的变更"
 msgstr "Restart required for pending changes"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "它做了什么？在哪里能看到？"
+msgstr "What does it do, and where can it be seen?"
+
+#: app/routes/admin-plugins.tsx
+msgid "安全停用"
+msgstr "Stopped for security"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
@@ -2478,6 +2633,15 @@ msgstr "Plugins cannot be installed in safe mode"
 msgid "安全模式已启用"
 msgstr "Safe mode enabled"
 
+#: ../../plugins/market/src/web/review.tsx
+#: app/components/admin/plugin-safety.tsx
+msgid "安全清单"
+msgstr "Safety list"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "安装"
+msgstr "Install"
+
 #. placeholder {0}: review.version
 #: app/routes/admin-plugin-install.tsx
 msgid "安装 v{0}"
@@ -2486,6 +2650,14 @@ msgstr "Install v{0}"
 #: app/routes/admin-plugin-install.tsx
 msgid "安装前需验证身份"
 msgstr "Verify your identity before installing"
+
+#: ../../plugins/market/src/web/labels.tsx
+msgid "安装包有问题"
+msgstr "Something is wrong with the package"
+
+#: ../../plugins/market/src/web/labels.tsx
+msgid "安装包里有链接文件"
+msgstr "The package contains links"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
@@ -2572,6 +2744,10 @@ msgstr "Denied"
 msgid "审核"
 msgstr "Moderation"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "审核备注"
+msgstr "Review note"
+
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核日志"
 msgstr "Moderation log"
@@ -2625,6 +2801,7 @@ msgstr "Password must be at least {min} characters"
 msgid "密码验证"
 msgstr "Verified by password"
 
+#: ../../plugins/market/src/web/labels.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugin-install.tsx
 msgid "密钥"
@@ -2743,6 +2920,7 @@ msgstr "Show more"
 msgid "展开剩余 {hidden} 条回复"
 msgstr "{hidden, plural, one {Show # more reply} other {Show # more replies}}"
 
+#: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "已举报"
 msgstr "Reported"
@@ -2761,6 +2939,11 @@ msgstr "Stopped"
 msgid "已停止 {0}"
 msgstr "Stopped {0}"
 
+#: ../../plugins/market/src/web/labels.tsx
+#: app/lib/plugin-safety.ts
+msgid "已停止维护"
+msgstr "No longer maintained"
+
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgid "已关注"
@@ -2769,6 +2952,14 @@ msgstr "Following"
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "已关注的远程账号"
 msgstr "Following Remote Accounts"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "已关闭自动停用"
+msgstr "Automatic disabling is off"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "已关闭自动停用：恶意插件只会提示，会继续运行。"
+msgstr "Automatic disabling is off: a malicious plugin only raises a warning and keeps running."
 
 #. placeholder {0}: change.version
 #: app/components/admin/installed-versions.tsx
@@ -2827,9 +3018,25 @@ msgstr "Short link copied"
 msgid "已复制链接"
 msgstr "Link copied"
 
+#: app/components/admin/market-browser.tsx
+msgid "已安装"
+msgstr "Installed"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "已安装的插件被确认为恶意时，会自动停用并保留数据。"
+msgstr "An installed plugin confirmed as malicious is disabled automatically. Its data is kept."
+
 #: app/components/admin/installed-versions.tsx
 msgid "已安装的版本"
 msgstr "Installed versions"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "已安装的版本能证明由 {previous} 构建，这个版本没有来源证明"
+msgstr "The installed version is proven to be built from {previous}; this version has no provenance"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "已审核"
+msgstr "Reviewed"
 
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "已封禁"
@@ -2838,6 +3045,10 @@ msgstr "Banned"
 #: app/components/forum/spoilers.tsx
 msgid "已展开剧透，点击隐藏"
 msgstr "Spoiler revealed, click to hide"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "已开启自动停用"
+msgstr "Automatic disabling is on"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "已截止"
@@ -2867,6 +3078,10 @@ msgstr "Another role already has this weight"
 msgid "已有账号？登录"
 msgstr "Have an account? Sign in"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "已检查安全清单"
+msgstr "Safety list checked"
+
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
 msgid "已注册"
@@ -2879,6 +3094,11 @@ msgstr "Deleted member"
 #: app/routes/admin-ops.tsx
 msgid "已清空 {cleared} 张"
 msgstr "cleared {cleared, plural, one {# card} other {# cards}}"
+
+#: ../../plugins/market/src/web/labels.tsx
+#: app/lib/plugin-safety.ts
+msgid "已禁止安装"
+msgstr "Installation blocked"
 
 #: app/routes/admin-plugins.tsx
 msgid "已禁用"
@@ -2899,6 +3119,10 @@ msgstr "Cached"
 #: app/components/forum/post-history.tsx
 msgid "已编辑"
 msgstr "edited"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "已自动停用，数据保留。它运行时能读到站点的全部数据和密钥：请重启 Pluxum 清除内存中的代码，并更换数据库密码、存储和登录等密钥。"
+msgstr "Disabled automatically; its data is kept. While it ran it could read all of the site's data and secrets: restart Pluxum to clear its code from memory, and change the database password and the storage and sign-in secrets."
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/posts/src/web/solved/solved.tsx
@@ -2962,6 +3186,11 @@ msgstr "Scheduling is unavailable when a poll, bounty, or live mode is attached"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已驳回"
 msgstr "Dismissed"
+
+#: app/components/admin/market-browser.tsx
+#: app/routes/admin-plugin-install.tsx
+msgid "市场已审核"
+msgstr "Reviewed by the market"
 
 #: app/routes/home.tsx
 msgid "帖子"
@@ -3028,6 +3257,10 @@ msgstr "Enable selection annotations"
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "开启现场模式"
 msgstr "Start Live Mode"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "开启自动停用"
+msgstr "Turn on automatic disabling"
 
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "开始"
@@ -3119,6 +3352,10 @@ msgstr "Pending Scheduled Posts"
 msgid "待处理"
 msgstr "Open"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "待审核"
+msgstr "Waiting for review"
+
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "待确认"
 msgstr "Pending"
@@ -3146,9 +3383,18 @@ msgstr "Summarizing…"
 msgid "总结讨论"
 msgstr "Summarize"
 
+#: app/lib/admin-catalog.ts
+msgid "恢复误判的插件"
+msgstr "Restore a plugin recalled by mistake"
+
 #: app/routes/admin-site.tsx
 msgid "恢复默认"
 msgstr "Reset"
+
+#: ../../plugins/market/src/web/labels.tsx
+#: app/lib/plugin-safety.ts
+msgid "恶意插件"
+msgstr "Malicious plugin"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "恶意灌水或偏离主题"
@@ -3222,6 +3468,10 @@ msgid "我关注的人"
 msgstr "People I follow"
 
 #: app/routes/admin-plugin-install.tsx
+msgid "我已核实来源为什么变了，仍要升级。"
+msgstr "I checked why the source changed and still want to upgrade."
+
+#: app/routes/admin-plugin-install.tsx
 msgid "我已看过标红的 SQL，了解它们可能删除数据。"
 msgstr "I have read the SQL marked in red and understand that it may delete data."
 
@@ -3256,6 +3506,14 @@ msgstr "The poll must close within {days} days"
 #: ../../plugins/social/src/web/messages/messages.tsx
 msgid "所有人"
 msgstr "Everyone"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "所有使用安全清单的站点都会收到这条召回，最迟约 6 小时内生效。"
+msgstr "Every site that uses the safety list gets this recall, within about 6 hours."
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "所有使用安全清单的站点都会禁止安装它，并自动停用已经装上的，最迟约 6 小时内生效。"
+msgstr "Every site that uses the safety list refuses to install it and stops it where it is installed, within about 6 hours."
 
 #: app/routes/thread.tsx
 msgid "所有回复会一并删除。"
@@ -3295,6 +3553,10 @@ msgstr "Annotation content"
 msgid "批注加载失败，请重试。"
 msgstr "Failed to load annotations. Please try again."
 
+#: ../../plugins/market/src/web/listing.tsx
+msgid "把下面的文件存为仓库里的 .github/workflows/market.yml，然后在 GitHub 的 Actions 页面手动运行一次，选择 register。市场凭 GitHub 签发的身份确认仓库是你的，不需要账号或密钥。"
+msgstr "Save the file below as .github/workflows/market.yml in your repository, then run it once by hand on GitHub's Actions page and choose register. GitHub's signed identity proves that the repository is yours; no account or key is needed."
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "投票"
 msgstr "Poll"
@@ -3324,6 +3586,7 @@ msgstr "Collapse categories"
 msgid "报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms"
 msgstr "Errors, or startup ≥ 200 ms / runtime ≥ 100 ms"
 
+#: ../../plugins/market/src/web/review.tsx
 #: app/components/admin/permission-check.tsx
 msgid "拒绝"
 msgstr "Denied"
@@ -3351,6 +3614,14 @@ msgstr "Filter by status"
 #: app/routes/admin-users.tsx
 msgid "按角色筛选"
 msgstr "Filter by role"
+
+#: ../../plugins/market/src/web/labels.tsx
+msgid "换了仓库或主人"
+msgstr "Another repository or owner"
+
+#: ../../plugins/market/src/web/labels.tsx
+msgid "换了发布账号"
+msgstr "Another npm publisher"
 
 #: app/components/forum/role-manager.tsx
 #: app/routes/admin-user.tsx
@@ -3387,6 +3658,7 @@ msgstr "Push failed. Try again"
 msgid "推送通知"
 msgstr "Push notifications"
 
+#: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "提交举报"
@@ -3410,6 +3682,14 @@ msgstr "Sudo session"
 msgid "插件"
 msgstr "Plugins"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "插件 {name} v{version} 被确认为恶意插件，仍在使用"
+msgstr "Plugin {name} v{version} is confirmed malicious and still in use"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "插件 {name} v{version} 被确认为恶意插件，已停用"
+msgstr "Plugin {name} v{version} is confirmed malicious and has been disabled"
+
 #: app/components/admin/installed-versions.tsx
 msgid "插件 {pluginId} 已卸载"
 msgstr "Plugin {pluginId} uninstalled"
@@ -3417,6 +3697,10 @@ msgstr "Plugin {pluginId} uninstalled"
 #: app/lib/plugin-install.ts
 msgid "插件 ID 与内置插件冲突"
 msgstr "The plugin ID belongs to a built-in plugin"
+
+#: ../../plugins/market/src/web/labels.tsx
+msgid "插件 ID 变了"
+msgstr "The plugin ID changed"
 
 #: app/lib/plugin-install.ts
 msgid "插件与当前 Pluxum 版本不兼容"
@@ -3446,6 +3730,14 @@ msgstr "The plugin failed to start; the previous state was restored"
 msgid "插件声明了 npm 依赖，但不会自动安装；如果作者没有把它们打包进来，插件会启动失败："
 msgstr "The plugin declares npm dependencies, which are not installed automatically. If the author did not bundle them, the plugin will fail to start:"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "插件审核"
+msgstr "Plugin review"
+
+#: ../../plugins/market/src/web/listing.tsx
+msgid "插件已从公开的 GitHub 仓库用 Actions 发布到 npm，并带有来源证明（可信发布会自动带上）。"
+msgstr "The plugin was published to npm by Actions from a public GitHub repository, with provenance (trusted publishing adds it by itself)."
+
 #: app/routes/admin-plugins.tsx
 msgid "插件已停用"
 msgstr "Plugin disabled"
@@ -3453,6 +3745,10 @@ msgstr "Plugin disabled"
 #: app/routes/admin-plugins.tsx
 msgid "插件已启用"
 msgstr "Plugin enabled"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "插件市场"
+msgstr "Plugin market"
 
 #: app/lib/plugin-install.ts
 msgid "插件提供的服务已由其他插件提供"
@@ -3470,14 +3766,24 @@ msgstr "Plugin version"
 msgid "插件状态加载失败：{pluginsError}"
 msgstr "Failed to load plugins: {pluginsError}"
 
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "插件由作者从 npm 发布，安装时站点直接从 npm 下载。"
+msgstr "Authors publish plugins on npm, and sites download them from npm directly."
+
 #: app/routes/admin-plugins.tsx
 msgid "插件管理接口尚未接入"
 msgstr "Plugin management endpoint not connected"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "插件能读写整个站点。“已审核”表示有人看过这个版本，不保证没有问题。"
+msgstr "A plugin can read and change the whole site. “Reviewed” means that someone looked at this version, not that it is free of problems."
 
 #: app/components/composer/rich-editor.tsx
 msgid "插入表格"
 msgstr "Insert table"
 
+#: ../../plugins/market/src/web/catalog.tsx
+#: app/components/admin/market-browser.tsx
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/site-footer.tsx
 #: app/lib/hotkeys.ts
@@ -3515,6 +3821,10 @@ msgstr "Search keywords"
 msgid "搜索功能未启用"
 msgstr "Search is not enabled"
 
+#: app/components/admin/market-browser.tsx
+msgid "搜索市场里的插件"
+msgstr "Search the market"
+
 #: app/components/palette/command-palette.tsx
 msgid "搜索帖子中…"
 msgstr "Searching posts…"
@@ -3523,6 +3833,7 @@ msgstr "Searching posts…"
 msgid "搜索或输入命令"
 msgstr "Search or command"
 
+#: ../../plugins/market/src/web/catalog.tsx
 #: app/routes/admin-plugins.tsx
 msgid "搜索插件"
 msgstr "Search plugins"
@@ -3561,6 +3872,14 @@ msgstr "Undo"
 #: app/components/admin/members.tsx
 msgid "撤销「{name}」的角色？"
 msgstr "Remove the role from “{name}”?"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "撤销召回"
+msgstr "Withdraw recall"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "撤销召回 {id}？"
+msgstr "Withdraw recall {id}?"
 
 #: app/components/forum/role-manager.tsx
 msgid "撤销后该用户将立即失去此角色对应的权限。"
@@ -3756,6 +4075,7 @@ msgstr "Discard unsent reply?"
 msgid "放弃正在编写的回复？"
 msgstr "Discard reply in progress?"
 
+#: ../../plugins/market/src/web/labels.tsx
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
 #: app/routes/admin-plugin-install.tsx
@@ -3778,6 +4098,7 @@ msgstr "Overall status"
 msgid "文件内容无法解析"
 msgstr "The file content could not be read"
 
+#: ../../plugins/market/src/web/labels.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "文件存储"
 msgstr "File storage"
@@ -3811,6 +4132,14 @@ msgstr "New members"
 msgid "新发布"
 msgstr "Newly posted"
 
+#: ../../plugins/market/src/web/labels.tsx
+msgid "新增联网地址"
+msgstr "New network address"
+
+#: ../../plugins/market/src/web/labels.tsx
+msgid "新增能力"
+msgstr "New capability"
+
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/reset-password.tsx
 msgid "新密码"
@@ -3837,6 +4166,10 @@ msgstr "New collection"
 #: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "新收藏夹的名称"
 msgstr "Name of the new collection"
+
+#: ../../plugins/market/src/web/listing.tsx
+msgid "新版本如果增加了能力或联网地址，或者换了仓库、换了发布账号，会先等人审核。"
+msgstr "A new version that adds capabilities or network addresses, or comes from another repository or publisher, waits for a review first."
 
 #: app/routes/verify-email.tsx
 msgid "新的验证邮件已发送，请查收邮箱。"
@@ -4052,6 +4385,10 @@ msgstr "The provenance could not be checked right now; try again later"
 msgid "暂时连不上 npm，请稍后重试"
 msgstr "npm cannot be reached right now; try again later"
 
+#: app/components/admin/market-browser.tsx
+msgid "暂时连不上插件市场。仍可以在上面填写包名安装。"
+msgstr "The plugin market cannot be reached right now. You can still install by package name above."
+
 #: app/routes/admin-ops.tsx
 msgid "暂未上报"
 msgstr "Not reported"
@@ -4081,6 +4418,10 @@ msgid "更换邮箱后，需前往新邮箱点击验证链接确认后才能恢�
 msgstr "After changing your email, verify the new address via the link we send to restore full access."
 
 #: app/lib/admin-catalog.ts
+msgid "更改恶意插件自动停用"
+msgstr "Change automatic disabling of malicious plugins"
+
+#: app/lib/admin-catalog.ts
 #: app/routes/admin-overview.tsx
 msgid "更新配置"
 msgstr "Config updated"
@@ -4088,6 +4429,23 @@ msgstr "Config updated"
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "更早的消息"
 msgstr "Earlier messages"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "替代插件的包名（可不填）"
+msgstr "Package to use instead (optional)"
+
+#: app/components/admin/market-browser.tsx
+msgid "有召回提示"
+msgstr "Has a recall notice"
+
+#: ../../plugins/market/src/web/labels.tsx
+msgid "有可能丢数据的 SQL"
+msgstr "SQL that can lose data"
+
+#: ../../plugins/market/src/web/labels.tsx
+#: app/lib/plugin-safety.ts
+msgid "有安全漏洞"
+msgstr "Has a security vulnerability"
 
 #: app/components/composer/rich-editor.tsx
 msgid "有序列表"
@@ -4246,6 +4604,7 @@ msgstr "Weight (100 member / 500 mod / 1000 admin)"
 msgid "权重必须是 {min} 到 {max} 之间的整数"
 msgstr "The weight must be a whole number from {min} to {max}"
 
+#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/fields.tsx
 #: app/routes/admin-category.tsx
 #: app/routes/admin-plugin-install.tsx
@@ -4267,10 +4626,15 @@ msgstr "Invalid permission node"
 msgid "权限范围："
 msgstr "Scopes: "
 
+#: ../../plugins/market/src/web/listing.tsx
+msgid "条件"
+msgstr "Requirements"
+
 #: app/components/forum/note-card.tsx
 msgid "条回复"
 msgstr "replies"
 
+#: ../../plugins/market/src/web/catalog.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
 msgid "来源"
@@ -4289,6 +4653,10 @@ msgstr "Source: LLM summary"
 msgid "来源：要点自动摘录"
 msgstr "Source: Extractive highlights"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "来源和已安装的版本不同"
+msgstr "The source differs from the installed version"
+
 #: app/lib/plugin-install.ts
 msgid "来源证明无效，已拒绝"
 msgstr "The provenance is not valid, so the package was rejected"
@@ -4296,6 +4664,10 @@ msgstr "The provenance is not valid, so the package was rejected"
 #: app/routes/admin-plugin-install.tsx
 msgid "来源证明有效"
 msgstr "Provenance verified"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "构建它的仓库从 {previous} 变成了 {current}"
+msgstr "The repository it is built from changed from {previous} to {current}"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "查找"
@@ -4322,6 +4694,10 @@ msgstr "View all notifications"
 #: app/routes/admin-audit.tsx
 msgid "查看原始 JSON"
 msgstr "View raw JSON"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "查看处理办法"
+msgstr "See what to do"
 
 #: app/routes/admin-overview.tsx
 msgid "查看完整审计"
@@ -4358,6 +4734,10 @@ msgstr "Checking…"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "查重"
 msgstr "Similar"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "标为已处理"
+msgstr "Mark as handled"
 
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: app/lib/hotkeys.ts
@@ -4422,6 +4802,10 @@ msgstr "About"
 #: app/components/admin/permission-check.tsx
 msgid "检查"
 msgstr "Check"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "检查于 <0/>"
+msgstr "Checked <0/>"
 
 #: app/components/admin/permission-check.tsx
 msgid "检查失败"
@@ -4521,6 +4905,10 @@ msgstr "This will delete the reported content and mark the report resolved. This
 msgid "此浏览器不支持推送"
 msgstr "This browser does not support push"
 
+#: ../../plugins/market/src/web/listing.tsx
+msgid "步骤"
+msgstr "Steps"
+
 #: app/lib/admin-catalog.ts
 msgid "段落批注"
 msgstr "Annotations"
@@ -4559,13 +4947,27 @@ msgstr "No matching plugins"
 msgid "没有单独授权"
 msgstr "No account grants"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "没有可用的签名密钥，召回发不出去。请查看服务器日志。"
+msgstr "There is no key to sign with, so recalls cannot be sent out. See the server log."
+
+#: ../../plugins/market/src/web/labels.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "没有声明任何能力。"
 msgstr "No capabilities declared."
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "没有待审核的版本"
+msgstr "No versions waiting for review"
+
 #: app/components/admin/fields.tsx
 msgid "没有找到"
 msgstr "No matches"
+
+#: ../../plugins/market/src/web/catalog.tsx
+#: app/components/admin/market-browser.tsx
+msgid "没有找到插件"
+msgstr "No plugins found"
 
 #: app/routes/admin-users.tsx
 msgid "没有找到用户"
@@ -4584,10 +4986,15 @@ msgstr "Not granted"
 msgid "没有权限"
 msgstr "Permission denied"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "没有权限审核插件"
+msgstr "You may not review plugins"
+
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "没有权限访问审核队列"
 msgstr "You do not have access to the moderation queue"
 
+#: ../../plugins/market/src/web/labels.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "没有来源证明"
 msgstr "No provenance"
@@ -4671,6 +5078,10 @@ msgstr "Add option"
 #: app/components/admin/plugin-config-form.tsx
 msgid "添加项"
 msgstr "Add item"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "清单已过期，可能漏掉最近召回的插件。"
+msgstr "The list has expired and may miss recently recalled plugins."
 
 #: app/routes/admin-ops.tsx
 msgid "清空 OG 缓存"
@@ -4803,6 +5214,7 @@ msgstr "Category description"
 msgid "版块类型已变化，请重试"
 msgstr "The category type changed. Please try again"
 
+#: ../../plugins/market/src/web/catalog.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
 msgid "版本"
@@ -4904,6 +5316,7 @@ msgstr "Resolved by staff"
 msgid "由管理人员驳回"
 msgstr "Dismissed by staff"
 
+#: ../../plugins/market/src/web/labels.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "界面插槽"
 msgstr "UI slots"
@@ -5228,6 +5641,10 @@ msgstr "Send digest now"
 msgid "立即执行定时任务"
 msgstr "Run scheduled jobs"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "立即检查"
+msgstr "Check now"
+
 #: app/components/shell/site-footer.tsx
 msgid "站内"
 msgstr "On this site"
@@ -5253,6 +5670,11 @@ msgstr "Site icon"
 msgid "站点默认语言"
 msgstr "Site default"
 
+#. placeholder {0}: list.sequence
+#: ../../plugins/market/src/web/review.tsx
+msgid "第 {0} 号，签发于 <0/>"
+msgstr "No. {0}, signed <0/>"
+
 #: app/components/forum/post.tsx
 msgid "第 {number} 楼的操作"
 msgstr "Actions for floor {number}"
@@ -5268,6 +5690,10 @@ msgstr "Version {number}"
 #: app/components/forum/post.tsx
 msgid "第 {replyNumber} 楼的操作"
 msgstr "Actions for floor {replyNumber}"
+
+#: ../../plugins/market/src/web/listing.tsx
+msgid "第一个版本由人审核。之后的版本发布到 npm 就会自动收录，不用再登记。"
+msgstr "A person reviews the first version. Later versions are picked up once they are on npm, without registering again."
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "等 {rest} 人"
@@ -5327,6 +5753,10 @@ msgstr "Bold"
 #: app/routes/admin-overview.tsx
 msgid "系统"
 msgstr "System"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "级别"
+msgstr "Level"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "累计支出"
@@ -5497,6 +5927,7 @@ msgstr "Translate Post (#{0})"
 msgid "翻译失败"
 msgstr "Translation failed"
 
+#: ../../plugins/market/src/web/labels.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "联网地址"
 msgstr "Network hosts"
@@ -5546,6 +5977,10 @@ msgstr "Declared capabilities"
 #: app/components/admin/replacement-choices.tsx
 msgid "自动（{first}）"
 msgstr "Automatic ({first})"
+
+#: app/lib/admin-catalog.ts
+msgid "自动停用恶意插件"
+msgstr "Disable a malicious plugin automatically"
 
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "自动引用原楼层摘要"
@@ -5614,6 +6049,10 @@ msgstr "Quoted by"
 msgid "被策略改写"
 msgstr "Overridden by policy"
 
+#: ../../plugins/market/src/web/listing.tsx
+msgid "要下架，运行同一个 workflow，选择 withdraw。"
+msgstr "To take it off the market, run the same workflow and choose withdraw."
+
 #: app/components/forum/role-manager.tsx
 msgid "要授予的角色"
 msgstr "Role to grant"
@@ -5651,6 +6090,14 @@ msgstr "This role ID is taken"
 #: ../../packages/ui/src/api-errors.ts
 msgid "角色标识需以小写字母开头，只能包含小写字母、数字和连字符（2–32 个字符）"
 msgstr "A role ID starts with a lowercase letter and has 2–32 lowercase letters, digits and hyphens"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "解压后 {kilobytes} KB"
+msgstr "{kilobytes} KB unpacked"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "解压后 {kilobytes} KB，含在访客浏览器里运行的代码"
+msgstr "{kilobytes} KB unpacked, with code that runs in visitors' browsers"
 
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "解封备注（可选）"
@@ -5796,6 +6243,10 @@ msgstr "Email already registered"
 msgid "详情"
 msgstr "Details"
 
+#: ../../plugins/market/src/web/review.tsx
+msgid "详情链接（可不填）"
+msgstr "Link to details (optional)"
+
 #: app/routes/admin-audit.tsx
 msgid "详细信息"
 msgstr "Details"
@@ -5833,6 +6284,7 @@ msgstr "Please fix the highlighted configuration errors"
 msgid "请先登录"
 msgstr "Please log in first"
 
+#: app/components/admin/plugin-safety.tsx
 #: app/lib/plugin-install.ts
 #: app/routes/admin-plugins.tsx
 msgid "请先验证身份，再重试"
@@ -6113,6 +6565,14 @@ msgstr "Back to results"
 msgid "返回首页"
 msgstr "Back to home"
 
+#: app/components/admin/plugin-safety.tsx
+msgid "还没有取到"
+msgstr "Not fetched yet"
+
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "还没有插件"
+msgstr "No plugins yet"
+
 #: app/lib/plugin-install.ts
 msgid "这不是有效的 Pluxum 插件包"
 msgstr "This is not a valid Pluxum plugin package"
@@ -6120,6 +6580,18 @@ msgstr "This is not a valid Pluxum plugin package"
 #: app/routes/admin-plugin-install.tsx
 msgid "这个版本发布不足 {cooldownHours} 小时，出问题的版本往往在这段时间内被发现。仍要安装。"
 msgstr "This version was published less than {cooldownHours} hours ago, which is when bad releases are usually caught. Install it anyway."
+
+#: app/lib/plugin-install.ts
+msgid "这个版本已被召回，不能安装"
+msgstr "This version was recalled and cannot be installed"
+
+#: ../../plugins/market/src/web/listing.tsx
+msgid "这个站点还没有设置公开地址，暂时不能上架。"
+msgstr "This site has no public address yet, so nothing can be listed."
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "这些包最近一次检查没有完成，会自动重试"
+msgstr "The last check of these packages did not finish; it is tried again automatically"
 
 #: app/components/admin/page-conflicts.tsx
 msgid "这些页面地址已被占用，可能打不开："
@@ -6248,6 +6720,10 @@ msgstr "Verified via {method} · valid until {expires}"
 #: app/components/admin/sudo-panel.tsx
 msgid "通过 {oidcLabel} 验证"
 msgstr "Verify with {oidcLabel}"
+
+#: ../../plugins/market/src/web/review.tsx
+msgid "通过并上架"
+msgstr "Approve and list"
 
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
@@ -6509,6 +6985,10 @@ msgstr "Integrations"
 msgid "需先确认会丢失数据的 SQL"
 msgstr "Confirm the SQL that may lose data first"
 
+#: app/lib/plugin-install.ts
+msgid "需先确认来源变化"
+msgstr "Confirm the source change first"
+
 #: app/routes/admin-overview.tsx
 msgid "需关注的插件"
 msgstr "Plugins to watch"
@@ -6517,9 +6997,18 @@ msgstr "Plugins to watch"
 msgid "需启用访问令牌（PAT）并携带 plx_... Bearer Token 才可调用工具。"
 msgstr "Enable Personal Access Tokens (PAT) and pass a plx_... Bearer token to call tools."
 
+#: app/components/admin/market-browser.tsx
+msgid "需要其他版本的 Pluxum"
+msgstr "Needs another version of Pluxum"
+
 #: app/components/admin/plugin-config-form.tsx
 msgid "需要填写 JSON 数组"
 msgstr "Expected a JSON array"
+
+#. placeholder {0}: data.engine
+#: ../../plugins/market/src/web/catalog.tsx
+msgid "需要插件 API <0>{0}</0>"
+msgstr "Needs plugin API <0>{0}</0>"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
@@ -6555,6 +7044,7 @@ msgstr "Footer links"
 msgid "页脚链接与附注"
 msgstr "Footer links & notes"
 
+#: ../../plugins/market/src/web/labels.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "页面"
 msgstr "Pages"
@@ -6578,6 +7068,10 @@ msgstr "Colour"
 #: ../../packages/ui/src/api-errors.ts
 msgid "颜色必须是 #rrggbb 格式"
 msgstr "The colour must look like #rrggbb"
+
+#: ../../plugins/market/src/web/labels.tsx
+msgid "首次上架"
+msgstr "First listing"
 
 #: app/routes/home.tsx
 msgid "首页内容切换"

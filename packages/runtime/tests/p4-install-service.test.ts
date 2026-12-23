@@ -4,10 +4,10 @@ import { resolve } from 'node:path'
 import * as sdk from '@pluxum/sdk'
 import type { Services } from '@pluxum/sdk'
 import pino from 'pino'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPgliteRuntimeDatabase, type RuntimeDatabase } from '../src/db/driver.ts'
 import { MemoryPluginRegistryStore } from '../src/installer/registry-store.ts'
-import { PluginInstallService } from '../src/installer/service.ts'
+import { PluginInstallService, type PluginInstallServiceOptions } from '../src/installer/service.ts'
 import { SudoRequiredError } from '../src/installer/sudo.ts'
 import { PluxumRuntime, type PluxumRuntimeOptions } from '../src/lifecycle/container.ts'
 import {
@@ -15,7 +15,9 @@ import {
 	startFakeNpmRegistry,
 	type FakeNpmRegistry,
 	type PublishOptions,
+	sha512Sri,
 } from './helpers/npm-fixture.ts'
+import { advisory, startFakeMarket, type FakeMarket } from './helpers/safety-fixture.ts'
 
 const NOW = Date.UTC(2026, 11, 21)
 let clock = NOW
@@ -90,7 +92,10 @@ export default class extends sdk.definePlugin(${JSON.stringify(spec)}) {
 	return name
 }
 
-function boot(options: PluxumRuntimeOptions = {}) {
+function boot(
+	options: PluxumRuntimeOptions = {},
+	serviceOptions: Partial<PluginInstallServiceOptions> = {},
+) {
 	const runtime = new PluxumRuntime({ logger: pino({ level: 'silent' }), ...options })
 	cleanups.push(() => runtime.close())
 	runtime.getSudo().grant(SESSION, 'password', NOW)
@@ -100,14 +105,16 @@ function boot(options: PluxumRuntimeOptions = {}) {
 		registry: registry.url,
 		// Audit entries sort by time, so no two calls see the same one.
 		now: () => (clock += 1),
+		...serviceOptions,
 	})
-	const install = async (name: string, version?: string) => {
+	const install = async (name: string, version?: string, acknowledgeOriginChange = false) => {
 		const staged = await service.stageFromNpm({ name, version })
 		return service.confirmInstall({
 			reviewId: staged.reviewId,
 			reviewDigest: staged.reviewDigest,
 			sessionId: SESSION,
 			actorId: 'admin',
+			acknowledgeOriginChange,
 		})
 	}
 	return { runtime, service, install, store: runtime.getRegistryStore() }
@@ -160,6 +167,15 @@ describe('PluginInstallService with a database', () => {
 			)
 		).rows.map((row) => row.table_name)
 
+	it('keeps where each version came from', async () => {
+		const { install, store } = boot({ db })
+		await install(publish({ id: 'kept', publish: { publisher: 'alice' } }))
+		expect(await store.getVersion('kept', '1.0.0')).toMatchObject({
+			origin: { publisher: 'alice', repository: null },
+		})
+		await store.deletePlugin('kept')
+	})
+
 	it('installs, survives a restart, upgrades, recovers, rolls back, and uninstalls', async () => {
 		const name = publish({ version: '1.0.0' })
 		const first = boot({ db })
@@ -180,7 +196,7 @@ describe('PluginInstallService with a database', () => {
 
 		// A new process finds the plugin again.
 		const { runtime, service, install, store } = boot({ db })
-		expect(await service.loadInstalled()).toEqual({ loaded: ['hello'], failed: [], skipped: [] })
+		expect(await service.loadInstalled()).toMatchObject({ loaded: ['hello'], failed: [] })
 		await runtime.startAll()
 		expect(runtime.getState('hello')).toMatchObject({ status: 'running', version: '1.0.0' })
 
@@ -452,6 +468,7 @@ describe('PluginInstallService', () => {
 			loaded: ['kept'],
 			failed: ['lost'],
 			skipped: [],
+			quarantined: [],
 		})
 		expect(await registryStore.getPlugin('lost')).toMatchObject({ status: 'failed' })
 
@@ -471,5 +488,283 @@ describe('PluginInstallService', () => {
 		await service.uninstall({ pluginId: 'again', sessionId: SESSION })
 		publish({ id: 'again', setup: '// different' })
 		await expect(install(name)).rejects.toMatchObject({ code: 'RESTART_REQUIRED' })
+	})
+})
+
+const identity = (id: string) => ({
+	issuer: 'https://token.actions.githubusercontent.com',
+	subject: 'https://github.com/acme/hello/.github/workflows/release.yml@refs/heads/main',
+	repository: { url: 'https://github.com/acme/hello', id, ownerId: '7' },
+})
+
+const verifySigstore = async (bundle: unknown) =>
+	identity(String(Reflect.get(Object(bundle), 'repositoryId')))
+
+describe('upgrades from somewhere else', () => {
+	const predicateType = 'https://slsa.dev/provenance/v1'
+
+	/** The repository ID is what the stubbed verification reads back out of the bundle. */
+	function attestationsFor(name: string, tarball: Buffer, repositoryId: string) {
+		const sha512 = Buffer.from(sha512Sri(tarball).slice('sha512-'.length), 'base64').toString('hex')
+		const statement = {
+			predicateType,
+			subject: [{ name: `pkg:npm/${name}@1.0.0`, digest: { sha512 } }],
+		}
+		return [
+			{
+				predicateType,
+				bundle: {
+					repositoryId,
+					verificationMaterial: {},
+					dsseEnvelope: { payload: Buffer.from(JSON.stringify(statement)).toString('base64') },
+				},
+			},
+		]
+	}
+
+	it('needs consent when another repository or account made it, and says so in the audit log', async () => {
+		const { runtime, service, install, store } = boot({}, { verifySigstore })
+		const name = 'pluxum-plugin-hello'
+		const release = (version: string, repositoryId: string | null, publisher = 'alice') => {
+			const tarball = packTgz([
+				{
+					path: 'package/package.json',
+					content: JSON.stringify({
+						name,
+						version,
+						type: 'module',
+						pluxum: { id: 'hello', engine: '^1.0.0' },
+					}),
+				},
+				{
+					path: 'package/dist/server.mjs',
+					content: `const { sdk } = globalThis.pluxumInstallTest
+export default class extends sdk.definePlugin({ id: 'hello' }) { setup() {} }
+`,
+				},
+			])
+			const attestations =
+				repositoryId === null
+					? undefined
+					: JSON.parse(
+							JSON.stringify(attestationsFor(name, tarball, repositoryId)).replace(
+								/"payload":"([^"]+)"/,
+								(_match, payload: string) =>
+									`"payload":"${Buffer.from(
+										Buffer.from(payload, 'base64').toString().replace('@1.0.0', `@${version}`),
+									).toString('base64')}"`,
+							),
+						)
+			registry.publish(name, version, tarball, { attestations, publisher })
+		}
+
+		release('1.0.0', '1')
+		await install(name)
+		expect(await store.getVersion('hello', '1.0.0')).toMatchObject({
+			origin: { publisher: 'alice', repository: { id: '1' } },
+		})
+
+		// The same repository: nothing to ask, whoever published.
+		release('1.1.0', '1', 'bob')
+		await install(name)
+
+		release('1.2.0', '2')
+		const staged = await service.stageFromNpm({ name })
+		expect((await service.getPendingInstall(staged.reviewId)).originChanges).toMatchObject([
+			{ kind: 'repository-changed' },
+			{ kind: 'publisher-changed', previous: 'bob', current: 'alice' },
+		])
+		await expect(install(name)).rejects.toMatchObject({ code: 'ORIGIN_CHANGE_UNCONFIRMED' })
+		expect(runtime.getState('hello')).toMatchObject({ status: 'running', version: '1.1.0' })
+		await install(name, undefined, true)
+		expect(runtime.getState('hello')).toMatchObject({ status: 'running', version: '1.2.0' })
+		const audit = await runtime.getAuditStore().list({ action: 'plugin.upgrade' })
+		expect(audit.entries.map((entry) => entry.detail?.acknowledgeOriginChange)).toEqual([
+			true,
+			false,
+		])
+
+		release('1.3.0', null)
+		await expect(install(name)).rejects.toMatchObject({
+			code: 'ORIGIN_CHANGE_UNCONFIRMED',
+			details: { changes: [{ kind: 'provenance-lost' }] },
+		})
+	})
+})
+
+const recall = (fields: Readonly<Record<string, unknown>> = {}) =>
+	advisory({ package: 'pluxum-plugin-hello', versions: '1.0.0', ...fields })
+const auditOf = async (runtime: PluxumRuntime) =>
+	(await runtime.getAuditStore().list({ targetId: 'hello' })).entries
+		.map((entry) => entry.action)
+		.toReversed()
+
+const reviewed = (integrity: string) => [
+	{ package: 'pluxum-plugin-good', version: '1.0.0', integrity },
+]
+
+describe('recalls', () => {
+	let market: FakeMarket
+	beforeEach(async () => {
+		market = await startFakeMarket()
+	})
+	afterEach(() => market.close())
+
+	const bootWithList = (options: PluxumRuntimeOptions = {}) =>
+		boot(options, { safetyList: market.source })
+	it('stops a running plugin, keeps it from booting, and brings it back when withdrawn', async () => {
+		await market.publish({ sequence: 1 })
+		const registryStore = new MemoryPluginRegistryStore()
+		const { runtime, service, install, store } = bootWithList({ registryStore })
+		runtime.registerBuiltIn(serviceUser('strict', { inject: ['greeter'] }))
+		await runtime.startAll()
+		await install(publish({ provides: 'greeter' }))
+		expect(runtime.getState('strict')?.status).toBe('running')
+
+		await market.publish({ sequence: 2, advisories: [recall()] })
+		await service.checkSafety()
+		expect(EVENTS.slice(-2)).toEqual(['stop strict', 'stop hello@1.0.0'])
+		expect(runtime.getState('hello')).toBeUndefined()
+		expect(runtime.getState('strict')?.status).toBe('missing-deps')
+		expect(await store.getPlugin('hello')).toMatchObject({ status: 'quarantined', enabled: true })
+		expect((await service.listInstalled())[0]?.advisories).toMatchObject([{ id: 'PXA-1' }])
+		// Told once, however often it is checked.
+		await service.checkSafety()
+		expect(await auditOf(runtime)).toEqual(['plugin.install', 'plugin.quarantine'])
+
+		// A restart without the market: the kept list still holds, and the code is not even imported.
+		market.serve(null)
+		const next = bootWithList({ registryStore })
+		const load = vi.spyOn(next.runtime, 'loadExternal')
+		expect(await next.service.loadInstalled()).toMatchObject({
+			loaded: [],
+			quarantined: ['hello'],
+		})
+		expect(load).not.toHaveBeenCalled()
+
+		await market.publish({ sequence: 3 })
+		await service.checkSafety()
+		expect(runtime.getState('hello')).toMatchObject({ status: 'running', version: '1.0.0' })
+		expect(runtime.getState('strict')?.status).toBe('running')
+		expect(await store.getPlugin('hello')).toMatchObject({ status: 'active' })
+		expect((await auditOf(runtime)).at(-1)).toBe('plugin.release')
+	})
+
+	it('learns of a recall before it imports anything at boot', async () => {
+		const registryStore = new MemoryPluginRegistryStore()
+		const first = bootWithList({ registryStore })
+		await first.install(publish())
+		await first.runtime.close()
+
+		await market.publish({ sequence: 1, advisories: [recall()] })
+		const { runtime, service } = bootWithList({ registryStore })
+		const load = vi.spyOn(runtime, 'loadExternal')
+		expect(await service.loadInstalled()).toMatchObject({ quarantined: ['hello'] })
+		expect(load).not.toHaveBeenCalled()
+	})
+
+	it('leaves a quarantined plugin by upgrading, not by going back to a recalled version', async () => {
+		await market.publish({ sequence: 1 })
+		const { runtime, service, install, store } = bootWithList()
+		const name = publish({ version: '0.9.0' })
+		await install(name)
+		publish({ version: '1.0.0' })
+		await install(name)
+		await market.publish({
+			sequence: 2,
+			advisories: [recall(), recall({ id: 'PXA-2', versions: '0.9.0', level: 'blocked' })],
+		})
+		await service.checkSafety()
+		await expect(
+			service.rollback({ pluginId: 'hello', targetVersion: '0.9.0', sessionId: SESSION }),
+		).rejects.toMatchObject({ code: 'ADVISORY_BLOCKED' })
+
+		publish({ version: '1.0.1' })
+		await install(name)
+		expect(runtime.getState('hello')).toMatchObject({ status: 'running', version: '1.0.1' })
+		expect(await store.getPlugin('hello')).toMatchObject({ status: 'active' })
+	})
+
+	it('refuses to install a recalled version, also one recalled after its review', async () => {
+		await market.publish({ sequence: 1 })
+		const { runtime, service } = bootWithList()
+		const name = publish()
+		await service.checkSafety()
+		const staged = await service.stageFromNpm({ name })
+		await market.publish({ sequence: 2, advisories: [recall({ level: 'blocked' })] })
+		await service.checkSafety()
+		const blocked = { code: 'ADVISORY_BLOCKED', message: expect.stringContaining('Steals tokens') }
+		await expect(
+			service.confirmInstall({
+				reviewId: staged.reviewId,
+				reviewDigest: staged.reviewDigest,
+				sessionId: SESSION,
+			}),
+		).rejects.toMatchObject(blocked)
+		await expect(service.stageFromNpm({ name })).rejects.toMatchObject(blocked)
+		expect(EVENTS).toEqual([])
+		expect(runtime.getState('hello')).toBeUndefined()
+	})
+
+	it('only warns about milder recalls, and about malicious ones when told to', async () => {
+		await market.publish({ sequence: 1, advisories: [recall({ level: 'vulnerable' })] })
+		const { runtime, service, install, store } = bootWithList()
+		await service.checkSafety()
+		const name = publish()
+		const staged = await service.stageFromNpm({ name })
+		expect((await service.getPendingInstall(staged.reviewId)).advisories).toHaveLength(1)
+		await install(name)
+		await service.checkSafety()
+		expect(runtime.getState('hello')?.status).toBe('running')
+
+		await expect(
+			service.setAutoDisable({ enabled: false, sessionId: 'someone-else' }),
+		).rejects.toBeInstanceOf(SudoRequiredError)
+		await service.setAutoDisable({ enabled: false, sessionId: SESSION, actorId: 'admin' })
+		await market.publish({ sequence: 2, advisories: [recall()] })
+		expect(await service.checkSafety()).toMatchObject({ sequence: 2, autoDisable: false })
+		expect(runtime.getState('hello')?.status).toBe('running')
+
+		await service.setAutoDisable({ enabled: true, sessionId: SESSION })
+		expect(runtime.getState('hello')).toBeUndefined()
+		await service.setAutoDisable({ enabled: false, sessionId: SESSION })
+		expect(runtime.getState('hello')?.status).toBe('running')
+		expect(await store.getPlugin('hello')).toMatchObject({ status: 'active' })
+	})
+
+	it('marks exactly the reviewed tarball', async () => {
+		const tarball = packTgz([
+			{
+				path: 'package/package.json',
+				content: JSON.stringify({
+					name: 'pluxum-plugin-good',
+					version: '1.0.0',
+					type: 'module',
+					pluxum: { id: 'good', engine: '^1.0.0' },
+				}),
+			},
+			{ path: 'package/dist/server.mjs', content: '' },
+		])
+		registry.publish('pluxum-plugin-good', '1.0.0', tarball)
+		const { service } = bootWithList()
+		const stage = async () =>
+			(await service.stageFromNpm({ name: 'pluxum-plugin-good' })).review.marketReviewed
+		await market.publish({ sequence: 1, reviewed: reviewed('sha512-other') })
+		await service.checkSafety()
+		expect(await stage()).toBe(false)
+		await market.publish({ sequence: 2, reviewed: reviewed(sha512Sri(tarball)) })
+		await service.checkSafety()
+		expect(await stage()).toBe(true)
+	})
+
+	it('checks on its own from the start until it is told to stop', async () => {
+		await market.publish({ sequence: 1 })
+		const { service } = bootWithList()
+		const stop = service.startSafetyChecks()
+		await vi.waitFor(async () =>
+			expect(await service.getSafetyStatus()).toMatchObject({ sequence: 1 }),
+		)
+		stop()
+		expect(await boot().service.getSafetyStatus()).toBeNull()
 	})
 })

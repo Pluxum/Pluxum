@@ -185,9 +185,12 @@ export function AdminOverviewView({
 	const timeZone = useUiTimeZone()
 	const pluginList = plugins?.plugins ?? []
 	const counts = countPluginsByStatus(pluginList)
-	const attentionCount = counts.failed + counts.missingDeps
-	const attentionHref =
-		counts.failed > 0 ? '/admin/plugins?status=failed' : '/admin/plugins?status=missing-deps'
+	const { quarantined } = counts
+	const broken = counts.failed + quarantined
+	const attentionCount = broken + counts.missingDeps
+	const attentionHref = `/admin/plugins?status=${
+		quarantined > 0 ? 'quarantined' : counts.failed > 0 ? 'failed' : 'missing-deps'
+	}`
 	const safeMode = overview?.safeMode === true || plugins?.safeMode === true
 	const restartSuggested = overview?.restartSuggested === true || plugins?.restartSuggested === true
 	const epoch = overview?.epoch ?? plugins?.epoch
@@ -340,14 +343,14 @@ export function AdminOverviewView({
 						{attentionCount > 0 && (
 							<span
 								aria-hidden
-								className={`size-2 shrink-0 rounded-full ${counts.failed > 0 ? 'bg-danger' : 'bg-warning'}`}
+								className={`size-2 shrink-0 rounded-full ${broken > 0 ? 'bg-danger' : 'bg-warning'}`}
 							/>
 						)}
 					</div>
 					<div className="flex items-baseline gap-2">
 						<span
 							className={`text-[22px] leading-none font-bold tabular-nums ${
-								counts.failed > 0
+								broken > 0
 									? 'text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]'
 									: attentionCount > 0
 										? 'text-[color-mix(in_srgb,var(--c-warning)_65%,var(--c-text-strong))]'
@@ -358,11 +361,13 @@ export function AdminOverviewView({
 						</span>
 						{pluginsAvailable && (
 							<span className="text-ink-faint text-micro tabular-nums">
-								{attentionCount > 0
-									? t`失败 ${counts.failed} · 缺依赖 ${counts.missingDeps}`
-									: counts.stopped > 0
-										? t`已停止 ${counts.stopped}`
-										: t`全部正常`}
+								{quarantined > 0
+									? t`其中 ${quarantined} 个因安全问题停用`
+									: attentionCount > 0
+										? t`失败 ${counts.failed} · 缺依赖 ${counts.missingDeps}`
+										: counts.stopped > 0
+											? t`已停止 ${counts.stopped}`
+											: t`全部正常`}
 							</span>
 						)}
 					</div>

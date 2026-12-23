@@ -20,9 +20,13 @@ export type * from './services.ts'
 
 /**
  * Version of the plugin contract this host implements, which a plugin's `pluxum.engine` range must
- * accept. It moves with breaking changes to the SDK or a shared module, not with each release.
+ * accept. Something new to build on (a slot, a service, a hook, a field) moves the minor, so a plugin
+ * that needs it can say `^1.1.0` and older hosts refuse it. A breaking change to the SDK or a shared
+ * module moves the major. A release that does neither leaves it alone.
+ *
+ * - 1.1.0: the `post.reactions` slot, `useNavigationGuard` and `whenPageUnlocks` in `@pluxum/ui`.
  */
-export const PLUGIN_API_VERSION = '1.0.0'
+export const PLUGIN_API_VERSION = '1.1.0'
 
 export const PLUGIN_ID_RE: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 

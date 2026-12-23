@@ -471,6 +471,10 @@ export class PluxumRuntime {
 		return this.auditStore.record(input)
 	}
 
+	getConfigStore(): ConfigStore {
+		return this.configStore
+	}
+
 	getRegistryStore(): PluginRegistryStore {
 		return this.registryStore
 	}
@@ -800,8 +804,12 @@ export class PluxumRuntime {
 	/**
 	 * Stops an external plugin with everything that depends on it and unregisters it. Follow up with
 	 * `resumeExternal` to put it back, or with `activateExternal` / `startDependents` to go on.
+	 * `withdrawWeb` also stops serving its frontend to pages that are already open.
 	 */
-	async suspendExternal(id: string): Promise<SuspendedExternalPlugin> {
+	async suspendExternal(
+		id: string,
+		options: { readonly withdrawWeb?: boolean } = {},
+	): Promise<SuspendedExternalPlugin> {
 		const entry = this.requireEntry(id)
 		if (entry.source !== 'external') throw new Error(`Plugin "${id}" is built in`)
 		const wasRunning = entry.status === 'running'
@@ -809,6 +817,7 @@ export class PluxumRuntime {
 		await this.stopIds(dependents.toReversed())
 		if (wasRunning) await this.stopSingle(entry)
 		this.unregisterEntry(entry)
+		if (options.withdrawWeb && entry.web) this.webDirs.delete(entry.web.bundle.mountId)
 		// Node keeps the imported module in memory, so each removal brings the next restart closer.
 		this.reloadCount += 1
 		this.bumpEpoch()

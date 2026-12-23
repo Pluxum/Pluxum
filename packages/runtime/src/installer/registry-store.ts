@@ -1,4 +1,5 @@
 import { ensureRuntimeSystemSchema, type RuntimeDatabase } from '../db/driver.ts'
+import { parseOrigin, type PluginOrigin } from './origin.ts'
 
 export interface StoredPluginRecord {
 	readonly id: string
@@ -25,6 +26,8 @@ export interface StoredPluginVersionRecord {
 	readonly version: string
 	readonly integrity: string | null
 	readonly manifest: Record<string, unknown>
+	/** `null` for versions installed before origins were kept. */
+	readonly origin: PluginOrigin | null
 	readonly installedAt: Date
 	readonly active: boolean
 }
@@ -34,6 +37,7 @@ export interface RecordPluginVersionInput {
 	readonly version: string
 	readonly integrity?: string | null
 	readonly manifest: Record<string, unknown>
+	readonly origin?: PluginOrigin | null
 	readonly installedAt?: Date
 	readonly active?: boolean
 }
@@ -111,6 +115,7 @@ function rowToVersionRecord(row: Readonly<Record<string, unknown>>): StoredPlugi
 		version: toStringOrEmpty(row.version),
 		integrity: toNullableString(row.integrity),
 		manifest,
+		origin: parseOrigin(row.origin),
 		installedAt: toDate(row.installed_at),
 		active: Boolean(row.active),
 	}
@@ -162,6 +167,7 @@ export class MemoryPluginRegistryStore implements PluginRegistryStore {
 			version: input.version,
 			integrity: input.integrity ?? null,
 			manifest: cloneManifest(input.manifest),
+			origin: input.origin ?? null,
 			installedAt: input.installedAt ? new Date(input.installedAt.getTime()) : new Date(),
 			active,
 		}
@@ -285,6 +291,7 @@ export class PgPluginRegistryStore implements PluginRegistryStore {
 		const integrity = input.integrity ?? null
 		const manifest = cloneManifest(input.manifest)
 		const manifestJson = JSON.stringify(manifest)
+		const origin = input.origin ?? null
 		const installedAt = input.installedAt ? new Date(input.installedAt.getTime()) : new Date()
 		const active = input.active ?? false
 
@@ -298,15 +305,24 @@ export class PgPluginRegistryStore implements PluginRegistryStore {
 				)
 			}
 			const res = await tx.execute(
-				`INSERT INTO "pluxum"."plugin_versions" ("plugin_id", "version", "integrity", "manifest", "installed_at", "active")
-				 VALUES ($1, $2, $3, $4::jsonb, $5::timestamptz, $6)
+				`INSERT INTO "pluxum"."plugin_versions" ("plugin_id", "version", "integrity", "manifest", "origin", "installed_at", "active")
+				 VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::timestamptz, $7)
 				 ON CONFLICT ("plugin_id", "version") DO UPDATE
 				 SET "integrity" = EXCLUDED."integrity",
 				     "manifest" = EXCLUDED."manifest",
+				     "origin" = EXCLUDED."origin",
 				     "installed_at" = EXCLUDED."installed_at",
 				     "active" = EXCLUDED."active"
-				 RETURNING "plugin_id", "version", "integrity", "manifest", "installed_at", "active"`,
-				[input.pluginId, input.version, integrity, manifestJson, installedAt.toISOString(), active],
+				 RETURNING "plugin_id", "version", "integrity", "manifest", "origin", "installed_at", "active"`,
+				[
+					input.pluginId,
+					input.version,
+					integrity,
+					manifestJson,
+					origin === null ? null : JSON.stringify(origin),
+					installedAt.toISOString(),
+					active,
+				],
 			)
 			const row = res.rows[0]
 			if (!row) {
@@ -315,6 +331,7 @@ export class PgPluginRegistryStore implements PluginRegistryStore {
 					version: input.version,
 					integrity,
 					manifest,
+					origin,
 					installedAt,
 					active,
 				}
@@ -326,7 +343,7 @@ export class PgPluginRegistryStore implements PluginRegistryStore {
 	async listVersions(pluginId: string): Promise<readonly StoredPluginVersionRecord[]> {
 		await ensureRuntimeSystemSchema(this.db)
 		const res = await this.db.execute(
-			`SELECT "plugin_id", "version", "integrity", "manifest", "installed_at", "active"
+			`SELECT "plugin_id", "version", "integrity", "manifest", "origin", "installed_at", "active"
 			 FROM "pluxum"."plugin_versions"
 			 WHERE "plugin_id" = $1
 			 ORDER BY "installed_at" DESC, "version" DESC`,
@@ -338,7 +355,7 @@ export class PgPluginRegistryStore implements PluginRegistryStore {
 	async getVersion(pluginId: string, version: string): Promise<StoredPluginVersionRecord | null> {
 		await ensureRuntimeSystemSchema(this.db)
 		const res = await this.db.execute(
-			`SELECT "plugin_id", "version", "integrity", "manifest", "installed_at", "active"
+			`SELECT "plugin_id", "version", "integrity", "manifest", "origin", "installed_at", "active"
 			 FROM "pluxum"."plugin_versions"
 			 WHERE "plugin_id" = $1 AND "version" = $2`,
 			[pluginId, version],
@@ -371,7 +388,7 @@ export class PgPluginRegistryStore implements PluginRegistryStore {
 				`UPDATE "pluxum"."plugin_versions"
 				 SET "active" = true
 				 WHERE "plugin_id" = $1 AND "version" = $2
-				 RETURNING "plugin_id", "version", "integrity", "manifest", "installed_at", "active"`,
+				 RETURNING "plugin_id", "version", "integrity", "manifest", "origin", "installed_at", "active"`,
 				[pluginId, version],
 			)
 			const row = updated.rows[0]

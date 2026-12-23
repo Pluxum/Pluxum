@@ -216,6 +216,7 @@ const SYSTEM_SCHEMA_DDL = [
 		"active" boolean DEFAULT false NOT NULL,
 		PRIMARY KEY ("plugin_id", "version")
 	)`,
+	`ALTER TABLE "pluxum"."plugin_versions" ADD COLUMN IF NOT EXISTS "origin" jsonb`,
 	`CREATE TABLE IF NOT EXISTS "pluxum"."config" (
 		"plugin_id" text PRIMARY KEY NOT NULL,
 		"value" jsonb DEFAULT '{}'::jsonb NOT NULL,
