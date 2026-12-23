@@ -1,4 +1,4 @@
-import type { ForumApiService, ForumResult } from '@pluxum/core'
+import type { ForumApiService, ForumResult, ReportableMessage } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import {
 	failure,
@@ -213,6 +213,11 @@ export class ForumMessagesPlugin extends definePlugin({
 			id: `${MESSAGES_EXT_ID}.removal`,
 			remove: ({ userId, ghostId }) => this.removeUser(userId, ghostId),
 		})
+		this.ctx.onDispose(
+			forum.registerMessageLookup((principal, messageId) =>
+				this.lookupReportableMessage(principal, messageId),
+			),
+		)
 		forum.registerUiSlots({
 			id: MESSAGES_EXT_ID,
 			slots: ['shell.actions', 'user.header', 'user.profile.tabs'],
@@ -1124,6 +1129,34 @@ export class ForumMessagesPlugin extends definePlugin({
 				})
 			}
 		}
+	}
+
+	/**
+	 * Returns a single message strictly when `principal` is a current member of its conversation.
+	 * Intentionally omits `conversationId` and neighbor messages so moderation only sees the reported line.
+	 */
+	private async lookupReportableMessage(
+		principal: Principal,
+		messageId: string,
+	): Promise<ReportableMessage | null> {
+		if (principal.userId === null || !isEntityId(messageId)) return null
+		const [row] = await this.ctx.db
+			.select({
+				id: messages.id,
+				authorId: messages.authorId,
+				body: messages.body,
+			})
+			.from(messages)
+			.innerJoin(
+				members,
+				and(
+					eq(members.conversationId, messages.conversationId),
+					eq(members.userId, principal.userId),
+				),
+			)
+			.where(eq(messages.id, messageId))
+			.limit(1)
+		return row ?? null
 	}
 
 	private async removeUser(userId: string, ghostId: string): Promise<void> {

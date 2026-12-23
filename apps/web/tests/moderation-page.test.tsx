@@ -23,6 +23,7 @@ let running: string[] = []
 let viewer: UserDto | null = staff
 let permissions: string[] = ['moderation.reports']
 let queueStatus = 200
+let queueItems: ModerationReportItem[] | null = null
 const apiCalls: string[] = []
 const posts: Array<{ path: string; body: unknown; status?: number }> = []
 let resolveFails = false
@@ -87,13 +88,16 @@ function installFakeApi() {
 				)
 			}
 			const status = url.searchParams.get('status') ?? 'open'
+			const items = queueItems ?? [
+				report('r1', status === 'resolved' || status === 'dismissed' ? status : 'open'),
+			]
 			return Promise.resolve(
 				Response.json({
-					items: [report('r1', status === 'resolved' || status === 'dismissed' ? status : 'open')],
+					items,
 					page: Number(url.searchParams.get('page') ?? '1'),
 					pageSize: 20,
-					total: 1,
-					openCount: 1,
+					total: items.length,
+					openCount: items.filter((item) => item.status === 'open').length,
 				}),
 			)
 		}
@@ -113,6 +117,7 @@ beforeEach(() => {
 	viewer = staff
 	permissions = ['moderation.reports']
 	queueStatus = 200
+	queueItems = null
 	resolveFails = false
 	apiCalls.length = 0
 	posts.length = 0
@@ -138,6 +143,7 @@ describe('moderation web entry & URL helpers', () => {
 		expect(buildModerationHref('logs', 'all')).toBe('/moderation?tab=logs')
 		expect(resolveReportTargetHref({ threadId: 't', postId: 'p' })).toBe('/t/t/p')
 		expect(resolveReportTargetHref({ threadId: 't', postId: null })).toBe('/t/t')
+		expect(resolveReportTargetHref({ threadId: null, postId: null })).toBeNull()
 		expect(formatModerationLogAction(createI18n(), 'unknown.code')).toEqual({
 			label: 'unknown.code',
 			tone: 'neutral',
@@ -300,6 +306,43 @@ describe('moderation page component', () => {
 		permissions = []
 		view = await draw('/moderation')
 		expect(container.textContent).toContain('没有权限访问审核队列')
+		await act(async () => view.root.unmount())
+	})
+
+	it('renders a private message report with only the single reported excerpt and without delete or target links', async () => {
+		queueItems = [
+			{
+				id: 'dm-r1',
+				targetType: 'message',
+				targetId: 'm-1',
+				threadId: null,
+				postId: null,
+				reason: '私信骚扰',
+				status: 'open',
+				reporter: bob,
+				targetAuthor: staff,
+				resolutionNote: null,
+				resolvedBy: null,
+				resolvedAt: null,
+				createdAt: '2026-12-01T00:00:00.000Z',
+				target: {
+					title: null,
+					excerpt: '仅此一条私信正文',
+					floor: null,
+					opening: false,
+					replyCount: 0,
+					otherOpenReports: 0,
+				},
+			},
+		]
+		const view = await draw('/moderation')
+		expect(container.textContent).toContain('私信举报')
+		expect(container.textContent).toContain('被举报的私信内容')
+		expect(container.textContent).toContain('仅此一条私信正文')
+		expect(container.textContent).not.toContain('查看目标')
+		expect(container.textContent).not.toContain('处理并删除内容')
+		expect(container.textContent).toContain('驳回')
+		expect(container.textContent).toContain('标记已处理')
 		await act(async () => view.root.unmount())
 	})
 })

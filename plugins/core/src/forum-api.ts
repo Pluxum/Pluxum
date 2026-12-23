@@ -9,6 +9,8 @@ const METHODS = [
 	'registerAnonymityPolicy',
 	'registerModerationLogger',
 	'recordModerationLog',
+	'registerMessageLookup',
+	'lookupReportableMessage',
 	'protectThreads',
 	'anonymousThreadIds',
 	'scheduledPublication',

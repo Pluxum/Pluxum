@@ -1,6 +1,7 @@
 import { isRecord } from '@pluxum/domain'
-import { ArrowLeft, Send } from 'lucide-react'
+import { ArrowLeft, Flag, Send } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import {
@@ -51,6 +52,13 @@ function merged(current: readonly MessageDto[], incoming: readonly MessageDto[])
 
 /** The notification inbox's extension: its notice of a message is settled by reading it. */
 const NOTIFICATIONS_EXT_ID = 'forum-notifications'
+const MODERATION_EXT_ID = 'forum-moderation'
+const REPORT_REASON_MAX = 500
+const REPORT_PRESET_REASONS = [
+	msg`垃圾广告或恶意推广`,
+	msg`人身攻击或骚扰`,
+	msg`违法或不当内容`,
+] as const
 
 /** A time line between messages more than this far apart. */
 const GAP_MS = 10 * 60_000
@@ -104,6 +112,9 @@ function OpenConversation({
 	const { viewerId, refresh } = context
 	const setUnread = useSetMessagesUnread()
 	const notificationsOn = useExtensionRunning(NOTIFICATIONS_EXT_ID)
+	const moderationOn = useExtensionRunning(MODERATION_EXT_ID)
+	const [reporting, setReporting] = useState<MessageDto | null>(null)
+	const [reportedIds, setReportedIds] = useState<ReadonlySet<string>>(() => new Set())
 	const id = loaderData.conversation.id
 	// A different conversation (or a reload of this one) starts from what the loader brought.
 	const [shown, setShown] = useState(loaderData)
@@ -270,9 +281,21 @@ function OpenConversation({
 						previous={messages[index - 1]}
 						mine={message.author.id === viewerId}
 						group={conversation.kind === 'group'}
+						reported={reportedIds.has(message.id)}
+						onReport={moderationOn ? setReporting : undefined}
 					/>
 				))}
 			</ol>
+			{reporting !== null && (
+				<ReportMessageDialog
+					message={reporting}
+					onClose={() => setReporting(null)}
+					onReported={(messageId) => {
+						setReportedIds((current) => new Set(current).add(messageId))
+						setReporting(null)
+					}}
+				/>
+			)}
 			<MessageComposer
 				key={`composer:${id}`}
 				conversationId={id}
@@ -295,13 +318,17 @@ function MessageItem({
 	previous,
 	mine,
 	group,
+	reported,
+	onReport,
 }: {
 	message: MessageDto
 	previous: MessageDto | undefined
 	mine: boolean
 	group: boolean
+	reported: boolean
+	onReport: ((message: MessageDto) => void) | undefined
 }) {
-	const { i18n } = useLingui()
+	const { t, i18n } = useLingui()
 	const timeZone = useUiTimeZone()
 	const at = new Date(message.createdAt).getTime()
 	const gap = previous === undefined || at - new Date(previous.createdAt).getTime() > GAP_MS
@@ -311,7 +338,7 @@ function MessageItem({
 	return (
 		<li className={continues ? '' : 'mt-2'}>
 			{gap && <p className="text-ink-weak py-1 text-center text-micro tabular-nums">{time}</p>}
-			<div className={`flex items-end gap-2 ${mine ? 'flex-row-reverse' : ''}`}>
+			<div className={`group flex items-end gap-2 ${mine ? 'flex-row-reverse' : ''}`}>
 				{!mine && (
 					<span className="w-7 shrink-0">
 						{!continues && (
@@ -327,17 +354,166 @@ function MessageItem({
 							{message.author.displayName}
 						</span>
 					)}
-					<p
-						title={time}
-						className={`rounded-[2px] px-3 py-1.5 text-ui leading-relaxed break-words whitespace-pre-wrap [overflow-wrap:anywhere] ${
-							mine ? 'bg-accent text-page' : 'bg-control text-ink-strong'
-						}`}
-					>
-						<MessageBody text={message.body} />
-					</p>
+					<div className="flex items-end gap-1.5">
+						<p
+							title={time}
+							className={`rounded-[2px] px-3 py-1.5 text-ui leading-relaxed break-words whitespace-pre-wrap [overflow-wrap:anywhere] ${
+								mine ? 'bg-accent text-page' : 'bg-control text-ink-strong'
+							}`}
+						>
+							<MessageBody text={message.body} />
+						</p>
+						{!mine && onReport !== undefined && (
+							<span className="shrink-0 self-center">
+								{reported ? (
+									<span className="text-ink-weak text-micro">
+										<Trans>已举报</Trans>
+									</span>
+								) : (
+									<button
+										type="button"
+										aria-label={t`举报这条私信`}
+										title={t`举报`}
+										onClick={() => onReport(message)}
+										className="hover-reveal text-ink-weak hover:text-danger focus-visible:text-danger inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center rounded-[2px] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+									>
+										<Flag aria-hidden size={12} />
+									</button>
+								)}
+							</span>
+						)}
+					</div>
 				</div>
 			</div>
 		</li>
+	)
+}
+
+function ReportMessageDialog({
+	message,
+	onClose,
+	onReported,
+}: {
+	message: MessageDto
+	onClose: () => void
+	onReported: (messageId: string) => void
+}) {
+	const { t, i18n } = useLingui()
+	const [reason, setReason] = useState('')
+	const [busy, setBusy] = useState(false)
+	const [error, setError] = useState<string | undefined>()
+	const [picked, setPicked] = useState(0)
+	const detail = useRef<HTMLTextAreaElement>(null)
+	const mountedRef = useRef(true)
+	useEffect(() => {
+		mountedRef.current = true
+		return () => {
+			mountedRef.current = false
+		}
+	}, [])
+	useEffect(() => {
+		const field = detail.current
+		if (picked === 0 || field === null) return
+		field.focus()
+		field.setSelectionRange(field.value.length, field.value.length)
+	}, [picked])
+
+	async function submit() {
+		const trimmed = reason.trim()
+		if (trimmed === '' || busy) return
+		setBusy(true)
+		setError(undefined)
+		try {
+			await postExtJson(
+				MODERATION_EXT_ID,
+				'report',
+				{ targetType: 'message', targetId: message.id, reason: trimmed },
+				{ i18n },
+			)
+			if (mountedRef.current) onReported(message.id)
+		} catch (caught) {
+			if (mountedRef.current) {
+				setError(
+					caught instanceof Error && caught.message !== '' ? caught.message : t`提交举报失败`,
+				)
+			}
+		} finally {
+			if (mountedRef.current) setBusy(false)
+		}
+	}
+
+	return (
+		<DialogModal
+			isOpen
+			onOpenChange={(next) => {
+				if (!next && !busy) onClose()
+			}}
+			onSubmit={() => void submit()}
+			title={<Trans>举报私信</Trans>}
+			footer={
+				<>
+					<Button tone="ghost" isDisabled={busy} onPress={onClose}>
+						<Trans>取消</Trans>
+					</Button>
+					<Button
+						type="submit"
+						tone="danger"
+						isPending={busy}
+						isDisabled={reason.trim().length === 0 || busy}
+					>
+						<Trans>提交举报</Trans>
+					</Button>
+				</>
+			}
+		>
+			<FormError message={error} />
+			<p className="text-ink-weak text-meta">
+				<Trans>仅提交这一条私信的内容与发送者供审核，版主无法查看会话中的其他消息。</Trans>
+			</p>
+			<blockquote className="border-line bg-control text-ink max-h-28 overflow-y-auto rounded-[2px] border-l-2 px-2.5 py-1.5 text-meta break-words whitespace-pre-wrap">
+				<span className="text-ink-strong font-bold">{message.author.displayName}：</span>
+				{message.body}
+			</blockquote>
+			<div className="flex flex-wrap gap-1.5">
+				{REPORT_PRESET_REASONS.map((descriptor) => {
+					const preset = i18n._(descriptor)
+					const selected = reason.split('\n')[0]?.trim() === preset
+					return (
+						<button
+							key={preset}
+							type="button"
+							disabled={busy}
+							onClick={() => {
+								setReason(`${preset}\n`)
+								setPicked((count) => count + 1)
+							}}
+							className={`rounded-[2px] border px-2 py-1 text-meta transition-colors ${
+								selected
+									? 'border-accent bg-selected text-ink-strong font-bold'
+									: 'border-line bg-control text-ink hover:border-ink-weak'
+							}`}
+						>
+							{preset}
+						</button>
+					)
+				})}
+			</div>
+			<label className="flex flex-col gap-1">
+				<span className="text-ink-weak text-meta">
+					<Trans>原因</Trans>
+				</span>
+				<textarea
+					ref={detail}
+					value={reason}
+					onChange={(event) => setReason(event.currentTarget.value)}
+					maxLength={REPORT_REASON_MAX}
+					rows={3}
+					required
+					disabled={busy}
+					className="border-line bg-page text-ink-strong placeholder:text-ink-weak/60 hover:border-ink-weak focus:border-accent w-full rounded-[2px] border px-2.5 py-2 text-ui leading-relaxed outline-none"
+				/>
+			</label>
+		</DialogModal>
 	)
 }
 

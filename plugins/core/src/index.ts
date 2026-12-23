@@ -406,6 +406,13 @@ export type ModerationLogRecord = Readonly<{
 	detail?: string | null
 }>
 
+/** Single private message returned to moderation only when the caller is a current conversation member. */
+export type ReportableMessage = Readonly<{
+	id: string
+	authorId: string
+	body: string
+}>
+
 /** A note goes to a `stream` category with an empty `title`. */
 export type CreateThreadInput = Readonly<{
 	categoryId: string
@@ -602,6 +609,10 @@ export class ForumCorePlugin extends definePlugin({
 		string,
 		(entry: ModerationLogRecord) => Promise<void>
 	>()
+	private messageLookup?: (
+		principal: Principal,
+		messageId: string,
+	) => Promise<ReportableMessage | null>
 
 	registerAnonymityPolicy(policy: AnonymityPolicy): () => void {
 		this.anonymityPolicy = policy
@@ -628,9 +639,32 @@ export class ForumCorePlugin extends definePlugin({
 				// oxlint-disable-next-line no-await-in-loop -- typically a single sink.
 				await record(entry)
 			} catch (error) {
-				this.ctx.log.error('moderation logger failed', { error, loggerId: id, action: entry.action })
+				this.ctx.log.error('moderation logger failed', {
+					error,
+					loggerId: id,
+					action: entry.action,
+				})
 			}
 		}
+	}
+
+	/** Registers the single-message membership lookup used when a member reports a private message. */
+	registerMessageLookup(
+		lookup: (principal: Principal, messageId: string) => Promise<ReportableMessage | null>,
+	): () => void {
+		this.messageLookup = lookup
+		return () => {
+			if (this.messageLookup === lookup) this.messageLookup = undefined
+		}
+	}
+
+	/** Looks up one private message strictly for a current member of its conversation, never returning conversation context. */
+	async lookupReportableMessage(
+		principal: Principal,
+		messageId: string,
+	): Promise<ReportableMessage | null> {
+		if (!this.messageLookup) return null
+		return this.messageLookup(principal, messageId)
 	}
 
 	/**

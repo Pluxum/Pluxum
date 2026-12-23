@@ -116,10 +116,11 @@ export function buildModerationHref(
 	return qs === '' ? '/moderation' : `/moderation?${qs}`
 }
 
-/** Builds a safe internal link to the reported post or thread. */
+/** Builds a safe internal link to the reported post or thread, or null for non-linkable targets (such as private messages). */
 export function resolveReportTargetHref(
 	report: Pick<ModerationReportItem, 'threadId' | 'postId'>,
-): string {
+): string | null {
+	if (report.threadId === null) return null
 	// The shortlink resolves a post id to its floor and page.
 	return report.postId !== null ? `/t/${report.threadId}/${report.postId}` : `/t/${report.threadId}`
 }
@@ -313,7 +314,8 @@ function ReportCard({ report }: { report: ModerationReportItem }) {
 	const { target } = report
 	const { replyCount, otherOpenReports } = target
 	const floor = target.floor ?? 0
-	const wholeThread = target.opening
+	const isMessage = report.targetType === 'message'
+	const wholeThread = !isMessage && target.opening
 	const deleteLabel = wholeThread
 		? replyCount > 0
 			? t`删除整个主题（含 ${replyCount} 条回复）`
@@ -364,7 +366,13 @@ function ReportCard({ report }: { report: ModerationReportItem }) {
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-2">
 					<Tag tone={statusMeta.tone}>{i18n._(statusMeta.label)}</Tag>
-					<Tag>{report.targetType === 'thread' ? t`主题举报` : t`帖子举报`}</Tag>
+					<Tag>
+						{report.targetType === 'thread'
+							? t`主题举报`
+							: report.targetType === 'message'
+								? t`私信举报`
+								: t`帖子举报`}
+					</Tag>
 					<MetaList className="flex-wrap gap-y-1 text-meta">
 						<MetaItem className="flex items-center gap-1.5">
 							<span>
@@ -396,20 +404,37 @@ function ReportCard({ report }: { report: ModerationReportItem }) {
 
 				<div className="flex items-center gap-3 text-meta">
 					<Timestamp iso={report.createdAt} className="text-ink-faint text-micro" />
-					<StageLink
-						to={targetHref}
-						className="text-accent inline-flex items-center gap-1 hover:underline"
-					>
-						<span>
-							<Trans>查看目标</Trans>
-						</span>
-						<ArrowUpRight aria-hidden size={13} />
-					</StageLink>
+					{targetHref !== null && (
+						<StageLink
+							to={targetHref}
+							className="text-accent inline-flex items-center gap-1 hover:underline"
+						>
+							<span>
+								<Trans>查看目标</Trans>
+							</span>
+							<ArrowUpRight aria-hidden size={13} />
+						</StageLink>
+					)}
 				</div>
 			</div>
 
 			<div className="flex flex-col gap-1">
-				{target.title === null || target.excerpt === null ? (
+				{isMessage ? (
+					target.excerpt === null ? (
+						<p className="text-ink-weak text-meta">
+							<Trans>内容已删除或不可见</Trans>
+						</p>
+					) : (
+						<>
+							<p className="text-ink-weak text-meta">
+								<Trans>被举报的私信内容</Trans>
+							</p>
+							<blockquote className="border-line text-ink border-l-2 pl-2.5 text-ui break-words whitespace-pre-wrap">
+								{target.excerpt}
+							</blockquote>
+						</>
+					)
+				) : target.title === null || target.excerpt === null ? (
 					<p className="text-ink-weak text-meta">
 						<Trans>内容已删除或不可见</Trans>
 					</p>
@@ -534,30 +559,34 @@ function ReportCard({ report }: { report: ModerationReportItem }) {
 							>
 								<Trans>标记已处理</Trans>
 							</Button>
-							<Button
-								tone="danger"
-								type="button"
-								isPending={submittingMode === 'resolve-delete'}
-								isDisabled={isSubmittingThis}
-								onPress={() => setConfirmDelete(true)}
-							>
-								<Trash2 aria-hidden />
-								{deleteLabel}
-							</Button>
+							{!isMessage && (
+								<Button
+									tone="danger"
+									type="button"
+									isPending={submittingMode === 'resolve-delete'}
+									isDisabled={isSubmittingThis}
+									onPress={() => setConfirmDelete(true)}
+								>
+									<Trash2 aria-hidden />
+									{deleteLabel}
+								</Button>
+							)}
 						</div>
 					</div>
-					<ConfirmDialog
-						isOpen={confirmDelete}
-						onOpenChange={setConfirmDelete}
-						title={wholeThread ? t`确认删除整个主题？` : t`确认处理并删除内容？`}
-						body={
-							wholeThread
-								? t`这是主题的首帖，整个主题和 ${replyCount} 条回复会一起删除，无法撤销。`
-								: t`此操作将删除被举报目标并标记举报为已处理，无法撤销。`
-						}
-						confirmLabel={wholeThread ? deleteLabel : t`删除内容`}
-						onConfirm={() => submit('resolve-delete')}
-					/>
+					{!isMessage && (
+						<ConfirmDialog
+							isOpen={confirmDelete}
+							onOpenChange={setConfirmDelete}
+							title={wholeThread ? t`确认删除整个主题？` : t`确认处理并删除内容？`}
+							body={
+								wholeThread
+									? t`这是主题的首帖，整个主题和 ${replyCount} 条回复会一起删除，无法撤销。`
+									: t`此操作将删除被举报目标并标记举报为已处理，无法撤销。`
+							}
+							confirmLabel={wholeThread ? deleteLabel : t`删除内容`}
+							onConfirm={() => submit('resolve-delete')}
+						/>
+					)}
 				</div>
 			)}
 		</Panel>
