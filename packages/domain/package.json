@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/domain",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Shared types, errors and contracts of the Pluxum forum plugins.",
 	"license": "MIT",
 	"repository": {

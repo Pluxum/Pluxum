@@ -1,3 +1,36 @@
+## @pluxum/domain@0.3.0
+
+### Recalled plugins and changed origins
+
+`PLUGIN_API_VERSION` is now `1.1.0`, and its rule is written down: something new to build on moves the
+minor, a breaking change moves the major. A plugin that fills `post.reactions` can ask for
+`"engine": "^1.1.0"`, and older hosts refuse to install it.
+
+A host can follow a market's signed safety list (`PLUXUM_SAFETY_LIST_URL` and
+`PLUXUM_SAFETY_LIST_KEYS`). Recalled versions cannot be installed, and an installed plugin recalled as
+malicious is stopped while its data stays. Without the two variables nothing changes.
+
+`PLUXUM_MARKET_URL` names a plugin market that admins can search on the install page.
+`signSafetyList` and `generateSafetyListKey` are what a market signs its list with.
+
+An upgrade that lost its provenance, or that comes from another npm publisher or repository than the
+installed version, now needs an explicit confirmation.
+
+### A slot for reactions
+
+`post.reactions` holds one-press answers to a post: a like, an emoji with its count. They sit in a
+row in the floor's head, before its number, and in a note's card. Mark a reaction nobody has used
+with `data-reaction-unused` and a floor shows it only while it is hovered or focused.
+
+The forum's own like moved there from `post.footer`. In a replaced `PostHeader`, `actions` now
+includes the reactions and the floor's number, so a replacement no longer draws the number itself.
+
+### Holding a navigation
+
+`useNavigationGuard` asks before a navigation throws something away, and any number of them work on
+one page. The browser's back button now closes an open `BottomSheet` before it leaves the page.
+`whenPageUnlocks` runs a scroll once a closing sheet or dialog lets the page scroll again.
+
 ## @pluxum/domain@0.2.0
 
 ### Site owners choose who draws a component

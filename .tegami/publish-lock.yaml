@@ -1,28 +1,32 @@
 core:changelogs:
-  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: patch\n  \"@pluxum/ui\":\n    type: patch\n---\n\n## Site owners choose who draws a component\n\nWhen several extensions replace the same host component, the site owner now picks one on\nthe plugins page, or keeps the built-in one. `MetaDto` lists the choices as `replacements`.\n\n## `@pluxum/domain` is MIT\n\nAll packages a plugin imports are now under the MIT license, and each one ships its license\ntext.\n"
-    filename: component-choice.md
+  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/runtime\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## Recalled plugins and changed origins\n\n`PLUGIN_API_VERSION` is now `1.1.0`, and its rule is written down: something new to build on moves the\nminor, a breaking change moves the major. A plugin that fills `post.reactions` can ask for\n`\"engine\": \"^1.1.0\"`, and older hosts refuse to install it.\n\nA host can follow a market's signed safety list (`PLUXUM_SAFETY_LIST_URL` and\n`PLUXUM_SAFETY_LIST_KEYS`). Recalled versions cannot be installed, and an installed plugin recalled as\nmalicious is stopped while its data stays. Without the two variables nothing changes.\n\n`PLUXUM_MARKET_URL` names a plugin market that admins can search on the install page.\n`signSafetyList` and `generateSafetyListKey` are what a market signs its list with.\n\nAn upgrade that lost its provenance, or that comes from another npm publisher or repository than the\ninstalled version, now needs an explicit confirmation.\n"
+    filename: plugin-safety.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@pluxum/sdk\":\n    type: minor\n---\n\n## Types for the forum's services\n\nA plugin in its own repository no longer has to declare the `forum` and `api`\nservices itself. Import `@pluxum/sdk/forum` once and `inject: ['forum', 'api']`\ngives `this.forum` and `this.api` their types:\n\n```ts\nimport type {} from '@pluxum/sdk/forum'\n```\n\nThe types of what a plugin registers with them, such as `UiSlotContribution`,\n`PostHookContribution` and `ExtActionContribution`, are exported from\n`@pluxum/sdk` as well.\n\n`createPluginPackageConfig` now returns a type that tsdown's `defineConfig`\naccepts, so `tsdown.config.ts` can be typechecked.\n"
-    filename: plugin-service-types.md
+  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## A slot for reactions\n\n`post.reactions` holds one-press answers to a post: a like, an emoji with its count. They sit in a\nrow in the floor's head, before its number, and in a note's card. Mark a reaction nobody has used\nwith `data-reaction-unused` and a floor shows it only while it is hovered or focused.\n\nThe forum's own like moved there from `post.footer`. In a replaced `PostHeader`, `actions` now\nincludes the reactions and the floor's number, so a replacement no longer draws the number itself.\n\n## Holding a navigation\n\n`useNavigationGuard` asks before a navigation throws something away, and any number of them work on\none page. The browser's back button now closes an open `BottomSheet` before it leaves the page.\n`whenPageUnlocks` runs a scroll once a closing sheet or dialog lets the page scroll again.\n"
+    filename: reaction-slot.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - component-choice.md
-      - plugin-service-types.md
-    id: npm:@pluxum/sdk
-    updated: true
-  - id: npm:@pluxum/runtime
-    updated: true
-  - changelogIds:
-      - component-choice.md
+      - plugin-safety.md
+      - reaction-slot.md
     id: npm:@pluxum/domain
     updated: true
   - changelogIds:
-      - component-choice.md
+      - plugin-safety.md
+      - reaction-slot.md
+    id: npm:@pluxum/sdk
+    updated: true
+  - changelogIds:
+      - plugin-safety.md
+    id: npm:@pluxum/runtime
+    updated: true
+  - changelogIds:
+      - plugin-safety.md
+      - reaction-slot.md
     id: npm:@pluxum/ui
     updated: true
 npm:packages:
+  - id: npm:@pluxum/domain
   - id: npm:@pluxum/sdk
   - id: npm:@pluxum/runtime
-  - id: npm:@pluxum/domain
   - id: npm:@pluxum/ui
