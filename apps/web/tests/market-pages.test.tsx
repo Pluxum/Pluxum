@@ -16,6 +16,7 @@ import { workflowFor } from '../../../plugins/market/src/web/listing'
 import { MarketBrowser } from '../app/components/admin/market-browser'
 import { setInProcessApiFetch } from '../app/lib/forum-api.server'
 import { createI18n } from '../app/lib/i18n'
+import { marketApiOrigin, marketPagesOrigin } from '../app/lib/market.server'
 import { loadWebPlugins } from '../app/lib/web-plugins'
 import { failureOf, matchedIds, renderPage, runPage, statusOf } from './fixtures/page-harness'
 
@@ -193,23 +194,23 @@ describe('market pages', () => {
 
 	it('leads reviewers to the review desk', async () => {
 		await open('/market')
-		expect(container.querySelector('a[href="/admin/market"]')).toBeNull()
+		expect(container.querySelector('a[href="/admin/market/review"]')).toBeNull()
 		await act(async () => root?.unmount())
 		permissions = ['market.review']
 		await open('/market')
-		expect(container.querySelector('a[href="/admin/market"]')?.textContent).toBe(
+		expect(container.querySelector('a[href="/admin/market/review"]')?.textContent).toBe(
 			'插件审核2 项待处理',
 		)
 	})
 
 	it('keeps the review desk to reviewers', async () => {
-		await open('/admin/market')
+		await open('/admin/market/review')
 		expect(text()).toContain('没有权限审核插件')
 	})
 
 	it('shows why a version is held and lists it once approved', async () => {
 		permissions = ['market.review']
-		await open('/admin/market')
+		await open('/admin/market/review')
 		expect(text()).toContain('v1.1.0 → v1.2.0')
 		expect(text()).toContain('新增联网地址: b.example')
 		expect(text()).toContain('PLUXUM_SAFETY_LIST_KEYS=market:abc')
@@ -224,7 +225,7 @@ describe('market pages', () => {
 
 	it('asks before a recall is withdrawn', async () => {
 		permissions = ['market.review']
-		await open('/admin/market')
+		await open('/admin/market/review')
 		await click('撤销召回')
 		expect(posts).toEqual([])
 		expect(document.body.textContent).toContain('撤销召回 PXA-3？')
@@ -235,17 +236,43 @@ describe('market pages', () => {
 	})
 })
 
+const useMarket = (settings: Record<string, string>) => {
+	for (const name of ['PLUXUM_MARKET_URL', 'PLUXUM_MARKET_SERVER', 'HOST', 'PORT']) {
+		vi.stubEnv(name, settings[name] ?? '')
+	}
+	return [marketPagesOrigin(), marketApiOrigin()]
+}
+
+describe('the market a forum uses', () => {
+	afterEach(() => vi.unstubAllEnvs())
+
+	it('is the one it is pointed at, else the one it runs, else none', () => {
+		expect(useMarket({})).toEqual([null, undefined])
+		expect(
+			useMarket({ PLUXUM_MARKET_URL: 'https://m.test', PLUXUM_MARKET_SERVER: 'true' }),
+		).toEqual(['https://m.test', 'https://m.test'])
+		expect(useMarket({ PLUXUM_MARKET_SERVER: 'true', HOST: '0.0.0.0', PORT: '80' })).toEqual([
+			'',
+			'http://127.0.0.1:80',
+		])
+		expect(useMarket({ PLUXUM_MARKET_SERVER: 'true', HOST: '172.31.0.1', PORT: '3100' })).toEqual([
+			'',
+			'http://172.31.0.1:3100',
+		])
+	})
+})
+
 describe('market search in /admin', () => {
 	const onPick = vi.fn<(name: string) => void>()
 
-	async function browse(answer: () => Response) {
+	async function browse(answer: () => Response, origin = 'https://market.test') {
 		onPick.mockClear()
 		vi.stubGlobal('fetch', async () => answer())
 		root = createRoot(container)
 		const router = createMemoryRouter([
 			{
 				path: '*',
-				element: <MarketBrowser marketUrl="https://market.test" busy={false} onPick={onPick} />,
+				element: <MarketBrowser marketOrigin={origin} busy={false} onPick={onPick} />,
 			},
 		])
 		await act(async () => {
@@ -274,6 +301,12 @@ describe('market search in /admin', () => {
 		expect(container.querySelector('a')?.href).toBe('https://market.test/market/p/hello')
 		await click('下载并审阅')
 		expect(onPick.mock.calls).toEqual([[ENTRY.package]])
+	})
+
+	it('opens plugins of its own market on this site', async () => {
+		const items = [{ ...ENTRY, compatible: true, installedVersion: null }]
+		await browse(() => Response.json({ items, total: 1, pageSize: 20 }), '')
+		expect(container.querySelector('a')?.getAttribute('href')).toBe('/market/p/hello')
 	})
 
 	it('says when the market cannot be reached', async () => {

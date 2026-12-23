@@ -15,6 +15,7 @@ import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
 import { NO_PLUGIN_SAFETY, type PluginSafety } from '../lib/plugin-safety'
 import { onlyPanelChanged } from '../lib/revalidate'
+import { marketPagesOrigin } from '../lib/market.server'
 import { pageTitle } from '../lib/site'
 import { defineStage } from '../lib/stage'
 
@@ -42,7 +43,14 @@ const SECTIONS: readonly Section[] = [
 		],
 	},
 	{ to: '/admin/plugins', label: msg`插件`, pages: [] },
-	{ to: '/admin/market', label: msg`市场`, pages: [] },
+	{
+		to: '/admin/market',
+		label: msg`插件市场`,
+		pages: [
+			{ to: '/admin/market', label: msg`浏览` },
+			{ to: '/admin/market/review', label: msg`审核` },
+		],
+	},
 	{ to: '/admin/ops', label: msg`运维`, pages: [] },
 	{ to: '/admin/audit', label: msg`审计`, pages: [] },
 ]
@@ -67,6 +75,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	const safety = await fetchAdminRuntimeJson<PluginSafety>(request, '/admin/plugin-safety')
 	return {
 		manageRoles: viewer.can.manageRoles,
+		hasMarket: marketPagesOrigin() !== null,
 		reviewsMarket:
 			isExtensionRunning(forum, 'forum-market') && viewer.permissions.includes('market.review'),
 		pluginSafety: safety.ok ? safety.value : NO_PLUGIN_SAFETY,
@@ -80,13 +89,16 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
 export default function AdminRoute({ loaderData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
 	const { pathname } = useLocation()
-	const { manageRoles, reviewsMarket, pluginSafety } = loaderData
-	const sections = SECTIONS.filter(({ to }) => to !== '/admin/market' || reviewsMarket)
+	const { manageRoles, hasMarket, reviewsMarket, pluginSafety } = loaderData
+	const sections = SECTIONS.filter(({ to }) => to !== '/admin/market' || hasMarket)
 	const current = SECTIONS.find((section) =>
 		[section, ...section.pages].some((entry) => isUnder(pathname, entry.to)),
 	)
 	// Roles and checks need `roles.manage`; the list of accounts does not.
-	const pages = manageRoles ? (current?.pages ?? []) : []
+	const maySeePages = current?.to === '/admin/market' ? reviewsMarket : manageRoles
+	const pages = maySeePages ? (current?.pages ?? []) : []
+	// The deepest page wins: the review desk is below the market's own page.
+	const currentPage = pages.findLast((page) => isUnder(pathname, page.to))
 
 	// On a narrow screen the sections scroll sideways; the current one is always in view.
 	const stripRef = useRef<HTMLDivElement>(null)
@@ -122,7 +134,7 @@ export default function AdminRoute({ loaderData }: Route.ComponentProps) {
 			{pages.length > 0 && (
 				<nav className="border-line-soft -mt-2 mb-5 flex gap-4 border-b [view-transition-name:stage-page-tabs]">
 					{pages.map((page) => {
-						const active = isUnder(pathname, page.to)
+						const active = page === currentPage
 						return (
 							<StageLink
 								key={page.to}

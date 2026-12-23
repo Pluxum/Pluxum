@@ -287,7 +287,7 @@ export class ForumMarketPlugin extends definePlugin({
 					id: 'review',
 					label: '插件审核',
 					keywords: ['market', 'review'],
-					href: '/admin/market',
+					href: '/admin/market/review',
 					permission: REVIEW_NODE,
 				},
 			],

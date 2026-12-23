@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ArrowLeft, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { data } from 'react-router'
 import {
@@ -15,9 +15,9 @@ import {
 } from '@pluxum/ui'
 
 import type { Route } from './+types/admin-plugin-install'
-import { MarketBrowser } from '../components/admin/market-browser'
 import { PageConflicts } from '../components/admin/page-conflicts'
 import { Advisories } from '../components/admin/plugin-safety'
+import { INSTALL_PAGE, usePluginReview } from '../components/admin/use-plugin-review'
 import { AdminSudoButton, AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
 import { StageLink } from '../components/stage/stage'
 import {
@@ -25,6 +25,7 @@ import {
 	mutateAdminRuntimeJson,
 	type AdminSudoStatus,
 } from '../lib/admin-p4'
+import { marketPagesOrigin } from '../lib/market.server'
 import { reviewPageConflicts } from '../lib/page-conflicts.server'
 import {
 	describeInstallFailure,
@@ -40,8 +41,6 @@ import {
 	type PluginReviewMigration,
 } from '../lib/plugin-install'
 import { pluxumServerContext } from '../server-context'
-
-const PAGE = '/admin/plugins/install'
 
 /** After these the host has thrown the review away, so confirming it again cannot work. */
 const FINAL_FAILURES = new Set([
@@ -84,12 +83,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 						review.capabilities?.pages ?? [],
 					),
 		reviewExpired: reviewResult !== null && !reviewResult.ok,
-		marketUrl: process.env.PLUXUM_MARKET_URL?.trim() || null,
+		hasMarket: marketPagesOrigin() !== null,
 	}
 }
 
 export default function AdminPluginInstallRoute({ loaderData }: Route.ComponentProps) {
-	const { sudo, sudoCallback, packageName, review, pageConflicts, reviewExpired, marketUrl } =
+	const { sudo, sudoCallback, packageName, review, pageConflicts, reviewExpired, hasMarket } =
 		loaderData
 	return (
 		<AdminPluginInstallView
@@ -100,7 +99,7 @@ export default function AdminPluginInstallRoute({ loaderData }: Route.ComponentP
 			review={review}
 			pageConflicts={pageConflicts}
 			reviewExpired={reviewExpired}
-			marketUrl={marketUrl}
+			hasMarket={hasMarket}
 		/>
 	)
 }
@@ -112,7 +111,7 @@ export function AdminPluginInstallView({
 	review,
 	pageConflicts,
 	reviewExpired,
-	marketUrl = null,
+	hasMarket = false,
 }: {
 	sudo: AdminSudoStatus
 	sudoCallback: string | null
@@ -120,8 +119,7 @@ export function AdminPluginInstallView({
 	review: PluginReview | null
 	pageConflicts: readonly PageConflict[]
 	reviewExpired: boolean
-	/** Origin of the plugin market this forum uses, if any. */
-	marketUrl?: string | null
+	hasMarket?: boolean
 }) {
 	const adminSudo = useAdminSudo(sudo, sudoCallback)
 	return (
@@ -139,7 +137,7 @@ export function AdminPluginInstallView({
 				</Notice>
 			)}
 			{review === null ? (
-				<FetchForm packageName={packageName} marketUrl={marketUrl} />
+				<FetchForm packageName={packageName} hasMarket={hasMarket} />
 			) : (
 				<>
 					<AdminSudoPanel sudo={adminSudo} />
@@ -155,29 +153,11 @@ export function AdminPluginInstallView({
 	)
 }
 
-function FetchForm({ packageName, marketUrl }: { packageName: string; marketUrl: string | null }) {
+function FetchForm({ packageName, hasMarket }: { packageName: string; hasMarket: boolean }) {
 	const { t, i18n } = useLingui()
-	const navigate = useStageNavigate()
 	const [name, setName] = useState(packageName)
 	const [version, setVersion] = useState('')
-	const [pending, setPending] = useState(false)
-	const [failure, setFailure] = useState<InstallFailure | null>(null)
-
-	const submit = async (wanted: string, wantedVersion: string) => {
-		if (pending || wanted === '') return
-		setPending(true)
-		setFailure(null)
-		const result = await mutateAdminRuntimeJson<PluginReview>('/admin/plugin-reviews', {
-			method: 'POST',
-			body: JSON.stringify({ name: wanted, version: wantedVersion || undefined }),
-		})
-		setPending(false)
-		if (!result.ok) {
-			setFailure(result)
-			return
-		}
-		await navigate(`${PAGE}?review=${encodeURIComponent(result.data.reviewId)}`)
-	}
+	const { pending, failure, start } = usePluginReview()
 
 	return (
 		<>
@@ -194,7 +174,7 @@ function FetchForm({ packageName, marketUrl }: { packageName: string; marketUrl:
 					className="flex flex-wrap items-end gap-2"
 					onSubmit={(event) => {
 						event.preventDefault()
-						void submit(name.trim(), version.trim())
+						void start(name.trim(), version.trim())
 					}}
 				>
 					<label className="flex min-w-0 flex-[2] basis-64 flex-col gap-1">
@@ -235,16 +215,14 @@ function FetchForm({ packageName, marketUrl }: { packageName: string; marketUrl:
 					</Notice>
 				)}
 			</Panel>
-			{marketUrl !== null && (
-				<MarketBrowser
-					marketUrl={marketUrl}
-					busy={pending}
-					onPick={(picked) => {
-						setName(picked)
-						setVersion('')
-						void submit(picked, '')
-					}}
-				/>
+			{hasMarket && (
+				<StageLink
+					to="/admin/market"
+					className="text-ink-weak hover:text-ink-strong inline-flex items-center gap-1.5 self-start text-meta"
+				>
+					<Trans>到插件市场挑选</Trans>
+					<ArrowRight aria-hidden size={14} />
+				</StageLink>
 			)}
 		</>
 	)
@@ -614,7 +592,9 @@ function ConfirmPanel({
 		// An expired review is gone already, so there is nothing to report.
 		await mutateAdminRuntimeJson(reviewPath, { method: 'DELETE' })
 		setPending(null)
-		await navigate(`${PAGE}?name=${encodeURIComponent(review.packageName)}`, { replace: true })
+		await navigate(`${INSTALL_PAGE}?name=${encodeURIComponent(review.packageName)}`, {
+			replace: true,
+		})
 	}
 
 	return (

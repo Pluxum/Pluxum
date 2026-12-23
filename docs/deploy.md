@@ -24,8 +24,8 @@ Fill in `.env`:
 - Optional S3-compatible storage (`PLUXUM_STORAGE_S3_ENDPOINT`, `PLUXUM_STORAGE_S3_ACCESS_KEY_ID`,
   `PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY`, `PLUXUM_STORAGE_S3_REGION`); leave empty to store uploads
   on local disk inside the `pluxum-data` volume (`/data/storage`).
-- Optional plugin market (`PLUXUM_MARKET_URL`): its address, so that admins can search it on the
-  install page. Installs still download from npm. There is no official market yet.
+- Optional plugin market (`PLUXUM_MARKET_URL`): its address, so that admins can browse it in
+  `/admin/market`. Installs still download from npm. There is no official market yet.
 - Optional plugin safety list (`PLUXUM_SAFETY_LIST_URL`, `PLUXUM_SAFETY_LIST_KEYS`), see
   [below](#plugin-safety-list). Empty by default.
 
@@ -77,11 +77,11 @@ the other secrets.
 
 `PLUXUM_MARKET_SERVER=true` turns this forum into a market: `/market` lists plugins, authors list
 theirs from GitHub Actions as `/market/submit` explains, and admins review and recall on
-`/admin/market` (permission `market.review`). Run no third-party plugins on such a site: they could
+`/admin/market/review` (permission `market.review`). Run no third-party plugins on such a site: they could
 read the signing key.
 
 - The key that signs the safety list is made on first use and kept with the other encrypted secrets.
-  `/admin/market` shows its public half and the two settings other forums need.
+  `/admin/market/review` shows its public half and the two settings other forums need.
 - Make a spare with `node scripts/safety-list-key.mjs spare-2027` and keep its private line offline.
   Forums should trust both public keys from the start. If the market's key leaks or is lost, put the
   spare's private line into the market plugin's setting, then have forums drop the old key.
