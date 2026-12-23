@@ -274,15 +274,11 @@ export function AdminOverviewView({
 			)}
 
 			{!overviewAvailable && (
-				<Notice tone="danger">
-					{t`概览加载失败：${overviewError ?? 'HTTP 404'}`}
-				</Notice>
+				<Notice tone="danger">{t`概览加载失败：${overviewError ?? 'HTTP 404'}`}</Notice>
 			)}
 
 			{!pluginsAvailable && (
-				<Notice tone="danger">
-					{t`插件状态加载失败：${pluginsError ?? 'HTTP 404'}`}
-				</Notice>
+				<Notice tone="danger">{t`插件状态加载失败：${pluginsError ?? 'HTTP 404'}`}</Notice>
 			)}
 
 			{/* High-signal summary cards */}

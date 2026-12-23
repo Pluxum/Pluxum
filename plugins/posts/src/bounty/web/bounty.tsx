@@ -490,8 +490,7 @@ export function PointsTab({ profile }: { profile: UserProfileDto }) {
 	const { i18n } = useLingui()
 	const viewer = useViewer()
 	const canView =
-		viewer?.user?.id === profile.user.id ||
-		viewer?.permissions.includes('bounty.manage') === true
+		viewer?.user?.id === profile.user.id || viewer?.permissions.includes('bounty.manage') === true
 
 	const query = useQuery({
 		queryKey: [EXT_ID, 'wallet', profile.user.id],

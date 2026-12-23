@@ -90,9 +90,9 @@ describe('admin-p4 helpers', () => {
 		)
 
 		const i18n = createI18n()
-		expect(describeAdminRuntimeError(i18n, { code: 'revision_conflict', message: 'Conflict' })).toBe(
-			'配置已被他人修改，请重新检查后再保存',
-		)
+		expect(
+			describeAdminRuntimeError(i18n, { code: 'revision_conflict', message: 'Conflict' }),
+		).toBe('配置已被他人修改，请重新检查后再保存')
 		expect(
 			describeAdminRuntimeError(i18n, { code: 'SUDO_REQUIRED', message: 'Sudo required' }),
 		).toBe('请先验证身份后再继续操作')

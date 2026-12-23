@@ -252,9 +252,7 @@ export async function loadOrCreateKeyringFile(
 	if (options?.db) {
 		let existingCount = 0
 		try {
-			const res = await options.db.execute(
-				`SELECT COUNT(*)::int AS count FROM "pluxum"."secrets"`,
-			)
+			const res = await options.db.execute(`SELECT COUNT(*)::int AS count FROM "pluxum"."secrets"`)
 			const raw = res.rows[0]?.count
 			existingCount = typeof raw === 'number' ? raw : Number(raw ?? 0)
 		} catch (error) {

@@ -65,8 +65,12 @@ describe('ForumModesPlugin (anonymous)', () => {
 		expect(recent.body.items[0].author.id).toBe(p1.author.id)
 
 		// Non-moderator cannot reveal real identities; moderator can and leaves an audit log record.
-		const recorded: Array<{ actorId: string; action: string; targetType: string; targetId: string }> =
-			[]
+		const recorded: Array<{
+			actorId: string
+			action: string
+			targetType: string
+			targetId: string
+		}> = []
 		const unregisterLogger = core.registerModerationLogger('test.audit', async (entry) => {
 			recorded.push({
 				actorId: entry.actorId,

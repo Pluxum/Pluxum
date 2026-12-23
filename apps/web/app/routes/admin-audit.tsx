@@ -64,7 +64,11 @@ export async function loader({ request }: Route.LoaderArgs) {
 	if (filter.actorId !== '') {
 		const fromPage = actors[filter.actorId]
 		if (fromPage) {
-			selectedActor = { id: fromPage.id, handle: fromPage.handle, displayName: fromPage.displayName }
+			selectedActor = {
+				id: fromPage.id,
+				handle: fromPage.handle,
+				displayName: fromPage.displayName,
+			}
 		} else {
 			const profile = await forumApi.userProfile(request, filter.actorId)
 			if (profile.ok) {

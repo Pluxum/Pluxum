@@ -381,8 +381,7 @@ function CommandPalette({
 	})()
 
 	const flat = sections.flatMap((section) => section.items)
-	const matchedIndex =
-		activeId === null ? -1 : flat.findIndex((item) => item.id === activeId)
+	const matchedIndex = activeId === null ? -1 : flat.findIndex((item) => item.id === activeId)
 	const activeIndex = matchedIndex >= 0 ? matchedIndex : 0
 	const resolvedActiveId = flat[activeIndex]?.id ?? null
 	if (resolvedActiveId !== activeId) {
@@ -396,8 +395,7 @@ function CommandPalette({
 			if (next) setActiveId(next.id)
 		} else if (event.key === 'ArrowUp') {
 			event.preventDefault()
-			const prev =
-				flat.length === 0 ? null : flat[(activeIndex - 1 + flat.length) % flat.length]
+			const prev = flat.length === 0 ? null : flat[(activeIndex - 1 + flat.length) % flat.length]
 			if (prev) setActiveId(prev.id)
 		} else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
 			event.preventDefault()

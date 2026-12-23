@@ -40,11 +40,7 @@ function fuzzyScore(query: string, text: string): number | null {
 }
 
 /** The best score of a label and its extra keywords; the label counts a little more. */
-function itemScore(
-	query: string,
-	label: string,
-	keywords: readonly string[] = [],
-): number | null {
+function itemScore(query: string, label: string, keywords: readonly string[] = []): number | null {
 	let best: number | null = null
 	const labelScore = fuzzyScore(query, label)
 	if (labelScore !== null) best = labelScore + 10

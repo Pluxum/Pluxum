@@ -200,10 +200,7 @@ export class ForumDigestPlugin extends definePlugin({
 	async recap(principal: Principal): Promise<ForumResult<z.infer<typeof RecapOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const [row] = await this.ctx.db
-			.select()
-			.from(digestState)
-			.where(eq(digestState.userId, userId))
+		const [row] = await this.ctx.db.select().from(digestState).where(eq(digestState.userId, userId))
 		const sinceIso = row?.awaySince ? row.awaySince.toISOString() : null
 		if (sinceIso === null) {
 			return Result.ok({ show: false, awaySince: null, repliedThreads: [], hotThreads: [] })
