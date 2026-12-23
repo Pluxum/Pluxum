@@ -9,7 +9,7 @@ describe('plugin API version', () => {
 	// for one that is gone), note it in its comment, then update both values below.
 	it('moves together with the slots', () => {
 		expect({ version: PLUGIN_API_VERSION, slots: CORE_SLOTS.toSorted() }).toEqual({
-			version: '1.1.0',
+			version: '1.2.0',
 			slots: [
 				'category.badges',
 				'category.header',

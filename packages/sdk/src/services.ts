@@ -11,6 +11,7 @@ import type {
 	ForumResource,
 	PermissionDefault,
 	Principal,
+	RateBucket,
 	SiteDto,
 	ThreadKind,
 	UiSlot,
@@ -48,6 +49,9 @@ export type UiSlotContribution = Readonly<{
 	 */
 	slots: readonly UiSlot[]
 }>
+
+/** Text for `screenText`, with the thread it belongs to when there is one. */
+export type ScreenedText = Readonly<{ body: string; categoryId: string; threadId: string }>
 
 /** What a plugin is told when an account is removed. */
 export type UserRemoval = Readonly<{
@@ -205,6 +209,8 @@ export type PostAfterWriteEvent =
 	| Readonly<{
 			kind: 'thread.created'
 			principal: Principal
+			/** Whether the thread hides who wrote in it; `authorId` is then never to be shown. */
+			anonymous: boolean
 			categoryId: string
 			threadId: string
 			threadRef: string
@@ -214,10 +220,14 @@ export type PostAfterWriteEvent =
 			title: string
 			body: string
 			createdAt: string
+			/** Published by a schedule rather than typed just now. */
+			scheduled: boolean
 	  }>
 	| Readonly<{
 			kind: 'thread.updated'
 			principal: Principal
+			/** Whether the thread hides who wrote in it; `authorId` is then never to be shown. */
+			anonymous: boolean
 			categoryId: string
 			/** Where the thread was before this write: differs from `categoryId` after a move. */
 			previousCategoryId: string
@@ -235,6 +245,8 @@ export type PostAfterWriteEvent =
 	| Readonly<{
 			kind: 'thread.deleted'
 			principal: Principal
+			/** Whether the thread hides who wrote in it; `authorId` is then never to be shown. */
+			anonymous: boolean
 			categoryId: string
 			threadId: string
 			authorId: string
@@ -242,6 +254,8 @@ export type PostAfterWriteEvent =
 	| Readonly<{
 			kind: 'post.created'
 			principal: Principal
+			/** Whether the thread hides who wrote in it; `authorId` is then never to be shown. */
+			anonymous: boolean
 			categoryId: string
 			threadId: string
 			threadRef: string
@@ -262,10 +276,14 @@ export type PostAfterWriteEvent =
 			authorId: string
 			body: string
 			createdAt: string
+			/** Published by a schedule rather than typed just now. */
+			scheduled: boolean
 	  }>
 	| Readonly<{
 			kind: 'post.updated'
 			principal: Principal
+			/** Whether the thread hides who wrote in it; `authorId` is then never to be shown. */
+			anonymous: boolean
 			categoryId: string
 			threadId: string
 			threadRef: string
@@ -281,6 +299,8 @@ export type PostAfterWriteEvent =
 	| Readonly<{
 			kind: 'post.deleted'
 			principal: Principal
+			/** Whether the thread hides who wrote in it; `authorId` is then never to be shown. */
+			anonymous: boolean
 			categoryId: string
 			threadId: string
 			postId: string
@@ -309,6 +329,13 @@ export type PostHookContribution = Readonly<{
 	afterWrite?: (event: PostAfterWriteEvent) => void | Promise<void>
 }>
 
+/** At most `limit` calls per `windowSeconds`. `bucket` words the refusal; default `actions`. */
+export type ExtActionRate = Readonly<{
+	limit: number
+	windowSeconds: number
+	bucket?: RateBucket
+}>
+
 /** How the fixed ingress reaches an action: `GET` reads, `POST` changes something. */
 export type ExtActionMethod = 'GET' | 'POST'
 
@@ -330,6 +357,11 @@ export type ExtActionContribution<
 	scopes?: readonly string[]
 	/** Whether a guest is turned away (401) before the handler runs. */
 	login: boolean
+	/**
+	 * How often one caller may use the action; past it the ingress answers 429. Counted per account
+	 * (a bot spends its owner's), or per client address for guests.
+	 */
+	rate?: ExtActionRate
 	/**
 	 * What the caller must send: the JSON body of a `POST`, the query of a `GET` (so only string
 	 * properties there). Anything else is answered with 422; unknown properties are removed.
@@ -386,6 +418,11 @@ export interface ForumService {
 	findUserByHandle(handle: string): Promise<UserDto | null>
 	/** The site's name and branding. */
 	site(): SiteDto
+	/**
+	 * Puts text a plugin is about to store through what posts go through: write limits, banned words,
+	 * link rules. Call it after the plugin's own permission check; an error is the refusal.
+	 */
+	screenText(principal: Principal, text: ScreenedText): Promise<ForumResult<void>>
 	/** Hands a notice to the running notification channels; answers with the IDs of those that took it. */
 	deliverNotification(notification: ForumNotification): Promise<string[]>
 	/** Names the slots the plugin's frontend fills. Its pages, too, are served only while this stands. */

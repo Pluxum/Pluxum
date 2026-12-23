@@ -492,7 +492,7 @@ export class ForumAccountsPlugin extends definePlugin({
 		})
 		if (userId === null) throw refuse('invalid', errorDetail('account.reset_invalid'))
 		this.unverified.delete(userId)
-		await this.auth.revokeUserSessions(userId)
+		await this.auth.revokeUserSessions(userId, 'password')
 		this.ctx.log.info('password reset', { userId })
 		return this.signedIn(request, userId, 200)
 	}
@@ -526,7 +526,7 @@ export class ForumAccountsPlugin extends definePlugin({
 				.where(eq(accounts.id, account.id))
 			await tx.delete(passwordResets).where(eq(passwordResets.accountId, account.id))
 		})
-		await this.auth.revokeUserSessions(account.userId)
+		await this.auth.revokeUserSessions(account.userId, 'password')
 		this.notice(account.email, '密码已修改 / Your password was changed', [
 			'你的账号密码刚刚修改过，其他设备都已退出登录。',
 			'The password of your account was just changed; every other device was signed out.',
@@ -610,7 +610,7 @@ export class ForumAccountsPlugin extends definePlugin({
 			this.ctx.log.warn('deleted account had no forum user', { userId: account.userId })
 		const auth = this.auth
 		const { setCookie } = await auth.logout(request)
-		await auth.revokeUserSessions(account.userId)
+		await auth.revokeUserSessions(account.userId, 'removal')
 		this.notice(account.email, '账号已注销 / Your account was deleted', [
 			'你的账号已经注销，这个邮箱可以重新注册。',
 			'Your account was deleted; this address can sign up again.',
@@ -817,6 +817,8 @@ export class ForumAccountsPlugin extends definePlugin({
 	}
 
 	private async signedIn(request: Request, userId: string, status: number): Promise<Response> {
+		const refused = await this.forum.signInRefusal(userId)
+		if (refused) throw new Refusal(FORUM_ERROR_HTTP_STATUS[refused.code], refused)
 		const setCookie = await this.auth.openSession(userId, request.headers.get('user-agent'))
 		return Response.json(
 			{ userId },

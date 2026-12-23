@@ -10,6 +10,7 @@ import { isOidcAuthTimeFresh, type SudoMethod } from '@pluxum/runtime'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { z } from 'zod'
+import type { SignOutReason } from '../account-hooks.ts'
 import { GHOST_SUBJECT } from '../removals.ts'
 import { ForumAuthConfig } from './config.ts'
 import { matchesSha256, pkceChallenge, randomToken, sha256Hex } from './crypto.ts'
@@ -202,7 +203,7 @@ export interface ForumAuth {
 	completeCallback(request: Request): Promise<Result<CallbackOutcome, CallbackFailure>>
 	logout(request: Request): Promise<Logout>
 	logoutEverywhere(request: Request): Promise<AuthResult<Logout>>
-	revokeUserSessions(userId: string): Promise<number>
+	revokeUserSessions(userId: string, reason?: SignOutReason): Promise<number>
 	backchannelLogout(logoutToken: string): Promise<AuthResult<number>>
 	testLoginAvailable(): boolean
 	testLogin(
@@ -620,6 +621,15 @@ export class ForumAuthPlugin
 			if (identity.email !== undefined) {
 				await core.setContactEmail(user.value.id, identity.email)
 			}
+			const refused = await core.signInRefusal(user.value.id)
+			if (refused) {
+				// The sign-in page words it from the code alone; the address must not carry free text.
+				return Result.err({
+					code: 'rejected',
+					message: refused.message,
+					returnTo: `/login?refused=${encodeURIComponent(refused.key ?? 'rejected')}`,
+				})
+			}
 			// An account created before the provider shared a name picks it up once it does.
 			const provided = displayNameOf(identity.name)
 			if (user.value.displayName === FALLBACK_DISPLAY_NAME && provided !== FALLBACK_DISPLAY_NAME) {
@@ -774,7 +784,7 @@ export class ForumAuthPlugin
 		if (authentication.status !== 'authenticated')
 			return fail('unauthenticated', errorDetail('auth.required'))
 		try {
-			await this.sessions.revokeUser(authentication.userId)
+			await this.revokeUserSessions(authentication.userId)
 		} catch (error) {
 			this.ctx.log.error('forum sessions could not be revoked', { error })
 			return fail('unavailable', TRY_LATER)
@@ -782,8 +792,11 @@ export class ForumAuthPlugin
 		return Result.ok(await this.loggedOut(true))
 	}
 
-	revokeUserSessions(userId: string): Promise<number> {
-		return this.sessions.revokeUser(userId)
+	/** Ends every session of an account, and with them what outlives one (tokens, push). */
+	async revokeUserSessions(userId: string, reason: SignOutReason = 'everywhere'): Promise<number> {
+		const ended = await this.sessions.revokeUser(userId)
+		await this.forum.signedOutEverywhere(userId, reason)
+		return ended
 	}
 
 	async backchannelLogout(logoutToken: string): Promise<AuthResult<number>> {
@@ -794,7 +807,7 @@ export class ForumAuthPlugin
 			if (sid !== undefined) return Result.ok(await this.sessions.revokeProviderSession(sid))
 			// Without a session ID the token logs the whole account out.
 			const user = subject === undefined ? null : await this.forum.findUserBySubject(subject)
-			return Result.ok(user ? await this.sessions.revokeUser(user.id) : 0)
+			return Result.ok(user ? await this.revokeUserSessions(user.id) : 0)
 		} catch (error) {
 			if (error instanceof OidcRejectedError) return fail('rejected', 'Invalid logout token')
 			if (!(error instanceof OidcUnavailableError)) {
@@ -827,6 +840,8 @@ export class ForumAuthPlugin
 				handleHint: `test-${input.name}`,
 			})
 			if (user.isErr()) return fail('rejected', user.error.message)
+			const refused = await core.signInRefusal(user.value.id)
+			if (refused) return fail('rejected', refused.message)
 			if (input.admin === true) {
 				const granted = await core.grantRole(user.value.id, 'admin')
 				if (granted.isErr()) return fail('rejected', granted.error.message)

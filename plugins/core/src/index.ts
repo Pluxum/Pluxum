@@ -86,6 +86,7 @@ import {
 	type PostAfterWriteEvent,
 	type PostBeforeWriteEvent,
 	type PostHookContribution,
+	type ScreenedText,
 	type UiSlotContribution,
 	type UserRemovalContribution,
 } from '@pluxum/sdk'
@@ -165,6 +166,13 @@ import {
 	type RolePatch,
 	type UserPermissionsDto,
 } from './roles.ts'
+import {
+	AccountHooks,
+	type AccountOwnerContribution,
+	type SignInGuardContribution,
+	type SignOutContribution,
+	type SignOutReason,
+} from './account-hooks.ts'
 import { BrandAssetStore, type BrandAsset, type BrandAssetMeta } from './brand.ts'
 import { ForumCoreConfig } from './config.ts'
 import { FooterLinkRegistry } from './footer.ts'
@@ -230,10 +238,17 @@ export type {
 	PostHookContribution,
 	PostHookRejection,
 	PostHookRejectionCode,
+	ScreenedText,
 	UiSlotContribution,
 	UserRemoval,
 	UserRemovalContribution,
 } from '@pluxum/sdk'
+export type {
+	AccountOwnerContribution,
+	SignInGuardContribution,
+	SignOutContribution,
+	SignOutReason,
+} from './account-hooks.ts'
 export type { ForumCacheContribution } from './cache.ts'
 export type { FollowGraphContribution, Followed } from './follow-graph.ts'
 export type { NotificationChannelContribution } from './notifications.ts'
@@ -590,6 +605,7 @@ export class ForumCorePlugin extends definePlugin({
 	private readonly postHooks = new PostHookRegistry()
 	private readonly notificationChannels = new NotificationChannelRegistry()
 	private readonly userRemovals = new UserRemovalRegistry()
+	private readonly accountHooks = new AccountHooks()
 	/** Ghost's user ID once it exists; it never changes after that. */
 	private ghostId: string | undefined
 	private readonly searchProviders = new SearchProviderRegistry()
@@ -1156,6 +1172,17 @@ export class ForumCorePlugin extends definePlugin({
 	 */
 	registerPostHook(contribution: PostHookContribution): () => void {
 		return this.postHooks.register(contribution)
+	}
+
+	/**
+	 * Runs text a plugin is about to store (an annotation) through the write hooks as if it were a
+	 * reply there: limits, banned words, link rules. The plugin checks its own permission first.
+	 */
+	async screenText(principal: Principal, text: ScreenedText): Promise<ForumResult<void>> {
+		const refused =
+			(await this.admit({ kind: 'post.create', principal })) ??
+			this.beforeWrite({ kind: 'post.create', principal, parentId: null, ...text })
+		return refused ? Result.err(refused) : Result.ok()
 	}
 
 	/** IDs of the registered post hooks, in registration order. */
@@ -2228,7 +2255,39 @@ export class ForumCorePlugin extends definePlugin({
 	 */
 	async principalOf(userId: string | null): Promise<Principal> {
 		if (!isEntityId(userId)) return GUEST
-		return (await this.roles.principalOf(userId)) ?? GUEST
+		const principal = await this.roles.principalOf(userId)
+		if (!principal) return GUEST
+		const ownerId = this.accountHooks.ownerOf(userId)
+		return ownerId === null ? principal : { ...principal, ownerId }
+	}
+
+	/** Names a source of bot owners; `principalOf` puts the owner on the bot's principal. */
+	registerAccountOwners(contribution: AccountOwnerContribution): () => void {
+		return this.accountHooks.owners.register(contribution)
+	}
+
+	/** Registers a check that may keep an account from signing in (see `signInRefusal`). */
+	registerSignInGuard(contribution: SignInGuardContribution): () => void {
+		return this.accountHooks.signIn.register(contribution)
+	}
+
+	/** Registers what to clean up when every session of an account ended (`signedOutEverywhere`). */
+	registerSignOut(contribution: SignOutContribution): () => void {
+		return this.accountHooks.signOut.register(contribution)
+	}
+
+	/** Why the account may not sign in right now, or null. Asked before a session opens. */
+	signInRefusal(userId: string): Promise<ForumError | null> {
+		return this.accountHooks.refusal(userId, (error, contributionId) =>
+			this.ctx.log.error('sign-in guard failed; continuing without it', { error, contributionId }),
+		)
+	}
+
+	/** Privileged, for whoever ended every session of an account: runs the `registerSignOut` handlers. */
+	signedOutEverywhere(userId: string, reason: SignOutReason): Promise<void> {
+		return this.accountHooks.signedOut(userId, reason, (error, contributionId) =>
+			this.ctx.log.error('sign-out handler failed', { error, contributionId, userId }),
+		)
 	}
 
 	/**
@@ -3453,6 +3512,8 @@ export class ForumCorePlugin extends definePlugin({
 					event: {
 						kind: 'thread.created',
 						principal,
+						anonymous: thread.anonymous,
+						scheduled: publicationId !== undefined,
 						categoryId,
 						threadId: thread.id,
 						threadRef: dto.ref,
@@ -3593,6 +3654,7 @@ export class ForumCorePlugin extends definePlugin({
 						? {
 								kind: 'thread.updated',
 								principal,
+								anonymous: row.anonymous,
 								categoryId: row.categoryId,
 								previousCategoryId: source.id,
 								threadId: row.id,
@@ -3642,6 +3704,7 @@ export class ForumCorePlugin extends definePlugin({
 				return Result.ok({
 					kind: 'thread.deleted',
 					principal,
+					anonymous: thread.anonymous,
 					categoryId: thread.categoryId,
 					threadId: thread.id,
 					authorId: thread.authorId,
@@ -3750,6 +3813,8 @@ export class ForumCorePlugin extends definePlugin({
 					event: {
 						kind: 'post.created',
 						principal,
+						anonymous: thread.anonymous,
+						scheduled: publicationId !== undefined,
 						categoryId: thread.categoryId,
 						threadId: thread.id,
 						threadRef: formatThreadRef(thread.number, thread.slug),
@@ -3839,6 +3904,7 @@ export class ForumCorePlugin extends definePlugin({
 					event: {
 						kind: 'post.updated',
 						principal,
+						anonymous: thread.anonymous,
 						categoryId: thread.categoryId,
 						threadId: thread.id,
 						threadRef: formatThreadRef(thread.number, thread.slug),
@@ -3886,6 +3952,7 @@ export class ForumCorePlugin extends definePlugin({
 				return Result.ok({
 					kind: 'post.deleted',
 					principal,
+					anonymous: thread.anonymous,
 					categoryId: thread.categoryId,
 					threadId: thread.id,
 					postId: post.id,

@@ -7,11 +7,14 @@ import {
 	type PageRequest,
 	parseQueryInt,
 	type Principal,
+	type RateBucket,
+	rateSubject,
 } from '@pluxum/domain'
 import { definePlugin, type ApiService, type HttpIngress, type RawScope } from '@pluxum/sdk'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+import { clientAddress } from '../auth/accounts/client-address.ts'
 import type { AuthFailure, ForumAccounts, Logout } from '../auth/index.ts'
 import { ACTIVITY_WAIT_MAX_MS } from '../bus.ts'
 import type { ActivityWait } from '../index.ts'
@@ -722,6 +725,15 @@ export class ForumApiPlugin
 		if (found.login && principal.userId === null) {
 			throw new ApiFailure(401, keyed('unauthenticated', 'auth.required'))
 		}
+		if (found.rate) {
+			const { limit, windowSeconds, bucket = 'actions' } = found.rate
+			await this.limit(
+				`ext:${params.extId}/${params.action}`,
+				{ limit, windowSeconds, bucket },
+				principal,
+				request,
+			)
+		}
 		const checkedInput = await found.input['~standard'].validate(raw ?? {})
 		if (checkedInput.issues) {
 			throw new ApiFailure(422, keyed('invalid', 'request.invalid'))
@@ -740,6 +752,28 @@ export class ForumApiPlugin
 			throw new Error(`Ext action "${params.extId}/${params.action}" broke its output schema`)
 		}
 		return Response.json(checkedOutput.value, { headers: { 'cache-control': 'no-store' } })
+	}
+
+	/** Counts one call against the caller's account, or a guest's address; 429 past the limit. */
+	private async limit(
+		key: string,
+		rate: Readonly<{ limit: number; windowSeconds: number; bucket: RateBucket }>,
+		principal: Principal,
+		request: Request,
+	): Promise<void> {
+		const who = rateSubject(principal) ?? `address:${clientAddress(request)}`
+		const decision = await this.ctx.rates.consume(
+			// The limit is part of the key, so a changed one starts a fresh count.
+			`${key}:${rate.limit}-per-${rate.windowSeconds}s:${who}`,
+			rate.limit,
+			rate.windowSeconds * 1000,
+		)
+		if (decision.allowed) return
+		const seconds = Math.max(1, Math.ceil(decision.retryAfterMs / 1000))
+		throw new ApiFailure(
+			429,
+			keyed('rate_limited', 'rate.limited', { bucket: rate.bucket, seconds }),
+		)
 	}
 
 	private async meta(request: Request): Promise<MetaDto> {

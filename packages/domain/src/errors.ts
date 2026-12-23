@@ -61,8 +61,20 @@ export const RATE_BUCKETS = [
 	'resets',
 	'messages',
 	'reports',
+	'previews',
+	'searches',
+	'reactions',
+	'follows',
+	'annotations',
+	'uploads',
+	'ai',
+	'actions',
 ] as const
 export type RateBucket = (typeof RATE_BUCKETS)[number]
+
+/** Things an account may only have so many of (`quota.reached`). */
+export const QUOTA_NAMES = ['bots', 'tokens', 'webhooks', 'scheduled', 'attachments'] as const
+export type QuotaName = (typeof QUOTA_NAMES)[number]
 
 /** Every error key and the parameters it takes (`undefined`: none). */
 export type ErrorSpecs = {
@@ -103,6 +115,7 @@ export type ErrorSpecs = {
 	'role.outranked': undefined
 	'role.grant_unheld': undefined
 	'role.last_admin': undefined
+	'role.admin_lockout': undefined
 	'role.expiry_invalid': undefined
 	'permission.node_invalid': undefined
 	'account.invalid_subject': undefined
@@ -132,6 +145,7 @@ export type ErrorSpecs = {
 	'thread.topic_not_to_stream': undefined
 	'thread.locked': undefined
 	'post.opening_undeletable': undefined
+	'post.edited_meanwhile': undefined
 	// Following, solved answers
 	'follow.self': undefined
 	// Messages
@@ -175,6 +189,8 @@ export type ErrorSpecs = {
 	// Moderation
 	'ban.cannot_post': undefined
 	'ban.cannot_act': undefined
+	/** `until`: an ISO time, or empty for a permanent ban. */
+	'ban.cannot_sign_in': { until: string }
 	'ban.self': undefined
 	'ban.admin': undefined
 	'ban.outranked': undefined
@@ -183,11 +199,13 @@ export type ErrorSpecs = {
 	'report.no_target': undefined
 	'report.duplicate': undefined
 	'report.bad_status': undefined
+	'report.handled': undefined
 	// The plugin market's review desk
 	'market.outdated': undefined
 	'market.range_invalid': undefined
 	// Rate limits: `seconds` is how long to wait, rounded up
 	'rate.limited': { bucket: RateBucket; seconds: number }
+	'quota.reached': { what: QuotaName; max: number }
 	// Uploads: `limit` is a ready size such as "5 MiB"; `types` is comma separated
 	'upload.avatar_unreadable': undefined
 	'upload.avatar_too_large': { limit: string }
@@ -265,6 +283,22 @@ const BUCKET_TEXT: Readonly<Record<RateBucket, string>> = {
 	resets: '重设密码',
 	messages: '发私信',
 	reports: '举报',
+	previews: '预览',
+	searches: '搜索',
+	reactions: '表态',
+	follows: '关注',
+	annotations: '批注',
+	uploads: '上传',
+	ai: '使用 AI',
+	actions: '操作',
+}
+
+const QUOTA_TEXT: Readonly<Record<QuotaName, string>> = {
+	bots: '机器人账号',
+	tokens: '访问令牌',
+	webhooks: 'Webhook',
+	scheduled: '待发布的定时内容',
+	attachments: '附件',
 }
 
 /** "30 秒" / "5 分钟" / "2 小时", rounded up. */
@@ -316,6 +350,7 @@ export const ERROR_TEXT: Texts = {
 	'role.outranked': () => '只能管理权重低于你的角色和账号',
 	'role.grant_unheld': () => '只能授予你自己拥有的权限',
 	'role.last_admin': () => '不能移除最后一位管理员',
+	'role.admin_lockout': () => '这样改会让管理员失去后台或角色管理权限，未保存',
 	'role.expiry_invalid': () => '到期时间必须晚于现在',
 	'permission.node_invalid': () => '权限节点格式无效',
 	'account.invalid_subject': () => '无效的账号标识',
@@ -342,6 +377,7 @@ export const ERROR_TEXT: Texts = {
 	'thread.topic_not_to_stream': () => '主题帖不能移到动态里',
 	'thread.locked': () => '主题已锁定，不能回复',
 	'post.opening_undeletable': () => '主楼不能单独删除，请删除整个主题',
+	'post.edited_meanwhile': () => '这条帖子在你编辑期间被改过，请核对后再保存',
 	'follow.self': () => '不能关注自己',
 	'messages.self': () => '不能给自己发私信',
 	'messages.closed': () => '对方不接收你的私信',
@@ -382,6 +418,8 @@ export const ERROR_TEXT: Texts = {
 	'feature.disabled': () => '该功能当前未启用',
 	'ban.cannot_post': () => '账号已被封禁，无法发帖或编辑内容',
 	'ban.cannot_act': () => '账号已被封禁，无法执行此操作',
+	'ban.cannot_sign_in': ({ until }) =>
+		until ? `账号已封禁至 ${until}，无法登录` : '账号已被永久封禁，无法登录',
 	'ban.self': () => '不能封禁自己',
 	'ban.admin': () => '不能封禁管理员',
 	'ban.outranked': () => '只能封禁角色权重低于你的账号',
@@ -390,10 +428,12 @@ export const ERROR_TEXT: Texts = {
 	'report.no_target': () => '缺少举报目标',
 	'report.duplicate': () => '你已举报过该内容，正在等待处理',
 	'report.bad_status': () => '无效的举报状态筛选',
+	'report.handled': () => '这条举报已经被处理过了',
 	'market.outdated': () => '这一项已经被处理过了，请刷新页面',
 	'market.range_invalid': () => '受影响的版本不是有效的 semver 范围，例如 <1.2.3',
 	'rate.limited': ({ bucket, seconds }) =>
 		`${BUCKET_TEXT[bucket]}太频繁了，请 ${waitText(seconds)}后再试`,
+	'quota.reached': ({ what, max }) => `最多只能有 ${max} 个${QUOTA_TEXT[what]}`,
 	'upload.avatar_unreadable': () => '图片数据无法解析',
 	'upload.avatar_too_large': ({ limit }) => `头像图片不能超过 ${limit}`,
 	'upload.avatar_type': () => '头像仅支持 PNG、JPEG、WebP 或 GIF 图片',

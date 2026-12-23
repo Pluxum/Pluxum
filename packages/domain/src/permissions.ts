@@ -58,7 +58,19 @@ export type Principal = Readonly<{
 	scopedRoles?: readonly ScopedRole[]
 	/** The account's own grants, checked before any role's. */
 	grants?: readonly PermissionGrant[]
+	/** For a bot: the account that runs it. What holds that account back holds the bot back too. */
+	ownerId?: string
 }>
+
+/** The accounts answerable for what the principal does: itself and, for a bot, its owner. */
+export function accountableIds(principal: Principal): string[] {
+	return [principal.userId, principal.ownerId].filter((id): id is string => id != null)
+}
+
+/** Whom a per-account limit counts against: a bot spends its owner's allowance. */
+export function rateSubject(principal: Principal): string | null {
+	return principal.ownerId ?? principal.userId
+}
 
 export const GUEST: Principal = Object.freeze({
 	userId: null,

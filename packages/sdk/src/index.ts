@@ -25,8 +25,10 @@ export type * from './services.ts'
  * module moves the major. A release that does neither leaves it alone.
  *
  * - 1.1.0: the `post.reactions` slot, `useNavigationGuard` and `whenPageUnlocks` in `@pluxum/ui`.
+ * - 1.2.0: `rate` on ext actions, `forum.screenText`, `anonymous` and `scheduled` on write events,
+ *   `ownerId` on a bot's principal.
  */
-export const PLUGIN_API_VERSION = '1.1.0'
+export const PLUGIN_API_VERSION = '1.2.0'
 
 export const PLUGIN_ID_RE: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
