@@ -1,6 +1,6 @@
 import type { PostAdmitEvent, PostAdmitRejection } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
-import { failure } from '@pluxum/domain'
+import { failure, rateSubject } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { z } from 'zod'
 
@@ -101,7 +101,9 @@ export class ForumRatesPlugin extends definePlugin({
 
 	private async admit(event: PostAdmitEvent): Promise<PostAdmitRejection | undefined> {
 		const { principal } = event
-		if (principal.userId === null) return undefined
+		// A bot spends its owner's allowance.
+		const subject = rateSubject(principal)
+		if (subject === null) return undefined
 		const config = this.ctx.config
 		if (config.exemptStaff && this.forum.can(principal, RATE_EXEMPT)) return undefined
 		const bucket = BUCKET_OF[event.kind]
@@ -109,7 +111,7 @@ export class ForumRatesPlugin extends definePlugin({
 		if (limit === 0) return undefined
 		// Include the policy in the key so a changed limit starts a fresh count immediately.
 		const decision = await this.ctx.rates.consume(
-			`${bucket}-${limit}-per-${minutes}m:${principal.userId}`,
+			`${bucket}-${limit}-per-${minutes}m:${subject}`,
 			limit,
 			minutes * 60_000,
 		)
