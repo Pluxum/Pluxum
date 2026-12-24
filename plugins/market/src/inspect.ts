@@ -15,6 +15,7 @@ import semver from 'semver'
 
 import type { Capabilities, Finding } from './contract.ts'
 import type { versions } from './database.ts'
+import { NO_README, readReadme, type PackageReadme } from './readme.ts'
 
 type VersionRow = typeof versions.$inferSelect
 export type NewVersion = typeof versions.$inferInsert
@@ -28,13 +29,18 @@ export interface Inspection {
 	/** Set when nobody may list this version. */
 	readonly refusal: Finding | null
 	readonly destructiveSql: boolean
+	readonly readme: PackageReadme
 }
 
-async function readDescription(dir: string): Promise<string> {
+async function readPackageJson(dir: string) {
 	const parsed: unknown = JSON.parse(await readFile(resolve(dir, 'package.json'), 'utf8'))
-	const description: unknown =
-		typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'description') : undefined
-	return typeof description === 'string' ? description.slice(0, 500) : ''
+	const field = (name: string): unknown =>
+		typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, name) : undefined
+	const description = field('description')
+	return {
+		description: typeof description === 'string' ? description.slice(0, 500) : '',
+		repository: field('repository'),
+	}
 }
 
 /**
@@ -63,6 +69,7 @@ export async function inspectVersion(
 		row: { ...row, ...facts },
 		refusal,
 		destructiveSql: false,
+		readme: NO_README,
 	})
 	if (!release.hasProvenance) return refuse({ code: 'no-provenance' })
 
@@ -82,12 +89,13 @@ export async function inspectVersion(
 		const root = resolve(dir, 'package')
 		await unpackPluginArchive(archive, root)
 		const review = await buildPluginInstallReview(root)
+		const { description, repository: source } = await readPackageJson(root)
 		const facts: Partial<NewVersion> = {
 			repositoryUrl: repository.url,
 			repositoryId: repository.id,
 			ownerId: repository.ownerId,
 			title: { ...review.title },
-			description: await readDescription(root),
+			description,
 			category: review.category ?? null,
 			engine: review.engine ?? null,
 			capabilities: review.capabilities ?? {},
@@ -106,6 +114,7 @@ export async function inspectVersion(
 			row: { ...row, ...facts },
 			refusal: null,
 			destructiveSql: review.hasDestructiveSql,
+			readme: await readReadme(root, source),
 		}
 	} catch (error) {
 		if (error instanceof PluginInstallError && TRANSIENT.has(error.code)) throw error

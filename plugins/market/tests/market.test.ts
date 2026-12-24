@@ -33,6 +33,7 @@ import type {
 	LookupPackage,
 	PackageStatus,
 	PluginDetail,
+	PluginReadme,
 	RecallPreview,
 	Registered,
 	ReviewDesk,
@@ -100,6 +101,7 @@ interface Release {
 	readonly capabilities?: object
 	readonly at?: string
 	readonly files?: readonly TarEntry[]
+	readonly directory?: string
 	readonly engine?: string
 }
 
@@ -112,6 +114,7 @@ function publish(version: string, options: Release = {}, name = NAME): string {
 				version,
 				description: 'Says hello',
 				type: 'module',
+				repository: { type: 'git', directory: options.directory },
 				pluxum: {
 					id: options.pluginId ?? 'hello',
 					engine: options.engine ?? '^1.0.0',
@@ -426,6 +429,71 @@ describe('listing a package', () => {
 		expect(
 			await call('decide', { package: real, version: '1.0.0', approve: true }, admin),
 		).toMatchObject({ status: 200 })
+	})
+})
+
+const readmeOf = (read: Awaited<ReturnType<typeof setUp>>['read']) =>
+	read<PluginReadme>('readme?id=hello')
+const readmeFile = (content: string): TarEntry => ({ path: 'package/README.md', content })
+
+describe('the README of a plugin', () => {
+	it('is shown as safe HTML, with links and images into the repository', async () => {
+		const { read, listFirst } = await setUp()
+		await listFirst({
+			directory: 'packages/hello',
+			files: [
+				readmeFile(
+					[
+						'# Hello',
+						'one\ntwo [guide](docs/a.md) [top](/LICENSE) [part](#use) [bad](javascript:alert(1))',
+						'[![build](https://img.shields.io/x.svg)](https://ci.example/x) ![shot](./shot.png)',
+						'<div align="center"><img src="https://github.com/acme/hello/blob/main/a.png" width="80" onerror="x()"></div>',
+						'<script>alert(1)</script><a href="https://x.example" onclick="x()" style="color:red">x</a>',
+						'- [x] done',
+					].join('\n\n'),
+				),
+			],
+		})
+		const { html, truncated } = await readmeOf(read)
+		expect(truncated).toBe(false)
+		const attributes = 'target="_blank" rel="nofollow ugc noopener"'
+		const blob = 'https://github.com/acme/hello/blob/HEAD'
+		expect(html).toContain('<h2>Hello</h2>')
+		expect(html).toContain('one\ntwo')
+		expect(html).toContain(`<a href="${blob}/packages/hello/docs/a.md" ${attributes}>guide</a>`)
+		expect(html).toContain(`<a href="${blob}/LICENSE" ${attributes}>top</a>`)
+		expect(html).toContain(`<a href="${blob}/packages/hello/README.md#use" ${attributes}>part</a>`)
+		expect(html).toContain('<span>bad</span>')
+		expect(html).toContain(`<a href="https://ci.example/x" ${attributes}><span>build</span></a>`)
+		expect(html).toContain(
+			'src="https://raw.githubusercontent.com/acme/hello/HEAD/packages/hello/shot.png"',
+		)
+		expect(html).toContain('src="https://github.com/acme/hello/raw/main/a.png" alt="" width="80"')
+		expect(html).toMatch(/<input type="checkbox" disabled(?:="")? checked(?:="")? ?\/?>/)
+		expect(html).not.toMatch(/script|onerror|onclick|style=|shields|javascript/)
+	})
+
+	it('is missing without one, and cut when it is very long', async () => {
+		const { read, listFirst, call } = await setUp()
+		await listFirst()
+		expect(await readmeOf(read)).toEqual({ html: null, truncated: false })
+		expect(await call('readme?id=nope')).toMatchObject({ status: 404 })
+		publish('1.1.0', {
+			at: '2026-12-22T00:00:00.000Z',
+			files: [readmeFile('word '.repeat(20_000))],
+		})
+		await market.poll()
+		const { html, truncated } = await readmeOf(read)
+		expect(truncated).toBe(true)
+		expect(html?.length).toBeLessThan(70_000)
+	})
+
+	it('is read later for versions listed before READMEs were kept', async () => {
+		const { harness, read, listFirst } = await setUp()
+		await listFirst({ files: [readmeFile('Hi there')] })
+		await harness.db.execute('DELETE FROM "plugin_market"."readmes"')
+		await market.poll()
+		expect((await readmeOf(read)).html).toBe('<p>Hi there</p>')
 	})
 })
 

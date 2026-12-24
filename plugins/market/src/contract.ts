@@ -87,6 +87,15 @@ export const PluginDetail = CatalogEntry.extend({
 })
 export type PluginDetail = z.infer<typeof PluginDetail>
 
+/** The README of the version on show. Its own answer: other forums read the detail, not this. */
+export const PluginReadme = z.object({
+	/** Safe HTML; `null` without a README. */
+	html: z.string().nullable(),
+	/** It was too long to show in full. */
+	truncated: z.boolean(),
+})
+export type PluginReadme = z.infer<typeof PluginReadme>
+
 export const HeldVersion = z.object({
 	package: z.string(),
 	id: z.string(),

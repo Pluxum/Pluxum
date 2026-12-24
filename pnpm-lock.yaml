@@ -958,6 +958,9 @@ importers:
       react-router:
         specifier: catalog:frontend
         version: 8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      sanitize-html:
+        specifier: catalog:backend
+        version: 2.19.0
       semver:
         specifier: catalog:backend
         version: 7.8.6
@@ -974,6 +977,9 @@ importers:
       '@types/react':
         specifier: catalog:frontend
         version: 19.3.4
+      '@types/sanitize-html':
+        specifier: catalog:tooling
+        version: 2.16.2
       '@types/semver':
         specifier: catalog:tooling
         version: 7.8.0

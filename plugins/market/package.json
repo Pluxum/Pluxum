@@ -49,6 +49,7 @@
 		"jose": "catalog:prod",
 		"lucide-react": "catalog:frontend",
 		"react-router": "catalog:frontend",
+		"sanitize-html": "catalog:backend",
 		"semver": "catalog:backend",
 		"zod": "catalog:validation"
 	},
@@ -56,6 +57,7 @@
 		"@electric-sql/pglite": "catalog:prod",
 		"@types/node": "catalog:tooling",
 		"@types/react": "catalog:frontend",
+		"@types/sanitize-html": "catalog:tooling",
 		"@types/semver": "catalog:tooling",
 		"react": "catalog:frontend",
 		"tsdown": "catalog:tooling",

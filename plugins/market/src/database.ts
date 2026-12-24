@@ -90,6 +90,18 @@ export const versions = schema.table(
 	],
 )
 
+/** The README of a version that was read; one without a README has an empty row. */
+export const readmes = schema.table(
+	'readmes',
+	{
+		package: text('package').notNull(),
+		version: text('version').notNull(),
+		source: text('source').notNull(),
+		directory: text('directory').notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.package, table.version] })],
+)
+
 /** A recall. It may name a package that was never listed. */
 export const advisories = schema.table(
 	'advisories',
@@ -139,4 +151,4 @@ export const safetyList = schema.table('safety_list', {
 	issuedAt: moment('issued_at').notNull(),
 })
 
-export const tables = { packages, versions, advisories, reports, safetyList }
+export const tables = { packages, versions, readmes, advisories, reports, safetyList }

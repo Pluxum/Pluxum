@@ -639,10 +639,6 @@ msgstr "npm 发布账号：{publisher}"
 msgid "npm 发布账号从 {previous} 变成了 {next}"
 msgstr "npm 发布账号从 {previous} 变成了 {next}"
 
-#: ../../plugins/market/src/web/catalog.tsx
-msgid "npm 页面"
-msgstr "npm 页面"
-
 #: app/lib/admin-catalog.ts
 msgid "Open Graph 分享图"
 msgstr "Open Graph 分享图"
@@ -1059,7 +1055,7 @@ msgstr "主题收藏合集"
 msgid "主题模式"
 msgstr "主题模式"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
@@ -1082,7 +1078,7 @@ msgstr "举报列表"
 msgid "举报审核与封禁"
 msgstr "举报审核与封禁"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 msgid "举报已提交"
 msgstr "举报已提交"
 
@@ -1090,7 +1086,7 @@ msgstr "举报已提交"
 msgid "举报已标为已处理"
 msgstr "举报已标为已处理"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 msgid "举报插件"
 msgstr "举报插件"
 
@@ -1098,7 +1094,7 @@ msgstr "举报插件"
 msgid "举报状态筛选"
 msgstr "举报状态筛选"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 msgid "举报理由"
 msgstr "举报理由"
 
@@ -1262,6 +1258,7 @@ msgstr "会话操作"
 msgid "位置"
 msgstr "位置"
 
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "体积"
@@ -1275,7 +1272,7 @@ msgstr "作用版块"
 msgid "作者声明，仅供参考"
 msgstr "作者声明，仅供参考"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/market-parts.tsx
 msgid "作者已弃用"
 msgstr "作者已弃用"
@@ -1528,6 +1525,10 @@ msgstr "全部"
 msgid "全部 (*)"
 msgstr "全部 (*)"
 
+#: ../../plugins/market/src/web/plugin-pane.tsx
+msgid "全部 {count} 个版本"
+msgstr "全部 {count} 个版本"
+
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "全部已读"
 msgstr "全部已读"
@@ -1624,7 +1625,7 @@ msgstr "关注用户或版块后，新帖会出现在这里。"
 #: ../../packages/ui/src/bottom-sheet.tsx
 #: ../../packages/ui/src/lightbox.tsx
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/components/dock/composer-dock.tsx
@@ -1701,6 +1702,10 @@ msgstr "内容审核"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "内容已删除或不可见"
 msgstr "内容已删除或不可见"
+
+#: ../../plugins/market/src/web/plugin-pane.tsx
+msgid "内容过长，到仓库查看完整 README"
+msgstr "内容过长，到仓库查看完整 README"
 
 #: app/components/admin/replacement-choices.tsx
 #: app/lib/admin-catalog.ts
@@ -2420,7 +2425,7 @@ msgstr "取关"
 
 #: ../../packages/ui/src/overlay.tsx
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
@@ -2640,7 +2645,7 @@ msgstr "名称"
 msgid "否"
 msgstr "否"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/market/src/web/review.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
@@ -2868,7 +2873,7 @@ msgstr "备注（可选）"
 msgid "复制"
 msgstr "复制"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/copy.tsx
 msgid "复制包名"
 msgstr "复制包名"
 
@@ -3011,7 +3016,7 @@ msgstr "安全清单"
 msgid "安全清单配置"
 msgstr "安全清单配置"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/components/admin/market-parts.tsx
 msgid "安装"
 msgstr "安装"
@@ -3366,7 +3371,7 @@ msgstr "已下架 {target}"
 msgid "已下架 {target}，但举报未能标为已处理"
 msgstr "已下架 {target}，但举报未能标为已处理"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "已举报"
@@ -3514,7 +3519,7 @@ msgstr "已安装的版本能证明由 {previous} 构建，这个版本没有来
 msgid "已安装的站点不受影响；如需拦截请使用召回。"
 msgstr "已安装的站点不受影响；如需拦截请使用召回。"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/labels.tsx
 #: ../../plugins/market/src/web/listing.tsx
 #: ../../plugins/market/src/web/review.tsx
 #: app/components/admin/market-parts.tsx
@@ -4215,7 +4220,7 @@ msgstr "接口不存在"
 msgid "推送通知"
 msgstr "推送通知"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
@@ -4269,14 +4274,10 @@ msgstr "插件 {name} v{version} 被确认为恶意插件，已停用"
 msgid "插件 {pluginId} 已卸载"
 msgstr "插件 {pluginId} 已卸载"
 
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 msgid "插件 API"
 msgstr "插件 API"
-
-#. placeholder {0}: data.engine
-#: ../../plugins/market/src/web/catalog.tsx
-msgid "插件 API <0>{0}</0>"
-msgstr "插件 API <0>{0}</0>"
 
 #: app/lib/plugin-install.ts
 msgid "插件 ID 与内置插件冲突"
@@ -4343,6 +4344,7 @@ msgstr "插件已标记启用，但缺少依赖"
 
 #: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/market/src/web/listing.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/components/admin/market-browser.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
@@ -5219,6 +5221,10 @@ msgstr "未知的操作。"
 msgid "未知的角色"
 msgstr "未知的角色"
 
+#: ../../plugins/market/src/web/plugin-pane.tsx
+msgid "未经人工审核"
+msgstr "未经人工审核"
+
 #: app/routes/admin-plugin-install.tsx
 msgid "未自动安装的依赖："
 msgstr "未自动安装的依赖："
@@ -5334,7 +5340,7 @@ msgstr "条件"
 msgid "条回复"
 msgstr "条回复"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
 msgid "来源"
@@ -5871,6 +5877,7 @@ msgstr "游客"
 msgid "游客和成员是自动拥有的角色，不能手动分配"
 msgstr "游客和成员是自动拥有的角色，不能手动分配"
 
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 msgid "源代码"
 msgstr "源代码"
@@ -5977,7 +5984,7 @@ msgstr "版块简介"
 msgid "版块类型已变化，请重试"
 msgstr "版块类型已变化，请重试"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-ops.tsx
@@ -6853,7 +6860,7 @@ msgstr "胶囊已解封"
 msgid "胶囊解封失败"
 msgstr "胶囊解封失败"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "能力声明"
@@ -7223,7 +7230,7 @@ msgstr "请填写{name}"
 msgid "请填写内容"
 msgstr "请填写内容"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 msgid "请描述具体问题"
 msgstr "请描述具体问题"
 

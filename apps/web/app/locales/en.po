@@ -639,10 +639,6 @@ msgstr "npm publisher: {publisher}"
 msgid "npm 发布账号从 {previous} 变成了 {next}"
 msgstr "The npm publisher changed from {previous} to {next}"
 
-#: ../../plugins/market/src/web/catalog.tsx
-msgid "npm 页面"
-msgstr "npm page"
-
 #: app/lib/admin-catalog.ts
 msgid "Open Graph 分享图"
 msgstr "Open Graph cards"
@@ -1059,7 +1055,7 @@ msgstr "Thread collections"
 msgid "主题模式"
 msgstr "Thread Modes"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
@@ -1082,7 +1078,7 @@ msgstr "Reports"
 msgid "举报审核与封禁"
 msgstr "Reports & bans"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 msgid "举报已提交"
 msgstr "Report submitted"
 
@@ -1090,7 +1086,7 @@ msgstr "Report submitted"
 msgid "举报已标为已处理"
 msgstr "Report marked as handled"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 msgid "举报插件"
 msgstr "Report plugin"
 
@@ -1098,7 +1094,7 @@ msgstr "Report plugin"
 msgid "举报状态筛选"
 msgstr "Report status filter"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 msgid "举报理由"
 msgstr "Reason for the report"
 
@@ -1262,6 +1258,7 @@ msgstr "Conversation actions"
 msgid "位置"
 msgstr "Breadcrumb"
 
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "体积"
@@ -1275,7 +1272,7 @@ msgstr "Target category"
 msgid "作者声明，仅供参考"
 msgstr "Declared by the author, for reference only"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/market-parts.tsx
 msgid "作者已弃用"
 msgstr "Deprecated by its author"
@@ -1528,6 +1525,10 @@ msgstr "All"
 msgid "全部 (*)"
 msgstr "All (*)"
 
+#: ../../plugins/market/src/web/plugin-pane.tsx
+msgid "全部 {count} 个版本"
+msgstr "All {count} versions"
+
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "全部已读"
 msgstr "Mark all as read"
@@ -1624,7 +1625,7 @@ msgstr "Follow people or categories to see their posts here."
 #: ../../packages/ui/src/bottom-sheet.tsx
 #: ../../packages/ui/src/lightbox.tsx
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/components/dock/composer-dock.tsx
@@ -1701,6 +1702,10 @@ msgstr "Moderation"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "内容已删除或不可见"
 msgstr "Content removed or unavailable"
+
+#: ../../plugins/market/src/web/plugin-pane.tsx
+msgid "内容过长，到仓库查看完整 README"
+msgstr "Too long to show in full; read the whole README in the repository"
 
 #: app/components/admin/replacement-choices.tsx
 #: app/lib/admin-catalog.ts
@@ -2420,7 +2425,7 @@ msgstr "Unfollow"
 
 #: ../../packages/ui/src/overlay.tsx
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
@@ -2640,7 +2645,7 @@ msgstr "Name"
 msgid "否"
 msgstr "No"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/market/src/web/review.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
@@ -2868,7 +2873,7 @@ msgstr "Note (optional)"
 msgid "复制"
 msgstr "Copy"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/copy.tsx
 msgid "复制包名"
 msgstr "Copy package name"
 
@@ -3011,7 +3016,7 @@ msgstr "Safety list"
 msgid "安全清单配置"
 msgstr "Safety list config"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/components/admin/market-parts.tsx
 msgid "安装"
 msgstr "Install"
@@ -3366,7 +3371,7 @@ msgstr "Took {target} off the market"
 msgid "已下架 {target}，但举报未能标为已处理"
 msgstr "Unlisted {target}, but the report could not be resolved"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "已举报"
@@ -3514,7 +3519,7 @@ msgstr "The installed version is proven to be built from {previous}; this versio
 msgid "已安装的站点不受影响；如需拦截请使用召回。"
 msgstr "Sites with it installed are unaffected; use a recall to block it."
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/labels.tsx
 #: ../../plugins/market/src/web/listing.tsx
 #: ../../plugins/market/src/web/review.tsx
 #: app/components/admin/market-parts.tsx
@@ -4215,7 +4220,7 @@ msgstr "Endpoint not found"
 msgid "推送通知"
 msgstr "Push notifications"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
@@ -4269,14 +4274,10 @@ msgstr "Plugin {name} v{version} is confirmed malicious and has been disabled"
 msgid "插件 {pluginId} 已卸载"
 msgstr "Plugin {pluginId} uninstalled"
 
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 msgid "插件 API"
 msgstr "Plugin API"
-
-#. placeholder {0}: data.engine
-#: ../../plugins/market/src/web/catalog.tsx
-msgid "插件 API <0>{0}</0>"
-msgstr "Plugin API <0>{0}</0>"
 
 #: app/lib/plugin-install.ts
 msgid "插件 ID 与内置插件冲突"
@@ -4343,6 +4344,7 @@ msgstr "Plugin marked enabled, but missing dependencies"
 
 #: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/market/src/web/listing.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/components/admin/market-browser.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
@@ -5219,6 +5221,10 @@ msgstr "Unknown action."
 msgid "未知的角色"
 msgstr "Unknown role"
 
+#: ../../plugins/market/src/web/plugin-pane.tsx
+msgid "未经人工审核"
+msgstr "Not reviewed by a person"
+
 #: app/routes/admin-plugin-install.tsx
 msgid "未自动安装的依赖："
 msgstr "Dependencies not installed automatically:"
@@ -5334,7 +5340,7 @@ msgstr "Requirements"
 msgid "条回复"
 msgstr "replies"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
 msgid "来源"
@@ -5871,6 +5877,7 @@ msgstr "Guest"
 msgid "游客和成员是自动拥有的角色，不能手动分配"
 msgstr "Guest and member are implied roles and cannot be assigned"
 
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 msgid "源代码"
 msgstr "Source code"
@@ -5977,7 +5984,7 @@ msgstr "Category description"
 msgid "版块类型已变化，请重试"
 msgstr "The category type changed. Please try again"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-ops.tsx
@@ -6853,7 +6860,7 @@ msgstr "Capsule Unlocked"
 msgid "胶囊解封失败"
 msgstr "Capsule could not be opened"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "能力声明"
@@ -7223,7 +7230,7 @@ msgstr "Please enter the {name}"
 msgid "请填写内容"
 msgstr "Please enter content"
 
-#: ../../plugins/market/src/web/catalog.tsx
+#: ../../plugins/market/src/web/plugin-pane.tsx
 msgid "请描述具体问题"
 msgstr "Describe the issue"
 

@@ -2,12 +2,13 @@
 import { failure } from '@pluxum/domain'
 import type { ForumResult } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, isNull } from 'drizzle-orm'
 import semver from 'semver'
 
 import { iso, type MarketContext, type PackageRow, type VersionRow } from './context.ts'
-import type { Advisory, Catalog, CatalogEntry, PluginDetail } from './contract.ts'
-import { advisories, packages, versions } from './database.ts'
+import type { Advisory, Catalog, CatalogEntry, PluginDetail, PluginReadme } from './contract.ts'
+import { advisories, packages, readmes, versions } from './database.ts'
+import { README_MAX, renderReadme } from './readme.ts'
 import { ADVISORY_LEVELS, PAGE_SIZE, type AdvisoryLevel } from './shared.ts'
 
 const severity = (level: AdvisoryLevel) => ADVISORY_LEVELS.indexOf(level)
@@ -117,6 +118,8 @@ export class MarketCatalog {
 	private readonly ctx: MarketContext
 	/** Kept in memory until something changes. */
 	private loaded: Promise<readonly ListedPlugin[]> | undefined
+	/** Rendered READMEs by plugin ID, as long as `loaded` lasts. */
+	private rendered = new Map<string, PluginReadme>()
 
 	constructor(ctx: MarketContext) {
 		this.ctx = ctx
@@ -125,6 +128,7 @@ export class MarketCatalog {
 	/** Has the next visit read the database again. */
 	forget(): void {
 		this.loaded = undefined
+		this.rendered = new Map()
 	}
 
 	private listed(): Promise<readonly ListedPlugin[]> {
@@ -176,6 +180,25 @@ export class MarketCatalog {
 			total: found.length,
 			pageSize: PAGE_SIZE,
 		}
+	}
+
+	async readme(id: string): Promise<ForumResult<PluginReadme>> {
+		const { rendered } = this
+		const known = rendered.get(id)
+		if (known) return Result.ok(known)
+		const plugin = await this.find(id)
+		if (!plugin) return Result.err(failure('not_found', 'entity.not_found', { entity: 'plugin' }))
+		const { entry } = plugin
+		const [row] = await this.ctx.db
+			.select()
+			.from(readmes)
+			.where(and(eq(readmes.package, entry.package), eq(readmes.version, entry.version)))
+		const readme: PluginReadme = {
+			html: row ? renderReadme(row, entry.repositoryUrl) : null,
+			truncated: row !== undefined && row.source.length > README_MAX,
+		}
+		rendered.set(id, readme)
+		return Result.ok(readme)
 	}
 
 	async detail(id: string): Promise<ForumResult<PluginDetail>> {

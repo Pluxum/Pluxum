@@ -103,6 +103,7 @@ const DESK: ReviewDesk = {
 }
 
 let permissions: string[]
+let readmeUp: boolean
 let container: HTMLDivElement
 let root: Root | undefined
 const posts: Array<{ url: string; body: unknown }> = []
@@ -117,6 +118,7 @@ beforeAll(loadWebPlugins)
 beforeEach(() => {
 	Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 	permissions = []
+	readmeUp = true
 	posts.length = 0
 	container = document.createElement('div')
 	document.body.append(container)
@@ -131,6 +133,10 @@ beforeEach(() => {
 		}
 		if (pathname === `${ext}/plugin` && searchParams.get('id') === 'hello') {
 			return Response.json(DETAIL)
+		}
+		if (pathname === `${ext}/readme`) {
+			if (!readmeUp) return new Response(null, { status: 503 })
+			return Response.json({ html: '<p>先装再用</p>', truncated: false })
 		}
 		if (pathname === `${ext}/listing-info`) return Response.json({ origin: 'https://market.test' })
 		if (pathname === `${ext}/desk`) return Response.json(DESK)
@@ -211,6 +217,26 @@ describe('market pages', () => {
 		expect(text()).toContain('举报已提交')
 	})
 
+	it('links to where the plugin is from with badges, and shows its README', async () => {
+		await open('/market/p/hello')
+		const badge = container.querySelector('a[href="https://github.com/acme/hello"]')
+		expect(badge?.textContent).toBe('GitHubacme/hello')
+		expect(
+			container.querySelector('a[href="https://www.npmjs.com/package/pluxum-plugin-hello/v/1.1.0"]')
+				?.textContent,
+		).toBe('npmv1.1.0')
+		const readme = container.querySelector('details')
+		expect(readme?.open).toBe(true)
+		expect(readme?.textContent).toContain('先装再用')
+	})
+
+	it('shows a plugin whose README cannot be read', async () => {
+		readmeUp = false
+		await open('/market/p/hello')
+		expect(text()).toContain('api.example.com')
+		expect(text()).not.toContain('README')
+	})
+
 	it('copies the package name', async () => {
 		const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined)
 		Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
@@ -220,7 +246,7 @@ describe('market pages', () => {
 		expect(text()).toContain('已复制')
 		expect(text()).not.toContain('安装到')
 		writeText.mockRejectedValue(new Error('denied'))
-		await click('复制包名')
+		await click('复制包名已复制')
 		expect(text()).toContain('复制失败，请手动复制')
 		Reflect.deleteProperty(navigator, 'clipboard')
 	})

@@ -1,7 +1,7 @@
 import { definePlugin } from '@pluxum/sdk'
 import { renderMarkdown } from './markdown-render.ts'
 
-export { renderMarkdown } from './markdown-render.ts'
+export { createMarkdownRenderer, renderMarkdown } from './markdown-render.ts'
 
 export const MARKDOWN_RENDERER_ID = 'forum-markdown.marked'
 

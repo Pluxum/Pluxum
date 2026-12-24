@@ -4841,7 +4841,12 @@ export { CORE_MIGRATIONS_DIR, coreSchema, coreTables, type CoreTables } from './
 export type { ForumApi } from './forum-api.ts'
 
 // Plugins shipped in this package beside the core, each still started and stopped on its own.
-export { ForumMarkdownPlugin, MARKDOWN_RENDERER_ID, renderMarkdown } from './plugins/markdown.ts'
+export {
+	createMarkdownRenderer,
+	ForumMarkdownPlugin,
+	MARKDOWN_RENDERER_ID,
+	renderMarkdown,
+} from './plugins/markdown.ts'
 export { CACHE_CONTRIBUTION_ID, ForumCacheConfig, ForumCachePlugin } from './plugins/cache.ts'
 
 // Plugins merged into this package; each keeps its own folder and the exports of its old package.

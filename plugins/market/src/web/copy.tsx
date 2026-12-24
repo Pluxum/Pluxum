@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Button, IconButton, type ButtonTone } from '@pluxum/ui'
+import { Button, IconButton, Panel, type ButtonTone } from '@pluxum/ui'
 import { Check, Copy } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
@@ -37,18 +37,16 @@ function CopyResult({ result }: { result: Result }) {
 export function CopyButton({
 	text,
 	tone = 'secondary',
-	size = 'sm',
 	children,
 }: {
 	text: string
 	tone?: ButtonTone
-	size?: 'sm' | 'md'
 	children: ReactNode
 }) {
 	const { result, copy } = useCopy(text)
 	return (
 		<span className="inline-flex flex-wrap items-center gap-2">
-			<Button type="button" tone={tone} size={size} onPress={() => void copy()}>
+			<Button type="button" tone={tone} size="sm" onPress={() => void copy()}>
 				{result === 'copied' ? <Check aria-hidden size={14} /> : <Copy aria-hidden size={14} />}
 				{children}
 			</Button>
@@ -85,6 +83,47 @@ export function CopyPackageIcon({ name }: { name: string }) {
 				{result === 'refused' && <Trans>复制失败，请手动复制</Trans>}
 			</span>
 		</span>
+	)
+}
+
+/** A package name on a bar whose right end copies it. */
+export function CopyBar({ name }: { name: string }) {
+	const { result, copy } = useCopy(name)
+	return (
+		<div>
+			<Panel className="flex min-h-11 items-stretch overflow-hidden">
+				<code className="text-ink-strong min-w-0 flex-1 self-center px-4 py-2 font-mono break-all select-all">
+					{name}
+				</code>
+				{/* Part of the bar, not a button on it: no colour of its own until it is pointed at. */}
+				<button
+					type="button"
+					onClick={() => void copy()}
+					className="text-ink-weak hover:bg-hover hover:text-ink-strong active:bg-pressed flex shrink-0 cursor-pointer items-center gap-2 px-4 text-meta -outline-offset-2 transition-colors"
+				>
+					{result === 'copied' ? (
+						<Check aria-hidden size={14} className="text-success" />
+					) : (
+						<Copy aria-hidden size={14} />
+					)}
+					{/* Both words share one cell, so the bar does not move when they change. */}
+					<span className="grid text-left max-sm:sr-only">
+						<span className={`col-start-1 row-start-1 ${result === 'copied' ? 'invisible' : ''}`}>
+							<Trans>复制包名</Trans>
+						</span>
+						{result === 'copied' && (
+							<span aria-hidden className="col-start-1 row-start-1">
+								<Trans>已复制</Trans>
+							</span>
+						)}
+					</span>
+				</button>
+			</Panel>
+			<p role="status" className={result === 'refused' ? 'mt-1.5 text-meta' : 'sr-only'}>
+				{result === 'copied' && <Trans>已复制</Trans>}
+				{result === 'refused' && <Trans>复制失败，请手动复制</Trans>}
+			</p>
+		</div>
 	)
 }
 

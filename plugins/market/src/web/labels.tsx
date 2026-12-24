@@ -1,9 +1,9 @@
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Notice, type NoticeTone, type TagTone } from '@pluxum/ui'
+import { Notice, Panel, Tag, type NoticeTone, type TagTone } from '@pluxum/ui'
 
-import type { Advisory, Capabilities as Declared, Finding } from '../contract.ts'
+import type { Advisory, Capabilities as Declared, CatalogEntry, Finding } from '../contract.ts'
 import type { AdvisoryLevel, FindingCode } from '../shared.ts'
 
 export function localized(text: Readonly<Record<string, string>>, locale: string): string {
@@ -44,6 +44,32 @@ const FINDINGS: Readonly<Record<FindingCode, MessageDescriptor>> = {
 
 export const findingText = (i18n: I18n, { code, detail }: Finding): string =>
 	detail === undefined ? i18n._(FINDINGS[code]) : `${i18n._(FINDINGS[code])}: ${detail}`
+
+/** What there is to know about a version before installing it. */
+export function Marks({
+	entry,
+}: {
+	entry: Pick<CatalogEntry, 'reviewed' | 'advisory'> & Partial<Pick<CatalogEntry, 'deprecated'>>
+}) {
+	const { i18n } = useLingui()
+	return (
+		<>
+			{entry.reviewed && (
+				<Tag tone="success">
+					<Trans>已审核</Trans>
+				</Tag>
+			)}
+			{entry.advisory !== null && (
+				<Tag tone={LEVELS[entry.advisory].tone}>{i18n._(LEVELS[entry.advisory].label)}</Tag>
+			)}
+			{entry.deprecated != null && (
+				<Tag tone="warning">
+					<Trans>作者已弃用</Trans>
+				</Tag>
+			)}
+		</>
+	)
+}
 
 export function AdvisoryNotice({
 	advisory,
@@ -110,19 +136,33 @@ export function Capabilities({ declared }: { declared: Declared }) {
 		)
 	}
 	return (
-		<dl className="divide-line-soft border-line-soft divide-y rounded-[2px] border">
-			{shown.map(([label, value]) => (
-				<div key={label} className="flex flex-wrap gap-x-4 gap-y-1 px-3 py-2 text-meta">
-					<dt className="text-ink-weak w-24 shrink-0">{label}</dt>
-					<dd className="text-ink-strong min-w-0 flex-1 break-words">
-						{typeof value === 'boolean' ? (
-							<Trans>使用</Trans>
-						) : (
-							<span className="font-mono">{value.join(', ')}</span>
-						)}
-					</dd>
-				</div>
-			))}
-		</dl>
+		<Panel>
+			<dl className="divide-line-soft divide-y">
+				{shown.map(([label, value]) => (
+					<div
+						key={label}
+						className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 px-4 py-2.5 text-meta"
+					>
+						<dt className="text-ink-weak w-20 shrink-0">{label}</dt>
+						<dd className="text-ink-strong min-w-0 flex-1">
+							{typeof value === 'boolean' ? (
+								<Trans>使用</Trans>
+							) : (
+								<ul className="flex flex-wrap gap-1.5">
+									{value.map((item) => (
+										<li
+											key={item}
+											className="bg-control rounded-[2px] px-1.5 py-0.5 font-mono break-all"
+										>
+											{item}
+										</li>
+									))}
+								</ul>
+							)}
+						</dd>
+					</div>
+				))}
+			</dl>
+		</Panel>
 	)
 }

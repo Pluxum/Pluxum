@@ -1,5 +1,5 @@
 // Checks versions on npm and OSV: when an author lists a package, and again on every poll.
-import { and, asc, eq, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, isNull, lt, sql } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { byVersion } from './catalog.ts'
@@ -12,9 +12,10 @@ import {
 	type VersionRow,
 } from './context.ts'
 import type { Finding } from './contract.ts'
-import { advisories, packages, versions } from './database.ts'
+import { advisories, packages, readmes, versions } from './database.ts'
 import { inspectVersion, reasonsToHold, type Inspection } from './inspect.ts'
 import { findVulnerabilities, type Vulnerability } from './osv.ts'
+import { NO_README } from './readme.ts'
 import { REASON_MAX, type VersionStatus } from './shared.ts'
 
 const PACKUMENT_BYTES = 16 * 1024 * 1024
@@ -22,6 +23,7 @@ const PACKUMENT_BYTES = 16 * 1024 * 1024
 const PACKAGES_PER_POLL = 100
 const VERSIONS_PER_PACKAGE = 5
 const VULN_CHECKS_PER_POLL = 50
+const READMES_PER_POLL = 20
 
 const Packument = z.object({
 	versions: z
@@ -92,10 +94,23 @@ export class VersionWatcher {
 			.onConflictDoNothing()
 			.returning()
 		await this.blockMalware(pkg.name, inspection.row.version, vulns)
-		if (row) return row
+		if (row) {
+			if (!refusal) await this.keepReadme(row, inspection)
+			return row
+		}
 		const [other] = await this.ctx.db.select().from(versions).where(isVersion(inspection.row))
 		if (!other) throw new Error(`Version ${pkg.name}@${inspection.row.version} was not stored`)
 		return other
+	}
+
+	private async keepReadme(
+		{ package: name, version }: Pick<VersionRow, 'package' | 'version'>,
+		{ readme }: Pick<Inspection, 'readme'>,
+	): Promise<void> {
+		await this.ctx.db
+			.insert(readmes)
+			.values({ package: name, version, ...readme })
+			.onConflictDoNothing()
 	}
 
 	/** Malware is blocked at once; only a person may call it malicious, which stops running plugins. */
@@ -148,6 +163,7 @@ export class VersionWatcher {
 				.where(eq(packages.name, pkg.name))
 		}
 		await this.recheckVulnerabilities()
+		await this.readMissingReadmes()
 		await this.ctx.changed()
 	}
 
@@ -200,6 +216,43 @@ export class VersionWatcher {
 			await this.store(pkg, inspection, vulns)
 		}
 		return fresh.length > VERSIONS_PER_PACKAGE ? null : response.headers.get('etag')
+	}
+
+	/** Versions listed before READMEs were kept, or whose README could not be stored. */
+	private async readMissingReadmes(): Promise<void> {
+		const due = await this.ctx.db
+			.select({
+				package: versions.package,
+				version: versions.version,
+				integrity: versions.integrity,
+			})
+			.from(versions)
+			.leftJoin(
+				readmes,
+				and(eq(readmes.package, versions.package), eq(readmes.version, versions.version)),
+			)
+			.where(and(eq(versions.status, 'listed'), isNull(readmes.package)))
+			.orderBy(asc(versions.checkedAt))
+			.limit(READMES_PER_POLL)
+		for (const row of due) {
+			try {
+				// oxlint-disable-next-line no-await-in-loop -- one request at a time is polite to npm
+				const inspection = await inspectVersion(
+					this.ctx.remotes.registry,
+					this.ctx.remotes.verify,
+					row.package,
+					row.version,
+				)
+				// Only what was checked when it was listed may speak for it.
+				const same = inspection.row.integrity === row.integrity
+				// oxlint-disable-next-line no-await-in-loop -- as above
+				await this.keepReadme(row, same ? inspection : { readme: NO_README })
+			} catch (error) {
+				// npm or sigstore is away; the next poll goes on from here.
+				this.ctx.log.warn('Could not read a README', { ...row, error })
+				return
+			}
+		}
 	}
 
 	/** A listed version OSV has news about is taken off until a reviewer has looked at it. */

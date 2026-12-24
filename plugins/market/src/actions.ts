@@ -13,6 +13,7 @@ import {
 	LookupPackage,
 	PackageStatus,
 	PluginDetail,
+	PluginReadme,
 	RecallPreview,
 	Registered,
 	ReviewDesk,
@@ -106,6 +107,15 @@ function registerPublicActions(
 		input: z.object({ id: PluginId }),
 		output: PluginDetail,
 		handle: ({ input }) => catalog.detail(input.id),
+	})
+	api.registerExtAction({
+		extId: EXT_ID,
+		action: 'readme',
+		method: 'GET',
+		login: false,
+		input: z.object({ id: PluginId }),
+		output: PluginReadme,
+		handle: ({ input }) => catalog.readme(input.id),
 	})
 	api.registerExtAction({
 		extId: EXT_ID,
