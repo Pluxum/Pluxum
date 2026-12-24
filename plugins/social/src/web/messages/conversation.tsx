@@ -448,7 +448,10 @@ function ReportMessageDialog({
 			onOpenChange={(next) => {
 				if (!next && !busy) onClose()
 			}}
-			onSubmit={() => void submit()}
+			onSubmit={(event) => {
+				event.preventDefault()
+				void submit()
+			}}
 			title={<Trans>举报私信</Trans>}
 			footer={
 				<>
