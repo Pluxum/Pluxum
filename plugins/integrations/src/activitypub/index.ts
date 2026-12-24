@@ -897,20 +897,23 @@ export class ForumActivityPubPlugin extends definePlugin({
 		switch (event.kind) {
 			case 'thread.created':
 			case 'post.created':
-				return this.publish(event)
+				await this.publish(event)
+				break
 			case 'thread.updated':
 				// Moved out of public sight, its replies go as well.
-				return (await this.isPublic(event))
-					? this.republish(event)
-					: this.withdraw(eq(apObjects.threadId, event.threadId))
+				if (await this.isPublic(event)) await this.republish(event)
+				else await this.withdraw(eq(apObjects.threadId, event.threadId))
+				break
 			case 'post.updated':
-				return (await this.isPublic(event))
-					? this.republish(event)
-					: this.withdraw(eq(apObjects.postId, event.postId))
+				if (await this.isPublic(event)) await this.republish(event)
+				else await this.withdraw(eq(apObjects.postId, event.postId))
+				break
 			case 'post.deleted':
-				return this.withdraw(eq(apObjects.postId, event.postId))
+				await this.withdraw(eq(apObjects.postId, event.postId))
+				break
 			case 'thread.deleted':
-				return this.withdraw(eq(apObjects.threadId, event.threadId))
+				await this.withdraw(eq(apObjects.threadId, event.threadId))
+				break
 		}
 	}
 

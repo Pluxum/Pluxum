@@ -60,7 +60,7 @@ export function TextInputField({
 		const typed = box.current?.querySelector('input')?.value
 		if (typed !== undefined && typed !== latest.current) setValue(typed)
 		// Only what is there when the field mounts; later typing goes through `onChange`.
-		// oxlint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+		// oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- once, on mount
 	}, [])
 	const { useDraft } = useContext(PluxumUiContext)
 	// oxlint-disable-next-line react/hooks -- The host supplies a fixed hook for the provider's lifetime.

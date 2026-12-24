@@ -159,7 +159,7 @@ describe('@pluxum/runtime/http single-process semantics (P0.2)', () => {
 		await mkdir(resolve(buildDir, 'client/assets'), { recursive: true })
 		await writeFile(resolve(buildDir, 'client/assets/chunk.js'), 'export const x = 1;', 'utf8')
 
-		void routes
+		expect(routes).toHaveLength(1)
 		// Use react-router's createServerBuild only when routes manifest is compiled; here test direct
 		// RouterContextProvider + mergeAllowedActionOrigins helpers cleanly without stubbing internal manifest.
 		const provider = new RouterContextProvider()
@@ -168,7 +168,7 @@ describe('@pluxum/runtime/http single-process semantics (P0.2)', () => {
 		expect(provider.get(apiFetchCtx)).toBe(fetchApi)
 		expect(actionExecuted).toBe(0)
 
-		void createPluxumSingleProcessServer
+		expect(createPluxumSingleProcessServer).toBeTypeOf('function')
 	})
 
 	it('keeps admin routes closed unless the host authorizes the request', async () => {

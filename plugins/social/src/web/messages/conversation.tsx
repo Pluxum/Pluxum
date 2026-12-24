@@ -164,7 +164,7 @@ function OpenConversation({
 		mark()
 		document.addEventListener('visibilitychange', mark)
 		return () => document.removeEventListener('visibilitychange', mark)
-		// oxlint-disable-next-line react-hooks/exhaustive-deps -- refresh is a fresh closure each render; reading again per message is enough.
+		// oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- refresh is a fresh closure each render; reading again per message is enough.
 	}, [id, newest, setUnread, notificationsOn])
 
 	// Tracks the scrollHeight before prepending older messages so useLayoutEffect restores synchronously.
@@ -188,6 +188,7 @@ function OpenConversation({
 			return
 		}
 		if (stick.current) element.scrollTop = element.scrollHeight
+		// oxlint-disable-next-line react/exhaustive-effect-dependencies -- messages.length and prependTick trigger scroll adjustment on updates.
 	}, [messages.length, prependTick, id])
 
 	const { t, i18n } = useLingui()

@@ -15,10 +15,7 @@ export const THEMES = [
 export type ThemeId = (typeof THEMES)[number]['id']
 // The themes here and the ones Pluxum Core's "default theme" setting offers must be the same.
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never
-const themesMatchDomain: Same<ThemeId, DomainThemeId> = true
-void themesMatchDomain
-
-export const DEFAULT_THEME: ThemeId = 'nord'
+export const DEFAULT_THEME: [true] extends [Same<ThemeId, DomainThemeId>] ? ThemeId : never = 'nord'
 
 /** Cookie that remembers the visitor's theme, so server-rendered pages come out right first time. */
 export const THEME_COOKIE = 'forum_theme'

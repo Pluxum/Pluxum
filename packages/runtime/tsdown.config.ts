@@ -1,5 +1,4 @@
 import { defineConfig } from 'tsdown'
-import getExePath from './node_modules/typescript/lib/getExePath.js'
 
 export default defineConfig({
 	entry: {
@@ -10,7 +9,7 @@ export default defineConfig({
 		'web/pages': 'src/web/pages.ts',
 		'testing/index': 'src/testing/index.ts',
 	},
-	dts: { generator: 'tsgo', tsgo: { path: getExePath() } },
+	dts: { generator: 'tsgo' },
 	deps: {
 		neverBundle: [
 			'@hono/node-server',
