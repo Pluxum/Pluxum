@@ -1,5 +1,5 @@
 import type { ViewerCategoryDto } from '@pluxum/domain'
-import type { Hotkey } from '@tanstack/react-hotkeys'
+import type { AppHotkeyBinding } from '@tanstack/react-hotkeys'
 import { Hash, type LucideIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { Focusable, Tooltip, TooltipTrigger } from 'react-aria-components'
@@ -52,7 +52,7 @@ export function RailTooltip({
 }: {
 	label: string
 	enabled: boolean
-	hotkey?: Hotkey | null
+	hotkey?: AppHotkeyBinding
 	meta?: ReactNode
 	children: ComponentProps<typeof Focusable>['children']
 }) {
@@ -96,7 +96,7 @@ export function RailNavItem({
 	/** What the badge counts, said by the collapsed entry's name; unread when left out. */
 	badgeNoun?: string
 	trailing?: ReactNode
-	hotkey?: Hotkey | null
+	hotkey?: AppHotkeyBinding
 	collapsed: boolean
 	className?: string
 }) {
