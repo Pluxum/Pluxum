@@ -116,7 +116,7 @@ export interface MessagesLiveMessage {
 /** Whether the host's live message connection is up or retrying after an error. */
 export type MessagesConnectionState = 'connected' | 'reconnecting'
 
-/** A member's avatar as the host draws it (an attached picture, a generated drawing, Ghost's art). */
+/** A member's avatar as the host draws it (an uploaded picture, the default one, Ghost's art). */
 export type UserAvatarComponent = (props: UserAvatarProps) => ReactNode
 
 /** The thread, or one of its floors, that a quote card or the forward box shows. */
@@ -242,7 +242,7 @@ export interface WebHostBridge {
 	) => void
 	/** Tells the host the unread count changed here (a conversation was read), so its badges follow. */
 	readonly setMessagesUnread: (unread: number) => void
-	/** The host's member avatar (an attached picture, a generated drawing, Ghost's art). */
+	/** The host's member avatar (an uploaded picture, the default one, Ghost's art). */
 	readonly UserAvatar: UserAvatarComponent
 	/** The categories the forum stage lists for this viewer (weather summarises them on the home page). */
 	readonly useWeatherCategories: () => readonly CategoryDto[]

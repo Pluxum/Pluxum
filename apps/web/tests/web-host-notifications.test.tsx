@@ -10,7 +10,7 @@ import {
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createI18n } from '../app/lib/i18n'
 import { webHostBridge } from '../app/lib/web-host'
@@ -18,7 +18,11 @@ import { loadWebPlugins, webPluginSpec } from '../app/lib/web-plugins'
 
 beforeAll(loadWebPlugins)
 
-const ANN: UserDto = { id: 'u-ann', handle: 'ann', displayName: 'Ann' }
+const ANN: UserDto = {
+	id: '6f9619ff-8b86-4011-b42d-00c04fc964ff',
+	handle: 'ann',
+	displayName: 'Ann',
+}
 
 function Probe() {
 	return (
@@ -34,6 +38,8 @@ describe('notifications bridge members and bell', () => {
 	let container: HTMLDivElement
 
 	beforeEach(() => {
+		// jsdom loads no images and calls each one complete, which reads as a failed one.
+		vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
 		Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 		if (typeof window.matchMedia !== 'function') {
 			Object.defineProperty(window, 'matchMedia', {

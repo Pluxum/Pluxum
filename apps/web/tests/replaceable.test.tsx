@@ -30,7 +30,11 @@ import { webHostBridge } from '../app/lib/web-host'
 import { registerWebPlugin } from '../app/lib/web-plugins'
 import { ComposerToolbarSlots } from '../app/slots/slots'
 
-const ANN: UserDto = { id: 'u-ann', handle: 'ann', displayName: 'Ann Author' }
+const ANN: UserDto = {
+	id: '6f9619ff-8b86-4011-b42d-00c04fc964ff',
+	handle: 'ann',
+	displayName: 'Ann Author',
+}
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the fields these components read
 const POST = {
 	id: 'p1',
@@ -165,6 +169,8 @@ describe('replaceable components', () => {
 	let root: Root | undefined
 
 	beforeEach(() => {
+		// jsdom loads no images and calls each one complete, which reads as a failed one.
+		vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
 		Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 		if (typeof window.matchMedia !== 'function') {
 			Object.defineProperty(window, 'matchMedia', {

@@ -12,8 +12,6 @@
 		"test": "vitest run"
 	},
 	"dependencies": {
-		"@dicebear/core": "catalog:frontend",
-		"@dicebear/styles": "catalog:frontend",
 		"@electric-sql/pglite": "catalog:prod",
 		"@fontsource/ibm-plex-sans": "catalog:frontend",
 		"@fontsource/jetbrains-mono": "catalog:frontend",

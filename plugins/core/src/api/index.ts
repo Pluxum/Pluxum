@@ -291,6 +291,7 @@ export class ForumApiPlugin
 			}),
 		)
 		app.get('/meta', async (c) => c.json(await this.meta(c.req.raw)))
+		app.get('/avatars/:file', (c) => this.serveDefaultAvatar(c.req.param('file')))
 		app.get('/brand/:kind', (c) => this.serveBrandAsset(c.req.raw, c.req.param('kind')))
 		app.get('/palette', async (c) => c.json(core.paletteCommandsFor(await this.viewer(c.req.raw))))
 		app.get('/community', async (c) =>
@@ -723,6 +724,21 @@ export class ForumApiPlugin
 		headers.set('content-type', asset.type)
 		headers.set('content-length', String(asset.bytes.byteLength))
 		return new Response(asset.bytes, { status: 200, headers })
+	}
+
+	/** The default avatar `<user ID>.png`. It is drawn once and never changes, so it is cached for good. */
+	private async serveDefaultAvatar(file: string): Promise<Response> {
+		const userId = /^(.+)\.png$/.exec(file)?.[1]
+		const png = userId === undefined ? null : await this.forum.defaultAvatar(userId)
+		if (!png) throw new ApiFailure(404, keyed('not_found', 'entity.not_found', { entity: 'file' }))
+		return new Response(png, {
+			headers: {
+				'content-type': 'image/png',
+				'content-length': String(png.byteLength),
+				'x-content-type-options': 'nosniff',
+				'cache-control': 'public, max-age=31536000, immutable',
+			},
+		})
 	}
 
 	private async runExtAction(

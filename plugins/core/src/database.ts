@@ -5,6 +5,7 @@ import { pluginSchema } from '@pluxum/sdk'
 import {
 	type AnyPgColumn,
 	boolean,
+	customType,
 	index,
 	integer,
 	jsonb,
@@ -20,6 +21,12 @@ export const CORE_MIGRATIONS_DIR = resolve(import.meta.dirname, '../migrations/c
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 
+const bytea = customType<{ data: Uint8Array }>({
+	dataType() {
+		return 'bytea'
+	},
+})
+
 export const users = coreSchema.table('users', {
 	id: uuid('id').defaultRandom().primaryKey(),
 	/** Monotonic account number (`1`, `2`, …); drives fallback handles (`u1`, `u2`, …). */
@@ -34,6 +41,11 @@ export const users = coreSchema.table('users', {
 	 * Never part of a DTO; null when the provider shares none.
 	 */
 	email: text('email'),
+	/**
+	 * The default picture (PNG), drawn when the account is created. Null for accounts older than
+	 * this column until theirs is first asked for; an uploaded picture is the attachments plugin's.
+	 */
+	avatar: bytea('avatar'),
 	createdAt: createdAt(),
 })
 

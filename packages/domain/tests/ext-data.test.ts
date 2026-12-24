@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
 	avatarUrlOf,
+	defaultAvatarUrlOf,
 	isUnread,
 	isUnverified,
 	readThroughOf,
@@ -52,6 +53,12 @@ describe('forum-attachments avatars', () => {
 		expect(avatarUrlOf(user({ 'forum-attachments': {} }))).toBeUndefined()
 		expect(avatarUrlOf(user({}))).toBeUndefined()
 	})
+})
+
+it('names the default avatar by the account ID, and none for a stand-in without one', () => {
+	const id = '6f9619ff-8b86-4011-b42d-00c04fc964ff'
+	expect(defaultAvatarUrlOf({ id })).toBe(`/api/forum/avatars/${id}.png`)
+	expect(defaultAvatarUrlOf({ id: '' })).toBeUndefined()
 })
 
 const metaOf = (ext: UserDto['ext'] | undefined) =>

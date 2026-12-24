@@ -8,6 +8,8 @@ allowBuilds:
 
 catalogs:
   backend:
+    '@dicebear/core': 11.2.1
+    '@dicebear/styles': 11.2.1
     '@hono/node-server': ^1.19.19
     '@hono/standard-validator': ^0.4.2
     '@node-rs/jieba': ^2.0.4
@@ -34,8 +36,6 @@ catalogs:
     tar: ^8.1.12
     tinypool: ^2.2.0
   frontend:
-    '@dicebear/core': 11.2.1
-    '@dicebear/styles': 11.2.1
     '@fontsource/ibm-plex-sans': 5.3.1
     '@fontsource/jetbrains-mono': 5.3.1
     '@fontsource/noto-sans-sc': 5.3.2

@@ -1,4 +1,4 @@
-import { isRecord } from './content.ts'
+import { isEntityId, isRecord } from './content.ts'
 import type { MetaDto, ThreadDto, UserDto } from './dto.ts'
 
 // Readers of what extensions attach to DTOs (`ext[<extension ID>]`), for the host's own displays
@@ -22,13 +22,21 @@ export function isUnread(thread: Pick<ThreadDto, 'ext' | 'lastPostAt'>): boolean
 
 const ATTACHMENTS_EXT_ID = 'forum-attachments'
 
-/** The custom avatar of a user while forum-attachments runs; undefined means the monogram. */
+/** The picture a user uploaded, while forum-attachments runs; undefined means the default one. */
 export function avatarUrlOf(user: UserDto): string | undefined {
 	const data = user.ext?.[ATTACHMENTS_EXT_ID]
 	if (!isRecord(data) || typeof data.avatarUrl !== 'string') return undefined
 	return data.avatarUrl.startsWith(`/api/forum/ext/${ATTACHMENTS_EXT_ID}/files/`)
 		? data.avatarUrl
 		: undefined
+}
+
+/**
+ * The picture drawn for an account when it was created. Undefined for a stand-in without an ID,
+ * which is shown by its initial.
+ */
+export function defaultAvatarUrlOf(user: Pick<UserDto, 'id'>): string | undefined {
+	return isEntityId(user.id) ? `/api/forum/avatars/${user.id}.png` : undefined
 }
 
 /** Whether Pluxum Accounts marks the signed-in member as still having to confirm their address. */

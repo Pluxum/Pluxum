@@ -1,4 +1,4 @@
-import { escapeHtml } from '@pluxum/domain'
+import { avatarUrlOf, defaultAvatarUrlOf, escapeHtml } from '@pluxum/domain'
 import {
 	buttonHtml,
 	footerLinks,
@@ -74,7 +74,7 @@ const WORDS: Readonly<Record<MailLocale, Words>> = {
 	},
 }
 
-/** What stands in for a picture, which mail cannot draw from the member's ID as the forum does. */
+/** What stands in for a picture there is no link to. */
 function monogramOf(name: string): string {
 	return Array.from(name.trim())[0]?.toUpperCase() ?? '?'
 }
@@ -151,6 +151,17 @@ export function digestMail(
 
 	const colours = MAIL_THEMES[site.theme]
 	const line = `border-top:1px solid ${colours.line}`
+	const avatarHtml = (user: RecapItem['speaker']) => {
+		const path = avatarUrlOf(user) ?? defaultAvatarUrlOf(user)
+		const src = path === undefined ? null : linkTo(site, path)
+		return (
+			`<div style="width:26px;height:26px;border:1px solid ${colours.line};border-radius:2px;background:${colours.control};color:${colours.strong};font-weight:700;line-height:26px;text-align:center;overflow:hidden">` +
+			(src
+				? `<img src="${escapeHtml(src)}" width="26" height="26" alt="" style="display:block;border:0;object-fit:cover">`
+				: escapeHtml(monogramOf(user.displayName))) +
+			'</div>'
+		)
+	}
 	const itemHtml = (item: RecapItem) => {
 		const href = hrefOf(item)
 		const title = escapeHtml(titleOf(item))
@@ -162,7 +173,7 @@ export function digestMail(
 				: escapeHtml(item.newReplies > 0 ? words.replies(item.newReplies) : words.started)
 		return (
 			'<tr><td valign="top" width="28" style="padding:10px 0 10px 16px">' +
-			`<div style="width:26px;height:26px;border:1px solid ${colours.line};border-radius:2px;background:${colours.control};color:${colours.strong};font-weight:700;line-height:26px;text-align:center">${escapeHtml(monogramOf(name))}</div></td>` +
+			`${avatarHtml(item.speaker)}</td>` +
 			'<td valign="top" style="padding:8px 12px">' +
 			`<div style="font-weight:700;color:${colours.strong}">${
 				href

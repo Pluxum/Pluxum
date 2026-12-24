@@ -1,9 +1,8 @@
-import { avatarUrlOf } from '@pluxum/domain'
+import { avatarUrlOf, defaultAvatarUrlOf } from '@pluxum/domain'
 import type { ReplaceableComponentProps } from '@pluxum/sdk/web'
 import { useRouteLoaderData } from 'react-router'
 
 import type { loader as rootLoader } from '../../root'
-import { generatedAvatarOf } from '../../lib/generated-avatar'
 import { Replaceable } from '../../lib/replaceable'
 import { Avatar } from '@pluxum/ui'
 
@@ -12,19 +11,26 @@ function BuiltInUserAvatar({ user, size }: ReplaceableComponentProps['Avatar']) 
 	if (ghostUserId != null && user.id === ghostUserId) {
 		return <Avatar name={user.displayName} art={<GhostArt />} size={size} />
 	}
+	const uploaded = avatarUrlOf(user)
+	const drawn = defaultAvatarUrlOf(user)
 	return (
 		<Avatar
 			name={user.displayName}
-			src={avatarUrlOf(user)}
-			art={<img src={generatedAvatarOf(user.id)} alt="" className="size-full" />}
+			src={uploaded ?? drawn}
+			// An uploaded picture that fails to load gives way to the default one, that to the monogram.
+			art={
+				uploaded !== undefined && drawn !== undefined ? (
+					<img src={drawn} alt="" className="size-full" />
+				) : undefined
+			}
 			size={size}
 		/>
 	)
 }
 
 /**
- * A user's avatar: the picture an extension attached to the user, or a drawing generated from the
- * user id. Ghost, which holds deleted accounts' posts, has a drawing of its own. An extension may
+ * A user's avatar: the picture an extension attached to the user, or the one drawn for the account
+ * when it was created. Ghost, which holds deleted accounts' posts, has a drawing of its own. An extension may
  * replace it (`Avatar`).
  */
 export const UserAvatar = Replaceable('Avatar', BuiltInUserAvatar)

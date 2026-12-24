@@ -754,6 +754,16 @@ describe('ext ingress', () => {
 			}),
 		).toMatchObject({ status: 200, body: { allowed: true, resolution: { value: true } } })
 
+		// Anyone may fetch a default avatar, for good: the mail that shows one has no session.
+		const picture = (file: string) =>
+			harness.request(new Request(`http://pluxum.test/api/forum/avatars/${file}`))
+		const drawn = await picture(`${member.id}.png`)
+		expect(drawn.status).toBe(200)
+		expect(drawn.headers.get('content-type')).toBe('image/png')
+		expect(drawn.headers.get('cache-control')).toContain('immutable')
+		expect((await picture(member.id)).status).toBe(404)
+		expect((await picture('member.png')).status).toBe(404)
+
 		const tooBig = await harness.request(
 			new Request('http://pluxum.test/api/forum/admin/brand/icon', {
 				method: 'PUT',

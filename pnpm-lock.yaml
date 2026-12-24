@@ -6,6 +6,12 @@ settings:
 
 catalogs:
   backend:
+    '@dicebear/core':
+      specifier: 11.2.1
+      version: 11.2.1
+    '@dicebear/styles':
+      specifier: 11.2.1
+      version: 11.2.1
     '@hono/node-server':
       specifier: ^1.19.19
       version: 1.19.19
@@ -82,12 +88,6 @@ catalogs:
       specifier: ^2.2.0
       version: 2.2.0
   frontend:
-    '@dicebear/core':
-      specifier: 11.2.1
-      version: 11.2.1
-    '@dicebear/styles':
-      specifier: 11.2.1
-      version: 11.2.1
     '@fontsource/ibm-plex-sans':
       specifier: 5.3.1
       version: 5.3.1
@@ -310,12 +310,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@dicebear/core':
-        specifier: catalog:frontend
-        version: 11.2.1
-      '@dicebear/styles':
-        specifier: catalog:frontend
-        version: 11.2.1
       '@electric-sql/pglite':
         specifier: 0.6.0
         version: 0.6.0
@@ -773,6 +767,12 @@ importers:
 
   plugins/core:
     dependencies:
+      '@dicebear/core':
+        specifier: catalog:backend
+        version: 11.2.1
+      '@dicebear/styles':
+        specifier: catalog:backend
+        version: 11.2.1
       '@hono/standard-validator':
         specifier: catalog:backend
         version: 0.4.2(@standard-schema/spec@1.1.0)(hono@5.0.5)
@@ -797,6 +797,9 @@ importers:
       '@standard-schema/spec':
         specifier: catalog:backend
         version: 1.1.0
+      '@takumi-rs/core':
+        specifier: catalog:backend
+        version: 2.23.2(csstype@3.2.3)(react@19.3.1)
       better-result:
         specifier: catalog:backend
         version: 3.0.1

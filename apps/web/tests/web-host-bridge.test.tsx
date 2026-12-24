@@ -5,7 +5,7 @@ import { useComposerOptions, useExtensionRunning, useMeta, WebHostProvider } fro
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ComposerOptionsProvider } from '../app/lib/composer-options'
 import { createI18n } from '../app/lib/i18n'
@@ -77,6 +77,33 @@ describe('web host bridge', () => {
 		expect(text('tags')).toBe('false')
 		expect(text('provider')).toBe('true')
 		await act(async () => root.unmount())
+	})
+
+	it('shows the uploaded picture of a member, or the one drawn for the account', async () => {
+		// jsdom loads no images and calls each one complete, which reads as a failed one.
+		const loading = vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false)
+		const id = '6f9619ff-8b86-4011-b42d-00c04fc964ff'
+		const drawn = `/api/forum/avatars/${id}.png`
+		const uploaded = '/api/forum/ext/forum-attachments/files/a1'
+		const ann = { id, handle: 'ann', displayName: 'Ann' }
+		const sources = () =>
+			[...container.querySelectorAll('img')].map((image) => image.getAttribute('src'))
+		const root = await render(
+			{ ghostUserId: null },
+			<>
+				<UserAvatar user={ann} />
+				<UserAvatar user={{ ...ann, ext: { 'forum-attachments': { avatarUrl: uploaded } } }} />
+			</>,
+		)
+		expect(sources()).toEqual([drawn, uploaded])
+		// An uploaded picture that cannot be loaded gives way to the drawn one, that to the initial.
+		await act(async () => container.querySelectorAll('img')[1]?.dispatchEvent(new Event('error')))
+		expect(sources()).toEqual([drawn, drawn])
+		await act(async () => container.querySelector('img')?.dispatchEvent(new Event('error')))
+		expect(sources()).toEqual([drawn])
+		expect(container.textContent).toBe('A')
+		await act(async () => root.unmount())
+		loading.mockRestore()
 	})
 
 	it('reads null meta and detached options when there is none', async () => {

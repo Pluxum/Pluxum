@@ -175,6 +175,7 @@ import {
 	type SignOutContribution,
 	type SignOutReason,
 } from './account-hooks.ts'
+import { drawAvatar } from './avatar.ts'
 import { BrandAssetStore, type BrandAsset, type BrandAssetMeta } from './brand.ts'
 import { ForumCoreConfig } from './config.ts'
 import { FooterLinkRegistry } from './footer.ts'
@@ -1723,7 +1724,8 @@ export class ForumCorePlugin extends definePlugin({
 				const taken = new Set(takenRows.map((row) => row.handle))
 				const chosen =
 					candidates.find((candidate) => !taken.has(candidate)) ?? `u${inserted.number}`
-				await tx.update(users).set({ handle: chosen }).where(eq(users.id, inserted.id))
+				const avatar = await this.drawnAvatar(inserted.id)
+				await tx.update(users).set({ handle: chosen, avatar }).where(eq(users.id, inserted.id))
 			}
 
 			const [user] = await tx.select(author).from(users).where(eq(users.subject, subject))
@@ -1733,6 +1735,38 @@ export class ForumCorePlugin extends definePlugin({
 		// The community panel lists the newest members.
 		if (created) await this.listingsChanged()
 		return found
+	}
+
+	/**
+	 * The default picture (PNG) of an account, or null when it cannot be drawn. An account from
+	 * before pictures were stored gets its own here. An ID without an account is drawn and not
+	 * stored: the stand-ins in an anonymous thread have such IDs.
+	 */
+	async defaultAvatar(userId: string): Promise<Uint8Array<ArrayBuffer> | null> {
+		if (!isEntityId(userId)) return null
+		const id = userId.toLowerCase()
+		const [row] = await this.read((db) =>
+			db.select({ avatar: users.avatar }).from(users).where(eq(users.id, id)),
+		)
+		if (row?.avatar) return new Uint8Array(row.avatar)
+		const avatar = await this.drawnAvatar(id)
+		if (row && avatar) {
+			await this.ctx.db
+				.update(users)
+				.set({ avatar })
+				.where(and(eq(users.id, id), isNull(users.avatar)))
+		}
+		return avatar
+	}
+
+	/** A new drawing, or null: an account matters more than its picture. */
+	private async drawnAvatar(userId: string): Promise<Uint8Array<ArrayBuffer> | null> {
+		try {
+			return await drawAvatar(userId)
+		} catch (error) {
+			this.ctx.log.warn('default avatar could not be drawn', { userId, error })
+			return null
+		}
 	}
 
 	/** The account of an identity-provider subject, or null when it has never logged in. */

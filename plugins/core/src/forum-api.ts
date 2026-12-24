@@ -58,6 +58,7 @@ const METHODS = [
 	'registerPaletteCommands',
 	'paletteCommandsFor',
 	'site',
+	'defaultAvatar',
 	'brandAsset',
 	'brandAssetMeta',
 	'setBrandAsset',

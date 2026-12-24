@@ -6,10 +6,12 @@ import {
 	type PostAfterWriteEvent,
 	type SearchProviderQuery,
 } from '@pluxum/core'
-import { GUEST, type ForumNotification, type Principal } from '@pluxum/domain'
+import { GUEST, sniffRasterImage, type ForumNotification, type Principal } from '@pluxum/domain'
 import { createTestRuntime, type TestRuntimeHarness } from '@pluxum/runtime/testing'
 import { definePlugin, PLUGIN_SPEC, type PluxumPluginClass } from '@pluxum/sdk'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
+import { users } from '../src/database.ts'
 import { registerCore } from './core'
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000'
@@ -219,6 +221,36 @@ describe('ForumCorePlugin', () => {
 		expect(await core.principalOf('not-an-id')).toEqual(GUEST)
 		expect((await core.grantRole(MISSING_ID, 'admin')).isErr()).toBe(true)
 		expect((await core.ensureUser({ subject: ' ', displayName: 'x' })).isErr()).toBe(true)
+	})
+
+	it('stores the default avatar with the account', async () => {
+		await using env = await startCore()
+		const { core } = env
+		const stored = async (id: string) => {
+			const [row] = await core.ctx.db
+				.select({ avatar: users.avatar })
+				.from(users)
+				.where(eq(users.id, id))
+			return row?.avatar ?? null
+		}
+		const ada = (await core.ensureUser({ subject: 'idp|1', displayName: 'Ada' })).unwrap()
+		const drawn = await stored(ada.id)
+		expect(drawn && sniffRasterImage(drawn)).toBe('image/png')
+		expect(await core.defaultAvatar(ada.id)).toEqual(new Uint8Array(drawn!))
+
+		// What is stored is served as it is, whatever the drawing would be today.
+		const kept = new Uint8Array([1, 2, 3])
+		await core.ctx.db.update(users).set({ avatar: kept }).where(eq(users.id, ada.id))
+		expect(await core.defaultAvatar(ada.id)).toEqual(kept)
+
+		// An account from before the column gets its picture when it is first asked for.
+		await core.ctx.db.update(users).set({ avatar: null }).where(eq(users.id, ada.id))
+		expect(await core.defaultAvatar(ada.id.toUpperCase())).toEqual(new Uint8Array(drawn!))
+		expect(await stored(ada.id)).not.toBeNull()
+
+		// The stand-ins of an anonymous thread have IDs without an account.
+		expect(sniffRasterImage((await core.defaultAvatar(MISSING_ID))!)).toBe('image/png')
+		expect(await core.defaultAvatar('ada')).toBeNull()
 	})
 
 	it('removes an account, handing what it wrote to Ghost', async () => {

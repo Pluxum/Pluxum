@@ -4,6 +4,8 @@ import { digestMail } from '../../src/digest/mail.ts'
 import type { RecapItem } from '../../src/digest/recap.ts'
 import { MAIL_THEMES } from '../../src/mail/theme.ts'
 
+const ANN = '6f9619ff-8b86-4011-b42d-00c04fc964ff'
+
 function item(set: Partial<RecapItem> = {}): RecapItem {
 	return {
 		threadId: 't1',
@@ -15,7 +17,7 @@ function item(set: Partial<RecapItem> = {}): RecapItem {
 		directReplies: 0,
 		people: 2,
 		firstFloor: 4,
-		speaker: { id: 'u1', handle: 'ann', displayName: 'Ann' },
+		speaker: { id: ANN, handle: 'ann', displayName: 'Ann' },
 		excerpt: '摘要',
 		...set,
 	}
@@ -43,6 +45,25 @@ describe('digestMail', () => {
 		expect(mail.text).toContain('综合 · 3 条新回复 · 1 条回复你 · 2 人参与')
 		expect(mail.html).toContain('href="https://forum.example/t/1001/4"')
 		expect(mail.headers?.['List-Unsubscribe']).toBe(`<${BASE.unsubscribeUrl}>`)
+	})
+
+	it('shows the picture of who wrote last, or their initial', () => {
+		const file = '/api/forum/ext/forum-attachments/files/a1'
+		const htmlOf = (speaker: Partial<RecapItem['speaker']>, url: string | undefined) =>
+			digestMail({
+				...BASE,
+				site: { ...BASE.site, url },
+				recap: { involved: [item({ speaker: { ...item().speaker, ...speaker } })], highlights: [] },
+			}).html
+		expect(htmlOf({}, BASE.site.url)).toContain(
+			`src="https://forum.example/api/forum/avatars/${ANN}.png" width="26" height="26" alt=""`,
+		)
+		expect(htmlOf({ ext: { 'forum-attachments': { avatarUrl: file } } }, BASE.site.url)).toContain(
+			`src="https://forum.example${file}"`,
+		)
+		expect(htmlOf({ id: '' }, BASE.site.url)).toContain('>A</div>')
+		// Without a public address nothing can be linked to, pictures included.
+		expect(htmlOf({}, undefined)).toContain('>A</div>')
 	})
 
 	it('is worded in English and escapes what members wrote', () => {
