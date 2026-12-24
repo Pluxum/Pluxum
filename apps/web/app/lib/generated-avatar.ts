@@ -1,6 +1,7 @@
-import { createAvatar } from '@dicebear/core'
-import * as thumbs from '@dicebear/thumbs'
+import { Avatar, Style } from '@dicebear/core/lite'
+import thumbs from '@dicebear/styles/thumbs.json' with { type: 'json' }
 
+const thumbsStyle = new Style(thumbs)
 const cache = new Map<string, string>()
 const CACHE_LIMIT = 500
 
@@ -13,7 +14,7 @@ export function generatedAvatarOf(userId: string): string {
 	const cached = cache.get(userId)
 	if (cached !== undefined) return cached
 	// The RDF licence block is attribution the CC0 drawing doesn't require; drop it to save bytes.
-	const svg = createAvatar(thumbs, { seed: userId })
+	const svg = new Avatar(thumbsStyle, { seed: userId })
 		.toString()
 		.replace(/<metadata[\s\S]*?<\/metadata>/, '')
 	const uri = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
