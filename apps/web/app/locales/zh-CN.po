@@ -331,8 +331,8 @@ msgstr "{name}必须是文本"
 msgid "{names} 正在回复…"
 msgstr "{names} 正在回复…"
 
+#: app/components/forum/feed-activity.ts
 #: app/routes/category.tsx
-#: app/routes/home.tsx
 msgid "{newCount} 条新内容"
 msgstr "{newCount} 条新内容"
 
@@ -932,10 +932,6 @@ msgstr "不能给自己发私信"
 msgid "与上一版的差异"
 msgstr "与上一版的差异"
 
-#: app/lib/hotkeys.ts
-msgid "专注阅读"
-msgstr "专注阅读"
-
 #: app/components/composer/composer.tsx
 msgid "丢弃"
 msgstr "丢弃"
@@ -1393,6 +1389,7 @@ msgstr "信任等级信息加载失败"
 msgid "信任等级设定"
 msgstr "信任等级设定"
 
+#: app/routes/home-list.tsx
 #: app/routes/home.tsx
 msgid "信息流"
 msgstr "信息流"
@@ -1522,7 +1519,7 @@ msgid "全站角色"
 msgstr "全站角色"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
 #: app/components/admin/market-browser.tsx
 msgid "全部"
 msgstr "全部"
@@ -1539,7 +1536,7 @@ msgstr "全部已读"
 msgid "全部权限"
 msgstr "全部权限"
 
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
 msgid "全部标为已读"
 msgstr "全部标为已读"
 
@@ -1567,10 +1564,6 @@ msgstr "全部角色"
 msgid "全部退出"
 msgstr "全部退出"
 
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
-msgid "全部通知"
-msgstr "全部通知"
-
 #: app/routes/admin-category.tsx
 msgid "公告"
 msgstr "公告"
@@ -1595,10 +1588,6 @@ msgstr "公开投票人"
 #: app/routes/admin-plugin-install.tsx
 msgid "公开日志"
 msgstr "公开日志"
-
-#: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
-msgid "共 {queueTotal} 条"
-msgstr "共 {queueTotal} 条"
 
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgctxt "count of people one follows"
@@ -1635,11 +1624,13 @@ msgstr "关注用户或版块后，新帖会出现在这里。"
 #: ../../packages/ui/src/bottom-sheet.tsx
 #: ../../packages/ui/src/lightbox.tsx
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
+#: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/components/dock/composer-dock.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/shell/shortcut-sheet.tsx
+#: app/routes/admin-market-plugin.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "关闭"
@@ -1673,6 +1664,10 @@ msgstr "关闭自动停用"
 #: app/routes/admin-plugins.tsx
 msgid "关闭详情（Esc）"
 msgstr "关闭详情（Esc）"
+
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
+msgid "关闭通知"
+msgstr "关闭通知"
 
 #: ../../plugins/media/src/attachments/web/attachments/upload.tsx
 msgid "关闭错误提示"
@@ -2090,6 +2085,7 @@ msgstr "加入于"
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 #: ../../plugins/posts/src/collections/web/collections.tsx
@@ -2103,6 +2099,7 @@ msgstr "加载中…"
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
 #: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "加载失败"
 msgstr "加载失败"
@@ -2600,6 +2597,10 @@ msgstr "可能丢失数据"
 msgid "可选服务"
 msgstr "可选服务"
 
+#: app/routes/admin-plugins.tsx
+msgid "可配置"
+msgstr "可配置"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "吊销"
 msgstr "吊销"
@@ -2827,7 +2828,7 @@ msgstr "在线在场"
 msgid "垃圾广告或恶意推广"
 msgstr "垃圾广告或恶意推广"
 
-#: app/routes/user.tsx
+#: app/lib/settings-sections.ts
 msgid "基本资料"
 msgstr "基本资料"
 
@@ -3061,7 +3062,7 @@ msgstr "完整的版本号，例如 1.2.3"
 msgid "定时 / 胶囊"
 msgstr "定时 / 胶囊"
 
-#: app/routes/user.tsx
+#: app/lib/settings-sections.ts
 msgid "定时与胶囊"
 msgstr "定时与胶囊"
 
@@ -3323,6 +3324,14 @@ msgstr "展开"
 #: app/components/stage/stage.tsx
 msgid "展开主题列表（[）"
 msgstr "展开主题列表（[）"
+
+#: app/components/stage/stage.tsx
+msgid "展开侧栏"
+msgstr "展开侧栏"
+
+#: app/components/stage/stage.tsx
+msgid "展开侧栏（[）"
+msgstr "展开侧栏（[）"
 
 #: app/components/shell/rail/rail.tsx
 msgid "展开侧栏（\\）"
@@ -3747,7 +3756,7 @@ msgstr "建议重启服务"
 msgid "开发者与 AI 接入"
 msgstr "开发者与 AI 接入"
 
-#: app/routes/user.tsx
+#: app/lib/settings-sections.ts
 msgid "开发者与联邦"
 msgstr "开发者与联邦"
 
@@ -3755,7 +3764,7 @@ msgstr "开发者与联邦"
 msgid "开发者功能配置加载失败"
 msgstr "开发者功能配置加载失败"
 
-#: app/routes/user.tsx
+#: app/lib/settings-sections.ts
 msgid "开发者接入"
 msgstr "开发者接入"
 
@@ -4068,6 +4077,10 @@ msgstr "执行成功"
 msgid "执行成功：{summary}"
 msgstr "执行成功：{summary}"
 
+#: app/routes/admin.tsx
+msgid "扩展"
+msgstr "扩展"
+
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "批注"
 msgstr "批注"
@@ -4239,6 +4252,7 @@ msgid "提权会话"
 msgstr "提权会话"
 
 #: app/lib/admin-catalog.ts
+#: app/routes/admin-plugins.tsx
 #: app/routes/admin.tsx
 msgid "插件"
 msgstr "插件"
@@ -4279,6 +4293,11 @@ msgstr "插件与当前 Pluxum 版本不兼容"
 #: app/lib/plugin-install.ts
 msgid "插件依赖的服务没有运行"
 msgstr "插件依赖的服务没有运行"
+
+#: ../../plugins/market/src/web/catalog.tsx
+#: app/routes/admin-plugins.tsx
+msgid "插件列表"
+msgstr "插件列表"
 
 #: app/lib/plugin-install.ts
 msgid "插件包内的名称或版本与 npm 上的不一致"
@@ -4324,6 +4343,7 @@ msgstr "插件已标记启用，但缺少依赖"
 
 #: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/market/src/web/listing.tsx
+#: app/components/admin/market-browser.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/routes/admin-market-plugin.tsx
@@ -4513,6 +4533,7 @@ msgstr "操作失败，请稍后再试"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
+#: ../../plugins/notifications/src/web/notifications/feed.ts
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
@@ -4585,9 +4606,21 @@ msgstr "收起"
 msgid "收起主题列表（[）"
 msgstr "收起主题列表（[）"
 
+#: app/components/stage/stage.tsx
+msgid "收起侧栏"
+msgstr "收起侧栏"
+
+#: app/components/stage/stage.tsx
+msgid "收起侧栏（[）"
+msgstr "收起侧栏（[）"
+
 #: app/components/shell/rail/rail.tsx
 msgid "收起侧栏（\\）"
 msgstr "收起侧栏（\\）"
+
+#: app/lib/hotkeys.ts
+msgid "收起或展开侧栏"
+msgstr "收起或展开侧栏"
 
 #: ../../plugins/modes/src/web/anonymous/anonymous.tsx
 msgid "收起真身记录"
@@ -4916,6 +4949,7 @@ msgstr "暂无主题"
 msgid "暂无举报"
 msgstr "暂无举报"
 
+#: app/routes/home-list.tsx
 #: app/routes/home.tsx
 msgid "暂无关注内容"
 msgstr "暂无关注内容"
@@ -4931,6 +4965,10 @@ msgstr "暂无划词批注"
 #: app/routes/category.tsx
 msgid "暂无动态"
 msgstr "暂无动态"
+
+#: app/routes/settings.tsx
+msgid "暂无可用的设置"
+msgstr "暂无可用的设置"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "暂无审核日志"
@@ -4969,6 +5007,7 @@ msgid "暂无映射记录"
 msgstr "暂无映射记录"
 
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
 msgid "暂无未读"
 msgstr "暂无未读"
 
@@ -4990,6 +5029,7 @@ msgstr "暂无版块"
 msgid "暂无私信"
 msgstr "暂无私信"
 
+#: app/routes/home-list.tsx
 #: app/routes/home.tsx
 msgid "暂无讨论"
 msgstr "暂无讨论"
@@ -5000,6 +5040,7 @@ msgstr "暂无记录"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
 msgid "暂无通知"
 msgstr "暂无通知"
 
@@ -5051,6 +5092,10 @@ msgstr "更新配置"
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "更早的消息"
 msgstr "更早的消息"
+
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
+msgid "更早的通知"
+msgstr "更早的通知"
 
 #: ../../plugins/market/src/web/review.tsx
 msgid "替代插件的包名（可不填）"
@@ -5108,10 +5153,6 @@ msgstr "有未读内容"
 #: ../../plugins/posts/src/web/reactions/reactions.tsx
 msgid "有用"
 msgstr "有用"
-
-#: app/routes/admin-plugins.tsx
-msgid "有错误"
-msgstr "有错误"
 
 #: app/routes/admin-overview.tsx
 msgid "服务响应延迟"
@@ -5190,14 +5231,10 @@ msgstr "未解锁"
 msgid "未设置"
 msgstr "未设置"
 
-#: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 msgid "未读"
 msgstr "未读"
-
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
-msgid "未读通知"
-msgstr "未读通知"
 
 #: ../../plugins/market/src/web/review.tsx
 msgid "未配置签名密钥，无法发布召回，请检查服务器日志。"
@@ -5349,12 +5386,7 @@ msgstr "查找插件版本"
 msgid "查找相似或已解决讨论"
 msgstr "查找相似或已解决讨论"
 
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
-msgid "查看主页"
-msgstr "查看主页"
-
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "查看全部通知"
 msgstr "查看全部通知"
 
@@ -5374,10 +5406,6 @@ msgstr "查看处理办法"
 msgid "查看完整审计"
 msgstr "查看完整审计"
 
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
-msgid "查看帖子"
-msgstr "查看帖子"
-
 #: app/components/forum/post.tsx
 msgid "查看帖子现在的内容（再次保存会用你的内容替换它）"
 msgstr "查看帖子现在的内容（再次保存会用你的内容替换它）"
@@ -5386,10 +5414,6 @@ msgstr "查看帖子现在的内容（再次保存会用你的内容替换它）
 msgid "查看待发布队列"
 msgstr "查看待发布队列"
 
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
-msgid "查看收藏夹"
-msgstr "查看收藏夹"
-
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "查看正文"
 msgstr "查看正文"
@@ -5397,14 +5421,6 @@ msgstr "查看正文"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "查看目标"
 msgstr "查看目标"
-
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
-msgid "查看私信"
-msgstr "查看私信"
-
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
-msgid "查看详情"
-msgstr "查看详情"
 
 #: ../../plugins/market/src/web/listing.tsx
 #: ../../plugins/market/src/web/review.tsx
@@ -5431,8 +5447,7 @@ msgstr "查重"
 msgid "标为已处理"
 msgstr "标为已处理"
 
-#: ../../plugins/notifications/src/web/notifications/bell.tsx
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/hotkeys.ts
 msgid "标为已读"
 msgstr "标为已读"
@@ -5539,7 +5554,9 @@ msgstr "楼层时间线"
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
+#: app/routes/admin-plugins.tsx
 #: app/routes/admin.tsx
+#: app/routes/home-list.tsx
 #: app/routes/home.tsx
 msgid "概览"
 msgstr "概览"
@@ -5857,10 +5874,6 @@ msgstr "游客和成员是自动拥有的角色，不能手动分配"
 #: app/routes/admin-market-plugin.tsx
 msgid "源代码"
 msgstr "源代码"
-
-#: ../../plugins/social/src/web/messages/messages-page.tsx
-msgid "点击上方「发起聊天」开始对话"
-msgstr "点击上方「发起聊天」开始对话"
 
 #: ../../plugins/posts/src/web/reactions/reactions.tsx
 #: app/lib/hotkeys.ts
@@ -6337,6 +6350,7 @@ msgstr "确认验证邮箱"
 msgid "社交"
 msgstr "社交"
 
+#: app/routes/admin.tsx
 #: app/routes/home.tsx
 msgid "社区"
 msgstr "社区"
@@ -6587,6 +6601,7 @@ msgstr "粗体"
 
 #: app/routes/admin-audit.tsx
 #: app/routes/admin-overview.tsx
+#: app/routes/admin.tsx
 msgid "系统"
 msgstr "系统"
 
@@ -6809,7 +6824,7 @@ msgid "联邦标识："
 msgstr "联邦标识："
 
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
-#: app/routes/user.tsx
+#: app/lib/settings-sections.ts
 msgid "联邦社交"
 msgstr "联邦社交"
 
@@ -7050,10 +7065,12 @@ msgstr "设为 Wiki 协作楼"
 
 #: app/components/shell/user-menu.tsx
 #: app/routes/admin-role.tsx
+#: app/routes/settings.tsx
 #: app/routes/user.tsx
 msgid "设置"
 msgstr "设置"
 
+#: app/routes/settings.tsx
 #: app/routes/user.tsx
 msgid "设置分类"
 msgstr "设置分类"
@@ -7127,7 +7144,6 @@ msgid "该邮箱已注册"
 msgstr "该邮箱已注册"
 
 #: app/routes/admin-audit.tsx
-#: app/routes/admin-plugins.tsx
 msgid "详情"
 msgstr "详情"
 
@@ -7181,6 +7197,7 @@ msgstr "请先取消勾选权重高于当前值的父角色，或调高当前权
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 #: app/routes/admin.tsx
+#: app/routes/settings.tsx
 msgid "请先登录"
 msgstr "请先登录"
 
@@ -7287,7 +7304,7 @@ msgstr "账号：{name}"
 msgid "账号信息加载失败"
 msgstr "账号信息加载失败"
 
-#: app/routes/user.tsx
+#: app/lib/settings-sections.ts
 msgid "账号安全"
 msgstr "账号安全"
 
@@ -7504,6 +7521,7 @@ msgstr "返回结果"
 #: ../../plugins/posts/src/tags/web/tag-page.tsx
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/root.tsx
+#: app/routes/home-list.tsx
 #: app/routes/unsubscribe.tsx
 #: app/routes/verify-email.tsx
 msgid "返回首页"
@@ -7646,6 +7664,14 @@ msgstr "选择"
 msgid "选择一个会话"
 msgstr "选择一个会话"
 
+#: app/routes/admin-plugins.tsx
+msgid "选择一个插件"
+msgstr "选择一个插件"
+
+#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
+msgid "选择一条通知"
+msgstr "选择一条通知"
+
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "选择发布或解封时间"
 msgstr "选择发布或解封时间"
@@ -7683,6 +7709,7 @@ msgstr "通用"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/lib/admin-catalog.ts
@@ -7693,11 +7720,11 @@ msgstr "通知"
 msgid "通知（{unread} 条未读）"
 msgstr "通知（{unread} 条未读）"
 
-#: app/routes/user.tsx
+#: app/lib/settings-sections.ts
 msgid "通知与隐私"
 msgstr "通知与隐私"
 
-#: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
 msgid "通知筛选"
 msgstr "通知筛选"
 
@@ -7773,7 +7800,6 @@ msgid "邮箱注册、登录与找回密码"
 msgstr "邮箱注册、登录与找回密码"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "配置"
 msgstr "配置"
 
@@ -7905,6 +7931,7 @@ msgstr "重设链接格式无效或已损坏，请确认链接完整后重试或
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
+#: ../../plugins/notifications/src/web/notifications/panel.tsx
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 #: ../../plugins/posts/src/collections/web/collections.tsx

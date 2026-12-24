@@ -255,7 +255,7 @@ function OpenConversation({
 			)}
 			<ol
 				ref={list}
-				className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3"
+				className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 lg:px-5 py-3"
 				role="log"
 				onScroll={(event) => {
 					const element = event.currentTarget
@@ -349,7 +349,9 @@ function MessageItem({
 						)}
 					</span>
 				)}
-				<div className={`flex max-w-[78%] min-w-0 flex-col ${mine ? 'items-end' : 'items-start'}`}>
+				<div
+					className={`flex max-w-[min(78%,46rem)] min-w-0 flex-col ${mine ? 'items-end' : 'items-start'}`}
+				>
 					{group && !mine && !continues && (
 						<span className="text-ink-weak mb-0.5 px-1 text-micro">
 							{message.author.displayName}
@@ -577,7 +579,7 @@ function MessageComposer({
 
 	return (
 		<form
-			className="border-line-soft flex flex-col gap-1.5 border-t p-3"
+			className="border-line-soft bg-page lg:pane-foot flex flex-col gap-1.5 border-t px-3 py-3 lg:px-5"
 			onSubmit={(event) => {
 				event.preventDefault()
 				void send()
@@ -680,7 +682,7 @@ function ConversationHead({
 		t`操作失败，请重试`
 
 	return (
-		<header className="border-line-soft flex h-12 shrink-0 items-center gap-2 border-b px-2">
+		<header className="border-line-soft bg-page lg:pane-head flex h-12 shrink-0 items-center gap-2 border-b px-2 lg:h-[var(--h-pane-bar)] lg:px-5">
 			<StageLink
 				to="/messages"
 				aria-label={t`返回私信列表`}

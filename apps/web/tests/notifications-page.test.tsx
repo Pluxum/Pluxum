@@ -105,7 +105,8 @@ describe('notifications web entry & loader', () => {
 		const spec = webPluginSpec('forum-notifications')
 		expect(typeof spec?.slots?.['shell.actions']).toBe('function')
 		expect(spec?.pages).toHaveLength(1)
-		expect(spec?.pages?.[0]).toMatchObject({ path: '/notifications', nav: true })
+		expect(spec?.pages?.[0]).toMatchObject({ path: '/notifications', nav: true, aside: true })
+		expect(spec?.pages?.[0]?.panel).toBeTypeOf('function')
 		expect(spec?.pages?.[0]?.list).toBeUndefined()
 		expect(matchedIds('/notifications')).toEqual(['routes/forum-stage', 'routes/plugin-page-1'])
 		expect(shouldRevalidate(pageArgs('/notifications', '/notifications?unread=1'))).toBe(true)
@@ -118,7 +119,7 @@ describe('notifications web entry & loader', () => {
 			path: '/notifications',
 			title: '通知',
 			data: { unreadOnly: false, notifications: { total: 3, unreadCount: 2 } },
-			stage: { layer: 'page', nav: true, wide: false },
+			stage: { layer: 'page', nav: true, wide: false, aside: true },
 		})
 		type MetaArgs = Parameters<typeof pluginPageMeta>[0]
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- meta reads only the page's loader data and the root match
@@ -171,19 +172,21 @@ describe('notifications page component', () => {
 	})
 
 	const draw = (path: string) => renderPage(container, path, metaBody())
+	const current = () =>
+		container.querySelector('nav[aria-label="通知筛选"] [aria-current="true"]')?.textContent
 	const rows = () => container.querySelectorAll('[data-testid="notification-row"]')
 
 	it('lists notifications, filters unread, marks one or all read, and prompts guests', async () => {
 		let view = await draw('/notifications')
 		expect(rows()).toHaveLength(3)
 		expect(container.textContent).toContain('Notice n1')
-		expect(container.textContent).toContain('全部通知')
-		expect(container.textContent).toContain('未读(2)')
+		expect(current()).toBe('全部')
+		expect(container.textContent).toContain('未读2')
 		const hrefs = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'))
 		expect(hrefs).toContain('/notifications?unread=1')
 		expect(hrefs).toContain('/t/1#post-2')
 		const mark = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-			(button) => button.textContent === '标为已读',
+			(button) => button.getAttribute('aria-label')?.startsWith('标为已读') === true,
 		)
 		await act(async () => {
 			mark?.click()
@@ -195,7 +198,7 @@ describe('notifications page component', () => {
 
 		const before = apiCalls.filter((call) => call.includes('/forum-notifications/list')).length
 		const all = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-			(button) => button.textContent === '全部标为已读',
+			(button) => button.getAttribute('aria-label') === '全部标为已读',
 		)
 		await act(async () => {
 			all?.click()
@@ -210,7 +213,7 @@ describe('notifications page component', () => {
 		await act(async () => view.root.unmount())
 
 		view = await draw('/notifications?unread=1')
-		expect(container.textContent).toContain('未读通知')
+		expect(current()).toContain('未读')
 		await act(async () => view.root.unmount())
 
 		viewer = null

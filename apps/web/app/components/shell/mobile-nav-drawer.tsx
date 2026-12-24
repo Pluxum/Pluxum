@@ -16,6 +16,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useLocation, useParams, useRouteLoaderData } from 'react-router'
 
+import { isHomePath } from '../../lib/home'
 import { hasMarket, isMarketPath } from '../../lib/market'
 import { MESSAGES_EXT_ID, useUnreadMessages } from '../../lib/messages'
 import { siteOf } from '../../lib/site'
@@ -72,6 +73,8 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 	const stream = effectiveMeta?.stream ?? null
 	const notificationsOn = signedIn && isExtensionRunning(effectiveMeta, 'forum-notifications')
 	const messagesOn = signedIn && isExtensionRunning(effectiveMeta, MESSAGES_EXT_ID)
+	const moderationOpen =
+		location.pathname === '/moderation' || location.pathname.startsWith('/moderation/')
 	const moderationOn =
 		effectiveMeta !== null &&
 		effectiveMeta.viewer.permissions.includes('moderation.reports') &&
@@ -123,14 +126,16 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 									to="/"
 									prefetch="intent"
 									onClick={close}
-									aria-current={location.pathname === '/' ? 'page' : undefined}
-									className={navRowClass(location.pathname === '/')}
+									aria-current={isHomePath(location.pathname) ? 'page' : undefined}
+									className={navRowClass(isHomePath(location.pathname))}
 								>
 									<LayoutGrid
 										aria-hidden
 										size={16}
 										className={
-											location.pathname === '/' ? 'text-accent shrink-0' : 'text-ink-weak shrink-0'
+											isHomePath(location.pathname)
+												? 'text-accent shrink-0'
+												: 'text-ink-weak shrink-0'
 										}
 									/>
 									<span className="min-w-0 flex-1 truncate">{t`概览`}</span>
@@ -236,17 +241,13 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 										to="/moderation"
 										prefetch="intent"
 										onClick={close}
-										aria-current={location.pathname === '/moderation' ? 'page' : undefined}
-										className={navRowClass(location.pathname === '/moderation')}
+										aria-current={moderationOpen ? 'page' : undefined}
+										className={navRowClass(moderationOpen)}
 									>
 										<ShieldCheck
 											aria-hidden
 											size={16}
-											className={
-												location.pathname === '/moderation'
-													? 'text-accent shrink-0'
-													: 'text-ink-weak shrink-0'
-											}
+											className={moderationOpen ? 'text-accent shrink-0' : 'text-ink-weak shrink-0'}
 										/>
 										<span className="min-w-0 flex-1 truncate">{t`审核`}</span>
 										{pendingReports > 0 && (

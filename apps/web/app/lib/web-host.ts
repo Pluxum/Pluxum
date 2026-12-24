@@ -16,7 +16,13 @@ import { useRouteLoaderData } from 'react-router'
 
 import { UserAvatar } from '../components/forum/user-avatar'
 import { CARD_STALE_MS, loadCard, previewCacheKey } from '../components/hover/hover-cards'
-import { FoldListButton, useOpenThreadRef, useStageLinks } from '../components/stage/stage'
+import {
+	FoldListButton,
+	SidePanes,
+	useOpenThreadRef,
+	useStageLinks,
+} from '../components/stage/stage'
+import { openSidePanel } from '../components/shell/side-panel-state'
 import { ThreadList } from '../components/forum/rows'
 import type { loader as rootLoader } from '../root'
 import type { loader as forumStageLoader } from '../routes/forum-stage'
@@ -124,6 +130,8 @@ export const webHostBridge: WebHostBridge = Object.freeze({
 	useThreadHref: useHostThreadHref,
 	useOpenThreadRef,
 	FoldListButton,
+	SidePanes,
+	setSidePanel: openSidePanel,
 	useQuotesPreview: useHostQuotesPreview,
 	QuotesComposer: HostQuotesComposer,
 	useNotificationsUnread: useHostNotificationsUnread,

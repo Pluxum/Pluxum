@@ -1,8 +1,8 @@
 import type { ModerationQueueStatus, ModerationReportStatus } from '@pluxum/domain'
 import { loginHref } from '@pluxum/domain'
 import {
+	ArrowLeft,
 	ArrowUpRight,
-	ClipboardList,
 	History,
 	LogIn,
 	RotateCcw,
@@ -16,7 +16,14 @@ import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { defineWebPluginPage, useMeta, UserAvatar, type WebPluginPageProps } from '@pluxum/sdk/web'
+import {
+	defineWebPluginPage,
+	SidePanes,
+	useMeta,
+	UserAvatar,
+	type WebPluginPageDetailProps,
+	type WebPluginPageProps,
+} from '@pluxum/sdk/web'
 import {
 	Button,
 	ButtonAnchor,
@@ -30,12 +37,13 @@ import {
 	Pager,
 	Panel,
 	postExtJson,
-	SegmentIndicator,
+	SegmentCount,
 	SegmentNav,
 	StageLink,
 	Tag,
 	Timestamp,
 	type TagTone,
+	useStageNavigate,
 } from '@pluxum/ui'
 import type {
 	ModerationLogItem,
@@ -89,15 +97,22 @@ function isQueueStatus(value: string | null): value is ModerationQueueStatus {
 	return value === 'open' || value === 'resolved' || value === 'dismissed' || value === 'all'
 }
 
+/** Where the queue stands while the log is open, whose own page `page` is then. */
+const QUEUE_PAGE_PARAM = 'qpage'
+
+function pageParam(url: URL, name: string): number {
+	const raw = url.searchParams.get(name) ?? ''
+	return /^[1-9]\d{0,5}$/.test(raw) ? Number(raw) : 1
+}
+
 /** Extracts active tab, status filter and page number from a `/moderation` URL. */
 export function parseModerationUrl(url: URL): ParsedModerationUrl {
 	const rawTab = url.searchParams.get('tab')
 	const rawStatus = url.searchParams.get('status')
-	const rawPage = url.searchParams.get('page') ?? ''
 	return {
 		tab: rawTab === 'logs' ? 'logs' : 'queue',
 		status: isQueueStatus(rawStatus) ? rawStatus : 'open',
-		page: /^[1-9]\d{0,5}$/.test(rawPage) ? Number(rawPage) : 1,
+		page: pageParam(url, 'page'),
 	}
 }
 
@@ -105,15 +120,19 @@ export function parseModerationUrl(url: URL): ParsedModerationUrl {
 export function buildModerationHref(
 	tab: ModerationTab,
 	status: ModerationQueueStatus = 'open',
+	page = 1,
 ): string {
 	const params = new URLSearchParams()
-	if (tab === 'logs') {
-		params.set('tab', 'logs')
-	} else if (status !== 'open') {
-		params.set('status', status)
-	}
+	if (tab === 'logs') params.set('tab', 'logs')
+	if (status !== 'open') params.set('status', status)
+	if (page > 1) params.set(tab === 'logs' ? QUEUE_PAGE_PARAM : 'page', String(page))
 	const qs = params.toString()
 	return qs === '' ? '/moderation' : `/moderation?${qs}`
+}
+
+/** One report beside the queue it was opened from. */
+function reportHref(id: string, status: ModerationQueueStatus, page: number): string {
+	return buildModerationHref('queue', status, page).replace('/moderation', `/moderation/r/${id}`)
 }
 
 /** Builds a safe internal link to the reported post or thread, or null for non-linkable targets (such as private messages). */
@@ -145,161 +164,295 @@ export type ModerationPageData = Readonly<{
 	logs: ModerationLogsResult | null
 }>
 
-function ModerationPage({ data }: WebPluginPageProps<ModerationPageData>) {
+/** What the page tells the open report: where to go once it is settled. */
+type ReportOutlet = Readonly<{ backHref: string; onSettled: () => Promise<void> }>
+
+function ModerationPage({
+	data,
+	params,
+	renderDetail,
+}: WebPluginPageProps<ModerationPageData, ReportOutlet>) {
 	const auth = useMeta()?.auth
-	const { t, i18n } = useLingui()
-	const { access, tab, status, queue, logs } = data
-	const queueTotal = queue?.total ?? 0
+	const { t } = useLingui()
+	const navigate = useStageNavigate()
+	const { revalidate } = useRevalidator()
+	const { access, status, queue, logs } = data
 
-	if (access === 'signed-out') {
+	if (access !== 'staff' || queue === null) {
 		return (
-			<>
+			<SidePanes label={t`审核队列`} aside={null} open>
 				<PageHeader title={t`审核队列`} />
-				<EmptyState
-					icon={LogIn}
-					title={t`请先登录`}
-					action={
-						auth?.loginAvailable === true ? (
-							<ButtonAnchor href={loginHref(auth, '/moderation')} tone="primary" size="sm">
-								<Trans>登录</Trans>
-							</ButtonAnchor>
-						) : undefined
-					}
-				/>
-			</>
+				{access === 'signed-out' ? (
+					<EmptyState
+						icon={LogIn}
+						title={t`请先登录`}
+						action={
+							auth?.loginAvailable === true ? (
+								<ButtonAnchor href={loginHref(auth, '/moderation')} tone="primary" size="sm">
+									<Trans>登录</Trans>
+								</ButtonAnchor>
+							) : undefined
+						}
+					/>
+				) : (
+					<EmptyState
+						icon={ShieldAlert}
+						title={t`没有权限访问审核队列`}
+						action={
+							<ButtonLink to="/" tone="secondary" size="sm">
+								<Trans>返回首页</Trans>
+							</ButtonLink>
+						}
+					/>
+				)}
+			</SidePanes>
 		)
 	}
 
-	if (access === 'denied') {
-		return (
-			<>
-				<PageHeader title={t`审核队列`} />
-				<EmptyState
-					icon={ShieldAlert}
-					title={t`没有权限访问审核队列`}
-					action={
-						<ButtonLink to="/" tone="secondary" size="sm">
-							<Trans>返回首页</Trans>
-						</ButtonLink>
-					}
-				/>
-			</>
-		)
+	const { items, page } = queue
+	const openId = renderDetail === null ? undefined : params.id
+	// Wide screens always have a report open: the first one until another is picked.
+	const first = openId === undefined && logs === null ? items[0] : undefined
+	const outlet: ReportOutlet = {
+		backHref: buildModerationHref('queue', status, page),
+		// Settled reports leave the open queue, so the next one takes the place of the one just done.
+		onSettled: async () => {
+			const at = items.findIndex((item) => item.id === openId)
+			if (status !== 'open' || at < 0) {
+				await revalidate()
+				return
+			}
+			const next = items[at + 1] ?? items[at - 1]
+			await navigate(
+				next === undefined
+					? buildModerationHref('queue')
+					: reportHref(next.id, status, next === items[at + 1] ? page : 1),
+				{ replace: true },
+			)
+		},
 	}
-
 	return (
-		<>
-			<PageHeader
-				title={t`审核`}
-				actions={
+		<SidePanes
+			label={t`举报列表`}
+			open={openId !== undefined || logs !== null}
+			aside={
+				<>
+					<PageHeader title={t`审核`} />
 					<SegmentNav
-						tabs
+						column
 						label={t`审核视图`}
-						name="moderation-tab"
+						name="moderation-view"
 						items={[
 							{
-								to: buildModerationHref('queue', status),
-								active: tab === 'queue',
+								to: buildModerationHref('queue', status, page),
+								active: logs === null,
 								content: (
 									<>
-										<ClipboardList aria-hidden size={13} />
-										<span>
-											<Trans>举报队列</Trans>
-										</span>
-										{queue !== null && queue.openCount > 0 && (
-											<span className="tabular-nums">({queue.openCount})</span>
-										)}
+										<Trans>举报队列</Trans>
+										<SegmentCount count={queue.openCount} />
 									</>
 								),
 							},
 							{
-								to: buildModerationHref('logs'),
-								active: tab === 'logs',
-								content: (
-									<>
-										<History aria-hidden size={13} />
-										<span>
-											<Trans>审核日志</Trans>
-										</span>
-									</>
-								),
+								to: buildModerationHref('logs', status, page),
+								active: logs !== null,
+								content: <Trans>审核日志</Trans>,
 							},
 						]}
 					/>
-				}
-			/>
-
-			{tab === 'queue' && queue !== null && (
-				<section aria-label={t`举报列表`}>
-					<div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-						<div
-							role="group"
-							aria-label={t`举报状态筛选`}
-							className="border-line bg-panel isolate inline-flex flex-wrap rounded-[2px] border p-0.5 text-meta"
-						>
-							{QUEUE_STATUS_TABS.map((entry) => {
-								const active = status === entry.status
-								return (
-									<StageLink
-										key={entry.status}
-										to={buildModerationHref('queue', entry.status)}
-										aria-current={active ? 'true' : undefined}
-										className={`relative flex items-center gap-1 rounded-[2px] px-2.5 py-1 ${
-											active ? 'text-ink-strong font-bold' : 'text-ink-weak hover:text-ink-strong'
-										}`}
-									>
-										{active && <SegmentIndicator name="moderation-status" />}
-										<span>{i18n._(entry.label)}</span>
-										{entry.status === 'open' && queue.openCount > 0 && (
-											<span className="tabular-nums">({queue.openCount})</span>
-										)}
-									</StageLink>
-								)
-							})}
-						</div>
-						{queue.total > 0 && (
-							<span className="text-ink-weak text-meta tabular-nums">{t`共 ${queueTotal} 条`}</span>
-						)}
-					</div>
-
-					{queue.items.length === 0 ? (
-						<EmptyState
-							icon={ShieldCheck}
-							title={status === 'open' ? t`暂无待处理举报` : t`暂无举报`}
-						/>
+					<QueueFilter status={status} quiet={logs !== null} />
+					{items.length === 0 ? (
+						<p className="text-ink-weak py-10 text-center text-ui">
+							{status === 'open' ? <Trans>暂无待处理举报</Trans> : <Trans>暂无举报</Trans>}
+						</p>
 					) : (
-						<div className="flex flex-col gap-3">
-							{queue.items.map((report) => (
-								<ReportCard key={report.id} report={report} />
+						<ul className="max-lg:divide-line-soft -mx-4 max-lg:divide-y lg:-mx-2 lg:space-y-0.5">
+							{items.map((report) => (
+								<ReportRow
+									key={report.id}
+									report={report}
+									href={reportHref(report.id, status, page)}
+									active={report.id === openId}
+									standIn={report === first}
+									quiet={logs !== null}
+									showStatus={status === 'all'}
+								/>
 							))}
-						</div>
+						</ul>
 					)}
-
-					<Pager page={queue.page} pageSize={queue.pageSize} total={queue.total} />
-				</section>
+					<Pager
+						page={page}
+						pageSize={queue.pageSize}
+						total={queue.total}
+						paramName={logs === null ? 'page' : QUEUE_PAGE_PARAM}
+					/>
+				</>
+			}
+		>
+			{logs !== null ? (
+				<LogPane logs={logs} backHref={outlet.backHref} />
+			) : renderDetail !== null ? (
+				renderDetail(outlet)
+			) : first !== undefined ? (
+				<ReportDetail key={first.id} report={first} outlet={outlet} />
+			) : (
+				<div className="pt-[20vh]">
+					<EmptyState
+						icon={ShieldCheck}
+						title={status === 'open' ? t`暂无待处理举报` : t`暂无举报`}
+					/>
+				</div>
 			)}
+		</SidePanes>
+	)
+}
 
-			{tab === 'logs' && logs !== null && (
-				<section aria-label={t`审核日志`}>
-					{logs.items.length === 0 ? (
-						<EmptyState icon={History} title={t`暂无审核日志`} />
-					) : (
-						<Panel as="ul" className="divide-line divide-y">
-							{logs.items.map((entry) => (
-								<LogRow key={entry.id} entry={entry} />
-							))}
-						</Panel>
-					)}
-					<Pager page={logs.page} pageSize={logs.pageSize} total={logs.total} />
-				</section>
+/** Which reports the queue lists. Told apart by weight alone, so it stays below the tabs above it. */
+function QueueFilter({ status, quiet }: { status: ModerationQueueStatus; quiet: boolean }) {
+	const { t, i18n } = useLingui()
+	return (
+		<nav aria-label={t`举报状态筛选`} className="mb-1 flex gap-4">
+			{QUEUE_STATUS_TABS.map((entry) => {
+				const active = status === entry.status
+				return (
+					<StageLink
+						key={entry.status}
+						to={buildModerationHref('queue', entry.status)}
+						aria-current={active ? 'true' : undefined}
+						className={`inline-flex h-control-sm items-center text-meta whitespace-nowrap transition-colors ${
+							active && !quiet ? 'text-ink-strong font-bold' : 'text-ink-weak hover:text-ink-strong'
+						}`}
+					>
+						{i18n._(entry.label)}
+					</StageLink>
+				)
+			})}
+		</nav>
+	)
+}
+
+const TARGET_LABEL = {
+	thread: msg`主题举报`,
+	post: msg`帖子举报`,
+	message: msg`私信举报`,
+} as const
+
+function ReportRow({
+	report,
+	href,
+	active,
+	standIn,
+	quiet,
+	showStatus,
+}: {
+	report: ModerationReportItem
+	href: string
+	active: boolean
+	/** Shown beside the list without having been picked, which only wide screens do. */
+	standIn: boolean
+	/** The log is open: the queue steps back, so it does not read as part of the log. */
+	quiet: boolean
+	showStatus: boolean
+}) {
+	const { t, i18n } = useLingui()
+	const statusMeta = REPORT_STATUS_META[report.status]
+	const { title, excerpt } = report.target
+	const about = title === null || title === '' ? excerpt : title
+	return (
+		<li>
+			<StageLink
+				to={href}
+				aria-current={active ? 'page' : undefined}
+				className={`group/report block rounded-[2px] px-4 py-2.5 lg:px-2 ${
+					active
+						? 'bg-selected'
+						: `hover:bg-hover active:bg-pressed ${standIn ? 'lg:bg-selected' : ''}`
+				}`}
+			>
+				<span className="flex items-baseline gap-2">
+					<span
+						className={`min-w-0 flex-1 truncate text-ui ${quiet ? 'text-ink-weak group-hover/report:text-ink-strong' : 'text-ink-strong font-bold'}`}
+					>
+						{report.reason}
+					</span>
+					<Timestamp iso={report.createdAt} className="text-ink-weak shrink-0 text-micro" />
+				</span>
+				<span className="text-ink-weak mt-0.5 line-clamp-1 text-meta break-words">
+					{about ?? t`内容已删除或不可见`}
+				</span>
+				<span className="text-ink-weak mt-1 flex items-center gap-2 text-meta">
+					{showStatus && <Tag tone={statusMeta.tone}>{i18n._(statusMeta.label)}</Tag>}
+					<span>{i18n._(TARGET_LABEL[report.targetType])}</span>
+					<span className="min-w-0 truncate">{report.reporter.displayName}</span>
+				</span>
+			</StageLink>
+		</li>
+	)
+}
+
+/** Phones show the queue and what is open from it one at a time. */
+function BackToQueue({ href }: { href: string }) {
+	return (
+		<StageLink
+			to={href}
+			className="text-ink-weak hover:text-ink-strong mb-2 inline-flex items-center gap-1 text-meta lg:hidden"
+		>
+			<ArrowLeft aria-hidden size={14} />
+			<Trans>举报列表</Trans>
+		</StageLink>
+	)
+}
+
+/** The moderation log in the pane beside the queue. */
+function LogPane({ logs, backHref }: { logs: ModerationLogsResult; backHref: string }) {
+	const { t } = useLingui()
+	return (
+		<>
+			<BackToQueue href={backHref} />
+			<PageHeader title={t`审核日志`} />
+			{logs.items.length === 0 ? (
+				<EmptyState icon={History} title={t`暂无审核日志`} />
+			) : (
+				<Panel as="ul" className="divide-line divide-y">
+					{logs.items.map((entry) => (
+						<LogRow key={entry.id} entry={entry} />
+					))}
+				</Panel>
 			)}
+			<Pager page={logs.page} pageSize={logs.pageSize} total={logs.total} />
 		</>
 	)
 }
 
+/** One report in the pane beside the queue (the whole screen on a phone). */
+function ReportDetail({ report, outlet }: { report: ModerationReportItem; outlet: ReportOutlet }) {
+	const { i18n } = useLingui()
+	return (
+		<div className="mx-auto max-w-[840px]">
+			<BackToQueue href={outlet.backHref} />
+			<PageHeader title={i18n._(TARGET_LABEL[report.targetType])} />
+			<ReportCard key={report.id} report={report} onSettled={outlet.onSettled} />
+		</div>
+	)
+}
+
+function OpenReport({
+	data,
+	context,
+}: WebPluginPageDetailProps<ModerationReportItem | null, ReportOutlet>) {
+	if (data === null || context === undefined) return null
+	return <ReportDetail report={data} outlet={context} />
+}
+
 type ResolveMode = 'dismiss' | 'resolve' | 'resolve-delete' | 'reopen'
 
-function ReportCard({ report }: { report: ModerationReportItem }) {
+function ReportCard({
+	report,
+	onSettled,
+}: {
+	report: ModerationReportItem
+	onSettled: () => Promise<void>
+}) {
 	const { t, i18n } = useLingui()
 	const revalidator = useRevalidator()
 	const [note, setNote] = useState('')
@@ -330,6 +483,8 @@ function ReportCard({ report }: { report: ModerationReportItem }) {
 		try {
 			if (mode === 'reopen') {
 				await postExtJson(EXT_ID, 'reopen', { reportId: report.id }, { i18n })
+				await revalidator.revalidate()
+				return
 			} else {
 				await postExtJson(
 					EXT_ID,
@@ -344,7 +499,7 @@ function ReportCard({ report }: { report: ModerationReportItem }) {
 					{ i18n },
 				)
 			}
-			await revalidator.revalidate()
+			await onSettled()
 		} catch (caught) {
 			const message =
 				caught instanceof Error && caught.message !== '' ? caught.message : t`操作失败，请重试`
@@ -366,13 +521,6 @@ function ReportCard({ report }: { report: ModerationReportItem }) {
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-2">
 					<Tag tone={statusMeta.tone}>{i18n._(statusMeta.label)}</Tag>
-					<Tag>
-						{report.targetType === 'thread'
-							? t`主题举报`
-							: report.targetType === 'message'
-								? t`私信举报`
-								: t`帖子举报`}
-					</Tag>
 					<MetaList className="flex-wrap gap-y-1 text-meta">
 						<MetaItem className="flex items-center gap-1.5">
 							<span>
@@ -640,11 +788,16 @@ function LogRow({ entry }: { entry: ModerationLogItem }) {
 
 /**
  * `/moderation`: the report queue and the audit log for staff (`moderation.reports`), filtered and
- * paged by the URL (`?tab=logs`, `?status=`, `?page=`). 404 while Pluxum Moderation is stopped.
+ * paged by the URL (`?tab=logs`, `?status=`, `?page=`), with a report open beside the queue at `r/:id`. 404 while Pluxum Moderation is stopped.
  */
-export const moderationPage = defineWebPluginPage<ModerationPageData>({
+export const moderationPage = defineWebPluginPage<
+	ModerationPageData,
+	ModerationReportItem | null,
+	ReportOutlet
+>({
 	path: '/moderation',
 	nav: true,
+	aside: true,
 	async loader({ url, page, api, meta, i18n }) {
 		const title = tm(i18n)`审核队列`
 		const parsed = parseModerationUrl(url)
@@ -653,22 +806,48 @@ export const moderationPage = defineWebPluginPage<ModerationPageData>({
 		if (!meta.viewer.permissions.includes('moderation.reports')) {
 			return { data: { ...base, access: 'denied' }, title }
 		}
-		const query = new URLSearchParams()
-		if (parsed.tab === 'queue' && parsed.status !== 'open') query.set('status', parsed.status)
-		if (page > 1) query.set('page', String(page))
-		const suffix = query.size === 0 ? '' : `?${query}`
-		if (parsed.tab === 'logs') {
-			const result = await api.call<ModerationLogsResult>(`/ext/${EXT_ID}/logs${suffix}`)
-			if (!result.ok && (result.status === 403 || result.error.code === 'forbidden')) {
+		// The queue is the page's column whatever is open beside it.
+		const list = <T,>(action: string, status: ModerationQueueStatus, at: number) => {
+			const query = new URLSearchParams()
+			if (status !== 'open') query.set('status', status)
+			if (at > 1) query.set('page', String(at))
+			return api.call<T>(`/ext/${EXT_ID}/${action}${query.size === 0 ? '' : `?${query}`}`)
+		}
+		const showsLogs = parsed.tab === 'logs'
+		const [queue, logs] = await Promise.all([
+			list<ModerationQueueResult>(
+				'queue',
+				parsed.status,
+				showsLogs ? pageParam(url, QUEUE_PAGE_PARAM) : page,
+			),
+			showsLogs ? list<ModerationLogsResult>('logs', 'open', page) : null,
+		])
+		for (const result of [queue, logs]) {
+			if (result?.ok === false && (result.status === 403 || result.error.code === 'forbidden')) {
 				return { data: { ...base, access: 'denied' }, title }
 			}
-			return { data: { ...base, access: 'staff', logs: api.orThrow(result) }, title }
 		}
-		const result = await api.call<ModerationQueueResult>(`/ext/${EXT_ID}/queue${suffix}`)
-		if (!result.ok && (result.status === 403 || result.error.code === 'forbidden')) {
-			return { data: { ...base, access: 'denied' }, title }
+		return {
+			data: {
+				...base,
+				access: 'staff',
+				queue: api.orThrow(queue),
+				logs: logs === null ? null : api.orThrow(logs),
+			},
+			title: showsLogs ? tm(i18n)`审核日志` : title,
 		}
-		return { data: { ...base, access: 'staff', queue: api.orThrow(result) }, title }
 	},
 	component: ModerationPage,
+	detail: {
+		path: 'r/:id',
+		async loader({ params, api, meta }) {
+			// The page itself turns away a visitor and a member without access.
+			if (!meta.viewer.permissions.includes('moderation.reports')) return { data: null }
+			const query = new URLSearchParams({ reportId: params.id ?? '' })
+			return {
+				data: api.orThrow(await api.call<ModerationReportItem>(`/ext/${EXT_ID}/get?${query}`)),
+			}
+		},
+		component: OpenReport,
+	},
 })

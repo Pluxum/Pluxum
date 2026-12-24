@@ -237,6 +237,11 @@ export interface WebPluginPageProps<TData = unknown, TContext = unknown> {
 	readonly renderDetail: ((context?: TContext) => ReactNode) | null
 }
 
+/** What a page's `panel` component receives while it is open. */
+export interface WebPluginPanelProps {
+	readonly onClose: () => void
+}
+
 /** What a page's `detail` component receives while its URL is open. */
 export interface WebPluginPageDetailProps<TData = unknown, TContext = unknown> {
 	/** The page path's parameters and the detail path's (decoded). */
@@ -274,6 +279,17 @@ export interface WebPluginPageSpec {
 	readonly nav?: boolean
 	/** Without `list`: fills the pane beside the category column (needs `nav`) instead of a reading column. */
 	readonly wide?: boolean
+	/**
+	 * Without `list`: the page has a second column of its own beside the category column and draws
+	 * it with `SidePanes` (needs `nav`), which then also scrolls and pads the page.
+	 */
+	readonly aside?: boolean
+	/**
+	 * A component (`WebPluginPanelProps`) with a compact form of the page. On wide screens the
+	 * page's entry in the navigation opens it as the second column beside whatever is on screen,
+	 * in place of that page's own, instead of leaving for the page. Phones and links open the page.
+	 */
+	readonly panel?: unknown
 	/** `list` only: query parameters that define the list; carried into detail links and back. */
 	readonly carry?: readonly string[]
 	/** `list` only: label of the mobile "back to list" control. Defaults to 返回列表. */

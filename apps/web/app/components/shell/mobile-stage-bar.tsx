@@ -30,7 +30,7 @@ import {
 	type MenuItem,
 } from '@pluxum/ui'
 import { isDraftsAvailable } from '../../lib/drafts'
-import { stepsOutOfHere } from '../../lib/history-trail'
+import { isPlainClick, stepsOutOfHere } from '../../lib/history-trail'
 import { STREAM_LABEL } from '../../lib/stream'
 
 // Every bar shares one view-transition name, so switching bars cross-fades in place. Its controls
@@ -49,15 +49,7 @@ function BarBack({ to, label, steps }: { to: string; label: string; steps: () =>
 		<StageLink
 			to={to}
 			onClick={(event) => {
-				if (
-					event.button !== 0 ||
-					event.metaKey ||
-					event.ctrlKey ||
-					event.shiftKey ||
-					event.altKey
-				) {
-					return
-				}
+				if (!isPlainClick(event)) return
 				const back = steps()
 				if (back === null) return
 				event.preventDefault()

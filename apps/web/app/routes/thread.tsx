@@ -58,7 +58,10 @@ import {
 import { pageCount } from '../lib/format'
 import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
 import { useFocusReading } from '../lib/focus'
+import { isPlainClick, stepsOutOfHere } from '../lib/history-trail'
 import { useHasActiveEditor } from '../lib/active-editors'
+import { useOpenSidePanel } from '../components/shell/side-panel'
+import { openSidePanel } from '../components/shell/side-panel-state'
 import { appHotkeys } from '../lib/hotkeys'
 import { ThreadContext } from '../lib/thread-context'
 import { defineStage, listPathOf, pagePathOf } from '../lib/stage'
@@ -411,8 +414,24 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		).then(() => document.getElementById(`post-${target.number}`)?.scrollIntoView())
 	}, [location.hash, location.pathname, location.search, posts.items, replaceUrl])
 
+	// A list that stands elsewhere on its own (the overview) is another page than the one beside the
+	// thread: going back to it, when it is what the thread was opened from, keeps its scroll.
+	const stepBackToList = (): boolean => {
+		if (stage.listHref === stage.listKey) return false
+		const steps = stepsOutOfHere(2, (entry) => `${entry.pathname}${entry.search}` === closeHref)
+		if (steps === null) return false
+		void replaceUrl(steps)
+		return true
+	}
+
 	// Esc closes the thread back to its list. An open dialog, menu, dock or inline editor keeps Esc.
-	useHotkey(appHotkeys['thread.close'], () => void navigate(closeHref), {
+	// With a side panel open, the first Esc closes that.
+	const panelOpen = useOpenSidePanel(location.pathname) !== null
+	const closeOnEscape = () => {
+		if (panelOpen) openSidePanel(null)
+		else if (!stepBackToList()) void navigate(closeHref)
+	}
+	useHotkey(appHotkeys['thread.close'], closeOnEscape, {
 		enabled: !(
 			confirmingDelete ||
 			renaming ||
@@ -578,6 +597,9 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 			<ActionMenu label={t`主题操作`} items={menu} size="md" />
 			<ButtonLink
 				to={closeHref}
+				onClick={(event) => {
+					if (isPlainClick(event) && stepBackToList()) event.preventDefault()
+				}}
 				tone="ghost"
 				aria-label={t`关闭主题`}
 				title={t`关闭主题`}

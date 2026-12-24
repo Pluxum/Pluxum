@@ -17,6 +17,19 @@
  * folded it (`data-rail="mini"`), and on laptops (lg up to xl) while a detail is open beside a
  * list (`data-rail="auto"`). See app/lib/rail.ts.
  */
+/* A page's own column while it stands as icons: folded by the visitor, or on laptops beside another. */
+@custom-variant side-icons {
+	@media (width >= 64rem) {
+		&:where([data-icons='always'], [data-icons='always'] *) {
+			@slot;
+		}
+	}
+	@media (width >= 64rem) and (width < 80rem) {
+		&:where([data-icons='auto'], [data-icons='auto'] *) {
+			@slot;
+		}
+	}
+}
 @custom-variant rail-mini {
 	@media (width >= 64rem) {
 		&:where([data-rail='mini'], [data-rail='mini'] *) {
@@ -535,6 +548,8 @@
 	height: var(--h-pane-bar);
 	margin-bottom: 20px;
 	background-color: var(--c-page);
+	view-transition-name: var(--pane-head, none);
+	view-transition-class: pane-fixed;
 	&::before {
 		content: '';
 		position: absolute;
@@ -543,6 +558,47 @@
 		background-color: var(--c-page);
 		border-bottom: 1px solid var(--c-line-soft);
 	}
+}
+
+/*
+ * What stays where it is while a pane's content changes: its head (`pane-bar` has this built in), a
+ * second title in the head's band, and what is fixed to its bottom (a message box). In a view
+ * transition each is a layer above the moving content. The pane says what its layers are called, so
+ * a head keeps its name from page to page; outside a pane they have none.
+ * Use as `lg:pane-head`; on phones a whole screen moves at once.
+ */
+@utility pane-head {
+	view-transition-name: var(--pane-head, none);
+	view-transition-class: pane-fixed;
+}
+@utility pane-head-aside {
+	view-transition-name: var(--pane-head-aside, none);
+	view-transition-class: pane-fixed;
+}
+@utility pane-foot {
+	view-transition-name: var(--pane-foot, none);
+	view-transition-class: pane-fixed;
+}
+[data-head-pane] {
+	--pane-head: none;
+	--pane-head-aside: none;
+	--pane-foot: none;
+}
+/* The pane that holds the page: a list on its own, a page, or what is open beside a column. */
+[data-head-pane='main'] {
+	--pane-head: stage-head;
+	--pane-head-aside: stage-head-aside;
+	--pane-foot: stage-foot;
+}
+[data-head-pane='side'] {
+	--pane-head: stage-side-head;
+}
+[data-head-pane='nested'] {
+	--pane-head: stage-nested-head;
+}
+.stage-dock {
+	view-transition-name: stage-dock;
+	view-transition-class: pane-fixed;
 }
 
 @layer utilities {
@@ -568,23 +624,6 @@
 	/* A post that no renderer formatted is its source text: keep the line breaks as typed. */
 	.post-body--plain {
 		white-space: pre-wrap;
-	}
-
-	/* Private messages: the list and the open conversation fill the window and scroll inside. */
-	.messages-frame {
-		height: calc(100dvh - 12rem);
-		min-height: 420px;
-	}
-	/* A phone with a conversation open shows it alone, without the page title. */
-	@media (max-width: 1023px) {
-		.messages-frame--open {
-			height: calc(100dvh - 6.5rem);
-		}
-	}
-	@media (min-width: 1024px) {
-		.messages-frame {
-			height: calc(100dvh - 7.5rem);
-		}
 	}
 
 	/* A version of a post's source in its edit history, with what changed from the one before. */
@@ -1255,6 +1294,9 @@
  *   stage-list    the list pane on its own (depth 1)
  *   stage-list-side  the list as the narrow column beside a detail (depth 2)
  *   stage-detail  the detail pane
+ *   stage-side, stage-nested  a page's own column, and the further one inside a nested page
+ *   stage-head, stage-side-head, stage-nested-head  the heads of those panes (they never move)
+ *   stage-foot    what is fixed to the bottom of a pane
  *   stage-bar     the mobile thumb-zone bar
  *
  * <html data-stage-motion> (StageMotionSync) says which way the stage moves: push (deeper), pop
@@ -1380,7 +1422,7 @@
 
 /* Pages never cover the category column while it comes or goes. */
 ::view-transition-group(stage-nav) {
-	z-index: 2;
+	z-index: 3;
 	overflow: clip;
 }
 /*
@@ -1398,21 +1440,88 @@
 ::view-transition-old(stage-nav):only-child {
 	display: block;
 }
-/* The list pane eases its width and padding when it folds. A navigation that turns it from the page
-   into the narrow column already moves it, so there it takes its new shape at once. */
-:root:active-view-transition [data-list-pane] {
+/* The columns ease their width and padding when they fold. A navigation that turns a list from the
+   page into the narrow column already moves it, so there it takes its new shape at once. */
+:root:active-view-transition
+	:is([data-list-pane], [data-side-pane], [data-nested-pane], [data-fold-strip]) {
 	transition: none;
+}
+
+/* The side panel and a page's own columns stay put while what is beside them changes. */
+::view-transition-group(stage-panel),
+::view-transition-group(stage-side),
+::view-transition-group(stage-nested) {
+	z-index: 2;
+}
+::view-transition-old(stage-panel),
+::view-transition-old(stage-side),
+::view-transition-old(stage-nested) {
+	display: none;
+}
+::view-transition-new(stage-panel),
+::view-transition-new(stage-side),
+::view-transition-new(stage-nested) {
+	animation: none;
+}
+::view-transition-old(stage-side):only-child,
+::view-transition-old(stage-nested):only-child {
+	display: block;
+	animation: stage-fade-out var(--stage-duration-out) linear both;
+}
+::view-transition-new(stage-side):only-child,
+::view-transition-new(stage-nested):only-child {
+	animation: stage-enter-from-left var(--stage-duration) var(--stage-ease) var(--stage-duration-out)
+		both;
+}
+
+/*
+ * The panes' heads, with the line under them, and what is fixed to a pane's bottom never move or
+ * fade: what they say is swapped at once and only the content between them changes. They keep their
+ * place between pages too, so the line under the heads runs through every navigation.
+ */
+::view-transition-group(*.pane-fixed) {
+	z-index: 2;
+	animation: none;
+}
+::view-transition-group(stage-head) {
+	clip-path: var(--main-head-clip, none);
+}
+::view-transition-group(stage-side-head) {
+	clip-path: var(--side-head-clip, none);
+}
+::view-transition-group(stage-nested-head) {
+	clip-path: var(--nested-head-clip, none);
+}
+::view-transition-old(*.pane-fixed) {
+	display: none;
+}
+::view-transition-new(*.pane-fixed) {
+	animation: none;
+}
+/* A box that only one of the two pages has comes and goes with that page's content. */
+::view-transition-old(stage-foot):only-child,
+::view-transition-old(stage-dock):only-child {
+	display: block;
+	animation: stage-fade-out var(--stage-duration-out) linear both;
+}
+::view-transition-new(stage-foot):only-child {
+	animation: stage-fade-in 140ms linear var(--stage-duration-out) both;
+}
+/* The panel opens without a navigation. */
+.side-panel > * {
+	animation: stage-enter-from-left var(--stage-duration) var(--stage-ease) both;
 }
 
 /* A detail covers the list it slides over, and both pass under the bars. */
 ::view-transition-group(stage-detail) {
 	z-index: 1;
 }
-::view-transition-group(stage-bar) {
-	z-index: 3;
+::view-transition-group(stage-bar),
+::view-transition-group(stage-dock) {
+	z-index: 5;
 }
 ::view-transition-group(site-header) {
-	z-index: 4;
+	z-index: 6;
 }
 
 /* The phone's bar stays put while the page above it changes; it slides only where one page has none. */
@@ -1503,6 +1612,16 @@
 	animation: stage-rise-in var(--stage-duration) var(--stage-ease) var(--stage-duration-out) both;
 }
 
+/* The pane beside the one that changes keeps still. */
+:root[data-stage-motion='detail']::view-transition-old(stage-list-side),
+:root:is([data-stage-motion='list'], [data-stage-motion='tab'])::view-transition-old(stage-detail) {
+	display: none;
+}
+:root[data-stage-motion='detail']::view-transition-new(stage-list-side),
+:root:is([data-stage-motion='list'], [data-stage-motion='tab'])::view-transition-new(stage-detail) {
+	animation: none;
+}
+
 /*
  * Another tab of the same list (a profile's topics / notes / collections): the pane stays still,
  * only what is under the tabs (`stage-tab-content`) sinks away and rises in, and the tab's
@@ -1531,6 +1650,21 @@
 	/* Never let the UA stretch tab snapshots vertically when heights differ across tabs/sub-tabs. */
 	height: auto;
 }
+/* On the way to or from another page it goes along with the pane it belongs to. */
+::view-transition-old(stage-tab-content):only-child {
+	animation: stage-fade-out var(--stage-duration-out) linear both;
+}
+::view-transition-new(stage-tab-content):only-child {
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) var(--stage-duration-out) both;
+}
+@media (max-width: 1023px) {
+	:root[data-stage-motion='push'][data-stage-depth='2']::view-transition-old(stage-tab-content):only-child {
+		animation: stage-under-out 320ms var(--stage-ease) both;
+	}
+	:root[data-stage-motion='pop'][data-stage-from='2']::view-transition-new(stage-tab-content):only-child {
+		animation: stage-under-in 260ms cubic-bezier(0.4, 0, 0.6, 1) both;
+	}
+}
 :root[data-stage-motion='tab']::view-transition-old(stage-tab-content) {
 	animation: stage-sink-out var(--stage-duration-out) linear both;
 }
@@ -1539,7 +1673,7 @@
 }
 
 /*
- * Admin navigation keeps the shell and the page's own head and tabs (`stage-page-head`,
+ * Admin navigation keeps the shell and a phone's title and tabs (`stage-page-head`,
  * `stage-page-tabs`) in place; only what is under them changes. The tab's marker still travels.
  */
 :root[data-stage-motion='admin']::view-transition-group(stage-page),
@@ -1590,7 +1724,7 @@
  * once; only the box moves.
  */
 ::view-transition-group(*.indicator) {
-	z-index: 3;
+	z-index: 4;
 	animation-duration: 220ms;
 }
 ::view-transition-old(*.indicator) {
@@ -1725,27 +1859,6 @@
 		background-color: var(--c-selected);
 	}
 }
-/*
- * A list that changes its layout at once (a grid of cards, a narrow list beside a detail) fades in
- * as the new one. Two names for one motion: the element stays the same, and only another name
- * starts an animation again.
- */
-@keyframes swap-list {
-	from {
-		opacity: 0;
-	}
-}
-@keyframes swap-grid {
-	from {
-		opacity: 0;
-	}
-}
-@keyframes panel-in {
-	from {
-		opacity: 0;
-		transform: translate3d(16px, 0, 0);
-	}
-}
 /* A box opening in the page's flow: what is below moves down with it instead of jumping. */
 @keyframes unfold {
 	from {
@@ -1762,15 +1875,6 @@
 		min-height: 0;
 		overflow: clip;
 	}
-}
-@utility animate-swap-list {
-	animation: swap-list 200ms var(--stage-ease) both;
-}
-@utility animate-swap-grid {
-	animation: swap-grid 200ms var(--stage-ease) both;
-}
-@utility animate-panel-in {
-	animation: panel-in var(--stage-duration) var(--stage-ease) backwards;
 }
 @utility animate-unfold {
 	display: grid;

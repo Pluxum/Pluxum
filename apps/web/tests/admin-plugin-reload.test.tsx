@@ -137,3 +137,24 @@ describe('messages across a plugin reload', () => {
 		expect(takeReloadNotice()).toBeNull()
 	})
 })
+
+describe('the plugin list beside a plugin', () => {
+	it('stays while plugins are switched and the open one is marked', async () => {
+		const cache: Plugins[number] = { id: 'cache', status: 'running', enabled: true }
+		await open([greeter, cache])
+		const list = container.querySelector('[data-nested-pane]')
+		const marked = () =>
+			list?.querySelector('[aria-current="true"]')?.getAttribute('data-plugin-row')
+		expect(list?.querySelectorAll('[data-plugin-row]')).toHaveLength(2)
+		expect(marked()).toBe('greeter')
+		await act(async () => list?.querySelector<HTMLElement>('[data-plugin-row="cache"]')?.click())
+		expect(container.querySelector('[data-nested-pane]')).toBe(list)
+		expect(marked()).toBe('cache')
+		// Escape closes the plugin and leaves the list.
+		await act(async () => {
+			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+		})
+		expect(marked()).toBeUndefined()
+		expect(list?.querySelectorAll('[data-plugin-row]')).toHaveLength(2)
+	})
+})

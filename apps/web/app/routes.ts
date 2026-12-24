@@ -31,6 +31,10 @@ function pluginPageRoutes(): RouteConfigEntry[] {
 export default [
 	layout('routes/forum-stage.tsx', [
 		index('routes/home.tsx'),
+		// The overview's feed beside a thread opened from it.
+		route('home', 'routes/home-list.tsx', [
+			route('t/:id', 'routes/thread.tsx', { id: 'routes/home-thread' }),
+		]),
 		route('c/:slug', 'routes/category.tsx', [
 			route('new', 'routes/thread-new.tsx'),
 			route('t/:id', 'routes/thread.tsx'),
@@ -61,6 +65,7 @@ export default [
 			route('ops', 'routes/admin-ops.tsx'),
 			route('audit', 'routes/admin-audit.tsx'),
 		]),
+		route('settings/:section?', 'routes/settings.tsx'),
 		route('login', 'routes/login.tsx'),
 		route('reset-password', 'routes/reset-password.tsx'),
 		route('verify-email', 'routes/verify-email.tsx'),

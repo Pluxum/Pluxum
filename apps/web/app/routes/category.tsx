@@ -189,7 +189,7 @@ export default function Category({ loaderData }: Route.ComponentProps) {
 									<Trans>定时主题已加入发布队列，到期后将自动发布。</Trans>{' '}
 									{viewerHandle !== undefined && (
 										<StageLink
-											to={`/u/${viewerHandle}?tab=settings&section=schedule`}
+											to="/settings/schedule"
 											className="text-ink-strong font-bold underline underline-offset-2"
 										>
 											<Trans>查看待发布队列</Trans>

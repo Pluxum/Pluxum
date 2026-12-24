@@ -13,7 +13,7 @@ import type {
 	ReviewDesk,
 } from '../../../plugins/market/src/contract'
 import { workflowFor } from '../../../plugins/market/src/web/listing'
-import { MarketBrowser } from '../app/components/admin/market-browser'
+import { MarketBrowser, MarketColumn } from '../app/components/admin/market-browser'
 import { setInProcessApiFetch } from '../app/lib/forum-api.server'
 import { createI18n } from '../app/lib/i18n'
 import type { MarketPlugin } from '../app/lib/market'
@@ -176,6 +176,18 @@ describe('market pages', () => {
 		expect(text()).toContain('问候')
 		expect(text()).toContain('已审核')
 		expect(container.querySelector('a[href="/market/p/hello"]')).not.toBeNull()
+	})
+
+	it('keeps the search and page of the catalogue beside an open plugin', async () => {
+		await open('/market/p/hello?q=hi&page=2')
+		const side = container.querySelector('[data-side-pane]')
+		expect(side?.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(
+			'/market/p/hello?q=hi&page=2',
+		)
+		expect(side?.querySelector<HTMLInputElement>('input[name="q"]')?.value).toBe('hi')
+		expect(container.querySelector('a[aria-label="关闭"]')?.getAttribute('href')).toBe(
+			'/market?q=hi&page=2',
+		)
 	})
 
 	it('says when nothing matches, and answers 404 for an unknown plugin', async () => {
@@ -439,6 +451,21 @@ describe('the market in /admin of other sites', () => {
 		)
 		expect(asked[0]?.url).toBe('/api/forum/admin/plugin-market?q=chat&page=2')
 		expect(text()).toContain('清除搜索')
+	})
+
+	it('lists the same page beside an open plugin', async () => {
+		await draw(
+			<MarketColumn openId="hello" />,
+			() => Response.json({ items: [LISTED], total: 1, pageSize: 20 }),
+			'/admin/market/p/hello?q=chat&page=2',
+		)
+		expect(asked[0]?.url).toBe('/api/forum/admin/plugin-market?q=chat&page=2')
+		expect(container.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(
+			'/admin/market/p/hello?q=chat&page=2',
+		)
+		expect(container.querySelector('h2 a')?.getAttribute('href')).toBe(
+			'/admin/market?q=chat&page=2',
+		)
 	})
 
 	it('says when the market cannot be reached, and offers the other way', async () => {

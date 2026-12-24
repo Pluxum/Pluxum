@@ -1,6 +1,6 @@
 import { parseThreadRef, type CategoryDto, type UserDto } from '@pluxum/domain'
 import { msg } from '@lingui/core/macro'
-import { MessagesSquare, Shield } from 'lucide-react'
+import { MessagesSquare, Settings, Shield } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
 	data,
@@ -53,13 +53,13 @@ import type { loader as rootLoader } from '../root'
 import {
 	ProfileSlots,
 	UserManageSlots,
-	type SettingsSection,
 	useAvailableSettingsSections,
 	useHasProfileSection,
 	UserHeaderSlots,
 } from '../slots/slots'
 import { badgeRoles, roleLabel } from '../lib/roles'
 import { RoleManager, UserBadge } from '../components/forum/role-manager'
+import { useSettingsSectionLabel } from '../lib/settings-sections'
 import { pageTitle } from '../lib/site'
 import { isExtensionRunning } from '../lib/extensions'
 
@@ -92,6 +92,14 @@ export async function loader({ request, params, url: location }: Route.LoaderArg
 	// Not `request.url`: on a client navigation that is the `.data` URL, no place to redirect to.
 	const url = new URL(location)
 	const detailOpen = isDetailPath(url.pathname)
+	// Where the member's own settings used to be: old links and mails still point here.
+	if (url.searchParams.get('tab') === 'settings' && !detailOpen) {
+		const viewer = orThrow(await forumApi.meta(request)).viewer.user
+		if (viewer !== null && (viewer.handle === params.userId || viewer.id === params.userId)) {
+			const section = url.searchParams.get('section')
+			throw redirect(section === null ? '/settings' : `/settings/${encodeURIComponent(section)}`)
+		}
+	}
 	const kind = url.searchParams.get('tab') === 'notes' ? 'note' : 'topic'
 	const profile = orThrow(
 		await forumApi.userProfile(request, params.userId, listPageOf(url, detailOpen), kind),
@@ -121,6 +129,8 @@ export const shouldRevalidate = (
 		currentUrl.search === nextUrl.search &&
 		currentUrl.hash === nextUrl.hash
 	if (sameUrl) return base
+	// An old link to the member's own settings: the loader sends it on to /settings.
+	if (nextUrl.searchParams.get('tab') === 'settings') return base
 	if (
 		listPathOf(currentUrl.pathname) === listPathOf(nextUrl.pathname) &&
 		listPageOf(currentUrl, isDetailPath(currentUrl.pathname)) ===
@@ -159,14 +169,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 	return data(failure, { status: result.status })
 }
 
-const SETTINGS_SECTION_LABEL = {
-	profile: msg`基本资料`,
-	notifications: msg`通知与隐私`,
-	security: msg`账号安全`,
-	schedule: msg`定时与胶囊`,
-	developer: msg`开发者与联邦`,
-} as const satisfies Record<SettingsSection, ReturnType<typeof msg>>
-
 export default function UserProfile({ loaderData, actionData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
 	const { user, roles, createdAt, threadCount, noteCount, postCount, threads, can, ghost } =
@@ -177,22 +179,9 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 	const isSelf = forum?.viewer.user?.id === user.id
 	const hasAbout = useHasProfileSection('about')
 	const availableSettingsSections = useAvailableSettingsSections(isSelf, can.edit)
-	const profileSlotIds = new Set(
-		(forum?.uiSlots ?? [])
-			.filter((entry) => entry.slot === 'user.profile.tabs')
-			.map((entry) => entry.extId),
-	)
-	const hasAgentsSettings = profileSlotIds.has('forum-agents')
-	const hasActivityPubSettings = profileSlotIds.has('forum-activitypub')
-	const settingsSectionLabel = (sec: SettingsSection): string => {
-		if (sec === 'developer') {
-			if (hasAgentsSettings && hasActivityPubSettings) return i18n._(msg`开发者与联邦`)
-			if (hasActivityPubSettings) return i18n._(msg`联邦社交`)
-			return i18n._(msg`开发者接入`)
-		}
-		return i18n._(SETTINGS_SECTION_LABEL[sec])
-	}
-	const hasSettings = availableSettingsSections.length > 0
+	const settingsSectionLabel = useSettingsSectionLabel()
+	// Your own settings are a page of their own; staff find what they may edit of others here.
+	const hasSettings = !isSelf && availableSettingsSections.length > 0
 	const rawSection = searchParams.get('section')
 	const activeSettingsSection =
 		availableSettingsSections.find((sec) => sec === rawSection) ?? availableSettingsSections[0]
@@ -333,8 +322,14 @@ export default function UserProfile({ loaderData, actionData }: Route.ComponentP
 										</>
 									)}
 								</div>
-								{(can.edit || canManageAccount) && !renaming && (
+								{(isSelf || can.edit || canManageAccount) && !renaming && (
 									<div className="flex flex-wrap items-center gap-2">
+										{isSelf && (
+											<ButtonLink to="/settings" tone="ghost" size="sm">
+												<Settings aria-hidden />
+												<Trans>设置</Trans>
+											</ButtonLink>
+										)}
 										{can.edit && (
 											<Button
 												tone="ghost"

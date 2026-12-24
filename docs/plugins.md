@@ -168,6 +168,16 @@ Declare plugin pages with `WebPluginSpec.pages: [defineWebPluginPage({ path, lis
   `detail: { path: ':id', loader, component }` (not combined with `list`). The host runs both
   loaders together; the page renders `props.renderDetail?.(context)` and manages mobile/desktop
   layout. Combined paths may have at most 4 segments and the detail must not start with `t`.
+- For a page with a second column of its own, set `aside: true` and draw the page with `SidePanes`
+  from `@pluxum/sdk/web`: `aside` is the column (a list or a menu, always the same width), `children` the
+  main pane. Wide screens show both; a phone shows the column, or the main pane while `open`.
+  Members can fold the column (the button is added to its `PageHeader` or `PaneBar`; `[` does the same).
+- A pane's head stays still while the content under it changes. `PageHeader` and `PaneBar` do this by
+  themselves; give a head of your own the class `lg:pane-head`, and a bar fixed to the bottom of the pane
+  `lg:pane-foot` (both need a background). Use each once per pane.
+- `panel: Component` gives a page a compact form that opens as the second column beside any other
+  page on wide screens (`WebPluginPanelProps`; open or close it with `useSetSidePanel()`). Phones and
+  direct links still get the page.
 - Pages are served only while `/meta.extensions` lists the extension. Core routes win URL clashes.
 
 ### Editor extensions

@@ -37,7 +37,7 @@ export function UnverifiedNotice({
 				)}
 				{userHandle !== undefined && (
 					<StageLink
-						to={`/u/${userHandle}?tab=settings&section=security`}
+						to="/settings/security"
 						className="text-ink-strong underline underline-offset-2"
 					>
 						<Trans>修改邮箱</Trans>

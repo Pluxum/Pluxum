@@ -111,11 +111,7 @@ export default function VerifyEmailRoute({ loaderData, actionData }: Route.Compo
 					<Trans>返回首页</Trans>
 				</Link>
 				{user !== null && (
-					<Link
-						viewTransition
-						to={`/u/${user.handle}?tab=settings&section=security`}
-						className="hover:text-ink-strong"
-					>
+					<Link viewTransition to="/settings/security" className="hover:text-ink-strong">
 						<Trans>更换邮箱</Trans>
 					</Link>
 				)}

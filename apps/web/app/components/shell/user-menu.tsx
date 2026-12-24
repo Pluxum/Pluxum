@@ -182,8 +182,7 @@ function AccountMenu({
 	]
 	const act = (key: string) => {
 		if (key === 'profile') void navigate(`/u/${user.handle}`, { viewTransition: true })
-		if (key === 'settings')
-			void navigate(`/u/${user.handle}?tab=settings`, { viewTransition: true })
+		if (key === 'settings') void navigate('/settings', { viewTransition: true })
 		if (key === 'moderation') void navigate('/moderation', { viewTransition: true })
 		if (key === 'admin') void navigate('/admin', { viewTransition: true })
 		if (key === 'logout') void beforeLogout().finally(() => logout.current?.requestSubmit())

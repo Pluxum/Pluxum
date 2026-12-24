@@ -85,6 +85,7 @@ export function RailNavItem({
 	trailing,
 	hotkey,
 	collapsed,
+	panel,
 	className,
 }: {
 	to: string
@@ -98,6 +99,8 @@ export function RailNavItem({
 	trailing?: ReactNode
 	hotkey?: AppHotkeyBinding
 	collapsed: boolean
+	/** The entry opens a panel beside the page instead of leaving for one. */
+	panel?: Readonly<{ open: boolean; toggle: () => void }>
 	className?: string
 }) {
 	const { t } = useLingui()
@@ -114,14 +117,25 @@ export function RailNavItem({
 			<RailTooltip enabled={collapsed} label={label} hotkey={hotkey}>
 				<StageLink
 					to={to}
-					prefetch="intent"
+					prefetch={panel === undefined ? 'intent' : 'none'}
 					aria-current={active ? 'page' : undefined}
+					aria-expanded={panel?.open}
 					aria-label={ariaLabel}
-					className={railRowClass(active, pending)}
+					onClick={(event) => {
+						// A click that asks for another tab or window still gets the page.
+						if (panel === undefined || event.metaKey || event.ctrlKey || event.shiftKey) return
+						event.preventDefault()
+						panel.toggle()
+					}}
+					className={railRowClass(active, pending || panel?.open === true)}
 				>
 					{active && <RailIndicator />}
 					<span className="flex size-5 shrink-0 items-center justify-center">
-						<Icon aria-hidden size={16} className={active ? 'text-accent' : 'text-ink-weak'} />
+						<Icon
+							aria-hidden
+							size={16}
+							className={active || panel?.open ? 'text-accent' : 'text-ink-weak'}
+						/>
 					</span>
 					<span
 						aria-hidden={collapsed || undefined}

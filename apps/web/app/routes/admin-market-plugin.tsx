@@ -1,17 +1,41 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useState } from 'react'
+import { X } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { data, redirect, useRevalidator } from 'react-router'
-import { Button, Crumbs, Notice, Panel, SectionLabel, Tag, Timestamp } from '@pluxum/ui'
+import {
+	Button,
+	ButtonLink,
+	Crumbs,
+	Notice,
+	PaneBar,
+	Panel,
+	SectionLabel,
+	Tag,
+	Timestamp,
+} from '@pluxum/ui'
 
 import type { Route } from './+types/admin-market-plugin'
+import { MarketColumn, useMarketPage } from '../components/admin/market-browser'
 import { InstallAction, InstallFailureNotice, MarketMarks } from '../components/admin/market-parts'
 import { Capabilities, Fact } from '../components/admin/plugin-facts'
 import { Advisories } from '../components/admin/plugin-safety'
-import { usePluginReview } from '../components/admin/use-plugin-review'
+import { marketHref, usePluginReview } from '../components/admin/use-plugin-review'
+import { usePaneScroll, useSmoothScroll } from '../components/stage/smooth-scroll'
+import { NestedPanes } from '../components/stage/stage'
 import { fetchAdminRuntimeJson } from '../lib/admin-p4'
 import type { MarketPlugin } from '../lib/market'
 import { marketEdition, requireClientMarket } from '../lib/market.server'
 import { formatBytes, localizedTitle } from '../lib/plugin-install'
+import { defineStage } from '../lib/stage'
+
+/** The market is a column of its own beside the admin sections, as the plugins are. */
+export const handle = defineStage({
+	layer: 'page',
+	nav: true,
+	wide: true,
+	aside: true,
+	nested: true,
+})
 
 /** One plugin of the market, installable on this site with one press. */
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -30,35 +54,61 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export default function AdminMarketPluginRoute({ loaderData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
 	const { id, plugin, publicPage } = loaderData
+	const { q, page } = useMarketPage()
 	const revalidator = useRevalidator()
+	const listRef = useRef<HTMLElement>(null)
+	const mainRef = useRef<HTMLDivElement>(null)
+	useSmoothScroll(listRef)
+	useSmoothScroll(mainRef)
+	usePaneScroll(mainRef, id)
+	const title = localizedTitle(plugin?.title, i18n.locale) ?? id
+	const closeHref = marketHref(q, page)
 	return (
-		<div className="flex flex-col gap-4">
-			<Crumbs
-				className=""
-				items={[
-					{ label: t`插件市场`, to: '/admin/market' },
-					{ label: localizedTitle(plugin?.title, i18n.locale) ?? id },
-				]}
-			/>
-			{plugin === null ? (
-				<Notice tone="warning">
-					<p>
-						<Trans>无法连接插件市场</Trans>
-					</p>
-					<Button
-						type="button"
-						size="sm"
-						className="mt-2"
-						isPending={revalidator.state === 'loading'}
-						onPress={() => void revalidator.revalidate()}
-					>
-						<Trans>重试</Trans>
-					</Button>
-				</Notice>
-			) : (
-				<MarketPluginView plugin={plugin} publicPage={publicPage} />
-			)}
-		</div>
+		<NestedPanes
+			label={t`插件市场`}
+			open
+			asideRef={listRef}
+			mainRef={mainRef}
+			aside={<MarketColumn openId={id} />}
+		>
+			<PaneBar>
+				<p className="text-ink-strong min-w-0 flex-1 truncate text-heading font-bold">{title}</p>
+				<ButtonLink
+					to={closeHref}
+					tone="ghost"
+					aria-label={t`关闭`}
+					title={t`关闭`}
+					className="button--icon-only"
+				>
+					<X aria-hidden />
+				</ButtonLink>
+			</PaneBar>
+			<div className="flex flex-col gap-4">
+				<Crumbs
+					className="lg:hidden"
+					items={[{ label: t`插件市场`, to: closeHref }, { label: title }]}
+				/>
+				{plugin === null ? (
+					<Notice tone="warning">
+						<p>
+							<Trans>无法连接插件市场</Trans>
+						</p>
+						<Button
+							type="button"
+							size="sm"
+							className="mt-2"
+							isPending={revalidator.state === 'loading'}
+							onPress={() => void revalidator.revalidate()}
+						>
+							<Trans>重试</Trans>
+						</Button>
+					</Notice>
+				) : (
+					// Keyed by plugin, so what one said about its install stays with it.
+					<MarketPluginView key={id} plugin={plugin} publicPage={publicPage} />
+				)}
+			</div>
+		</NestedPanes>
 	)
 }
 

@@ -6,7 +6,7 @@
  * React Router numbers its entries (`history.state.idx`), which is all the place this needs.
  */
 
-export type TrailEntry = Readonly<{ pathname: string; depth: 0 | 1 | 2 }>
+export type TrailEntry = Readonly<{ pathname: string; search: string; depth: 0 | 1 | 2 }>
 
 export type Trail = Map<number, TrailEntry>
 
@@ -20,13 +20,13 @@ function currentIndex(): number | null {
 
 /** Notes the entry now on screen. A push drops whatever lay ahead of it. */
 export function recordTrail(
-	{ pathname }: Readonly<{ pathname: string }>,
+	{ pathname, search }: Readonly<{ pathname: string; search: string }>,
 	depth: TrailEntry['depth'],
 	pushed: boolean,
 ): void {
 	const index = currentIndex()
 	if (index === null) return
-	trail.set(index, { pathname, depth })
+	trail.set(index, { pathname, search, depth })
 	if (!pushed) return
 	for (const other of trail.keys()) if (other > index) trail.delete(other)
 }
@@ -57,4 +57,17 @@ export function stepsOutOfHere(
 ): number | null {
 	const index = currentIndex()
 	return index === null ? null : stepsOut(trail, index, depth, accept)
+}
+
+/** A click that follows the link here, rather than opening it in another tab or window. */
+export function isPlainClick(
+	event: Readonly<{
+		button: number
+		metaKey: boolean
+		ctrlKey: boolean
+		shiftKey: boolean
+		altKey: boolean
+	}>,
+): boolean {
+	return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }

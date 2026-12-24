@@ -193,6 +193,8 @@ describe('@pluxum/sdk/web list bridge', () => {
 			useMessagesConnectionState: () => 'connected',
 			useOpenMessagesConversation: NOOP,
 			setMessagesUnread: NOOP,
+			SidePanes: (props) => <section>{props.children}</section>,
+			setSidePanel: NOOP,
 			UserAvatar: () => null,
 			useWeatherCategories: () => [],
 			useForksBoards: () => [],

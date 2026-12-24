@@ -6,6 +6,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 
 import {
 	defineWebPluginPage,
+	SidePanes,
 	useMessagesVersion,
 	useMeta,
 	UserAvatar,
@@ -19,8 +20,8 @@ import {
 	DialogModal,
 	EmptyState,
 	FormError,
+	IconButton,
 	PageHeader,
-	Panel,
 	StageLink,
 	Timestamp,
 	useStageNavigate,
@@ -94,7 +95,7 @@ function Messages({
 
 	if (viewerId === null || list === null) {
 		return (
-			<>
+			<SidePanes label={t`会话`} aside={null} open>
 				<PageHeader title={t`私信`} />
 				<EmptyState
 					icon={LogIn}
@@ -105,63 +106,66 @@ function Messages({
 						</ButtonAnchor>
 					}
 				/>
-			</>
+			</SidePanes>
 		)
 	}
 
 	const outlet: MessagesOutlet = { viewerId, refresh: () => setRefreshes((count) => count + 1) }
+	const startChat = (
+		<Button tone="primary" size="sm" onPress={() => setStarting(true)}>
+			<PenSquare aria-hidden />
+			<Trans>发起聊天</Trans>
+		</Button>
+	)
 	return (
 		<>
-			<div className={open === undefined ? '' : 'max-lg:hidden'}>
-				<PageHeader
-					title={t`私信`}
-					actions={
-						<Button tone="secondary" size="sm" onPress={() => setStarting(true)}>
-							<PenSquare aria-hidden />
-							<Trans>发起聊天</Trans>
-						</Button>
-					}
-				/>
-			</div>
-			{list.items.length === 0 && open === undefined ? (
-				<EmptyState
-					icon={MessagesSquare}
-					title={t`暂无私信`}
-					hint={t`点击上方「发起聊天」开始对话`}
-				/>
-			) : (
-				// One panel: the list and the open conversation side by side (one at a time on phones).
-				// Keep a space before each `${}` here: Tailwind does not read a class glued to one.
-				<Panel
-					className={`messages-frame grid overflow-hidden lg:grid-cols-[18rem_minmax(0,1fr)] ${open === undefined ? '' : 'messages-frame--open'}`}
-				>
-					<nav
-						aria-label={t`会话`}
-						className={`border-line-soft min-h-0 overflow-y-auto lg:border-r ${open === undefined ? '' : 'max-lg:hidden'}`}
-					>
-						<ul className="divide-line-soft divide-y">
-							{list.items.map((conversation) => (
-								<ConversationRow
-									key={conversation.id}
-									conversation={conversation}
-									viewerId={viewerId}
-									active={conversation.id === open}
-								/>
-							))}
-						</ul>
-					</nav>
-					<section className={`min-h-0 ${open === undefined ? 'max-lg:hidden' : ''}`}>
-						{open === undefined ? (
-							<p className="text-ink-weak flex h-full items-center justify-center gap-2 text-meta">
-								<MessagesSquare aria-hidden size={16} strokeWidth={1.75} />
-								<Trans>选择一个会话</Trans>
+			<SidePanes
+				label={t`会话`}
+				open={open !== undefined}
+				fill
+				aside={
+					<>
+						<PageHeader
+							title={t`私信`}
+							actions={
+								<IconButton label={t`发起聊天`} onPress={() => setStarting(true)}>
+									<PenSquare aria-hidden />
+								</IconButton>
+							}
+						/>
+						{list.items.length === 0 ? (
+							<p className="text-ink-weak py-8 text-center text-ui">
+								<Trans>暂无私信</Trans>
 							</p>
 						) : (
-							renderDetail?.(outlet)
+							<nav aria-label={t`会话`} className="-mx-4 lg:-mx-2">
+								<ul className="max-lg:divide-line-soft max-lg:divide-y lg:space-y-0.5">
+									{list.items.map((conversation) => (
+										<ConversationRow
+											key={conversation.id}
+											conversation={conversation}
+											viewerId={viewerId}
+											active={conversation.id === open}
+										/>
+									))}
+								</ul>
+							</nav>
 						)}
-					</section>
-				</Panel>
-			)}
+					</>
+				}
+			>
+				{renderDetail === null ? (
+					<div className="m-auto w-full max-w-sm px-4">
+						<EmptyState
+							icon={MessagesSquare}
+							title={list.items.length === 0 ? t`暂无私信` : t`选择一个会话`}
+							action={startChat}
+						/>
+					</div>
+				) : (
+					renderDetail(outlet)
+				)}
+			</SidePanes>
 			{starting && (
 				<StartDialog
 					viewerId={viewerId}
@@ -197,7 +201,7 @@ function ConversationRow({
 			<StageLink
 				to={`/messages/${conversation.id}`}
 				aria-current={active ? 'page' : undefined}
-				className={`flex items-center gap-3 px-3 py-2.5 ${active ? 'bg-selected' : 'hover:bg-hover'}`}
+				className={`flex items-center gap-3 rounded-[2px] px-4 py-2.5 lg:px-2 ${active ? 'bg-selected' : 'hover:bg-hover'}`}
 			>
 				{other !== undefined ? (
 					<UserAvatar user={other} />
@@ -328,8 +332,8 @@ function StartDialog({
 }
 
 /**
- * `/messages` and `/messages/:id`: the conversations beside the open one (one at a time on a
- * phone). The page keeps the list and starts conversations; the detail is the conversation.
+ * `/messages` and `/messages/:id`: the conversations as the page's second column, beside the open
+ * one (one at a time on a phone). The page keeps the list and starts conversations; the detail is the conversation.
  * 404 while Pluxum Messages is stopped.
  */
 export const messagesPage = defineWebPluginPage<
@@ -339,7 +343,7 @@ export const messagesPage = defineWebPluginPage<
 >({
 	path: '/messages',
 	nav: true,
-	wide: true,
+	aside: true,
 	async loader({ api, meta, i18n }) {
 		const title = tm(i18n)`私信`
 		const viewerId = meta.viewer.user?.id ?? null

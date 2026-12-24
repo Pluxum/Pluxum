@@ -50,7 +50,7 @@ export const HOTKEY_TEXT: Readonly<
 	'thread.new': { group: 'reading', label: msg`发布新主题` },
 	'thread.reply': { group: 'reading', label: msg`回复` },
 	'thread.close': { group: 'reading', label: msg`关闭主题` },
-	'view.focus': { group: 'reading', label: msg`专注阅读` },
+	'view.focus': { group: 'reading', label: msg`收起或展开侧栏` },
 	'view.rail': { group: 'reading', label: msg`折叠版块栏` },
 	'post.like': { group: 'post', label: msg`点赞` },
 	'post.accept': { group: 'post', label: msg`采纳为答案` },

@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { recordTrail, stepsOut, stepsOutOfHere, type TrailEntry } from '../app/lib/history-trail'
 
-const home: TrailEntry = { pathname: '/', depth: 0 }
-const list: TrailEntry = { pathname: '/c/general', depth: 1 }
-const thread: TrailEntry = { pathname: '/c/general/t/1', depth: 2 }
+const home: TrailEntry = { pathname: '/', search: '', depth: 0 }
+const list: TrailEntry = { pathname: '/c/general', search: '', depth: 1 }
+const thread: TrailEntry = { pathname: '/c/general/t/1', search: '', depth: 2 }
 
 const wantsList = (entry: TrailEntry) => entry.depth === 1
 

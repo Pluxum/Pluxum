@@ -97,12 +97,12 @@ beforeEach(() => {
 })
 
 describe('messages web entry & loaders', () => {
-	it('registers /messages as a wide split page through the plugin page routes', () => {
+	it('registers /messages as a page with its list as the second column through the plugin page routes', () => {
 		const spec = webPluginSpec('forum-messages')
 		expect(typeof spec?.slots?.['shell.actions']).toBe('function')
 		expect(spec?.pages).toHaveLength(1)
 		const page = spec?.pages?.[0]
-		expect(page).toMatchObject({ path: '/messages', nav: true, wide: true })
+		expect(page).toMatchObject({ path: '/messages', nav: true, aside: true })
 		expect(page?.list).toBeUndefined()
 		expect(page?.detail?.path).toBe(':id')
 		expect(matchedIds('/messages')).toEqual(['routes/forum-stage', 'routes/plugin-page-1'])
@@ -124,7 +124,7 @@ describe('messages web entry & loaders', () => {
 			title: '私信',
 			detail: null,
 			data: { viewerId: 'u1', list: { unread: 2 } },
-			stage: { layer: 'page', nav: true, wide: true },
+			stage: { layer: 'page', nav: true, wide: false, aside: true },
 		})
 		expect(apiCalls).toContain('/api/forum/ext/forum-messages/list')
 		expect(apiCalls.some((call) => call.includes('/forum-messages/get'))).toBe(false)
@@ -135,7 +135,7 @@ describe('messages web entry & loaders', () => {
 			params: { id: 'c1' },
 			data: { viewerId: 'u1' },
 			detail: { path: ':id', data: { hasMore: false } },
-			stage: { layer: 'page', nav: true, wide: true },
+			stage: { layer: 'page', nav: true, wide: false, aside: true },
 		})
 		expect(apiCalls).toContain('/api/forum/ext/forum-messages/get?id=c1')
 
@@ -150,7 +150,7 @@ describe('messages web entry & loaders', () => {
 			],
 			new URL('/messages/c1', 'http://localhost'),
 		)
-		expect(stage).toMatchObject({ depth: 0, nav: true, wide: true, listPath: null })
+		expect(stage).toMatchObject({ depth: 0, nav: true, aside: true, listPath: null })
 		expect(defineStage({ layer: 'detail' }).stage.layer).toBe('detail')
 	})
 
@@ -201,6 +201,17 @@ describe('messages page component', () => {
 	})
 
 	const draw = (path: string) => renderPage(container, path, metaBody())
+	/** A phone has room for one of the two panes; the other is there for wide screens only. */
+	const phoneShowsList = () =>
+		container.querySelector('[data-side-pane]')?.classList.contains('max-lg:hidden') === false
+	const sidePane = () => container.querySelector('[data-side-pane]')
+	const pressFold = (label: string) =>
+		act(async () => {
+			container
+				.querySelector('[data-side-pane]')
+				?.parentElement?.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)
+				?.click()
+		})
 	const button = (label: string) =>
 		[...container.querySelectorAll<HTMLButtonElement>('button')].find((candidate) =>
 			candidate.textContent?.includes(label),
@@ -216,7 +227,20 @@ describe('messages page component', () => {
 		const row = container.querySelector('a[href="/messages/c1"]')
 		expect(row?.textContent).toContain('2')
 		expect(container.querySelector('a[href="/messages/c2"]')).not.toBeNull()
-		expect(container.querySelector('.messages-frame--open')).toBeNull()
+		expect(phoneShowsList()).toBe(true)
+		await act(async () => root.unmount())
+	})
+
+	it('folds the list away with the button in its head, and remembers it for this page', async () => {
+		const { root } = await draw('/messages')
+		expect(sidePane()?.classList.contains('lg:w-0')).toBe(false)
+		await pressFold('收起侧栏')
+		// Folded on wide screens only: a phone still shows the list.
+		expect(sidePane()?.classList.contains('lg:w-0')).toBe(true)
+		expect(phoneShowsList()).toBe(true)
+		expect(document.cookie).toContain('forum_side_folded=messages')
+		await pressFold('展开侧栏')
+		expect(sidePane()?.classList.contains('lg:w-0')).toBe(false)
 		await act(async () => root.unmount())
 	})
 
@@ -227,7 +251,7 @@ describe('messages page component', () => {
 		await act(async () => {
 			await router.navigate('/messages/c1')
 		})
-		expect(container.querySelector('.messages-frame--open')).not.toBeNull()
+		expect(phoneShowsList()).toBe(false)
 		expect(container.querySelector('nav[aria-label="会话"]')).toBe(nav)
 		expect(container.textContent).toContain('Hello Bob')
 		expect(container.textContent).toContain('Hi Ann')
@@ -252,7 +276,7 @@ describe('messages page component', () => {
 		await act(async () => {
 			await router.navigate('/messages')
 		})
-		expect(container.querySelector('.messages-frame--open')).toBeNull()
+		expect(phoneShowsList()).toBe(true)
 		expect(container.querySelector('nav[aria-label="会话"]')).toBe(nav)
 		expect(container.textContent).toContain('选择一个会话')
 		await act(async () => root.unmount())

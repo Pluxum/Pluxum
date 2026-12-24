@@ -6,12 +6,20 @@ import { appHotkeys } from '../../lib/hotkeys'
 import type { loader as rootLoader } from '../../root'
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import { toggleRail, useRailPreference } from './rail-state'
+import { sidePanelOf } from './side-panel'
+import { openSidePanel, sidePanelFits, useSidePanelPath } from './side-panel-state'
 import { scrollElementIntoView } from '../stage/smooth-scroll'
 import { useStage, useStageNavigate } from '../stage/stage'
 
-/** The thread links of the list pane, in the order they are listed. */
+/** The thread links of the list pane, or of the side panel over it, in the order they are listed. */
 function listedThreads(): HTMLAnchorElement[] {
-	return [...document.querySelectorAll<HTMLAnchorElement>('[data-list-pane] a[data-thread-link]')]
+	const panel = document.querySelector('[data-side-panel-pane]')
+	const list = panel?.checkVisibility() === true ? panel : document
+	return [
+		...list.querySelectorAll<HTMLAnchorElement>(
+			':is([data-list-pane], [data-side-panel-pane]) a[data-thread-link]',
+		),
+	]
 }
 
 /**
@@ -27,7 +35,8 @@ export function GlobalShortcuts() {
 	const categories = useRouteLoaderData<typeof forumStageLoader>('routes/forum-stage')?.categories
 	const stage = useStage()
 	const params = useParams()
-	const viewer = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer
+	const meta = useRouteLoaderData<typeof rootLoader>('root')?.meta
+	const viewer = meta?.viewer
 	const signedIn = viewer?.user != null
 	const rail = useRailPreference()
 
@@ -40,7 +49,9 @@ export function GlobalShortcuts() {
 		const href = link?.getAttribute('href')
 		if (link === undefined || href == null) return
 		scrollElementIntoView(link, { behavior: 'auto' })
-		void navigate(href)
+		// The panel follows what is opened from it (marks the entry, reads it), so it gets the click.
+		if (link.closest('[data-side-panel-pane]') !== null) link.click()
+		else void navigate(href)
 	}
 	useHotkey(appHotkeys['list.next'], () => step(1))
 	useHotkey(appHotkeys['list.previous'], () => step(-1))
@@ -65,9 +76,16 @@ export function GlobalShortcuts() {
 	})
 
 	useHotkey(appHotkeys['go.home'], () => void navigate('/'))
-	useHotkey(appHotkeys['go.notifications'], () => void navigate('/notifications'), {
-		enabled: signedIn,
-	})
+	// A page with a panel opens it beside what is on screen where there is room (see SidePanel).
+	const panelPath = useSidePanelPath()
+	const goToNotifications = () => {
+		if (!stage.nav || !sidePanelFits() || sidePanelOf(meta, '/notifications') === null) {
+			void navigate('/notifications')
+		} else {
+			openSidePanel(panelPath === '/notifications' ? null : '/notifications')
+		}
+	}
+	useHotkey(appHotkeys['go.notifications'], goToNotifications, { enabled: signedIn })
 	useHotkey(appHotkeys['go.messages'], () => void navigate('/messages'), { enabled: signedIn })
 	return null
 }

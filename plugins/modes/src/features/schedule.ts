@@ -825,7 +825,7 @@ export class ScheduleFeature extends Feature {
 			recipientId: row.authorId,
 			kind: 'schedule.failed',
 			...noticeFields(noticeDetail('notice.schedule_failed', { title: row.title ?? '' })),
-			path: `/u/${author.value.handle}?tab=settings&section=schedule`,
+			path: '/settings/schedule',
 			createdAt: now.toISOString(),
 		})
 	}

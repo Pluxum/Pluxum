@@ -5,7 +5,8 @@ import type { Route } from './+types/forum-stage'
 import { ForumRail } from '../components/shell/rail/rail'
 import { useRailPreference } from '../components/shell/rail-state'
 import { usePaneScroll, useSmoothScroll } from '../components/stage/smooth-scroll'
-import { useStage } from '../components/stage/stage'
+import { pageWidthClass, useStage } from '../components/stage/stage'
+import { SidePanel, useOpenSidePanel, useSidePanelLifetime } from '../components/shell/side-panel'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { railMode } from '../lib/rail'
 import { pageKeyOf, stageShouldRevalidate } from '../lib/revalidate'
@@ -21,9 +22,6 @@ export async function loader({ request }: Route.LoaderArgs) {
 	return { categories: orThrow(await forumApi.categories(request)).items }
 }
 
-/** A page that fills its pane grows with the window: reading width on laptops, more on big screens. */
-const WIDE_PAGE = 'max-w-[1180px] 2xl:max-w-[1400px] min-[1920px]:max-w-[1600px]'
-
 export const shouldRevalidate = stageShouldRevalidate
 
 export default function ForumStage({ loaderData }: Route.ComponentProps) {
@@ -36,8 +34,16 @@ export default function ForumStage({ loaderData }: Route.ComponentProps) {
 	const canManageCategories = root?.meta?.viewer.can.manageCategories === true
 	const preference = useRailPreference()
 	const hasThreadSidebar = useHasFilledSlot('thread.sidebar')
-	const mode = railMode(preference, stage.depth, hasThreadSidebar)
-	const isPage = stage.nav && stage.depth === 0
+	useSidePanelLifetime(pathname)
+	const panel = useOpenSidePanel(pathname)
+	// A second column, whoever draws it, takes the room the rail's labels would on a laptop.
+	const beside = stage.depth === 2 || stage.aside || panel !== null
+	const mode = railMode(
+		preference,
+		beside ? 2 : stage.depth,
+		(hasThreadSidebar && stage.depth === 2) || stage.nested,
+	)
+	const isPage = stage.nav && stage.depth === 0 && !stage.aside
 	const pageRef = useRef<HTMLDivElement>(null)
 	useSmoothScroll(pageRef, isPage)
 	usePaneScroll(pageRef, isPage ? pageKeyOf(pathname, location.search) : null)
@@ -47,7 +53,8 @@ export default function ForumStage({ loaderData }: Route.ComponentProps) {
 	return (
 		<div
 			data-stage-depth={stage.depth}
-			className="relative flex min-h-0 w-full flex-1 lg:overflow-hidden"
+			data-side-panel={panel === null ? undefined : ''}
+			className="group/stage relative flex min-h-0 w-full flex-1 lg:overflow-hidden"
 		>
 			<ForumRail
 				categories={categories}
@@ -58,14 +65,16 @@ export default function ForumStage({ loaderData }: Route.ComponentProps) {
 				mode={mode}
 				preference={preference}
 			/>
-			{stage.depth === 0 ? (
+			{panel !== null && <SidePanel key={panel.path} panel={panel} />}
+			{isPage ? (
 				// A page beside the column: one scrolling pane with a reading width, opening with its head.
 				<div
 					ref={pageRef}
 					data-page-pane
+					data-head-pane="main"
 					className="min-w-0 flex-1 px-4 py-5 [view-transition-name:stage-page] lg:overflow-x-hidden lg:overflow-y-auto lg:px-10 lg:pt-0 lg:pb-8"
 				>
-					<div className={`mx-auto w-full ${stage.wide ? WIDE_PAGE : 'max-w-[1040px]'}`}>
+					<div className={`mx-auto w-full ${pageWidthClass(stage.wide)}`}>
 						<Outlet />
 					</div>
 				</div>

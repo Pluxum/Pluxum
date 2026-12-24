@@ -199,7 +199,7 @@ function Dock({
 				onAnimationEnd={(event) => {
 					if (closing && event.target === event.currentTarget) finishClose()
 				}}
-				className={`border-line bg-panel shadow-overlay fixed right-4 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-[2px] border border-b-0 transition-[width,height] duration-250 ease-[var(--stage-ease)] max-sm:right-0 max-sm:left-0 max-sm:w-auto ${
+				className={`stage-dock border-line bg-panel shadow-overlay fixed right-4 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-[2px] border border-b-0 transition-[width,height] duration-250 ease-[var(--stage-ease)] max-sm:right-0 max-sm:left-0 max-sm:w-auto ${
 					closing ? 'animate-dock-out pointer-events-none' : 'animate-dock-in'
 				} ${SIZE_CLASS[size]} ${dragging ? 'outline-accent outline-2 -outline-offset-2' : ''}`}
 				onDragOver={(event) => {

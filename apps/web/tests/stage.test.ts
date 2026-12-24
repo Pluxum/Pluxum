@@ -2,7 +2,14 @@ import type { ShouldRevalidateFunctionArgs } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
 import { onlyPanelChanged, pageKeyOf, stageShouldRevalidate } from '../app/lib/revalidate'
-import { listPathOf, pagePathOf, listShouldRevalidate, pageMotion } from '../app/lib/stage'
+import {
+	defineStage,
+	listPathOf,
+	listShouldRevalidate,
+	pageMotion,
+	pagePathOf,
+	resolveStage,
+} from '../app/lib/stage'
 
 describe('standalone page motion', () => {
 	it('keeps the admin frame still across admin subroutes', () => {
@@ -224,5 +231,25 @@ describe('panels of a page', () => {
 		expect(move('/admin/plugins?plugin=core', '/admin/plugins?plugin=core')).toBe(false)
 		expect(move('/admin/plugins', '/admin/plugins?plugin=core', 'POST')).toBe(false)
 		expect(move('/admin/site', '/admin/plugins?plugin=core')).toBe(false)
+	})
+})
+
+const admin = { layer: 'page', nav: true, wide: true, aside: true } as const
+const at = (...specs: Parameters<typeof defineStage>[0][]) =>
+	resolveStage(
+		specs.map((spec, index) => ({
+			id: String(index),
+			pathname: '/admin/plugins',
+			handle: defineStage(spec),
+		})),
+		new URL('http://localhost/admin/plugins'),
+	)
+
+describe('columns of a page', () => {
+	it('keeps the frame’s column for a page inside it, which may add one of its own', () => {
+		expect(at(admin)).toMatchObject({ aside: true, nested: false })
+		expect(at(admin, { layer: 'page', nav: true })).toMatchObject({ aside: true, nested: false })
+		expect(at(admin, { ...admin, nested: true })).toMatchObject({ aside: true, nested: true })
+		expect(at({ layer: 'page', nav: true })).toMatchObject({ aside: false, nested: false })
 	})
 })

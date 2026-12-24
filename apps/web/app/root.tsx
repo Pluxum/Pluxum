@@ -60,6 +60,7 @@ import { loginHref } from './lib/login'
 import { HydrationMark } from './lib/hydration'
 import { pageTitle, siteOf, threadCardsAvailable } from './lib/site'
 import { focusFromRequest } from './lib/focus'
+import { sideFoldFromRequest } from './lib/side-fold'
 import { createI18n, i18nOfRoot } from './lib/i18n'
 import { watchPluginEpoch } from './lib/plugin-epoch'
 import { webHostBridge } from './lib/web-host'
@@ -118,6 +119,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		theme: themeFromRequest(request, forumMeta?.site.defaultTheme),
 		rail: railFromRequest(request),
 		focusReading: focusFromRequest(request),
+		sideFolded: sideFoldFromRequest(request),
 		// Shortcut labels (⌘ K or Ctrl K) render the same on the server and after hydration.
 		platform: platformFromRequest(request),
 		// Social cards need an absolute image URL; behind the TLS proxy request.url says http://.

@@ -481,6 +481,13 @@ describe('ForumModerationPlugin', () => {
 			otherOpenReports: 1,
 		})
 
+		// One report on its own reads as it does in the queue, for staff only
+		const single = `/ext/${MODERATION_EXT_ID}/get?reportId=`
+		const listed = queue.body.items.find((item: { id: string }) => item.id === first)
+		expect((await asMod.get(`${single}${first}`)).body).toEqual(listed)
+		expect((await asMod.get(`${single}${opening.id}`)).status).toBe(404)
+		expect((await client(harness, aliceUser.id).get(`${single}${first}`)).status).toBe(403)
+
 		// A report on the opening post takes the thread with it, so that must be said
 		const resolve = (reportId: string, extra: Record<string, unknown>) =>
 			asMod.post(`/ext/${MODERATION_EXT_ID}/resolve`, { reportId, ...extra })

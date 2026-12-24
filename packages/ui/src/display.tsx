@@ -256,6 +256,19 @@ export function Crumbs({
 }
 
 /**
+ * What the frame adds to the end of a pane's head on wide screens: the button that folds a side
+ * column, in whichever head the column opens with.
+ */
+export const PaneHeadTools: React.Context<ReactNode> = createContext<ReactNode>(null)
+
+function HeadTools() {
+	const tools = useContext(PaneHeadTools)
+	return tools === null ? null : (
+		<div className="ml-auto flex shrink-0 items-center max-lg:hidden">{tools}</div>
+	)
+}
+
+/**
  * Title row of a page: heading, optional description and meta, actions on the right.
  *
  * On wide screens it is the pane's head (`pane-bar`): the title at heading size with the actions
@@ -307,6 +320,7 @@ export function PageHeader({
 					// Never wider than the page: a long row of tabs scrolls inside its own box.
 					<div className="flex max-w-full shrink-0 items-center gap-2">{actions}</div>
 				)}
+				{bar && <HeadTools />}
 			</header>
 			{bar && hasDescription && (
 				<p className="text-ink-weak -mt-1 mb-5 break-words max-lg:hidden">{description}</p>
@@ -323,7 +337,12 @@ export function PaneBar({
 	className?: string
 	children: React.ReactNode
 }) {
-	return <div className={`lg:pane-bar max-lg:hidden ${className ?? ''}`}>{children}</div>
+	return (
+		<div className={`lg:pane-bar max-lg:hidden ${className ?? ''}`}>
+			{children}
+			<HeadTools />
+		</div>
+	)
 }
 
 /** A raised panel; lists inside get dividers from `divide-line`. */
@@ -435,40 +454,71 @@ export function FormError({ message }: { message: string | undefined }) {
 	)
 }
 
-/** Page-header navigation with a single sliding fill shared by all segments. */
+/** One choice of a `SegmentNav`: a link, or a button where the choice is not in the URL. */
+export type SegmentNavItem = Readonly<{ active: boolean; content: React.ReactNode }> &
+	(Readonly<{ to: string }> | Readonly<{ id: string; onSelect: () => void }>)
+
+/**
+ * Switches between the few views of a page or a column: plain words, the current one underlined.
+ * With `column` it is the row under a side column's head, its line reaching the column's edges.
+ * `name` is unique on the page: the underline slides under it.
+ */
 export function SegmentNav({
 	label,
 	name,
 	items,
 	tabs = false,
+	column = false,
 }: {
 	label: string
 	name: string
-	items: readonly { to: string; active: boolean; content: React.ReactNode }[]
+	items: readonly SegmentNavItem[]
 	tabs?: boolean
+	column?: boolean
 }) {
 	const Row = tabs ? 'div' : 'nav'
 	return (
 		<Row
 			role={tabs ? 'tablist' : undefined}
 			aria-label={label}
-			className="border-line bg-panel isolate inline-flex rounded-[2px] border p-0.5 text-meta"
+			className={`flex h-10 gap-5 ${
+				column ? 'border-line-soft -mx-4 -mt-3 mb-2 border-b px-4 lg:-mt-5' : ''
+			}`}
 		>
-			{items.map(({ to, active, content }) => (
-				<StageLink
-					key={to}
-					to={to}
-					role={tabs ? 'tab' : undefined}
-					aria-selected={tabs ? active : undefined}
-					aria-current={!tabs && active ? 'page' : undefined}
-					className={`relative flex items-center gap-1.5 rounded-[2px] px-2.5 py-1 ${active ? 'text-ink-strong font-bold' : 'text-ink-weak hover:text-ink-strong'}`}
-				>
-					{active && <SegmentIndicator name={name} />}
-					{content}
-				</StageLink>
-			))}
+			{items.map((item) => {
+				const { active, content } = item
+				const shared = {
+					role: tabs ? 'tab' : undefined,
+					'aria-selected': tabs ? active : undefined,
+					'aria-current': !tabs && active ? ('true' as const) : undefined,
+					className: `relative flex cursor-pointer items-center gap-1.5 text-ui whitespace-nowrap transition-colors ${
+						active ? 'text-ink-strong font-bold' : 'text-ink-weak hover:text-ink-strong'
+					}`,
+				}
+				const inside = (
+					<>
+						{content}
+						{active && <TabIndicator name={name} className={column ? '-bottom-px' : ''} />}
+					</>
+				)
+				return 'to' in item ? (
+					<StageLink key={item.to} to={item.to} {...shared}>
+						{inside}
+					</StageLink>
+				) : (
+					<button key={item.id} type="button" onClick={item.onSelect} {...shared}>
+						{inside}
+					</button>
+				)
+			})}
 		</Row>
 	)
+}
+
+/** How many a `SegmentNav` choice holds, beside its name; nothing for none. */
+export function SegmentCount({ count }: { count: number }): React.ReactNode {
+	if (count <= 0) return null
+	return <span className="text-ink-faint text-meta font-normal tabular-nums">{count}</span>
 }
 
 /** Sliding fill for a relative segment inside an isolated row. Use a unique name per row. */

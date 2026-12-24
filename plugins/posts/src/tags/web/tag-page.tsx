@@ -61,15 +61,15 @@ function TagPage({ data, detailOpen }: WebPluginPageProps<TagPageData>) {
 				/>
 			)}
 			<div className="mb-3 flex items-center justify-between gap-2">
-				<nav aria-label={t`排序`} className="flex items-center gap-1 text-meta">
+				<nav aria-label={t`排序`} className="flex items-center gap-4 text-meta">
 					{TAG_ORDERS.map((option) => (
 						<StageLink
 							key={option.id}
 							to={option.id === 'new' ? `${base}?order=new` : base}
 							aria-current={option.id === order ? 'page' : undefined}
-							className={`rounded-[2px] px-2 py-1 transition-colors ${
+							className={`py-1 transition-colors ${
 								option.id === order
-									? 'bg-control text-ink-strong font-bold'
+									? 'text-ink-strong font-bold'
 									: 'text-ink-weak hover:text-ink-strong'
 							}`}
 						>

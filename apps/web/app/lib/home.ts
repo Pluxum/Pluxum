@@ -4,6 +4,8 @@
 import type { ViewerDto } from '@pluxum/domain'
 import { msg } from '@lingui/core/macro'
 
+import { LIST_PAGE_PARAM, stageDetailHref } from './stage'
+
 export const HOME_TABS = [
 	{ id: 'latest', label: msg`最新` },
 	{ id: 'hot', label: msg`热门` },
@@ -54,3 +56,22 @@ export function homeFeedHref(feed: HomeFeed): string {
 
 /** Page size of the overview feed. */
 export const HOME_PAGE_SIZE = 20
+
+/** The feed as the list beside a thread opened from it: `/home/t/:id`. On its own it is `/`. */
+export const HOME_LIST_PATH = '/home'
+
+/** Query parameters that say which feed it is. */
+export const HOME_FEED_PARAMS = ['tab', 'order'] as const
+
+/** Opens a thread beside the feed, on the page it was listed on. */
+export function homeThreadHref(feed: HomeFeed, page: number, threadRef: string): string {
+	const query = new URLSearchParams(homeFeedHref(feed).slice('/?'.length))
+	if (page > 1) query.set(LIST_PAGE_PARAM, String(page))
+	const listKey = query.size > 0 ? `${HOME_LIST_PATH}?${query}` : HOME_LIST_PATH
+	return stageDetailHref({ listPath: HOME_LIST_PATH, listKey }, threadRef)
+}
+
+/** The overview, or a thread opened from it. */
+export function isHomePath(pathname: string | undefined): boolean {
+	return pathname === '/' || pathname?.startsWith(`${HOME_LIST_PATH}/`) === true
+}

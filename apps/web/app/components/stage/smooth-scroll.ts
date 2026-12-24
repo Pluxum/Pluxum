@@ -207,6 +207,25 @@ export function jumpPaneTo(element: HTMLElement, top: number) {
 	lenis.scrollTo(top, { immediate: true, force: true })
 }
 
+/**
+ * A column that just appeared beside what one of its rows opened: brings that row into view, unless
+ * the column was put back where it had been left.
+ */
+export function useRevealCurrent(
+	ref: RefObject<HTMLElement | null>,
+	shown: boolean,
+	selector = '[aria-current="page"]',
+): void {
+	useLayoutEffect(() => {
+		const pane = ref.current
+		if (!shown || pane === null || pane.scrollTop > 0) return
+		const row = pane.querySelector(selector)?.getBoundingClientRect()
+		const view = pane.getBoundingClientRect()
+		if (row === undefined || row.bottom <= view.bottom) return
+		jumpPaneTo(pane, row.top - view.top - (view.height - row.height) / 2)
+	}, [ref, shown, selector])
+}
+
 function targetScrollTopFor(
 	containerTop: number,
 	containerHeight: number,

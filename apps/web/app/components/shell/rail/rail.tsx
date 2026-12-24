@@ -24,6 +24,7 @@ import {
 	RAIL_AUTO_SIDEBAR_MINI_QUERY,
 	useMediaQuery,
 } from '../../../lib/media'
+import { isHomePath } from '../../../lib/home'
 import { hasMarket, isMarketPath } from '../../../lib/market'
 import { MESSAGES_EXT_ID, useUnreadMessages } from '../../../lib/messages'
 import { type RailMode, type RailPreference, railWidthClass } from '../../../lib/rail'
@@ -36,6 +37,8 @@ import { StageLink, useStage } from '../../stage/stage'
 import { IconButton, HeadingCount } from '@pluxum/ui'
 import { BrandMark } from '../logo-mark'
 import { toggleRail } from '../rail-state'
+import { sidePanelOf, useOpenSidePanel } from '../side-panel'
+import { openSidePanel } from '../side-panel-state'
 import { HotkeyKeys, openShortcutSheet } from '../shortcut-sheet'
 import { SiteFooterCompact } from '../site-footer'
 import { UserMenu } from '../user-menu'
@@ -73,7 +76,8 @@ export function ForumRail({
 	const hotkeys = useAppHotkeys()
 	const stage = useStage()
 	const focusReading = useFocusReading()
-	const narrowListBeside = stage.depth === 2 && !focusReading
+	const panel = useOpenSidePanel(pathname)
+	const narrowListBeside = panel !== null || stage.aside || (stage.depth === 2 && !focusReading)
 	const isAutoMini = useMediaQuery(RAIL_AUTO_MINI_QUERY)
 	const isAutoSidebarMini = useMediaQuery(RAIL_AUTO_SIDEBAR_MINI_QUERY)
 	const visuallyCollapsed =
@@ -220,8 +224,8 @@ export function ForumRail({
 					to="/"
 					icon={LayoutGrid}
 					label={t`概览`}
-					active={pathname === '/'}
-					pending={pendingPathname === '/'}
+					active={isHomePath(pathname)}
+					pending={isHomePath(pendingPathname)}
 					hotkey={hotkeys['go.home'].hotkey}
 					collapsed={visuallyCollapsed}
 				/>
@@ -253,6 +257,14 @@ export function ForumRail({
 						icon={Bell}
 						label={t`通知`}
 						active={pathname === '/notifications'}
+						panel={
+							pathname === '/notifications' || sidePanelOf(meta, '/notifications') === null
+								? undefined
+								: {
+										open: panel?.path === '/notifications',
+										toggle: () => openSidePanel(panel === null ? '/notifications' : null),
+									}
+						}
 						pending={pendingPathname === '/notifications'}
 						badge={root?.unreadNotifications}
 						hotkey={hotkeys['go.notifications'].hotkey}
@@ -278,7 +290,7 @@ export function ForumRail({
 						to="/moderation"
 						icon={ShieldCheck}
 						label={t`审核`}
-						active={pathname === '/moderation'}
+						active={pathname === '/moderation' || pathname.startsWith('/moderation/')}
 						pending={pendingPathname === '/moderation'}
 						badge={root?.pendingReports}
 						badgeNoun={t`待处理`}

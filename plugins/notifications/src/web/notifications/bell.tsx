@@ -1,35 +1,14 @@
-import {
-	formatUnreadBadge,
-	resolveNotificationHref,
-	type MetaDto,
-	type NotificationDto,
-	type NotificationPageDto,
-} from '@pluxum/domain'
+import { formatUnreadBadge, type MetaDto } from '@pluxum/domain'
 import { Bell } from 'lucide-react'
 import { useState } from 'react'
-import { useFetcher, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import {
-	NotificationsUserAvatar,
-	useNotificationsNarrow,
-	useNotificationsUnread,
-	useViewer,
-} from '@pluxum/sdk/web'
-import {
-	Button,
-	BottomSheet,
-	FormError,
-	MetaItem,
-	MetaList,
-	Popover,
-	StageLink,
-	Timestamp,
-	KeyboardScope,
-} from '@pluxum/ui'
+import { useNotificationsNarrow, useNotificationsUnread, useViewer } from '@pluxum/sdk/web'
+import { BottomSheet, Button, FormError, KeyboardScope, Popover, StageLink } from '@pluxum/ui'
 
-/** What the `/notifications` route's loader hands the popover: the first page, or none. */
-type PopoverList = Readonly<{ notifications: NotificationPageDto | null }>
+import { useNotificationFeed } from './feed.ts'
+import { NotificationRows } from './panel.tsx'
 
 /**
  * `shell.actions`: top-bar notification bell with unread badge. Mounted only while
@@ -43,34 +22,7 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 	const location = useLocation()
 	const [open, setOpen] = useState(false)
 	const narrow = useNotificationsNarrow()
-	// Loads the first page from the `/notifications` route loader each time the popover opens.
-	const list = useFetcher<PopoverList>({ key: 'notification-popover' })
-	// Mark-read posts go to the `/notifications` action, which also revalidates the root badge.
-	// This fetcher lives in the bell, which stays mounted, so a post outlives the popover closing.
-	const mark = useFetcher<{ error?: string }>({ key: 'notification-mark' })
-	const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set())
-	const [allRead, setAllRead] = useState(false)
-	const [markError, setMarkError] = useState<string | undefined>()
-	const [trackedMarkData, setTrackedMarkData] = useState(mark.data)
-	if (mark.state === 'idle' && mark.data !== trackedMarkData) {
-		setTrackedMarkData(mark.data)
-		if (mark.data?.error !== undefined) {
-			setReadIds(new Set())
-			setAllRead(false)
-			setMarkError(mark.data.error)
-		} else {
-			setMarkError(undefined)
-		}
-	}
-
-	function handleOpenChange(next: boolean) {
-		setOpen(next)
-		if (!next) return
-		setReadIds(new Set())
-		setAllRead(false)
-		setMarkError(undefined)
-		void list.load('/notifications')
-	}
+	const feed = useNotificationFeed(open)
 
 	// Close the popover whenever the page changes underneath it.
 	const pageKey = `${location.pathname}${location.search}`
@@ -87,26 +39,8 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 	const active = open || location.pathname === '/notifications'
 	const label = unread > 0 ? t`通知（${unread} 条未读）` : t`通知`
 
-	const page = list.data?.notifications ?? null
-	const loading = page === null && list.state !== 'idle'
-	const unavailable = page === null && list.state === 'idle' && list.data !== undefined
-
-	function markRead(item: NotificationDto) {
-		if (item.read || allRead || readIds.has(item.id)) return
-		setReadIds((prev) => new Set(prev).add(item.id))
-		void mark.submit(
-			{ intent: 'mark-read', id: item.id },
-			{ method: 'post', action: '/notifications' },
-		)
-	}
-
-	function markAllRead() {
-		setAllRead(true)
-		void mark.submit({ intent: 'mark-all-read' }, { method: 'post', action: '/notifications' })
-	}
-
+	const { page } = feed
 	const unreadCount = page?.unreadCount ?? 0
-	const showMarkAll = page !== null && page.unreadCount > 0 && !allRead
 
 	const trigger = (
 		<Button
@@ -115,7 +49,7 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 			aria-label={label}
 			className={`button--icon-only relative ${active ? 'bg-selected text-ink-strong' : 'text-ink-weak hover:text-ink-strong'}`}
 			{...{ title: label }}
-			{...(narrow ? { onPress: () => handleOpenChange(true) } : {})}
+			{...(narrow ? { onPress: () => setOpen(true) } : {})}
 		>
 			<Bell aria-hidden />
 			{badge !== null && (
@@ -130,55 +64,39 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 		</Button>
 	)
 
-	const unreadNote = page !== null && page.unreadCount > 0 && !allRead && (
+	const unreadNote = unreadCount > 0 && (
 		<span className="text-ink-weak font-normal tabular-nums">{t`${unreadCount} 条未读`}</span>
 	)
-	const markAllButton = showMarkAll && (
-		<Button tone="ghost" size="sm" onPress={markAllRead}>
+	const markAllButton = unreadCount > 0 && (
+		<Button tone="ghost" size="sm" onPress={feed.markAllRead}>
 			<Trans>全部已读</Trans>
 		</Button>
 	)
 	const listBody = (
-		<div className="min-h-0 flex-1 overflow-y-auto">
-			{markError !== undefined && (
-				<div className="px-3 pt-2">
-					<FormError message={markError} />
-				</div>
-			)}
-			{loading ? (
-				<p className="text-ink-weak px-3 py-8 text-center text-ui">
-					<Trans>加载中…</Trans>
-				</p>
-			) : unavailable ? (
+		<div className="min-h-0 flex-1 overflow-y-auto px-4 py-1 lg:px-3">
+			<FormError message={feed.error} />
+			{page !== null && page.items.length > 0 ? (
+				<NotificationRows
+					items={page.items}
+					onOpen={(item) => {
+						feed.markRead(item)
+						setOpen(false)
+					}}
+					onMarkRead={feed.markRead}
+				/>
+			) : feed.failed ? (
 				<div className="flex flex-col items-center gap-2 px-3 py-8 text-center">
 					<p className="text-danger text-ui">
 						<Trans>加载失败</Trans>
 					</p>
-					<Button size="sm" tone="secondary" onPress={() => void list.load('/notifications')}>
+					<Button size="sm" tone="secondary" onPress={feed.reload}>
 						<Trans>重试</Trans>
 					</Button>
 				</div>
-			) : page !== null && page.items.length === 0 ? (
-				<p className="text-ink-weak px-3 py-8 text-center text-ui">
-					<Trans>暂无通知</Trans>
-				</p>
 			) : (
-				page !== null && (
-					<ol className="divide-line divide-y">
-						{page.items.map((item) => (
-							<PopoverRow
-								key={item.id}
-								item={item}
-								read={item.read || allRead || readIds.has(item.id)}
-								onMarkRead={() => markRead(item)}
-								onOpen={() => {
-									markRead(item)
-									setOpen(false)
-								}}
-							/>
-						))}
-					</ol>
-				)
+				<p className="text-ink-weak px-3 py-8 text-center text-ui">
+					{page === null ? <Trans>加载中…</Trans> : <Trans>暂无通知</Trans>}
+				</p>
 			)}
 		</div>
 	)
@@ -199,7 +117,7 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 				{trigger}
 				<BottomSheet
 					isOpen={open}
-					onOpenChange={handleOpenChange}
+					onOpenChange={setOpen}
 					title={t`通知`}
 					bodyClassName="flex min-h-0 flex-1 flex-col"
 				>
@@ -217,7 +135,7 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 	}
 
 	return (
-		<Popover isOpen={open} onOpenChange={handleOpenChange}>
+		<Popover isOpen={open} onOpenChange={setOpen}>
 			{trigger}
 			<Popover.Content
 				placement="bottom end"
@@ -241,86 +159,5 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 				</Popover.Dialog>
 			</Popover.Content>
 		</Popover>
-	)
-}
-
-function PopoverRow({
-	item,
-	read,
-	onMarkRead,
-	onOpen,
-}: {
-	item: NotificationDto
-	read: boolean
-	onMarkRead: () => void
-	onOpen: () => void
-}) {
-	const { t } = useLingui()
-	const href = resolveNotificationHref(item)
-	const body = (
-		<>
-			{item.actor !== null ? (
-				<span className="mt-0.5 shrink-0">
-					<NotificationsUserAvatar user={item.actor} size="sm" />
-				</span>
-			) : (
-				<span
-					aria-hidden
-					className="border-line bg-control text-ink-weak mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-[2px] border"
-				>
-					<Bell size={12} />
-				</span>
-			)}
-			<span className="min-w-0 flex-1">
-				<span
-					className={`line-clamp-2 text-ui leading-snug break-words ${read ? 'text-ink' : 'text-ink-strong font-bold'}`}
-				>
-					{item.title}
-				</span>
-				{item.body !== null && item.body !== '' && (
-					<span className="text-ink-weak mt-0.5 line-clamp-1 text-meta break-words">
-						{item.body}
-					</span>
-				)}
-				<MetaList as="span" className="mt-1 text-meta">
-					{item.actor !== null && (
-						<MetaItem tone="primary" className="truncate">
-							{item.actor.displayName}
-						</MetaItem>
-					)}
-					<MetaItem tone="tertiary" className="shrink-0">
-						<Timestamp iso={item.createdAt} />
-					</MetaItem>
-				</MetaList>
-			</span>
-			{!read && (
-				<span aria-label={t`未读`} className="bg-accent mt-1.5 size-2 shrink-0 rounded-full" />
-			)}
-		</>
-	)
-	const rowClass = `flex items-start gap-2.5 px-3 py-2.5 ${read ? '' : 'bg-selected/40'}`
-	return (
-		<li data-testid="notification-popover-row">
-			{href !== null ? (
-				<StageLink
-					to={href}
-					onClick={onOpen}
-					className={`${rowClass} hover:bg-hover active:bg-pressed`}
-				>
-					{body}
-				</StageLink>
-			) : !read ? (
-				<button
-					type="button"
-					onClick={onMarkRead}
-					aria-label={t`标为已读`}
-					className={`${rowClass} hover:bg-hover active:bg-pressed w-full cursor-pointer text-left`}
-				>
-					{body}
-				</button>
-			) : (
-				<div className={rowClass}>{body}</div>
-			)}
-		</li>
 	)
 }

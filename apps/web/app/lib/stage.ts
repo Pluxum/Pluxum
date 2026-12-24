@@ -30,6 +30,10 @@ export type StagePageSpec = Readonly<{
 	nav?: boolean
 	/** With `nav`: fills the pane (up to a generous cap) instead of the reading column. */
 	wide?: boolean
+	/** With `nav`: the page draws a second column of its own (`SidePanes`) and scrolls its panes. */
+	aside?: boolean
+	/** With `aside`, inside another page's frame: the page has a column too, beside the frame's own. */
+	nested?: boolean
 }>
 
 export type StageListSpec = Readonly<{
@@ -42,6 +46,11 @@ export type StageListSpec = Readonly<{
 	 * (`LIST_PAGE_PARAM`) is always carried.
 	 */
 	carry?: readonly string[]
+	/**
+	 * Where the list stands on its own, when that is another page (the overview, which is more than
+	 * its feed): closing a detail leads there, with the same carried parameters and page.
+	 */
+	standsAt?: string
 	/** Label of the mobile "back to list" control, a whole message: 返回列表 / 返回结果. */
 	backLabel: MessageDescriptor
 }>
@@ -74,6 +83,10 @@ export type ResolvedStage = Readonly<{
 	nav: boolean
 	/** The page fills its pane instead of the reading column (page layer only). */
 	wide: boolean
+	/** The page draws its own second column and panes (page layer only). */
+	aside: boolean
+	/** The page inside that frame draws a further column and scrolls its own panes. */
+	nested: boolean
 	/** Desktop renders full height with panes that scroll on their own. */
 	split: boolean
 	/** The list without any detail: where closing a detail goes. */
@@ -142,6 +155,7 @@ function listQuery(
 	url: URL,
 	carry: readonly string[],
 	detailOpen = isDetailPath(url.pathname),
+	pageParam = LIST_PAGE_PARAM,
 ): string {
 	const params = new URLSearchParams()
 	for (const name of carry) {
@@ -149,7 +163,7 @@ function listQuery(
 		if (value !== null && value !== '') params.set(name, value)
 	}
 	const page = listPageOf(url, detailOpen)
-	if (page > 1) params.set(LIST_PAGE_PARAM, String(page))
+	if (page > 1) params.set(pageParam, String(page))
 	const query = params.toString()
 	return query === '' ? '' : `?${query}`
 }
@@ -164,7 +178,8 @@ export function resolveStage(matches: readonly StageMatch[], url: URL): Resolved
 		if (spec === undefined) continue
 		if (spec.layer === 'list') list = { match, spec }
 		else if (spec.layer === 'detail') detail = match
-		else page = spec
+		// A page nested in another's frame (a plugin's page in the admin area) keeps that frame's column.
+		else page = page?.aside === true ? { ...spec, aside: true } : spec
 	}
 
 	if (list === undefined) {
@@ -172,6 +187,8 @@ export function resolveStage(matches: readonly StageMatch[], url: URL): Resolved
 			depth: 0,
 			nav: page?.nav === true,
 			wide: page?.wide === true,
+			aside: page?.nav === true && page.aside === true,
+			nested: page?.nav === true && page.nested === true,
 			split: page?.nav === true,
 			listHref: null,
 			listPath: null,
@@ -189,8 +206,13 @@ export function resolveStage(matches: readonly StageMatch[], url: URL): Resolved
 		depth,
 		nav: list.spec.nav === true,
 		wide: false,
+		aside: false,
+		nested: false,
 		split: true,
-		listHref: `${listPath}${query}`,
+		listHref:
+			list.spec.standsAt === undefined
+				? `${listPath}${query}`
+				: `${list.spec.standsAt}${listQuery(url, carry, detail !== undefined, 'page')}`,
 		listPath,
 		backLabel: list.spec.backLabel,
 		listKey: `${listPath}${query}`,
@@ -205,7 +227,7 @@ export function resolveStage(matches: readonly StageMatch[], url: URL): Resolved
  * active.
  */
 export function stageDetailHref(
-	stage: Pick<ResolvedStage, 'listPath' | 'listHref'>,
+	stage: Pick<ResolvedStage, 'listPath' | 'listKey'>,
 	threadRef: string,
 	postRef?: string | number,
 ): string {
@@ -214,11 +236,11 @@ export function stageDetailHref(
 			? postRef
 			: undefined
 	const hash = postRef === undefined ? '' : `#post-${postRef}`
-	if (stage.listPath === null || stage.listHref === null) {
+	if (stage.listPath === null || stage.listKey === null) {
 		return floor !== undefined && floor > 1 ? `/t/${threadRef}/${floor}` : `/t/${threadRef}${hash}`
 	}
 	const base = stage.listPath === '/' ? '' : stage.listPath
-	const query = stage.listHref.slice(stage.listPath.length)
+	const query = stage.listKey.slice(stage.listPath.length)
 	if (floor !== undefined && floor > 1) {
 		const params = new URLSearchParams(query.startsWith('?') ? query.slice(1) : query)
 		params.set('floor', String(floor))

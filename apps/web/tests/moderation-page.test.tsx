@@ -27,6 +27,8 @@ let queueItems: ModerationReportItem[] | null = null
 const apiCalls: string[] = []
 const posts: Array<{ path: string; body: unknown; status?: number }> = []
 let resolveFails = false
+/** A report that is no longer in the queue. */
+let settled: ModerationReportItem | null = null
 
 function report(id: string, status: ModerationReportStatus): ModerationReportItem {
 	return {
@@ -101,6 +103,11 @@ function installFakeApi() {
 				}),
 			)
 		}
+		if (url.pathname === '/api/forum/ext/forum-moderation/get') {
+			const id = url.searchParams.get('reportId') ?? ''
+			const item = queueItems?.find((entry) => entry.id === id) ?? settled
+			if (item?.id === id) return Promise.resolve(Response.json(item))
+		}
 		if (url.pathname === '/api/forum/ext/forum-moderation/logs') {
 			return Promise.resolve(Response.json({ items: [log('l1')], page: 1, pageSize: 20, total: 1 }))
 		}
@@ -119,6 +126,7 @@ beforeEach(() => {
 	queueStatus = 200
 	queueItems = null
 	resolveFails = false
+	settled = null
 	apiCalls.length = 0
 	posts.length = 0
 	installFakeApi()
@@ -130,9 +138,11 @@ describe('moderation web entry & URL helpers', () => {
 	it('registers /moderation through plugin page routes and parses/builds URLs', () => {
 		const spec = webPluginSpec('forum-moderation')
 		expect(typeof spec?.slots?.['post.actions']).toBe('function')
-		expect(spec?.pages?.[0]).toMatchObject({ path: '/moderation', nav: true })
+		expect(spec?.pages?.[0]).toMatchObject({ path: '/moderation', nav: true, aside: true })
 		expect(spec?.pages?.[0]?.list).toBeUndefined()
 		expect(matchedIds('/moderation')).toEqual(['routes/forum-stage', 'routes/plugin-page-1'])
+
+		expect(matchedIds('/moderation/r/r1')).toEqual(['routes/forum-stage', 'routes/plugin-page-3'])
 
 		expect(at('')).toEqual({ tab: 'queue', status: 'open', page: 1 })
 		expect(at('?tab=logs&page=3')).toEqual({ tab: 'logs', status: 'open', page: 3 })
@@ -140,7 +150,9 @@ describe('moderation web entry & URL helpers', () => {
 		expect(at('?status=bogus').status).toBe('open')
 		expect(buildModerationHref('queue')).toBe('/moderation')
 		expect(buildModerationHref('queue', 'all')).toBe('/moderation?status=all')
-		expect(buildModerationHref('logs', 'all')).toBe('/moderation?tab=logs')
+		expect(buildModerationHref('queue', 'all', 2)).toBe('/moderation?status=all&page=2')
+		expect(buildModerationHref('logs')).toBe('/moderation?tab=logs')
+		expect(buildModerationHref('logs', 'all', 2)).toBe('/moderation?tab=logs&status=all&qpage=2')
 		expect(resolveReportTargetHref({ threadId: 't', postId: 'p' })).toBe('/t/t/p')
 		expect(resolveReportTargetHref({ threadId: 't', postId: null })).toBe('/t/t')
 		expect(resolveReportTargetHref({ threadId: null, postId: null })).toBeNull()
@@ -163,14 +175,16 @@ describe('moderation page loader', () => {
 		await runPage('/moderation?status=resolved&page=2')
 		expect(apiCalls).toContain('/api/forum/ext/forum-moderation/queue?status=resolved&page=2')
 
-		const logs = await runPage('/moderation?tab=logs&page=2')
+		const logs = await runPage('/moderation?tab=logs&page=2&status=all&qpage=3')
 		expect(logs.data).toMatchObject({
 			access: 'staff',
 			tab: 'logs',
-			queue: null,
+			status: 'all',
+			queue: { total: 1, page: 3 },
 			logs: { total: 1 },
 		})
 		expect(apiCalls).toContain('/api/forum/ext/forum-moderation/logs?page=2')
+		expect(apiCalls).toContain('/api/forum/ext/forum-moderation/queue?status=all&page=3')
 	})
 
 	it('gates unauthorized users, handles 403, and returns 404 while stopped', async () => {
@@ -221,20 +235,29 @@ describe('moderation page component', () => {
 			candidate.textContent?.includes(label),
 		)
 
-	it('shows the queue and log tabs', async () => {
+	it('shows the queue, and the log beside it', async () => {
 		const queue = await draw('/moderation')
-		expect(container.textContent).toContain('举报队列(1)')
+		expect(container.textContent).toContain('举报队列1')
 		expect(container.textContent).toContain('Reason r1')
-		expect(container.textContent).toContain('待处理')
 		const hrefs = [...container.querySelectorAll('a')].map((link) => link.getAttribute('href'))
 		expect(hrefs).toContain('/moderation?tab=logs')
 		expect(hrefs).toContain('/moderation?status=all')
 		expect(hrefs).toContain('/t/thread-1/p-r1')
 		await act(async () => queue.root.unmount())
 
-		const logs = await draw('/moderation?tab=logs')
-		expect(container.textContent).toContain('处理举报')
-		expect(container.textContent).toContain('Detail l1')
+		const logs = await draw('/moderation')
+		const side = container.querySelector('[data-side-pane]')
+		await act(async () => logs.router.navigate('/moderation?tab=logs'))
+		const main = container.querySelector('[data-page-pane]')
+		expect(main?.textContent).toContain('处理举报')
+		expect(main?.textContent).toContain('Detail l1')
+		// The column is the same one, with the queue still in it and nothing of it open.
+		expect(container.querySelector('[data-side-pane]')).toBe(side)
+		expect(side?.textContent).toContain('Reason r1')
+		expect(side?.querySelector('nav[aria-label="审核视图"] a[aria-current]')?.textContent).toBe(
+			'审核日志',
+		)
+		expect(side?.querySelector('a[aria-current="page"]')).toBeNull()
 		await act(async () => logs.root.unmount())
 	})
 
@@ -292,6 +315,56 @@ describe('moderation page component', () => {
 		})
 		expect(container.textContent).toContain('Not allowed')
 		await act(async () => view.root.unmount())
+	})
+
+	it('opens a report beside the queue and moves on to the next one once it is settled', async () => {
+		queueItems = [report('r1', 'open'), report('r2', 'open'), report('r3', 'open')]
+		const { root, router } = await draw('/moderation')
+		const open = () => container.querySelector('[data-page-pane]')?.textContent
+		const listed = () => [
+			...container.querySelectorAll<HTMLAnchorElement>(
+				'[data-side-pane] a[href^="/moderation/r/"]',
+			),
+		]
+		expect(listed().map((link) => link.getAttribute('href'))).toEqual([
+			'/moderation/r/r1',
+			'/moderation/r/r2',
+			'/moderation/r/r3',
+		])
+		// Nothing picked: the first one fills the pane.
+		expect(open()).toContain('Reason r1')
+
+		await act(async () => {
+			await router.navigate('/moderation/r/r2')
+		})
+		expect(open()).toContain('Reason r2')
+		expect(
+			container.querySelector('[data-side-pane] a[aria-current="page"]')?.getAttribute('href'),
+		).toBe('/moderation/r/r2')
+		await act(async () => {
+			button('标记已处理')?.click()
+		})
+		expect(posts[0]?.body).toMatchObject({ reportId: 'r2', decision: 'resolved' })
+		expect(router.state.location.pathname).toBe('/moderation/r/r3')
+
+		// The last one hands over to the one before it.
+		await act(async () => {
+			button('标记已处理')?.click()
+		})
+		expect(router.state.location.pathname).toBe('/moderation/r/r2')
+		await act(async () => root.unmount())
+	})
+
+	it('stays on a settled report that is not in the open queue, and is 404 for an unknown one', async () => {
+		settled = report('r9', 'dismissed')
+		const { root, router } = await draw('/moderation/r/r9')
+		expect(container.querySelector('[data-page-pane]')?.textContent).toContain('Reason r9')
+		await act(async () => {
+			button('重新')?.click()
+		})
+		expect(router.state.location.pathname).toBe('/moderation/r/r9')
+		await act(async () => root.unmount())
+		expect(statusOf(await failureOf(runPage('/moderation/r/nope')))).toBe(404)
 	})
 
 	it('turns away a visitor and a member without access in the page', async () => {

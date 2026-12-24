@@ -240,7 +240,7 @@ const BanInput = z.object({
 	durationHours: z.number().gt(0).max(87_600).optional(),
 })
 
-const ReopenInput = z.object({
+const ReportIdInput = z.object({
 	reportId: z.string().max(64),
 })
 
@@ -440,6 +440,16 @@ export class ForumModerationPlugin extends definePlugin({
 
 		api.registerExtAction({
 			extId: MODERATION_EXT_ID,
+			action: 'get',
+			method: 'GET',
+			login: true,
+			input: ReportIdInput,
+			output: ModerationReportItem,
+			handle: ({ principal, input }) => this.getReport(principal, input.reportId),
+		})
+
+		api.registerExtAction({
+			extId: MODERATION_EXT_ID,
 			action: 'resolve',
 			method: 'POST',
 			login: true,
@@ -453,7 +463,7 @@ export class ForumModerationPlugin extends definePlugin({
 			action: 'reopen',
 			method: 'POST',
 			login: true,
-			input: ReopenInput,
+			input: ReportIdInput,
 			output: ModerationReportItem,
 			handle: ({ principal, input }) => this.reopenReport(principal, input.reportId),
 		})
@@ -879,6 +889,20 @@ export class ForumModerationPlugin extends definePlugin({
 			total: totalRow?.value ?? 0,
 			openCount: openRow?.value ?? 0,
 		})
+	}
+
+	/** One report, settled or not, as the queue shows it. */
+	async getReport(
+		principal: Principal,
+		reportId: string,
+	): Promise<ForumResult<ModerationReportItem>> {
+		const staff = this.ensureStaff(principal, REPORTS_NODE)
+		if (staff.isErr()) return Result.err(staff.error)
+		const row = await this.findReport(reportId)
+		const [item] = row ? await this.reportItems([row], principal) : []
+		return item
+			? Result.ok(item)
+			: Result.err(failure('not_found', 'entity.not_found', { entity: 'report' }))
 	}
 
 	/**

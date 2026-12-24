@@ -12,7 +12,7 @@ export type RailPreference = 'full' | 'mini'
  *   full          icons and labels
  *   mini          icons only (the visitor folded it)
  *   auto          icons only on laptops (lg up to xl), labels beyond: a detail is open beside a list
- *   auto-sidebar  icons only below 1760px when a 4th thread sidebar column is active
+ *   auto-sidebar  icons only below 1760px when a 4th column (thread sidebar, a nested page's list) is active
  */
 export type RailMode = 'full' | 'mini' | 'auto' | 'auto-sidebar'
 

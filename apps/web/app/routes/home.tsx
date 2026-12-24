@@ -7,7 +7,6 @@ import {
 	Form,
 	redirect,
 	useNavigation,
-	useRevalidator,
 	useRouteLoaderData,
 	useSearchParams,
 } from 'react-router'
@@ -15,6 +14,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { t as tm } from '@lingui/core/macro'
 
 import type { Route } from './+types/home'
+import { useFeedActivity } from '../components/forum/feed-activity'
 import { NewActivityPrompt } from '../components/forum/new-activity'
 import { NoteComposer } from '../components/forum/note-card'
 import { ThreadList } from '../components/forum/rows'
@@ -33,13 +33,6 @@ import {
 	Pager,
 	TextInputField,
 } from '@pluxum/ui'
-import {
-	activityLabelCount,
-	listActivityPath,
-	newestInstant,
-	parseListActivity,
-	useActivity,
-} from '../lib/activity'
 import { forumApi, orThrow, pageParam, textField } from '../lib/forum-api.server'
 import { i18nFromRequest } from '../lib/i18n.server'
 import {
@@ -48,6 +41,7 @@ import {
 	HOME_TABS,
 	homeFeedHref,
 	homeFeedOf,
+	homeThreadHref,
 	LATEST_ORDERS,
 	type HomeFeed,
 } from '../lib/home'
@@ -166,27 +160,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 		[feed.tab, navigate, searchParams],
 	)
 
-	// 「N 条新内容」: what others wrote since the newest entry shown. Only on the first page, where it
-	// would appear, and not under 「热门」, whose order is not by time.
-	const revalidator = useRevalidator()
-	const activitySort = feed.tab === 'latest' ? feed.order : 'active'
-	const since = newestInstant(
-		recentThreads.items.map((item) => (activitySort === 'new' ? item.createdAt : item.lastPostAt)),
-	)
-	const { activity, dismiss: dismissActivity } = useActivity(
-		feed.tab !== 'hot' && recentThreads.page === 1
-			? listActivityPath(since, {
-					sort: activitySort,
-					scope: feed.tab === 'following' ? 'following' : 'all',
-				})
-			: null,
-		parseListActivity,
-	)
-	const newCount = activity === null ? '' : activityLabelCount(activity.count)
-	const loadActivity = async () => {
-		await revalidator.revalidate()
-		dismissActivity()
-	}
+	const activity = useFeedActivity(feed, recentThreads)
 
 	const categoryCount = categories.length
 	const totalThreads = categories.reduce((sum, cat) => sum + cat.threadCount, 0)
@@ -282,11 +256,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 								aside={<NewThreadMenu categories={postable} tone="secondary" />}
 							/>
 						)}
-						<NewActivityPrompt
-							label={activity === null ? null : t`${newCount} 条新内容`}
-							onLoad={loadActivity}
-							reveal="top"
-						/>
+						<NewActivityPrompt {...activity} reveal="top" />
 						{recentThreads.items.length === 0 ? (
 							<div className="[view-transition-name:stage-tab-content]">
 								{feed.tab === 'following' ? (
@@ -309,7 +279,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 							<div className="@container/threads [view-transition-name:stage-tab-content]">
 								<ThreadList
 									items={recentThreads.items}
-									hrefOf={(item) => `/c/${item.category.slug}/t/${item.ref}`}
+									hrefOf={(item) => homeThreadHref(feed, recentThreads.page, item.ref)}
 									categoryOf={(item) => item.category}
 									time={feed.tab === 'latest' && feed.order === 'new' ? 'created' : 'last'}
 									freshId={fresh}
@@ -369,7 +339,7 @@ function CommunityPanel({
 	return (
 		// Above the feed's pane head, whose band runs under this column: the heading sits in that band.
 		<aside aria-label={t`社区`} className="min-w-0 max-xl:hidden xl:sticky xl:top-0 xl:z-20">
-			<h2 className="section-label mb-5 flex h-[var(--h-pane-bar)] items-center">
+			<h2 className="section-label lg:pane-head-aside mb-5 flex h-[var(--h-pane-bar)] items-center">
 				<Trans>社区</Trans>
 			</h2>
 			<Panel className="flex flex-col divide-y divide-line">
@@ -466,16 +436,16 @@ function FeedTabs({ feed, following }: { feed: HomeFeed; following: boolean }) {
 function LatestOrderToggle({ feed }: { feed: HomeFeed }) {
 	const { t, i18n } = useLingui()
 	return (
-		<nav aria-label={t`排序`} className="text-meta mb-3 flex items-center gap-1">
+		<nav aria-label={t`排序`} className="text-meta mb-2 flex items-center gap-4">
 			{LATEST_ORDERS.map((order) => (
 				<StageLink
 					key={order.id}
 					to={homeFeedHref({ tab: 'latest', order: order.id })}
 					replace
 					aria-current={order.id === feed.order ? 'page' : undefined}
-					className={`rounded-[2px] px-2 py-1 transition-colors ${
+					className={`py-1 transition-colors ${
 						order.id === feed.order
-							? 'bg-control text-ink-strong font-bold'
+							? 'text-ink-strong font-bold'
 							: 'text-ink-weak hover:text-ink-strong'
 					}`}
 				>

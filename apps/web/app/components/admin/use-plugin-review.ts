@@ -10,6 +10,15 @@ export const FROM_MARKET_PARAM = 'market'
 
 export const marketPluginPage = (id: string) => `/admin/market/p/${encodeURIComponent(id)}`
 
+/** The market at a search and a page of it; with `id`, one plugin with that list beside it. */
+export function marketHref(q: string, page = 1, id?: string): string {
+	const query = new URLSearchParams()
+	if (q !== '') query.set('q', q)
+	if (page > 1) query.set('page', String(page))
+	const path = id === undefined ? '/admin/market' : marketPluginPage(id)
+	return query.size > 0 ? `${path}?${query}` : path
+}
+
 export interface ReviewRequest {
 	readonly name: string
 	/** npm's latest when absent. */

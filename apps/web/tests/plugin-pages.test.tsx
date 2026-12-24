@@ -242,7 +242,7 @@ describe('plugin page loader', () => {
 
 		const about = await run('/fixture-about', {})
 		expect(about.data).toBeUndefined()
-		expect(about.stage).toEqual({ layer: 'page', nav: true, wide: true })
+		expect(about.stage).toEqual({ layer: 'page', nav: true, wide: true, aside: false })
 
 		const combined = await run('/fixture-inbox/5', {})
 		expect(combined).toMatchObject({
@@ -386,7 +386,7 @@ describe('plugin page stage', () => {
 		const closed = await run('/fixture-inbox', {})
 		const open = await run('/fixture-inbox/5', {})
 		expect(open.stage).toEqual(closed.stage)
-		expect(open.stage).toEqual({ layer: 'page', nav: true, wide: true })
+		expect(open.stage).toEqual({ layer: 'page', nav: true, wide: true, aside: false })
 		for (const [loaderData, pathname] of [
 			[closed, '/fixture-inbox'],
 			[open, '/fixture-inbox/5'],

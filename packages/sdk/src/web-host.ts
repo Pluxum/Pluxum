@@ -12,7 +12,14 @@ import type {
 	ViewerCategoryDto,
 	ViewerDto,
 } from '@pluxum/domain'
-import { createContext, createElement, useContext, type Context, type ReactNode } from 'react'
+import {
+	createContext,
+	createElement,
+	Fragment,
+	useContext,
+	type Context,
+	type ReactNode,
+} from 'react'
 
 export type JsonPrimitive = string | number | boolean | null
 export type JsonValue =
@@ -89,6 +96,19 @@ export interface ThreadListProps<T extends ThreadDto = ThreadDto> {
 	/** What a row shows at its end (a button to take the thread out of a list the member owns). */
 	readonly trailingActionOf?: (thread: T) => ReactNode
 	readonly className?: string
+}
+
+/** The panes of a page that has a second column (`WebPluginPageSpec.aside`). */
+export interface SidePanesProps {
+	/** Names the column for assistive technology. */
+	readonly label: string
+	/** The column's content; null gives the page a single pane (a sign-in prompt, a wide table). */
+	readonly aside: ReactNode | null
+	/** Phones show one pane at a time: the column, or `children` while something is open. */
+	readonly open: boolean
+	/** The pane fills the window's height and scrolls inside itself (a conversation). */
+	readonly fill?: boolean
+	readonly children: ReactNode
 }
 
 /** The host's rows of threads, as a component; plugin list pages render theirs through it. */
@@ -206,6 +226,10 @@ export interface WebHostBridge {
 	readonly useOpenThreadRef: () => string | undefined
 	/** The button that folds the list away beside an open thread. */
 	readonly FoldListButton: () => ReactNode
+	/** The panes of a page with a second column of its own (`WebPluginPageSpec.aside`). */
+	readonly SidePanes: (props: SidePanesProps) => ReactNode
+	/** Opens a page's `panel` beside the current page on wide screens; null closes it. */
+	readonly setSidePanel: (path: string | null) => void
 	/**
 	 * The card of a thread link, shared with the host's hover cards (same cache): undefined while
 	 * it loads, or when the thread is gone or hidden.
@@ -297,6 +321,9 @@ const DETACHED_BRIDGE: WebHostBridge = Object.freeze({
 		postRef === undefined ? `/t/${threadRef}` : `/t/${threadRef}/${postRef}`,
 	useOpenThreadRef: () => undefined,
 	FoldListButton: () => null,
+	SidePanes: ({ aside, children }: SidePanesProps) =>
+		createElement(Fragment, null, aside, children),
+	setSidePanel: () => undefined,
 	useQuotesPreview: () => undefined,
 	QuotesComposer: () => null,
 	useNotificationsUnread: () => 0,
@@ -465,6 +492,16 @@ export function useWeatherCategories(): readonly CategoryDto[] {
 export function useForksBoards(): readonly ViewerCategoryDto[] {
 	// oxlint-disable-next-line react/hooks -- The host supplies one fixed bridge for the page's lifetime.
 	return useContext(WebHostContext).useForksBoards()
+}
+
+/** The second column of a page (`aside: true`) and the pane beside it. */
+export function SidePanes(props: SidePanesProps): ReactNode {
+	return createElement(useContext(WebHostContext).SidePanes, props)
+}
+
+/** Opens a page's `panel` beside the current page on wide screens; null closes it. */
+export function useSetSidePanel(): (path: string | null) => void {
+	return useContext(WebHostContext).setSidePanel
 }
 
 /** Folds the list away beside an open thread; draw it in the list's own head. */

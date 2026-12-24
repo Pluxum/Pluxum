@@ -88,7 +88,7 @@ export function parseSearchUrl(url: URL): ParsedSearchUrl {
 export function buildSearchHitHref(
 	hit: Pick<SearchHitDto, 'postId' | 'threadId' | 'opening'> &
 		Partial<Pick<SearchHitDto, 'postNumber' | 'threadRef'>>,
-	stage: Pick<ResolvedStage, 'listPath' | 'listHref'>,
+	stage: Pick<ResolvedStage, 'listPath' | 'listKey'>,
 ): string {
 	const threadTarget = hit.threadRef ?? hit.threadId
 	if (hit.opening) return stageDetailHref(stage, threadTarget)

@@ -33,7 +33,11 @@ afterEach(async () => {
 	vi.unstubAllGlobals()
 })
 
-async function open(extensions: string[], replacements: Record<string, string | null> = {}) {
+async function open(
+	extensions: string[],
+	replacements: Record<string, string | null> = {},
+	plugin?: string,
+) {
 	const loaderData = {
 		available: true,
 		epoch: 1,
@@ -70,7 +74,7 @@ async function open(extensions: string[], replacements: Record<string, string | 
 				children: [{ path: 'admin/plugins', element: <AdminPluginsRoute {...props} /> }],
 			},
 		],
-		{ initialEntries: ['/admin/plugins?plugin=greeter'] },
+		{ initialEntries: [`/admin/plugins${plugin === undefined ? '' : `?plugin=${plugin}`}`] },
 	)
 	await act(async () => {
 		root.render(
@@ -123,8 +127,14 @@ it('keeps a chosen extension that stopped in the list', async () => {
 	expect(picker()?.selectedOptions[0]?.textContent).toBe('gone（未运行）')
 })
 
+it('leaves the pane to a plugin while one is open', async () => {
+	registerWebPlugin('choice-a', { replace: { Avatar: () => null } })
+	await open(['choice-a'], {}, 'greeter')
+	expect(picker()).toBeNull()
+})
+
 it('shows no choices without an offer, and warns about taken page addresses', async () => {
-	await open([])
+	await open([], {}, 'greeter')
 	expect(container.textContent).not.toContain('界面组件')
 	expect(container.textContent).toContain('这些页面地址已被占用')
 	expect(container.textContent).toContain('/search （站点自带页面）')
