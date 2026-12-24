@@ -1,32 +1,32 @@
 core:changelogs:
-  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/runtime\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## Recalled plugins and changed origins\n\n`PLUGIN_API_VERSION` is now `1.1.0`, and its rule is written down: something new to build on moves the\nminor, a breaking change moves the major. A plugin that fills `post.reactions` can ask for\n`\"engine\": \"^1.1.0\"`, and older hosts refuse to install it.\n\nA host can follow a market's signed safety list (`PLUXUM_SAFETY_LIST_URL` and\n`PLUXUM_SAFETY_LIST_KEYS`). Recalled versions cannot be installed, and an installed plugin recalled as\nmalicious is stopped while its data stays. Without the two variables nothing changes.\n\n`PLUXUM_MARKET_URL` names a plugin market that admins can search on the install page.\n`signSafetyList` and `generateSafetyListKey` are what a market signs its list with.\n\nAn upgrade that lost its provenance, or that comes from another npm publisher or repository than the\ninstalled version, now needs an explicit confirmation.\n"
-    filename: plugin-safety.md
+  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/runtime\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## Reliability, security hardening, and plugin management fixes\n\n- **Runtime lifecycle & admin API (`@pluxum/runtime`)**:\n  - Serialized plugin enable/disable/config/install mutations in a single queue and restarted\n    running/enabled dependents in topological order after `start` and config rollbacks.\n  - Protected `auth` and `api` alongside `host-ingress` and `core`, returning `protected`,\n    `dependents`, and `missing` in `GET /admin/plugins`, and reporting dependency-stopped plugins\n    as `missing-deps`.\n  - Required sudo for all plugin config updates (`PUT`), saved secrets before applying config,\n    reloaded running plugins on secret-only updates, and enforced `SECRET_REENTRY_REQUIRED` when a\n    `secretTarget` field changes while its secret is stored without re-entry.\n  - Enforced `Origin` checks on mutating runtime admin routes and computed `GET /admin/ops`\n    status using the shared health check.\n  - Added PostgreSQL pool/client `error` listeners, logged pg-boss job failures and Redis/cache/rate\n    fallbacks, made pg-boss start retryable, redacted SQL parameter values from error logs, and\n    restricted cross-origin redirect headers to a safe allowlist.\n  - Hardened migration SQL scanning to split statements identically to the runner and flag `DO`,\n    function bodies, and unrecognized statements for confirmation; reserved host config IDs\n    (`storage`, `plugin-safety`); used random keyring IDs on generation.\n  - Removed legacy Pluxel local storage layouts (`pluxel-local`, `pluxel-storage-local`),\n    `S3_BUCKETS`, `PLUXUM_STORAGE_LEGACY_*`, `legacyExtId`, and unused test-only exports/params.\n  - Fixed missing `./web/pages` entry in `publishConfig.exports`.\n- **SDK (`@pluxum/sdk`)**:\n  - Added optional `secretTarget` to `UiMeta`.\n  - Fixed `extractPluginMetadataFromSource` when `@pluxum/sdk` is imported across multiple\n    statements (e.g. value and `import type`).\n  - Removed `ctx.jobs.at`, `legacyExtId`, and unused web exports (`commands`, `hotkeys`,\n    `admin.pages`, `WebPluginProvider`, `WebPluginContext`, `useForum`, `usePluginConfig`,\n    `PluginSlot`).\n- **Domain & UI (`@pluxum/domain`, `@pluxum/ui`)**:\n  - Added the error texts `messages.blocked` and `request.too_large`, and `renameNoticeActor`;\n    removed `placeholderKindOf`.\n  - Updated shared types and admin UI support accompanying the runtime and plugin fixes.\n"
+    filename: audit-fixes-2026-12-23.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## A slot for reactions\n\n`post.reactions` holds one-press answers to a post: a like, an emoji with its count. They sit in a\nrow in the floor's head, before its number, and in a note's card. Mark a reaction nobody has used\nwith `data-reaction-unused` and a floor shows it only while it is hovered or focused.\n\nThe forum's own like moved there from `post.footer`. In a replaced `PostHeader`, `actions` now\nincludes the reactions and the floor's number, so a replacement no longer draws the number itself.\n\n## Holding a navigation\n\n`useNavigationGuard` asks before a navigation throws something away, and any number of them work on\none page. The browser's back button now closes an open `BottomSheet` before it leaves the page.\n`whenPageUnlocks` runs a scroll once a closing sheet or dialog lets the page scroll again.\n"
-    filename: reaction-slot.md
+  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/runtime\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## Install from a plugin's page in the market\n\n`GET /admin/plugin-market/:id` returns one plugin of the market that `PLUXUM_MARKET_URL` names.\nIt and the search now say which version is installed (`installedVersion`) and whether the market has a\nnewer one (`upgrade`). `readMarketPlugin` is exported.\n\nLinks a market sends are dropped unless they are `http` or `https`, and an answer with an invalid\nversion is refused.\n\n`market.outdated`, `market.range_invalid` and the rate limit for reports have their own error\nmessages in every language. `Timestamp` calls something made seconds ago \"just now\" instead of placing\nit in the future.\n"
+    filename: market-editions.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - plugin-safety.md
-      - reaction-slot.md
+      - audit-fixes-2026-12-23.md
+      - market-editions.md
     id: npm:@pluxum/domain
     updated: true
   - changelogIds:
-      - plugin-safety.md
-      - reaction-slot.md
-    id: npm:@pluxum/sdk
-    updated: true
-  - changelogIds:
-      - plugin-safety.md
+      - audit-fixes-2026-12-23.md
+      - market-editions.md
     id: npm:@pluxum/runtime
     updated: true
   - changelogIds:
-      - plugin-safety.md
-      - reaction-slot.md
+      - audit-fixes-2026-12-23.md
+    id: npm:@pluxum/sdk
+    updated: true
+  - changelogIds:
+      - audit-fixes-2026-12-23.md
+      - market-editions.md
     id: npm:@pluxum/ui
     updated: true
 npm:packages:
   - id: npm:@pluxum/domain
-  - id: npm:@pluxum/sdk
   - id: npm:@pluxum/runtime
+  - id: npm:@pluxum/sdk
   - id: npm:@pluxum/ui
