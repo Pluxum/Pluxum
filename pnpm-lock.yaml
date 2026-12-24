@@ -40,8 +40,8 @@ catalogs:
       specifier: ^11.6.4
       version: 11.6.4
     marked:
-      specifier: 17.0.6
-      version: 17.0.6
+      specifier: 18.4.2
+      version: 18.4.2
     nodemailer:
       specifier: 10.6.8
       version: 10.6.8
@@ -814,7 +814,7 @@ importers:
         version: 11.6.4
       marked:
         specifier: catalog:backend
-        version: 17.0.6
+        version: 18.4.2
       react-router:
         specifier: catalog:frontend
         version: 8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -4758,6 +4758,11 @@ packages:
     engines: {node: '>= 20'}
     hasBin: true
 
+  marked@18.4.2:
+    resolution: {integrity: sha512-EHujIgGWudiac7qfNcbxZNaxyQej0dGsZhcxGzbnO4HeqaAntrvOnVE5RGrDRMMLjnmooblSINei/xD05Ma0wQ==}
+    engines: {node: '>= 20'}
+    hasBin: true
+
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
     engines: {node: '>= 0.4'}
@@ -8320,6 +8325,8 @@ snapshots:
       react: 19.3.1
 
   marked@17.0.6: {}
+
+  marked@18.4.2: {}
 
   math-intrinsics@1.1.0: {}
 
