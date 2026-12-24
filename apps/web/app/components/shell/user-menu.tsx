@@ -33,6 +33,16 @@ import { ThemeSwatches } from './theme-picker'
 import { loginHref } from '../../lib/login'
 import { isExtensionRunning } from '../../lib/extensions'
 
+/** Stops push notices for this account on this browser; signing out never waits long for it. */
+async function beforeLogout(): Promise<void> {
+	await Promise.race([
+		import('@pluxum/notifications/web').then(({ unsubscribeThisBrowser }) =>
+			unsubscribeThisBrowser(),
+		),
+		new Promise((resolve) => window.setTimeout(resolve, 1500)),
+	]).catch(() => undefined)
+}
+
 /**
  * Login link, or the signed-in account with its menu. `variant="bar"` is the top bar's avatar
  * button; `variant="rail"` is the account row at the foot of the wide-screen rail (name and role
@@ -176,7 +186,7 @@ function AccountMenu({
 			void navigate(`/u/${user.handle}?tab=settings`, { viewTransition: true })
 		if (key === 'moderation') void navigate('/moderation', { viewTransition: true })
 		if (key === 'admin') void navigate('/admin', { viewTransition: true })
-		if (key === 'logout') logout.current?.requestSubmit()
+		if (key === 'logout') void beforeLogout().finally(() => logout.current?.requestSubmit())
 		if (key === 'logout-all') setConfirmLogoutAll(true)
 	}
 	const triggerClass =
@@ -208,7 +218,7 @@ function AccountMenu({
 				body={t`当前浏览器及其他所有已登录终端都将退出，需重新登录。`}
 				confirmLabel={t`全部退出`}
 				onConfirm={() => {
-					logoutAll.current?.requestSubmit()
+					void beforeLogout().finally(() => logoutAll.current?.requestSubmit())
 				}}
 			/>
 		</>

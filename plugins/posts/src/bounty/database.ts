@@ -1,7 +1,7 @@
 // Server-only: the bounty plugin's own managed database.
 // Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
 import { pluginSchema } from '@pluxum/sdk'
-import { index, integer, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { index, integer, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const bountySchema = pluginSchema('bounty')
 
@@ -23,9 +23,14 @@ export const pointLedger = bountySchema.table(
 		delta: integer('delta').notNull(),
 		reason: text('reason').notNull(),
 		refId: text('ref_id'),
+		/** Who caused the entry; with `reason` and `refId` it may count only once. */
+		actorId: uuid('actor_id'),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 	},
-	(table) => [index('point_ledger_user_idx').on(table.userId, table.createdAt)],
+	(table) => [
+		index('point_ledger_user_idx').on(table.userId, table.createdAt),
+		uniqueIndex('point_ledger_once_idx').on(table.reason, table.refId, table.actorId),
+	],
 )
 
 /** Active and settled thread bounties. */

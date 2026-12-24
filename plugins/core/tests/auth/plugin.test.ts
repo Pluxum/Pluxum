@@ -54,6 +54,23 @@ async function startAuth(
 	return { harness, core, auth, [Symbol.asyncDispose]: () => harness.close() }
 }
 
+/** Starts a sign-in as one browser: the provider's address, and what its callback request carries. */
+async function startLogin(auth: ForumAuth, returnTo: string | null = '/') {
+	const { url, setCookie } = (await auth.beginLogin(new Request(`${ORIGIN}/`), returnTo)).unwrap()
+	const [cookie = ''] = setCookie.split(';')
+	return {
+		url,
+		setCookie,
+		finish: async (callback: string) => {
+			const outcome = await auth.completeCallback(new Request(callback, { headers: { cookie } }))
+			return outcome.map((value) => {
+				if (value.kind !== 'login') throw new Error('expected a login')
+				return value
+			})
+		},
+	}
+}
+
 const withSession = (id: string) =>
 	new Request(`${ORIGIN}/`, { headers: { cookie: `other=1; ${COOKIE}=${id}` } })
 
@@ -232,11 +249,10 @@ describe('ForumAuthPlugin OIDC sudo re-authentication', () => {
 		})
 		const { auth, core } = env
 
-		const loginStart = (await auth.beginLogin('/')).unwrap()
-		const loginCallback = issuer.authorize(loginStart, { sub, name: 'Ada' })
-		const loginResult = (await auth.completeCallback(new Request(loginCallback))).unwrap()
-		expect(loginResult.kind).toBe('login')
-		if (loginResult.kind !== 'login') throw new Error('expected login')
+		const loginStart = await startLogin(auth)
+		const loginResult = (
+			await loginStart.finish(issuer.authorize(loginStart.url, { sub, name: 'Ada' }))
+		).unwrap()
 		const sessionId = sessionIdOf(loginResult.setCookie)
 		const authCheck = await auth.authenticate(withSession(sessionId))
 		if (authCheck.status !== 'authenticated') throw new Error('expected authenticated session')
@@ -343,14 +359,6 @@ describe('ForumAuthPlugin OIDC sudo re-authentication', () => {
 		)
 		expect(canceled.isErr() && canceled.error.returnTo).toBe('/admin/plugins?sudo=canceled')
 
-		// completeLogin refuses a reauth state and never opens a new session.
-		const guardUrl = (await auth.beginReauth(withSession(sessionId), '/admin/plugins')).unwrap()
-		const guardCb = issuer.authorize(guardUrl, { sub, name: 'Ada' })
-		const blocked = await auth.completeLogin(
-			new Request(guardCb, { headers: { cookie: `${COOKIE}=${sessionId}` } }),
-		)
-		expect(blocked.isErr() && blocked.error.code).toBe('rejected')
-
 		expect(events.map((e) => (e.ok ? 'ok' : e.reason))).toEqual([
 			'ok',
 			'mismatch',
@@ -359,6 +367,42 @@ describe('ForumAuthPlugin OIDC sudo re-authentication', () => {
 			'expired',
 			'canceled',
 		])
+	})
+})
+
+describe('ForumAuthPlugin sign-in attempts', () => {
+	it('only completes in the browser that started it', async () => {
+		const issuer = await createMockIssuer()
+		vi.stubGlobal('fetch', issuer.fetch)
+		await using env = await startAuth({ redis: createMemoryRedis(), config: configured() })
+		const { auth, core } = env
+		const attempt = await startLogin(auth)
+		expect(attempt.setCookie).toMatch(
+			/^__Host-forum_login=[\w-]{43}; Max-Age=600; Path=\/; HttpOnly; SameSite=Lax; Secure$/,
+		)
+
+		// Someone else's callback address, opened by a browser that never asked to sign in.
+		const planted = issuer.authorize(attempt.url, { sub: subject(), name: 'Mallory' })
+		const refused = await auth.completeCallback(new Request(planted))
+		expect(refused.isErr() && refused.error.code).toBe('rejected')
+		// The browser's own attempt in another tab does not vouch for it either.
+		const other = await startLogin(auth)
+		const second = await startLogin(auth)
+		const mixed = await other.finish(issuer.authorize(second.url, { sub: subject() }))
+		expect(mixed.isErr() && mixed.error.code).toBe('rejected')
+
+		// Two attempts of one browser share the cookie, so both complete.
+		const [cookie = ''] = other.setCookie.split(';')
+		const again = (
+			await auth.beginLogin(new Request(`${ORIGIN}/`, { headers: { cookie } }), '/')
+		).unwrap()
+		expect(again.setCookie).toBe(other.setCookie)
+
+		// A name the forum would refuse does not keep its owner out.
+		const sub = subject()
+		const named = await startLogin(auth)
+		;(await named.finish(issuer.authorize(named.url, { sub, name: '\u200B\u202E' }))).unwrap()
+		expect((await core.findUserBySubject(sub))?.displayName).toBe('新用户')
 	})
 })
 
@@ -379,10 +423,9 @@ async function startLive(config: Record<string, unknown> = {}) {
 		}),
 	})
 	const login = async (user: MockUser, returnTo: string | null = '/') => {
-		const started = await auth.beginLogin(returnTo)
-		if (started.isErr()) throw new Error(started.error.message)
-		const callback = issuer.authorize(started.value, user)
-		return { callback, result: await auth.completeLogin(new Request(callback)) }
+		const started = await startLogin(auth, returnTo)
+		const callback = issuer.authorize(started.url, user)
+		return { again: () => started.finish(callback), result: await started.finish(callback) }
 	}
 	/** Logs in and returns the session ID; the login must succeed. */
 	const session = async (user: MockUser) => {
@@ -415,13 +458,12 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 		const { auth, core, login } = env
 		expect(auth.loginAvailable()).toBe(true)
 
-		const started = await auth.beginLogin('/t/42?page=2')
-		const authorization = new URL(started.unwrap())
+		const authorization = new URL((await startLogin(auth, '/t/42?page=2')).url)
 		expect(authorization.origin + authorization.pathname).toBe(`${ISSUER}/authorize`)
 		expect(authorization.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/forum/auth/callback`)
 		expect(authorization.searchParams.get('scope')).toBe('openid profile email')
 
-		const { callback, result } = await login({ sub, name: '  Ada   Lovelace ' }, '/t/42?page=2')
+		const { again, result } = await login({ sub, name: '  Ada   Lovelace ' }, '/t/42?page=2')
 		const completed = result.unwrap()
 		expect(completed.returnTo).toBe('/t/42?page=2')
 		expect(completed.setCookie).toMatch(/; Max-Age=300; Path=\/; HttpOnly; SameSite=Lax; Secure$/)
@@ -434,7 +476,7 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 		expect((await core.principalOf(authentication.userId)).roles).toEqual(['member', 'admin'])
 
 		// A callback URL works once: replaying it does not open a second session.
-		const replay = await auth.completeLogin(new Request(callback))
+		const replay = await again()
 		expect(replay.isErr() && replay.error.code).toBe('rejected')
 
 		expect((await auth.logout(withSession(id))).setCookie).toMatch(
@@ -500,16 +542,16 @@ describe.skipIf(!liveUrl)('ForumAuthPlugin with Redis sessions', () => {
 		)
 		expect(landed.map((result) => result.unwrap().returnTo)).toEqual(escapes.map(() => '/'))
 
-		const unknownState = await auth.completeLogin(
+		const unknownState = await auth.completeCallback(
 			new Request(`${ORIGIN}/api/forum/auth/callback?code=x&state=never-issued`),
 		)
 		expect(unknownState.isErr() && unknownState.error.code).toBe('rejected')
 
 		// The provider reports a refusal by redirecting back without a code.
-		const started = (await auth.beginLogin('/')).unwrap()
-		const state = new URL(started).searchParams.get('state')
-		const denied = await auth.completeLogin(
-			new Request(`${ORIGIN}/api/forum/auth/callback?error=access_denied&state=${state}`),
+		const started = await startLogin(auth)
+		const state = new URL(started.url).searchParams.get('state')
+		const denied = await started.finish(
+			`${ORIGIN}/api/forum/auth/callback?error=access_denied&state=${state}`,
 		)
 		expect(denied.isErr() && denied.error.code).toBe('rejected')
 
@@ -584,10 +626,8 @@ async function sidOf(
 	sub: string,
 ): Promise<string> {
 	const sid = `sid-${crypto.randomUUID()}`
-	const started = await auth.beginLogin('/')
-	const result = await auth.completeLogin(
-		new Request(issuer.authorize(started.unwrap(), { sub, sid })),
-	)
+	const started = await startLogin(auth)
+	const result = await started.finish(issuer.authorize(started.url, { sub, sid }))
 	expect(result.isOk()).toBe(true)
 	return sid
 }

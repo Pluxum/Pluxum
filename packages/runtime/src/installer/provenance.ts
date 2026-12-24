@@ -89,6 +89,9 @@ export function createSigstoreVerify(options: { readonly tufCachePath: string })
 	}
 }
 
+/** The CI services npm publishes provenance from. Anyone can get a certificate from the others. */
+const CI_ISSUERS = new Set(['https://token.actions.githubusercontent.com', 'https://gitlab.com'])
+
 function packageUrl(release: NpmPluginRelease): string {
 	return `pkg:npm/${release.name.replace('@', '%40')}@${release.version}`
 }
@@ -129,6 +132,9 @@ export async function verifyNpmProvenance(
 	// Without a certificate the bundle was signed with a bare key, which names no build.
 	if (!identity.issuer || !identity.subject) {
 		throw invalid(release, 'the signature carries no build identity')
+	}
+	if (!CI_ISSUERS.has(identity.issuer)) {
+		throw invalid(release, `"${identity.issuer}" is not a CI service that signs provenance`)
 	}
 
 	const statement = StatementSchema.safeParse(

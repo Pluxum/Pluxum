@@ -6,7 +6,7 @@ import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { apiErrorTextOfBody } from '@pluxum/ui'
 
-import { FormError, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
+import { Button, FormError, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
 import { useViewer } from '@pluxum/sdk/web'
 
 const EXT_ID = 'forum-mail'
@@ -58,8 +58,8 @@ async function call(i18n: I18n, action: string, input?: unknown): Promise<Outcom
 }
 
 /**
- * `user.profile.tabs` (own profile only): whether notifications are mailed. The forum keeps no
- * address of its own; mail goes to the one the sign-in provider gives, so it is changed there.
+ * `user.profile.tabs` (own profile only): whether notifications are mailed to the verified
+ * contact email on record.
  */
 export function MailSettings({ profile }: { profile: UserProfileDto }) {
 	const { t, i18n } = useLingui()
@@ -87,8 +87,26 @@ export function MailSettings({ profile }: { profile: UserProfileDto }) {
 	const busy = preference.isPending
 	const error = preference.error?.message
 
+	if (!isSelf) return null
+	if (loaded.isError) {
+		return (
+			<section aria-labelledby="mail-settings-heading">
+				<SectionLabel>
+					<span id="mail-settings-heading">
+						<Trans>邮件提醒</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
+					<FormError message={loaded.error instanceof Error ? loaded.error.message : t`加载失败`} />
+					<Button tone="secondary" size="sm" onPress={() => void loaded.refetch()}>
+						<Trans>重试</Trans>
+					</Button>
+				</Panel>
+			</section>
+		)
+	}
 	// Mail is off forum-wide: nothing to choose.
-	if (!isSelf || state === undefined || !state.available) return null
+	if (state === undefined || !state.available) return null
 	const email = state.email
 	const updatePreference = (input: { enabled: boolean } | { locale: LocaleId | null }) =>
 		preference.mutate(input)

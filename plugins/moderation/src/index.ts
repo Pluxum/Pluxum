@@ -8,17 +8,15 @@ import type {
 } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import {
+	accountableIds,
 	failure,
 	isEntityId,
+	markdownExcerpt,
 	normalizePage,
 	parseQueryInt,
 	placeholderUser,
 	type ForumAction,
-	type ModerationLogDto,
-	type ModerationLogPageDto,
-	type ModerationQueuePageDto,
 	type ModerationQueueStatus,
-	type ModerationReportDto,
 	type ModerationTargetType,
 	type Principal,
 	type UserBanStatusDto,
@@ -26,7 +24,7 @@ import {
 } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { count, desc, eq, and, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull, ne } from 'drizzle-orm'
 import { z } from 'zod'
 import { bans, moderationLogs, moderationTables, reports } from './database.ts'
 
@@ -42,6 +40,7 @@ export const MODERATION_POST_HOOK_ID = 'forum-moderation.filter'
 
 const REASON_MAX_LENGTH = 500
 const NOTE_MAX_LENGTH = 500
+const EXCERPT_LENGTH = 200
 
 export const ForumModerationConfig = z.object({
 	/** Words or phrases (matched case-insensitively after NFKC normalization) rejected in titles and post bodies. */
@@ -91,6 +90,11 @@ const BANNED_WRITE_ACTIONS: ReadonlySet<string> = new Set([
 	'polls.vote',
 	'collections.create',
 	'messages.send',
+	'messages.manage',
+	'follows.create',
+	'activitypub.follow',
+	'agents.manage',
+	'trust.manage',
 	REPORTS_NODE,
 	BAN_NODE,
 ])
@@ -116,20 +120,34 @@ export type ModerationUser = z.infer<typeof ModerationUser>
 
 export const ReportSubmittedResult = z.object({
 	id: z.string(),
-	targetType: z.enum(['post', 'thread']),
+	targetType: z.enum(['post', 'thread', 'message']),
 	targetId: z.string(),
-	threadId: z.string(),
+	threadId: z.string().nullable(),
 	postId: z.string().nullable(),
 	status: z.literal('open'),
 	createdAt: z.string(),
 })
 export type ReportSubmittedResult = z.infer<typeof ReportSubmittedResult>
 
+/** What a report points at, as the reviewer may see it now. */
+export const ReportTarget = z.object({
+	/** Null when the thread is gone or hidden from the reviewer; empty for a note. */
+	title: z.string().nullable(),
+	/** Null when the content is gone or hidden from the reviewer. */
+	excerpt: z.string().nullable(),
+	floor: z.number().int().min(1).nullable(),
+	/** Removing the target removes the whole thread, replies included. */
+	opening: z.boolean(),
+	replyCount: z.number().int().min(0),
+	otherOpenReports: z.number().int().min(0),
+})
+export type ReportTarget = z.infer<typeof ReportTarget>
+
 export const ModerationReportItem = z.object({
 	id: z.string(),
-	targetType: z.enum(['post', 'thread']),
+	targetType: z.enum(['post', 'thread', 'message']),
 	targetId: z.string(),
-	threadId: z.string(),
+	threadId: z.string().nullable(),
 	postId: z.string().nullable(),
 	reason: z.string(),
 	status: z.enum(['open', 'resolved', 'dismissed']),
@@ -139,6 +157,7 @@ export const ModerationReportItem = z.object({
 	resolvedBy: ModerationUser.nullable(),
 	resolvedAt: z.string().nullable(),
 	createdAt: z.string(),
+	target: ReportTarget,
 })
 export type ModerationReportItem = z.infer<typeof ModerationReportItem>
 
@@ -173,6 +192,9 @@ export const ModerationLogItem = z.object({
 	targetType: z.string(),
 	targetId: z.string(),
 	targetUser: ModerationUser.nullable(),
+	/** For a post or thread: its thread's title and a link, when the reader may see the thread. */
+	targetTitle: z.string().nullable(),
+	targetPath: z.string().nullable(),
 	detail: z.string().nullable(),
 	createdAt: z.string(),
 })
@@ -186,10 +208,13 @@ export const ModerationLogsResult = z.object({
 })
 export type ModerationLogsResult = z.infer<typeof ModerationLogsResult>
 
+export const CanBanResult = z.object({ canBan: z.boolean() })
+export type CanBanResult = z.infer<typeof CanBanResult>
+
 const ReportInput = z.object({
 	postId: z.string().max(64).optional(),
 	targetId: z.string().max(64).optional(),
-	targetType: z.enum(['post', 'thread']).optional(),
+	targetType: z.enum(['post', 'thread', 'message']).optional(),
 	reason: z.string().max(500),
 })
 
@@ -204,6 +229,8 @@ const ResolveInput = z.object({
 	reportId: z.string().max(64),
 	decision: z.enum(['resolved', 'dismissed']),
 	deleteTarget: z.boolean().optional(),
+	/** Required to delete what would take a whole thread with it. */
+	deleteThread: z.boolean().optional(),
 	note: z.string().max(500).optional(),
 })
 
@@ -211,6 +238,14 @@ const BanInput = z.object({
 	userId: z.string().max(64),
 	reason: z.string().max(500),
 	durationHours: z.number().gt(0).max(87_600).optional(),
+})
+
+const ReopenInput = z.object({
+	reportId: z.string().max(64),
+})
+
+const CanBanInput = z.object({
+	userId: z.string().max(64),
 })
 
 const UnbanInput = z.object({
@@ -245,9 +280,11 @@ function cleanText(raw: string | undefined, maxLength: number): string | null {
  * Contributes:
  * - `permissionPolicies` (`forum-moderation.bans`) synchronously denying write actions to banned accounts;
  * - `postHooks` (`forum-moderation.filter`) enforcing active bans as a pre-write safety net and rejecting configured `blockedWords`;
- * - `entityExtensions` on `user` (`forum-moderation`) exposing `{ banned, reason, expiresAt }` while actively banned;
+ * - `entityExtensions` on `user` (`forum-moderation`) exposing `{ banned, expiresAt }` while actively banned,
+ *   plus `reason` for the account itself and those who may ban;
+ * - a sign-in guard refusing banned accounts;
  * - `uiSlots` (`post.actions`, `user.profile.tabs`);
- * - `extActions` under `/api/forum/ext/forum-moderation/{report,queue,resolve,ban,unban,logs}`.
+ * - `extActions` under `/api/forum/ext/forum-moderation/{report,queue,resolve,reopen,can-ban,ban,unban,logs}`.
  */
 export class ForumModerationPlugin extends definePlugin({
 	id: 'moderation',
@@ -332,7 +369,19 @@ export class ForumModerationPlugin extends definePlugin({
 			id: MODERATION_POLICY_ID,
 			evaluate: ({ principal, action }) => {
 				if (!isBannedWrite(action)) return 'abstain'
-				return this.activeBanOf(principal.userId) !== null ? 'deny' : 'abstain'
+				return this.banHolding(principal) !== null ? 'deny' : 'abstain'
+			},
+		})
+
+		forum.registerSignInGuard({
+			id: MODERATION_POLICY_ID,
+			refuse: (userId) => {
+				const ban = this.activeBanOf(userId)
+				return ban === null
+					? null
+					: failure('forbidden', 'ban.cannot_sign_in', {
+							until: ban.expiresAt?.toISOString() ?? '',
+						})
 			},
 		})
 
@@ -341,10 +390,22 @@ export class ForumModerationPlugin extends definePlugin({
 			beforeWrite: (event) => this.onBeforeWrite(event),
 		})
 
+		this.ctx.onDispose(
+			forum.registerModerationLogger(MODERATION_EXT_ID, async (entry) => {
+				await this.ctx.db.insert(moderationLogs).values({
+					actorId: entry.actorId,
+					action: entry.action,
+					targetType: entry.targetType,
+					targetId: entry.targetId,
+					detail: entry.detail ?? null,
+				})
+			}),
+		)
+
 		forum.registerEntityExtension({
 			id: MODERATION_EXT_ID,
 			entity: 'user',
-			load: (userIds) => this.userBanSummaries(userIds),
+			load: (userIds, viewer) => this.userBanSummaries(userIds, viewer),
 		})
 
 		forum.registerUiSlots({
@@ -385,6 +446,29 @@ export class ForumModerationPlugin extends definePlugin({
 			input: ResolveInput,
 			output: ModerationReportItem,
 			handle: ({ principal, input }) => this.resolveReport(principal, input),
+		})
+
+		api.registerExtAction({
+			extId: MODERATION_EXT_ID,
+			action: 'reopen',
+			method: 'POST',
+			login: true,
+			input: ReopenInput,
+			output: ModerationReportItem,
+			handle: ({ principal, input }) => this.reopenReport(principal, input.reportId),
+		})
+
+		api.registerExtAction({
+			extId: MODERATION_EXT_ID,
+			action: 'can-ban',
+			method: 'GET',
+			login: true,
+			input: CanBanInput,
+			output: CanBanResult,
+			handle: async ({ principal, input }) => {
+				const bannable = await this.bannableBy(principal, input.userId)
+				return Result.ok({ canBan: bannable.isOk() })
+			},
 		})
 
 		api.registerExtAction({
@@ -439,8 +523,7 @@ export class ForumModerationPlugin extends definePlugin({
 		}
 	}
 
-	private activeBanOf(userId: string | null): ActiveBan | null {
-		if (userId === null) return null
+	private activeBanOf(userId: string): ActiveBan | null {
 		const ban = this.activeBans.get(userId)
 		if (!ban) return null
 		if (ban.expiresAt !== null && ban.expiresAt.getTime() <= Date.now()) {
@@ -450,8 +533,17 @@ export class ForumModerationPlugin extends definePlugin({
 		return ban
 	}
 
+	/** The ban holding the principal back: its own, or for a bot its owner's. */
+	private banHolding(principal: Principal): ActiveBan | null {
+		for (const userId of accountableIds(principal)) {
+			const ban = this.activeBanOf(userId)
+			if (ban) return ban
+		}
+		return null
+	}
+
 	private onBeforeWrite(event: PostBeforeWriteEvent): PostHookRejection | void {
-		if (this.activeBanOf(event.principal.userId) !== null) {
+		if (this.banHolding(event.principal) !== null) {
 			return failure('forbidden', 'ban.cannot_post')
 		}
 		const words = this.ctx.config.blockedWords
@@ -482,14 +574,20 @@ export class ForumModerationPlugin extends definePlugin({
 		return undefined
 	}
 
-	private userBanSummaries(userIds: readonly string[]): Promise<Map<string, UserBanStatusDto>> {
+	private userBanSummaries(
+		userIds: readonly string[],
+		viewer: Principal,
+	): Promise<Map<string, UserBanStatusDto>> {
 		const out = new Map<string, UserBanStatusDto>()
+		const mayBan = this.forum.can(viewer, BAN_NODE)
 		for (const userId of userIds) {
 			const ban = this.activeBanOf(userId)
 			if (!ban) continue
+			// The reason is a note to the account and to moderators, not to every visitor.
+			const reason = mayBan || viewer.userId === userId ? { reason: ban.reason } : {}
 			out.set(userId, {
 				banned: true,
-				reason: ban.reason,
+				...reason,
 				expiresAt: ban.expiresAt === null ? null : ban.expiresAt.toISOString(),
 			})
 		}
@@ -528,7 +626,8 @@ export class ForumModerationPlugin extends definePlugin({
 	private toReportDto(
 		row: ReportRow,
 		usersById: ReadonlyMap<string, UserDto>,
-	): ModerationReportDto {
+		target: ReportTarget,
+	): ModerationReportItem {
 		return {
 			id: row.id,
 			targetType: row.targetType,
@@ -549,7 +648,78 @@ export class ForumModerationPlugin extends definePlugin({
 					: (usersById.get(row.resolvedBy) ?? placeholderUser(row.resolvedBy)),
 			resolvedAt: row.resolvedAt === null ? null : row.resolvedAt.toISOString(),
 			createdAt: row.createdAt.toISOString(),
+			target,
 		}
+	}
+
+	private async reportItems(
+		rows: readonly ReportRow[],
+		viewer: Principal,
+	): Promise<ModerationReportItem[]> {
+		if (rows.length === 0) return []
+		const threadIds = rows
+			.map((row) => row.threadId)
+			.filter((threadId): threadId is string => threadId !== null)
+		const [usersById, summaries, openCounts] = await Promise.all([
+			this.resolveUsers(
+				rows.flatMap((row) => [row.reporterId, row.targetAuthorId, row.resolvedBy]),
+				viewer,
+			),
+			threadIds.length === 0 ? [] : this.forum.getThreadSummaries(viewer, threadIds),
+			this.ctx.db
+				.select({ targetId: reports.targetId, value: count() })
+				.from(reports)
+				.where(
+					and(
+						eq(reports.status, 'open'),
+						inArray(
+							reports.targetId,
+							rows.map((row) => row.targetId),
+						),
+					),
+				)
+				.groupBy(reports.targetId),
+		])
+		const threadsById = new Map(summaries.map((thread) => [thread.id, thread]))
+		const openByTarget = new Map(openCounts.map((row) => [row.targetId, row.value]))
+		return Promise.all(
+			rows.map(async (row) => {
+				const openOnTarget = openByTarget.get(row.targetId) ?? 0
+				if (row.targetType === 'message') {
+					return this.toReportDto(row, usersById, {
+						title: null,
+						excerpt: row.targetExcerpt,
+						floor: null,
+						opening: false,
+						replyCount: 0,
+						otherOpenReports: Math.max(0, openOnTarget - (row.status === 'open' ? 1 : 0)),
+					})
+				}
+				const postId =
+					row.targetType === 'thread'
+						? row.threadId === null
+							? null
+							: await this.forum.openingPostIdOf(row.threadId)
+						: (row.postId ?? row.targetId)
+				const located = postId === null ? null : await this.forum.locatePost(viewer, postId)
+				const post = located?.isOk() ? located.value : null
+				const thread = row.threadId === null ? undefined : threadsById.get(row.threadId)
+				return this.toReportDto(row, usersById, {
+					title: thread?.title ?? null,
+					excerpt: post === null ? null : markdownExcerpt(post.body, EXCERPT_LENGTH),
+					floor: post?.postNumber ?? null,
+					opening: row.targetType === 'thread' || post?.postNumber === 1,
+					replyCount: thread?.replyCount ?? 0,
+					otherOpenReports: Math.max(0, openOnTarget - (row.status === 'open' ? 1 : 0)),
+				})
+			}),
+		)
+	}
+
+	private async reportItem(row: ReportRow, viewer: Principal): Promise<ModerationReportItem> {
+		const [item] = await this.reportItems([row], viewer)
+		if (!item) throw new Error('Report has no item')
+		return item
 	}
 
 	/** Submits a member report against a visible post or thread, guarding against duplicate open reports. */
@@ -566,7 +736,7 @@ export class ForumModerationPlugin extends definePlugin({
 		if (reporterId === null) {
 			return Result.err(failure('unauthenticated', 'auth.required'))
 		}
-		if (this.activeBanOf(reporterId) !== null) {
+		if (this.banHolding(principal) !== null) {
 			return Result.err(failure('forbidden', 'ban.cannot_act'))
 		}
 
@@ -582,20 +752,45 @@ export class ForumModerationPlugin extends definePlugin({
 			)
 		}
 
-		const lookupPostId = input.postId ?? input.targetId
-		if (!lookupPostId) {
-			return Result.err(failure('invalid', 'report.no_target'))
-		}
-
-		const located = await this.forum.locatePost(principal, lookupPostId)
-		if (located.isErr()) return Result.err(located.error)
-
 		const targetType: ModerationTargetType = input.targetType ?? 'post'
-		const threadId = located.value.threadId
-		const postId = located.value.postId
-		const targetId = targetType === 'thread' ? threadId : postId
-		const storedPostId = targetType === 'post' ? postId : null
-		const targetAuthorId = located.value.resource.authorId ?? null
+		let threadId: string | null
+		let targetId: string
+		let storedPostId: string | null
+		let targetAuthorId: string | null
+		let targetExcerpt: string | null = null
+
+		if (targetType === 'message') {
+			const messageId = input.targetId
+			if (!messageId) {
+				return Result.err(failure('invalid', 'report.no_target'))
+			}
+			const found = await this.forum.lookupReportableMessage(principal, messageId)
+			if (found === null) {
+				return Result.err(failure('not_found', 'entity.not_found', { entity: 'message' }))
+			}
+			if (found.authorId === reporterId) {
+				return Result.err(failure('invalid', 'report.self'))
+			}
+			threadId = null
+			targetId = found.id
+			storedPostId = null
+			targetAuthorId = found.authorId
+			targetExcerpt = found.body
+		} else {
+			const lookupPostId = input.postId ?? input.targetId
+			if (!lookupPostId) {
+				return Result.err(failure('invalid', 'report.no_target'))
+			}
+
+			const located = await this.forum.locatePost(principal, lookupPostId)
+			if (located.isErr()) return Result.err(located.error)
+
+			threadId = located.value.threadId
+			const postId = located.value.postId
+			targetId = targetType === 'thread' ? threadId : postId
+			storedPostId = targetType === 'post' ? postId : null
+			targetAuthorId = located.value.resource.authorId ?? null
+		}
 
 		return this.ctx.db.transaction(async (tx) => {
 			const [duplicate] = await tx
@@ -623,6 +818,7 @@ export class ForumModerationPlugin extends definePlugin({
 					threadId,
 					postId: storedPostId,
 					targetAuthorId,
+					targetExcerpt,
 					reason,
 					status: 'open',
 				})
@@ -653,7 +849,7 @@ export class ForumModerationPlugin extends definePlugin({
 	async listQueue(
 		principal: Principal,
 		options: { status?: string; page?: number; pageSize?: number } = {},
-	): Promise<ForumResult<ModerationQueuePageDto>> {
+	): Promise<ForumResult<ModerationQueueResult>> {
 		const staff = this.ensureStaff(principal, REPORTS_NODE)
 		if (staff.isErr()) return Result.err(staff.error)
 
@@ -676,13 +872,8 @@ export class ForumModerationPlugin extends definePlugin({
 				.offset((page - 1) * pageSize),
 		])
 
-		const usersById = await this.resolveUsers(
-			rows.flatMap((row) => [row.reporterId, row.targetAuthorId, row.resolvedBy]),
-			principal,
-		)
-
 		return Result.ok({
-			items: rows.map((row) => this.toReportDto(row, usersById)),
+			items: await this.reportItems(rows, principal),
 			page,
 			pageSize,
 			total: totalRow?.value ?? 0,
@@ -690,23 +881,24 @@ export class ForumModerationPlugin extends definePlugin({
 		})
 	}
 
-	/** Resolves or dismisses a report, optionally deleting the reported post or thread first. */
+	/**
+	 * Resolves or dismisses an open report, optionally deleting what it points at. The report is
+	 * claimed first, so two moderators cannot settle it twice, and reopened if the deletion fails.
+	 */
 	async resolveReport(
 		principal: Principal,
 		input: Readonly<{
 			reportId: string
 			decision: 'resolved' | 'dismissed'
 			deleteTarget?: boolean
+			deleteThread?: boolean
 			note?: string
 		}>,
-	): Promise<ForumResult<ModerationReportDto>> {
+	): Promise<ForumResult<ModerationReportItem>> {
 		const staff = this.ensureStaff(principal, REPORTS_NODE)
 		if (staff.isErr()) return Result.err(staff.error)
 		const actorId = staff.value
 
-		if (!isEntityId(input.reportId)) {
-			return Result.err(failure('not_found', 'entity.not_found', { entity: 'report' }))
-		}
 		if (input.note !== undefined && Array.from(input.note.trim()).length > NOTE_MAX_LENGTH) {
 			return Result.err(
 				failure('invalid', 'field.too_long', { field: 'resolution_note', max: NOTE_MAX_LENGTH }),
@@ -714,79 +906,174 @@ export class ForumModerationPlugin extends definePlugin({
 		}
 		const note = cleanText(input.note, NOTE_MAX_LENGTH)
 
-		const [existing] = await this.ctx.db
-			.select()
-			.from(reports)
-			.where(eq(reports.id, input.reportId))
-			.limit(1)
+		const existing = await this.findReport(input.reportId)
 		if (!existing) {
 			return Result.err(failure('not_found', 'entity.not_found', { entity: 'report' }))
 		}
 
 		const deleteTarget = input.decision === 'resolved' && input.deleteTarget === true
+		if (deleteTarget && existing.targetType === 'message') {
+			return Result.err(failure('invalid', 'report.undeletable'))
+		}
+		const [claimed] = await this.ctx.db
+			.update(reports)
+			.set({
+				status: input.decision,
+				resolutionNote: note,
+				resolvedBy: actorId,
+				resolvedAt: new Date(),
+			})
+			.where(and(eq(reports.id, existing.id), eq(reports.status, 'open')))
+			.returning()
+		if (!claimed) return Result.err(failure('conflict', 'report.handled'))
+
+		let removedThread = false
 		if (deleteTarget) {
-			if (existing.targetType === 'thread') {
-				const deleted = await this.forum.deleteThread(principal, existing.threadId)
-				if (deleted.isErr() && deleted.error.code !== 'not_found') {
+			const release = () =>
+				this.ctx.db
+					.update(reports)
+					.set({ status: 'open', resolutionNote: null, resolvedBy: null, resolvedAt: null })
+					.where(eq(reports.id, claimed.id))
+			try {
+				const deleted = await this.deleteTargetOf(principal, claimed, input.deleteThread === true)
+				if (deleted.isErr()) {
+					await release()
 					return Result.err(deleted.error)
 				}
-			} else {
-				const targetPostId = existing.postId ?? existing.targetId
-				const deleted = await this.forum.deletePost(principal, targetPostId)
-				if (deleted.isErr()) {
-					if (deleted.error.code === 'conflict') {
-						// Reporting the opening post and choosing "delete target" deletes the whole thread.
-						const threadDeleted = await this.forum.deleteThread(principal, existing.threadId)
-						if (threadDeleted.isErr() && threadDeleted.error.code !== 'not_found') {
-							return Result.err(threadDeleted.error)
-						}
-					} else if (deleted.error.code !== 'not_found') {
-						return Result.err(deleted.error)
-					}
-				}
+				removedThread = deleted.value === 'thread'
+			} catch (error) {
+				await release()
+				throw error
 			}
 		}
 
-		const now = new Date()
-		const logAction =
-			input.decision === 'dismissed'
-				? 'report.dismissed'
-				: deleteTarget
-					? 'report.resolved_deleted'
-					: 'report.resolved'
-
-		const updated = await this.ctx.db.transaction(async (tx) => {
-			const [row] = await tx
-				.update(reports)
-				.set({
-					status: input.decision,
-					resolutionNote: note,
-					resolvedBy: actorId,
-					resolvedAt: now,
-				})
-				.where(eq(reports.id, existing.id))
-				.returning()
-			if (!row) return null
-
+		await this.ctx.db.transaction(async (tx) => {
+			if (deleteTarget) {
+				// What the other open reports point at is gone too: one decision covers them.
+				await tx
+					.update(reports)
+					.set({
+						status: 'resolved',
+						resolutionNote: note,
+						resolvedBy: actorId,
+						resolvedAt: claimed.resolvedAt,
+					})
+					.where(
+						and(
+							eq(reports.status, 'open'),
+							removedThread && claimed.threadId !== null
+								? eq(reports.threadId, claimed.threadId)
+								: and(
+										eq(reports.targetType, claimed.targetType),
+										eq(reports.targetId, claimed.targetId),
+									),
+						),
+					)
+			}
 			await tx.insert(moderationLogs).values({
 				actorId,
-				action: logAction,
-				targetType: existing.targetType,
-				targetId: existing.targetId,
+				action:
+					input.decision === 'dismissed'
+						? 'report.dismissed'
+						: deleteTarget
+							? 'report.resolved_deleted'
+							: 'report.resolved',
+				targetType: claimed.targetType,
+				targetId: claimed.targetId,
 				detail: note,
+			})
+		})
+
+		return Result.ok(await this.reportItem(claimed, principal))
+	}
+
+	/**
+	 * Deletes the reported content, answering what went. Anything that takes a whole thread with it
+	 * needs `wholeThread`; content that is already gone counts as deleted.
+	 */
+	private async deleteTargetOf(
+		principal: Principal,
+		report: ReportRow,
+		wholeThread: boolean,
+	): Promise<ForumResult<'post' | 'thread'>> {
+		if (report.targetType === 'message' || report.threadId === null) {
+			return Result.err(failure('invalid', 'report.undeletable'))
+		}
+		const postId = report.targetType === 'post' ? (report.postId ?? report.targetId) : null
+		const located = postId === null ? null : await this.forum.locatePost(principal, postId)
+		const takesThread = postId === null || (located?.isOk() && located.value.postNumber === 1)
+		if (takesThread && !wholeThread) {
+			return Result.err(failure('conflict', 'post.opening_undeletable'))
+		}
+		const deleted = takesThread
+			? await this.forum.deleteThread(principal, report.threadId)
+			: await this.forum.deletePost(principal, postId)
+		if (deleted.isErr() && deleted.error.code !== 'not_found') return Result.err(deleted.error)
+		return Result.ok(takesThread ? 'thread' : 'post')
+	}
+
+	private async findReport(reportId: string): Promise<ReportRow | undefined> {
+		if (!isEntityId(reportId)) return undefined
+		const [row] = await this.ctx.db.select().from(reports).where(eq(reports.id, reportId)).limit(1)
+		return row
+	}
+
+	/** Puts a settled report back in the queue. An open one is returned as it is. */
+	async reopenReport(
+		principal: Principal,
+		reportId: string,
+	): Promise<ForumResult<ModerationReportItem>> {
+		const staff = this.ensureStaff(principal, REPORTS_NODE)
+		if (staff.isErr()) return Result.err(staff.error)
+		const existing = await this.findReport(reportId)
+		if (!existing) {
+			return Result.err(failure('not_found', 'entity.not_found', { entity: 'report' }))
+		}
+
+		const reopened = await this.ctx.db.transaction(async (tx) => {
+			const [row] = await tx
+				.update(reports)
+				.set({ status: 'open', resolutionNote: null, resolvedBy: null, resolvedAt: null })
+				.where(and(eq(reports.id, existing.id), ne(reports.status, 'open')))
+				.returning()
+			if (!row) return null
+			await tx.insert(moderationLogs).values({
+				actorId: staff.value,
+				action: 'report.reopened',
+				targetType: row.targetType,
+				targetId: row.targetId,
+				detail: null,
 			})
 			return row
 		})
-		if (!updated) return Result.err(failure('not_found', 'entity.not_found', { entity: 'report' }))
-
-		const usersById = await this.resolveUsers(
-			[updated.reporterId, updated.targetAuthorId, updated.resolvedBy],
-			principal,
-		)
-		return Result.ok(this.toReportDto(updated, usersById))
+		return Result.ok(await this.reportItem(reopened ?? existing, principal))
 	}
 
-	/** Bans a user (forbidding self or admins), updates the sync ban map and revokes live sessions. */
+	/** The acting moderator's ID, if they may ban (or change the ban of) this account. */
+	private async bannableBy(principal: Principal, userId: string): Promise<ForumResult<string>> {
+		const staff = this.ensureStaff(principal, BAN_NODE)
+		if (staff.isErr()) return staff
+
+		if (!isEntityId(userId)) {
+			return Result.err(failure('not_found', 'entity.not_found', { entity: 'user' }))
+		}
+		if (staff.value === userId) {
+			return Result.err(failure('forbidden', 'ban.self'))
+		}
+		const targetPrincipal = await this.forum.principalOf(userId)
+		if (targetPrincipal.roles.includes('admin')) {
+			return Result.err(failure('forbidden', 'ban.admin'))
+		}
+		if (!this.forum.outranks(principal, targetPrincipal)) {
+			return Result.err(failure('forbidden', 'ban.outranked'))
+		}
+		return staff
+	}
+
+	/**
+	 * Bans a user (forbidding self or admins), or changes the reason and end of the ban they are
+	 * under, and ends their sessions.
+	 */
 	async banUser(
 		principal: Principal,
 		input: Readonly<{
@@ -795,16 +1082,9 @@ export class ForumModerationPlugin extends definePlugin({
 			durationHours?: number
 		}>,
 	): Promise<ForumResult<BanResult>> {
-		const staff = this.ensureStaff(principal, BAN_NODE)
-		if (staff.isErr()) return Result.err(staff.error)
-		const actorId = staff.value
-
-		if (!isEntityId(input.userId)) {
-			return Result.err(failure('not_found', 'entity.not_found', { entity: 'user' }))
-		}
-		if (actorId === input.userId) {
-			return Result.err(failure('forbidden', 'ban.self'))
-		}
+		const bannable = await this.bannableBy(principal, input.userId)
+		if (bannable.isErr()) return Result.err(bannable.error)
+		const actorId = bannable.value
 
 		const reason = cleanText(input.reason, REASON_MAX_LENGTH)
 		if (reason === null) {
@@ -815,29 +1095,15 @@ export class ForumModerationPlugin extends definePlugin({
 			)
 		}
 
-		if (
-			input.durationHours !== undefined &&
-			(!Number.isFinite(input.durationHours) || input.durationHours <= 0)
-		) {
-			return Result.err(failure('invalid', 'ban.duration'))
-		}
-
 		const targetUser = await this.forum.getUser(input.userId, principal)
 		if (targetUser.isErr()) return Result.err(targetUser.error)
-
-		const targetPrincipal = await this.forum.principalOf(input.userId)
-		if (targetPrincipal.roles.includes('admin')) {
-			return Result.err(failure('forbidden', 'ban.admin'))
-		}
-		if (!this.forum.outranks(principal, targetPrincipal)) {
-			return Result.err(failure('forbidden', 'ban.outranked'))
-		}
 
 		const now = new Date()
 		const expiresAt =
 			input.durationHours === undefined
 				? null
 				: new Date(now.getTime() + Math.max(1, Math.round(input.durationHours * 3_600_000)))
+		const action = this.activeBanOf(input.userId) === null ? 'user.banned' : 'user.ban_updated'
 
 		await this.ctx.db.transaction(async (tx) => {
 			await tx
@@ -865,7 +1131,7 @@ export class ForumModerationPlugin extends definePlugin({
 
 			await tx.insert(moderationLogs).values({
 				actorId,
-				action: 'user.banned',
+				action,
 				targetType: 'user',
 				targetId: input.userId,
 				detail:
@@ -884,7 +1150,7 @@ export class ForumModerationPlugin extends definePlugin({
 		})
 
 		const auth: ForumAuth = this.auth
-		const revokedSessions = await auth.revokeUserSessions(input.userId)
+		const revokedSessions = await auth.revokeUserSessions(input.userId, 'ban')
 
 		return Result.ok({
 			userId: input.userId,
@@ -946,7 +1212,7 @@ export class ForumModerationPlugin extends definePlugin({
 	async listLogs(
 		principal: Principal,
 		options: { page?: number; pageSize?: number } = {},
-	): Promise<ForumResult<ModerationLogPageDto>> {
+	): Promise<ForumResult<ModerationLogsResult>> {
 		const staff = this.ensureStaff(principal, REPORTS_NODE)
 		if (staff.isErr()) return Result.err(staff.error)
 
@@ -961,26 +1227,55 @@ export class ForumModerationPlugin extends definePlugin({
 				.offset((page - 1) * pageSize),
 		])
 
-		const usersById = await this.resolveUsers(
-			rows.flatMap((row) =>
-				row.targetType === 'user' ? [row.actorId, row.targetId] : [row.actorId],
+		const postIds = rows.flatMap((row) => (row.targetType === 'post' ? [row.targetId] : []))
+		const [usersById, postReports] = await Promise.all([
+			this.resolveUsers(
+				rows.flatMap((row) =>
+					row.targetType === 'user' ? [row.actorId, row.targetId] : [row.actorId],
+				),
+				principal,
 			),
-			principal,
+			// The log names a post by ID; the reports about it know its thread.
+			postIds.length === 0
+				? []
+				: this.ctx.db
+						.select({ postId: reports.targetId, threadId: reports.threadId })
+						.from(reports)
+						.where(and(eq(reports.targetType, 'post'), inArray(reports.targetId, postIds))),
+		])
+		const threadOfPost = new Map(
+			postReports.flatMap((row) =>
+				row.threadId === null ? [] : ([[row.postId, row.threadId]] as const),
+			),
 		)
+		const threadIdOf = (row: (typeof rows)[number]) =>
+			row.targetType === 'thread' ? row.targetId : threadOfPost.get(row.targetId)
+		const summaries = await this.forum.getThreadSummaries(
+			principal,
+			rows.map(threadIdOf).filter((id) => id !== undefined),
+		)
+		const titles = new Map(summaries.map((thread) => [thread.id, thread.title]))
 
-		const items: ModerationLogDto[] = rows.map((row) => ({
-			id: row.id,
-			actor: usersById.get(row.actorId) ?? placeholderUser(row.actorId),
-			action: row.action,
-			targetType: row.targetType,
-			targetId: row.targetId,
-			targetUser:
-				row.targetType === 'user'
-					? (usersById.get(row.targetId) ?? placeholderUser(row.targetId))
-					: null,
-			detail: row.detail,
-			createdAt: row.createdAt.toISOString(),
-		}))
+		const items: ModerationLogItem[] = rows.map((row) => {
+			const threadId = threadIdOf(row)
+			const title = threadId === undefined ? undefined : titles.get(threadId)
+			const path = row.targetType === 'post' ? `/t/${threadId}/${row.targetId}` : `/t/${threadId}`
+			return {
+				id: row.id,
+				actor: usersById.get(row.actorId) ?? placeholderUser(row.actorId),
+				action: row.action,
+				targetType: row.targetType,
+				targetId: row.targetId,
+				targetUser:
+					row.targetType === 'user'
+						? (usersById.get(row.targetId) ?? placeholderUser(row.targetId))
+						: null,
+				targetTitle: title ?? null,
+				targetPath: title === undefined ? null : path,
+				detail: row.detail,
+				createdAt: row.createdAt.toISOString(),
+			}
+		})
 
 		return Result.ok({
 			items,

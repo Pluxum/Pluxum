@@ -9,17 +9,7 @@ import type {
 	ThreadDto,
 	UserDto,
 } from '@pluxum/domain'
-import {
-	Component,
-	createContext,
-	createElement,
-	Suspense,
-	useContext,
-	type ComponentType,
-	type Context,
-	type ErrorInfo,
-	type ReactNode,
-} from 'react'
+import { Component, createElement, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
 
 import type { InsertAttachment, WebPluginEditorHost } from './web-host.ts'
 
@@ -315,24 +305,6 @@ export function defineWebPluginPage<TData, TDetail = undefined, TContext = unkno
 	return spec
 }
 
-export interface WebPluginCommandSpec {
-	readonly id: string
-	readonly label: string
-	readonly run: () => void | Promise<void>
-}
-
-export interface WebPluginHotkeySpec {
-	readonly key: string
-	readonly label: string
-	readonly run: () => void
-}
-
-export interface WebPluginAdminPageSpec {
-	readonly path: string
-	readonly title: string
-	readonly component: unknown
-}
-
 /**
  * `composer.editor`: what a plugin adds to the rich-text editor. It hands over Tiptap extensions
  * (new marks, nodes, input rules, suggestion popups) that must only write Markdown the forum's
@@ -359,12 +331,9 @@ export interface WebPluginSpec {
 	 * plugins page; until then the host picks the one whose extension ID sorts first.
 	 */
 	readonly replace?: WebPluginReplacements
-	readonly commands?: readonly WebPluginCommandSpec[]
-	readonly hotkeys?: readonly WebPluginHotkeySpec[]
-	readonly admin?: Readonly<{ pages?: readonly WebPluginAdminPageSpec[] }>
 }
 
-/** Declares frontend slot contributions, pages, replaceable components, and admin views. */
+/** Declares frontend slot contributions, pages, editor extensions, and replaceable components. */
 export function defineWebPlugin<const TSpec extends WebPluginSpec>(spec: TSpec): Readonly<TSpec> {
 	return Object.freeze(spec)
 }
@@ -389,48 +358,6 @@ export function isWebPluginModule(value: unknown): value is WebPluginModule {
 	if (typeof value !== 'object' || value === null) return false
 	const plugins: unknown = Reflect.get(value, 'webPlugins')
 	return typeof plugins === 'object' && plugins !== null && !Array.isArray(plugins)
-}
-
-export interface RegisteredWebPluginEntry {
-	readonly id: string
-	readonly spec: WebPluginSpec
-}
-
-export interface WebPluginRuntimeValue {
-	readonly epoch: number
-	readonly plugins: readonly RegisteredWebPluginEntry[]
-	readonly pluginConfigs: Readonly<Record<string, unknown>>
-	readonly forum: Readonly<Record<string, unknown>>
-}
-
-const DEFAULT_RUNTIME_VALUE: WebPluginRuntimeValue = Object.freeze({
-	epoch: 1,
-	plugins: Object.freeze([]),
-	pluginConfigs: Object.freeze({}),
-	forum: Object.freeze({}),
-})
-
-export const WebPluginContext: Context<WebPluginRuntimeValue> =
-	createContext<WebPluginRuntimeValue>(DEFAULT_RUNTIME_VALUE)
-
-export function WebPluginProvider(props: {
-	readonly value: WebPluginRuntimeValue
-	readonly children: ReactNode
-}): ReactNode {
-	return createElement(WebPluginContext.Provider, { value: props.value }, props.children)
-}
-
-export function useForum(): Readonly<Record<string, unknown>> {
-	return useContext(WebPluginContext).forum
-}
-
-export function usePluginConfig(pluginId: string): Readonly<Record<string, unknown>> | undefined {
-	const { pluginConfigs } = useContext(WebPluginContext)
-	// Own keys only: `toString` or `__proto__` must never resolve to a prototype member.
-	if (!Object.hasOwn(pluginConfigs, pluginId)) return undefined
-	const cfg = pluginConfigs[pluginId]
-	if (typeof cfg !== 'object' || cfg === null || Array.isArray(cfg)) return undefined
-	return Object.fromEntries(Object.entries(cfg))
 }
 
 export interface PluginErrorBoundaryProps {
@@ -480,36 +407,6 @@ export class PluginErrorBoundary extends Component<
 		}
 		return this.props.children ?? null
 	}
-}
-
-export function PluginSlot(props: {
-	readonly name: CoreSlot | (string & {})
-	readonly slotProps?: Readonly<Record<string, unknown>>
-	readonly fallback?: ReactNode
-}): ReactNode {
-	const { plugins } = useContext(WebPluginContext)
-	const entries: ReactNode[] = []
-
-	for (const entry of plugins) {
-		const rawComponent = entry.spec.slots?.[props.name]
-		if (typeof rawComponent !== 'function') continue
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked function component
-		const SlotComponent = rawComponent as ComponentType<Readonly<Record<string, unknown>>>
-		entries.push(
-			createElement(
-				PluginErrorBoundary,
-				{ key: `${entry.id}:${props.name}`, pluginId: entry.id, fallback: props.fallback },
-				createElement(
-					Suspense,
-					{ fallback: props.fallback ?? null },
-					createElement(SlotComponent, props.slotProps ?? {}),
-				),
-			),
-		)
-	}
-
-	if (entries.length === 0) return null
-	return createElement('div', { 'data-plugin-slot': props.name }, ...entries)
 }
 
 export * from './web-host.ts'

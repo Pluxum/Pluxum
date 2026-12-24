@@ -7,11 +7,12 @@ import { webPluginLoaders } from 'virtual:pluxum/web-plugins'
 const specs = new Map<string, WebPluginSpec>()
 let loading: Promise<void> | null = null
 
-async function loadOne(load: () => Promise<unknown>): Promise<unknown> {
+async function loadOne(id: string, load: () => Promise<unknown>): Promise<unknown> {
 	try {
 		return await load()
-	} catch {
+	} catch (error) {
 		// A plugin whose web entry fails to load leaves its slots empty; the forum still renders.
+		console.error(`Failed to load built-in web plugin "${id}"`, error)
 		return null
 	}
 }
@@ -19,7 +20,9 @@ async function loadOne(load: () => Promise<unknown>): Promise<unknown> {
 /** Loads every built-in web entry once per process (server) or page (browser). */
 export function loadWebPlugins(): Promise<void> {
 	loading ??= (async () => {
-		const modules = await Promise.all(Object.values(webPluginLoaders).map(loadOne))
+		const modules = await Promise.all(
+			Object.entries(webPluginLoaders).map(([id, load]) => loadOne(id, load)),
+		)
 		for (const module of modules) {
 			if (!isWebPluginModule(module)) continue
 			for (const [extId, spec] of Object.entries(module.webPlugins)) {

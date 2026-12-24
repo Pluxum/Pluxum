@@ -95,11 +95,7 @@ export function AnonymousRevealFooter({ post }: { post: PostDto }) {
 	const [loading, setLoading] = useState(false)
 	const [error, setError] = useState<string | undefined>(undefined)
 
-	const canReveal =
-		viewer !== null &&
-		(viewer.permissions.includes('anonymous.reveal') ||
-			viewer.roles.includes('moderator') ||
-			viewer.roles.includes('admin'))
+	const canReveal = viewer !== null && viewer.permissions.includes('anonymous.reveal')
 
 	if (post.number !== 1 || context === null || !isAnonymousThread(context.thread) || !canReveal) {
 		return null

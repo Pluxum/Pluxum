@@ -17,10 +17,6 @@ export type ContentRendererContribution = Readonly<{
 
 export type RenderedBody = Readonly<{ html: string; format: BodyFormat }>
 
-/**
- * Everything a post may contain, whatever a renderer emits. Tags outside the list are dropped and
- * their text kept; scripts and styles are dropped with their content.
- */
 /** Files the forum serves itself; the only images a post may show (see forum-markdown). */
 export const FORUM_FILE =
 	/^\/api\/forum\/ext\/[a-z][a-z0-9-]{0,63}\/files\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
@@ -33,6 +29,10 @@ function cellAlign(tagName: string, attribs: sanitizeHtml.Attributes): sanitizeH
 	return { tagName, attribs: align !== undefined && ALIGNMENTS.has(align) ? { align } : {} }
 }
 
+/**
+ * Everything a post may contain, whatever a renderer emits. Tags outside the list are dropped and
+ * their text kept; scripts and styles are dropped with their content.
+ */
 const ALLOWED: sanitizeHtml.IOptions = {
 	allowedTags: [
 		// Blocks
@@ -110,6 +110,9 @@ export function sanitizePostHtml(html: string): string {
 	return sanitizeHtml(html, ALLOWED)
 }
 
+/** A renderer's output past this many characters is not used; the post is shown as plain text. */
+export const RENDERED_HTML_MAX = 1_000_000
+
 /** Source text as HTML without any markup. */
 export const escapePlainText = escapeHtml
 
@@ -164,6 +167,9 @@ export class ContentRendererRegistry {
 			try {
 				const html = renderer.render(source)
 				if (typeof html !== 'string') throw new TypeError('The renderer returned no HTML')
+				if (html.length > RENDERED_HTML_MAX) {
+					throw new RangeError(`The renderer returned ${html.length} characters of HTML`)
+				}
 				return { html: sanitizePostHtml(html), format: renderer.format }
 			} catch (error) {
 				onFailure(error, renderer.id)

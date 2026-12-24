@@ -55,29 +55,6 @@ export function createKeyring(pairs: readonly SecretKeyPair[], currentKid?: stri
 	return { currentKid: activeKid, keys }
 }
 
-export function addKeyToKeyring(
-	keyring: SecretKeyring,
-	pair: SecretKeyPair,
-	makeCurrent = true,
-): SecretKeyring {
-	return {
-		currentKid: makeCurrent ? pair.kid : keyring.currentKid,
-		keys: {
-			...keyring.keys,
-			[pair.kid]: pair,
-		},
-	}
-}
-
-export function removeKeyFromKeyring(keyring: SecretKeyring, kid: string): SecretKeyring {
-	if (kid === keyring.currentKid) {
-		throw new Error(`Cannot remove active currentKid "${kid}" from keyring`)
-	}
-	const nextKeys = { ...keyring.keys }
-	delete nextKeys[kid]
-	return { currentKid: keyring.currentKid, keys: nextKeys }
-}
-
 /**
  * Encrypts a plugin secret into a compact JWE (`ECDH-ES+A256KW` + `A256GCM`)
  * binding `{ kid, pluginId, secretKey }` in the JWE Protected Header (AAD).
@@ -139,18 +116,4 @@ export async function decryptSecret(
 	}
 
 	return new TextDecoder().decode(plaintext)
-}
-
-/** Re-encrypts an existing JWE secret under the keyring's current public key. */
-export async function reencryptSecret(
-	keyring: SecretKeyring,
-	scope: SecretScope,
-	jwe: string,
-): Promise<string> {
-	const plaintext = await decryptSecret(keyring, scope, jwe)
-	const current = keyring.keys[keyring.currentKid]
-	if (!current) {
-		throw new Error(`Current keyring kid "${keyring.currentKid}" not found`)
-	}
-	return encryptSecret(current.publicJwk, current.kid, scope, plaintext)
 }

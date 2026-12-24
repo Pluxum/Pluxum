@@ -1,7 +1,16 @@
 // Server-only: the agents plugin's own managed database.
 // Schema only: drizzle-kit loads this file as CommonJS, so no `import.meta` here.
 import { pluginSchema } from '@pluxum/sdk'
-import { boolean, index, jsonb, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import {
+	boolean,
+	index,
+	integer,
+	jsonb,
+	text,
+	timestamp,
+	uniqueIndex,
+	uuid,
+} from 'drizzle-orm/pg-core'
 
 export const agentsSchema = pluginSchema('agents')
 
@@ -11,6 +20,7 @@ export const botAccounts = agentsSchema.table('bot_accounts', {
 	ownerId: uuid('owner_id').notNull(),
 	description: text('description').notNull().default(''),
 	modelLabel: text('model_label').notNull().default(''),
+	disabledAt: timestamp('disabled_at', { withTimezone: true }),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
@@ -25,6 +35,7 @@ export const accessTokens = agentsSchema.table(
 		tokenHash: text('token_hash').notNull(),
 		scopes: jsonb('scopes').$type<string[]>().notNull(),
 		lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+		expiresAt: timestamp('expires_at', { withTimezone: true }),
 		revokedAt: timestamp('revoked_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 	},
@@ -44,6 +55,8 @@ export const webhooks = agentsSchema.table(
 		secret: text('secret').notNull(),
 		events: jsonb('events').$type<string[]>().notNull(),
 		enabled: boolean('enabled').notNull().default(true),
+		consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+		lastError: text('last_error'),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [index('webhooks_owner_idx').on(table.ownerId)],

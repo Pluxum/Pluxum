@@ -2,7 +2,28 @@ import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { formatDateTime, type TagTone } from '@pluxum/ui'
 
-import { formatOidcProviderName, isPlainObject, type AdminAuditEntry } from './admin-p4'
+import {
+	formatOidcProviderName,
+	isPlainObject,
+	type AdminAuditEntry,
+	type AdminOpsComponentKey,
+} from './admin-p4'
+
+export const ADMIN_COMPONENT_LABELS: Readonly<Record<AdminOpsComponentKey, MessageDescriptor>> = {
+	db: msg`数据库`,
+	redis: msg`Redis`,
+	cache: msg`缓存`,
+	storage: msg`存储`,
+	jobs: msg`任务队列`,
+	workers: msg`Worker 池`,
+}
+
+export function adminHealthTone(status: string | undefined): TagTone {
+	if (status === 'ok' || status === 'healthy') return 'success'
+	if (status === 'degraded' || status === 'warning') return 'warning'
+	if (status === 'error' || status === 'down') return 'danger'
+	return 'neutral'
+}
 
 export type PluginCategory =
 	| 'core'
@@ -232,9 +253,14 @@ export const AUDIT_ACTION_CATALOG: readonly AuditActionMeta[] = [
 	{ action: 'config.update_failed', label: msg`配置更新失败`, tone: 'danger' },
 	{ action: 'secret.set', label: msg`设置密钥`, tone: 'warning' },
 	{ action: 'secret.delete', label: msg`删除密钥`, tone: 'danger' },
-	{ action: 'user.banned', label: msg`封禁用户`, tone: 'danger' },
-	{ action: 'user.unbanned', label: msg`解封用户`, tone: 'success' },
-	{ action: 'report.created', label: msg`创建举报`, tone: 'warning' },
+	{ action: 'ops.redis-ping', label: msg`Redis 连通性检查`, tone: 'neutral' },
+	{ action: 'ops.search-reindex', label: msg`重建搜索索引`, tone: 'accent' },
+	{ action: 'ops.og-cache-clear', label: msg`清空 OG 缓存`, tone: 'warning' },
+	{ action: 'ops.mail-test', label: msg`发送测试邮件`, tone: 'neutral' },
+	{ action: 'ops.bounty-expire', label: msg`退回过期悬赏`, tone: 'accent' },
+	{ action: 'ops.digest-send', label: msg`立即发送周报`, tone: 'warning' },
+	{ action: 'ops.jobs-run-scheduled', label: msg`执行定时任务`, tone: 'accent' },
+	{ action: 'ops.recount', label: msg`重算计数`, tone: 'accent' },
 ]
 
 const AUDIT_ACTION_MAP = new Map<string, AuditActionMeta>(
@@ -266,8 +292,7 @@ export const AUDIT_TARGET_TYPES: ReadonlyArray<{
 	{ value: 'config', label: msg`配置` },
 	{ value: 'secret', label: msg`密钥` },
 	{ value: 'sudo', label: msg`提权会话` },
-	{ value: 'user', label: msg`用户` },
-	{ value: 'report', label: msg`举报` },
+	{ value: 'ops', label: msg`运维操作` },
 ]
 
 const AUDIT_TARGET_LABEL_MAP = new Map<string, MessageDescriptor>(

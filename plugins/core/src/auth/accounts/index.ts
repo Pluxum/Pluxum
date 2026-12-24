@@ -1,5 +1,6 @@
 import { GHOST_SUBJECT } from '../../removals.ts'
 import {
+	accountableIds,
 	errorDetail,
 	failure,
 	failureOf,
@@ -61,7 +62,7 @@ export const VERIFY_PAGE_PATH = '/verify-email'
 /** How long a confirmation link works. */
 const VERIFY_HOURS = 48
 
-/** What an account may not do before its address is confirmed: posting and interacting. */
+/** What an account, and every bot it runs, may not do before its address is confirmed. */
 const UNVERIFIED_DENIED: ReadonlySet<string> = new Set([
 	'thread.create',
 	'thread.edit',
@@ -75,9 +76,16 @@ const UNVERIFIED_DENIED: ReadonlySet<string> = new Set([
 	'polls.vote',
 	'collections.create',
 	'messages.send',
+	'messages.manage',
+	'follows.create',
+	'activitypub.follow',
+	'agents.manage',
+	'wiki.edit',
 ])
 
 const PASSWORD_MAX = 256
+/** How many times `loginsPerEmail` one email accepts from all addresses together. */
+const LOGINS_FROM_EVERYWHERE = 10
 
 const RegisterBody = z.object({
 	email: z.string(),
@@ -210,12 +218,17 @@ export class ForumAccountsPlugin extends definePlugin({
 			.from(accounts)
 			.where(isNull(accounts.emailVerifiedAt))
 		this.unverified = new Set(pending.map((row) => row.userId))
+		// Accounts from before a contact address had to be confirmed may still have one.
+		await Promise.all(pending.map((row) => this.forum.setContactEmail(row.userId, null)))
 
 		this.ctx.onDispose(
 			this.forum.registerPermissionPolicy({
 				id: `${ACCOUNTS_EXT_ID}.verification`,
 				evaluate: ({ principal, action }) =>
-					UNVERIFIED_DENIED.has(action) && this.mustVerify(principal.userId) ? 'deny' : 'abstain',
+					UNVERIFIED_DENIED.has(action) &&
+					accountableIds(principal).some((userId) => this.mustVerify(userId))
+						? 'deny'
+						: 'abstain',
 			}),
 		)
 		this.ctx.onDispose(
@@ -241,21 +254,7 @@ export class ForumAccountsPlugin extends definePlugin({
 		this.ctx.onDispose(
 			this.forum.registerUserRemoval({
 				id: `${ACCOUNTS_EXT_ID}.removal`,
-				remove: async ({ userId }) => {
-					await this.ctx.db.transaction(async (tx) => {
-						const gone = await tx
-							.delete(accounts)
-							.where(eq(accounts.userId, userId))
-							.returning({ id: accounts.id })
-						for (const { id } of gone) {
-							// oxlint-disable-next-line no-await-in-loop -- one account per user.
-							await tx.delete(passwordResets).where(eq(passwordResets.accountId, id))
-							// oxlint-disable-next-line no-await-in-loop -- one account per user.
-							await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, id))
-						}
-					})
-					this.unverified.delete(userId)
-				},
+				remove: ({ userId }) => this.removeLogin(userId),
 			}),
 		)
 
@@ -384,10 +383,11 @@ export class ForumAccountsPlugin extends definePlugin({
 			.then((rows) => rows.length > 0)
 		// Lost a race for the address: the forum user just made stays unused (no login reaches it).
 		if (!inserted) throw refuse('conflict', errorDetail('account.email_taken'))
-		await this.forum.setContactEmail(user.value.id, email)
 		if (verify) {
 			this.unverified.add(user.value.id)
 			await this.sendVerification({ id, email, emailKey })
+		} else {
+			await this.forum.setContactEmail(user.value.id, email)
 		}
 		this.ctx.log.info('account registered', { userId: user.value.id })
 		return this.signedIn(request, user.value.id, 201)
@@ -401,7 +401,7 @@ export class ForumAccountsPlugin extends definePlugin({
 		const email = normalizeEmail(body.email)
 		if (email === null || body.password.length === 0 || body.password.length > PASSWORD_MAX)
 			throw refuse('invalid', errorDetail('account.credentials'))
-		await this.limit('logins', email.toLowerCase())
+		await this.limitLogin(email.toLowerCase(), clientAddress(request))
 
 		const [account] = await this.ctx.db
 			.select()
@@ -431,6 +431,7 @@ export class ForumAccountsPlugin extends definePlugin({
 		const origin = auth.publicOrigin()
 		if (!mail?.canSend() || origin === null)
 			throw refuse('unavailable', errorDetail('account.reset_unavailable'))
+		await this.limitAddress('resets', clientAddress(request))
 		await this.limit('resets', email.toLowerCase())
 		const link = await this.resetLinkFor(email)
 		if (link !== null) {
@@ -461,7 +462,7 @@ export class ForumAccountsPlugin extends definePlugin({
 		if (!/^[\w-]{43}$/.test(body.token))
 			throw refuse('invalid', errorDetail('account.reset_invalid'))
 		const passwordHash = await hashPassword(body.password)
-		const userId = await this.ctx.db.transaction(async (tx) => {
+		const account = await this.ctx.db.transaction(async (tx) => {
 			// Taken in the same step as it is checked: a link works once.
 			const [taken] = await tx
 				.delete(passwordResets)
@@ -475,12 +476,12 @@ export class ForumAccountsPlugin extends definePlugin({
 			if (!taken) return null
 			// The link went to the account's address (a changed address drops old links), so
 			// following it confirms that address too.
-			const [account] = await tx
+			const [updated] = await tx
 				.update(accounts)
 				.set({ passwordHash, passwordChangedAt: new Date() })
 				.where(eq(accounts.id, taken.accountId))
-				.returning({ userId: accounts.userId, emailVerifiedAt: accounts.emailVerifiedAt })
-			if (account && account.emailVerifiedAt === null) {
+				.returning()
+			if (updated?.emailVerifiedAt === null) {
 				await tx
 					.update(accounts)
 					.set({ emailVerifiedAt: new Date() })
@@ -488,11 +489,12 @@ export class ForumAccountsPlugin extends definePlugin({
 				await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, taken.accountId))
 			}
 			await tx.delete(passwordResets).where(eq(passwordResets.accountId, taken.accountId))
-			return account?.userId ?? null
+			return updated ?? null
 		})
-		if (userId === null) throw refuse('invalid', errorDetail('account.reset_invalid'))
-		this.unverified.delete(userId)
-		await this.auth.revokeUserSessions(userId)
+		if (account === null) throw refuse('invalid', errorDetail('account.reset_invalid'))
+		const { userId } = account
+		await this.emailConfirmed(userId, account.email)
+		await this.auth.revokeUserSessions(userId, 'password')
 		this.ctx.log.info('password reset', { userId })
 		return this.signedIn(request, userId, 200)
 	}
@@ -526,7 +528,7 @@ export class ForumAccountsPlugin extends definePlugin({
 				.where(eq(accounts.id, account.id))
 			await tx.delete(passwordResets).where(eq(passwordResets.accountId, account.id))
 		})
-		await this.auth.revokeUserSessions(account.userId)
+		await this.auth.revokeUserSessions(account.userId, 'password')
 		this.notice(account.email, '密码已修改 / Your password was changed', [
 			'你的账号密码刚刚修改过，其他设备都已退出登录。',
 			'The password of your account was just changed; every other device was signed out.',
@@ -571,7 +573,11 @@ export class ForumAccountsPlugin extends definePlugin({
 			if (moved)
 				await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, account.id))
 		})
-		await this.forum.setContactEmail(account.userId, email)
+		// Mail goes to a new address once it is confirmed, and to none until then.
+		await this.forum.setContactEmail(
+			account.userId,
+			updated.emailVerifiedAt === null ? null : email,
+		)
 		if (moved) {
 			if (updated.emailVerifiedAt === null) {
 				this.unverified.add(account.userId)
@@ -580,8 +586,8 @@ export class ForumAccountsPlugin extends definePlugin({
 				this.unverified.delete(account.userId)
 			}
 			this.notice(account.email, '邮箱已更换 / Your email address was changed', [
-				`你的账号邮箱已改为 ${email}，以后的邮件会发到新地址。`,
-				`The email address of your account is now ${email}; mail goes there from now on.`,
+				`你的账号邮箱已改为 ${email}，以后的邮件不再发到这里。`,
+				`The email address of your account is now ${email}; mail no longer comes here.`,
 			])
 		}
 		this.ctx.log.info('account email changed', { userId: account.userId })
@@ -592,25 +598,22 @@ export class ForumAccountsPlugin extends definePlugin({
 	}
 
 	/**
-	 * Deletes the account: the login goes, and Pluxum Core hands everything it wrote to Ghost
-	 * before removing the forum user. Ends every session and removes the cookie.
+	 * Deletes the account: Pluxum Core hands everything it wrote to Ghost and removes the forum
+	 * user, and the login goes with it. Ends every session and removes the cookie.
 	 */
 	async deleteAccount(request: Request, raw: unknown): Promise<Response> {
 		this.sameOrigin(request)
 		const body = this.parse(DeleteBody, raw)
 		const account = await this.confirmed(request, body.password)
-		await this.ctx.db.transaction(async (tx) => {
-			await tx.delete(passwordResets).where(eq(passwordResets.accountId, account.id))
-			await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, account.id))
-			await tx.delete(accounts).where(eq(accounts.id, account.id))
-		})
-		this.unverified.delete(account.userId)
+		// The forum decides first: refused (the last administrator), the login stays as it was.
 		const removed = await this.forum.removeUser(account.userId)
-		if (removed.isErr())
-			this.ctx.log.warn('deleted account had no forum user', { userId: account.userId })
+		if (removed.isErr() && removed.error.code !== 'not_found')
+			throw new Refusal(FORUM_ERROR_HTTP_STATUS[removed.error.code], removed.error)
+		// Core asked for this already unless the forum user was missing or that attempt failed.
+		await this.removeLogin(account.userId)
 		const auth = this.auth
 		const { setCookie } = await auth.logout(request)
-		await auth.revokeUserSessions(account.userId)
+		await auth.revokeUserSessions(account.userId, 'removal')
 		this.notice(account.email, '账号已注销 / Your account was deleted', [
 			'你的账号已经注销，这个邮箱可以重新注册。',
 			'Your account was deleted; this address can sign up again.',
@@ -628,7 +631,7 @@ export class ForumAccountsPlugin extends definePlugin({
 		const body = this.parse(VerifyBody, raw)
 		if (!/^[\w-]{43}$/.test(body.token))
 			throw refuse('invalid', errorDetail('account.verify_invalid'))
-		const userId = await this.ctx.db.transaction(async (tx) => {
+		const account = await this.ctx.db.transaction(async (tx) => {
 			const [taken] = await tx
 				.delete(emailVerifications)
 				.where(
@@ -643,18 +646,18 @@ export class ForumAccountsPlugin extends definePlugin({
 				})
 			if (!taken) return null
 			// Only the address the link was sent to; a link to an older address does nothing.
-			const [account] = await tx
+			const [confirmed] = await tx
 				.update(accounts)
 				.set({ emailVerifiedAt: new Date() })
 				.where(and(eq(accounts.id, taken.accountId), eq(accounts.emailKey, taken.emailKey)))
-				.returning({ userId: accounts.userId })
-			if (!account) return null
+				.returning({ userId: accounts.userId, email: accounts.email })
+			if (!confirmed) return null
 			await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, taken.accountId))
-			return account.userId
+			return confirmed
 		})
-		if (userId === null) throw refuse('invalid', errorDetail('account.verify_invalid'))
-		this.unverified.delete(userId)
-		this.ctx.log.info('account email verified', { userId })
+		if (account === null) throw refuse('invalid', errorDetail('account.verify_invalid'))
+		await this.emailConfirmed(account.userId, account.email)
+		this.ctx.log.info('account email verified', { userId: account.userId })
 		return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
 	}
 
@@ -671,32 +674,6 @@ export class ForumAccountsPlugin extends definePlugin({
 			await this.sendVerification(account)
 		}
 		return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
-	}
-
-	/** Marks an address confirmed by hand. False when no account has it. */
-	async markVerified(email: string): Promise<boolean> {
-		const normalized = normalizeEmail(email)
-		if (normalized === null) return false
-		const [account] = await this.ctx.db.transaction(async (tx) => {
-			const rows = await tx
-				.update(accounts)
-				.set({ emailVerifiedAt: new Date() })
-				.where(
-					and(eq(accounts.emailKey, normalized.toLowerCase()), isNull(accounts.emailVerifiedAt)),
-				)
-				.returning({ id: accounts.id, userId: accounts.userId })
-			for (const row of rows) {
-				// oxlint-disable-next-line no-await-in-loop -- at most one account per address.
-				await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, row.id))
-			}
-			return rows
-		})
-		if (account) this.unverified.delete(account.userId)
-		const [exists] = await this.ctx.db
-			.select({ id: accounts.id })
-			.from(accounts)
-			.where(eq(accounts.emailKey, normalized.toLowerCase()))
-		return exists !== undefined
 	}
 
 	/**
@@ -723,6 +700,26 @@ export class ForumAccountsPlugin extends definePlugin({
 	}
 
 	// ── Helpers ─────────────────────────────────────────────────────────────────────────────
+
+	/** The address is proven: the account is no longer held back, and mail may go there. */
+	private async emailConfirmed(userId: string, email: string): Promise<void> {
+		this.unverified.delete(userId)
+		await this.forum.setContactEmail(userId, email)
+	}
+
+	/** Deletes a forum user's login with its outstanding links; none is fine. */
+	private async removeLogin(userId: string): Promise<void> {
+		await this.ctx.db.transaction(async (tx) => {
+			const [gone] = await tx
+				.delete(accounts)
+				.where(eq(accounts.userId, userId))
+				.returning({ id: accounts.id })
+			if (!gone) return
+			await tx.delete(passwordResets).where(eq(passwordResets.accountId, gone.id))
+			await tx.delete(emailVerifications).where(eq(emailVerifications.accountId, gone.id))
+		})
+		this.unverified.delete(userId)
+	}
 
 	private async viewerOf(request: Request): Promise<string> {
 		const authentication = await this.auth.authenticate(request)
@@ -817,6 +814,8 @@ export class ForumAccountsPlugin extends definePlugin({
 	}
 
 	private async signedIn(request: Request, userId: string, status: number): Promise<Response> {
+		const refused = await this.forum.signInRefusal(userId)
+		if (refused) throw new Refusal(FORUM_ERROR_HTTP_STATUS[refused.code], refused)
 		const setCookie = await this.auth.openSession(userId, request.headers.get('user-agent'))
 		return Response.json(
 			{ userId },
@@ -868,14 +867,47 @@ export class ForumAccountsPlugin extends definePlugin({
 			throw refuse('invalid', errorDetail('account.password_long', { max: PASSWORD_MAX }))
 	}
 
-	private async limit(bucket: 'logins' | 'signups' | 'resets', key: string): Promise<void> {
+	/**
+	 * Counts a sign-in attempt. The tight limit is per address and email together, so guessing from
+	 * elsewhere does not lock the owner out; the looser ones stop many emails from one address and
+	 * one email from many addresses.
+	 */
+	private async limitLogin(emailKey: string, address: string): Promise<void> {
+		await this.limitAddress('logins', address)
+		await this.limit('logins', `${address}:${emailKey}`)
+		await this.limit(
+			'logins',
+			`all:${emailKey}`,
+			this.ctx.config.limits.loginsPerEmail * LOGINS_FROM_EVERYWHERE,
+		)
+	}
+
+	/** A request that names no client address is not counted: everyone would share the limit. */
+	private async limitAddress(bucket: 'logins' | 'resets', address: string): Promise<void> {
+		if (address === 'unknown') return
+		const { loginsPerAddress, resetsPerAddress } = this.ctx.config.limits
+		await this.limit(
+			bucket,
+			`address:${address}`,
+			bucket === 'logins' ? loginsPerAddress : resetsPerAddress,
+		)
+	}
+
+	private async limit(
+		bucket: 'logins' | 'signups' | 'resets',
+		key: string,
+		limit?: number,
+	): Promise<void> {
 		const limits = this.ctx.config.limits
-		const spec =
-			bucket === 'logins'
-				? { limit: limits.loginsPerEmail, windowMs: 15 * 60_000 }
-				: bucket === 'signups'
-					? { limit: limits.signupsPerAddress, windowMs: 60 * 60_000 }
-					: { limit: limits.resetsPerEmail, windowMs: 60 * 60_000 }
+		const usual = {
+			logins: limits.loginsPerEmail,
+			signups: limits.signupsPerAddress,
+			resets: limits.resetsPerEmail,
+		}
+		const spec = {
+			limit: limit ?? usual[bucket],
+			windowMs: bucket === 'logins' ? 15 * 60_000 : 60 * 60_000,
+		}
 		const decision = await this.ctx.rates.consume(
 			`${bucket}-${spec.limit}-per-${spec.windowMs}:${key}`,
 			spec.limit,

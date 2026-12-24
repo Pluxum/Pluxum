@@ -36,9 +36,13 @@ async function squareAvatar(file: File): Promise<Blob> {
 			target,
 			target,
 		)
-		const blob = await new Promise<Blob | null>((resolve) => {
-			canvas.toBlob(resolve, 'image/webp', 0.9)
-		})
+		const blob =
+			(await new Promise<Blob | null>((resolve) => {
+				canvas.toBlob(resolve, 'image/webp', 0.9)
+			})) ??
+			(await new Promise<Blob | null>((resolve) => {
+				canvas.toBlob(resolve, 'image/png')
+			}))
 		if (blob === null) throw new Error('encode failed')
 		return blob
 	} finally {
@@ -91,11 +95,21 @@ export function AvatarEditor({ profile }: { profile: UserProfileDto }) {
 		})
 	}
 
-	function remove() {
-		void run('remove', async () => {
+	async function remove(): Promise<void> {
+		setError(null)
+		setBusy('remove')
+		try {
 			const result = await callAction(i18n, 'delete-avatar', { userId })
-			return result.ok ? null : result.error
-		})
+			if (!result.ok) throw new Error(result.error)
+			await revalidator.revalidate()
+			setConfirmRemove(false)
+		} catch (failure) {
+			const message = failure instanceof Error ? failure.message : t`操作失败，请重试`
+			setError(message)
+			throw new Error(message, { cause: failure })
+		} finally {
+			setBusy(null)
+		}
 	}
 
 	return (
@@ -107,7 +121,7 @@ export function AvatarEditor({ profile }: { profile: UserProfileDto }) {
 			</SectionLabel>
 			<Panel className="flex flex-wrap items-center gap-3 px-4 py-3">
 				<p className="text-ink-weak min-w-0 flex-1 basis-48 text-meta">
-					<Trans>PNG、JPEG、WebP 或 GIF</Trans>
+					<Trans>PNG、JPEG、WebP 或 GIF，不超过 {maxSize}（动图仅保留首帧）</Trans>
 				</p>
 				<input
 					ref={input}
@@ -154,7 +168,6 @@ export function AvatarEditor({ profile }: { profile: UserProfileDto }) {
 				title={t`移除当前头像？`}
 				body={t`移除后将恢复为系统默认头像。`}
 				confirmLabel={t`移除`}
-				isPending={busy === 'remove'}
 				onConfirm={remove}
 			/>
 		</section>

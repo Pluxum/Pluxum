@@ -55,6 +55,12 @@ Site administration lives at `https://<PLUXUM_DOMAIN>/admin` inside the forum it
   footer, and categories.
 - **Users & roles** (`/admin/users`, `/admin/roles/*`, `/admin/check`): user accounts, role
   assignments, permissions, and effective permission inspection.
+- **Plugins & secrets** (`/admin/plugins`): enable/disable plugins, edit plugin config, and set
+  encrypted secrets directly from the plugin config form (for example SMTP password in `mail`, OIDC
+  client secret in `auth`, and LLM API key in `agents`). Saving any plugin config requires a fresh
+  sudo check, and changing a field that targets a stored secret (such as SMTP host, OIDC issuer, or
+  LLM base URL) requires re-entering that secret so credentials are never silently sent to a new
+  endpoint.
 
 Runtime configuration and encrypted plugin secrets (`pluxum.config`, `pluxum.secrets`) are stored
 in PostgreSQL; secrets are envelope-encrypted with X25519 JWE using the keyring file at
@@ -110,7 +116,15 @@ keep a separate backup of the keyring file (`PLUXUM_SECRET_KEY_FILE`): encrypted
 docker compose pull && docker compose up -d
 ```
 
-Pin a release with `PLUXUM_VERSION` in `.env` instead of `latest` to upgrade deliberately.
+Image tags are published to `ghcr.io/itzdrli/pluxum` automatically:
+
+- `latest`, `<x.y>`, and `<x.y.z>`: built by `images.yml` when the `Release` workflow publishes a
+  `pluxum@<x.y.z>` release tag.
+- `edge` and `sha-<short>`: built after `CI` succeeds on pushes to `main`.
+
+The image bakes `PLUXUM_VERSION` in at build time (`latest` builds carry `<x.y.z>`, `main` builds
+carry `edge`), which `/admin/ops` and overview display. Pin a release with `PLUXUM_VERSION` in
+`.env` instead of `latest` to upgrade deliberately.
 
 ### Upgrading PostgreSQL (17 to 19)
 

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { byVersion } from './catalog.ts'
 import {
 	DAY_MS,
+	HOUR_MS,
 	messageOf,
 	type MarketContext,
 	type PackageRow,
@@ -214,10 +215,12 @@ export class VersionWatcher {
 			)
 			.orderBy(asc(versions.vulnsCheckedAt))
 			.limit(VULN_CHECKS_PER_POLL)
+		let consecutiveFailures = 0
 		for (const row of due) {
 			try {
 				// oxlint-disable-next-line no-await-in-loop -- one request at a time
 				const vulns = await findVulnerabilities(this.ctx.remotes.fetch, row.package, row.version)
+				consecutiveFailures = 0
 				const news = vulns.filter(({ id }) => !row.acceptedVulns.includes(id))
 				// oxlint-disable-next-line no-await-in-loop -- as above
 				await this.blockMalware(row.package, row.version, news)
@@ -235,8 +238,19 @@ export class VersionWatcher {
 					})
 					.where(and(isVersion(row), eq(versions.status, 'listed')))
 			} catch (error) {
-				this.ctx.log.warn('Could not ask OSV; trying again at the next poll', { error })
-				return
+				consecutiveFailures += 1
+				this.ctx.log.warn('Could not ask OSV for version; backing off', {
+					package: row.package,
+					version: row.version,
+					error,
+				})
+				// Move this version out of the head of the queue so it cannot block later versions.
+				// oxlint-disable-next-line no-await-in-loop -- backoff write for the failing row
+				await this.ctx.db
+					.update(versions)
+					.set({ vulnsCheckedAt: new Date(this.ctx.now() - DAY_MS + HOUR_MS) })
+					.where(and(isVersion(row), eq(versions.status, 'listed')))
+				if (consecutiveFailures >= 3) return
 			}
 		}
 	}

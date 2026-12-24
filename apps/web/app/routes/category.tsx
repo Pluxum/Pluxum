@@ -1,10 +1,11 @@
 import { msg } from '@lingui/core/macro'
 import { MessagesSquare, Plus, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useRevalidator, useRouteLoaderData, useSearchParams } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
 import type { Route } from './+types/category'
+import { broadcastDraftClear } from '../lib/drafts'
 import { NewActivityPrompt } from '../components/forum/new-activity'
 import { NoteComposer } from '../components/forum/note-card'
 import { ThreadList } from '../components/forum/rows'
@@ -101,6 +102,11 @@ export default function Category({ loaderData }: Route.ComponentProps) {
 	const navigate = useStageNavigate()
 	const [searchParams, setSearchParams] = useSearchParams()
 	const scheduledNotice = searchParams.get('scheduled') === '1'
+	useEffect(() => {
+		if (!scheduledNotice) return
+		broadcastDraftClear('topic')
+		broadcastDraftClear('topic:title')
+	}, [scheduledNotice])
 	const viewerHandle = forum?.viewer.user?.handle
 	const newThread = `/c/${category.slug}/new`
 	// The stream holds notes, written in the note box (here and on the home page), not the topic composer.

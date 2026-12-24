@@ -5,7 +5,7 @@ import { useFetcher, useRouteLoaderData } from 'react-router'
 import { useLingui } from '@lingui/react/macro'
 
 import { droppedLink, toggledSize, type DockSize } from '../../lib/dock'
-import { isDraftsAvailable } from '../../lib/drafts'
+import { broadcastDraftClear, isDraftsAvailable } from '../../lib/drafts'
 import { useStageNavigate } from '../stage/stage'
 import type { loader as rootLoader } from '../../root'
 import type { InsertAttachment } from '../../slots/slots'
@@ -180,6 +180,7 @@ function Dock({
 	} else if (!busy && wasBusy) {
 		setWasBusy(false)
 		if (fetcher.data?.ok === true) {
+			broadcastDraftClear(`reply:${target.threadId}`)
 			// Finish the dock slide-down before starting the stage view transition so neither freezes.
 			setPendingDest(fetcher.data.redirectTo)
 			setClosing(true)
@@ -283,6 +284,7 @@ function Dock({
 						autoFocus
 						insertRef={insertRef}
 						fill
+						busy={busy}
 						draftKey={`reply:${target.threadId}`}
 						onValueChange={(next) => {
 							onDraftChange(next)

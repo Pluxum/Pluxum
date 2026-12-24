@@ -14,13 +14,14 @@ import {
 	escapeHtml,
 	failure,
 	GUEST,
-	isEntityId,
+	hideSpoilersInHtml,
+	hideSpoilersInSource,
 	isRecord,
 	type Principal,
 } from '@pluxum/domain'
 import { definePlugin, type PluginHttpRequestInit } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, eq, isNull, or } from 'drizzle-orm'
+import { and, count, eq, lt, lte, or, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import {
 	activitypubTables,
@@ -51,6 +52,14 @@ export const ACTIVITYPUB_MIGRATIONS_DIR = existsSync(distMigrationsDir)
 
 export const ACTIVITYPUB_EXT_ID = 'forum-activitypub'
 export const ACTIVITYPUB_HOOK_ID = 'forum-activitypub.federate'
+export const ACTIVITYPUB_FOLLOW_NODE = 'activitypub.follow'
+const AP_PRIVATE_KEY_PREFIX = 'ap-key:'
+/** What `ap_keys` holds in place of a private key that is kept as an encrypted secret. */
+const KEY_IN_SECRETS = 'stored-in-secrets'
+const MAX_FOLLOWERS_PER_USER = 500
+const DELIVERY_MAX_ATTEMPTS = 8
+const DELIVERY_CONCURRENCY = 4
+const DELIVERY_RETENTION_MS = 7 * 86_400_000
 
 export const ForumActivityPubConfig = z.object({
 	enabled: z
@@ -67,7 +76,7 @@ export type ForumActivityPubConfig = z.infer<typeof ForumActivityPubConfig>
 
 const ActorSummaryDto = z.object({
 	actorUri: z.string(),
-	inboxUri: z.string(),
+	inboxUri: z.string().optional(),
 	status: z.string().optional(),
 })
 type ActorSummaryDto = z.infer<typeof ActorSummaryDto>
@@ -89,14 +98,7 @@ const UnfollowInput = z.object({ actorUri: z.string().min(8).max(500) })
 const UnfollowOutput = z.object({ actorUri: z.string(), unfollowed: z.boolean() })
 type UnfollowOutput = z.infer<typeof UnfollowOutput>
 
-type FetchLike = (url: string, init?: PluginHttpRequestInit) => Promise<Response>
-
-let testFetchOverride: FetchLike | undefined
-
-/** Test hook for intercepting outbound ActivityPub HTTP requests offline. */
-export function setActivityPubFetchForTest(fn: FetchLike | undefined): void {
-	testFetchOverride = fn
-}
+type ActorKeys = Readonly<{ publicKeyPem: string; privateKeyPem: string }>
 
 // Keep service type imports active so `@pluxum/sdk` `Services` augmentation stays visible.
 type _RequiredServices = readonly [ForumApi, ForumApiService, ForumAuth]
@@ -104,7 +106,7 @@ type _RequiredServices = readonly [ForumApi, ForumApiService, ForumAuth]
 /**
  * ActivityPub / Fediverse federation (`@pluxum/integrations`).
  * Exposes WebFinger, NodeInfo 2.0, ActivityStreams Actor/Outbox/Notes, RSA-2048 signed
- * inbox & outbound deliveries, and keeps non-public category content strictly isolated.
+ * inbox & persistent queued outbound deliveries, and keeps non-public category content strictly isolated.
  */
 export class ForumActivityPubPlugin extends definePlugin({
 	id: 'activitypub',
@@ -112,11 +114,35 @@ export class ForumActivityPubPlugin extends definePlugin({
 	config: ForumActivityPubConfig,
 	database: activitypubTables,
 }) {
-	private doFetch(url: string, init?: PluginHttpRequestInit): Promise<Response> {
-		return testFetchOverride ? testFetchOverride(url, init) : this.ctx.http.fetch(url, init)
+	private draining = false
+	/** Something was queued while the queue was being worked off. */
+	private drainAgain = false
+	private readonly keyLoads = new Map<string, Promise<ActorKeys>>()
+	private warnedNoOrigin = false
+
+	/** Outbound HTTP request; can be spied on / replaced in tests. */
+	sendHttp(url: string, init?: PluginHttpRequestInit): Promise<Response> {
+		return this.ctx.http.fetch(url, init)
 	}
 
-	override setup(): void {
+	private doFetch(url: string, init?: PluginHttpRequestInit): Promise<Response> {
+		return this.sendHttp(url, init)
+	}
+
+	override async setup(): Promise<void> {
+		this.forum.registerPermissions({
+			id: ACTIVITYPUB_EXT_ID,
+			label: '联邦社交',
+			nodes: [
+				{
+					node: ACTIVITYPUB_FOLLOW_NODE,
+					label: '跨站关注',
+					description: '关注或取消关注其他联邦实例账号',
+					default: 'member',
+					contextual: false,
+				},
+			],
+		})
 		this.forum.registerUserRemoval({
 			id: `${ACTIVITYPUB_EXT_ID}.removal`,
 			remove: async ({ userId }) => {
@@ -124,7 +150,10 @@ export class ForumActivityPubPlugin extends definePlugin({
 					await tx.delete(apKeys).where(eq(apKeys.userId, userId))
 					await tx.delete(apFollowers).where(eq(apFollowers.userId, userId))
 					await tx.delete(apFollowing).where(eq(apFollowing.userId, userId))
+					// Sending one would make a new key for an account that is gone.
+					await tx.delete(apDeliveries).where(eq(apDeliveries.userId, userId))
 				})
+				await this.ctx.secrets.delete(`${AP_PRIVATE_KEY_PREFIX}${userId}`)
 			},
 		})
 		if (this.ctx.config.enabled) {
@@ -137,6 +166,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 				afterWrite: (event) => this.onPostWritten(event),
 			})
 		}
+		await this.ctx.jobs.every('1m', 'ap-deliveries', () => this.drainDeliveries())
 		this.api.registerRawHandler({
 			id: `${ACTIVITYPUB_EXT_ID}.well-known`,
 			scope: 'well-known',
@@ -154,13 +184,14 @@ export class ForumActivityPubPlugin extends definePlugin({
 			login: false,
 			input: StatusInput,
 			output: StatusDto,
-			handle: ({ input }) => this.getStatus(input.handle),
+			handle: ({ principal, input }) => this.getStatus(principal, input.handle),
 		})
 		this.api.registerExtAction({
 			extId: ACTIVITYPUB_EXT_ID,
 			action: 'follow',
 			method: 'POST',
 			login: true,
+			rate: { limit: 20, windowSeconds: 3600, bucket: 'actions' },
 			input: FollowInput,
 			output: ActorSummaryDto,
 			handle: ({ principal, input }) => this.followRemote(principal, input.acct),
@@ -176,41 +207,100 @@ export class ForumActivityPubPlugin extends definePlugin({
 		})
 	}
 
-	private origin(): string {
-		const raw =
-			this.ctx.config.publicOrigin.trim() || this.auth.publicOrigin() || 'https://pluxum.example'
-		return raw.endsWith('/') ? raw.slice(0, -1) : raw
-	}
-
-	private domain(): string {
+	private configuredOrigin(): string | null {
+		const raw = this.ctx.config.publicOrigin.trim() || this.auth.publicOrigin() || ''
+		if (raw === '') return null
 		try {
-			return new URL(this.origin()).host
+			const parsed = new URL(raw)
+			if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+			return parsed.origin
 		} catch {
-			return 'pluxum.example'
+			return null
 		}
 	}
 
-	private blockedSet(): Set<string> {
-		return new Set(
-			this.ctx.config.blockedDomains
-				.split(',')
-				.map((s) => s.trim().toLowerCase())
-				.filter(Boolean),
-		)
+	private isEnabled(): boolean {
+		if (!this.ctx.config.enabled) return false
+		if (this.configuredOrigin() === null) {
+			if (!this.warnedNoOrigin) {
+				this.warnedNoOrigin = true
+				this.ctx.log.warn('ActivityPub disabled: no publicOrigin is configured')
+			}
+			return false
+		}
+		return true
 	}
 
-	private async ensureKeys(
-		userId: string,
-	): Promise<Readonly<{ publicKeyPem: string; privateKeyPem: string }>> {
-		const [existing] = await this.ctx.db.select().from(apKeys).where(eq(apKeys.userId, userId))
-		if (existing) return existing
-		const pair = generateActorKeyPair()
+	private origin(): string {
+		return this.configuredOrigin() ?? ''
+	}
+
+	private domain(): string {
+		const origin = this.configuredOrigin()
+		if (origin === null) return ''
+		return new URL(origin).host
+	}
+
+	private blockedDomains(): string[] {
+		return this.ctx.config.blockedDomains
+			.split(',')
+			.map((s) =>
+				s
+					.trim()
+					.toLowerCase()
+					.replace(/^\.+|\.+$/gu, ''),
+			)
+			.filter(Boolean)
+	}
+
+	/** Matches exact hostname or any subdomain against the blocklist. */
+	private isBlocked(hostOrUri: string): boolean {
+		const blocked = this.blockedDomains()
+		if (blocked.length === 0) return false
+		let hostname: string
+		try {
+			hostname = (
+				hostOrUri.includes('://') ? new URL(hostOrUri) : new URL(`https://${hostOrUri}`)
+			).hostname.toLowerCase()
+		} catch {
+			return true
+		}
+		return blocked.some((entry) => hostname === entry || hostname.endsWith(`.${entry}`))
+	}
+
+	/** An account's key pair, made on first use. One load at a time, so two never make two pairs. */
+	private ensureKeys(userId: string): Promise<ActorKeys> {
+		const running = this.keyLoads.get(userId)
+		if (running) return running
+		const load = this.loadKeys(userId).finally(() => this.keyLoads.delete(userId))
+		this.keyLoads.set(userId, load)
+		return load
+	}
+
+	private async loadKeys(userId: string): Promise<ActorKeys> {
+		const secretKey = `${AP_PRIVATE_KEY_PREFIX}${userId}`
+		const [row] = await this.ctx.db.select().from(apKeys).where(eq(apKeys.userId, userId))
+		if (row) {
+			if (row.privateKeyPem !== KEY_IN_SECRETS) {
+				// Stored in the clear by an older version. The row gives it up once the secret is kept.
+				await this.ctx.secrets.set(secretKey, row.privateKeyPem)
+				await this.ctx.db
+					.update(apKeys)
+					.set({ privateKeyPem: KEY_IN_SECRETS })
+					.where(eq(apKeys.userId, userId))
+				return { publicKeyPem: row.publicKeyPem, privateKeyPem: row.privateKeyPem }
+			}
+			const privateKeyPem = await this.ctx.secrets.get(secretKey)
+			if (privateKeyPem) return { publicKeyPem: row.publicKeyPem, privateKeyPem }
+		}
+		const pair = await generateActorKeyPair()
+		await this.ctx.secrets.set(secretKey, pair.privateKeyPem)
+		const values = { publicKeyPem: pair.publicKeyPem, privateKeyPem: KEY_IN_SECRETS }
 		await this.ctx.db
 			.insert(apKeys)
-			.values({ userId, publicKeyPem: pair.publicKeyPem, privateKeyPem: pair.privateKeyPem })
-			.onConflictDoNothing()
-		const [stored] = await this.ctx.db.select().from(apKeys).where(eq(apKeys.userId, userId))
-		return stored ?? pair
+			.values({ userId, ...values })
+			.onConflictDoUpdate({ target: apKeys.userId, set: values })
+		return pair
 	}
 
 	private actorIdFor(handle: string): string {
@@ -229,7 +319,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 	}
 
 	private async handleWellKnown(request: Request): Promise<Response | null> {
-		if (!this.ctx.config.enabled) {
+		if (!this.isEnabled()) {
 			return Response.json(errorDetail('activitypub.disabled'), { status: 404 })
 		}
 		const url = new URL(request.url)
@@ -284,7 +374,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 	}
 
 	private async handleAp(request: Request): Promise<Response | null> {
-		if (!this.ctx.config.enabled) {
+		if (!this.isEnabled()) {
 			return Response.json(errorDetail('activitypub.disabled'), { status: 404 })
 		}
 		const url = new URL(request.url)
@@ -395,13 +485,23 @@ export class ForumActivityPubPlugin extends definePlugin({
 
 	private noteObject(
 		actorUri: string,
-		post: Readonly<{ postId: string; body: string; threadRef: string; createdAt?: string }>,
+		post: Readonly<{
+			postId: string
+			body: string
+			bodyHtml?: string
+			threadRef: string
+			createdAt?: string
+		}>,
 	) {
+		const content =
+			post.bodyHtml !== undefined
+				? hideSpoilersInHtml(post.bodyHtml)
+				: `<p>${escapeHtml(hideSpoilersInSource(post.body))}</p>`
 		return {
 			id: `${this.origin()}/ap/notes/${post.postId}`,
 			type: 'Note' as const,
 			attributedTo: actorUri,
-			content: `<p>${escapeHtml(post.body)}</p>`,
+			content,
 			...(post.createdAt === undefined ? {} : { published: post.createdAt }),
 			url: `${this.origin()}/t/${post.threadRef}`,
 			to: ['https://www.w3.org/ns/activitystreams#Public'],
@@ -410,7 +510,13 @@ export class ForumActivityPubPlugin extends definePlugin({
 
 	private createNoteActivity(
 		actorUri: string,
-		post: Readonly<{ postId: string; body: string; threadRef: string; createdAt: string }>,
+		post: Readonly<{
+			postId: string
+			body: string
+			bodyHtml?: string
+			threadRef: string
+			createdAt: string
+		}>,
 	) {
 		const object = this.noteObject(actorUri, post)
 		return {
@@ -495,13 +601,11 @@ export class ForumActivityPubPlugin extends definePlugin({
 			return Response.json({ error: 'invalid activity' }, { status: 400 })
 		}
 		const actorUri = activity.actor
-		try {
-			const host = new URL(actorUri).host.toLowerCase()
-			if (this.blockedSet().has(host)) {
-				return Response.json({ error: 'blocked domain' }, { status: 403 })
-			}
-		} catch {
+		if (!URL.canParse(actorUri)) {
 			return Response.json({ error: 'invalid actor URI' }, { status: 400 })
+		}
+		if (this.isBlocked(actorUri)) {
+			return Response.json({ error: 'blocked domain' }, { status: 403 })
 		}
 
 		if (!publicHttpUrl(actorUri) || new URL(actorUri).origin === new URL(this.origin()).origin) {
@@ -536,6 +640,17 @@ export class ForumActivityPubPlugin extends definePlugin({
 			if (!user) return new Response('Not found', { status: 404 })
 			const remote = await this.fetchRemoteActor(actorUri)
 			const inboxUri = remote?.inboxUri ?? `${actorUri}/inbox`
+			const [existingCount] = await this.ctx.db
+				.select({ value: count() })
+				.from(apFollowers)
+				.where(eq(apFollowers.userId, user.id))
+			if ((existingCount?.value ?? 0) >= MAX_FOLLOWERS_PER_USER) {
+				const [already] = await this.ctx.db
+					.select({ actorUri: apFollowers.actorUri })
+					.from(apFollowers)
+					.where(and(eq(apFollowers.userId, user.id), eq(apFollowers.actorUri, actorUri)))
+				if (!already) return new Response('Too many followers', { status: 429 })
+			}
 			await this.ctx.db
 				.insert(apFollowers)
 				.values({
@@ -553,7 +668,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 					},
 				})
 			const localActor = this.actorIdFor(user.handle)
-			await this.deliverSigned(user.id, `${localActor}#main-key`, inboxUri, {
+			await this.enqueueDelivery(user.id, `${localActor}#main-key`, inboxUri, {
 				'@context': 'https://www.w3.org/ns/activitystreams',
 				id: `${localActor}#accept-${randomUUID()}`,
 				type: 'Accept',
@@ -589,14 +704,6 @@ export class ForumActivityPubPlugin extends definePlugin({
 						? activity.object.id
 						: null
 			if (typeof followId !== 'string') return new Response('Missing follow ID', { status: 400 })
-			// Older pending follows stored the actor pair but did not persist an activity ID.
-			const embedded =
-				isRecord(activity.object) &&
-				activity.object.type === 'Follow' &&
-				activity.object.object === actorUri
-					? targetHandleFromObj(activity.object.actor)
-					: undefined
-			const legacyUser = embedded ? await this.forum.findUserByHandle(embedded) : null
 			const recipient = targetHandle ? await this.forum.findUserByHandle(targetHandle) : null
 			if (targetHandle && !recipient) return new Response('Not found', { status: 404 })
 			await this.ctx.db
@@ -604,12 +711,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 				.set({ status: 'accepted' })
 				.where(
 					and(
-						or(
-							eq(apFollowing.followId, followId),
-							legacyUser
-								? and(isNull(apFollowing.followId), eq(apFollowing.userId, legacyUser.id))
-								: undefined,
-						),
+						eq(apFollowing.followId, followId),
 						eq(apFollowing.status, 'pending'),
 						eq(apFollowing.actorUri, actorUri),
 						recipient ? eq(apFollowing.userId, recipient.id) : undefined,
@@ -618,88 +720,105 @@ export class ForumActivityPubPlugin extends definePlugin({
 			return new Response('Accepted', { status: 202 })
 		}
 
-		if (
-			activity.type === 'Create' &&
-			isRecord(activity.object) &&
-			activity.object.type === 'Note'
-		) {
-			const objId = activity.object.id
-			if (
-				typeof objId !== 'string' ||
-				!publicHttpUrl(objId) ||
-				new URL(objId).origin !== new URL(actorUri).origin ||
-				activity.object.attributedTo !== actorUri
-			) {
-				return new Response('Invalid note ownership', { status: 403 })
-			}
-			const inReplyTo =
-				typeof activity.object.inReplyTo === 'string' ? activity.object.inReplyTo : null
-			let postId: string | null = null
-			let threadId: string | null = null
-			if (inReplyTo) {
-				const m = /\/ap\/notes\/([^/]+)$/u.exec(inReplyTo)
-				if (m?.[1] && isEntityId(m[1])) {
-					const snap = await this.forum.postSnapshot(m[1])
-					if (snap) {
-						postId = snap.postId
-						threadId = snap.threadId
-					}
-				}
-			}
-			await this.ctx.db
-				.insert(apObjects)
-				.values({
-					objectUri: objId,
-					postId,
-					threadId,
-					direction: 'inbound',
-					actorUri,
-				})
-				.onConflictDoNothing()
-			return new Response('Accepted', { status: 202 })
-		}
-
-		if (activity.type === 'Delete') {
-			const objId =
-				typeof activity.object === 'string'
-					? activity.object
-					: isRecord(activity.object) && typeof activity.object.id === 'string'
-						? activity.object.id
-						: null
-			if (objId) {
-				await this.ctx.db
-					.delete(apObjects)
-					.where(
-						and(
-							eq(apObjects.objectUri, objId),
-							eq(apObjects.actorUri, actorUri),
-							eq(apObjects.direction, 'inbound'),
-						),
-					)
-			}
-			return new Response('Accepted', { status: 202 })
-		}
-
 		return new Response('Accepted', { status: 202 })
 	}
 
-	private async deliverSigned(
+	private async enqueueDelivery(
 		userId: string,
 		keyId: string,
 		inboxUri: string,
 		activity: unknown,
-	): Promise<boolean> {
-		const keys = await this.ensureKeys(userId)
-		const payload = JSON.stringify(activity)
+	): Promise<void> {
+		if (this.isBlocked(inboxUri)) return
+		await this.ctx.db.insert(apDeliveries).values({
+			userId,
+			keyId,
+			inboxUri,
+			activityJson: JSON.stringify(activity),
+			attempts: 0,
+			status: 'pending',
+			nextAttemptAt: new Date(),
+		})
+		this.kickDeliveries()
+	}
+
+	/** Starts sending what is due without waiting for it; the job tries again every minute. */
+	private kickDeliveries(): void {
+		this.drainDeliveries().catch((error: unknown) =>
+			this.ctx.log.error('ActivityPub deliveries could not be processed', { error }),
+		)
+	}
+
+	private async drainDeliveries(): Promise<void> {
+		if (!this.isEnabled()) return
+		if (this.draining) {
+			this.drainAgain = true
+			return
+		}
+		this.draining = true
+		try {
+			const now = new Date()
+			const cleanupCutoff = new Date(now.getTime() - DELIVERY_RETENTION_MS)
+			await this.ctx.db
+				.delete(apDeliveries)
+				.where(
+					and(
+						or(eq(apDeliveries.status, 'delivered'), eq(apDeliveries.status, 'dead')),
+						lt(apDeliveries.updatedAt, cleanupCutoff),
+					),
+				)
+			let due: Array<typeof apDeliveries.$inferSelect>
+			do {
+				this.drainAgain = false
+				// oxlint-disable-next-line no-await-in-loop -- one batch after the other.
+				due = await this.ctx.db
+					.select()
+					.from(apDeliveries)
+					.where(
+						and(eq(apDeliveries.status, 'pending'), lte(apDeliveries.nextAttemptAt, new Date())),
+					)
+					.orderBy(apDeliveries.nextAttemptAt)
+					.limit(DELIVERY_CONCURRENCY)
+				// Every attempt marks its row delivered, dead or due later, so no row comes up twice.
+				// oxlint-disable-next-line no-await-in-loop -- the batch size caps the connections.
+				await Promise.all(due.map((row) => this.attemptDelivery(row)))
+			} while (due.length > 0 || this.drainAgain)
+		} finally {
+			this.draining = false
+		}
+	}
+
+	private async attemptDelivery(row: typeof apDeliveries.$inferSelect): Promise<void> {
+		if (this.isBlocked(row.inboxUri)) {
+			await this.ctx.db
+				.update(apDeliveries)
+				.set({ status: 'dead', lastError: 'blocked domain', updatedAt: new Date() })
+				.where(eq(apDeliveries.id, row.id))
+			return
+		}
+		if (!row.userId || !row.keyId) {
+			await this.ctx.db
+				.update(apDeliveries)
+				.set({ status: 'dead', lastError: 'missing signer', updatedAt: new Date() })
+				.where(eq(apDeliveries.id, row.id))
+			return
+		}
 		let ok = false
 		let errText: string | null = null
 		try {
-			const url = new URL(inboxUri)
-			const headers = signRequestHeaders(url, 'POST', payload, keyId, keys.privateKeyPem)
-			const res = await this.doFetch(inboxUri, {
+			const keys = await this.ensureKeys(row.userId)
+			const url = new URL(row.inboxUri)
+			const headers = signRequestHeaders(
+				url,
+				'POST',
+				row.activityJson,
+				row.keyId,
+				keys.privateKeyPem,
+			)
+			const res = await this.doFetch(row.inboxUri, {
 				method: 'POST',
 				headers: { ...headers, 'content-type': 'application/activity+json' },
-				body: payload,
+				body: row.activityJson,
 			})
 			ok = res.ok
 			if (!ok) errText = `HTTP ${res.status}`
@@ -708,78 +827,197 @@ export class ForumActivityPubPlugin extends definePlugin({
 			errText = error instanceof Error ? error.message : String(error)
 		}
 
-		await this.ctx.db.insert(apDeliveries).values({
-			inboxUri,
-			activityJson: payload,
-			attempts: 1,
-			status: ok ? 'delivered' : 'failed',
-			lastError: errText,
+		const nextAttemptCount = row.attempts + 1
+		if (ok) {
+			await this.ctx.db
+				.update(apDeliveries)
+				.set({
+					attempts: nextAttemptCount,
+					status: 'delivered',
+					lastError: null,
+					updatedAt: new Date(),
+				})
+				.where(eq(apDeliveries.id, row.id))
+			return
+		}
+		const dead = nextAttemptCount >= DELIVERY_MAX_ATTEMPTS
+		const delayMs = Math.min(6 * 3_600_000, 30_000 * 2 ** (nextAttemptCount - 1))
+		await this.ctx.db
+			.update(apDeliveries)
+			.set({
+				attempts: nextAttemptCount,
+				status: dead ? 'dead' : 'pending',
+				lastError: (errText ?? 'delivery failed').slice(0, 200),
+				nextAttemptAt: new Date(Date.now() + delayMs),
+				updatedAt: new Date(),
+			})
+			.where(eq(apDeliveries.id, row.id))
+	}
+
+	/** Queues an activity for every server that follows the account, and records the `note` it publishes. */
+	private async fanOutActivity(
+		authorId: string,
+		actorUri: string,
+		activity: unknown,
+		note?: typeof apObjects.$inferInsert,
+	): Promise<void> {
+		const followers = await this.ctx.db
+			.select()
+			.from(apFollowers)
+			.where(eq(apFollowers.userId, authorId))
+		const inboxes = [
+			...new Set(
+				followers
+					.map((follower) => follower.sharedInboxUri ?? follower.inboxUri)
+					.filter((uri) => !this.isBlocked(uri)),
+			),
+		]
+		if (inboxes.length === 0) return
+		const keyId = `${actorUri}#main-key`
+		const activityJson = JSON.stringify(activity)
+		await this.ctx.db.transaction(async (tx) => {
+			if (note) await tx.insert(apObjects).values(note).onConflictDoNothing()
+			await tx.insert(apDeliveries).values(
+				inboxes.map((inboxUri) => ({
+					userId: authorId,
+					keyId,
+					inboxUri,
+					activityJson,
+					attempts: 0,
+					status: 'pending',
+					nextAttemptAt: new Date(),
+				})),
+			)
 		})
-		return ok
+		this.kickDeliveries()
 	}
 
 	private async onPostWritten(event: PostAfterWriteEvent): Promise<void> {
-		if (!this.ctx.config.enabled) return
-		if (event.kind !== 'thread.created' && event.kind !== 'post.created') return
-		const publicOk = await this.forum.locatePost(GUEST, event.postId)
-		if (publicOk.isErr() || (await this.forum.anonymousThreadIds([event.threadId])).size) return
+		if (!this.isEnabled()) return
+		switch (event.kind) {
+			case 'thread.created':
+			case 'post.created':
+				return this.publish(event)
+			case 'thread.updated':
+				// Moved out of public sight, its replies go as well.
+				return (await this.isPublic(event))
+					? this.republish(event)
+					: this.withdraw(eq(apObjects.threadId, event.threadId))
+			case 'post.updated':
+				return (await this.isPublic(event))
+					? this.republish(event)
+					: this.withdraw(eq(apObjects.postId, event.postId))
+			case 'post.deleted':
+				return this.withdraw(eq(apObjects.postId, event.postId))
+			case 'thread.deleted':
+				return this.withdraw(eq(apObjects.threadId, event.threadId))
+		}
+	}
+
+	private async isPublic(
+		event: Readonly<{ anonymous: boolean; postId: string }>,
+	): Promise<boolean> {
+		return !event.anonymous && (await this.forum.locatePost(GUEST, event.postId)).isOk()
+	}
+
+	private async publish(
+		event: Extract<PostAfterWriteEvent, Readonly<{ kind: 'thread.created' | 'post.created' }>>,
+	): Promise<void> {
+		if (!(await this.isPublic(event))) return
 		const author = await this.forum.getUser(event.authorId)
 		if (author.isErr()) return
-
 		const actorUri = this.actorIdFor(author.value.handle)
-		const noteId = `${this.origin()}/ap/notes/${event.postId}`
-		await this.ctx.db
-			.insert(apObjects)
-			.values({
-				objectUri: noteId,
+		const activity = this.createNoteActivity(actorUri, event)
+		await this.fanOutActivity(
+			event.authorId,
+			actorUri,
+			{ '@context': 'https://www.w3.org/ns/activitystreams', ...activity },
+			{
+				objectUri: activity.object.id,
 				postId: event.postId,
 				threadId: event.threadId,
 				direction: 'outbound',
 				actorUri,
-			})
-			.onConflictDoNothing()
-
-		const followers = await this.ctx.db
-			.select()
-			.from(apFollowers)
-			.where(eq(apFollowers.userId, event.authorId))
-		if (followers.length === 0) return
-		const inboxes = [
-			...new Set(followers.map((follower) => follower.sharedInboxUri ?? follower.inboxUri)),
-		]
-		const activity = {
-			'@context': 'https://www.w3.org/ns/activitystreams',
-			...this.createNoteActivity(actorUri, event),
-		}
-		await Promise.all(
-			inboxes.map((inbox) =>
-				this.deliverSigned(event.authorId, `${actorUri}#main-key`, inbox, activity),
-			),
+			},
 		)
 	}
 
-	private async getStatus(handle: string): Promise<ForumResult<StatusDto>> {
+	/** Sends the new text of a note that was sent before; any other edit stays here. */
+	private async republish(
+		event: Extract<PostAfterWriteEvent, Readonly<{ kind: 'thread.updated' | 'post.updated' }>>,
+	): Promise<void> {
+		const [sent] = await this.ctx.db
+			.select({ actorUri: apObjects.actorUri })
+			.from(apObjects)
+			.where(eq(apObjects.postId, event.postId))
+		if (!sent) return
+		const object = this.noteObject(sent.actorUri, event)
+		await this.fanOutActivity(event.authorId, sent.actorUri, {
+			'@context': 'https://www.w3.org/ns/activitystreams',
+			id: `${object.id}#update-${randomUUID()}`,
+			type: 'Update',
+			actor: sent.actorUri,
+			to: ['https://www.w3.org/ns/activitystreams#Public'],
+			object,
+		})
+	}
+
+	/**
+	 * Asks other servers to delete notes. Only ones that were sent: a request about any other post
+	 * would tell them who wrote an anonymous or private one.
+	 */
+	private async withdraw(which: SQL): Promise<void> {
+		const notes = await this.ctx.db.delete(apObjects).where(which).returning()
+		for (const { objectUri, actorUri } of notes) {
+			const handle = decodeURIComponent(actorUri.slice(actorUri.lastIndexOf('/') + 1))
+			// oxlint-disable-next-line no-await-in-loop -- rarely more than one.
+			const author = await this.forum.findUserByHandle(handle)
+			if (!author) continue
+			// oxlint-disable-next-line no-await-in-loop -- see above.
+			await this.fanOutActivity(author.id, actorUri, {
+				'@context': 'https://www.w3.org/ns/activitystreams',
+				id: `${objectUri}#delete-${randomUUID()}`,
+				type: 'Delete',
+				actor: actorUri,
+				object: objectUri,
+			})
+		}
+	}
+
+	private async getStatus(principal: Principal, handle: string): Promise<ForumResult<StatusDto>> {
 		const user = await this.forum.findUserByHandle(handle)
 		if (!user) return Result.err(failure('not_found', 'entity.not_found', { entity: 'user' }))
+		const isSelf = principal.userId === user.id
 		const [followers, following] = await Promise.all([
 			this.ctx.db.select().from(apFollowers).where(eq(apFollowers.userId, user.id)),
-			this.ctx.db.select().from(apFollowing).where(eq(apFollowing.userId, user.id)),
+			this.ctx.db
+				.select()
+				.from(apFollowing)
+				.where(
+					isSelf
+						? eq(apFollowing.userId, user.id)
+						: and(eq(apFollowing.userId, user.id), eq(apFollowing.status, 'accepted')),
+				),
 		])
 		return Result.ok({
-			enabled: this.ctx.config.enabled,
+			enabled: this.isEnabled(),
 			fediverseHandle: `@${user.handle}@${this.domain()}`,
 			actorUri: this.actorIdFor(user.handle),
 			followersCount: followers.length,
 			followingCount: following.length,
-			followers: followers.map((follower) => ({
-				actorUri: follower.actorUri,
-				inboxUri: follower.inboxUri,
-			})),
-			following: following.map((target) => ({
-				actorUri: target.actorUri,
-				inboxUri: target.inboxUri,
-				status: target.status,
-			})),
+			followers: isSelf
+				? followers.map((follower) => ({
+						actorUri: follower.actorUri,
+						inboxUri: follower.inboxUri,
+					}))
+				: followers.map((follower) => ({ actorUri: follower.actorUri })),
+			following: isSelf
+				? following.map((target) => ({
+						actorUri: target.actorUri,
+						inboxUri: target.inboxUri,
+						status: target.status,
+					}))
+				: following.map((target) => ({ actorUri: target.actorUri, status: target.status })),
 		})
 	}
 
@@ -789,18 +1027,31 @@ export class ForumActivityPubPlugin extends definePlugin({
 	): Promise<ForumResult<ActorSummaryDto>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		if (!this.ctx.config.enabled) return Result.err(failure('forbidden', 'activitypub.disabled'))
+		if (!this.forum.can(principal, ACTIVITYPUB_FOLLOW_NODE)) {
+			return Result.err(failure('forbidden', 'permission.denied'))
+		}
+		if (!this.isEnabled()) return Result.err(failure('forbidden', 'activitypub.disabled'))
 		const cleaned = rawAcct.trim().replace(/^@/u, '')
 		const parts = cleaned.split('@')
-		const remoteHost = parts[1]?.toLowerCase()
-		if (!parts[0] || !remoteHost) return Result.err(failure('invalid', 'request.invalid'))
-		if (this.blockedSet().has(remoteHost)) {
+		const rawHost = parts[1]?.toLowerCase()
+		if (!parts[0] || !rawHost) return Result.err(failure('invalid', 'request.invalid'))
+		let remoteHostname: string
+		try {
+			const parsed = new URL(`https://${rawHost}`)
+			if (parsed.pathname !== '/' || parsed.search !== '' || parsed.hash !== '') {
+				return Result.err(failure('invalid', 'request.invalid'))
+			}
+			remoteHostname = parsed.hostname.toLowerCase()
+		} catch {
+			return Result.err(failure('invalid', 'request.invalid'))
+		}
+		if (this.isBlocked(remoteHostname)) {
 			return Result.err(failure('forbidden', 'activitypub.blocked_domain'))
 		}
 
 		try {
 			const wfRes = await this.doFetch(
-				`https://${remoteHost}/.well-known/webfinger?resource=${encodeURIComponent(`acct:${cleaned}`)}`,
+				`https://${remoteHostname}/.well-known/webfinger?resource=${encodeURIComponent(`acct:${cleaned}`)}`,
 				{ headers: { accept: 'application/jrd+json, application/json' } },
 			)
 			if (!wfRes.ok) {
@@ -815,9 +1066,15 @@ export class ForumActivityPubPlugin extends definePlugin({
 			const actorUri =
 				isRecord(selfLink) && typeof selfLink.href === 'string' ? selfLink.href : null
 			if (!actorUri) return Result.err(failure('unavailable', 'activitypub.remote_error'))
+			if (this.isBlocked(actorUri)) {
+				return Result.err(failure('forbidden', 'activitypub.blocked_domain'))
+			}
 
 			const actor = await this.fetchRemoteActor(actorUri)
 			if (!actor) return Result.err(failure('unavailable', 'activitypub.remote_error'))
+			if (this.isBlocked(actor.inboxUri)) {
+				return Result.err(failure('forbidden', 'activitypub.blocked_domain'))
+			}
 
 			const me = await this.forum.getUser(userId)
 			if (me.isErr()) return Result.err(me.error)
@@ -830,7 +1087,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 					target: [apFollowing.userId, apFollowing.actorUri],
 					set: { followId, inboxUri: actor.inboxUri, status: 'pending' },
 				})
-			await this.deliverSigned(userId, `${localActor}#main-key`, actor.inboxUri, {
+			await this.enqueueDelivery(userId, `${localActor}#main-key`, actor.inboxUri, {
 				'@context': 'https://www.w3.org/ns/activitystreams',
 				id: followId,
 				type: 'Follow',
@@ -849,9 +1106,28 @@ export class ForumActivityPubPlugin extends definePlugin({
 	): Promise<ForumResult<UnfollowOutput>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		await this.ctx.db
+		const deleted = await this.ctx.db
 			.delete(apFollowing)
 			.where(and(eq(apFollowing.userId, userId), eq(apFollowing.actorUri, actorUri)))
+			.returning()
+		const row = deleted[0]
+		if (!row) return Result.ok({ actorUri, unfollowed: false })
+		const me = await this.forum.getUser(userId)
+		if (me.isOk()) {
+			const localActor = this.actorIdFor(me.value.handle)
+			await this.enqueueDelivery(userId, `${localActor}#main-key`, row.inboxUri, {
+				'@context': 'https://www.w3.org/ns/activitystreams',
+				id: `${localActor}#undo-${randomUUID()}`,
+				type: 'Undo',
+				actor: localActor,
+				object: {
+					id: row.followId ?? `${localActor}#follow-${actorUri}`,
+					type: 'Follow',
+					actor: localActor,
+					object: actorUri,
+				},
+			})
+		}
 		return Result.ok({ actorUri, unfollowed: true })
 	}
 }

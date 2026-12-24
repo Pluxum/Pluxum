@@ -230,32 +230,26 @@ export function WeatherSummary() {
 						)
 					})}
 				</dl>
-				{highlights.length > 0 ? (
-					<ul className="px-3 py-2">
-						{highlights.map((entry) => {
-							const posts = entry.weather.last24h
-							return (
-								<li key={entry.id}>
-									<StageLink
-										to={`/c/${entry.slug}`}
-										prefetch="intent"
-										className="hover:bg-hover flex items-center gap-2 rounded-[2px] px-2 py-1.5"
-									>
-										<WeatherIcon weather={entry.weather} />
-										<span className="text-ink min-w-0 flex-1 truncate">{entry.name}</span>
-										<span className="text-ink-weak shrink-0 text-meta tabular-nums">
-											{t`${posts} 帖`}
-										</span>
-									</StageLink>
-								</li>
-							)
-						})}
-					</ul>
-				) : (
-					<p className="text-ink-weak px-4 py-2.5 text-center text-meta">
-						<Trans>近 24 小时各版块都很安静</Trans>
-					</p>
-				)}
+				<ul className="px-3 py-2">
+					{highlights.map((entry) => {
+						const posts = entry.weather.last24h
+						return (
+							<li key={entry.id}>
+								<StageLink
+									to={`/c/${entry.slug}`}
+									prefetch="intent"
+									className="hover:bg-hover flex items-center gap-2 rounded-[2px] px-2 py-1.5"
+								>
+									<WeatherIcon weather={entry.weather} />
+									<span className="text-ink min-w-0 flex-1 truncate">{entry.name}</span>
+									<span className="text-ink-weak shrink-0 text-meta tabular-nums">
+										{t`${posts} 帖`}
+									</span>
+								</StageLink>
+							</li>
+						)
+					})}
+				</ul>
 			</Panel>
 		</section>
 	)

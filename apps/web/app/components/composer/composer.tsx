@@ -7,14 +7,14 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 import { useLingui } from '@lingui/react/macro'
 
-import { useDraft } from '../../lib/drafts'
+import { storeDraft, useDraft } from '../../lib/drafts'
 import type { loader as rootLoader } from '../../root'
 import {
 	ComposerToolbarSlots,
 	useComposerEditorExtensions,
 	type InsertAttachment,
 } from '../../slots/slots'
-import { FormError, ConfirmDialog } from '@pluxum/ui'
+import { Button, ConfirmDialog, FormError, Notice } from '@pluxum/ui'
 
 type RichModule = typeof import('./rich-editor')
 
@@ -45,14 +45,13 @@ function rememberMode(mode: Mode): void {
 let loadedRich: RichModule | null = null
 
 /** Pure check for whether a composer box should start directly in rich mode on mount. */
-export function shouldStartRich({
+function shouldStartRich({
 	format,
 	hasRichModule,
 	sourcePreferred,
 	deferRich,
 }: {
 	format: string
-	source?: string
 	hasRichModule: boolean
 	sourcePreferred: boolean
 	deferRich: boolean
@@ -67,7 +66,6 @@ function initialMode(format: string, source: string, deferRich: boolean): Mode {
 		currentRich === null ||
 		!shouldStartRich({
 			format,
-			source,
 			hasRichModule: true,
 			sourcePreferred: preferredMode() === 'source',
 			deferRich,
@@ -158,8 +156,10 @@ export function Composer({
 	framed = false,
 	footerEnd,
 	draftKey,
+	draftBase,
 	opening = false,
 	openingKind,
+	busy = false,
 	onValueChange,
 }: {
 	name?: string
@@ -186,10 +186,17 @@ export function Composer({
 	footerEnd?: React.ReactNode
 	/** Keeps the text as a draft under this key (Pluxum Drafts), restored when the box opens again. */
 	draftKey?: string
+	/**
+	 * The version of an existing post being edited. A draft of another version is offered instead of
+	 * put in, and one that was put in says so.
+	 */
+	draftBase?: string
 	/** The box writes a thread's opening post (a new topic or note), which extensions may add to. */
 	opening?: boolean
 	/** Distinguishes full topics from quick notes when `opening` is true. */
 	openingKind?: 'topic' | 'note'
+	/** Ignores duplicate submit shortcuts while the enclosing form is submitting. */
+	busy?: boolean
 	/** Notifies parent controls when the text value changes (used for dirty guards). */
 	onValueChange?: (value: string) => void
 }) {
@@ -218,30 +225,104 @@ export function Composer({
 	// A restored draft replaces the text; the rich editor takes text only when it mounts.
 	const [restoreCount, setRestoreCount] = useState(0)
 	const restored = useRef<string | null>(null)
+	// What became of an edit's draft: put in the box, or offered because the post changed since.
+	const [draftNotice, setDraftNotice] = useState<
+		Readonly<{ kind: 'restored'; base: string }> | Readonly<{ kind: 'stale'; body: string }> | null
+	>(null)
 	const editorState = useRef({ rich, extra })
 	useEffect(() => {
 		editorState.current = { rich, extra }
 	}, [rich, extra])
+	const busyRef = useRef(busy)
+	const submitLockRef = useRef(false)
+	useEffect(() => {
+		busyRef.current = busy
+		if (!busy) submitLockRef.current = false
+	}, [busy])
+	const putIn = (body: string) => {
+		latest.current = body
+		restored.current = body
+		setValue(body)
+		setRestoreCount((count) => count + 1)
+		const shown = editorState.current
+		if (
+			shown.rich !== null &&
+			shown.extra !== null &&
+			!keepsSource(shown.rich, shown.extra.extensions, body)
+		) {
+			setMode('source')
+		}
+	}
+	const reset = () => {
+		latest.current = defaultValue
+		restored.current = null
+		setValue(defaultValue)
+		setRestoreCount((count) => count + 1)
+		setDraftNotice(null)
+	}
 	useDraft({
 		key: draftKey,
 		value,
 		pristine: () => latest.current === defaultValue,
 		restore: (body) => {
-			latest.current = body
-			restored.current = body
-			setValue(body)
-			setRestoreCount((count) => count + 1)
-			const shown = editorState.current
-			if (
-				shown.rich !== null &&
-				shown.extra !== null &&
-				!keepsSource(shown.rich, shown.extra.extensions, body)
-			) {
-				setMode('source')
-			}
+			if (body === defaultValue) return
+			putIn(body)
+			if (draftBase !== undefined) setDraftNotice({ kind: 'restored', base: draftBase })
 		},
+		base: draftBase,
+		onStale: (body) => {
+			if (body !== defaultValue) setDraftNotice({ kind: 'stale', body })
+		},
+		onCleared: reset,
 		formOf: () => root.current,
 	})
+	// After a refused save the box no longer opened with the post's current version.
+	const shownNotice =
+		draftNotice?.kind === 'restored' && draftNotice.base !== draftBase ? null : draftNotice
+	const draftNoticeBar = shownNotice !== null && (
+		<Notice tone="info">
+			<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+				<span className="min-w-0 flex-1 basis-48">
+					{shownNotice.kind === 'restored'
+						? t`已恢复上次没保存的修改`
+						: t`有一份没保存的修改，但帖子在那之后又被改过，所以没有自动填入`}
+				</span>
+				{shownNotice.kind === 'restored' ? (
+					<Button size="sm" tone="ghost" type="button" onPress={reset}>
+						{t`用当前版本`}
+					</Button>
+				) : (
+					<>
+						<Button
+							size="sm"
+							tone="ghost"
+							type="button"
+							onPress={() => {
+								putIn(shownNotice.body)
+								setDraftNotice(null)
+							}}
+						>
+							{t`填入那份修改`}
+						</Button>
+						<Button
+							size="sm"
+							tone="ghost"
+							type="button"
+							onPress={() => {
+								// Once something is typed, that is what the draft holds.
+								if (draftKey !== undefined && latest.current === defaultValue) {
+									void storeDraft(draftKey, '')
+								}
+								setDraftNotice(null)
+							}}
+						>
+							{t`丢弃`}
+						</Button>
+					</>
+				)}
+			</div>
+		</Notice>
+	)
 
 	useEffect(() => {
 		// Formatting exists only while posts are rendered as Markdown.
@@ -316,8 +397,30 @@ export function Composer({
 	}
 
 	function submit() {
-		root.current?.closest('form')?.requestSubmit()
+		if (busyRef.current || submitLockRef.current) return
+		const form = root.current?.closest('form')
+		if (!form) return
+		submitLockRef.current = true
+		form.requestSubmit()
 	}
+	// Release the synchronous submit lock if validation stopped submission before navigation began.
+	useEffect(() => {
+		const form = root.current?.closest('form')
+		if (!form) return undefined
+		const onSubmit = (event: Event) => {
+			if (busyRef.current) {
+				event.preventDefault()
+				event.stopPropagation()
+				return
+			}
+			// Reset after a tick when no navigation/fetcher takes over via `busy`.
+			window.setTimeout(() => {
+				if (!busyRef.current) submitLockRef.current = false
+			}, 400)
+		}
+		form.addEventListener('submit', onSubmit)
+		return () => form.removeEventListener('submit', onSubmit)
+	}, [])
 	// Ctrl/⌘+Enter sends from the Markdown box; the rich editor binds it in its own keymap, ahead
 	// of its hard break, and its handling marks the key as done, so this does not send twice.
 	useHotkey('Mod+Enter', submit, { target: root })
@@ -403,9 +506,15 @@ export function Composer({
 			type="button"
 			className={`button button--ghost button--sm text-ink-weak${framed ? '' : ' ml-auto'}`}
 			onClick={() => {
-				if (!showRich && !fits) {
-					setConfirmRichSwitch(true)
-					return
+				if (!showRich) {
+					const current = latest.current
+					const safe =
+						current.trim() === '' ||
+						(extra !== null && keepsSource(rich, extra.extensions, current))
+					if (!safe) {
+						setConfirmRichSwitch(true)
+						return
+					}
 				}
 				choose(showRich ? 'source' : 'rich')
 			}}
@@ -492,6 +601,7 @@ export function Composer({
 						</label>
 					))}
 				{validationError !== undefined && <FormError message={validationError} />}
+				{draftNoticeBar}
 				<div className="composer-frame">
 					{editorBody}
 					<div className="border-line-soft bg-sunken/35 flex flex-wrap items-center justify-between gap-2 border-t px-2.5 py-2">
@@ -540,6 +650,7 @@ export function Composer({
 				{toggle}
 			</div>
 			{validationError !== undefined && <FormError message={validationError} />}
+			{draftNoticeBar}
 			{editorBody}
 			{(hint !== undefined || showCount) && (
 				<div className="text-ink-weak flex items-start justify-between gap-3 text-meta">

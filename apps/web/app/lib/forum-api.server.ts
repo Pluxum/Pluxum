@@ -202,12 +202,12 @@ export async function call<T>(
 			},
 		}
 	}
-	// The visitor's session travels with the call, and so does the browser's Origin: forum-api
-	// refuses writes that a page on another site made the browser send.
+	// The visitor's session travels with the call, and so do the browser's Origin (forum-api refuses
+	// writes that a page on another site made the browser send) and address (it limits guests by it).
 	const dispatched = await dispatchJson(request, `/api/forum${path}`, {
 		method: init.method ?? 'GET',
 		body: init.body,
-		forwardHeaders: ['cookie', 'origin'],
+		forwardHeaders: ['cookie', 'origin', 'x-forwarded-for'],
 	})
 	if (!dispatched.ok) return dispatched
 	// Notification titles and stand-in users arrive as keys: word them in the visitor's language.
@@ -285,7 +285,7 @@ export function pageParam(request: Request, param = 'page'): number {
 }
 
 /** Builds the `/search?...` API path from a `SearchRequest`. */
-export function buildSearchApiPath(query: SearchRequest): string {
+function buildSearchApiPath(query: SearchRequest): string {
 	return withQuery('/search', {
 		q: query.query,
 		categoryId: query.categoryId || undefined,
@@ -389,10 +389,10 @@ export const forumApi = {
 			request,
 			`/posts/${encodeURIComponent(id)}/location`,
 		),
-	updatePost: (request: Request, id: string, body: string) =>
+	updatePost: (request: Request, id: string, body: string, baseEditedAt?: string | null) =>
 		call<PostDto>(request, `/posts/${encodeURIComponent(id)}`, {
 			method: 'PATCH',
-			body: { body },
+			body: baseEditedAt === undefined ? { body } : { body, baseEditedAt },
 		}),
 	deletePost: (request: Request, id: string) =>
 		call<null>(request, `/posts/${encodeURIComponent(id)}`, {

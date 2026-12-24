@@ -5,6 +5,9 @@ const html = (source: string) => renderMarkdown(source).trim()
 
 const FILE = '/api/forum/ext/forum-attachments/files/0b9e8f1c-3a2d-4c5e-9f10-1234567890ab'
 
+const cells = (columns: number, rows: number) =>
+	`${'|a'.repeat(columns)}|\n${'|-'.repeat(columns)}|\n${'|\n'.repeat(rows)}`
+
 describe('renderMarkdown', () => {
 	it('renders the supported dialect', () => {
 		expect(html('**粗体** _斜体_ ~~删除~~ `code`')).toBe(
@@ -64,5 +67,22 @@ describe('renderMarkdown', () => {
 	it('reads <br> as the only raw HTML', () => {
 		expect(html('一<br/>二 <br >三')).toBe('<p>一<br>二 <br>三</p>')
 		expect(html('<br onclick="x">')).toBe('<p>&lt;br onclick=&quot;x&quot;&gt;</p>')
+	})
+
+	it('stays quick on input made to be slow, and shows the rest as typed', () => {
+		const sources = [
+			cells(2000, 4000),
+			`${cells(50, 50)}\n`.repeat(40),
+			'*a '.repeat(6000),
+			'**a '.repeat(5000),
+			'~~a '.repeat(5000),
+			':::'.repeat(6000),
+		]
+		const started = Date.now()
+		for (const source of sources) expect(html(source).length).toBeLessThan(1_000_000)
+		expect(Date.now() - started).toBeLessThan(5_000)
+		// An ordinary table is far below the limit, and one post's cost is not carried to the next.
+		expect(html(cells(10, 50))).toContain('<table>')
+		expect(html('**粗**')).toBe('<p><strong>粗</strong></p>')
 	})
 })

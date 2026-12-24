@@ -4,6 +4,7 @@ import { HydratedRouter } from 'react-router/dom'
 
 import { expectHydration } from './lib/hydration'
 import { loadInstalledWebPlugins } from './lib/installed-plugins'
+import { resilientFetch } from './lib/resilient-fetch'
 import { guardViewTransitions } from './lib/view-transition'
 import { loadWebPlugins } from './lib/web-plugins'
 
@@ -18,7 +19,7 @@ async function hydrate(): Promise<void> {
 		hydrateRoot(
 			document,
 			<StrictMode>
-				<HydratedRouter />
+				<HydratedRouter unstable_fetch={resilientFetch} />
 			</StrictMode>,
 		)
 	})

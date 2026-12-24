@@ -1,5 +1,5 @@
 import type { UserProfileDto } from '@pluxum/domain'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useRevalidator } from 'react-router'
 import type { I18n } from '@lingui/core'
 import { t as tm } from '@lingui/core/macro'
@@ -96,6 +96,14 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 	const [error, setError] = useState<string | undefined>()
 	const [done, setDone] = useState<string | undefined>()
 	const [busy, setBusy] = useState(false)
+	const busyRef = useRef(false)
+	const mountedRef = useRef(true)
+	useEffect(() => {
+		mountedRef.current = true
+		return () => {
+			mountedRef.current = false
+		}
+	}, [])
 
 	useEffect(() => {
 		if (!isSelf) return undefined
@@ -118,6 +126,7 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 	async function retryLoad() {
 		setLoadState('loading')
 		const outcome = await call(i18n, '/me')
+		if (!mountedRef.current) return
 		if (outcome.ok && isMe(outcome.body)) {
 			setMe(outcome.body)
 			setLoadState('loaded')
@@ -186,9 +195,13 @@ export function AccountSettings({ profile }: { profile: UserProfileDto }) {
 
 	async function submit(event: FormEvent<HTMLFormElement>, path: string, input: unknown) {
 		event.preventDefault()
+		if (busyRef.current) return null
+		busyRef.current = true
 		setBusy(true)
 		setError(undefined)
 		const outcome = await call(i18n, path, input)
+		busyRef.current = false
+		if (!mountedRef.current) return null
 		setBusy(false)
 		if (!outcome.ok) {
 			setError(outcome.error)

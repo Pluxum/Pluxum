@@ -316,4 +316,33 @@ describe('messages page component', () => {
 		expect(container.querySelector('textarea')).toBeNull()
 		await act(async () => guestView.root.unmount())
 	})
+
+	it('reports a message without leaving the conversation', async () => {
+		running = ['forum-messages', 'forum-moderation']
+		const view = await draw('/messages/c1')
+		await act(async () => {
+			container.querySelector<HTMLButtonElement>('button[aria-label="举报这条私信"]')?.click()
+		})
+		const dialog = document.body.querySelector('[role="dialog"]')
+		const field = dialog?.querySelector<HTMLTextAreaElement>('textarea')
+		await act(async () => {
+			Reflect.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(
+				field,
+				'Spam',
+			)
+			field?.dispatchEvent(new Event('input', { bubbles: true }))
+		})
+		const submit = new Event('submit', { bubbles: true, cancelable: true })
+		await act(async () => {
+			dialog?.querySelector('form')?.dispatchEvent(submit)
+		})
+		// A native submission would reload the page and drop the outcome.
+		expect(submit.defaultPrevented).toBe(true)
+		expect(posts).toContainEqual({
+			path: '/api/forum/ext/forum-moderation/report',
+			body: { targetType: 'message', targetId: 'm2', reason: 'Spam' },
+		})
+		expect(container.textContent).toContain('已举报')
+		await act(async () => view.root.unmount())
+	})
 })

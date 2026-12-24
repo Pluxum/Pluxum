@@ -196,6 +196,8 @@ describe('user-facing slots of follows, mail, push and messages', () => {
 			return new Promise<Response>(() => undefined)
 		}
 		handlers['/api/forum/ext/forum-messages/settings'] = () => ({ allow: 'following' })
+		handlers['/api/forum/ext/forum-messages/blocks'] = () => ({ items: [] })
+		handlers['/api/forum/ext/forum-messages/block-state'] = () => ({ blocked: false })
 		const InboxButton = component<{ meta: MetaDto | null }>('forum-messages', 'shell.actions')
 		const MessageButton = component<{ user: UserDto; compact: boolean }>(
 			'forum-messages',
@@ -214,8 +216,8 @@ describe('user-facing slots of follows, mail, push and messages', () => {
 		const inbox = container.querySelector('a[href="/messages"]')
 		expect(inbox?.getAttribute('aria-label')).toBe('私信（3 条未读）')
 		expect(inbox?.textContent).toBe('3')
-		// Only the other member gets the button.
-		expect(container.querySelectorAll('button')).toHaveLength(1)
+		// Only the other member gets the message and block buttons.
+		expect(container.querySelectorAll('button')).toHaveLength(2)
 		expect(container.querySelector('select')?.value).toBe('following')
 		await act(async () => root.unmount())
 	})

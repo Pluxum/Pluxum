@@ -60,4 +60,9 @@ export const messagesApi = {
 		request<ConversationDto>('rename', { conversationId, title }),
 	settings: () => request<{ allow: MessageAllow }>('settings'),
 	setAllow: (allow: MessageAllow) => request<{ allow: MessageAllow }>('preference', { allow }),
+	block: (userId: string, on: boolean) => request<{ blocked: boolean }>('block', { userId, on }),
+	blocks: () =>
+		request<{ items: Array<{ id: string; handle: string; displayName: string }> }>('blocks'),
+	blockState: (userId: string) =>
+		request<{ blocked: boolean }>(`block-state?userId=${encodeURIComponent(userId)}`),
 }

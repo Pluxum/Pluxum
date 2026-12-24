@@ -8,7 +8,15 @@ import { z } from 'zod'
 
 import type { MarketCatalog } from './catalog.ts'
 import type { MarketContext } from './context.ts'
-import { Catalog, ListingInfo, PluginDetail, Registered, ReviewDesk } from './contract.ts'
+import {
+	Catalog,
+	ListingInfo,
+	LookupPackage,
+	PluginDetail,
+	RecallPreview,
+	Registered,
+	ReviewDesk,
+} from './contract.ts'
 import type { AuthorListing } from './listing.ts'
 import type { PluginReviews } from './review.ts'
 import { SAFETY_LIST_FILE, type SafetyListSigner } from './safety-list.ts'
@@ -180,6 +188,26 @@ function registerReviewActions(api: ForumApiService, { reviews, mayReview }: Mar
 	})
 	api.registerExtAction({
 		extId: EXT_ID,
+		action: 'package-versions',
+		method: 'GET',
+		login: true,
+		input: z.object({ package: PackageName }),
+		output: LookupPackage,
+		handle: ({ principal, input }) =>
+			asReviewer(principal, () => reviews.lookupPackage(input.package)),
+	})
+	api.registerExtAction({
+		extId: EXT_ID,
+		action: 'preview-recall',
+		method: 'GET',
+		login: true,
+		input: z.object({ package: PackageName, versions: z.string().trim().min(1).max(1000) }),
+		output: RecallPreview,
+		handle: ({ principal, input }) =>
+			asReviewer(principal, () => reviews.previewRecall(input.package, input.versions)),
+	})
+	api.registerExtAction({
+		extId: EXT_ID,
 		action: 'recall',
 		method: 'POST',
 		login: true,
@@ -187,6 +215,36 @@ function registerReviewActions(api: ForumApiService, { reviews, mayReview }: Mar
 		output: Done,
 		handle: ({ principal, input }) =>
 			asReviewer(principal, (reviewer) => reviews.recall(reviewer, input)),
+	})
+	api.registerExtAction({
+		extId: EXT_ID,
+		action: 'update-recall',
+		method: 'POST',
+		login: true,
+		input: z.object({
+			id: z.string().regex(/^PXA-\d{1,9}$/),
+			reason: z
+				.object({
+					'zh-CN': z.string().trim().max(REASON_MAX),
+					en: z.string().trim().max(REASON_MAX),
+				})
+				.partial()
+				.refine((reason) => Boolean(reason['zh-CN'] || reason.en))
+				.optional(),
+			fixedIn: z
+				.string()
+				.refine((version) => semver.valid(version) === version)
+				.nullable()
+				.optional(),
+		}),
+		output: Done,
+		handle: ({ principal, input }) =>
+			asReviewer(principal, (reviewer) =>
+				reviews.updateRecall(reviewer, Number(input.id.slice('PXA-'.length)), {
+					...(input.reason === undefined ? {} : { reason: input.reason }),
+					...(input.fixedIn === undefined ? {} : { fixedIn: input.fixedIn }),
+				}),
+			),
 	})
 	api.registerExtAction({
 		extId: EXT_ID,

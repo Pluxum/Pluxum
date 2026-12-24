@@ -419,9 +419,7 @@ describe('P1 @pluxum/runtime infrastructure and testing harness', () => {
 			try {
 				expect(await redis.ping('default')).toBeGreaterThanOrEqual(0)
 
-				const rates = new RuntimeRatesManager({ redis, onRedisError: 'throw' }).forPlugin(
-					'live-test',
-				)
+				const rates = new RuntimeRatesManager({ redis }).forPlugin('live-test')
 				const key = `k-${Date.now()}`
 				expect((await rates.consume(key, 1, 5_000)).allowed).toBe(true)
 				expect((await rates.consume(key, 1, 5_000)).allowed).toBe(false)

@@ -64,7 +64,7 @@ function subscribeAnnotationsPref(listener: () => void): () => void {
 	}
 }
 
-export function useAnnotationsEnabled(): boolean {
+function useAnnotationsEnabled(): boolean {
 	return useSyncExternalStore(subscribeAnnotationsPref, readAnnotationsEnabled, () => false)
 }
 
@@ -802,6 +802,18 @@ export function AnnotationLayer({ thread }: { thread: ThreadDto; atEnd: boolean 
 
 	const hasSelection = selection !== null
 
+	const requestDiscardOrClear = useCallback(() => {
+		if (!composingRef.current) {
+			clearSelection()
+			return
+		}
+		if (bodyRef.current.trim() !== '') {
+			setConfirmDiscard(true)
+		} else {
+			clearSelection()
+		}
+	}, [clearSelection])
+
 	useEffect(() => {
 		if (!hasSelection) return undefined
 		let frame = 0
@@ -835,17 +847,6 @@ export function AnnotationLayer({ thread }: { thread: ThreadDto; atEnd: boolean 
 					cur && (cur.x !== pos.x || cur.y !== pos.y) ? { ...cur, x: pos.x, y: pos.y } : cur,
 				)
 			})
-		}
-		const requestDiscardOrClear = () => {
-			if (!composingRef.current) {
-				clearSelection()
-				return
-			}
-			if (bodyRef.current.trim() !== '') {
-				setConfirmDiscard(true)
-			} else {
-				clearSelection()
-			}
 		}
 		const onPointerDown = (event: PointerEvent) => {
 			const target = event.target
@@ -886,13 +887,17 @@ export function AnnotationLayer({ thread }: { thread: ThreadDto; atEnd: boolean 
 			document.removeEventListener('selectionchange', onSelectionChange)
 			document.removeEventListener('keydown', onKeyDown, true)
 		}
-	}, [hasSelection, clearSelection])
+	}, [hasSelection, clearSelection, requestDiscardOrClear])
 
 	const submit = async (event: React.FormEvent) => {
 		if (selection === null) return
 		event.preventDefault()
 		const trimmed = body.trim()
-		if (trimmed === '' || submitting) return
+		if (submitting) return
+		if (trimmed === '') {
+			setError(t`请输入批注内容`)
+			return
+		}
 		setSubmitting(true)
 		setError(undefined)
 		const res = await postExtJson(i18n, 'create', {
@@ -969,7 +974,12 @@ export function AnnotationLayer({ thread }: { thread: ThreadDto; atEnd: boolean 
 							className="textarea w-full"
 						/>
 						<div className="flex justify-end gap-1.5">
-							<Button tone="ghost" size="sm" onPress={clearSelection}>
+							<Button
+								tone="ghost"
+								size="sm"
+								isDisabled={submitting}
+								onPress={requestDiscardOrClear}
+							>
 								<Trans>取消</Trans>
 							</Button>
 							<Button type="submit" tone="primary" size="sm" isPending={submitting}>

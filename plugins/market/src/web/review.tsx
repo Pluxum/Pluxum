@@ -1,7 +1,9 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { isRecord } from '@pluxum/domain'
 import { defineWebPluginPage, type WebPluginPageProps } from '@pluxum/sdk/web'
 import {
+	apiErrorTextOfBody,
 	Button,
 	ButtonLink,
 	ConfirmDialog,
@@ -11,7 +13,6 @@ import {
 	NativeSelect,
 	Notice,
 	Panel,
-	postExtJson,
 	SectionLabel,
 	scrollIntoViewSmart,
 	StageLink,
@@ -22,8 +23,22 @@ import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useRevalidator } from 'react-router'
 
-import type { Advisory, DecidedVersion, HeldVersion, ReviewDesk } from '../contract.ts'
-import { ADVISORY_LEVELS, EXT_ID, REASON_MAX, REVIEW_NODE, type AdvisoryLevel } from '../shared.ts'
+import type {
+	Advisory,
+	DecidedVersion,
+	HeldVersion,
+	LookupPackage,
+	RecallPreview,
+	ReviewDesk,
+} from '../contract.ts'
+import {
+	ADVISORY_LEVELS,
+	EXT_ID,
+	REASON_MAX,
+	REVIEW_NODE,
+	type AdvisoryLevel,
+	type VersionStatus,
+} from '../shared.ts'
 import { CopyButton } from './copy.tsx'
 import {
 	AdvisoryNotice,
@@ -50,6 +65,41 @@ export const reviewPage = defineWebPluginPage<ReviewDesk | null>({
 
 const SAID_MS = 6000
 
+function errorKeyOfBody(body: unknown): string | undefined {
+	if (!isRecord(body)) return undefined
+	const err = body.error
+	return isRecord(err) && typeof err.key === 'string' ? err.key : undefined
+}
+
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- names the answer's type, as `api.call` does.
+async function getDeskJson<T>(
+	i18n: ReturnType<typeof useLingui>['i18n'],
+	action: string,
+	params: Record<string, string>,
+): Promise<{ ok: true; data: T } | { ok: false; error: string; key?: string }> {
+	const query = new URLSearchParams(params).toString()
+	let response: Response
+	try {
+		response = await fetch(`/api/forum/ext/${EXT_ID}/${action}?${query}`, {
+			headers: { accept: 'application/json' },
+			credentials: 'same-origin',
+		})
+	} catch {
+		return { ok: false, error: i18n._(msg`网络错误，请重试`) }
+	}
+	const body: unknown = await response.json().catch(() => null)
+	if (!response.ok) {
+		const key = errorKeyOfBody(body)
+		const message =
+			apiErrorTextOfBody(i18n, body) ??
+			(isRecord(body) && typeof body.message === 'string' ? body.message : null) ??
+			i18n._(msg`操作失败，请重试`)
+		return { ok: false, error: message, ...(key === undefined ? {} : { key }) }
+	}
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- contract validated on server
+	return { ok: true, data: body as T }
+}
+
 /** Runs one action of the desk and reloads it; `busy` and `error` are for the form that asked. */
 function useDeskAction() {
 	const { i18n } = useLingui()
@@ -60,12 +110,34 @@ function useDeskAction() {
 		setBusy(true)
 		setError(undefined)
 		try {
-			await postExtJson(EXT_ID, action, body, { i18n })
+			let response: Response
+			try {
+				response = await fetch(`/api/forum/ext/${EXT_ID}/${action}`, {
+					method: 'POST',
+					headers: { 'content-type': 'application/json', accept: 'application/json' },
+					credentials: 'same-origin',
+					body: JSON.stringify(body),
+				})
+			} catch {
+				setError(i18n._(msg`网络错误，请重试`))
+				return false
+			}
+			const parsed: unknown =
+				response.status === 204 ? null : await response.json().catch(() => null)
+			if (!response.ok) {
+				const key = errorKeyOfBody(parsed)
+				const message =
+					apiErrorTextOfBody(i18n, parsed) ??
+					(isRecord(parsed) && typeof parsed.message === 'string' ? parsed.message : null) ??
+					i18n._(msg`操作失败，请重试`)
+				setError(message)
+				if (key === 'market.outdated') {
+					await revalidator.revalidate()
+				}
+				return false
+			}
 			await revalidator.revalidate()
 			return true
-		} catch (caught) {
-			setError(caught instanceof Error ? caught.message : String(caught))
-			return false
 		} finally {
 			setBusy(false)
 		}
@@ -74,7 +146,7 @@ function useDeskAction() {
 	const confirm = async (action: string, body: object): Promise<void> => {
 		if (!(await run(action, body))) throw new Error('')
 	}
-	return { busy, error, run, confirm }
+	return { busy, error, clearError: () => setError(undefined), run, confirm }
 }
 
 function ReviewPage({ data }: WebPluginPageProps<ReviewDesk | null>) {
@@ -148,6 +220,12 @@ function ReviewPage({ data }: WebPluginPageProps<ReviewDesk | null>) {
 					</Panel>
 				</section>
 			)}
+			<section>
+				<SectionLabel>
+					<Trans>按包名查找版本</Trans>
+				</SectionLabel>
+				<LookupPackagePanel onDone={say} />
+			</section>
 			<section>
 				<SectionLabel>
 					<Trans>召回</Trans>
@@ -481,38 +559,203 @@ function DecidedRow({
 	)
 }
 
+const VERSION_STATUS_LABELS: Readonly<
+	Record<
+		VersionStatus,
+		{ label: ReturnType<typeof msg>; tone: 'success' | 'warning' | 'danger' | 'neutral' }
+	>
+> = {
+	listed: { label: msg`已上架`, tone: 'success' },
+	held: { label: msg`待审核`, tone: 'warning' },
+	rejected: { label: msg`已拒绝`, tone: 'neutral' },
+	refused: { label: msg`已拦截`, tone: 'danger' },
+	gone: { label: msg`已从 npm 移除`, tone: 'neutral' },
+}
+
+function LookupPackagePanel({ onDone }: { onDone: (message: string) => void }) {
+	const { i18n } = useLingui()
+	const [query, setQuery] = useState('')
+	const [busy, setBusy] = useState(false)
+	const [error, setError] = useState<string>()
+	const [found, setFound] = useState<LookupPackage | null>(null)
+	const [delistingVersion, setDelistingVersion] = useState<string | null>(null)
+
+	const search = async (name: string) => {
+		const trimmed = name.trim()
+		if (trimmed === '') return
+		setBusy(true)
+		setError(undefined)
+		try {
+			const res = await getDeskJson<LookupPackage>(i18n, 'package-versions', { package: trimmed })
+			if (!res.ok) {
+				setFound(null)
+				setError(res.error)
+				return
+			}
+			setFound(res.data)
+		} finally {
+			setBusy(false)
+		}
+	}
+
+	return (
+		<Panel className="flex flex-col gap-3 p-4">
+			<form
+				onSubmit={(event) => {
+					event.preventDefault()
+					void search(query)
+				}}
+				className="flex flex-wrap items-end gap-2"
+			>
+				<Field label={<Trans>npm 包名</Trans>}>
+					<input
+						value={query}
+						onChange={(event) => setQuery(event.currentTarget.value)}
+						placeholder="pluxum-plugin-..."
+						autoComplete="off"
+						spellCheck={false}
+						className={`${INPUT} font-mono`}
+					/>
+				</Field>
+				<Button type="submit" size="sm" isPending={busy} isDisabled={query.trim() === ''}>
+					<Trans>查询</Trans>
+				</Button>
+			</form>
+			<FormError message={error} />
+			{found !== null && (
+				<div className="flex flex-col gap-2">
+					<div className="flex flex-wrap items-center gap-2 text-meta">
+						<span className="text-ink-strong font-mono font-bold">{found.package}</span>
+						<span className="text-ink-weak">{found.id}</span>
+						<Tag tone={found.status === 'active' ? 'success' : 'neutral'}>
+							{found.status === 'active' ? <Trans>在架中</Trans> : <Trans>已撤回</Trans>}
+						</Tag>
+					</div>
+					{found.versions.length === 0 ? (
+						<p className="text-ink-weak text-meta">
+							<Trans>没有版本记录</Trans>
+						</p>
+					) : (
+						<ul className="divide-line-soft border-line-soft divide-y rounded-[2px] border">
+							{found.versions.map((ver) => {
+								const meta = VERSION_STATUS_LABELS[ver.status]
+								return (
+									<li key={ver.version} className="flex flex-wrap items-center gap-2 px-3 py-2">
+										<span className="text-ink-strong font-mono">v{ver.version}</span>
+										<Tag tone={meta.tone}>{i18n._(meta.label)}</Tag>
+										{ver.reviewed && (
+											<Tag tone="neutral">
+												<Trans>已人工审核</Trans>
+											</Tag>
+										)}
+										{ver.publishedAt !== null && (
+											<Timestamp iso={ver.publishedAt} className="text-ink-faint text-micro" />
+										)}
+										{ver.status === 'listed' && (
+											<Button
+												type="button"
+												size="sm"
+												tone="ghost"
+												className="ml-auto"
+												onPress={() => setDelistingVersion(ver.version)}
+											>
+												<Trans>下架…</Trans>
+											</Button>
+										)}
+									</li>
+								)
+							})}
+						</ul>
+					)}
+					{delistingVersion !== null && (
+						<RejectDialog
+							name={found.package}
+							version={delistingVersion}
+							listed
+							onClose={() => setDelistingVersion(null)}
+							onDone={(message) => {
+								onDone(message)
+								void search(found.package)
+							}}
+						/>
+					)}
+				</div>
+			)}
+		</Panel>
+	)
+}
+
 /** `name`: the package a reviewer chose to recall elsewhere on the page; the form opens with it. */
 function RecallForm({ name, onDone }: { name: string; onDone: (message: string) => void }) {
 	const { t, i18n } = useLingui()
-	const { busy, error, confirm } = useDeskAction()
+	const { busy, error, clearError, confirm } = useDeskAction()
 	const [level, setLevel] = useState<AdvisoryLevel>('vulnerable')
-	const [draft, setDraft] = useState<Record<string, unknown> | null>(null)
+	const [previewing, setPreviewing] = useState(false)
+	const [previewError, setPreviewError] = useState<string>()
+	const [draft, setDraft] = useState<{
+		payload: Record<string, unknown>
+		package: string
+		versions: string
+		level: AdvisoryLevel
+		matchingVersions: string[]
+	} | null>(null)
 	const [round, setRound] = useState(0)
 
-	const review = (event: FormEvent<HTMLFormElement>) => {
+	const review = async (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault()
+		if (previewing) return
 		const form = new FormData(event.currentTarget)
 		const text = (field: string) => {
 			const value = form.get(field)
 			return (typeof value === 'string' && value.trim()) || undefined
 		}
-		setDraft({
-			package: text('package'),
-			versions: text('versions'),
-			level,
-			reason: { 'zh-CN': text('reasonZh'), en: text('reasonEn') },
-			fixedIn: text('fixedIn'),
-			replacement: text('replacement'),
-			url: text('url'),
-		})
+		const pkgName = text('package')
+		const range = text('versions')
+		if (!pkgName || !range) return
+
+		setPreviewing(true)
+		setPreviewError(undefined)
+		clearError()
+		try {
+			const preview = await getDeskJson<RecallPreview>(i18n, 'preview-recall', {
+				package: pkgName,
+				versions: range,
+			})
+			if (!preview.ok) {
+				setPreviewError(preview.error)
+				return
+			}
+			if (!preview.data.exists) {
+				setPreviewError(t`未找到包名 ${pkgName}，请确认该包已登记`)
+				return
+			}
+			setDraft({
+				payload: {
+					package: pkgName,
+					versions: range,
+					level,
+					reason: { 'zh-CN': text('reasonZh'), en: text('reasonEn') },
+					fixedIn: text('fixedIn'),
+					replacement: text('replacement'),
+					url: text('url'),
+				},
+				package: pkgName,
+				versions: range,
+				level,
+				matchingVersions: preview.data.matchingVersions,
+			})
+		} finally {
+			setPreviewing(false)
+		}
 	}
-	const target = `${String(draft?.package)} ${String(draft?.versions)}`
+	const target = draft ? `${draft.package} ${draft.versions}` : ''
+	const levelLabel = draft ? i18n._(LEVELS[draft.level].label) : ''
 	return (
 		<details open={name !== ''} className="border-line-soft rounded-[2px] border px-4 py-3">
 			<summary className="text-ink-strong cursor-pointer font-bold">
 				<Trans>召回一个插件</Trans>
 			</summary>
-			<form key={round} onSubmit={review} className="mt-3 flex flex-wrap gap-3">
+			<form key={round} onSubmit={(e) => void review(e)} className="mt-3 flex flex-wrap gap-3">
 				<Field label={<Trans>npm 包名</Trans>}>
 					<input
 						name="package"
@@ -583,8 +826,11 @@ function RecallForm({ name, onDone }: { name: string; onDone: (message: string) 
 						className={INPUT}
 					/>
 				</Field>
+				<div className="w-full">
+					<FormError message={previewError} />
+				</div>
 				<div className="flex w-full justify-end">
-					<Button type="submit" tone="danger">
+					<Button type="submit" tone="danger" isPending={previewing}>
 						<Trans>召回</Trans>
 					</Button>
 				</div>
@@ -592,20 +838,41 @@ function RecallForm({ name, onDone }: { name: string; onDone: (message: string) 
 			<ConfirmDialog
 				isOpen={draft !== null}
 				onOpenChange={(open) => {
-					if (!open) setDraft(null)
+					if (!open) {
+						setDraft(null)
+						clearError()
+					}
 				}}
 				title={t`召回 ${target}？`}
 				body={
-					draft?.level === 'malicious'
-						? t`所有使用安全清单的站点都会禁止安装它，并自动停用已经装上的，最迟约 6 小时内生效。`
-						: t`所有使用安全清单的站点都会收到这条召回，最迟约 6 小时内生效。`
+					draft && (
+						<div className="flex flex-col gap-2 text-meta">
+							<p>
+								<strong>
+									<Trans>级别：{levelLabel}</Trans>
+								</strong>
+							</p>
+							<p>
+								{i18n._(LEVEL_EFFECTS[draft.level])} <Trans>最迟约 6 小时内生效。</Trans>
+							</p>
+							{draft.matchingVersions.length > 0 ? (
+								<p className="break-words">
+									<Trans>命中版本：{draft.matchingVersions.map((v) => `v${v}`).join('、')}</Trans>
+								</p>
+							) : (
+								<p className="text-ink-weak">
+									<Trans>当前没有已收录的版本命中此范围。</Trans>
+								</p>
+							)}
+						</div>
+					)
 				}
 				confirmLabel={t`召回`}
 				isPending={busy}
 				error={error}
 				onConfirm={async () => {
 					if (draft === null) return
-					await confirm('recall', draft)
+					await confirm('recall', draft.payload)
 					setLevel('vulnerable')
 					setRound((value) => value + 1)
 					onDone(t`已召回 ${target}`)
@@ -615,10 +882,110 @@ function RecallForm({ name, onDone }: { name: string; onDone: (message: string) 
 	)
 }
 
+function EditRecallDialog({
+	advisory,
+	onClose,
+	onDone,
+}: {
+	advisory: Advisory
+	onClose: () => void
+	onDone: (text: string) => void
+}) {
+	const { t } = useLingui()
+	const { busy, error, run } = useDeskAction()
+	const [reasonZh, setReasonZh] = useState(advisory.reason['zh-CN'] ?? '')
+	const [reasonEn, setReasonEn] = useState(advisory.reason.en ?? '')
+	const [fixedIn, setFixedIn] = useState(advisory.fixedIn ?? '')
+
+	const save = async (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault()
+		const trimmedZh = reasonZh.trim()
+		const trimmedEn = reasonEn.trim()
+		if (trimmedZh === '' && trimmedEn === '') return
+		const reason: Record<string, string> = {}
+		if (trimmedZh !== '') reason['zh-CN'] = trimmedZh
+		if (trimmedEn !== '') reason.en = trimmedEn
+		const trimmedFixed = fixedIn.trim()
+		const ok = await run('update-recall', {
+			id: advisory.id,
+			reason,
+			fixedIn: trimmedFixed === '' ? null : trimmedFixed,
+		})
+		if (ok) {
+			onClose()
+			onDone(t`已更新召回 ${advisory.id}`)
+		}
+	}
+
+	return (
+		<DialogModal
+			isOpen
+			onOpenChange={(open) => {
+				if (!open && !busy) onClose()
+			}}
+			title={t`编辑召回 ${advisory.id}`}
+			onSubmit={(e) => void save(e)}
+			footer={
+				<>
+					<Button tone="ghost" isDisabled={busy} onPress={onClose}>
+						<Trans>取消</Trans>
+					</Button>
+					<Button
+						type="submit"
+						tone="primary"
+						isPending={busy}
+						isDisabled={reasonZh.trim() === '' && reasonEn.trim() === ''}
+					>
+						<Trans>保存</Trans>
+					</Button>
+				</>
+			}
+		>
+			<label className="flex flex-col gap-1">
+				<span className="text-ink-weak text-meta">
+					<Trans>原因（中文）</Trans>
+				</span>
+				<input
+					value={reasonZh}
+					onChange={(event) => setReasonZh(event.currentTarget.value)}
+					maxLength={REASON_MAX}
+					className={INPUT}
+				/>
+			</label>
+			<label className="flex flex-col gap-1">
+				<span className="text-ink-weak text-meta">
+					<Trans>原因（英文，可不填）</Trans>
+				</span>
+				<input
+					value={reasonEn}
+					onChange={(event) => setReasonEn(event.currentTarget.value)}
+					maxLength={REASON_MAX}
+					className={INPUT}
+				/>
+			</label>
+			<label className="flex flex-col gap-1">
+				<span className="text-ink-weak text-meta">
+					<Trans>修复版本（留空可清除）</Trans>
+				</span>
+				<input
+					value={fixedIn}
+					onChange={(event) => setFixedIn(event.currentTarget.value)}
+					placeholder="1.2.3"
+					pattern="(\d+\.\d+\.\d+.*)?"
+					title={t`完整的版本号，例如 1.2.3`}
+					className={`${INPUT} font-mono`}
+				/>
+			</label>
+			<FormError message={error} />
+		</DialogModal>
+	)
+}
+
 function Recall({ advisory, onDone }: { advisory: Advisory; onDone: (text: string) => void }) {
 	const { t } = useLingui()
-	const { busy, error, confirm } = useDeskAction()
+	const { busy, error, clearError, confirm } = useDeskAction()
 	const [asking, setAsking] = useState(false)
+	const [editing, setEditing] = useState(false)
 	const { id } = advisory
 	return (
 		<div>
@@ -631,12 +998,26 @@ function Recall({ advisory, onDone }: { advisory: Advisory; onDone: (text: strin
 					size="sm"
 					tone="ghost"
 					className="ml-auto"
-					onPress={() => setAsking(true)}
+					onPress={() => setEditing(true)}
+				>
+					<Trans>编辑</Trans>
+				</Button>
+				<Button
+					type="button"
+					size="sm"
+					tone="ghost"
+					onPress={() => {
+						clearError()
+						setAsking(true)
+					}}
 				>
 					<Trans>撤销召回</Trans>
 				</Button>
 			</div>
 			<AdvisoryNotice advisory={advisory} />
+			{editing && (
+				<EditRecallDialog advisory={advisory} onClose={() => setEditing(false)} onDone={onDone} />
+			)}
 			<ConfirmDialog
 				isOpen={asking}
 				onOpenChange={setAsking}

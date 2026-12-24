@@ -1,6 +1,9 @@
 // Shared DTOs, pure helpers, and SSR fetch helper for the P4 /admin pages
 // (Overview, Plugins + Schema Config, and Audit).
 
+import type { I18n, MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+
 import type { PluginAdvisory } from './plugin-safety'
 
 export type AdminPluginStatus =
@@ -19,6 +22,11 @@ export interface JsonSchemaUiHints {
 	readonly group?: string
 	readonly sensitive?: boolean
 	readonly hidden?: boolean
+	readonly enumLabels?: Readonly<Record<string, string>>
+	readonly step?: number
+	readonly itemLabel?: string
+	readonly addLabel?: string
+	readonly secretTarget?: string
 }
 
 export interface JsonSchemaProperty {
@@ -61,6 +69,9 @@ export interface AdminPluginRecord {
 	readonly provides?: string
 	readonly error?: string
 	readonly missingDependencies?: readonly string[]
+	readonly protected?: boolean
+	readonly dependents?: readonly string[]
+	readonly missing?: readonly string[]
 	readonly version?: string
 	readonly source?: string
 	readonly enabled?: boolean
@@ -219,6 +230,7 @@ export type AdminOpsActionKey =
 	| 'bounty-expire'
 	| 'digest-send'
 	| 'jobs-run-scheduled'
+	| 'recount'
 
 export interface AdminOpsActionCatalogEntry {
 	readonly key: AdminOpsActionKey
@@ -237,6 +249,7 @@ export const ADMIN_OPS_ACTION_CATALOG: readonly AdminOpsActionCatalogEntry[] = [
 	{ key: 'bounty-expire', endpoint: '/admin/ops/bounty-expire' },
 	{ key: 'digest-send', endpoint: '/admin/ops/digest-send' },
 	{ key: 'jobs-run-scheduled', endpoint: '/admin/ops/jobs-run-scheduled' },
+	{ key: 'recount', endpoint: '/admin/ops/recount' },
 ]
 
 /** Marks each cataloged ops action as available based on backend-reported `availableActions`. */
@@ -257,6 +270,8 @@ export type AdminRuntimeMutationResult<T> =
 			status: number
 			code?: string
 			message: string
+			field?: string
+			secret?: string
 			sudoRequired: boolean
 			unauthenticated: boolean
 			unavailable: boolean
@@ -266,6 +281,10 @@ export interface AdminAuditFilter {
 	readonly action?: string
 	readonly targetType?: string
 	readonly actorId?: string
+	readonly since?: string
+	readonly until?: string
+	/** Whose days `since` and `until` name; UTC when not given. */
+	readonly timeZone?: string
 	readonly page?: number
 	readonly pageSize?: number
 }
@@ -332,11 +351,12 @@ export function isSecretField(schema: JsonSchemaProperty): boolean {
 	)
 }
 
-/** Extracts default values from a JSON Schema object, omitting write-only secrets. */
+/** Extracts default values from a JSON Schema object, omitting write-only secrets and optional objects. */
 export function extractPluginConfigDefaults(
 	schema: PluginConfigSchema | JsonSchemaProperty | null | undefined,
 ): Record<string, unknown> {
 	if (!schema || !schema.properties) return {}
+	const required = new Set(schema.required ?? [])
 	const defaults: Record<string, unknown> = {}
 	for (const [key, prop] of Object.entries(schema.properties)) {
 		if (isSecretField(prop)) continue
@@ -345,7 +365,7 @@ export function extractPluginConfigDefaults(
 			continue
 		}
 		const primaryType = schemaPrimaryType(prop)
-		if (primaryType === 'object' && prop.properties !== undefined) {
+		if (primaryType === 'object' && prop.properties !== undefined && required.has(key)) {
 			const nested = extractPluginConfigDefaults(prop)
 			if (Object.keys(nested).length > 0) defaults[key] = nested
 		}
@@ -368,6 +388,14 @@ function hasConfiguredSecret(
 	return configuredSecrets.has(path) || configuredSecrets.has(key)
 }
 
+function formatValidation(
+	i18n: I18n | undefined,
+	descriptor: MessageDescriptor,
+	fallback: string,
+): string {
+	return i18n ? i18n._(descriptor) : fallback
+}
+
 function validateProperty(
 	schema: JsonSchemaProperty,
 	value: unknown,
@@ -376,11 +404,12 @@ function validateProperty(
 	required: boolean,
 	errors: Record<string, string>,
 	configuredSecrets?: ReadonlySet<string>,
+	i18n?: I18n,
 ): void {
 	const secret = isSecretField(schema)
 	if (isEmptyValue(value)) {
 		if (required && !(secret && hasConfiguredSecret(configuredSecrets, path, key))) {
-			errors[path] = '此项为必填'
+			errors[path] = formatValidation(i18n, msg`此项为必填`, '此项为必填')
 		}
 		return
 	}
@@ -388,28 +417,30 @@ function validateProperty(
 	const primaryType = schemaPrimaryType(schema)
 	if (schema.enum !== undefined && schema.enum.length > 0) {
 		if (!schema.enum.some((candidate) => Object.is(candidate, value))) {
-			errors[path] = '不在可选范围内'
+			errors[path] = formatValidation(i18n, msg`不在可选范围内`, '不在可选范围内')
 			return
 		}
 	}
 
 	if (primaryType === 'string') {
 		if (typeof value !== 'string') {
-			errors[path] = '需要填写文本'
+			errors[path] = formatValidation(i18n, msg`需要填写文本`, '需要填写文本')
 			return
 		}
 		if (schema.minLength !== undefined && value.length < schema.minLength) {
-			errors[path] = `长度不能少于 ${schema.minLength}`
+			const min = schema.minLength
+			errors[path] = formatValidation(i18n, msg`长度不能少于 ${min}`, `长度不能少于 ${min}`)
 			return
 		}
 		if (schema.maxLength !== undefined && value.length > schema.maxLength) {
-			errors[path] = `长度不能超过 ${schema.maxLength}`
+			const max = schema.maxLength
+			errors[path] = formatValidation(i18n, msg`长度不能超过 ${max}`, `长度不能超过 ${max}`)
 			return
 		}
 		if (schema.pattern !== undefined) {
 			try {
 				if (!new RegExp(schema.pattern).test(value)) {
-					errors[path] = '格式不符合要求'
+					errors[path] = formatValidation(i18n, msg`格式不符合要求`, '格式不符合要求')
 					return
 				}
 			} catch {
@@ -421,19 +452,24 @@ function validateProperty(
 
 	if (primaryType === 'number' || primaryType === 'integer') {
 		if (typeof value !== 'number' || !Number.isFinite(value)) {
-			errors[path] = primaryType === 'integer' ? '需要填写整数' : '需要填写数字'
+			errors[path] =
+				primaryType === 'integer'
+					? formatValidation(i18n, msg`需要填写整数`, '需要填写整数')
+					: formatValidation(i18n, msg`需要填写数字`, '需要填写数字')
 			return
 		}
 		if (primaryType === 'integer' && !Number.isInteger(value)) {
-			errors[path] = '需要填写整数'
+			errors[path] = formatValidation(i18n, msg`需要填写整数`, '需要填写整数')
 			return
 		}
 		if (schema.minimum !== undefined && value < schema.minimum) {
-			errors[path] = `不能小于 ${schema.minimum}`
+			const min = schema.minimum
+			errors[path] = formatValidation(i18n, msg`不能小于 ${min}`, `不能小于 ${min}`)
 			return
 		}
 		if (schema.maximum !== undefined && value > schema.maximum) {
-			errors[path] = `不能大于 ${schema.maximum}`
+			const max = schema.maximum
+			errors[path] = formatValidation(i18n, msg`不能大于 ${max}`, `不能大于 ${max}`)
 			return
 		}
 		return
@@ -441,14 +477,14 @@ function validateProperty(
 
 	if (primaryType === 'boolean') {
 		if (typeof value !== 'boolean') {
-			errors[path] = '需要选择是或否'
+			errors[path] = formatValidation(i18n, msg`需要选择是或否`, '需要选择是或否')
 		}
 		return
 	}
 
 	if (primaryType === 'array') {
 		if (!Array.isArray(value)) {
-			errors[path] = '需要填写列表'
+			errors[path] = formatValidation(i18n, msg`需要填写列表`, '需要填写列表')
 			return
 		}
 		if (schema.items !== undefined) {
@@ -461,6 +497,7 @@ function validateProperty(
 					false,
 					errors,
 					configuredSecrets,
+					i18n,
 				)
 			}
 		}
@@ -469,7 +506,7 @@ function validateProperty(
 
 	if (primaryType === 'object') {
 		if (!isPlainObject(value)) {
-			errors[path] = '需要填写对象'
+			errors[path] = formatValidation(i18n, msg`需要填写对象`, '需要填写对象')
 			return
 		}
 		if (schema.properties !== undefined) {
@@ -484,6 +521,7 @@ function validateProperty(
 					nestedRequired.has(childKey),
 					errors,
 					configuredSecrets,
+					i18n,
 				)
 			}
 		}
@@ -494,12 +532,15 @@ function validateProperty(
 export function validateConfigValue(
 	schema: PluginConfigSchema | JsonSchemaProperty | null | undefined,
 	value: unknown,
-	options?: Readonly<{ configuredSecrets?: ReadonlySet<string> | readonly string[] }>,
+	options?: Readonly<{
+		configuredSecrets?: ReadonlySet<string> | readonly string[]
+		i18n?: I18n
+	}>,
 ): Record<string, string> {
 	const errors: Record<string, string> = {}
 	if (!schema || !schema.properties) return errors
 	if (!isPlainObject(value)) {
-		errors[''] = '需要填写对象'
+		errors[''] = formatValidation(options?.i18n, msg`需要填写对象`, '需要填写对象')
 		return errors
 	}
 	const secretSet =
@@ -510,9 +551,44 @@ export function validateConfigValue(
 				: new Set(options.configuredSecrets)
 	const requiredKeys = new Set(schema.required ?? [])
 	for (const [key, prop] of Object.entries(schema.properties)) {
-		validateProperty(prop, value[key], key, key, requiredKeys.has(key), errors, secretSet)
+		validateProperty(
+			prop,
+			value[key],
+			key,
+			key,
+			requiredKeys.has(key),
+			errors,
+			secretSet,
+			options?.i18n,
+		)
 	}
 	return errors
+}
+
+/** Translates known runtime admin error codes into the viewer's language. */
+export function describeAdminRuntimeError(
+	i18n: I18n,
+	result: Readonly<{ code?: string; message?: string; status?: number }>,
+	fallback?: string,
+): string {
+	switch (result.code) {
+		case 'SUDO_REQUIRED':
+			return i18n._(msg`请先验证身份后再继续操作`)
+		case 'revision_conflict':
+			return i18n._(msg`配置已被他人修改，请重新检查后再保存`)
+		case 'SECRET_REENTRY_REQUIRED':
+			return i18n._(msg`请先重新填写受影响的密钥后再保存`)
+		case 'secret_write_failed':
+			return i18n._(msg`密钥保存失败，配置可能已更新，请重新核对`)
+		case 'unauthorized':
+			return i18n._(msg`登录状态已失效，请重新登录`)
+		case 'forbidden':
+			return i18n._(msg`没有权限执行此操作`)
+		case 'unavailable':
+			return i18n._(msg`管理接口暂不可用，请稍后重试`)
+		default:
+			return result.message || fallback || i18n._(msg`操作失败，请稍后再试`)
+	}
 }
 
 /** Counts plugins by lifecycle status for the overview summary cards. */
@@ -556,15 +632,44 @@ export function countPluginsByStatus(plugins: readonly AdminPluginRecord[]): Adm
 	}
 }
 
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/
+
+/** How far a zone's clock is ahead of UTC at an instant, in milliseconds. */
+function zoneOffset(at: number, timeZone: string): number {
+	// Swedish dates are ISO-shaped.
+	const local = new Date(at).toLocaleString('sv-SE', { timeZone })
+	return Date.parse(`${local.replace(' ', 'T')}Z`) - Math.floor(at / 1000) * 1000
+}
+
+function normalizeAuditBound(
+	value: string | undefined,
+	edge: 'start' | 'end',
+	timeZone = 'UTC',
+): string | undefined {
+	const trimmed = value?.trim()
+	if (!trimmed) return undefined
+	if (!DATE_ONLY_RE.test(trimmed)) return trimmed
+	const wall = Date.parse(`${trimmed}T${edge === 'start' ? '00:00:00.000' : '23:59:59.999'}Z`)
+	// Not a day of the calendar; the API says so.
+	if (Number.isNaN(wall)) return trimmed
+	// Twice, so a clock change between the guess and the answer is accounted for.
+	const guess = wall - zoneOffset(wall, timeZone)
+	return new Date(wall - zoneOffset(guess, timeZone)).toISOString()
+}
+
 /** Builds a URL query string for `GET /api/forum/admin/audit` (empty string when default). */
 export function buildAuditQueryString(filter: AdminAuditFilter): string {
 	const params = new URLSearchParams()
 	const action = filter.action?.trim()
 	const targetType = filter.targetType?.trim()
 	const actorId = filter.actorId?.trim()
+	const since = normalizeAuditBound(filter.since, 'start', filter.timeZone)
+	const until = normalizeAuditBound(filter.until, 'end', filter.timeZone)
 	if (action) params.set('action', action)
 	if (targetType) params.set('targetType', targetType)
 	if (actorId) params.set('actorId', actorId)
+	if (since) params.set('since', since)
+	if (until) params.set('until', until)
 	if (filter.page !== undefined && Number.isInteger(filter.page) && filter.page > 1) {
 		params.set('page', String(filter.page))
 	}
@@ -581,9 +686,13 @@ export function buildAuditCsvUrl(filter: AdminAuditFilter): string {
 	const action = filter.action?.trim()
 	const targetType = filter.targetType?.trim()
 	const actorId = filter.actorId?.trim()
+	const since = normalizeAuditBound(filter.since, 'start', filter.timeZone)
+	const until = normalizeAuditBound(filter.until, 'end', filter.timeZone)
 	if (action) params.set('action', action)
 	if (targetType) params.set('targetType', targetType)
 	if (actorId) params.set('actorId', actorId)
+	if (since) params.set('since', since)
+	if (until) params.set('until', until)
 	params.set('format', 'csv')
 	return `/api/forum/admin/audit?${params.toString()}`
 }
@@ -613,43 +722,6 @@ export function summarizeAuditDetail(entry: AdminAuditEntry): string {
 		return `${entry.targetType ?? ''}${entry.targetId ? `:${entry.targetId}` : ''}`
 	}
 	return '—'
-}
-
-const CSV_FORMULA_TRIGGER_RE = /^[=+\-@\t\r]/
-
-function csvCell(value: unknown): string {
-	if (value === null || value === undefined) return ''
-	const text =
-		typeof value === 'string'
-			? value
-			: typeof value === 'number' || typeof value === 'boolean'
-				? String(value)
-				: JSON.stringify(value)
-	const neutralized = CSV_FORMULA_TRIGGER_RE.test(text) ? `'${text}` : text
-	if (/[",\r\n]/.test(neutralized)) {
-		return `"${neutralized.replaceAll('"', '""')}"`
-	}
-	return neutralized
-}
-
-const AUDIT_CSV_HEADER = 'id,actor_id,action,target_type,target_id,detail,created_at'
-
-/** Formats audit log entries as RFC 4180 CSV text with formula-injection neutralization, matching backend `serializeAuditLogCsv`. */
-export function formatAuditCsv(entries: readonly AdminAuditEntry[]): string {
-	const rows = entries.map((entry) =>
-		[
-			entry.id,
-			entry.actorId ?? '',
-			entry.action,
-			entry.targetType ?? '',
-			entry.targetId ?? '',
-			entry.detail === undefined || entry.detail === null ? '' : JSON.stringify(entry.detail),
-			entry.createdAt,
-		]
-			.map(csvCell)
-			.join(','),
-	)
-	return `${[AUDIT_CSV_HEADER, ...rows].join('\r\n')}\r\n`
 }
 
 /** Client-safe download helper for JSON/CSV exports. */
@@ -715,6 +787,9 @@ function formatRuntimeErrorMessage(code: string, status: number, rawMessage: str
 	if (status === 401 || code === 'unauthorized') return '登录状态已失效，请重新登录'
 	if (status === 501 || code === 'not_implemented') return '当前站点暂未启用此功能'
 	if (code === 'protected_plugin') return rawMessage || '核心内置插件不允许停用'
+	if (code === 'SUDO_REQUIRED') return '请先验证身份后再继续操作'
+	if (code === 'SECRET_REENTRY_REQUIRED') return '目标地址已更改，请重新填写对应密钥'
+	if (code === 'revision_conflict') return '配置已被其他人修改，已自动拉取最新版本号，请确认后重试'
 	if (code === 'secret_write_failed')
 		return rawMessage ? `密钥保存失败：${rawMessage}` : '密钥保存失败'
 	if (code === 'config_apply_failed')
@@ -725,11 +800,23 @@ function formatRuntimeErrorMessage(code: string, status: number, rawMessage: str
 function extractApiError(
 	body: unknown,
 	status: number,
-): { readonly code: string; readonly message: string } {
+): {
+	readonly code: string
+	readonly message: string
+	readonly field?: string
+	readonly secret?: string
+} {
 	if (isPlainObject(body) && isPlainObject(body.error)) {
 		const code = typeof body.error.code === 'string' ? body.error.code : 'internal'
 		const rawMessage = typeof body.error.message === 'string' ? body.error.message : ''
-		return { code, message: formatRuntimeErrorMessage(code, status, rawMessage) }
+		const field = typeof body.error.field === 'string' ? body.error.field : undefined
+		const secret = typeof body.error.secret === 'string' ? body.error.secret : undefined
+		return {
+			code,
+			message: formatRuntimeErrorMessage(code, status, rawMessage),
+			...(field !== undefined ? { field } : {}),
+			...(secret !== undefined ? { secret } : {}),
+		}
 	}
 	const code = status === 401 ? 'unauthorized' : status >= 500 ? 'unavailable' : 'internal'
 	return { code, message: formatRuntimeErrorMessage(code, status, '') }
@@ -802,6 +889,8 @@ export async function mutateAdminRuntimeJson<T>(
 					? 'unavailable'
 					: error.code,
 			message: error.message,
+			...(error.field !== undefined ? { field: error.field } : {}),
+			...(error.secret !== undefined ? { secret: error.secret } : {}),
 			sudoRequired,
 			unauthenticated: response.status === 401 || error.code === 'unauthorized',
 			unavailable,

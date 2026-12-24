@@ -40,7 +40,8 @@ const OidcSchema = z
 			.refine(isIssuer, 'issuer must be an https:// URL (http:// only on loopback)')
 			.meta({
 				title: 'Issuer',
-				'x-ui': { placeholder: 'https://auth.example.com' },
+				// The client secret is sent there, so moving it asks for the secret again.
+				'x-ui': { placeholder: 'https://auth.example.com', secretTarget: 'oidc-client-secret' },
 			}),
 		clientId: z.string().min(1).max(255).meta({ title: 'Client ID' }),
 		scopes: z
@@ -64,7 +65,6 @@ const OidcSchema = z
 	})
 	.meta({
 		title: 'OpenID Connect',
-		description: '密钥存于 secret oidc-client-secret，缺省仅用 PKCE',
 	})
 
 const SessionSchema = z
@@ -103,12 +103,20 @@ export const ForumAuthConfig = z.object({
 			title: '论坛公开地址',
 			'x-ui': { placeholder: 'https://forum.example.com' },
 		}),
-	/**
-	 * OpenID Connect provider (Zitadel). The client secret is not configuration: a confidential
-	 * client stores it in this plugin's Secret record `oidc-client-secret`; without that record the
-	 * client authenticates with PKCE alone.
-	 */
+	/** OpenID Connect provider (Zitadel). */
 	oidc: OidcSchema.optional(),
+	/**
+	 * Declares the input only: the admin form stores what is typed as this plugin's secret of the
+	 * same name. Without that secret the client authenticates with PKCE alone.
+	 */
+	'oidc-client-secret': z
+		.string()
+		.optional()
+		.meta({
+			title: 'OIDC Client Secret',
+			description: '公开客户端留空，仅用 PKCE',
+			'x-ui': { widget: 'password' },
+		}),
 	session: SessionSchema.prefault({}).meta({ title: '会话' }),
 	/**
 	 * Hex SHA-256 of the token that unlocks test logins (`testLogin`), which open a session for a

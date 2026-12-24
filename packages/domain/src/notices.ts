@@ -24,6 +24,8 @@ export type NoticeSpecs = {
 	'notice.capsule_unlocked': { title: string }
 	'notice.bounty_awarded': { actor: string; amount: number; title: string }
 	'notice.trust_upgraded': { level: number }
+	'notice.capsule_failed': { title: string }
+	'notice.schedule_failed': { title: string }
 }
 export type NoticeKey = keyof NoticeSpecs
 export type NoticeParams = ErrorParams
@@ -51,6 +53,12 @@ export const NOTICE_TEXT: Texts = {
 	'notice.bounty_awarded': ({ actor, amount, title }) =>
 		`${actor} 采纳了你在《${title}》中的回答，获得 ${amount} 积分悬赏`,
 	'notice.trust_upgraded': ({ level }) => `你的信任等级已提升至 TL${level}`,
+	'notice.capsule_failed': ({ title }) =>
+		title
+			? `时间胶囊《${title}》解锁失败，可在帖子下取回原文`
+			: '你的时间胶囊解锁失败，可在帖子下取回原文',
+	'notice.schedule_failed': ({ title }) =>
+		title ? `定时发布《${title}》失败` : '你的定时内容发布失败',
 }
 
 /** A notification title: its key, parameters and Chinese text. */
@@ -66,6 +74,25 @@ export function noticeFields(
 	detail: NoticeDetail,
 ): Readonly<{ title: string; titleKey: NoticeKey; titleParams: NoticeParams }> {
 	return { title: detail.title, titleKey: detail.key, titleParams: detail.params }
+}
+
+/**
+ * A stored title without its actor's name, for when they went anonymous or their account is gone:
+ * worded again from its key, or, for a title without one, with the name replaced.
+ */
+export function renameNoticeActor(
+	notice: Readonly<{ title: string; titleKey: string | null; titleParams: NoticeParams | null }>,
+	name: string,
+): Readonly<{ title: string; titleParams: NoticeParams | null }> {
+	const before = notice.titleParams?.actor
+	if (typeof before !== 'string') return notice
+	const titleParams = { ...notice.titleParams, actor: name }
+	if (!isNoticeKey(notice.titleKey)) {
+		return { title: notice.title.replaceAll(before, name), titleParams }
+	}
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the parameters were written for this very key.
+	const text = NOTICE_TEXT[notice.titleKey] as (params: NoticeParams) => string
+	return { title: text(titleParams), titleParams }
 }
 
 export function isNoticeKey(value: unknown): value is NoticeKey {
@@ -87,12 +114,6 @@ export function placeholderUser(
 	kind: PlaceholderKind = 'unknown',
 ): Readonly<{ id: string; handle: string; displayName: string; ext: ExtensionData }> {
 	return { id, handle: id, displayName: PLACEHOLDER_NAME[kind], ext: { placeholder: kind } }
-}
-
-/** The kind of a placeholder user, or null for a real one. */
-export function placeholderKindOf(user: Readonly<{ ext?: ExtensionData }>): PlaceholderKind | null {
-	const marker: unknown = user.ext?.placeholder
-	return PLACEHOLDER_KINDS.find((kind) => kind === marker) ?? null
 }
 
 export type NotificationTargetKind = 'post' | 'profile' | 'message' | 'collection' | 'other'

@@ -102,8 +102,8 @@ export async function action({ request }: Route.ActionArgs) {
 		})
 		if (!result.ok) return data({ noteError: result.error.message }, { status: result.status })
 		// A refused poll leaves the note standing; its author can add it from the post's menu.
-		await attachPoll(request, form, result.value.id)
-		return { posted: result.value.id }
+		const pollWarning = await attachPoll(request, form, result.value.id)
+		return { posted: result.value.id, ...(pollWarning ? { pollWarning } : {}) }
 	}
 	const slug = textField(form, 'slug').trim()
 	const result = await forumApi.createCategory(request, {
@@ -125,10 +125,27 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 	const [searchParams, setSearchParams] = useSearchParams()
 	const requestedNew = searchParams.get('new') === '1'
 	// Open while creating, via `?new=1`, or when the API rejected the last attempt.
-	const [mobileTab, setMobileTab] = useState<'categories' | 'recent'>('recent')
+	const mobileTab: 'categories' | 'recent' =
+		searchParams.get('mobile') === 'categories' ? 'categories' : 'recent'
+	const setMobileTab = (nextTab: 'categories' | 'recent') => {
+		setSearchParams(
+			(prev) => {
+				const next = new URLSearchParams(prev)
+				if (nextTab === 'recent') next.delete('mobile')
+				else next.set('mobile', nextTab)
+				return next
+			},
+			{ replace: true, preventScrollReset: true },
+		)
+	}
 	const [creating, setCreating] = useState(false)
-	const categoryError =
+	const [dismissedError, setDismissedError] = useState<string | undefined>()
+	const rawCategoryError =
 		actionData !== undefined && 'error' in actionData ? actionData.error : undefined
+	const categoryError =
+		rawCategoryError !== undefined && rawCategoryError !== dismissedError
+			? rawCategoryError
+			: undefined
 	const showForm = canManage && (creating || requestedNew || categoryError !== undefined)
 	const canPostNote = root?.meta?.viewer.can.postNote === true
 	// Where 「发布主题」 may go: the boards the viewer may start threads in.
@@ -177,6 +194,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 
 	const closeForm = () => {
 		setCreating(false)
+		setDismissedError(rawCategoryError)
 		if (requestedNew) {
 			const next = new URLSearchParams(searchParams)
 			next.delete('new')

@@ -11,8 +11,8 @@ import {
 	PenLine,
 	Plus,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { Form, useNavigate, useNavigation, useRouteLoaderData } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Form, useNavigate, useNavigation, useRouteLoaderData, useSearchParams } from 'react-router'
 
 import type { loader as forumStageLoader } from '../../routes/forum-stage'
 import { Composer } from '../composer/composer'
@@ -22,12 +22,14 @@ import {
 	Button,
 	ButtonAnchor,
 	ButtonLink,
+	ConfirmDialog,
 	IconButton,
 	FormError,
 	Notice,
 	ActionMenu,
 	type MenuItem,
 } from '@pluxum/ui'
+import { isDraftsAvailable } from '../../lib/drafts'
 import { stepsOutOfHere } from '../../lib/history-trail'
 import { STREAM_LABEL } from '../../lib/stream'
 
@@ -75,9 +77,15 @@ function BarBack({ to, label, steps }: { to: string; label: string; steps: () =>
 	)
 }
 
-/** Decides whether the mobile floor-jump control scrolls back to top or down to the latest post. */
-export function resolveFloorJumpDirection(scrollY: number): 'top' | 'bottom' {
-	return scrollY > 240 ? 'top' : 'bottom'
+/** Scrolls to the last floor on the page. */
+function scrollToLatest(): void {
+	const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+	const last = [...document.querySelectorAll<HTMLElement>('li[id^="post-"]')].at(-1)
+	if (last === undefined) {
+		window.scrollTo({ top: document.documentElement.scrollHeight, behavior })
+	} else {
+		last.scrollIntoView({ block: 'end', behavior })
+	}
 }
 
 /** Depth 1 (`/c/:slug`) mobile thumb-zone bar: back home, category switcher sheet, post CTA. */
@@ -192,12 +200,18 @@ export function MobileCategoryBar({
 	)
 }
 
+function scrollToTop(): void {
+	const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+	window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+}
+
 /**
  * Depth 2 mobile thumb-zone bar of a thread, whichever list opened it: back to that list, reply
  * sheet trigger, and one menu holding the floor jump and the thread's actions.
  */
 export function MobileThreadBar({
 	threadId,
+	lastPage,
 	canReply,
 	locked,
 	loginHref,
@@ -207,7 +221,8 @@ export function MobileThreadBar({
 	onOpenSidebar,
 }: {
 	threadId: string
-	postsTotal?: number
+	/** The thread's last page of floors; undefined while it is the one shown. */
+	lastPage: number | undefined
 	canReply: boolean
 	locked: boolean
 	loginHref: string | undefined
@@ -218,12 +233,15 @@ export function MobileThreadBar({
 }) {
 	const { t, i18n } = useLingui()
 	const stage = useStage()
+	const [searchParams, setSearchParams] = useSearchParams()
 	const navigation = useNavigation()
 	const submitting =
 		navigation.state === 'submitting' &&
 		navigation.formData?.get('intent') === 'reply' &&
 		navigation.formData?.get('parentId') == null
 	const [replyOpen, setReplyOpen] = useState(false)
+	const [replyText, setReplyText] = useState('')
+	const [confirmDiscard, setConfirmDiscard] = useState(false)
 	const [trackedThreadId, setTrackedThreadId] = useState(threadId)
 	const [wasSubmitting, setWasSubmitting] = useState(false)
 	const [submitCount, setSubmitCount] = useState(0)
@@ -231,6 +249,8 @@ export function MobileThreadBar({
 	if (trackedThreadId !== threadId) {
 		setTrackedThreadId(threadId)
 		setReplyOpen(false)
+		setReplyText('')
+		setConfirmDiscard(false)
 		setWasSubmitting(false)
 	}
 
@@ -240,8 +260,17 @@ export function MobileThreadBar({
 		setWasSubmitting(false)
 		if (replyError === undefined) {
 			setReplyOpen(false)
+			setReplyText('')
 			setSubmitCount((count) => count + 1)
 		}
+	}
+
+	const requestCloseReply = () => {
+		if (!isDraftsAvailable() && replyText.trim() !== '') {
+			setConfirmDiscard(true)
+			return
+		}
+		setReplyOpen(false)
 	}
 
 	useEffect(() => {
@@ -254,43 +283,28 @@ export function MobileThreadBar({
 		return () => mql.removeEventListener('change', onChange)
 	}, [replyOpen])
 
-	const [jumpDirection, setJumpDirection] = useState<'top' | 'bottom'>('bottom')
-	useEffect(() => {
-		const mql = window.matchMedia('(min-width: 1024px)')
-		const update = () => {
-			if (mql.matches) return
-			setJumpDirection(resolveFloorJumpDirection(window.scrollY))
-		}
-		update()
-		window.addEventListener('scroll', update, { passive: true })
-		return () => window.removeEventListener('scroll', update)
-	}, [])
-
-	const handleFloorJump = () => {
-		const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-			? 'auto'
-			: 'smooth'
-		if (jumpDirection === 'top') {
-			window.scrollTo({ top: 0, behavior })
+	const jumping = useRef(false)
+	const handleJumpLatest = () => {
+		if (lastPage === undefined) {
+			scrollToLatest()
 			return
 		}
-		const posts = document.querySelectorAll<HTMLElement>('li[id^="post-"]')
-		const lastPost = posts[posts.length - 1]
-		const target = lastPost ?? document.querySelector<HTMLElement>('main')
-		if (target !== null && typeof target.scrollIntoView === 'function') {
-			target.scrollIntoView({ block: 'end', behavior })
-		} else {
-			window.scrollTo({ top: document.documentElement.scrollHeight, behavior })
-		}
+		jumping.current = true
+		const next = new URLSearchParams(searchParams)
+		next.set('page', String(lastPage))
+		setSearchParams(next, { preventScrollReset: true })
 	}
+	// The last page took the place of an earlier one: go down it.
+	useEffect(() => {
+		if (!jumping.current || lastPage !== undefined) return
+		jumping.current = false
+		scrollToLatest()
+	}, [lastPage])
 
 	// Jumping through the floors is an occasional move, so it sits in the menu with the rest.
 	const barMenu: MenuItem[] = [
-		{
-			id: 'floor-jump',
-			label: jumpDirection === 'top' ? t`回到顶部` : t`跳到最新回复`,
-			onAction: handleFloorJump,
-		},
+		{ id: 'floor-top', label: t`回到顶部`, onAction: scrollToTop },
+		{ id: 'floor-latest', label: t`跳到最新回复`, onAction: handleJumpLatest },
 		...menu,
 	]
 
@@ -346,41 +360,64 @@ export function MobileThreadBar({
 			</nav>
 
 			{canReply && (
-				<BottomSheet isOpen={replyOpen} onOpenChange={setReplyOpen} title={t`发表回复`}>
-					{(close) => (
-						<Form method="post" className="flex flex-col gap-3">
-							<input type="hidden" name="intent" value="reply" />
-							{locked && (
-								<Notice icon={Lock}>
-									<Trans>主题已锁定，仅版主可回复</Trans>
-								</Notice>
-							)}
-							<FormError message={replyError} />
-							<Composer
-								key={`${threadId}:${submitCount}`}
-								label={t`回复内容`}
-								hideLabel
-								required
-								maxLength={bodyMax}
-								rows={4}
-								placeholder={t`写下你的回复`}
-								autoFocus
-								deferRich
-								draftKey={`reply:${threadId}`}
-							/>
-							{/* Pinned to the sheet's bottom edge, so a short screen (a phone held sideways) never
-							    scrolls the send button out of reach. */}
-							<div className="border-line-soft bg-panel sticky bottom-0 -mx-4 -mb-3 flex justify-end gap-2 border-t px-4 py-3">
-								<Button tone="ghost" onPress={close}>
-									<Trans>取消</Trans>
-								</Button>
-								<Button type="submit" tone="primary" isPending={submitting}>
-									<Trans>发表回复</Trans>
-								</Button>
-							</div>
-						</Form>
-					)}
-				</BottomSheet>
+				<>
+					<BottomSheet
+						isOpen={replyOpen}
+						onOpenChange={(next) => {
+							if (next) setReplyOpen(true)
+							else requestCloseReply()
+						}}
+						title={t`发表回复`}
+					>
+						{() => (
+							<Form method="post" className="flex flex-col gap-3">
+								<input type="hidden" name="intent" value="reply" />
+								{locked && (
+									<Notice icon={Lock}>
+										<Trans>主题已锁定，仅版主可回复</Trans>
+									</Notice>
+								)}
+								<FormError message={replyError} />
+								<Composer
+									key={`${threadId}:${submitCount}`}
+									label={t`回复内容`}
+									hideLabel
+									required
+									maxLength={bodyMax}
+									rows={4}
+									placeholder={t`写下你的回复`}
+									autoFocus
+									deferRich
+									busy={submitting}
+									draftKey={`reply:${threadId}`}
+									onValueChange={setReplyText}
+								/>
+								{/* Pinned to the sheet's bottom edge, so a short screen (a phone held sideways) never
+								    scrolls the send button out of reach. */}
+								<div className="border-line-soft bg-panel sticky bottom-0 -mx-4 -mb-3 flex justify-end gap-2 border-t px-4 py-3">
+									<Button tone="ghost" onPress={requestCloseReply}>
+										<Trans>取消</Trans>
+									</Button>
+									<Button type="submit" tone="primary" isPending={submitting}>
+										<Trans>发表回复</Trans>
+									</Button>
+								</div>
+							</Form>
+						)}
+					</BottomSheet>
+					<ConfirmDialog
+						isOpen={confirmDiscard}
+						onOpenChange={setConfirmDiscard}
+						title={t`放弃正在编写的回复？`}
+						body={t`草稿未保存，关闭后当前内容将会丢失。`}
+						confirmLabel={t`放弃回复`}
+						onConfirm={() => {
+							setConfirmDiscard(false)
+							setReplyOpen(false)
+							setReplyText('')
+						}}
+					/>
+				</>
 			)}
 		</>
 	)

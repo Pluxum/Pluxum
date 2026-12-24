@@ -2,6 +2,7 @@ import {
 	errorDetail,
 	failureOf,
 	LIMITS,
+	validateDisplayName,
 	type ErrorDetail,
 	type ErrorKey,
 	type ErrorParams,
@@ -10,6 +11,7 @@ import { isOidcAuthTimeFresh, type SudoMethod } from '@pluxum/runtime'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { z } from 'zod'
+import type { SignOutReason } from '../account-hooks.ts'
 import { GHOST_SUBJECT } from '../removals.ts'
 import { ForumAuthConfig } from './config.ts'
 import { matchesSha256, pkceChallenge, randomToken, sha256Hex } from './crypto.ts'
@@ -24,7 +26,10 @@ export const LOGIN_CALLBACK_PATH = '/api/forum/auth/callback'
 export const CLIENT_SECRET_KEY = 'oidc-client-secret'
 
 const LOGIN_STATE_TTL_SECONDS = 10 * 60
-const SESSION_ID = /^[\w-]{43}$/
+const SESSION_COOKIE = 'forum_session'
+const LOGIN_COOKIE = 'forum_login'
+/** What `randomToken` makes; anything else in one of our cookies is not ours. */
+const TOKEN = /^[\w-]{43}$/
 const FALLBACK_DISPLAY_NAME = '新用户'
 
 /** Who a request acts as. `unavailable`: it carries a session that cannot be checked right now. */
@@ -47,10 +52,10 @@ export type AuthFailure = Readonly<{
 }>
 export type AuthResult<T> = Result<T, AuthFailure>
 
-export type CompletedLogin = Readonly<{
-	/** Same-origin path to send the browser to. */
-	returnTo: string
-	/** `Set-Cookie` value that hands the session to the browser. */
+export type StartedLogin = Readonly<{
+	/** The provider's page to send the browser to. */
+	url: string
+	/** `Set-Cookie` value that ties the attempt to this browser. */
 	setCookie: string
 }>
 
@@ -124,6 +129,8 @@ const LoginState = z.object({
 	codeVerifier: z.string(),
 	nonce: z.string(),
 	returnTo: z.string(),
+	/** Hash of the login cookie of the browser that started a sign-in. */
+	browserHash: z.string().optional(),
 	purpose: z.enum(['login', 'reauth']).optional(),
 	reauthUserId: z.string().optional(),
 	reauthSubject: z.string().optional(),
@@ -159,11 +166,12 @@ function isOidcSubject(subject: string): boolean {
 	)
 }
 
-function readCookie(request: Request, name: string): string | null {
+function readToken(request: Request, cookie: string): string | null {
 	for (const part of (request.headers.get('cookie') ?? '').split(';')) {
 		const separator = part.indexOf('=')
-		if (separator > 0 && part.slice(0, separator).trim() === name) {
-			return part.slice(separator + 1).trim()
+		if (separator > 0 && part.slice(0, separator).trim() === cookie) {
+			const value = part.slice(separator + 1).trim()
+			return TOKEN.test(value) ? value : null
 		}
 	}
 	return null
@@ -171,10 +179,11 @@ function readCookie(request: Request, name: string): string | null {
 
 /** The provider's name for the account, cut to what the forum accepts as a display name. */
 function displayNameOf(name: string): string {
-	const singleLine = name.replaceAll(/\s+/g, ' ').trim()
+	const singleLine = name.replaceAll(/[\s\p{Cc}\p{Bidi_Control}]+/gu, ' ').trim()
 	// The forum counts display names in code points.
-	const cut = Array.from(singleLine).slice(0, LIMITS.displayNameMax).join('').trim()
-	return cut || FALLBACK_DISPLAY_NAME
+	const cut = Array.from(singleLine).slice(0, LIMITS.displayNameMax).join('')
+	const checked = validateDisplayName(cut)
+	return checked.ok ? checked.value : FALLBACK_DISPLAY_NAME
 }
 
 export interface ForumAuth {
@@ -196,13 +205,12 @@ export interface ForumAuth {
 	openSession(userId: string, userAgent: string | null): Promise<string>
 	authenticate(request: Request): Promise<Authentication>
 	allowsOrigin(request: Request): boolean
-	beginLogin(returnTo: string | null): Promise<AuthResult<string>>
+	beginLogin(request: Request, returnTo: string | null): Promise<AuthResult<StartedLogin>>
 	beginReauth(request: Request, returnTo: string | null): Promise<AuthResult<string>>
-	completeLogin(request: Request): Promise<AuthResult<CompletedLogin>>
 	completeCallback(request: Request): Promise<Result<CallbackOutcome, CallbackFailure>>
 	logout(request: Request): Promise<Logout>
 	logoutEverywhere(request: Request): Promise<AuthResult<Logout>>
-	revokeUserSessions(userId: string): Promise<number>
+	revokeUserSessions(userId: string, reason?: SignOutReason): Promise<number>
 	backchannelLogout(logoutToken: string): Promise<AuthResult<number>>
 	testLoginAvailable(): boolean
 	testLogin(
@@ -288,7 +296,6 @@ export class ForumAuthPlugin
 			allowsOrigin: this.allowsOrigin.bind(this),
 			beginLogin: this.beginLogin.bind(this),
 			beginReauth: this.beginReauth.bind(this),
-			completeLogin: this.completeLogin.bind(this),
 			completeCallback: this.completeCallback.bind(this),
 			logout: this.logout.bind(this),
 			logoutEverywhere: this.logoutEverywhere.bind(this),
@@ -483,9 +490,11 @@ export class ForumAuthPlugin
 		return origin === this.ctx.config.publicOrigin
 	}
 
-	async beginLogin(returnTo: string | null): Promise<AuthResult<string>> {
+	async beginLogin(request: Request, returnTo: string | null): Promise<AuthResult<StartedLogin>> {
 		const oidc = this.oidc
 		if (!oidc) return fail('unavailable', NOT_CONFIGURED)
+		// Kept when there is one, so sign-ins started in two tabs both complete.
+		const browser = this.loginCookieOf(request) ?? randomToken()
 		const state = randomToken()
 		const nonce = randomToken()
 		const codeVerifier = randomToken()
@@ -493,6 +502,7 @@ export class ForumAuthPlugin
 			codeVerifier,
 			nonce,
 			returnTo: safeReturnTo(returnTo),
+			browserHash: await sha256Hex(browser),
 		}
 		try {
 			const url = await oidc.authorizationUrl({
@@ -502,7 +512,10 @@ export class ForumAuthPlugin
 				codeChallenge: await pkceChallenge(codeVerifier),
 			})
 			await this.sessions.putLoginState(state, JSON.stringify(pending), LOGIN_STATE_TTL_SECONDS)
-			return Result.ok(url)
+			return Result.ok({
+				url,
+				setCookie: this.cookie(browser, LOGIN_STATE_TTL_SECONDS, LOGIN_COOKIE),
+			})
 		} catch (error) {
 			this.ctx.log.error('forum login could not start', { error })
 			return fail('unavailable', TRY_LATER)
@@ -555,23 +568,7 @@ export class ForumAuthPlugin
 		}
 	}
 
-	async completeLogin(request: Request): Promise<AuthResult<CompletedLogin>> {
-		const outcome = await this.processCallback(request, false)
-		if (outcome.isErr()) return Result.err(outcome.error)
-		if (outcome.value.kind !== 'login') {
-			return fail('rejected', '登录已过期，请重新登录')
-		}
-		return Result.ok({ returnTo: outcome.value.returnTo, setCookie: outcome.value.setCookie })
-	}
-
 	async completeCallback(request: Request): Promise<Result<CallbackOutcome, CallbackFailure>> {
-		return this.processCallback(request, true)
-	}
-
-	private async processCallback(
-		request: Request,
-		allowReauth: boolean,
-	): Promise<Result<CallbackOutcome, CallbackFailure>> {
 		const oidc = this.oidc
 		if (!oidc) return fail('unavailable', NOT_CONFIGURED)
 		const params = new URL(request.url).searchParams
@@ -590,10 +587,12 @@ export class ForumAuthPlugin
 		}
 
 		if (pendingData.purpose === 'reauth') {
-			if (!allowReauth) {
-				return fail('rejected', '登录已过期，请重新登录')
-			}
 			return this.completeReauth(request, params, oidc, pendingData)
+		}
+		// A callback address taken from someone else's attempt would sign this browser in as them.
+		const browser = this.loginCookieOf(request)
+		if (browser === null || (await sha256Hex(browser)) !== pendingData.browserHash) {
+			return fail('rejected', '登录已过期，请重新登录')
 		}
 
 		try {
@@ -619,6 +618,15 @@ export class ForumAuthPlugin
 			// The provider owns the address: notification mail follows whatever it says now.
 			if (identity.email !== undefined) {
 				await core.setContactEmail(user.value.id, identity.email)
+			}
+			const refused = await core.signInRefusal(user.value.id)
+			if (refused) {
+				// The sign-in page words it from the code alone; the address must not carry free text.
+				return Result.err({
+					code: 'rejected',
+					message: refused.message,
+					returnTo: `/login?refused=${encodeURIComponent(refused.key ?? 'rejected')}`,
+				})
 			}
 			// An account created before the provider shared a name picks it up once it does.
 			const provided = displayNameOf(identity.name)
@@ -774,7 +782,7 @@ export class ForumAuthPlugin
 		if (authentication.status !== 'authenticated')
 			return fail('unauthenticated', errorDetail('auth.required'))
 		try {
-			await this.sessions.revokeUser(authentication.userId)
+			await this.revokeUserSessions(authentication.userId)
 		} catch (error) {
 			this.ctx.log.error('forum sessions could not be revoked', { error })
 			return fail('unavailable', TRY_LATER)
@@ -782,8 +790,11 @@ export class ForumAuthPlugin
 		return Result.ok(await this.loggedOut(true))
 	}
 
-	revokeUserSessions(userId: string): Promise<number> {
-		return this.sessions.revokeUser(userId)
+	/** Ends every session of an account, and with them what outlives one (tokens, push). */
+	async revokeUserSessions(userId: string, reason: SignOutReason = 'everywhere'): Promise<number> {
+		const ended = await this.sessions.revokeUser(userId)
+		await this.forum.signedOutEverywhere(userId, reason)
+		return ended
 	}
 
 	async backchannelLogout(logoutToken: string): Promise<AuthResult<number>> {
@@ -794,7 +805,7 @@ export class ForumAuthPlugin
 			if (sid !== undefined) return Result.ok(await this.sessions.revokeProviderSession(sid))
 			// Without a session ID the token logs the whole account out.
 			const user = subject === undefined ? null : await this.forum.findUserBySubject(subject)
-			return Result.ok(user ? await this.sessions.revokeUser(user.id) : 0)
+			return Result.ok(user ? await this.revokeUserSessions(user.id) : 0)
 		} catch (error) {
 			if (error instanceof OidcRejectedError) return fail('rejected', 'Invalid logout token')
 			if (!(error instanceof OidcUnavailableError)) {
@@ -827,6 +838,8 @@ export class ForumAuthPlugin
 				handleHint: `test-${input.name}`,
 			})
 			if (user.isErr()) return fail('rejected', user.error.message)
+			const refused = await core.signInRefusal(user.value.id)
+			if (refused) return fail('rejected', refused.message)
 			if (input.admin === true) {
 				const granted = await core.grantRole(user.value.id, 'admin')
 				if (granted.isErr()) return fail('rejected', granted.error.message)
@@ -852,19 +865,22 @@ export class ForumAuthPlugin
 	}
 
 	/** `__Host-` pins the cookie to this exact host over HTTPS; plain HTTP exists only in development. */
-	private cookieName(): string {
-		return this.secure() ? '__Host-forum_session' : 'forum_session'
+	private cookieName(name = SESSION_COOKIE): string {
+		return this.secure() ? `__Host-${name}` : name
 	}
 
-	private cookie(value: string, maxAgeSeconds: number): string {
+	private cookie(value: string, maxAgeSeconds: number, name = SESSION_COOKIE): string {
 		const attributes = [`Max-Age=${maxAgeSeconds}`, 'Path=/', 'HttpOnly', 'SameSite=Lax']
 		if (this.secure()) attributes.push('Secure')
-		return `${this.cookieName()}=${value}; ${attributes.join('; ')}`
+		return `${this.cookieName(name)}=${value}; ${attributes.join('; ')}`
 	}
 
 	private sessionIdOf(request: Request): string | null {
-		const value = readCookie(request, this.cookieName())
-		return value !== null && SESSION_ID.test(value) ? value : null
+		return readToken(request, this.cookieName())
+	}
+
+	private loginCookieOf(request: Request): string | null {
+		return readToken(request, this.cookieName(LOGIN_COOKIE))
 	}
 
 	private async loggedOut(endedSession: boolean): Promise<Logout> {

@@ -85,6 +85,27 @@ describe('P0.6: tsdown pack metadata extraction and Oxlint isolation rules', () 
 		})
 	})
 
+	it('keeps definePlugin when @pluxum/sdk is split across value and type imports', () => {
+		const valueThenType = `
+			import { definePlugin } from '@pluxum/sdk'
+			import type { PluginContext } from '@pluxum/sdk'
+			export default class DemoPlugin extends definePlugin({ id: 'split-one' }) {
+				setup(): void { const _ctx: PluginContext = this.ctx; void _ctx }
+			}
+		`
+		expect(extractPluginMetadataFromSource(valueThenType, 'server.ts').id).toBe('split-one')
+
+		const typeThenValue = `
+			import type { PluginContext } from '@pluxum/sdk'
+			import { definePlugin as makePlugin } from '@pluxum/sdk'
+			import type { Services } from '@pluxum/sdk'
+			export default class DemoPlugin extends makePlugin({ id: 'split-two' }) {
+				setup(): void { const _ctx: PluginContext = this.ctx; void _ctx; void (0 as unknown as Services) }
+			}
+		`
+		expect(extractPluginMetadataFromSource(typeThenValue, 'server.ts').id).toBe('split-two')
+	})
+
 	it('runs tsdown with pluxumPackPlugin and updates package.json#pluxum automatically', async () => {
 		const fixtureDir = await makeTempDir('pack-ok-')
 		await linkSdkIntoFixture(fixtureDir)

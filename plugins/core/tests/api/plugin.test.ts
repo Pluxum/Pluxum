@@ -122,15 +122,12 @@ class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 		return origin === null || origin === ORIGIN
 	}
 
-	beginLogin(returnTo: string | null) {
-		return Promise.resolve(Result.ok(`https://idp.test/authorize?returnTo=${returnTo}`))
-	}
-
-	completeLogin(request: Request) {
+	beginLogin(_request: Request, returnTo: string | null) {
 		return Promise.resolve(
-			new URL(request.url).searchParams.has('code')
-				? Result.ok({ returnTo: '/t/42', setCookie: 'session=abc; HttpOnly' })
-				: Result.err({ code: 'rejected' as const, message: '登录已取消' }),
+			Result.ok({
+				url: `https://idp.test/authorize?returnTo=${returnTo}`,
+				setCookie: 'login=abc; HttpOnly',
+			}),
 		)
 	}
 
@@ -570,7 +567,7 @@ describe('ForumApiPlugin', () => {
 		expect(await redirected(guest.send('GET', '/auth/login?returnTo=/t/42'))).toEqual({
 			status: 303,
 			location: 'https://idp.test/authorize?returnTo=/t/42',
-			cookie: null,
+			cookie: 'login=abc; HttpOnly',
 		})
 		expect(await redirected(guest.send('GET', '/auth/callback?code=c&state=s'))).toEqual({
 			status: 303,

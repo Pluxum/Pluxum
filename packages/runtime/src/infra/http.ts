@@ -141,14 +141,24 @@ async function hop(
 	return toResponse(res, method, init.maxResponseBytes ?? MAX_RESPONSE_BYTES)
 }
 
+const CROSS_ORIGIN_HEADERS = new Set([
+	'accept',
+	'accept-encoding',
+	'accept-language',
+	'content-type',
+	'user-agent',
+])
+
 export function redirectInit(
 	url: URL,
 	nextUrl: URL,
 	init: PluginHttpRequestInit,
 ): PluginHttpRequestInit {
 	if (url.origin === nextUrl.origin) return init
-	const headers = new Headers(init.headers)
-	for (const name of ['authorization', 'cookie', 'proxy-authorization']) headers.delete(name)
+	// Credentials travel in headers of any name, so only these follow to another origin.
+	const headers = new Headers(
+		[...new Headers(init.headers)].filter(([name]) => CROSS_ORIGIN_HEADERS.has(name)),
+	)
 	return { ...init, headers }
 }
 

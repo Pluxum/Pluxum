@@ -1,16 +1,12 @@
 import { createHash } from 'node:crypto'
 import { lstat, readdir, readFile } from 'node:fs/promises'
 import { relative, resolve } from 'node:path'
-import {
-	PLUGIN_ID_RE,
-	type PluxumCapabilitiesManifest,
-	type PluxumPackageManifest,
-} from '@pluxum/sdk'
+import type { PluxumCapabilitiesManifest, PluxumPackageManifest } from '@pluxum/sdk'
 import { z } from 'zod'
 import { isEnoent, runSequential } from '../internal.ts'
 import {
+	parsePluginManifest,
 	readPluginManifest,
-	resolveSafeEntryPath,
 	type MigrationFileReview,
 } from '../loader/manifest.ts'
 import { PLUGIN_WEB_CLIENT, PLUGIN_WEB_DIR } from '../loader/web-bundle.ts'
@@ -95,70 +91,6 @@ const PackageDependenciesSchema = z.object({
 	dependencies: z.record(z.string(), z.string()).default({}),
 	peerDependencies: z.record(z.string(), z.string()).default({}),
 })
-
-const FallbackCapabilitiesSchema = z.object({
-	database: z.boolean().optional(),
-	secrets: z.boolean().optional(),
-	network: z.array(z.string()).optional(),
-	storage: z.boolean().optional(),
-	slots: z.array(z.string()).optional(),
-	pages: z.array(z.string()).optional(),
-	permissions: z.array(z.string()).optional(),
-	hooks: z.array(z.string()).optional(),
-})
-
-const FallbackPackageJsonSchema = z.object({
-	name: z.string(),
-	version: z.string(),
-	main: z.string().optional(),
-	module: z.string().optional(),
-	exports: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
-	pluxum: z.object({
-		id: z.string().regex(PLUGIN_ID_RE, 'must be a valid plugin id'),
-		engine: z.string().optional(),
-		title: z.record(z.string(), z.string()).optional(),
-		category: z.string().optional(),
-		inject: z.array(z.string()).default([]),
-		optional: z.array(z.string()).default([]),
-		provides: z.string().nullable().default(null),
-		capabilities: FallbackCapabilitiesSchema.optional(),
-		legacyExtId: z.string().optional(),
-		entry: z.string().optional(),
-	}),
-})
-
-const ConditionsSchema = z.object({
-	import: z.string().optional(),
-	default: z.string().optional(),
-})
-
-async function parseManifestFromRawJson(
-	resolvedDir: string,
-	rawPkg: unknown,
-): Promise<{ readonly manifest: PluxumPackageManifest; readonly entryPath: string }> {
-	const parsed = FallbackPackageJsonSchema.safeParse(rawPkg)
-	if (!parsed.success) {
-		throw new TypeError(
-			`Invalid package.json in "${resolvedDir}": ${z.prettifyError(parsed.error)}`,
-		)
-	}
-	const pkg = parsed.data
-	const dot = typeof pkg.exports === 'object' ? pkg.exports['.'] : pkg.exports
-	const conditions = ConditionsSchema.safeParse(dot).data
-	const exported = typeof dot === 'string' ? dot : (conditions?.import ?? conditions?.default)
-	const entrySpecifier = pkg.pluxum.entry || exported || pkg.module || pkg.main || 'dist/server.mjs'
-	return {
-		entryPath: await resolveSafeEntryPath(resolvedDir, entrySpecifier),
-		manifest: {
-			name: pkg.name,
-			version: pkg.version,
-			main: pkg.main,
-			module: pkg.module,
-			exports: typeof pkg.exports === 'object' ? pkg.exports : undefined,
-			pluxum: pkg.pluxum,
-		},
-	}
-}
 
 function toTimestampMs(value: Date | string | number): number {
 	if (value instanceof Date) return value.getTime()
@@ -320,7 +252,7 @@ export async function buildPluginInstallReview(
 	let migrations: readonly MigrationFileReview[]
 
 	if (hasMigrationViolation) {
-		const parsed = await parseManifestFromRawJson(resolvedDir, rawPkg)
+		const parsed = await parsePluginManifest(resolvedDir, rawPkg)
 		entryPath = parsed.entryPath
 		manifest = parsed.manifest
 		migrations = await readSafeMigrations(resolve(resolvedDir, 'migrations'), violatingPaths)

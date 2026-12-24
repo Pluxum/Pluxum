@@ -88,6 +88,7 @@ function boot(
 		runtime,
 		installer,
 		marketUrl,
+		allowsOrigin: () => true,
 		authorizeAdminActor: (request) => request.headers.get('x-admin'),
 		getAdminSessionId: () => SESSION,
 	})
@@ -278,7 +279,11 @@ describe('plugin install admin API', () => {
 		])
 		expect(denied.map(({ status }) => status)).toEqual([403, 403, 403, 403, 403])
 
-		const { app } = createPluxumHttpApp({ runtime: host.runtime, authorizeAdmin: () => true })
+		const { app } = createPluxumHttpApp({
+			runtime: host.runtime,
+			allowsOrigin: () => true,
+			authorizeAdmin: () => true,
+		})
 		expect((await app.request(REVIEWS, { method: 'POST' })).status).toBe(501)
 		expect(await (await app.request(PLUGINS)).json()).toMatchObject({ installAvailable: false })
 	})
@@ -365,7 +370,8 @@ describe('plugin install admin API', () => {
 				body: { error: { code: 'ADVISORY_BLOCKED', details: { advisory: { id: 'PXA-1' } } } },
 			})
 
-			host.runtime.getSudo().revoke(SESSION)
+			// Advance past the sudo TTL so the grant expires.
+			host.runtime.getSudo().grant(SESSION, 'password', Date.now() - 15 * 60 * 1000)
 			expect(await host.call('PUT', SAFETY, { autoDisable: false })).toMatchObject({
 				status: 403,
 				body: { error: { code: 'SUDO_REQUIRED' } },

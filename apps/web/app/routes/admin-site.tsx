@@ -8,6 +8,7 @@ import { useRouteLoaderData } from 'react-router'
 
 import type { Route } from './+types/admin-site'
 import { ROW, Rows } from '../components/admin/rows'
+import { LeaveGuard } from '../components/leave-guard'
 import { StageLink } from '../components/stage/stage'
 import {
 	Button,
@@ -273,6 +274,10 @@ function CategoryForm({ category, onClose }: { category?: AdminCategoryDto; onCl
 	const [name, setName] = useState(category?.name ?? '')
 	const [slug, setSlug] = useState(category?.slug ?? '')
 	const [description, setDescription] = useState(category?.description ?? '')
+	const dirty =
+		name !== (category?.name ?? '') ||
+		slug !== (category?.slug ?? '') ||
+		description !== (category?.description ?? '')
 
 	const save = async (event: React.FormEvent) => {
 		event.preventDefault()
@@ -286,6 +291,7 @@ function CategoryForm({ category, onClose }: { category?: AdminCategoryDto; onCl
 
 	return (
 		<form onSubmit={(event) => void save(event)} className="flex flex-col gap-3">
+			<LeaveGuard dirty={dirty && change.pending === null} onDiscard={onClose} />
 			<div className="flex flex-wrap gap-3">
 				<label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
 					<span className="text-ink-weak text-meta">
@@ -311,6 +317,15 @@ function CategoryForm({ category, onClose }: { category?: AdminCategoryDto; onCl
 						placeholder="general"
 						className="input w-full"
 					/>
+					<span className="text-ink-faint text-micro">
+						{category !== undefined ? (
+							<Trans>修改标识会导致旧 /c/ 链接失效</Trans>
+						) : /[^ -~]/.test(name) && slug.trim() === '' ? (
+							<Trans>中文名称无法自动生成标识，请填写英文或数字</Trans>
+						) : (
+							<Trans>仅支持小写字母、数字和连字符</Trans>
+						)}
+					</span>
 				</label>
 			</div>
 			<label className="flex flex-col gap-1">

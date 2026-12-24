@@ -1,17 +1,11 @@
-import type {
-	ModerationLogDto,
-	ModerationLogPageDto,
-	ModerationQueuePageDto,
-	ModerationQueueStatus,
-	ModerationReportDto,
-	ModerationReportStatus,
-} from '@pluxum/domain'
+import type { ModerationQueueStatus, ModerationReportStatus } from '@pluxum/domain'
 import { loginHref } from '@pluxum/domain'
 import {
 	ArrowUpRight,
 	ClipboardList,
 	History,
 	LogIn,
+	RotateCcw,
 	ShieldAlert,
 	ShieldCheck,
 	Trash2,
@@ -43,6 +37,12 @@ import {
 	Timestamp,
 	type TagTone,
 } from '@pluxum/ui'
+import type {
+	ModerationLogItem,
+	ModerationLogsResult,
+	ModerationQueueResult,
+	ModerationReportItem,
+} from '../../index.ts'
 
 const EXT_ID = 'forum-moderation'
 
@@ -78,8 +78,11 @@ const LOG_ACTION_META: Readonly<
 	'report.resolved': { label: msg`处理举报`, tone: 'success' },
 	'report.resolved_deleted': { label: msg`处理并删除内容`, tone: 'danger' },
 	'report.dismissed': { label: msg`驳回举报`, tone: 'neutral' },
+	'report.reopened': { label: msg`重新打开举报`, tone: 'warning' },
 	'user.banned': { label: msg`封禁账号`, tone: 'danger' },
+	'user.ban_updated': { label: msg`修改封禁`, tone: 'danger' },
 	'user.unbanned': { label: msg`解除封禁`, tone: 'accent' },
+	'anonymous.revealed': { label: msg`查看匿名身份`, tone: 'warning' },
 }
 
 function isQueueStatus(value: string | null): value is ModerationQueueStatus {
@@ -113,10 +116,11 @@ export function buildModerationHref(
 	return qs === '' ? '/moderation' : `/moderation?${qs}`
 }
 
-/** Builds a safe internal link to the reported post or thread. */
+/** Builds a safe internal link to the reported post or thread, or null for non-linkable targets (such as private messages). */
 export function resolveReportTargetHref(
-	report: Pick<ModerationReportDto, 'threadId' | 'postId'>,
-): string {
+	report: Pick<ModerationReportItem, 'threadId' | 'postId'>,
+): string | null {
+	if (report.threadId === null) return null
 	// The shortlink resolves a post id to its floor and page.
 	return report.postId !== null ? `/t/${report.threadId}/${report.postId}` : `/t/${report.threadId}`
 }
@@ -137,8 +141,8 @@ export type ModerationPageData = Readonly<{
 	access: 'signed-out' | 'denied' | 'staff'
 	tab: ModerationTab
 	status: ModerationQueueStatus
-	queue: ModerationQueuePageDto | null
-	logs: ModerationLogPageDto | null
+	queue: ModerationQueueResult | null
+	logs: ModerationLogsResult | null
 }>
 
 function ModerationPage({ data }: WebPluginPageProps<ModerationPageData>) {
@@ -293,9 +297,9 @@ function ModerationPage({ data }: WebPluginPageProps<ModerationPageData>) {
 	)
 }
 
-type ResolveMode = 'dismiss' | 'resolve' | 'resolve-delete'
+type ResolveMode = 'dismiss' | 'resolve' | 'resolve-delete' | 'reopen'
 
-function ReportCard({ report }: { report: ModerationReportDto }) {
+function ReportCard({ report }: { report: ModerationReportItem }) {
 	const { t, i18n } = useLingui()
 	const revalidator = useRevalidator()
 	const [note, setNote] = useState('')
@@ -307,6 +311,16 @@ function ReportCard({ report }: { report: ModerationReportDto }) {
 	const resolutionNote = report.resolutionNote ?? ''
 	const resolverName = report.resolvedBy?.displayName ?? ''
 	const targetHref = resolveReportTargetHref(report)
+	const { target } = report
+	const { replyCount, otherOpenReports } = target
+	const floor = target.floor ?? 0
+	const isMessage = report.targetType === 'message'
+	const wholeThread = !isMessage && target.opening
+	const deleteLabel = wholeThread
+		? replyCount > 0
+			? t`删除整个主题（含 ${replyCount} 条回复）`
+			: t`删除整个主题`
+		: t`处理并删除内容`
 
 	/** Settles the report through the plugin, then reloads the page; throws the API's own message. */
 	async function submit(mode: ResolveMode) {
@@ -314,29 +328,36 @@ function ReportCard({ report }: { report: ModerationReportDto }) {
 		setSubmittingMode(mode)
 		setError(undefined)
 		try {
-			await postExtJson(
-				EXT_ID,
-				'resolve',
-				{
-					reportId: report.id,
-					decision: mode === 'dismiss' ? 'dismissed' : 'resolved',
-					deleteTarget: mode === 'resolve-delete',
-					...(trimmed === '' ? {} : { note: trimmed }),
-				},
-				{ i18n },
-			)
+			if (mode === 'reopen') {
+				await postExtJson(EXT_ID, 'reopen', { reportId: report.id }, { i18n })
+			} else {
+				await postExtJson(
+					EXT_ID,
+					'resolve',
+					{
+						reportId: report.id,
+						decision: mode === 'dismiss' ? 'dismissed' : 'resolved',
+						deleteTarget: mode === 'resolve-delete',
+						...(mode === 'resolve-delete' && wholeThread ? { deleteThread: true } : {}),
+						...(trimmed === '' ? {} : { note: trimmed }),
+					},
+					{ i18n },
+				)
+			}
 			await revalidator.revalidate()
 		} catch (caught) {
 			const message =
 				caught instanceof Error && caught.message !== '' ? caught.message : t`操作失败，请重试`
 			setError(message)
+			// Another moderator may have got there first: show the queue as it is now.
+			void revalidator.revalidate()
 			throw new Error(message, { cause: caught })
 		} finally {
 			setSubmittingMode(null)
 		}
 	}
 
-	const submitDecision = (mode: 'dismiss' | 'resolve') => {
+	const submitDecision = (mode: 'dismiss' | 'resolve' | 'reopen') => {
 		void submit(mode).catch(() => undefined)
 	}
 
@@ -345,7 +366,13 @@ function ReportCard({ report }: { report: ModerationReportDto }) {
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex flex-wrap items-center gap-2">
 					<Tag tone={statusMeta.tone}>{i18n._(statusMeta.label)}</Tag>
-					<Tag>{report.targetType === 'thread' ? t`主题举报` : t`帖子举报`}</Tag>
+					<Tag>
+						{report.targetType === 'thread'
+							? t`主题举报`
+							: report.targetType === 'message'
+								? t`私信举报`
+								: t`帖子举报`}
+					</Tag>
 					<MetaList className="flex-wrap gap-y-1 text-meta">
 						<MetaItem className="flex items-center gap-1.5">
 							<span>
@@ -377,20 +404,62 @@ function ReportCard({ report }: { report: ModerationReportDto }) {
 
 				<div className="flex items-center gap-3 text-meta">
 					<Timestamp iso={report.createdAt} className="text-ink-faint text-micro" />
-					<StageLink
-						to={targetHref}
-						className="text-accent inline-flex items-center gap-1 hover:underline"
-					>
-						<span>
-							<Trans>查看目标</Trans>
-						</span>
-						<ArrowUpRight aria-hidden size={13} />
-					</StageLink>
+					{targetHref !== null && (
+						<StageLink
+							to={targetHref}
+							className="text-accent inline-flex items-center gap-1 hover:underline"
+						>
+							<span>
+								<Trans>查看目标</Trans>
+							</span>
+							<ArrowUpRight aria-hidden size={13} />
+						</StageLink>
+					)}
 				</div>
+			</div>
+
+			<div className="flex flex-col gap-1">
+				{isMessage ? (
+					target.excerpt === null ? (
+						<p className="text-ink-weak text-meta">
+							<Trans>内容已删除或不可见</Trans>
+						</p>
+					) : (
+						<>
+							<p className="text-ink-weak text-meta">
+								<Trans>被举报的私信内容</Trans>
+							</p>
+							<blockquote className="border-line text-ink border-l-2 pl-2.5 text-ui break-words whitespace-pre-wrap">
+								{target.excerpt}
+							</blockquote>
+						</>
+					)
+				) : target.title === null || target.excerpt === null ? (
+					<p className="text-ink-weak text-meta">
+						<Trans>内容已删除或不可见</Trans>
+					</p>
+				) : (
+					<>
+						<p className="text-ink-weak text-meta break-words">
+							<span className="text-ink-strong font-bold">
+								{target.title === '' ? t`动态` : target.title}
+							</span>{' '}
+							{wholeThread ? t`首帖` : t`${floor} 楼`}
+						</p>
+						<blockquote className="border-line text-ink border-l-2 pl-2.5 text-ui break-words">
+							{target.excerpt}
+						</blockquote>
+					</>
+				)}
 			</div>
 
 			<div className="border-line bg-control rounded-[2px] border px-3 py-2">
 				<p className="text-ink break-words whitespace-pre-wrap">{report.reason}</p>
+				{otherOpenReports > 0 && (
+					<p className="text-ink-weak mt-1 text-meta">
+						{t`同一内容另有 ${otherOpenReports} 条待处理举报`}
+					</p>
+				)}
 			</div>
 
 			{report.status !== 'open' && (
@@ -437,6 +506,23 @@ function ReportCard({ report }: { report: ModerationReportDto }) {
 				</MetaList>
 			)}
 
+			{report.status !== 'open' && (
+				<div className="border-line flex flex-col items-end gap-2 border-t pt-3">
+					<FormError message={error} />
+					<Button
+						tone="ghost"
+						size="sm"
+						type="button"
+						isPending={submittingMode === 'reopen'}
+						isDisabled={isSubmittingThis}
+						onPress={() => submitDecision('reopen')}
+					>
+						<RotateCcw aria-hidden />
+						<Trans>重新打开</Trans>
+					</Button>
+				</div>
+			)}
+
 			{report.status === 'open' && (
 				<div className="border-line flex flex-col gap-2.5 border-t pt-3">
 					<FormError message={error} />
@@ -473,38 +559,43 @@ function ReportCard({ report }: { report: ModerationReportDto }) {
 							>
 								<Trans>标记已处理</Trans>
 							</Button>
-							<Button
-								tone="danger"
-								type="button"
-								isPending={submittingMode === 'resolve-delete'}
-								isDisabled={isSubmittingThis}
-								onPress={() => setConfirmDelete(true)}
-							>
-								<Trash2 aria-hidden />
-								{report.targetType === 'thread' ? t`处理并删除主题` : t`处理并删除内容`}
-							</Button>
+							{!isMessage && (
+								<Button
+									tone="danger"
+									type="button"
+									isPending={submittingMode === 'resolve-delete'}
+									isDisabled={isSubmittingThis}
+									onPress={() => setConfirmDelete(true)}
+								>
+									<Trash2 aria-hidden />
+									{deleteLabel}
+								</Button>
+							)}
 						</div>
 					</div>
-					<ConfirmDialog
-						isOpen={confirmDelete}
-						onOpenChange={setConfirmDelete}
-						title={
-							report.targetType === 'thread' ? t`确认处理并删除主题？` : t`确认处理并删除内容？`
-						}
-						body={t`此操作将删除被举报目标并标记举报为已处理，无法撤销。`}
-						confirmLabel={report.targetType === 'thread' ? t`删除主题` : t`删除内容`}
-						onConfirm={() => submit('resolve-delete')}
-					/>
+					{!isMessage && (
+						<ConfirmDialog
+							isOpen={confirmDelete}
+							onOpenChange={setConfirmDelete}
+							title={wholeThread ? t`确认删除整个主题？` : t`确认处理并删除内容？`}
+							body={
+								wholeThread
+									? t`这是主题的首帖，整个主题和 ${replyCount} 条回复会一起删除，无法撤销。`
+									: t`此操作将删除被举报目标并标记举报为已处理，无法撤销。`
+							}
+							confirmLabel={wholeThread ? deleteLabel : t`删除内容`}
+							onConfirm={() => submit('resolve-delete')}
+						/>
+					)}
 				</div>
 			)}
 		</Panel>
 	)
 }
 
-function LogRow({ entry }: { entry: ModerationLogDto }) {
+function LogRow({ entry }: { entry: ModerationLogItem }) {
 	const { t, i18n } = useLingui()
 	const actionMeta = formatModerationLogAction(i18n, entry.action)
-	const targetRef = entry.targetId.slice(0, 8)
 	return (
 		<li className="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
 			<div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
@@ -527,12 +618,12 @@ function LogRow({ entry }: { entry: ModerationLogDto }) {
 								{entry.targetUser.displayName}
 							</StageLink>
 						</span>
-					) : entry.targetType === 'thread' ? (
+					) : entry.targetPath !== null ? (
 						<StageLink
-							to={`/t/${entry.targetId}`}
-							className="text-accent text-meta hover:underline"
+							to={entry.targetPath}
+							className="text-accent min-w-0 text-meta break-words hover:underline"
 						>
-							{t`主题 #${targetRef}`}
+							{entry.targetTitle === '' ? t`动态` : entry.targetTitle}
 						</StageLink>
 					) : (
 						<span className="text-ink-weak font-mono text-meta">
@@ -567,13 +658,13 @@ export const moderationPage = defineWebPluginPage<ModerationPageData>({
 		if (page > 1) query.set('page', String(page))
 		const suffix = query.size === 0 ? '' : `?${query}`
 		if (parsed.tab === 'logs') {
-			const result = await api.call<ModerationLogPageDto>(`/ext/${EXT_ID}/logs${suffix}`)
+			const result = await api.call<ModerationLogsResult>(`/ext/${EXT_ID}/logs${suffix}`)
 			if (!result.ok && (result.status === 403 || result.error.code === 'forbidden')) {
 				return { data: { ...base, access: 'denied' }, title }
 			}
 			return { data: { ...base, access: 'staff', logs: api.orThrow(result) }, title }
 		}
-		const result = await api.call<ModerationQueuePageDto>(`/ext/${EXT_ID}/queue${suffix}`)
+		const result = await api.call<ModerationQueueResult>(`/ext/${EXT_ID}/queue${suffix}`)
 		if (!result.ok && (result.status === 403 || result.error.code === 'forbidden')) {
 			return { data: { ...base, access: 'denied' }, title }
 		}

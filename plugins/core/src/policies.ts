@@ -35,10 +35,6 @@ export class PolicyRegistry {
 		}
 	}
 
-	ids(): string[] {
-		return [...this.entries.keys()]
-	}
-
 	policies(): PermissionPolicy[] {
 		return [...this.entries.values()]
 	}

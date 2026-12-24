@@ -99,7 +99,10 @@ export const scheduledPosts = modesSchema.table(
 		publishedThreadId: uuid('published_thread_id'),
 		publishedPostId: uuid('published_post_id'),
 		status: text('status').notNull().default('pending'),
+		/** JSON of the last refusal: message, key and params. */
 		error: text('error'),
+		/** Set after a refusal that waiting can lift. */
+		nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
@@ -118,6 +121,11 @@ export const timeCapsules = modesSchema.table(
 		sealedBody: text('sealed_body').notNull(),
 		unlockAt: timestamp('unlock_at', { withTimezone: true }).notNull(),
 		unlockedAt: timestamp('unlocked_at', { withTimezone: true }),
+		attempts: integer('attempts').notNull().default(0),
+		nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
+		/** Given up on: the post may be edited again and the author can read the sealed text. */
+		failedAt: timestamp('failed_at', { withTimezone: true }),
+		error: text('error'),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
@@ -142,6 +150,8 @@ export const capsuleSubscribers = modesSchema.table(
 /** Threads explicitly opted into treehole anonymous mode. */
 export const anonymousThreads = modesSchema.table('anonymous_threads', {
 	threadId: uuid('thread_id').primaryKey(),
+	/** Only ever grows: a number is not handed out again after its holder leaves. */
+	nextAlias: integer('next_alias').notNull().default(1),
 	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 

@@ -98,21 +98,6 @@ export class SudoManager {
 		}
 		return current
 	}
-
-	revoke(sessionId: string): boolean {
-		return this.#grants.delete(sessionId)
-	}
-
-	prune(now: number = Date.now()): number {
-		let removed = 0
-		for (const [sessionId, entry] of this.#grants) {
-			if (now >= entry.expiresAt) {
-				this.#grants.delete(sessionId)
-				removed += 1
-			}
-		}
-		return removed
-	}
 }
 
 /**

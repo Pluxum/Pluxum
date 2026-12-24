@@ -3,6 +3,8 @@ name: Release
 # Opens or updates the "Version Packages" pull request while changelogs are pending in .tegami/,
 # and publishes the @pluxum/* packages to npm once that pull request is merged.
 # npm accepts these publishes through trusted publishing (OIDC), so no npm token is stored.
+# After a package release creates a `pluxum@x.y.z` tag, this workflow calls images.yml to publish
+# `x.y.z`, `x.y`, and `latest`.
 
 on:
   workflow_dispatch:
@@ -11,34 +13,36 @@ on:
     types: [completed]
     branches: [main]
 
-permissions:
-  actions: read
-  contents: write
-  id-token: write
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: release-main
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Version or publish
+  verify-commit:
+    name: Verify release commit
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      current: ${{ steps.check.outputs.current }}
+      head_sha: ${{ steps.check.outputs.head_sha }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Verify release commit
-        id: release-commit
+        id: check
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -49,6 +53,7 @@ jobs:
           fi
           git fetch --no-tags origin main
           commit="$(git rev-parse HEAD)"
+          echo "head_sha=$commit" >> "$GITHUB_OUTPUT"
           if [ "$commit" != "$(git rev-parse origin/main)" ]; then
             if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
               echo "::error::main has advanced; start a new manual release from the current main commit."
@@ -69,19 +74,97 @@ jobs:
           fi
           echo "current=true" >> "$GITHUB_OUTPUT"
 
-      - uses: jdx/mise-action@v5
-        if: steps.release-commit.outputs.current == 'true'
+  build:
+    name: Build packages (unprivileged)
+    needs: verify-commit
+    if: needs.verify-commit.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify-commit.outputs.head_sha }}
+
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           cache: true
           install: true
 
       - name: Install dependencies
-        if: steps.release-commit.outputs.current == 'true'
         run: pnpm install --frozen-lockfile
 
+      - name: Build packages and plugins
+        run: pnpm run build
+
+      - name: Upload workspace dist artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-dist
+          retention-days: 1
+          path: |
+            packages/*/dist
+            plugins/*/dist
+
+  publish:
+    name: Version or publish
+    needs: [verify-commit, build]
+    if: needs.verify-commit.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # tegami ci must run inside the source tree for trusted publishing, git tag/PR operations,
+    # and its buildBeforePublish hook. Lifecycle install scripts are disabled here so dependencies
+    # cannot run arbitrary code during install with id-token: write or contents: write.
+    permissions:
+      contents: write
+      id-token: write
+      pull-requests: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.verify-commit.outputs.head_sha }}
+
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          cache: true
+          install: true
+
+      - name: Install dependencies (ignore scripts)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Download built artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-dist
+
       - name: Version or publish packages
-        if: steps.release-commit.outputs.current == 'true'
-        run: pnpm run tegami ci
+        id: release
+        run: |
+          set -euo pipefail
+          pnpm run tegami ci
+          git fetch --tags --force origin
+          tag="$(git tag --points-at HEAD 'pluxum@*' | sort -V | tail -n 1 || true)"
+          if [ -n "$tag" ]; then
+            echo "version=${tag#pluxum@}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=" >> "$GITHUB_OUTPUT"
+          fi
         env:
           GITHUB_TOKEN: ${{ github.token }}
           NPM_CONFIG_PROVENANCE: 'true'
+
+  images:
+    name: Publish release images
+    needs: [verify-commit, publish]
+    if: needs.publish.outputs.version != ''
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+    with:
+      version: ${{ needs.publish.outputs.version }}
+      ref: ${{ needs.verify-commit.outputs.head_sha }}

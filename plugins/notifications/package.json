@@ -68,8 +68,7 @@
 		"inject": [
 			"forum",
 			"api"
-		],
-		"legacyExtId": "forum-notifications"
+		]
 	},
 	"publishConfig": {
 		"exports": {

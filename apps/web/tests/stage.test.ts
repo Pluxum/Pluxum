@@ -207,7 +207,7 @@ const move = (current: string, next: string, formMethod?: 'GET' | 'POST') =>
 describe('panels of a page', () => {
 	it('leaves the open plugin out of the page', () => {
 		expect(pageKeyOf('/admin/plugins', '?plugin=core')).toBe('/admin/plugins')
-		expect(pageKeyOf('/admin/plugins', '?q=a&plugin=core')).toBe('/admin/plugins?q=a')
+		expect(pageKeyOf('/admin/plugins', '?q=a&plugin=core')).toBe('/admin/plugins')
 		expect(pageKeyOf('/search', '?plugin=core')).toBe('/search?plugin=core')
 	})
 
@@ -215,10 +215,12 @@ describe('panels of a page', () => {
 		expect(move('/admin/plugins', '/admin/plugins?plugin=core')).toBe(true)
 		expect(move('/admin/plugins?plugin=core', '/admin/plugins?plugin=tags')).toBe(true)
 		expect(move('/admin/plugins?plugin=core', '/admin/plugins')).toBe(true)
+		// The list is filtered in the browser.
+		expect(move('/admin/plugins', '/admin/plugins?q=a&status=failed')).toBe(true)
 	})
 
 	it('still loads for anything else', () => {
-		expect(move('/admin/plugins?plugin=core', '/admin/plugins?q=a&plugin=core')).toBe(false)
+		expect(move('/admin/plugins?plugin=core', '/admin/plugins?page=2&plugin=core')).toBe(false)
 		expect(move('/admin/plugins?plugin=core', '/admin/plugins?plugin=core')).toBe(false)
 		expect(move('/admin/plugins', '/admin/plugins?plugin=core', 'POST')).toBe(false)
 		expect(move('/admin/site', '/admin/plugins?plugin=core')).toBe(false)

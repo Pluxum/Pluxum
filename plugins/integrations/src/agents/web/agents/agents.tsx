@@ -43,6 +43,8 @@ import { getForumJson, postExtJson } from '@pluxum/ui'
 
 const EXT_ID = 'forum-agents'
 const ALL_TOKEN_SCOPES = ['read', 'write', 'mcp'] as const
+/** Days a token lasts, by the choice shown. */
+const TOKEN_TTL_DAYS = { '30': 30, '90': 90, '365': 365, never: null } as const
 const WEBHOOK_EVENTS = [
 	'thread.created',
 	'thread.updated',
@@ -60,6 +62,7 @@ type BotEntry = Readonly<{
 	displayName: string
 	description: string
 	modelLabel: string
+	disabledAt: string | null
 	createdAt: string
 }>
 
@@ -70,6 +73,7 @@ type TokenEntry = Readonly<{
 	tokenPrefix: string
 	scopes: string[]
 	lastUsedAt: string | null
+	expiresAt: string | null
 	revokedAt: string | null
 	createdAt: string
 }>
@@ -79,6 +83,8 @@ type WebhookEntry = Readonly<{
 	url: string
 	events: string[]
 	enabled: boolean
+	consecutiveFailures: number
+	lastError: string | null
 	createdAt: string
 }>
 
@@ -113,6 +119,7 @@ function parseBot(raw: unknown): BotEntry | null {
 		displayName: raw.displayName,
 		description: raw.description,
 		modelLabel: raw.modelLabel,
+		disabledAt: typeof raw.disabledAt === 'string' ? raw.disabledAt : null,
 		createdAt: raw.createdAt,
 	}
 }
@@ -136,6 +143,7 @@ function parseToken(raw: unknown): TokenEntry | null {
 		tokenPrefix: raw.tokenPrefix,
 		scopes: raw.scopes.filter((s): s is string => typeof s === 'string'),
 		lastUsedAt: typeof raw.lastUsedAt === 'string' ? raw.lastUsedAt : null,
+		expiresAt: typeof raw.expiresAt === 'string' ? raw.expiresAt : null,
 		revokedAt: typeof raw.revokedAt === 'string' ? raw.revokedAt : null,
 		createdAt: raw.createdAt,
 	}
@@ -157,6 +165,8 @@ function parseWebhook(raw: unknown): WebhookEntry | null {
 		url: raw.url,
 		events: raw.events.filter((e): e is string => typeof e === 'string'),
 		enabled: raw.enabled,
+		consecutiveFailures: typeof raw.consecutiveFailures === 'number' ? raw.consecutiveFailures : 0,
+		lastError: typeof raw.lastError === 'string' ? raw.lastError : null,
 		createdAt: raw.createdAt,
 	}
 }
@@ -197,44 +207,83 @@ function SecretReveal({
 	secret,
 	onDismiss,
 }: Readonly<{ label: string; secret: string; onDismiss: () => void }>) {
+	const { t } = useLingui()
 	const [copied, setCopied] = useState(false)
+	const [copyError, setCopyError] = useState<string | undefined>()
+	const [confirmClose, setConfirmClose] = useState(false)
 	useEffect(() => {
 		if (!copied) return undefined
 		const id = window.setTimeout(() => setCopied(false), 2000)
 		return () => window.clearTimeout(id)
 	}, [copied])
+	const [everCopied, setEverCopied] = useState(false)
+	const tryClose = () => {
+		if (!everCopied) {
+			setConfirmClose(true)
+			return
+		}
+		onDismiss()
+	}
 	return (
-		<div className="border-accent bg-panel animate-notice-in flex flex-col gap-1.5 rounded-[2px] border p-2.5">
-			<div className="flex items-center justify-between gap-2 text-meta">
-				<span className="text-ink-strong font-bold">{label}</span>
-				<Button size="sm" tone="ghost" onPress={onDismiss}>
-					<Trans>收起</Trans>
-				</Button>
-			</div>
-			<div className="flex items-center gap-2">
-				<code className="bg-page border-line text-ink-strong min-w-0 flex-1 overflow-x-auto rounded-[2px] border px-2 py-1 text-meta">
-					{secret}
-				</code>
-				<Button
-					size="sm"
-					tone="secondary"
-					onPress={() => {
-						if (typeof navigator.clipboard?.writeText !== 'function') return
-						void (async () => {
-							try {
-								await navigator.clipboard.writeText(secret)
-								setCopied(true)
-							} catch {
-								// Clipboard write denied or unavailable.
+		<>
+			<DialogModal
+				isOpen
+				onOpenChange={(next) => {
+					if (!next) tryClose()
+				}}
+				size="md"
+				title={label}
+				footer={
+					<Button size="sm" tone={everCopied ? 'primary' : 'ghost'} onPress={tryClose}>
+						<Trans>关闭</Trans>
+					</Button>
+				}
+			>
+				<p className="text-ink-weak text-meta">
+					<Trans>请立即复制并妥善保存，关闭后将无法再次查看完整密钥。</Trans>
+				</p>
+				<FormError message={copyError} />
+				<div className="flex items-center gap-2">
+					<code className="bg-page border-line text-ink-strong min-w-0 flex-1 overflow-x-auto rounded-[2px] border px-2 py-1 text-meta select-all">
+						{secret}
+					</code>
+					<Button
+						size="sm"
+						tone="secondary"
+						onPress={() => {
+							setCopyError(undefined)
+							if (typeof navigator.clipboard?.writeText !== 'function') {
+								setCopyError(t`无法访问剪贴板，请手动选中复制`)
+								return
 							}
-						})()
-					}}
-				>
-					{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-					{copied ? <Trans>已复制</Trans> : <Trans>复制</Trans>}
-				</Button>
-			</div>
-		</div>
+							void (async () => {
+								try {
+									await navigator.clipboard.writeText(secret)
+									setCopied(true)
+									setEverCopied(true)
+								} catch {
+									setCopyError(t`复制失败，请手动选中复制`)
+								}
+							})()
+						}}
+					>
+						{copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+						{copied ? <Trans>已复制</Trans> : <Trans>复制</Trans>}
+					</Button>
+				</div>
+			</DialogModal>
+			<ConfirmDialog
+				isOpen={confirmClose}
+				onOpenChange={setConfirmClose}
+				title={t`尚未复制密钥，确定关闭？`}
+				body={t`关闭后将无法再次查看该密钥，如需使用需重新生成。`}
+				confirmLabel={t`仍要关闭`}
+				onConfirm={() => {
+					setConfirmClose(false)
+					onDismiss()
+				}}
+			/>
+		</>
 	)
 }
 
@@ -314,11 +363,14 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 	const [tokenName, setTokenName] = useState('')
 	const [tokenOwner, setTokenOwner] = useState('')
 	const [tokenScopes, setTokenScopes] = useState<string[]>([...ALL_TOKEN_SCOPES])
+	const [tokenTtl, setTokenTtl] = useState<keyof typeof TOKEN_TTL_DAYS>('90')
 
 	const [hookUrl, setHookUrl] = useState('')
 	const [hookEvents, setHookEvents] = useState<string[]>(['thread.created', 'post.created'])
 	const [mcpCopied, setMcpCopied] = useState(false)
+	const [mcpCopyError, setMcpCopyError] = useState<string | undefined>()
 	const [actionError, setActionError] = useState<string | undefined>(undefined)
+	const [confirmDeleteBot, setConfirmDeleteBot] = useState<BotEntry | null>(null)
 	const [confirmRevokeToken, setConfirmRevokeToken] = useState<TokenEntry | null>(null)
 	const [confirmDeleteHook, setConfirmDeleteHook] = useState<WebhookEntry | null>(null)
 
@@ -386,9 +438,22 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 		onError: (err) => setActionError(err instanceof Error ? err.message : undefined),
 	})
 
+	const deleteBotMutation = useMutation({
+		mutationFn: (userId: string) => postAgentAction(i18n, 'delete-bot', { userId }),
+		onSuccess: () => {
+			setConfirmDeleteBot(null)
+			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'bots'] })
+			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] })
+		},
+	})
+
 	const createTokenMutation = useMutation({
-		mutationFn: (input: { name: string; botUserId?: string; scopes: string[] }) =>
-			postAgentAction(i18n, 'create-token', input),
+		mutationFn: (input: {
+			name: string
+			botUserId?: string
+			scopes: string[]
+			expiresInDays: 30 | 90 | 365 | null
+		}) => postAgentAction(i18n, 'create-token', input),
 		onSuccess: (data) => {
 			setActionError(undefined)
 			setTokenName('')
@@ -403,11 +468,9 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 	const revokeTokenMutation = useMutation({
 		mutationFn: (id: string) => postAgentAction(i18n, 'revoke-token', { id }),
 		onSuccess: () => {
-			setActionError(undefined)
+			setConfirmRevokeToken(null)
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'tokens'] })
 		},
-		onError: (err) => setActionError(err instanceof Error ? err.message : undefined),
-		onSettled: () => setConfirmRevokeToken(null),
 	})
 
 	const createHookMutation = useMutation({
@@ -427,11 +490,9 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 	const deleteHookMutation = useMutation({
 		mutationFn: (id: string) => postAgentAction(i18n, 'delete-webhook', { id }),
 		onSuccess: () => {
-			setActionError(undefined)
+			setConfirmDeleteHook(null)
 			void queryClient.invalidateQueries({ queryKey: [EXT_ID, 'webhooks'] })
 		},
-		onError: (err) => setActionError(err instanceof Error ? err.message : undefined),
-		onSettled: () => setConfirmDeleteHook(null),
 	})
 
 	if (!isSelf) return null
@@ -449,14 +510,30 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 			</section>
 		)
 	}
-	const enabled = features ?? {
-		aiAssist: true,
-		similarThreads: true,
-		bots: true,
-		tokens: true,
-		mcp: true,
-		webhooks: true,
+	if (featuresQuery.isError || !features) {
+		return (
+			<section aria-labelledby="agents-settings-heading">
+				<SectionLabel>
+					<span id="agents-settings-heading">
+						<Trans>开发者与 AI 接入</Trans>
+					</span>
+				</SectionLabel>
+				<Panel className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+					<FormError
+						message={
+							featuresQuery.error instanceof Error
+								? featuresQuery.error.message
+								: t`开发者功能配置加载失败`
+						}
+					/>
+					<Button size="sm" tone="secondary" onPress={() => void featuresQuery.refetch()}>
+						<Trans>重试</Trans>
+					</Button>
+				</Panel>
+			</section>
+		)
 	}
+	const enabled = features
 	if (!enabled.mcp && !enabled.bots && !enabled.tokens && !enabled.webhooks) {
 		return null
 	}
@@ -535,14 +612,18 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 								size="sm"
 								tone="ghost"
 								onPress={() => {
-									if (typeof navigator.clipboard?.writeText !== 'function') return
+									setMcpCopyError(undefined)
+									if (typeof navigator.clipboard?.writeText !== 'function') {
+										setMcpCopyError(t`无法访问剪贴板，请手动复制`)
+										return
+									}
 									const fullUrl = `${window.location.origin}/api/forum/mcp`
 									void (async () => {
 										try {
 											await navigator.clipboard.writeText(fullUrl)
 											setMcpCopied(true)
 										} catch {
-											// Clipboard write denied or unavailable.
+											setMcpCopyError(t`复制失败，请手动复制`)
 										}
 									})()
 								}}
@@ -551,6 +632,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 								{mcpCopied ? <Trans>已复制</Trans> : <Trans>复制地址</Trans>}
 							</Button>
 						</div>
+						<FormError message={mcpCopyError} />
 						<code className="text-ink break-all">POST /api/forum/mcp</code>
 						<span className="text-ink-weak">
 							{enabled.tokens ? (
@@ -611,6 +693,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 								type="submit"
 								size="md"
 								tone="secondary"
+								isPending={createBotMutation.isPending}
 								isDisabled={createBotMutation.isPending || botName.trim() === ''}
 							>
 								<Plus aria-hidden />
@@ -624,14 +707,34 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 										key={bot.userId}
 										className="flex flex-wrap items-center justify-between gap-2 py-1.5"
 									>
-										<div className="flex items-center gap-2">
+										<div className="flex flex-wrap items-center gap-2">
 											<span className="text-ink-strong font-bold">{bot.displayName}</span>
 											<code className="text-ink-weak">@{bot.handle}</code>
 											{bot.modelLabel && <Tag tone="accent">{bot.modelLabel}</Tag>}
+											{bot.disabledAt !== null && (
+												<Tag tone="danger">
+													<Trans>已停用</Trans>
+												</Tag>
+											)}
 										</div>
-										{bot.description && (
-											<span className="text-ink-weak min-w-0 break-words">{bot.description}</span>
-										)}
+										<div className="flex items-center gap-2">
+											{bot.description && (
+												<span className="text-ink-weak min-w-0 break-words">{bot.description}</span>
+											)}
+											{bot.disabledAt === null && (
+												<Button
+													size="sm"
+													tone="ghost"
+													className="text-[color-mix(in_srgb,var(--c-danger)_55%,var(--c-text-strong))]"
+													onPress={() => {
+														deleteBotMutation.reset()
+														setConfirmDeleteBot(bot)
+													}}
+												>
+													<Trans>停用</Trans>
+												</Button>
+											)}
+										</div>
 									</li>
 								))}
 							</ul>
@@ -654,6 +757,7 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 									name,
 									botUserId: tokenOwner || undefined,
 									scopes: tokenScopes,
+									expiresInDays: TOKEN_TTL_DAYS[tokenTtl],
 								})
 							}}
 							className="flex flex-col gap-2"
@@ -667,7 +771,21 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 									placeholder={t`令牌名称（如 CLI / MCP）`}
 									className="input min-w-0 basis-48 flex-1"
 								/>
-								{enabled.bots && bots.length > 0 && (
+								<NativeSelect
+									aria-label={t`令牌有效期`}
+									value={tokenTtl}
+									onChange={(e) => {
+										const v = e.target.value
+										if (v === '30' || v === '90' || v === '365' || v === 'never') setTokenTtl(v)
+									}}
+									className="w-28"
+								>
+									<option value="30">{t`30 天`}</option>
+									<option value="90">{t`90 天`}</option>
+									<option value="365">{t`365 天`}</option>
+									<option value="never">{t`永不过期`}</option>
+								</NativeSelect>
+								{enabled.bots && bots.some((b) => b.disabledAt === null) && (
 									<NativeSelect
 										aria-label={t`令牌所属账号`}
 										value={tokenOwner}
@@ -675,11 +793,13 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 										className="w-40"
 									>
 										<option value="">{t`我的账号`}</option>
-										{bots.map((bot) => (
-											<option key={bot.userId} value={bot.userId}>
-												@{bot.handle}
-											</option>
-										))}
+										{bots
+											.filter((b) => b.disabledAt === null)
+											.map((bot) => (
+												<option key={bot.userId} value={bot.userId}>
+													@{bot.handle}
+												</option>
+											))}
 									</NativeSelect>
 								)}
 								<Button
@@ -739,7 +859,23 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 												</Tag>
 											)}
 										</div>
-										<div className="flex items-center gap-2">
+										<div className="flex flex-wrap items-center gap-2 text-ink-weak">
+											{item.lastUsedAt !== null && (
+												<span>
+													<Trans>上次使用：</Trans>
+													<Timestamp iso={item.lastUsedAt} />
+												</span>
+											)}
+											{item.expiresAt !== null ? (
+												<span>
+													<Trans>过期：</Trans>
+													<Timestamp iso={item.expiresAt} />
+												</span>
+											) : (
+												<span>
+													<Trans>永不过期</Trans>
+												</span>
+											)}
 											<Timestamp iso={item.createdAt} className="text-ink-weak" />
 											{item.revokedAt === null && (
 												<Button
@@ -750,7 +886,10 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 														revokeTokenMutation.isPending &&
 														revokeTokenMutation.variables === item.id
 													}
-													onPress={() => setConfirmRevokeToken(item)}
+													onPress={() => {
+														revokeTokenMutation.reset()
+														setConfirmRevokeToken(item)
+													}}
 												>
 													<Trans>吊销</Trans>
 												</Button>
@@ -826,9 +965,18 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 										key={hook.id}
 										className="flex flex-wrap items-center justify-between gap-2 py-1.5"
 									>
-										<div className="flex min-w-0 items-center gap-2">
+										<div className="flex min-w-0 flex-wrap items-center gap-2">
 											<code className="text-ink truncate">{hook.url}</code>
 											<Tag tone="neutral">{hook.events.join(', ')}</Tag>
+											<Tag tone={hook.enabled ? 'success' : 'danger'}>
+												{hook.enabled ? <Trans>已启用</Trans> : <Trans>已停用</Trans>}
+											</Tag>
+											{hook.consecutiveFailures > 0 && (
+												<span className="text-danger">
+													<Trans>连续失败 {hook.consecutiveFailures} 次</Trans>
+													{hook.lastError ? `：${hook.lastError}` : ''}
+												</span>
+											)}
 										</div>
 										<div className="flex items-center gap-1.5">
 											<Button
@@ -838,7 +986,10 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 												isPending={
 													deleteHookMutation.isPending && deleteHookMutation.variables === hook.id
 												}
-												onPress={() => setConfirmDeleteHook(hook)}
+												onPress={() => {
+													deleteHookMutation.reset()
+													setConfirmDeleteHook(hook)
+												}}
 											>
 												<Trash2 aria-hidden />
 												<Trans>删除</Trans>
@@ -852,10 +1003,27 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 				)}
 			</Panel>
 			{(() => {
+				const botLabel = confirmDeleteBot?.displayName ?? ''
 				const tokenLabel = confirmRevokeToken?.name ?? ''
 				const hookTargetUrl = confirmDeleteHook?.url ?? ''
 				return (
 					<>
+						<ConfirmDialog
+							isOpen={confirmDeleteBot !== null}
+							onOpenChange={(next) => {
+								if (!next) setConfirmDeleteBot(null)
+							}}
+							title={t`停用 Bot「${botLabel}」？`}
+							body={t`停用后将吊销该 Bot 的全部访问令牌，其账号与历史发言将被保留。`}
+							confirmLabel={t`确认停用`}
+							isPending={deleteBotMutation.isPending}
+							error={deleteBotMutation.error?.message}
+							onConfirm={async () => {
+								if (confirmDeleteBot !== null) {
+									await deleteBotMutation.mutateAsync(confirmDeleteBot.userId)
+								}
+							}}
+						/>
 						<ConfirmDialog
 							isOpen={confirmRevokeToken !== null}
 							onOpenChange={(next) => {
@@ -966,6 +1134,7 @@ export function TranslateAction({
 	const [summaryOpen, setSummaryOpen] = useState(false)
 	const [targetLang, setTargetLang] = useState('en')
 	const [copiedTranslation, setCopiedTranslation] = useState(0)
+	const [copyError, setCopyError] = useState<string | undefined>()
 	useEffect(() => {
 		if (copiedTranslation === 0) return undefined
 		const id = window.setTimeout(() => setCopiedTranslation(0), 1800)
@@ -1076,19 +1245,25 @@ export function TranslateAction({
 					{mutation.data && (
 						<div className="border-line bg-control/50 text-ink animate-notice-in flex flex-col gap-2 rounded-[2px] border p-3 text-ui">
 							<p className="whitespace-pre-wrap">{mutation.data}</p>
+							<FormError message={copyError} />
 							<div className="flex justify-end">
 								<Button
 									size="sm"
 									tone="ghost"
 									onPress={() => {
+										setCopyError(undefined)
 										const text = mutation.data
-										if (!text || typeof navigator.clipboard?.writeText !== 'function') return
+										if (!text) return
+										if (typeof navigator.clipboard?.writeText !== 'function') {
+											setCopyError(t`无法访问剪贴板，请手动选中复制`)
+											return
+										}
 										void (async () => {
 											try {
 												await navigator.clipboard.writeText(text)
 												setCopiedTranslation((n) => n + 1)
 											} catch {
-												// Clipboard write denied or unavailable.
+												setCopyError(t`复制失败，请手动选中复制`)
 											}
 										})()
 									}}

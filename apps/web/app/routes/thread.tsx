@@ -235,6 +235,8 @@ type ActionFailure = Readonly<{
 	error: string
 	postId?: string
 	parentId?: string
+	/** An edit refused because the post was edited since it was opened. */
+	conflict?: boolean
 }>
 
 function failed(
@@ -282,8 +284,22 @@ export async function action({ request, params, url: location }: Route.ActionArg
 			return result.ok ? null : failed(intent, result)
 		}
 		case 'edit-post': {
-			const result = await forumApi.updatePost(request, postId, textField(form, 'body'))
-			return result.ok ? { ok: true as const, intent, postId } : failed(intent, result, postId)
+			const hasBase = form.has('baseEditedAt')
+			const rawBase = textField(form, 'baseEditedAt').trim()
+			const result = await forumApi.updatePost(
+				request,
+				postId,
+				textField(form, 'body'),
+				hasBase ? (rawBase === '' ? null : rawBase) : undefined,
+			)
+			if (result.ok) return { ok: true as const, intent, postId }
+			const body: ActionFailure = {
+				intent,
+				error: result.error.message,
+				postId,
+				conflict: result.status === 409,
+			}
+			return data(body, { status: result.status })
 		}
 		case 'delete-post': {
 			const result = await forumApi.deletePost(request, postId)
@@ -439,8 +455,13 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		{
 			id: 'copy-link',
 			label: t`复制短链`,
-			onAction: () => {
-				void navigator.clipboard?.writeText(`${window.location.origin}/t/${thread.ref}`)
+			onAction: async () => {
+				try {
+					await navigator.clipboard.writeText(`${window.location.origin}/t/${thread.ref}`)
+				} catch {
+					// No clipboard (plain HTTP) or no permission: nothing was copied, so nothing says so.
+					return
+				}
 				setCopiedFor(thread.ref)
 				window.setTimeout(() => {
 					setCopiedFor((current) => (current === thread.ref ? undefined : current))
@@ -516,7 +537,8 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 		actionData.intent === 'rename'
 			? actionData.error
 			: undefined
-	const attachWarning = new URLSearchParams(location.search).get('attachWarning') ?? undefined
+	const lastPage = Math.max(1, Math.ceil(posts.total / posts.pageSize))
+	const attachWarning = new URLSearchParams(location.search).has('attachWarning')
 	const loginHref =
 		forum?.viewer.user === null && forum.auth.loginAvailable
 			? signInHref(forum.auth, `${location.pathname}${location.search}`)
@@ -642,9 +664,9 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 					</div>
 				</header>
 			)}
-			{attachWarning !== undefined && (
+			{attachWarning && (
 				<Notice tone="warning" className="mb-3">
-					{t`主题已发布，但部分附加选项未能生效：${attachWarning}`}
+					<Trans>主题已发布，但投票、悬赏等附加选项有一部分没有生效。</Trans>
 				</Notice>
 			)}
 			{threadError !== undefined && !renaming && !moving && <FormError message={threadError} />}
@@ -713,7 +735,7 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 			/>
 			<MobileThreadBar
 				threadId={thread.id}
-				postsTotal={posts.total}
+				lastPage={posts.page < lastPage ? lastPage : undefined}
 				canReply={can.reply}
 				locked={thread.locked}
 				loginHref={loginHref}
@@ -960,6 +982,7 @@ function ReplyArea({
 					required
 					maxLength={bodyMax}
 					rows={5}
+					busy={submitting}
 					placeholder={t`写下你的回复`}
 					deferRich
 					draftKey={`reply:${threadId}`}

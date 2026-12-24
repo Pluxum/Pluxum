@@ -36,6 +36,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 		malformedToken,
 		returnTo,
 		passwordMin: result.ok ? result.value.passwordMin : 8,
+		optionsFailed: !result.ok,
 		// Mail is needed to ask for a link here; a link from an administrator works without it.
 		canRequest: result.ok && result.value.reset,
 	}
@@ -172,6 +173,13 @@ export default function ResetPasswordRoute({ loaderData, actionData }: Route.Com
 						<Trans>发送重设链接</Trans>
 					</Button>
 				</Form>
+			) : loaderData.optionsFailed ? (
+				<div className="flex flex-col gap-3">
+					<FormError message={t`服务暂时不可用，请稍后重试。`} />
+					<Button tone="secondary" onPress={() => window.location.reload()}>
+						<Trans>重试</Trans>
+					</Button>
+				</div>
 			) : (
 				<Notice tone="info">
 					<Trans>未配置邮件，请联系管理员重设。</Trans>

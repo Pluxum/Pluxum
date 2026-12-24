@@ -33,7 +33,7 @@ export const WIKI_PERMISSION_NODES: readonly PermissionNodeDef[] = Object.freeze
 	},
 ])
 
-export type PostWikiExt = Readonly<{ wiki: true; enabledAt: string }>
+export type PostWikiExt = Readonly<{ wiki: true }>
 export type ThreadWikiExt = Readonly<{ wiki: true }>
 
 const ToggleInput = z.object({
@@ -121,9 +121,7 @@ export class WikiFeature extends Feature {
 		const ids = postIds.filter(isEntityId)
 		if (ids.length === 0) return new Map()
 		const rows = await this.db.select().from(wikiPosts).where(inArray(wikiPosts.postId, ids))
-		return new Map(
-			rows.map((row) => [row.postId, { wiki: true, enabledAt: row.enabledAt.toISOString() }]),
-		)
+		return new Map(rows.map((row) => [row.postId, { wiki: true }]))
 	}
 
 	private async threadExt(threadIds: readonly string[]): Promise<Map<string, ThreadWikiExt>> {

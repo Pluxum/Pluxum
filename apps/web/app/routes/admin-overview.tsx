@@ -17,6 +17,8 @@ import {
 } from '@pluxum/ui'
 import { resolveAuditActors } from '../lib/admin-actors.server'
 import {
+	ADMIN_COMPONENT_LABELS,
+	adminHealthTone,
 	describeAuditAction,
 	formatAuditSummary,
 	resolvePluginTitle,
@@ -34,15 +36,6 @@ import {
 	type AdminPluginsResponse,
 	type SlowPluginMetric,
 } from '../lib/admin-p4'
-
-const COMPONENT_LABELS: Readonly<Record<AdminOpsComponentKey, MessageDescriptor>> = {
-	db: msg`数据库`,
-	redis: msg`Redis`,
-	cache: msg`缓存`,
-	storage: msg`存储`,
-	jobs: msg`任务队列`,
-	workers: msg`Worker 池`,
-}
 
 const EMPTY_ACTORS: Readonly<Record<string, AuditActorInfo>> = {}
 
@@ -71,21 +64,21 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 	return {
 		pluginsAvailable: pluginsResult.ok,
-		pluginsError: !pluginsResult.ok && pluginsResult.available ? pluginsResult.message : undefined,
+		pluginsError: !pluginsResult.ok
+			? pluginsResult.available
+				? pluginsResult.message
+				: `HTTP ${pluginsResult.status}`
+			: undefined,
 		plugins: pluginsResult.ok ? pluginsResult.value : null,
 		overviewAvailable: overviewResult.ok,
-		overviewError:
-			!overviewResult.ok && overviewResult.available ? overviewResult.message : undefined,
+		overviewError: !overviewResult.ok
+			? overviewResult.available
+				? overviewResult.message
+				: `HTTP ${overviewResult.status}`
+			: undefined,
 		overview: overviewResult.ok ? overviewResult.value : null,
 		actors,
 	}
-}
-
-function healthTone(status: string | undefined): TagTone {
-	if (status === 'ok' || status === 'healthy') return 'success'
-	if (status === 'degraded' || status === 'warning') return 'warning'
-	if (status === 'error' || status === 'down') return 'danger'
-	return 'neutral'
 }
 
 function componentTone(info: AdminOpsComponentStatus): TagTone {
@@ -228,9 +221,9 @@ export function AdminOverviewView({
 	).length
 
 	const labelOfComponent = (key: string): string => {
-		if (key in COMPONENT_LABELS) {
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by key in COMPONENT_LABELS
-			return i18n._(COMPONENT_LABELS[key as AdminOpsComponentKey])
+		if (key in ADMIN_COMPONENT_LABELS) {
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by key in ADMIN_COMPONENT_LABELS
+			return i18n._(ADMIN_COMPONENT_LABELS[key as AdminOpsComponentKey])
 		}
 		return key
 	}
@@ -281,19 +274,11 @@ export function AdminOverviewView({
 			)}
 
 			{!overviewAvailable && (
-				<Notice tone="info">
-					{overviewError !== undefined
-						? t`概览加载失败：${overviewError}`
-						: t`/admin/overview 未接入，仅显示插件状态`}
-				</Notice>
+				<Notice tone="danger">{t`概览加载失败：${overviewError ?? 'HTTP 404'}`}</Notice>
 			)}
 
 			{!pluginsAvailable && (
-				<Notice tone="info">
-					{pluginsError !== undefined
-						? t`插件状态加载失败：${pluginsError}`
-						: t`/admin/plugins 读取失败`}
-				</Notice>
+				<Notice tone="danger">{t`插件状态加载失败：${pluginsError ?? 'HTTP 404'}`}</Notice>
 			)}
 
 			{/* High-signal summary cards */}
@@ -303,7 +288,7 @@ export function AdminOverviewView({
 						<span className="text-ink-faint text-meta">
 							<Trans>服务状态</Trans>
 						</span>
-						<Tag tone={healthTone(health)}>
+						<Tag tone={adminHealthTone(health)}>
 							{health === 'ok' ? t`正常` : health === 'degraded' ? t`降级` : t`未知`}
 						</Tag>
 					</div>

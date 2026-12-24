@@ -22,10 +22,11 @@ import { useState } from 'react'
 import { data, useRevalidator } from 'react-router'
 
 import type { Route } from './+types/admin-ops'
-import { StageLink } from '../components/stage/stage'
-import { Button, Notice, Panel, SectionLabel, Tag, type TagTone } from '@pluxum/ui'
+import { Button, ConfirmDialog, Notice, Panel, SectionLabel, Tag, type TagTone } from '@pluxum/ui'
+import { ADMIN_COMPONENT_LABELS, adminHealthTone } from '../lib/admin-catalog'
 import {
 	ADMIN_OPS_COMPONENT_KEYS,
+	describeAdminRuntimeError,
 	fetchAdminRuntimeJson,
 	isPlainObject,
 	mutateAdminRuntimeJson,
@@ -35,15 +36,6 @@ import {
 	type AdminOpsComponentStatus,
 	type AdminOpsResponse,
 } from '../lib/admin-p4'
-
-const COMPONENT_LABELS: Readonly<Record<AdminOpsComponentKey, MessageDescriptor>> = {
-	db: msg`数据库`,
-	redis: msg`Redis`,
-	cache: msg`缓存`,
-	storage: msg`存储`,
-	jobs: msg`任务队列`,
-	workers: msg`Worker 池`,
-}
 
 const OPS_ACTION_META: Readonly<
 	Record<
@@ -83,19 +75,22 @@ const OPS_ACTION_META: Readonly<
 		description: msg`发布到期的定时帖，解锁到期的时间胶囊`,
 		icon: Timer,
 	},
+	recount: {
+		label: msg`重算计数`,
+		description: msg`按实际帖子重新统计主题回复数与版块主题数`,
+		icon: RefreshCw,
+	},
 }
+
+const CONFIRM_ACTIONS: ReadonlySet<AdminOpsActionKey> = new Set([
+	'digest-send',
+	'search-reindex',
+	'recount',
+])
 
 interface ActionFeedback {
 	readonly tone: 'success' | 'warning' | 'danger' | 'info'
 	readonly message: string
-	readonly sudoRequired?: boolean
-}
-
-function statusTone(status: string | undefined): TagTone {
-	if (status === 'ok' || status === 'healthy') return 'success'
-	if (status === 'degraded' || status === 'warning') return 'warning'
-	if (status === 'error' || status === 'down') return 'danger'
-	return 'neutral'
 }
 
 function componentIcon(key: string): LucideIcon {
@@ -148,6 +143,11 @@ export function describeOpsResult(
 			const unlocked = count('unlocked')
 			return i18n._(msg`已发布 ${published} 个，已解锁 ${unlocked} 个`)
 		}
+		case 'recount': {
+			const threads = count('threads')
+			const categories = count('categories')
+			return i18n._(msg`已修正 ${threads} 个主题、${categories} 个版块`)
+		}
 		default:
 			return undefined
 	}
@@ -160,7 +160,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	}
 	return {
 		available: result.ok,
-		error: !result.ok && result.available ? result.message : undefined,
+		error: !result.ok ? (result.available ? result.message : `HTTP ${result.status}`) : undefined,
 		ops: result.ok ? result.value : null,
 	}
 }
@@ -181,6 +181,10 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 	const { t, i18n } = useLingui()
 	const revalidator = useRevalidator()
 	const [pendingKey, setPendingKey] = useState<string | null>(null)
+	const [confirmAction, setConfirmAction] = useState<{
+		readonly key: AdminOpsActionKey
+		readonly endpoint: string
+	} | null>(null)
 	const [feedbackByKey, setFeedbackByKey] = useState<Record<string, ActionFeedback>>({})
 
 	const actions = resolveAdminOpsActions(ops?.availableActions)
@@ -205,32 +209,11 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 		const result = await mutateAdminRuntimeJson<unknown>(endpoint, { method: 'POST' })
 		setPendingKey(null)
 		if (!result.ok) {
-			if (result.sudoRequired) {
-				setFeedbackByKey((prev) => ({
-					...prev,
-					[key]: {
-						tone: 'warning',
-						sudoRequired: true,
-						message: t`需验证身份：${result.message}`,
-					},
-				}))
-				return
-			}
-			if (result.unavailable) {
-				setFeedbackByKey((prev) => ({
-					...prev,
-					[key]: {
-						tone: 'info',
-						message: t`接口未接入`,
-					},
-				}))
-				return
-			}
 			setFeedbackByKey((prev) => ({
 				...prev,
 				[key]: {
 					tone: 'danger',
-					message: t`执行失败：${result.message}`,
+					message: t`执行失败：${describeAdminRuntimeError(i18n, result)}`,
 				},
 			}))
 			return
@@ -247,9 +230,9 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 	}
 
 	const labelOfComponent = (key: string): string => {
-		if (key in COMPONENT_LABELS) {
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by key in COMPONENT_LABELS
-			return i18n._(COMPONENT_LABELS[key as AdminOpsComponentKey])
+		if (key in ADMIN_COMPONENT_LABELS) {
+			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- guarded by key in ADMIN_COMPONENT_LABELS
+			return i18n._(ADMIN_COMPONENT_LABELS[key as AdminOpsComponentKey])
 		}
 		return key
 	}
@@ -279,8 +262,8 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 			)}
 
 			{!available && (
-				<Notice tone="info" icon={Wrench}>
-					{error !== undefined ? t`运维状态加载失败：${error}` : t`/admin/ops 未接入`}
+				<Notice tone="danger" icon={Wrench}>
+					{t`运维状态加载失败：${error ?? 'HTTP 404'}`}
 				</Notice>
 			)}
 
@@ -307,7 +290,7 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 							<Trans>整体状态</Trans>
 						</span>
 						<div className="mt-1">
-							<Tag tone={statusTone(ops?.status)}>
+							<Tag tone={adminHealthTone(ops?.status)}>
 								{ops?.status === 'ok' || ops?.status === 'healthy'
 									? t`正常`
 									: ops?.status === 'degraded'
@@ -411,7 +394,13 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 										tone={action.available ? 'secondary' : 'ghost'}
 										isPending={pending}
 										isDisabled={!action.available || (pendingKey !== null && !pending)}
-										onPress={() => void runAction(action.key, action.endpoint)}
+										onPress={() => {
+											if (CONFIRM_ACTIONS.has(action.key)) {
+												setConfirmAction({ key: action.key, endpoint: action.endpoint })
+												return
+											}
+											void runAction(action.key, action.endpoint)
+										}}
 									>
 										{action.available ? (
 											<>
@@ -424,21 +413,8 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 									</Button>
 								</div>
 								{feedback && (
-									<Notice
-										tone={feedback.tone}
-										icon={feedback.sudoRequired ? ShieldAlert : undefined}
-									>
-										<div className="flex flex-wrap items-center justify-between gap-2">
-											<span className="text-meta">{feedback.message}</span>
-											{feedback.sudoRequired && (
-												<StageLink
-													to="/admin/plugins"
-													className="text-ink-strong text-meta font-bold underline"
-												>
-													<Trans>前往验证身份</Trans>
-												</StageLink>
-											)}
-										</div>
+									<Notice tone={feedback.tone}>
+										<span className="text-meta">{feedback.message}</span>
 									</Notice>
 								)}
 							</Panel>
@@ -446,6 +422,33 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 					})}
 				</div>
 			</section>
+
+			<ConfirmDialog
+				isOpen={confirmAction !== null}
+				onOpenChange={(open) => {
+					if (!open) setConfirmAction(null)
+				}}
+				title={
+					confirmAction
+						? t`确认执行「${i18n._(OPS_ACTION_META[confirmAction.key].label)}」？`
+						: t`确认执行操作？`
+				}
+				body={
+					confirmAction?.key === 'digest-send'
+						? t`将立即向所有符合条件的订阅用户发送本周摘要邮件，发出后无法撤回。`
+						: confirmAction?.key === 'search-reindex'
+							? t`将重建全站搜索索引，期间可能增加数据库负载。`
+							: t`将重新统计主题与版块计数，期间可能产生短暂查询压力。`
+				}
+				confirmLabel={t`确认执行`}
+				confirmTone={confirmAction?.key === 'digest-send' ? 'danger' : 'primary'}
+				onConfirm={async () => {
+					if (!confirmAction) return
+					const { key, endpoint } = confirmAction
+					setConfirmAction(null)
+					await runAction(key, endpoint)
+				}}
+			/>
 		</div>
 	)
 }

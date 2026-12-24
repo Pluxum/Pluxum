@@ -1,5 +1,4 @@
 import {
-	placeholderUser,
 	noticeDetail,
 	errorDetail,
 	failure,
@@ -27,6 +26,7 @@ import {
 	type UserRolesDto,
 	type ViewerCategoryDto,
 	normalizePage,
+	parseFloorNumber,
 	parseThreadRef,
 	parseUserRef,
 	slugify,
@@ -71,6 +71,7 @@ import {
 	type BrandAssetKind,
 	type UserDto,
 	type UserProfileDto,
+	type AdminViewerDto,
 } from '@pluxum/domain'
 import {
 	definePlugin,
@@ -86,6 +87,7 @@ import {
 	type PostAfterWriteEvent,
 	type PostBeforeWriteEvent,
 	type PostHookContribution,
+	type ScreenedText,
 	type UiSlotContribution,
 	type UserRemovalContribution,
 } from '@pluxum/sdk'
@@ -165,6 +167,13 @@ import {
 	type RolePatch,
 	type UserPermissionsDto,
 } from './roles.ts'
+import {
+	AccountHooks,
+	type AccountOwnerContribution,
+	type SignInGuardContribution,
+	type SignOutContribution,
+	type SignOutReason,
+} from './account-hooks.ts'
 import { BrandAssetStore, type BrandAsset, type BrandAssetMeta } from './brand.ts'
 import { ForumCoreConfig } from './config.ts'
 import { FooterLinkRegistry } from './footer.ts'
@@ -214,7 +223,7 @@ export type UserListDto = Readonly<{
 export type { DtoTransformContribution } from './extensions.ts'
 export { ACTIVITY_WAIT_MAX_MS } from './bus.ts'
 export type { BusChannel, WaitOutcome } from './bus.ts'
-export { answeredAuthorOf, threadPlace } from './hooks.ts'
+export { answeredAuthorOf } from './hooks.ts'
 // Types a plugin meets through the `forum` service live in the SDK, for plugins outside this repository.
 export type {
 	EntityExtensionContribution,
@@ -230,10 +239,17 @@ export type {
 	PostHookContribution,
 	PostHookRejection,
 	PostHookRejectionCode,
+	ScreenedText,
 	UiSlotContribution,
 	UserRemoval,
 	UserRemovalContribution,
 } from '@pluxum/sdk'
+export type {
+	AccountOwnerContribution,
+	SignInGuardContribution,
+	SignOutContribution,
+	SignOutReason,
+} from './account-hooks.ts'
 export type { ForumCacheContribution } from './cache.ts'
 export type { FollowGraphContribution, Followed } from './follow-graph.ts'
 export type { NotificationChannelContribution } from './notifications.ts'
@@ -247,7 +263,6 @@ export type {
 
 /** How the cross-category thread list is ordered; see `listRecentThreads`. */
 export type RecentSort = 'active' | 'new' | 'hot'
-/** Which threads it lists: everything the viewer may see, or only what they follow. */
 /** How busy a category is (see `categoryActivity`). */
 export type CategoryActivity = Readonly<{
 	categoryId: string
@@ -262,6 +277,7 @@ export type CategoryActivity = Readonly<{
 	 */
 	dailyAverage: number | null
 }>
+/** Which threads it lists: everything the viewer may see, or only what they follow. */
 export type RecentScope = 'all' | 'following'
 export type RecentThreadsFilter = Readonly<{ sort?: RecentSort; scope?: RecentScope }>
 
@@ -279,19 +295,52 @@ export type ThreadActivity = Readonly<{ count: number; floor: number | null }>
 
 /** Who an anonymous thread's notices say acted. */
 const ANONYMOUS_ACTOR = '匿名成员'
+/** Stands in for everyone in an anonymous thread while no plugin tells its members apart. */
+const ANONYMOUS_USER: UserDto = {
+	id: '00000000-0000-0000-0000-000000000000',
+	handle: 'anonymous',
+	displayName: ANONYMOUS_ACTOR,
+}
+
+/** The DTO with every person in it replaced by the anonymous stand-in. */
+function withoutPeople<T extends ThreadDto | PostDto>(item: T): T {
+	return Object.assign(
+		{ ...item, author: ANONYMOUS_USER },
+		'replyTo' in item && item.replyTo ? { replyTo: ANONYMOUS_USER } : {},
+		'opening' in item && item.opening ? { opening: withoutPeople(item.opening) } : {},
+		'latestReply' in item && item.latestReply
+			? { latestReply: withoutPeople(item.latestReply) }
+			: {},
+	)
+}
 
 /** `activitySince` stops counting here; a client shows more as 「99+」. */
 const ACTIVITY_COUNT_MAX = 100
 /** Long polls held at once; past it they answer at once and the client polls on a timer. */
 const ACTIVITY_WAITERS_MAX = 5_000
+/** Of those, how many one account or address may hold, so nobody takes every place. */
+const ACTIVITY_WAITERS_PER_SOURCE = 50
+/** How long a count answers others who ask the same: about as long as woken polls are spread over. */
+const SHARED_COUNT_MS = 500
 
-/** How a long poll waits: for more than `known`, at most `waitMs`, until `signal` aborts. */
-export type ActivityWait = Readonly<{ known: number; waitMs: number; signal?: AbortSignal }>
+/**
+ * How a long poll waits: for more than `known`, at most `waitMs`, until `signal` aborts. `source`
+ * (an account or address) is what the per-source limit counts.
+ */
+export type ActivityWait = Readonly<{
+	known: number
+	waitMs: number
+	signal?: AbortSignal
+	source?: string
+}>
 
 /** An ISO 8601 instant with a date, time and zone, or null for anything else. */
 function parseInstant(value: string): Date | null {
 	if (
-		!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)
+		// PostgreSQL has no year 0.
+		!/^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(
+			value,
+		)
 	) {
 		return null
 	}
@@ -346,9 +395,26 @@ export type UpdateCategoryInput = Readonly<{
 	description?: string
 	position?: number
 }>
-/** A note goes to a `stream` category with an empty `title`. */
+/** Who posts anonymously: whether members may ask for it, and the categories where everyone does. */
 type AnonymityPolicy = Readonly<{ allowsOptIn: () => boolean; category: (slug: string) => boolean }>
 
+/** A staff action recorded by a feature plugin (e.g. revealing anonymous identities) for the moderation log. */
+export type ModerationLogRecord = Readonly<{
+	actorId: string
+	action: string
+	targetType: string
+	targetId: string
+	detail?: string | null
+}>
+
+/** Single private message returned to moderation only when the caller is a current conversation member. */
+export type ReportableMessage = Readonly<{
+	id: string
+	authorId: string
+	body: string
+}>
+
+/** A note goes to a `stream` category with an empty `title`. */
 export type CreateThreadInput = Readonly<{
 	categoryId: string
 	title: string
@@ -356,7 +422,7 @@ export type CreateThreadInput = Readonly<{
 	anonymous?: boolean
 }>
 /**
- * `categoryId` moves the thread (the author, if they may start threads there, or a moderator).
+ * `categoryId` moves the thread (its author or a moderator, if they may start threads there).
  * Moving a note to a board turns it into a topic and needs a `title`.
  */
 export type UpdateThreadInput = Readonly<{
@@ -373,7 +439,11 @@ export type CreatePostInput = Readonly<{ threadId: string; body: string; parentI
 /** `expandFloor`: a top-level floor on the page whose replies are all included (a link into it). */
 export type ThreadPageRequest = PageRequest & Readonly<{ expandFloor?: number }>
 export type ProfilePageRequest = PageRequest & Readonly<{ kind?: ThreadKind }>
-export type UpdatePostInput = Readonly<{ body: string }>
+/**
+ * `baseEditedAt`: the `editedAt` of the version the edit started from. When given and the post was
+ * edited since, the edit is refused instead of overwriting the other one.
+ */
+export type UpdatePostInput = Readonly<{ body: string; baseEditedAt?: string | null }>
 export type EnsureUserInput = Readonly<{
 	subject: string
 	displayName: string
@@ -426,6 +496,7 @@ export type IndexablePost = Readonly<{
 
 // The query surface shared by read callbacks and transactions.
 type Db = Pick<PluginDatabase<CoreTables>, 'select' | 'selectDistinct' | 'selectDistinctOn'>
+type Transaction = Parameters<Parameters<PluginDatabase<CoreTables>['transaction']>[0]>[0]
 
 const BUILT_IN_POLICY_ID = 'forum-core.roles'
 
@@ -444,13 +515,27 @@ const denied = (principal: Principal) =>
 		: fail('forbidden', 'permission.denied')
 
 const author = { id: users.id, handle: users.handle, displayName: users.displayName }
-/** A post's history keeps at most this many earlier versions (the oldest ones). */
+/** A post's history shows at most this many earlier versions (the newest ones). */
 const POST_HISTORY_MAX = 200
 const replyToUsers = alias(users, 'reply_to_users')
 const replyTo = {
 	id: replyToUsers.id,
 	handle: replyToUsers.handle,
 	displayName: replyToUsers.displayName,
+}
+
+/** What a `position` column holds. */
+const POSITION_MAX = 2_147_483_647
+const isPosition = (value: number) => Number.isSafeInteger(value) && Math.abs(value) <= POSITION_MAX
+
+/** Whether `floor` can be a floor number at all (the column is a 32-bit integer). */
+const isFloor = (floor: number) => parseFloorNumber(String(floor)) !== null
+
+/** The thread a URL segment names, as a condition; null when it names none. */
+function threadMatch(threadRef: string): SQL | null {
+	const parsed = parseThreadRef(threadRef)
+	if (!parsed) return null
+	return parsed.kind === 'id' ? eq(threads.id, parsed.id) : eq(threads.number, parsed.number)
 }
 
 const kindOf = (category: CategoryKind): ThreadKind => (category === 'stream' ? 'note' : 'topic')
@@ -521,6 +606,14 @@ export class ForumCorePlugin extends definePlugin({
 	private readonly entityExtensions = new EntityExtensionRegistry()
 	private readonly dtoTransforms = new DtoTransformRegistry()
 	private anonymityPolicy?: AnonymityPolicy
+	private readonly moderationLoggers = new Map<
+		string,
+		(entry: ModerationLogRecord) => Promise<void>
+	>()
+	private messageLookup?: (
+		principal: Principal,
+		messageId: string,
+	) => Promise<ReportableMessage | null>
 
 	registerAnonymityPolicy(policy: AnonymityPolicy): () => void {
 		this.anonymityPolicy = policy
@@ -529,31 +622,98 @@ export class ForumCorePlugin extends definePlugin({
 		}
 	}
 
-	async protectThreads(
-		ids: readonly string[],
-		categorySlugs: readonly string[] = [],
-	): Promise<void> {
-		if (!ids.length && !categorySlugs.length) return
-		await this.ctx.db.transaction((tx) =>
-			tx
-				.update(threads)
-				.set({ anonymous: true })
-				.where(
-					and(
-						eq(threads.anonymous, false),
-						or(
-							inArray(threads.id, [...ids]),
+	/** Registers a sink that persists staff actions from feature plugins into the moderation audit log. */
+	registerModerationLogger(
+		id: string,
+		record: (entry: ModerationLogRecord) => Promise<void>,
+	): () => void {
+		this.moderationLoggers.set(id, record)
+		return () => {
+			if (this.moderationLoggers.get(id) === record) this.moderationLoggers.delete(id)
+		}
+	}
+
+	/** Records a staff action to every active moderation log sink. */
+	async recordModerationLog(entry: ModerationLogRecord): Promise<void> {
+		for (const [id, record] of this.moderationLoggers) {
+			try {
+				// oxlint-disable-next-line no-await-in-loop -- typically a single sink.
+				await record(entry)
+			} catch (error) {
+				this.ctx.log.error('moderation logger failed', {
+					error,
+					loggerId: id,
+					action: entry.action,
+				})
+			}
+		}
+	}
+
+	/** Registers the single-message membership lookup used when a member reports a private message. */
+	registerMessageLookup(
+		lookup: (principal: Principal, messageId: string) => Promise<ReportableMessage | null>,
+	): () => void {
+		this.messageLookup = lookup
+		return () => {
+			if (this.messageLookup === lookup) this.messageLookup = undefined
+		}
+	}
+
+	/** Looks up one private message strictly for a current member of its conversation, never returning conversation context. */
+	async lookupReportableMessage(
+		principal: Principal,
+		messageId: string,
+	): Promise<ReportableMessage | null> {
+		if (!this.messageLookup) return null
+		return this.messageLookup(principal, messageId)
+	}
+
+	/**
+	 * Marks threads anonymous for good. `categorySlugs`, when given, are all the categories where
+	 * new threads are anonymous: their threads are marked too, and the categories remember it, so
+	 * nobody posts there under their name while the anonymity plugin is stopped.
+	 */
+	async protectThreads(ids: readonly string[], categorySlugs?: readonly string[]): Promise<void> {
+		await this.ctx.db.transaction(async (tx) => {
+			if (categorySlugs !== undefined) {
+				const isDefault =
+					categorySlugs.length === 0
+						? sql<boolean>`false`
+						: sql<boolean>`${inArray(categories.slug, [...categorySlugs])}`
+				await tx
+					.update(categories)
+					.set({ defaultAnonymous: isDefault })
+					.where(sql`${categories.defaultAnonymous} is distinct from ${isDefault}`)
+				await tx
+					.update(threads)
+					.set({ anonymous: true })
+					.where(
+						and(
+							eq(threads.anonymous, false),
 							inArray(
 								threads.categoryId,
 								tx
 									.select({ id: categories.id })
 									.from(categories)
-									.where(inArray(categories.slug, [...categorySlugs])),
+									.where(eq(categories.defaultAnonymous, true)),
 							),
 						),
-					),
-				),
-		)
+					)
+			}
+			if (ids.length > 0) {
+				await tx
+					.update(threads)
+					.set({ anonymous: true })
+					.where(and(eq(threads.anonymous, false), inArray(threads.id, [...ids])))
+			}
+		})
+	}
+
+	/** Whether new threads of a category are anonymous. */
+	private isDefaultAnonymous(
+		category: Readonly<{ slug: string; defaultAnonymous: boolean }>,
+	): boolean {
+		return category.defaultAnonymous || this.anonymityPolicy?.category(category.slug) === true
 	}
 
 	async anonymousThreadIds(ids: readonly string[]): Promise<Set<string>> {
@@ -590,6 +750,7 @@ export class ForumCorePlugin extends definePlugin({
 	private readonly postHooks = new PostHookRegistry()
 	private readonly notificationChannels = new NotificationChannelRegistry()
 	private readonly userRemovals = new UserRemovalRegistry()
+	private readonly accountHooks = new AccountHooks()
 	/** Ghost's user ID once it exists; it never changes after that. */
 	private ghostId: string | undefined
 	private readonly searchProviders = new SearchProviderRegistry()
@@ -605,6 +766,12 @@ export class ForumCorePlugin extends definePlugin({
 	private readonly unknownActions = new Set<string>()
 	/** Writes wake the long polls of the pages that show them; see `bus.ts`. */
 	private readonly bus = new ActivityBus(ACTIVITY_WAITERS_MAX)
+
+	/** Long polls each account or address holds now. */
+	private readonly heldBySource = new Map<string, number>()
+	/** New threads and replies so far; a count is only shared until the next one. */
+	private writes = 0
+	private counts = { writes: 0, byKey: new Map<string, Promise<unknown>>() }
 
 	override async setup(): Promise<ForumApi> {
 		// Uploaded brand images need durable files; a runtime without it keeps the built-in brand.
@@ -642,11 +809,6 @@ export class ForumCorePlugin extends definePlugin({
 	 */
 	registerPermissionPolicy(contribution: PermissionPolicyContribution): () => void {
 		return this.permissionPolicies.register(contribution)
-	}
-
-	/** IDs of the registered permission policies, in evaluation order. */
-	permissionPolicyIds(): string[] {
-		return this.permissionPolicies.ids()
 	}
 
 	/**
@@ -726,6 +888,11 @@ export class ForumCorePlugin extends definePlugin({
 		return outranksIn(this.roles.model, actor, target)
 	}
 
+	/** Whether the actor may change the account's roles and grants. */
+	canManageUser(actor: Principal, target: Principal): boolean {
+		return this.roles.canManageTarget(actor, target)
+	}
+
 	/** Every role, strongest first, as everyone may see it. */
 	roleList(): RoleDto[] {
 		return this.roles.list()
@@ -758,6 +925,11 @@ export class ForumCorePlugin extends definePlugin({
 	roleDetails(principal: Principal): ForumResult<RoleDetail[]> {
 		if (!this.can(principal, 'roles.manage')) return denied(principal)
 		return Result.ok(this.roles.details())
+	}
+
+	/** What the principal may change on the roles pages; `categoryIds` are the scopes to answer for. */
+	roleReach(principal: Principal, categoryIds: readonly string[]): AdminViewerDto {
+		return this.roles.reachOf(principal, categoryIds)
 	}
 
 	createRole(principal: Principal, input: RoleInput): Promise<ForumResult<RoleDetail>> {
@@ -803,7 +975,7 @@ export class ForumCorePlugin extends definePlugin({
 		const held = await this.roles.userPermissions(principal, userId)
 		if (held.isErr()) return held
 		const target = await this.principalOf(userId)
-		const canManage = this.roles.canManageTarget(principal, target)
+		const canManage = this.canManageUser(principal, target)
 		return Result.ok({
 			roles: held.value.roles,
 			assignable: canManage ? this.roles.assignableFor(principal) : [],
@@ -878,11 +1050,6 @@ export class ForumCorePlugin extends definePlugin({
 		return this.cache.register(contribution)
 	}
 
-	/** ID of the installed cache, or null while the core reads everything fresh. */
-	cacheId(): string | null {
-		return this.cache.id()
-	}
-
 	// ── Follows ─────────────────────────────────────────────────────────────────────────────
 
 	/**
@@ -892,11 +1059,6 @@ export class ForumCorePlugin extends definePlugin({
 	 */
 	registerFollowGraph(contribution: FollowGraphContribution): () => void {
 		return this.followGraph.register(contribution)
-	}
-
-	/** ID of the installed follow graph, or null while there is none. */
-	followGraphId(): string | null {
-		return this.followGraph.id()
 	}
 
 	/**
@@ -950,11 +1112,6 @@ export class ForumCorePlugin extends definePlugin({
 		)
 	}
 
-	/** ID of the installed content renderer, or null while posts are shown as plain text. */
-	contentRendererId(): string | null {
-		return this.contentRenderers.id()
-	}
-
 	/** How posts are rendered right now: `plain` while no renderer is installed. */
 	contentFormat(): BodyFormat {
 		return this.contentRenderers.format()
@@ -983,11 +1140,6 @@ export class ForumCorePlugin extends definePlugin({
 	 */
 	registerEntityExtension(contribution: EntityExtensionContribution): () => void {
 		return this.entityExtensions.register(contribution)
-	}
-
-	/** IDs of the extensions that attach data to the given entity. */
-	entityExtensionIds(entity: ExtendableEntity): string[] {
-		return this.entityExtensions.ids(entity)
 	}
 
 	/**
@@ -1158,9 +1310,15 @@ export class ForumCorePlugin extends definePlugin({
 		return this.postHooks.register(contribution)
 	}
 
-	/** IDs of the registered post hooks, in registration order. */
-	postHookIds(): string[] {
-		return this.postHooks.ids()
+	/**
+	 * Runs text a plugin is about to store (an annotation) through the write hooks as if it were a
+	 * reply there: limits, banned words, link rules. The plugin checks its own permission first.
+	 */
+	async screenText(principal: Principal, text: ScreenedText): Promise<ForumResult<void>> {
+		const refused =
+			(await this.admit({ kind: 'post.create', principal })) ??
+			this.beforeWrite({ kind: 'post.create', principal, parentId: null, ...text })
+		return refused ? Result.err(refused) : Result.ok()
 	}
 
 	/**
@@ -1178,11 +1336,6 @@ export class ForumCorePlugin extends definePlugin({
 	 */
 	registerUserRemoval(contribution: UserRemovalContribution): () => void {
 		return this.userRemovals.register(contribution)
-	}
-
-	/** IDs of the registered notification channels, in registration order. */
-	notificationChannelIds(): string[] {
-		return this.notificationChannels.ids()
 	}
 
 	/**
@@ -1235,11 +1388,6 @@ export class ForumCorePlugin extends definePlugin({
 	 */
 	registerSearchProvider(contribution: SearchProviderContribution): () => void {
 		return this.searchProviders.register(contribution)
-	}
-
-	/** ID of the installed search provider, or null while search is disabled. */
-	searchProviderId(): string | null {
-		return this.searchProviders.id()
 	}
 
 	/** Whether a search provider is currently installed. */
@@ -1297,61 +1445,71 @@ export class ForumCorePlugin extends definePlugin({
 			(error, providerId) => this.ctx.log.error('search provider failed', { error, providerId }),
 		)
 		if (!raw) return fail('unavailable', 'search.unavailable')
-		const anonymous = await this.anonymousThreadIds(
-			raw.items.map((hit) => hit.threadId).filter(isEntityId),
-		)
-		const hits = raw.items.filter(
-			(hit) => visibleIds.has(hit.categoryId) && !anonymous.has(hit.threadId),
-		)
-		const authorIds = [...new Set(hits.map((hit) => hit.authorId).filter(isEntityId))]
-		const threadIds = [...new Set(hits.map((hit) => hit.threadId).filter(isEntityId))]
-		const postIds = [...new Set(hits.map((hit) => hit.postId).filter(isEntityId))]
-		const { authorRows, threadRows, postRows } = await this.read(async (db) => {
-			const [authors, threadMeta, postMeta] = await Promise.all([
-				authorIds.length === 0
-					? []
-					: db.select(author).from(users).where(inArray(users.id, authorIds)),
-				threadIds.length === 0
-					? []
-					: db
-							.select({ id: threads.id, number: threads.number, slug: threads.slug })
-							.from(threads)
-							.where(inArray(threads.id, threadIds)),
-				postIds.length === 0
-					? []
-					: db
-							.select({ id: posts.id, number: posts.number })
-							.from(posts)
-							.where(inArray(posts.id, postIds)),
-			])
-			return { authorRows: authors, threadRows: threadMeta, postRows: postMeta }
+		// The index follows writes and may lag behind them, so what the forum shows of a hit (and
+		// whether it shows it) comes from the post as it is now.
+		const live = await this.read(async (db) => {
+			const ids = raw.items.map((hit) => hit.postId).filter(isEntityId)
+			if (ids.length === 0) return []
+			return db
+				.select({
+					postId: posts.id,
+					postNumber: posts.number,
+					opening: posts.opening,
+					threadId: threads.id,
+					number: threads.number,
+					slug: threads.slug,
+					categoryId: threads.categoryId,
+					author,
+				})
+				.from(posts)
+				.innerJoin(threads, eq(threads.id, posts.threadId))
+				.innerJoin(users, eq(users.id, posts.authorId))
+				.where(
+					and(
+						inArray(posts.id, ids),
+						inArray(threads.categoryId, categoryIds),
+						eq(threads.anonymous, false),
+						isNull(posts.deletedAt),
+						isNull(threads.deletedAt),
+						resolvedAuthorId === undefined ? undefined : eq(posts.authorId, resolvedAuthorId),
+					),
+				)
 		})
-		const authorsById = await this.extendedUsers(principal, authorRows)
-		const threadRefById = new Map(
-			threadRows.map((row) => [row.id, formatThreadRef(row.number, row.slug)]),
+		const postsById = new Map(live.map((row) => [row.postId, row]))
+		const authorsById = await this.extendedUsers(
+			principal,
+			live.map((row) => row.author),
 		)
-		const postNumberById = new Map(postRows.map((row) => [row.id, row.number]))
-		const items: SearchHitDto[] = hits.map((hit) => ({
-			postId: hit.postId,
-			postNumber: postNumberById.get(hit.postId) ?? 1,
-			threadId: hit.threadId,
-			threadRef: threadRefById.get(hit.threadId) ?? hit.threadId,
-			categoryId: hit.categoryId,
-			opening: hit.opening,
-			title: hit.title,
-			snippetHtml: sanitizeSearchSnippet(hit.snippetHtml),
-			author: authorsById.get(hit.authorId) ?? placeholderUser(hit.authorId),
-			createdAt: hit.createdAt,
-		}))
-		return Result.ok({ items, page, pageSize, total: raw.total })
+		const items: SearchHitDto[] = raw.items.flatMap((hit) => {
+			const row = postsById.get(hit.postId)
+			if (!row) return []
+			return [
+				{
+					postId: row.postId,
+					postNumber: row.postNumber,
+					threadId: row.threadId,
+					threadRef: formatThreadRef(row.number, row.slug),
+					categoryId: row.categoryId,
+					opening: row.opening,
+					title: hit.title,
+					snippetHtml: sanitizeSearchSnippet(hit.snippetHtml),
+					author: authorsById.get(row.author.id) ?? row.author,
+					createdAt: hit.createdAt,
+				},
+			]
+		})
+		// A dropped hit must not show in the total either: "0 results of 1" would confirm it exists.
+		const total = Math.max(0, raw.total - (raw.items.length - items.length))
+		return Result.ok({ items, page, pageSize, total })
 	}
 
 	/**
-	 * For search index backfill: scans visible (not deleted) posts in ascending `postId` order so
-	 * an indexer plugin can populate its own tables in batches without importing core tables.
+	 * For search index backfill: scans visible posts in ascending `postId` order so an indexer plugin
+	 * can populate its own tables in batches without importing core tables. Posts in anonymous threads
+	 * come with their real author, so they are left out unless the caller asks and shows no author.
 	 */
 	async listIndexablePosts(
-		options: { afterPostId?: string; limit?: number } = {},
+		options: { afterPostId?: string; limit?: number; includeAnonymous?: boolean } = {},
 	): Promise<IndexablePost[]> {
 		const limit =
 			Number.isSafeInteger(options.limit) && options.limit! >= 1
@@ -1379,6 +1537,7 @@ export class ForumCorePlugin extends definePlugin({
 					and(
 						isNull(posts.deletedAt),
 						isNull(threads.deletedAt),
+						options.includeAnonymous === true ? undefined : eq(threads.anonymous, false),
 						afterPostId === undefined ? undefined : gt(posts.id, afterPostId),
 					),
 				)
@@ -1440,7 +1599,7 @@ export class ForumCorePlugin extends definePlugin({
 		floor: number,
 	): Promise<ForumResult<PostLocation>> {
 		if (!parseThreadRef(threadRef)) return notFound('thread')
-		if (!Number.isSafeInteger(floor) || floor < 1) return notFound('floor')
+		if (!isFloor(floor)) return notFound('floor')
 		const postId = await this.read(async (db) => {
 			const found = await this.findThread(db, threadRef)
 			if (!found) return null
@@ -1619,22 +1778,23 @@ export class ForumCorePlugin extends definePlugin({
 
 	/**
 	 * Privileged: removes an account the way GitHub does. Everything it authored (topics, notes,
-	 * replies, edits) moves to the Ghost account (`/u/ghost`), every plugin's removal handler runs
-	 * (see `registerUserRemoval`), then the account and its roles are deleted. Callers end the
-	 * account's sessions themselves.
+	 * replies, edits) moves to the Ghost account (`/u/ghost`) and the account goes with its roles;
+	 * then every plugin's removal handler runs (see `registerUserRemoval`). The last lasting admin
+	 * stays. Callers end the account's sessions themselves.
 	 */
 	async removeUser(userId: string): Promise<ForumResult<void>> {
 		if (!isEntityId(userId)) return notFound('user')
 		const ghostId = await this.ensureGhost()
 		if (userId === ghostId) return fail('forbidden', 'permission.denied')
-		const [exists] = await this.read((db) =>
-			db.select({ id: users.id }).from(users).where(eq(users.id, userId)),
-		)
-		if (!exists) return notFound('user')
-		await this.userRemovals.run({ userId, ghostId }, (error, contributionId) =>
-			this.ctx.log.error('user removal handler failed', { error, contributionId, userId }),
-		)
-		await this.ctx.db.transaction(async (tx) => {
+		const removed = await this.ctx.db.transaction(async (tx): Promise<ForumResult<void>> => {
+			// Held until the end, so the account cannot write anything new in the meantime.
+			const [user] = await tx
+				.select({ id: users.id })
+				.from(users)
+				.where(eq(users.id, userId))
+				.for('update')
+			if (!user) return notFound('user')
+			if (await this.roles.isLastAdmin(tx, userId)) return fail('conflict', 'role.last_admin')
 			await tx.update(threads).set({ authorId: ghostId }).where(eq(threads.authorId, userId))
 			await tx.update(posts).set({ authorId: ghostId }).where(eq(posts.authorId, userId))
 			await tx.update(posts).set({ replyToId: ghostId }).where(eq(posts.replyToId, userId))
@@ -1643,9 +1803,18 @@ export class ForumCorePlugin extends definePlugin({
 				.set({ editorId: ghostId })
 				.where(eq(postRevisions.editorId, userId))
 			await tx.delete(users).where(eq(users.id, userId))
+			return Result.ok()
 		})
+		if (removed.isErr()) return removed
+		await this.userRemovals.run({ userId, ghostId }, (error, contributionId) =>
+			this.ctx.log.error('user removal handler failed; its data about the user is left behind', {
+				error,
+				contributionId,
+				userId,
+			}),
+		)
 		await this.listingsChanged()
-		return Result.ok(undefined)
+		return Result.ok()
 	}
 
 	/** Ghost's user ID, or null until the first account was removed. */
@@ -1707,7 +1876,10 @@ export class ForumCorePlugin extends definePlugin({
 		return row ?? null
 	}
 
-	/** Activity counts for a user (used by trust-level and profile summaries). */
+	/**
+	 * Activity counts for a user (used by trust-level and profile summaries). Anonymous threads do
+	 * not count: a number going up as one appears would name its author.
+	 */
 	async userActivityStats(
 		userId: string,
 	): Promise<Readonly<{ postCount: number; threadCount: number; createdAt: string }> | null> {
@@ -1721,12 +1893,25 @@ export class ForumCorePlugin extends definePlugin({
 			const [threadRow] = await db
 				.select({ value: count() })
 				.from(threads)
-				.where(and(eq(threads.authorId, userId), isNull(threads.deletedAt)))
+				.where(
+					and(
+						eq(threads.authorId, userId),
+						eq(threads.anonymous, false),
+						isNull(threads.deletedAt),
+					),
+				)
 			const [postRow] = await db
 				.select({ value: count() })
 				.from(posts)
 				.innerJoin(threads, eq(threads.id, posts.threadId))
-				.where(and(eq(posts.authorId, userId), isNull(posts.deletedAt), isNull(threads.deletedAt)))
+				.where(
+					and(
+						eq(posts.authorId, userId),
+						eq(threads.anonymous, false),
+						isNull(posts.deletedAt),
+						isNull(threads.deletedAt),
+					),
+				)
 			return {
 				postCount: postRow?.value ?? 0,
 				threadCount: threadRow?.value ?? 0,
@@ -1954,6 +2139,8 @@ export class ForumCorePlugin extends definePlugin({
 		authorId: string
 		body: string
 		opening: boolean
+		/** Its thread hides who wrote in it: `authorId` must not reach anyone else. */
+		anonymous: boolean
 	}> | null> {
 		if (!isEntityId(postId)) return null
 		const [row] = await this.read((db) =>
@@ -1968,6 +2155,7 @@ export class ForumCorePlugin extends definePlugin({
 					authorId: posts.authorId,
 					body: posts.body,
 					opening: posts.opening,
+					anonymous: threads.anonymous,
 				})
 				.from(posts)
 				.innerJoin(threads, eq(threads.id, posts.threadId))
@@ -1983,6 +2171,7 @@ export class ForumCorePlugin extends definePlugin({
 			authorId: row.authorId,
 			body: row.body,
 			opening: row.opening,
+			anonymous: row.anonymous,
 		}
 	}
 
@@ -1998,7 +2187,7 @@ export class ForumCorePlugin extends definePlugin({
 		return row?.id ?? null
 	}
 
-	/** Post IDs authored by `userId` in non-deleted threads (for reaction / digest metrics). */
+	/** Post IDs authored by `userId` in visible threads, anonymous ones left out (reaction counts). */
 	async postIdsByAuthor(userId: string): Promise<string[]> {
 		if (!isEntityId(userId)) return []
 		const rows = await this.read((db) =>
@@ -2006,7 +2195,14 @@ export class ForumCorePlugin extends definePlugin({
 				.select({ id: posts.id })
 				.from(posts)
 				.innerJoin(threads, eq(threads.id, posts.threadId))
-				.where(and(eq(posts.authorId, userId), isNull(posts.deletedAt), isNull(threads.deletedAt))),
+				.where(
+					and(
+						eq(posts.authorId, userId),
+						eq(threads.anonymous, false),
+						isNull(posts.deletedAt),
+						isNull(threads.deletedAt),
+					),
+				),
 		)
 		return rows.map((row) => row.id)
 	}
@@ -2228,7 +2424,39 @@ export class ForumCorePlugin extends definePlugin({
 	 */
 	async principalOf(userId: string | null): Promise<Principal> {
 		if (!isEntityId(userId)) return GUEST
-		return (await this.roles.principalOf(userId)) ?? GUEST
+		const principal = await this.roles.principalOf(userId)
+		if (!principal) return GUEST
+		const ownerId = this.accountHooks.ownerOf(userId)
+		return ownerId === null ? principal : { ...principal, ownerId }
+	}
+
+	/** Names a source of bot owners; `principalOf` puts the owner on the bot's principal. */
+	registerAccountOwners(contribution: AccountOwnerContribution): () => void {
+		return this.accountHooks.owners.register(contribution)
+	}
+
+	/** Registers a check that may keep an account from signing in (see `signInRefusal`). */
+	registerSignInGuard(contribution: SignInGuardContribution): () => void {
+		return this.accountHooks.signIn.register(contribution)
+	}
+
+	/** Registers what to clean up when every session of an account ended (`signedOutEverywhere`). */
+	registerSignOut(contribution: SignOutContribution): () => void {
+		return this.accountHooks.signOut.register(contribution)
+	}
+
+	/** Why the account may not sign in right now, or null. Asked before a session opens. */
+	signInRefusal(userId: string): Promise<ForumError | null> {
+		return this.accountHooks.refusal(userId, (error, contributionId) =>
+			this.ctx.log.error('sign-in guard failed; continuing without it', { error, contributionId }),
+		)
+	}
+
+	/** Privileged, for whoever ended every session of an account: runs the `registerSignOut` handlers. */
+	signedOutEverywhere(userId: string, reason: SignOutReason): Promise<void> {
+		return this.accountHooks.signedOut(userId, reason, (error, contributionId) =>
+			this.ctx.log.error('sign-out handler failed', { error, contributionId, userId }),
+		)
 	}
 
 	/**
@@ -2313,15 +2541,6 @@ export class ForumCorePlugin extends definePlugin({
 		return this.roles.assign(userId, role, expiresAt, categoryId)
 	}
 
-	/** Privileged; the forum keeps at least one admin. */
-	async revokeRole(
-		userId: string,
-		role: RoleId,
-		categoryId: string | null = null,
-	): Promise<ForumResult<void>> {
-		return this.roles.unassign(userId, role, categoryId)
-	}
-
 	// ── Categories ──────────────────────────────────────────────────────────────────────────
 
 	/** Every category the principal may see, in display order, with what they may do there. */
@@ -2340,6 +2559,84 @@ export class ForumCorePlugin extends definePlugin({
 			}))
 	}
 
+	/**
+	 * Every category for the admin pages, in display order. Whoever manages categories or roles gets
+	 * the ones hidden from them too: they have to be able to open them up again.
+	 */
+	async manageableCategories(principal: Principal): Promise<CategoryDto[]> {
+		const all = this.can(principal, 'category.manage') || this.can(principal, 'roles.manage')
+		const rows = await this.read((db) =>
+			db.select().from(categories).orderBy(asc(categories.position), asc(categories.name)),
+		)
+		return rows
+			.filter((row) => all || this.can(principal, 'category.view', { categoryId: row.id }))
+			.map(toCategoryDto)
+	}
+
+	/** Swaps a board with its neighbour in the display order, then numbers the boards 10, 20, 30, … */
+	async moveCategory(
+		principal: Principal,
+		categoryId: string,
+		direction: 'up' | 'down',
+	): Promise<ForumResult<void>> {
+		if (!this.can(principal, 'category.manage')) return denied(principal)
+		const moved = await this.ctx.db.transaction(async (tx): Promise<ForumResult<void>> => {
+			const boards = await tx
+				.select({ id: categories.id, position: categories.position })
+				.from(categories)
+				.where(eq(categories.kind, 'board'))
+				.orderBy(asc(categories.position), asc(categories.name))
+				.for('no key update')
+			const index = boards.findIndex((board) => board.id === categoryId)
+			const board = boards[index]
+			if (!board) return notFound('category')
+			const target = direction === 'up' ? index - 1 : index + 1
+			const other = boards[target]
+			if (other) {
+				boards[index] = other
+				boards[target] = board
+			}
+			for (const [i, { id, position }] of boards.entries()) {
+				if (position === (i + 1) * 10) continue
+				// oxlint-disable-next-line no-await-in-loop -- one query at a time on the transaction client.
+				await tx
+					.update(categories)
+					.set({ position: (i + 1) * 10 })
+					.where(eq(categories.id, id))
+			}
+			return Result.ok()
+		})
+		if (moved.isOk()) await this.listingsChanged()
+		return moved
+	}
+
+	/**
+	 * For operators: counts replies and the threads and posts of every category again, and corrects
+	 * what is off. Returns how many rows were. Writes wait while it runs.
+	 */
+	async recountTotals(): Promise<Readonly<{ threads: number; categories: number }>> {
+		const fixed = await this.ctx.db.transaction(async (tx) => {
+			await tx.execute(sql`lock table ${threads}, ${categories} in share row exclusive mode`)
+			const replies = sql<number>`(select count(*)::int from ${posts} where ${posts.threadId} = ${threads.id} and not ${posts.opening} and ${posts.deletedAt} is null)`
+			const threadRows = await tx
+				.update(threads)
+				.set({ replyCount: replies })
+				.where(ne(threads.replyCount, replies))
+				.returning({ id: threads.id })
+			const visible = sql`from ${threads} where ${threads.categoryId} = ${categories.id} and ${threads.deletedAt} is null`
+			const threadTotal = sql<number>`(select count(*)::int ${visible})`
+			const postTotal = sql<number>`(select coalesce(sum(${threads.replyCount} + 1), 0)::int ${visible})`
+			const categoryRows = await tx
+				.update(categories)
+				.set({ threadCount: threadTotal, postCount: postTotal })
+				.where(or(ne(categories.threadCount, threadTotal), ne(categories.postCount, postTotal)))
+				.returning({ id: categories.id })
+			return { threads: threadRows.length, categories: categoryRows.length }
+		})
+		if (fixed.threads + fixed.categories > 0) await this.listingsChanged()
+		return fixed
+	}
+
 	async createCategory(
 		principal: Principal,
 		input: CreateCategoryInput,
@@ -2354,7 +2651,7 @@ export class ForumCorePlugin extends definePlugin({
 		const description = validateCategoryDescription(input.description ?? '')
 		if (!description.ok) return invalid(description.error)
 		const position = input.position ?? 0
-		if (!Number.isSafeInteger(position)) return invalid(errorDetail('position.not_integer'))
+		if (!isPosition(position)) return invalid(errorDetail('position.not_integer'))
 
 		const [row] = await this.ctx.db.transaction((tx) =>
 			tx
@@ -2397,7 +2694,7 @@ export class ForumCorePlugin extends definePlugin({
 			patch.description = description.value
 		}
 		if (input.position !== undefined) {
-			if (!Number.isSafeInteger(input.position)) return invalid(errorDetail('position.not_integer'))
+			if (!isPosition(input.position)) return invalid(errorDetail('position.not_integer'))
 			patch.position = input.position
 		}
 
@@ -2406,6 +2703,8 @@ export class ForumCorePlugin extends definePlugin({
 			if (!current) return notFound('category')
 			if (Object.keys(patch).length === 0) return Result.ok(toCategoryDto(current))
 			if (patch.slug !== undefined && patch.slug !== current.slug) {
+				// The anonymity settings name the category by its slug and would lose it.
+				if (current.defaultAnonymous) return fail('conflict', 'category.slug_anonymous')
 				const [taken] = await tx
 					.select({ id: categories.id })
 					.from(categories)
@@ -2848,7 +3147,11 @@ export class ForumCorePlugin extends definePlugin({
 			)
 			if (category) channels = [`category:${category.id}`]
 		}
-		return this.longPoll(channels, wait, () => this.activitySince(principal, query))
+		// Readers of the same page wake together and ask the same question.
+		const key = JSON.stringify([principal.userId, query])
+		return this.hold(channels, wait, () =>
+			this.sharedCount(key, () => this.activitySince(principal, query)),
+		)
 	}
 
 	/** `threadActivitySince` as a long poll on the thread's channel; see `awaitActivity`. */
@@ -2864,7 +3167,47 @@ export class ForumCorePlugin extends definePlugin({
 		const countNow = () => this.threadActivitySince(principal, threadRef, since)
 		// An unknown or hidden thread answers its 404 at once.
 		if (!found) return countNow()
-		return this.longPoll([`thread:${found.thread.id}`], wait, countNow)
+		const key = JSON.stringify([principal.userId, threadRef, since])
+		return this.hold([`thread:${found.thread.id}`], wait, () => this.sharedCount(key, countNow))
+	}
+
+	/** `longPoll` within what one source may hold; past it the count is answered without waiting. */
+	private async hold<T extends Readonly<{ count: number }>>(
+		channels: readonly BusChannel[],
+		wait: ActivityWait,
+		countNow: () => Promise<ForumResult<T>>,
+	): Promise<ForumResult<T>> {
+		const { source } = wait
+		if (source === undefined) return this.longPoll(channels, wait, countNow)
+		const held = this.heldBySource.get(source) ?? 0
+		if (held >= ACTIVITY_WAITERS_PER_SOURCE) return countNow()
+		this.heldBySource.set(source, held + 1)
+		try {
+			return await this.longPoll(channels, wait, countNow)
+		} finally {
+			const left = (this.heldBySource.get(source) ?? 1) - 1
+			if (left > 0) this.heldBySource.set(source, left)
+			else this.heldBySource.delete(source)
+		}
+	}
+
+	/** The answer of a count someone else started a moment ago, when nothing was written since. */
+	private async sharedCount<T>(
+		key: string,
+		countNow: () => Promise<ForumResult<T>>,
+	): Promise<ForumResult<T>> {
+		if (this.counts.writes !== this.writes) this.counts = { writes: this.writes, byKey: new Map() }
+		const { byKey } = this.counts
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a key belongs to one kind of count.
+		const running = byKey.get(key) as Promise<ForumResult<T>> | undefined
+		if (running) return running
+		const started = countNow()
+		byKey.set(key, started)
+		try {
+			return await started
+		} finally {
+			setTimeout(() => byKey.delete(key), SHARED_COUNT_MS).unref()
+		}
 	}
 
 	/**
@@ -2904,11 +3247,6 @@ export class ForumCorePlugin extends definePlugin({
 		return this.longPoll(channels, wait, countNow, deadline)
 	}
 
-	/** How many long polls are waiting now (for tests and status). */
-	activityWaiters(): number {
-		return this.bus.size()
-	}
-
 	/** Every category the viewer may see, in display order. */
 	private async visibleCategories(principal: Principal) {
 		const all = await this.read((db) =>
@@ -2928,7 +3266,8 @@ export class ForumCorePlugin extends definePlugin({
 
 	/**
 	 * The overview's community panel: how many members there are, who joined last, and who posted
-	 * most in the last `ACTIVE_WINDOW_DAYS` days. Only posts in categories the viewer may see count.
+	 * most in the last `ACTIVE_WINDOW_DAYS` days. Only posts in categories the viewer may see count,
+	 * and none in anonymous threads.
 	 */
 	async communityPulse(principal: Principal): Promise<CommunityDto> {
 		const visibleIds = (await this.visibleCategories(principal)).map((category) => category.id)
@@ -2962,6 +3301,7 @@ export class ForumCorePlugin extends definePlugin({
 									.where(
 										and(
 											inArray(threads.categoryId, visibleIds),
+											eq(threads.anonymous, false),
 											isNull(threads.deletedAt),
 											isNull(posts.deletedAt),
 											gte(posts.createdAt, since),
@@ -3258,8 +3598,10 @@ export class ForumCorePlugin extends definePlugin({
 	}
 
 	/**
-	 * Every version of a visible post, oldest first: the original body, the body after each edit
-	 * and the current one. Whoever may see the post may see its history.
+	 * The versions of a visible post, oldest first: the original body, the body after each edit and
+	 * the current one; a long history leaves its oldest ones out. Whoever may see the post may see
+	 * its history, except for the bodies of versions withdrawn with `hidePostVersion`. An anonymous
+	 * thread's editors are masked like its authors.
 	 */
 	async getPostHistory(principal: Principal, postId: string): Promise<ForumResult<PostHistoryDto>> {
 		if (!isEntityId(postId)) return notFound('post')
@@ -3267,24 +3609,42 @@ export class ForumCorePlugin extends definePlugin({
 			const found = await this.findPost(db, principal, postId)
 			if (!found) return null
 			// Each row holds the body as it was before an edit, made by `editor` at `createdAt`.
-			const edits = await db
-				.select({ body: postRevisions.body, createdAt: postRevisions.createdAt, editor: author })
+			const ofPost = eq(postRevisions.postId, found.post.id)
+			const [total] = await db.select({ value: count() }).from(postRevisions).where(ofPost)
+			const newest = await db
+				.select({
+					id: postRevisions.id,
+					body: postRevisions.body,
+					hiddenBy: postRevisions.hiddenBy,
+					createdAt: postRevisions.createdAt,
+					editor: author,
+				})
 				.from(postRevisions)
 				.innerJoin(users, eq(users.id, postRevisions.editorId))
-				.where(eq(postRevisions.postId, found.post.id))
-				.orderBy(asc(postRevisions.createdAt), asc(postRevisions.id))
-				.limit(POST_HISTORY_MAX)
-			return { found, edits }
+				.where(ofPost)
+				.orderBy(desc(postRevisions.createdAt), desc(postRevisions.id))
+				// One more than shown: that edit made the first version shown.
+				.limit(POST_HISTORY_MAX + 1)
+			return { found, edits: newest.toReversed(), total: total?.value ?? 0 }
 		})
 		if (!read) return notFound('post')
-		const { found, edits } = read
+		const { found, edits, total } = read
+		const before = edits.length > POST_HISTORY_MAX ? edits.shift() : undefined
+		const omitted = Math.max(0, total - edits.length)
+		const resource = this.postResource(found.post, found.thread)
+		const moderator = this.can(principal, 'thread.moderate', resource)
+		const mayHide = this.can(principal, 'post.edit', resource)
 		const versions: PostHistoryDto['versions'] = []
-		let editor: UserDto = found.author
-		let at = found.post.createdAt
+		let editor: UserDto = before?.editor ?? found.author
+		let at = before?.createdAt ?? found.post.createdAt
 		for (const edit of edits) {
+			const hidden = edit.hiddenBy !== null
 			versions.push({
-				number: versions.length + 1,
-				body: edit.body,
+				number: omitted + versions.length + 1,
+				revisionId: edit.id,
+				body: hidden && !moderator ? '' : edit.body,
+				hidden,
+				canHide: moderator || (mayHide && edit.hiddenBy !== 'moderator'),
 				editor,
 				createdAt: at.toISOString(),
 			})
@@ -3292,12 +3652,63 @@ export class ForumCorePlugin extends definePlugin({
 			at = edit.createdAt
 		}
 		versions.push({
-			number: versions.length + 1,
+			number: omitted + versions.length + 1,
+			revisionId: null,
 			body: found.post.body,
+			hidden: false,
+			canHide: false,
 			editor,
 			createdAt: at.toISOString(),
 		})
-		return Result.ok({ postId: found.post.id, versions })
+		if (!found.thread.anonymous) return Result.ok({ postId, omitted, versions })
+		const post = this.toPostDto(principal, found.post, found.author, found.thread)
+		const editors = [...new Map(versions.map((version) => [version.editor.id, version.editor]))]
+		const masked = await this.extended(
+			'post',
+			principal,
+			editors.map(([, user]) => ({ ...post, author: user })),
+		)
+		const maskOf = new Map(editors.map(([id], index) => [id, masked[index]?.author]))
+		return Result.ok({
+			postId,
+			omitted,
+			versions: versions.map((version) => ({
+				...version,
+				editor: maskOf.get(version.editor.id) ?? ANONYMOUS_USER,
+			})),
+		})
+	}
+
+	/**
+	 * Withdraws an earlier version of a post from its public history, or shows it again: whoever may
+	 * edit the post, or moderate its thread. What a moderator hid only a moderator shows again.
+	 */
+	async hidePostVersion(
+		principal: Principal,
+		postId: string,
+		revisionId: string,
+		hidden: boolean,
+	): Promise<ForumResult<void>> {
+		if (!isEntityId(postId) || !isEntityId(revisionId)) return notFound('post')
+		return this.ctx.db.transaction(async (tx) => {
+			const found = await this.claimPost(tx, principal, postId)
+			if (!found) return notFound('post')
+			const resource = this.postResource(found.post, found.thread)
+			const moderator = this.can(principal, 'thread.moderate', resource)
+			if (!moderator && !this.can(principal, 'post.edit', resource)) return denied(principal)
+			const revision = and(eq(postRevisions.id, revisionId), eq(postRevisions.postId, postId))
+			const [current] = await tx
+				.select({ hiddenBy: postRevisions.hiddenBy })
+				.from(postRevisions)
+				.where(revision)
+			if (!current) return notFound('post')
+			if (current.hiddenBy === 'moderator' && !moderator) return denied(principal)
+			await tx
+				.update(postRevisions)
+				.set({ hiddenBy: hidden ? (moderator ? 'moderator' : 'author') : null })
+				.where(revision)
+			return Result.ok()
+		})
 	}
 
 	/**
@@ -3311,7 +3722,7 @@ export class ForumCorePlugin extends definePlugin({
 		paging: PageRequest = {},
 	): Promise<ForumResult<FloorLocationDto>> {
 		if (!parseThreadRef(threadRef)) return notFound('thread')
-		if (!Number.isSafeInteger(floor) || floor < 1) return notFound('floor')
+		if (!isFloor(floor)) return notFound('floor')
 		const { pageSize } = normalizePage(paging)
 		const located = await this.read(async (db) => {
 			const found = await this.findThread(db, threadRef)
@@ -3361,7 +3772,8 @@ export class ForumCorePlugin extends definePlugin({
 		publicationId?: string,
 	): Promise<ForumResult<ThreadDto>> {
 		const { categoryId } = input
-		if (principal.userId === null) return denied(principal)
+		const authorId = principal.userId
+		if (authorId === null) return denied(principal)
 		if (!isEntityId(categoryId)) return notFound('category')
 		const [target] = await this.read((db) =>
 			db.select({ kind: categories.kind }).from(categories).where(eq(categories.id, categoryId)),
@@ -3385,8 +3797,6 @@ export class ForumCorePlugin extends definePlugin({
 		)
 		if (!body.ok) return invalid(body.error)
 		if (!this.can(principal, 'thread.create', { categoryId })) return denied(principal)
-		const authorId = principal.userId
-		if (authorId === null) return denied(principal)
 		const slug = slugifyAsciiTitle(titleValue)
 		const refused = await this.admit({ kind: 'thread.create', principal })
 		if (refused) return Result.err(refused)
@@ -3398,7 +3808,11 @@ export class ForumCorePlugin extends definePlugin({
 				const [by] = await tx.select(author).from(users).where(eq(users.id, authorId))
 				if (!by) return denied(GUEST)
 				const [category] = await tx
-					.select({ id: categories.id, kind: categories.kind, slug: categories.slug })
+					.select({
+						kind: categories.kind,
+						slug: categories.slug,
+						defaultAnonymous: categories.defaultAnonymous,
+					})
 					.from(categories)
 					.where(eq(categories.id, categoryId))
 				if (!category) return notFound('category')
@@ -3414,8 +3828,10 @@ export class ForumCorePlugin extends definePlugin({
 				if (rejected) return Result.err(rejected)
 				if (input.anonymous && !this.anonymityPolicy?.allowsOptIn())
 					return fail('forbidden', 'anonymous.disabled')
-				const anonymous =
-					input.anonymous === true || this.anonymityPolicy?.category(category.slug) === true
+				// Members expect to be anonymous here; better no thread than one under their name.
+				if (category.defaultAnonymous && !this.anonymityPolicy)
+					return fail('unavailable', 'anonymous.unavailable')
+				const anonymous = input.anonymous === true || this.isDefaultAnonymous(category)
 				const [thread] = await tx
 					.insert(threads)
 					.values({
@@ -3453,6 +3869,8 @@ export class ForumCorePlugin extends definePlugin({
 					event: {
 						kind: 'thread.created',
 						principal,
+						anonymous: thread.anonymous,
+						scheduled: publicationId !== undefined,
 						categoryId,
 						threadId: thread.id,
 						threadRef: dto.ref,
@@ -3468,12 +3886,13 @@ export class ForumCorePlugin extends definePlugin({
 		)
 		if (written.isErr()) return Result.err(written.error)
 		await this.afterWrite(written.value.event)
-		return this.extendedResult('thread', principal, Result.ok(written.value.dto))
+		return this.extendedResult('thread', principal, written.value.dto)
 	}
 
 	/**
 	 * Renames a thread (`thread.edit`), pins or locks it (`thread.moderate`) and/or moves it to
-	 * another board (`thread.moderate`, or `thread.edit` together with `thread.create` there).
+	 * another board (`thread.create` there, together with `thread.moderate` or `thread.edit` here).
+	 * Only a moderator moves one to where more people can read it.
 	 * A note has no title; moving it to a board turns it into a topic and takes one.
 	 */
 	async updateThread(
@@ -3503,7 +3922,7 @@ export class ForumCorePlugin extends definePlugin({
 			async (
 				tx,
 			): Promise<ForumResult<Readonly<{ dto: ThreadDto; event: PostAfterWriteEvent | null }>>> => {
-				const found = await this.findThread(tx, threadRef)
+				const found = await this.claimThread(tx, threadRef)
 				if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
 					return notFound('thread')
 				}
@@ -3520,11 +3939,14 @@ export class ForumCorePlugin extends definePlugin({
 						return notFound('category')
 					}
 					if (row.kind === 'stream') return invalid(errorDetail('thread.topic_not_to_stream'))
-					const allowed =
-						moderator ||
-						(this.can(principal, 'thread.edit', resource) &&
-							this.can(principal, 'thread.create', { categoryId: row.id }))
-					if (!allowed) return denied(principal)
+					const mayMove = moderator || this.can(principal, 'thread.edit', resource)
+					if (!mayMove || !this.can(principal, 'thread.create', { categoryId: row.id })) {
+						return denied(principal)
+					}
+					// The replies move along, and their authors wrote them for fewer readers.
+					if (!moderator && this.opensUp(source.id, row.id)) {
+						return fail('forbidden', 'thread.move_exposes')
+					}
 					target = row
 					patch.categoryId = row.id
 				}
@@ -3539,6 +3961,13 @@ export class ForumCorePlugin extends definePlugin({
 				}
 				if ((patch.pinned !== undefined || patch.locked !== undefined) && !moderator) {
 					return denied(principal)
+				}
+				// Being pinned is up to the moderators of the category the thread is in.
+				if (
+					target.id !== source.id &&
+					!this.can(principal, 'thread.moderate', { categoryId: target.id })
+				) {
+					patch.pinned = false
 				}
 				if (Object.keys(patch).length === 0) {
 					return Result.ok({
@@ -3560,27 +3989,27 @@ export class ForumCorePlugin extends definePlugin({
 					.update(threads)
 					.set({
 						...patch,
-						...(this.anonymityPolicy?.category(target.slug) ? { anonymous: true } : {}),
+						...(this.isDefaultAnonymous(target) ? { anonymous: true } : {}),
 					})
 					.where(eq(threads.id, found.thread.id))
 					.returning()
 				if (!row) return notFound('thread')
 				if (target.id !== source.id) {
-					const moved = found.thread.replyCount + 1
+					// Taken in ID order, so two opposite moves cannot deadlock.
+					await tx
+						.select({ id: categories.id })
+						.from(categories)
+						.where(inArray(categories.id, [source.id, target.id]))
+						.orderBy(asc(categories.id))
+						.for('no key update')
+					const sign = sql`case when ${categories.id} = ${target.id} then 1 else -1 end`
 					await tx
 						.update(categories)
 						.set({
-							threadCount: sql`${categories.threadCount} - 1`,
-							postCount: sql`${categories.postCount} - ${moved}`,
+							threadCount: sql`${categories.threadCount} + ${sign}`,
+							postCount: sql`${categories.postCount} + ${sign} * ${found.thread.replyCount + 1}`,
 						})
-						.where(eq(categories.id, source.id))
-					await tx
-						.update(categories)
-						.set({
-							threadCount: sql`${categories.threadCount} + 1`,
-							postCount: sql`${categories.postCount} + ${moved}`,
-						})
-						.where(eq(categories.id, target.id))
+						.where(inArray(categories.id, [source.id, target.id]))
 				}
 				const [opening] = await tx
 					.select({ id: posts.id, body: posts.body })
@@ -3593,6 +4022,7 @@ export class ForumCorePlugin extends definePlugin({
 						? {
 								kind: 'thread.updated',
 								principal,
+								anonymous: row.anonymous,
 								categoryId: row.categoryId,
 								previousCategoryId: source.id,
 								threadId: row.id,
@@ -3612,7 +4042,15 @@ export class ForumCorePlugin extends definePlugin({
 		)
 		if (written.isErr()) return Result.err(written.error)
 		if (written.value.event) await this.afterWrite(written.value.event)
-		return this.extendedResult('thread', principal, Result.ok(written.value.dto))
+		return this.extendedResult('thread', principal, written.value.dto)
+	}
+
+	/** Whether guests or ordinary members can read `target` but not `source`. */
+	private opensUp(source: string, target: string): boolean {
+		const readers: Principal[] = [GUEST, { userId: '__member__', roles: ['member'] }]
+		const reads = (reader: Principal, categoryId: string) =>
+			this.can(reader, 'category.view', { categoryId })
+		return readers.some((reader) => reads(reader, target) && !reads(reader, source))
 	}
 
 	/** Hides a thread and all of its posts. The rows stay for moderation history. */
@@ -3620,7 +4058,7 @@ export class ForumCorePlugin extends definePlugin({
 		if (!parseThreadRef(threadRef)) return notFound('thread')
 		const deleted = await this.ctx.db.transaction(
 			async (tx): Promise<ForumResult<PostAfterWriteEvent>> => {
-				const found = await this.findThread(tx, threadRef)
+				const found = await this.claimThread(tx, threadRef)
 				if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
 					return notFound('thread')
 				}
@@ -3642,6 +4080,7 @@ export class ForumCorePlugin extends definePlugin({
 				return Result.ok({
 					kind: 'thread.deleted',
 					principal,
+					anonymous: thread.anonymous,
 					categoryId: thread.categoryId,
 					threadId: thread.id,
 					authorId: thread.authorId,
@@ -3671,110 +4110,116 @@ export class ForumCorePlugin extends definePlugin({
 			if (refused) return Result.err(refused)
 		}
 
-		const written = await this.ctx.db.transaction(
-			async (tx): Promise<ForumResult<Readonly<{ dto: PostDto; event: PostAfterWriteEvent }>>> => {
-				const found = await this.findThread(tx, input.threadId)
-				if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
-					return notFound('thread')
-				}
-				const { thread } = found
-				if (authorId === null || !this.can(principal, 'post.create', this.threadResource(thread))) {
-					return thread.locked && authorId !== null
-						? fail('forbidden', 'thread.locked')
-						: denied(principal)
-				}
-				const [by] = await tx.select(author).from(users).where(eq(users.id, authorId))
-				if (!by) return denied(GUEST)
-				// Where the reply goes: a floor (one level only) or the thread itself.
-				let parent: Readonly<{ id: string; authorId: string }> | null = null
-				let answered: UserDto | null = null
-				if (input.parentId !== undefined) {
-					const [target] = await tx
-						.select({ post: posts, author })
+		const written = await this.ctx.db.transaction(async (tx) => {
+			const found = await this.claimThread(tx, input.threadId)
+			if (!found || !this.can(principal, 'thread.view', this.threadResource(found.thread))) {
+				return notFound('thread')
+			}
+			const { thread } = found
+			if (authorId === null || !this.can(principal, 'post.create', this.threadResource(thread))) {
+				return thread.locked && authorId !== null
+					? fail('forbidden', 'thread.locked')
+					: denied(principal)
+			}
+			const [by] = await tx.select(author).from(users).where(eq(users.id, authorId))
+			if (!by) return denied(GUEST)
+			// Where the reply goes: a floor (one level only) or the thread itself.
+			let parent: Readonly<{ id: string; authorId: string }> | null = null
+			let answered: UserDto | null = null
+			if (input.parentId !== undefined) {
+				const [target] = await tx
+					.select({ post: posts, author })
+					.from(posts)
+					.innerJoin(users, eq(users.id, posts.authorId))
+					.where(and(eq(posts.id, input.parentId), eq(posts.threadId, thread.id)))
+				if (!target || target.post.deletedAt !== null) return notFound('floor')
+				if (target.post.parentId !== null) {
+					const [floor] = await tx
+						.select({ id: posts.id, authorId: posts.authorId })
 						.from(posts)
-						.innerJoin(users, eq(users.id, posts.authorId))
-						.where(and(eq(posts.id, input.parentId), eq(posts.threadId, thread.id)))
-					if (!target || target.post.deletedAt !== null) return notFound('floor')
-					if (target.post.parentId !== null) {
-						const [floor] = await tx
-							.select({ id: posts.id, authorId: posts.authorId })
-							.from(posts)
-							.where(eq(posts.id, target.post.parentId))
-						if (!floor) return notFound('floor')
-						parent = { id: floor.id, authorId: floor.authorId }
-						answered = target.author
-					} else if (!target.post.opening) {
-						parent = { id: target.post.id, authorId: target.post.authorId }
-					}
+						.where(eq(posts.id, target.post.parentId))
+					if (!floor) return notFound('floor')
+					parent = { id: floor.id, authorId: floor.authorId }
+					answered = target.author
+				} else if (!target.post.opening) {
+					parent = { id: target.post.id, authorId: target.post.authorId }
 				}
-				const rejected = this.beforeWrite({
-					kind: 'post.create',
+			}
+			const rejected = this.beforeWrite({
+				kind: 'post.create',
+				principal,
+				categoryId: thread.categoryId,
+				threadId: thread.id,
+				parentId: parent?.id ?? null,
+				body: body.value,
+			})
+			if (rejected) return Result.err(rejected)
+			const now = new Date()
+			const [updatedThread] = await tx
+				.update(threads)
+				.set({
+					postSeq: sql`${threads.postSeq} + 1`,
+					replyCount: sql`${threads.replyCount} + 1`,
+					lastPostAt: now,
+				})
+				.where(eq(threads.id, thread.id))
+				.returning({ postSeq: threads.postSeq })
+			if (!updatedThread) throw new Error('Thread update returned no row')
+			const [post] = await tx
+				.insert(posts)
+				.values({
+					id: publicationId,
+					threadId: thread.id,
+					number: updatedThread.postSeq,
+					parentId: parent?.id ?? null,
+					replyToId: answered?.id ?? null,
+					authorId,
+					body: body.value,
+					createdAt: now,
+				})
+				.returning()
+			if (!post) throw new Error('Post insert returned no row')
+			await tx
+				.update(categories)
+				.set({ postCount: sql`${categories.postCount} + 1` })
+				.where(eq(categories.id, thread.categoryId))
+			return Result.ok({
+				row: { post, by, thread, answered },
+				event: {
+					kind: 'post.created',
 					principal,
+					anonymous: thread.anonymous,
+					scheduled: publicationId !== undefined,
 					categoryId: thread.categoryId,
 					threadId: thread.id,
+					threadRef: formatThreadRef(thread.number, thread.slug),
+					threadKind: kindOf(found.category.kind),
+					threadAuthorId: thread.authorId,
+					threadTitle: thread.title,
+					postId: post.id,
+					postNumber: post.number,
 					parentId: parent?.id ?? null,
-					body: body.value,
-				})
-				if (rejected) return Result.err(rejected)
-				const now = new Date()
-				const [updatedThread] = await tx
-					.update(threads)
-					.set({
-						postSeq: sql`${threads.postSeq} + 1`,
-						replyCount: sql`${threads.replyCount} + 1`,
-						lastPostAt: now,
-					})
-					.where(eq(threads.id, thread.id))
-					.returning({ postSeq: threads.postSeq })
-				if (!updatedThread) throw new Error('Thread update returned no row')
-				const [post] = await tx
-					.insert(posts)
-					.values({
-						id: publicationId,
-						threadId: thread.id,
-						number: updatedThread.postSeq,
-						parentId: parent?.id ?? null,
-						replyToId: answered?.id ?? null,
-						authorId,
-						body: body.value,
-						createdAt: now,
-					})
-					.returning()
-				if (!post) throw new Error('Post insert returned no row')
-				await tx
-					.update(categories)
-					.set({ postCount: sql`${categories.postCount} + 1` })
-					.where(eq(categories.id, thread.categoryId))
-				return Result.ok({
-					dto: this.toPostDto(principal, post, by, thread, answered),
-					event: {
-						kind: 'post.created',
-						principal,
-						categoryId: thread.categoryId,
-						threadId: thread.id,
-						threadRef: formatThreadRef(thread.number, thread.slug),
-						threadKind: kindOf(found.category.kind),
-						threadAuthorId: thread.authorId,
-						threadTitle: thread.title,
-						postId: post.id,
-						postNumber: post.number,
-						parentId: parent?.id ?? null,
-						parentAuthorId: parent?.authorId ?? null,
-						replyToAuthorId: answered?.id ?? null,
-						previousLastPostAt: thread.lastPostAt.toISOString(),
-						authorId,
-						body: post.body,
-						createdAt: post.createdAt.toISOString(),
-					},
-				})
-			},
-		)
+					parentAuthorId: parent?.authorId ?? null,
+					replyToAuthorId: answered?.id ?? null,
+					previousLastPostAt: thread.lastPostAt.toISOString(),
+					authorId,
+					body: post.body,
+					createdAt: post.createdAt.toISOString(),
+				} satisfies PostAfterWriteEvent,
+			})
+		})
 		if (written.isErr()) return Result.err(written.error)
 		await this.afterWrite(written.value.event)
-		return this.extendedResult('post', principal, Result.ok(written.value.dto))
+		// Rendered outside the transaction, which holds the thread's row.
+		const { post, by, thread, answered } = written.value.row
+		return this.extendedResult(
+			'post',
+			principal,
+			this.toPostDto(principal, post, by, thread, answered),
+		)
 	}
 
-	/** Replaces a post's body and keeps the previous one as a revision. */
+	/** Replaces a post's body and keeps the previous one as a revision (see `UpdatePostInput`). */
 	async updatePost(
 		principal: Principal,
 		postId: string,
@@ -3789,74 +4234,75 @@ export class ForumCorePlugin extends definePlugin({
 			if (refused) return Result.err(refused)
 		}
 
-		const written = await this.ctx.db.transaction(
-			async (
-				tx,
-			): Promise<ForumResult<Readonly<{ dto: PostDto; event: PostAfterWriteEvent | null }>>> => {
-				const found = await this.findPost(tx, principal, postId)
-				if (!found) return notFound('post')
-				const { post, thread } = found
-				const resource = this.postResource(post, thread)
-				if (editorId === null || !this.can(principal, 'post.edit', resource)) {
-					return denied(principal)
+		const written = await this.ctx.db.transaction(async (tx) => {
+			const found = await this.claimPost(tx, principal, postId)
+			if (!found) return notFound('post')
+			const { post, thread } = found
+			const resource = this.postResource(post, thread)
+			if (editorId === null || !this.can(principal, 'post.edit', resource)) {
+				return denied(principal)
+			}
+			if (post.opening) {
+				// A note's body keeps the note limit when it is edited.
+				const [category] = await tx
+					.select({ kind: categories.kind })
+					.from(categories)
+					.where(eq(categories.id, thread.categoryId))
+				const limit = this.noteBodyMax()
+				if (category?.kind === 'stream' && bodyLength(body.value) > limit) {
+					return invalid(errorDetail('field.too_long', { field: 'content', max: limit }))
 				}
-				if (post.opening) {
-					// A note's body keeps the note limit when it is edited.
-					const [category] = await tx
-						.select({ kind: categories.kind })
-						.from(categories)
-						.where(eq(categories.id, thread.categoryId))
-					const limit = this.noteBodyMax()
-					if (category?.kind === 'stream' && bodyLength(body.value) > limit) {
-						return invalid(errorDetail('field.too_long', { field: 'content', max: limit }))
-					}
-				}
-				const rejected = this.beforeWrite({
-					kind: 'post.update',
+			}
+			const rejected = this.beforeWrite({
+				kind: 'post.update',
+				principal,
+				categoryId: thread.categoryId,
+				threadId: thread.id,
+				postId: post.id,
+				opening: post.opening,
+				body: body.value,
+			})
+			if (rejected) return Result.err(rejected)
+			if (post.body === body.value) {
+				return Result.ok({ row: { post, by: found.author, thread }, event: null })
+			}
+			if (
+				input.baseEditedAt !== undefined &&
+				input.baseEditedAt !== (post.editedAt?.toISOString() ?? null)
+			) {
+				return fail('conflict', 'post.edited_meanwhile')
+			}
+			await tx.insert(postRevisions).values({ postId: post.id, editorId, body: post.body })
+			const [row] = await tx
+				.update(posts)
+				.set({ body: body.value, editedAt: sql`now()` })
+				.where(eq(posts.id, post.id))
+				.returning()
+			if (!row) throw new Error('Post update returned no row')
+			return Result.ok({
+				row: { post: row, by: found.author, thread },
+				event: {
+					kind: 'post.updated',
 					principal,
+					anonymous: thread.anonymous,
 					categoryId: thread.categoryId,
 					threadId: thread.id,
-					postId: post.id,
-					opening: post.opening,
-					body: body.value,
-				})
-				if (rejected) return Result.err(rejected)
-				if (post.body === body.value) {
-					return Result.ok({
-						dto: this.toPostDto(principal, post, found.author, thread),
-						event: null,
-					})
-				}
-				await tx.insert(postRevisions).values({ postId: post.id, editorId, body: post.body })
-				const [row] = await tx
-					.update(posts)
-					.set({ body: body.value, editedAt: sql`now()` })
-					.where(eq(posts.id, post.id))
-					.returning()
-				if (!row) throw new Error('Post update returned no row')
-				return Result.ok({
-					dto: this.toPostDto(principal, row, found.author, thread),
-					event: {
-						kind: 'post.updated',
-						principal,
-						categoryId: thread.categoryId,
-						threadId: thread.id,
-						threadRef: formatThreadRef(thread.number, thread.slug),
-						threadTitle: thread.title,
-						postId: row.id,
-						postNumber: row.number,
-						authorId: row.authorId,
-						opening: row.opening,
-						body: row.body,
-						createdAt: row.createdAt.toISOString(),
-						editedAt: (row.editedAt ?? row.createdAt).toISOString(),
-					},
-				})
-			},
-		)
+					threadRef: formatThreadRef(thread.number, thread.slug),
+					threadTitle: thread.title,
+					postId: row.id,
+					postNumber: row.number,
+					authorId: row.authorId,
+					opening: row.opening,
+					body: row.body,
+					createdAt: row.createdAt.toISOString(),
+					editedAt: (row.editedAt ?? row.createdAt).toISOString(),
+				} satisfies PostAfterWriteEvent,
+			})
+		})
 		if (written.isErr()) return Result.err(written.error)
 		if (written.value.event) await this.afterWrite(written.value.event)
-		return this.extendedResult('post', principal, Result.ok(written.value.dto))
+		const { post, by, thread } = written.value.row
+		return this.extendedResult('post', principal, this.toPostDto(principal, post, by, thread))
 	}
 
 	/** Hides a reply. The opening post goes away only with its thread. */
@@ -3864,7 +4310,7 @@ export class ForumCorePlugin extends definePlugin({
 		if (!isEntityId(postId)) return notFound('post')
 		const deleted = await this.ctx.db.transaction(
 			async (tx): Promise<ForumResult<PostAfterWriteEvent>> => {
-				const found = await this.findPost(tx, principal, postId)
+				const found = await this.claimPost(tx, principal, postId)
 				if (!found) return notFound('post')
 				const { post, thread } = found
 				if (!this.can(principal, 'post.delete', this.postResource(post, thread))) {
@@ -3886,6 +4332,7 @@ export class ForumCorePlugin extends definePlugin({
 				return Result.ok({
 					kind: 'post.deleted',
 					principal,
+					anonymous: thread.anonymous,
 					categoryId: thread.categoryId,
 					threadId: thread.id,
 					postId: post.id,
@@ -4074,6 +4521,7 @@ export class ForumCorePlugin extends definePlugin({
 		await this.listingsChanged()
 		// New threads and replies are what the 「N 条新内容」 prompts count.
 		if (event.kind === 'thread.created' || event.kind === 'post.created') {
+			this.writes += 1
 			this.bus.publish(channelsOf(event.categoryId, event.threadId))
 		}
 		await this.postHooks.afterWrite(event, (error, hookId) =>
@@ -4151,44 +4599,53 @@ export class ForumCorePlugin extends definePlugin({
 			author: authors.get(item.author.id) ?? item.author,
 			ext: data.get(item.id) ?? {},
 		}))
-		if (
-			!this.anonymityPolicy &&
-			(
-				await this.anonymousThreadIds(
-					items.map((item) => ('threadId' in item ? item.threadId : item.id)),
-				)
-			).size
-		)
-			throw new Error('Anonymous author masking unavailable')
 		const onFailure = (error: unknown, transformId: string) =>
 			this.ctx.log.error('dto transform failed', {
 				error,
 				transformId,
 				entity,
 			})
-		if (entity === 'thread') {
-			return this.dtoTransforms.applyThreads(
-				base.filter((item): item is Extract<T, ThreadDto> => !('threadId' in item)),
-				principal,
-				onFailure,
-			)
+		try {
+			if (this.anonymityPolicy) {
+				if (entity === 'thread') {
+					return await this.dtoTransforms.applyThreads(
+						base.filter((item): item is Extract<T, ThreadDto> => !('threadId' in item)),
+						principal,
+						onFailure,
+					)
+				}
+				return await this.dtoTransforms.applyPosts(
+					base.filter((item): item is Extract<T, PostDto> => 'threadId' in item),
+					principal,
+					onFailure,
+				)
+			}
+		} catch {
+			// Already reported. The aliases are out of reach, so nobody is named below.
 		}
-		return this.dtoTransforms.applyPosts(
-			base.filter((item): item is Extract<T, PostDto> => 'threadId' in item),
-			principal,
-			onFailure,
-		)
+		// Without the plugin that tells an anonymous thread's members apart they all look the same;
+		// the other items of the page are unaffected.
+		const threadIdOf = (item: T) => ('threadId' in item ? item.threadId : item.id)
+		const anonymous = await this.anonymousThreadIds(base.map(threadIdOf))
+		return base.map((item) => (anonymous.has(threadIdOf(item)) ? withoutPeople(item) : item))
 	}
 
-	/** The DTO a write returned, with extension data attached. */
+	/**
+	 * The DTO a write returned, with extension data attached. The write is committed: failing here
+	 * would make its author send it again, so without the data it goes out bare and names nobody.
+	 */
 	private async extendedResult<T extends ThreadDto | PostDto>(
 		entity: Exclude<ExtendableEntity, 'user'>,
 		principal: Principal,
-		result: ForumResult<T>,
+		written: T,
 	): Promise<ForumResult<T>> {
-		if (result.isErr()) return result
-		const [item] = await this.extended(entity, principal, [result.value])
-		return Result.ok(item ?? result.value)
+		try {
+			const [item] = await this.extended(entity, principal, [written])
+			return Result.ok(item ?? written)
+		} catch (error) {
+			this.ctx.log.error('a saved write could not be extended', { error, entity })
+			return Result.ok(withoutPeople(written))
+		}
 	}
 
 	private toPostDto(
@@ -4247,12 +4704,31 @@ export class ForumCorePlugin extends definePlugin({
 		)
 	}
 
+	/**
+	 * `findThread` and `findPost` for a write: they hold the thread's row until the transaction ends,
+	 * so writes to one thread and to its counters take turns, each seeing what the last one left.
+	 */
+	private async claimThread(tx: Transaction, threadRef: string) {
+		const match = threadMatch(threadRef)
+		if (!match) return undefined
+		await tx.select({ id: threads.id }).from(threads).where(match).for('no key update')
+		return this.findThread(tx, threadRef)
+	}
+
+	private async claimPost(tx: Transaction, principal: Principal, postId: string) {
+		const threadId = tx.select({ threadId: posts.threadId }).from(posts).where(eq(posts.id, postId))
+		await tx
+			.select({ id: threads.id })
+			.from(threads)
+			.where(inArray(threads.id, threadId))
+			.for('no key update')
+		return this.findPost(tx, principal, postId)
+	}
+
 	/** A thread that has not been deleted, with its author and category. */
 	private async findThread(db: Db, threadRef: string) {
-		const parsed = parseThreadRef(threadRef)
-		if (!parsed) return undefined
-		const match =
-			parsed.kind === 'id' ? eq(threads.id, parsed.id) : eq(threads.number, parsed.number)
+		const match = threadMatch(threadRef)
+		if (!match) return undefined
 		const [row] = await db
 			.select({ thread: threads, author, category: categories })
 			.from(threads)

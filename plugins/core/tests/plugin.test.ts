@@ -209,7 +209,9 @@ describe('ForumCorePlugin', () => {
 		;(await core.grantRole(first.id, 'moderator')).unwrap()
 		;(await core.grantRole(first.id, 'moderator')).unwrap()
 		expect((await core.principalOf(first.id)).roles).toEqual(['member', 'moderator'])
-		;(await core.revokeRole(first.id, 'moderator')).unwrap()
+		const root = (await core.ensureUser({ subject: 'idp|root', displayName: 'Root' })).unwrap()
+		;(await core.grantRole(root.id, 'admin')).unwrap()
+		;(await core.unassignRole(await core.principalOf(root.id), first.id, 'moderator')).unwrap()
 		expect((await core.principalOf(first.id)).roles).toEqual(['member'])
 
 		expect(await core.principalOf(null)).toEqual(GUEST)
@@ -436,7 +438,6 @@ describe('ForumCorePlugin', () => {
 			(await core.awaitActivity(alice, { since }, { known: 0, waitMs: 80 })).unwrap().count,
 		).toBe(0)
 		expect(Date.now() - started).toBeGreaterThanOrEqual(70)
-		expect(core.activityWaiters()).toBe(0)
 
 		// Someone else's reply wakes the list and the thread long before the wait would end.
 		const list = core.awaitActivity(alice, { since }, { known: 0, waitMs: 5_000 })
@@ -447,7 +448,6 @@ describe('ForumCorePlugin', () => {
 		)
 		const inThread = core.awaitThreadActivity(alice, old.ref, since, { known: 0, waitMs: 5_000 })
 		await tick()
-		expect(core.activityWaiters()).toBe(3)
 		const woke = Date.now()
 		;(await core.createPost(bob, { threadId: old.id, body: 'news' })).unwrap()
 		expect((await list).unwrap().count).toBe(1)
@@ -480,7 +480,6 @@ describe('ForumCorePlugin', () => {
 		await tick()
 		gone.abort()
 		expect((await aborted).unwrap().count).toBe(1)
-		expect(core.activityWaiters()).toBe(0)
 	})
 
 	it('rejects writes from guests and from members without the right', async () => {
@@ -709,7 +708,6 @@ describe('follow graph slot (M6.2)', () => {
 		await core.createThread(admin, { categoryId: hidden.id, title: 'Secret', body: 'x' })
 
 		// No graph: no such feed.
-		expect(core.followGraphId()).toBeNull()
 		expect(await titles(alice)).toEqual([])
 		expect(await core.followingOf(alice)).toEqual({ available: false, any: false })
 
@@ -736,7 +734,6 @@ describe('follow graph slot (M6.2)', () => {
 			}),
 		).toThrow(/already installed/)
 		dispose()
-		expect(core.followGraphId()).toBeNull()
 	})
 })
 
@@ -756,7 +753,6 @@ describe('content renderer', () => {
 		const { core } = env
 		const read = await openingPost(core, `<b>1 & 2</b>\n"it's"`)
 
-		expect(core.contentRendererId()).toBeNull()
 		expect(await read()).toMatchObject({
 			body: `<b>1 & 2</b>\n"it's"`,
 			bodyFormat: 'plain',
@@ -830,8 +826,6 @@ describe('entity extensions and UI slots', () => {
 		badgeBatches.length = 0
 		harness.register(BadgePlugin)
 		await harness.runtime.start('test-badge')
-		expect(core.entityExtensionIds('post')).toEqual(['test.badge'])
-		expect(core.entityExtensionIds('thread')).toEqual([])
 		expect(core.uiSlots()).toEqual([
 			{ slot: 'post.footer', extId: 'test.badge' },
 			{ slot: 'post.actions', extId: 'test.badge' },
@@ -849,7 +843,6 @@ describe('entity extensions and UI slots', () => {
 		expect(third.ext).toEqual({ 'test.badge': { seenBy: alice.userId } })
 
 		await harness.runtime.stop('test-badge')
-		expect(core.entityExtensionIds('post')).toEqual([])
 		expect(core.uiSlots()).toEqual([])
 		expect(core.runningExtensions()).toEqual([])
 		expect((await read()).posts.items.map((post) => post.ext)).toEqual([{}, {}, {}])
@@ -1107,7 +1100,6 @@ describe('post hooks registry', () => {
 		afterWriteLog.length = 0
 		harness.register(WordFilterHookPlugin)
 		await harness.runtime.start('test-word-filter')
-		expect(core.postHookIds()).toEqual(['test.word-filter'])
 
 		// Rejected writes abort the transaction and emit no afterWrite event.
 		expect(
@@ -1209,7 +1201,6 @@ describe('post hooks registry', () => {
 		})
 
 		await harness.runtime.stop('test-word-filter')
-		expect(core.postHookIds()).toEqual([])
 		expect(
 			(
 				await core.createThread(alice, {
@@ -1234,11 +1225,9 @@ describe('post hooks registry', () => {
 
 		const core = await env.restart()
 		expect(core).not.toBe(before)
-		expect(core.postHookIds().toSorted()).toEqual(['test.broken-hook', 'test.word-filter'])
 
 		await expectStartFail(harness, DuplicateHookPlugin)
 		await expectStartFail(harness, EmptyHookPlugin)
-		expect(core.postHookIds().toSorted()).toEqual(['test.broken-hook', 'test.word-filter'])
 	})
 })
 
@@ -1317,24 +1306,13 @@ describe('notification channels registry', () => {
 		harness.register(MailAndBrokenChannelPlugin)
 		await harness.runtime.start('test-inbox-channel')
 		await harness.runtime.start('test-mail-broken-channel')
-		expect(core.notificationChannelIds()).toEqual([
-			'test.inbox',
-			'test.broken-channel',
-			'test.mail',
-		])
 		expect(await core.deliverNotification(sample)).toEqual(['test.inbox', 'test.mail'])
 		expect(inboxDeliveries).toEqual([sample])
 		expect(mailDeliveries).toEqual([sample])
 
 		core = await env.restart()
-		expect(core.notificationChannelIds().toSorted()).toEqual([
-			'test.broken-channel',
-			'test.inbox',
-			'test.mail',
-		])
 
 		await harness.runtime.stop('test-mail-broken-channel')
-		expect(core.notificationChannelIds()).toEqual(['test.inbox'])
 		expect(await core.deliverNotification(sample)).toEqual(['test.inbox'])
 		expect(inboxDeliveries).toHaveLength(2)
 		expect(mailDeliveries).toHaveLength(1)
@@ -1437,14 +1415,12 @@ describe('search providers registry and indexable post scan', () => {
 		])
 
 		expect(core.searchAvailable()).toBe(false)
-		expect(core.searchProviderId()).toBeNull()
 		expect(await codeOf(core.search(GUEST, { query: '乒乓' }))).toBe('unavailable')
 
 		searchQueries.length = 0
 		harness.register(FakeSearchPlugin)
 		await harness.runtime.start('test-fake-search')
 		expect(core.searchAvailable()).toBe(true)
-		expect(core.searchProviderId()).toBe('test.search')
 
 		expect(await codeOf(core.search(GUEST, { query: '   ' }))).toBe('invalid')
 		expect(await codeOf(core.search(GUEST, { query: '乒乓', categoryId: MISSING_ID }))).toBe(
@@ -1480,15 +1456,13 @@ describe('search providers registry and indexable post scan', () => {
 		})
 
 		core = await env.restart()
-		expect(core.searchProviderId()).toBe('test.search')
 
 		// Refuses a second search provider while the first is installed, then accepts it once free.
 		await expectStartFail(harness, SecondSearchPlugin)
-		expect(core.searchProviderId()).toBe('test.search')
 
 		await harness.runtime.stop('test-fake-search')
 		await harness.runtime.start('test-second-search')
-		expect(core.searchProviderId()).toBe('test.second-search')
+		expect(core.searchAvailable()).toBe(true)
 
 		await harness.runtime.stop('test-second-search')
 		expect(core.searchAvailable()).toBe(false)

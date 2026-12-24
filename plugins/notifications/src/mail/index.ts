@@ -1,5 +1,6 @@
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { ForumApiService, ForumAuth, ForumResult } from '@pluxum/core'
-import { failure, type ForumNotification, type Principal } from '@pluxum/domain'
+import { failure, isEntityId, type ForumNotification, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { eq } from 'drizzle-orm'
@@ -7,16 +8,18 @@ import type { Transporter } from 'nodemailer'
 import { z } from 'zod'
 import {
 	escapeHtml,
+	linkTo,
 	maskEmail,
 	normalizeEmail,
 	notificationMail,
+	type MailMessage,
 	type MailSite,
 } from './compose.ts'
 import { migrationsDir } from '../migrations.ts'
 import { ForumMailConfig, isSendable } from './config.ts'
 import { mailPreferences, mailTables } from './database.ts'
 import { fromOf, MailQueue, smtpTransport, type MailSender } from './smtp.ts'
-import { MAIL_LOCALES, type MailLocale } from './templates.ts'
+import { DEFAULT_TEMPLATES, MAIL_LOCALES, renderTemplate, type MailLocale } from './templates.ts'
 
 export { maskEmail, normalizeEmail, notificationMail } from './compose.ts'
 export type { MailMessage } from './compose.ts'
@@ -31,6 +34,26 @@ export const MAIL_EXT_ID = 'forum-mail'
 export const MAIL_CHANNEL_ID = 'forum-mail.smtp'
 /** Secret record (in this plugin's namespace) holding the SMTP password. */
 export const SMTP_PASSWORD_KEY = 'smtp-password'
+/** Secret record (in this plugin's namespace) holding the HMAC key for unsubscribe links. */
+export const UNSUBSCRIBE_SECRET_KEY = 'unsubscribe-secret'
+
+/**
+ * The web app's page behind unsubscribe links: opening it only asks, and its form or a mail client's
+ * one-click POST (RFC 8058) unsubscribes.
+ */
+export const UNSUBSCRIBE_PATH = '/unsubscribe'
+
+export type UnsubscribeScope = 'mail' | 'digest'
+
+const UnsubscribeTokenInput = z.object({ token: z.string().min(1).max(512) })
+const UnsubscribeCheckOutput = z.object({
+	valid: z.boolean(),
+	scope: z.enum(['mail', 'digest']).nullable(),
+})
+const UnsubscribeDoneOutput = z.object({
+	ok: z.boolean(),
+	scope: z.enum(['mail', 'digest']).nullable(),
+})
 
 const [chinese, english] = MAIL_LOCALES
 const MailLocaleOrDefault = z.union([z.literal(chinese), z.literal(english), z.null()])
@@ -60,6 +83,14 @@ export type MailApi = Readonly<{
 	 * Rejects with the reason when it cannot be sent; answers with the masked address.
 	 */
 	sendTest(userId: string): Promise<Readonly<{ to: string }>>
+	/** Sends one digest email via the low-priority digest queue; resolves true only after SMTP succeeds. */
+	sendDigest(message: MailMessage): Promise<boolean>
+	/** Builds a signed one-click unsubscribe URL for a user and scope, or null without publicOrigin. */
+	unsubscribeUrl(userId: string, scope: UnsubscribeScope): Promise<string | null>
+	/** Returns the user's effective mail locale override (or null for default). */
+	localeOf(userId: string): Promise<MailLocale>
+	/** Registers the callback run when a signed digest unsubscribe link is POSTed. */
+	registerDigestUnsubscribe(handler: (userId: string) => Promise<void>): () => void
 }>
 
 declare module '@pluxum/sdk' {
@@ -87,17 +118,21 @@ export class ForumMailPlugin extends definePlugin({
 	database: mailTables,
 }) {
 	private transport: Transporter | undefined
+	private transactionalQueue!: MailQueue
 	private queue!: MailQueue
+	private digestQueue!: MailQueue
+	private unsubscribeSecret: Promise<string | null> | null = null
+	private digestUnsubscribe: ((userId: string) => Promise<void>) | null = null
 
 	override async setup(): Promise<MailApi> {
-		this.queue = new MailQueue(
-			() => this.sender(),
-			(error, message) =>
-				this.ctx.log.warn('notification mail was not sent', {
-					error,
-					to: maskEmail(message.to),
-				}),
-		)
+		const onFailure = (kind: string) => (error: unknown, message: MailMessage) =>
+			this.ctx.log.warn(`${kind} mail was not sent`, {
+				error,
+				to: maskEmail(message.to),
+			})
+		this.transactionalQueue = new MailQueue(() => this.sender(), onFailure('transactional'), 200)
+		this.queue = new MailQueue(() => this.sender(), onFailure('notification'), 500)
+		this.digestQueue = new MailQueue(() => this.sender(), onFailure('digest'), 200)
 		this.forum.registerUserRemoval({
 			id: `${MAIL_EXT_ID}.removal`,
 			remove: async ({ userId }) => {
@@ -115,9 +150,13 @@ export class ForumMailPlugin extends definePlugin({
 			await this.reconnect(next)
 		})
 		this.ctx.onDispose(async () => {
-			const dropped = this.queue.stop()
-			if (dropped > 0) this.ctx.log.warn('stopped with notification mail unsent', { dropped })
-			await this.queue.idle().catch(() => {})
+			const dropped = this.transactionalQueue.stop() + this.queue.stop() + this.digestQueue.stop()
+			if (dropped > 0) this.ctx.log.warn('stopped with mail unsent', { dropped })
+			await Promise.allSettled([
+				this.transactionalQueue.idle(),
+				this.queue.idle(),
+				this.digestQueue.idle(),
+			])
 			this.transport?.close()
 			this.transport = undefined
 		})
@@ -128,7 +167,19 @@ export class ForumMailPlugin extends definePlugin({
 		})
 		this.forum.registerUiSlots({ id: MAIL_EXT_ID, slots: ['user.profile.tabs'] })
 		this.registerActions(this.api)
-		return { sendTest: (userId) => this.sendTest(userId) }
+		return {
+			sendTest: (userId) => this.sendTest(userId),
+			sendDigest: (message) => this.digestQueue.pushAsync(message),
+			unsubscribeUrl: (userId, scope) => this.unsubscribeUrl(userId, scope),
+			localeOf: async (userId) =>
+				(await this.preferencesOf(userId)).locale ?? this.ctx.config.defaultLocale,
+			registerDigestUnsubscribe: (handler) => {
+				this.digestUnsubscribe = handler
+				return () => {
+					if (this.digestUnsubscribe === handler) this.digestUnsubscribe = null
+				}
+			},
+		}
 	}
 
 	private registerActions(api: ForumApiService): void {
@@ -149,6 +200,27 @@ export class ForumMailPlugin extends definePlugin({
 			input: PreferenceInput,
 			output: MailAddressResult,
 			handle: ({ principal, input }) => this.setPreferences(principal, input),
+		})
+		api.registerExtAction({
+			extId: MAIL_EXT_ID,
+			action: 'unsubscribe-check',
+			method: 'GET',
+			login: false,
+			input: UnsubscribeTokenInput,
+			output: UnsubscribeCheckOutput,
+			handle: async ({ input }) => {
+				const verified = await this.verifyUnsubscribeToken(input.token)
+				return Result.ok({ valid: verified !== null, scope: verified?.scope ?? null })
+			},
+		})
+		api.registerExtAction({
+			extId: MAIL_EXT_ID,
+			action: 'unsubscribe',
+			method: 'POST',
+			login: false,
+			input: UnsubscribeTokenInput,
+			output: UnsubscribeDoneOutput,
+			handle: ({ input }) => this.applyUnsubscribe(input.token),
 		})
 	}
 
@@ -190,11 +262,87 @@ export class ForumMailPlugin extends definePlugin({
 		this.transport = smtpTransport(config, password)
 	}
 
+	/** The key that signs unsubscribe links, made once; links wait for the same read or creation. */
+	private loadUnsubscribeSecret(): Promise<string | null> {
+		this.unsubscribeSecret ??= this.readOrCreateUnsubscribeSecret().catch((error: unknown) => {
+			this.unsubscribeSecret = null
+			this.ctx.log.warn('unsubscribe secret unavailable; omitting unsubscribe links', { error })
+			return null
+		})
+		return this.unsubscribeSecret
+	}
+
+	private async readOrCreateUnsubscribeSecret(): Promise<string> {
+		const existing = await this.ctx.secrets.get(UNSUBSCRIBE_SECRET_KEY)
+		if (existing !== null) return existing
+		const generated = randomBytes(32).toString('base64url')
+		await this.ctx.secrets.set(UNSUBSCRIBE_SECRET_KEY, generated)
+		return generated
+	}
+
+	private async signUnsubscribeToken(
+		userId: string,
+		scope: UnsubscribeScope,
+	): Promise<string | null> {
+		const secret = await this.loadUnsubscribeSecret()
+		if (secret === null) return null
+		const payload = `${scope}.${userId}`
+		const sig = createHmac('sha256', secret).update(payload).digest('base64url')
+		return `${payload}.${sig}`
+	}
+
+	private async verifyUnsubscribeToken(
+		token: string,
+	): Promise<Readonly<{ userId: string; scope: UnsubscribeScope }> | null> {
+		const parts = token.split('.')
+		if (parts.length !== 3) return null
+		const [scope, userId, sig] = parts
+		if ((scope !== 'mail' && scope !== 'digest') || !userId || !isEntityId(userId) || !sig) {
+			return null
+		}
+		const secret = await this.loadUnsubscribeSecret()
+		if (secret === null) return null
+		const expected = createHmac('sha256', secret).update(`${scope}.${userId}`).digest()
+		const actual = Buffer.from(sig, 'base64url')
+		if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null
+		return { userId, scope }
+	}
+
+	private async unsubscribeUrl(userId: string, scope: UnsubscribeScope): Promise<string | null> {
+		const site = this.site()
+		if (site.url === undefined) return null
+		const token = await this.signUnsubscribeToken(userId, scope)
+		if (token === null) return null
+		return linkTo(site, `${UNSUBSCRIBE_PATH}?token=${encodeURIComponent(token)}`) ?? null
+	}
+
+	private async applyUnsubscribe(
+		token: string,
+	): Promise<ForumResult<z.infer<typeof UnsubscribeDoneOutput>>> {
+		const verified = await this.verifyUnsubscribeToken(token)
+		if (verified === null) return Result.err(failure('invalid', 'request.invalid'))
+		if (verified.scope === 'mail') {
+			await this.ctx.db
+				.insert(mailPreferences)
+				.values({ userId: verified.userId, enabled: false, locale: null, updatedAt: new Date() })
+				.onConflictDoUpdate({
+					target: mailPreferences.userId,
+					set: { enabled: false, updatedAt: new Date() },
+				})
+		} else if (this.digestUnsubscribe !== null) {
+			await this.digestUnsubscribe(verified.userId)
+		} else {
+			return Result.err(failure('unavailable', 'request.invalid'))
+		}
+		return Result.ok({ ok: true, scope: verified.scope })
+	}
+
 	private async deliver(notification: ForumNotification): Promise<void> {
 		if (!this.available()) return
-		const [contact, preferences] = await Promise.all([
+		const [contact, preferences, unsubscribeUrl] = await Promise.all([
 			this.forum.contactEmail(notification.recipientId),
 			this.preferencesOf(notification.recipientId),
+			this.unsubscribeUrl(notification.recipientId, 'mail'),
 		])
 		const email = contact === null ? null : normalizeEmail(contact)
 		if (email === null || !preferences.enabled) return
@@ -205,6 +353,7 @@ export class ForumMailPlugin extends definePlugin({
 			this.site(),
 			locale,
 			this.templatesFor(locale),
+			unsubscribeUrl ?? undefined,
 		)
 		if (!this.queue.push(message)) {
 			throw new Error('The mail queue is full')
@@ -213,8 +362,8 @@ export class ForumMailPlugin extends definePlugin({
 
 	/**
 	 * Queues one plain-text mail that is not a notification (password reset and the like). It
-	 * goes out whatever the recipient's notification preference says. False when mail is off,
-	 * the address is invalid or the queue is full.
+	 * goes out on the dedicated priority queue, whatever the recipient's notification preference
+	 * says. False when mail is off, the address is invalid or the queue is full.
 	 */
 	private sendTransactional(
 		input: Readonly<{ to: string; subject: string; text: string }>,
@@ -223,7 +372,7 @@ export class ForumMailPlugin extends definePlugin({
 		const to = normalizeEmail(input.to)
 		if (to === null) return false
 		const html = `<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(input.text)}</pre>`
-		return this.queue.push({ to, subject: input.subject, text: input.text, html })
+		return this.transactionalQueue.push({ to, subject: input.subject, text: input.text, html })
 	}
 
 	/** Past the queue, which only logs failures: the admin is waiting for the server's answer. */
@@ -237,11 +386,19 @@ export class ForumMailPlugin extends definePlugin({
 		const to = contact === null ? null : normalizeEmail(contact)
 		if (to === null) throw new Error('Your account has no email address')
 		const site = this.site().name
-		const [subject, text] =
-			(preferences.locale ?? this.ctx.config.defaultLocale) === 'en'
-				? [`Test mail from ${site}`, `Mail from ${site} works.`]
-				: [`${site} 测试邮件`, `${site} 的邮件发送正常。`]
-		await send({ to, subject, text, html: `<p>${escapeHtml(text)}</p>` })
+		const locale = preferences.locale ?? this.ctx.config.defaultLocale
+		const templates = this.templatesFor(locale)
+		const defaults = DEFAULT_TEMPLATES[locale]
+		const subject = renderTemplate(templates.testSubject || defaults.testSubject, {
+			siteName: site,
+		})
+		const text = renderTemplate(templates.testBody || defaults.testBody, { siteName: site })
+		await send({
+			to,
+			subject,
+			text,
+			html: `<p>${escapeHtml(text).replaceAll(/\r\n?|\n/g, '<br>')}</p>`,
+		})
 		return { to: maskEmail(to) }
 	}
 

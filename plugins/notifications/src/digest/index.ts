@@ -1,14 +1,15 @@
 import type { ForumApiService, ForumAuthService, ForumApi, ForumResult } from '@pluxum/core'
-import { failure, GUEST, isEntityId, type Principal } from '@pluxum/domain'
+import { escapeHtml, failure, GUEST, isEntityId, type Principal } from '@pluxum/domain'
 import type { PostsApi } from '@pluxum/posts'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
+import type { MailApi } from '../mail/index.ts'
 import { migrationsDir } from '../migrations.ts'
 import { digestState, digestTables } from './database.ts'
 
-type _EnsureServices = [ForumApi, ForumApiService, ForumAuthService, PostsApi]
+type _EnsureServices = [ForumApi, ForumApiService, ForumAuthService, PostsApi, MailApi]
 
 export { digestSchema, digestState, digestTables, type DigestTables } from './database.ts'
 
@@ -71,14 +72,8 @@ const PreferencesDto = z.object({
 	mailAvailable: z.boolean(),
 })
 
-const TouchInput = z.object({
-	nowIso: z.string().max(64).optional(),
-})
 const TouchOutput = z.object({
 	awaySince: z.string().nullable(),
-})
-const RecapInput = z.object({
-	since: z.string().max(64).optional(),
 })
 const EmptyInput = z.object({})
 const DismissOutput = z.object({ dismissed: z.boolean() })
@@ -92,11 +87,25 @@ const SetPreferencesInput = z.object({ weeklyEnabled: z.boolean() })
 export class ForumDigestPlugin extends definePlugin({
 	id: 'digest',
 	inject: ['forum', 'api', 'auth', 'posts'],
+	optional: ['mail'],
 	provides: 'digest',
 	config: ForumDigestConfig,
 	database: digestTables,
 }) {
 	override async setup(): Promise<DigestApi> {
+		const mail = this.mail
+		if (mail !== undefined) {
+			const dispose = mail.registerDigestUnsubscribe(async (userId) => {
+				await this.ctx.db
+					.insert(digestState)
+					.values({ userId, weeklyEnabled: false })
+					.onConflictDoUpdate({
+						target: digestState.userId,
+						set: { weeklyEnabled: false },
+					})
+			})
+			this.ctx.onDispose(dispose)
+		}
 		this.forum.registerUserRemoval({
 			id: `${DIGEST_EXT_ID}.removal`,
 			remove: async ({ userId }) => {
@@ -112,18 +121,18 @@ export class ForumDigestPlugin extends definePlugin({
 			action: 'touch',
 			method: 'POST',
 			login: true,
-			input: TouchInput,
+			input: EmptyInput,
 			output: TouchOutput,
-			handle: ({ principal, input }) => this.touch(principal, input.nowIso),
+			handle: ({ principal }) => this.touch(principal),
 		})
 		this.api.registerExtAction({
 			extId: DIGEST_EXT_ID,
 			action: 'recap',
 			method: 'GET',
 			login: true,
-			input: RecapInput,
+			input: EmptyInput,
 			output: RecapOutput,
-			handle: ({ principal, input }) => this.recap(principal, input.since),
+			handle: ({ principal }) => this.recap(principal),
 		})
 		this.api.registerExtAction({
 			extId: DIGEST_EXT_ID,
@@ -162,14 +171,10 @@ export class ForumDigestPlugin extends definePlugin({
 		}
 	}
 
-	async touch(
-		principal: Principal,
-		nowIso?: string,
-	): Promise<ForumResult<z.infer<typeof TouchOutput>>> {
+	async touch(principal: Principal): Promise<ForumResult<z.infer<typeof TouchOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const parsedNow = nowIso ? new Date(nowIso) : new Date()
-		const now = Number.isNaN(parsedNow.getTime()) ? new Date() : parsedNow
+		const now = new Date(Date.now())
 		const thresholdMs = this.ctx.config.awayThresholdHours * HOUR_MS
 
 		const awaySince = await this.ctx.db.transaction(async (tx) => {
@@ -192,20 +197,11 @@ export class ForumDigestPlugin extends definePlugin({
 		return Result.ok({ awaySince: awaySince ? awaySince.toISOString() : null })
 	}
 
-	async recap(
-		principal: Principal,
-		sinceOverride?: string,
-	): Promise<ForumResult<z.infer<typeof RecapOutput>>> {
+	async recap(principal: Principal): Promise<ForumResult<z.infer<typeof RecapOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		let sinceIso: string | null = sinceOverride ?? null
-		if (sinceIso === null) {
-			const [row] = await this.ctx.db
-				.select()
-				.from(digestState)
-				.where(eq(digestState.userId, userId))
-			sinceIso = row?.awaySince ? row.awaySince.toISOString() : null
-		}
+		const [row] = await this.ctx.db.select().from(digestState).where(eq(digestState.userId, userId))
+		const sinceIso = row?.awaySince ? row.awaySince.toISOString() : null
 		if (sinceIso === null) {
 			return Result.ok({ show: false, awaySince: null, repliedThreads: [], hotThreads: [] })
 		}
@@ -236,13 +232,13 @@ export class ForumDigestPlugin extends definePlugin({
 	async dismiss(principal: Principal): Promise<ForumResult<z.infer<typeof DismissOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const now = new Date()
+		const now = new Date(Date.now())
 		await this.ctx.db
 			.insert(digestState)
-			.values({ userId, lastSeenAt: now, awaySince: null, dismissedAt: now })
+			.values({ userId, lastSeenAt: now, awaySince: null })
 			.onConflictDoUpdate({
 				target: digestState.userId,
-				set: { awaySince: null, dismissedAt: now },
+				set: { awaySince: null },
 			})
 		return Result.ok({ dismissed: true })
 	}
@@ -273,10 +269,11 @@ export class ForumDigestPlugin extends definePlugin({
 		})
 	}
 
-	/** Sends weekly email digest to opted-in members who haven't been emailed in the last 7 days. */
+	/** Sends weekly email digest in batches to opted-in members who haven't been emailed in the last 7 days. */
 	async runWeeklyDigest(nowMs = Date.now()): Promise<Readonly<{ sent: number; skipped: number }>> {
 		if (!this.ctx.config.weeklyEnabled) return { sent: 0, skipped: 0 }
 		const mailer = this.auth.mailer()
+		const mail = this.mail
 		if (!mailer || !mailer.canSend()) return { sent: 0, skipped: 0 }
 
 		const [users, states, recent] = await Promise.all([
@@ -289,42 +286,88 @@ export class ForumDigestPlugin extends definePlugin({
 		const stateByUser = new Map(states.map((s) => [s.userId, s]))
 		const site = this.forum.site().name
 		const origin = this.auth.publicOrigin() ?? ''
-		const lines = recent.items.map(
-			(t, i) =>
-				`${i + 1}. ${t.title || '动态'}（${t.replyCount} 回复）${origin ? ` ${origin}/t/${t.ref}` : ''}`,
-		)
-		const textBody = [
-			`${site} 本周热门讨论摘要：`,
-			'',
-			...lines,
-			'',
-			'可在个人资料页调整订阅偏好。',
-		].join('\n')
+
+		const buildDigest = (locale: 'zh-CN' | 'en', unsubUrl: string | null) => {
+			const isEn = locale === 'en'
+			const lines = recent.items.map((t, i) => {
+				const title = t.title || (isEn ? 'Post' : '动态')
+				const url = origin ? ` ${origin}/t/${t.ref}` : ''
+				return isEn
+					? `${i + 1}. ${title} (${t.replyCount} replies)${url}`
+					: `${i + 1}. ${title}（${t.replyCount} 回复）${url}`
+			})
+			const footer = unsubUrl
+				? isEn
+					? `Unsubscribe: ${unsubUrl}`
+					: `退订每周摘要：${unsubUrl}`
+				: isEn
+					? 'Adjust digest preferences on your profile page.'
+					: '可在个人资料页调整订阅偏好。'
+			const text = [
+				isEn ? `${site} weekly highlights:` : `${site} 本周热门讨论摘要：`,
+				'',
+				...lines,
+				'',
+				footer,
+			].join('\n')
+			const subject = isEn ? `${site} weekly digest` : `${site} 本周社区摘要`
+			const html = `<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(text)}</pre>`
+			const headers = unsubUrl
+				? {
+						'List-Unsubscribe': `<${unsubUrl}>`,
+						'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+					}
+				: undefined
+			return { subject, text, html, headers }
+		}
 
 		let sent = 0
 		let skipped = 0
 		const sentIds: string[] = []
-		for (const user of users) {
+		const BATCH_SIZE = 20
+
+		const candidates = users.filter((user) => {
 			const state = stateByUser.get(user.id)
 			if (state && !state.weeklyEnabled) {
 				skipped += 1
-				continue
+				return false
 			}
 			if (state?.lastEmailedAt && nowMs - state.lastEmailedAt.getTime() < WEEK_MS) {
 				skipped += 1
-				continue
+				return false
 			}
-			const ok = mailer.sendTransactional({
-				to: user.email,
-				subject: `${site} 本周社区摘要`,
-				text: textBody,
-			})
-			if (ok) {
-				sent += 1
-				sentIds.push(user.id)
-			} else {
-				skipped += 1
-			}
+			return true
+		})
+
+		for (let offset = 0; offset < candidates.length; offset += BATCH_SIZE) {
+			const batch = candidates.slice(offset, offset + BATCH_SIZE)
+			// oxlint-disable-next-line no-await-in-loop -- intentional batching to avoid flooding SMTP.
+			await Promise.all(
+				batch.map(async (user) => {
+					const locale = mail ? await mail.localeOf(user.id) : 'zh-CN'
+					const unsubUrl = mail ? await mail.unsubscribeUrl(user.id, 'digest') : null
+					const content = buildDigest(locale, unsubUrl)
+					const ok = mail
+						? await mail.sendDigest({
+								to: user.email,
+								subject: content.subject,
+								text: content.text,
+								html: content.html,
+								...(content.headers === undefined ? {} : { headers: content.headers }),
+							})
+						: mailer.sendTransactional({
+								to: user.email,
+								subject: content.subject,
+								text: content.text,
+							})
+					if (ok) {
+						sent += 1
+						sentIds.push(user.id)
+					} else {
+						skipped += 1
+					}
+				}),
+			)
 		}
 
 		if (sentIds.length > 0) {

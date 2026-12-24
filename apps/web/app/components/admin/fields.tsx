@@ -68,7 +68,11 @@ export function UserPicker({
 					items={items}
 					renderEmptyState={() => (
 						<p className="text-ink-weak px-3 py-2 text-meta">
-							{found.isFetching ? t`搜索中…` : t`没有找到`}
+							{found.isFetching
+								? t`搜索中…`
+								: found.isError
+									? t`搜索失败，请稍后重试`
+									: t`没有找到`}
 						</p>
 					)}
 				>

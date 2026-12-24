@@ -37,16 +37,11 @@ describe('ForumModesPlugin (anonymous)', () => {
 				categoryId: talk.id,
 				title: 'Confession',
 				body: 'My secret story',
+				anonymous: true,
 			})
 		).unwrap()
 		await core.createPost(bobP, { threadId: thread.id, body: 'Stay strong!' })
 		await core.createPost(aliceP, { threadId: thread.id, body: 'Thank you' })
-
-		const enabled = await client(harness, alice.id).post('/ext/forum-anonymous/enable', {
-			threadId: thread.id,
-		})
-		expect(enabled.status).toBe(200)
-		expect(enabled.body.anonymous).toBe(true)
 
 		// Guest/Bob views thread: authors masked, Alice matches across floor #1 and #3.
 		const detail = await client(harness, bob.id).get(`/threads/${thread.id}`)
@@ -69,11 +64,26 @@ describe('ForumModesPlugin (anonymous)', () => {
 		const recent = await client(harness).get('/threads')
 		expect(recent.body.items[0].author.id).toBe(p1.author.id)
 
-		// Non-moderator cannot reveal real identities; moderator can.
+		// Non-moderator cannot reveal real identities; moderator can and leaves an audit log record.
+		const recorded: Array<{
+			actorId: string
+			action: string
+			targetType: string
+			targetId: string
+		}> = []
+		const unregisterLogger = core.registerModerationLogger('test.audit', async (entry) => {
+			recorded.push({
+				actorId: entry.actorId,
+				action: entry.action,
+				targetType: entry.targetType,
+				targetId: entry.targetId,
+			})
+		})
 		const denied = await client(harness, bob.id).get(
 			`/ext/forum-anonymous/reveal?threadId=${thread.id}`,
 		)
 		expect(denied.status).toBe(403)
+		expect(recorded).toHaveLength(0)
 		const revealed = await client(harness, mod.id).get(
 			`/ext/forum-anonymous/reveal?threadId=${thread.id}`,
 		)
@@ -81,6 +91,27 @@ describe('ForumModesPlugin (anonymous)', () => {
 		expect(revealed.body.aliases).toHaveLength(2)
 		expect(revealed.body.aliases[0].userId).toBe(alice.id)
 		expect(revealed.body.aliases[1].userId).toBe(bob.id)
+		expect(recorded).toEqual([
+			{
+				actorId: mod.id,
+				action: 'anonymous.revealed',
+				targetType: 'thread',
+				targetId: thread.id,
+			},
+		])
+		unregisterLogger()
+
+		// A removed account's number is not handed out again, and Ghost speaks for nobody.
+		;(await core.removeUser(bob.id)).unwrap()
+		const carol = (await core.ensureUser({ subject: 'test:carol', displayName: 'Carol' })).unwrap()
+		await core.createPost(await core.principalOf(carol.id), { threadId: thread.id, body: 'Hi' })
+		const later = await client(harness, alice.id).get(`/threads/${thread.id}`)
+		const names = later.body.posts.items.map(
+			(p: { author: { displayName: string } }) => p.author.displayName,
+		)
+		expect(names.slice(0, 3)).toEqual(['匿名楼主', '已注销成员', '匿名楼主'])
+		// Ghost and Carol are numbered in one pass, so Carol is #3 or #4, never Bob's #2.
+		expect(names[3]).toMatch(/^匿名 #[34]$/)
 
 		const fresh = (
 			await core.createThread(aliceP, {

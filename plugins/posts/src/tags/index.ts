@@ -207,6 +207,8 @@ export class ForumTagsPlugin extends definePlugin({
 			.limit(TAG_PAGE_SIZE)
 			.offset((page - 1) * TAG_PAGE_SIZE)
 		const total = counted?.value ?? 0
+		// Like a topic nobody uses: otherwise the answer would tell that hidden threads carry it.
+		if (total === 0) return Result.err(failure('not_found', 'entity.not_found', { entity: 'tag' }))
 		const ids = rows.map((row) => row.threadId)
 		const items = await this.forum.getThreadSummaries(principal, ids)
 		return Result.ok({
@@ -274,7 +276,8 @@ export class ForumTagsPlugin extends definePlugin({
 					: await tx
 							.insert(tags)
 							.values(names.map((name) => ({ key: tagKey(name), name })))
-							.onConflictDoUpdate({ target: tags.key, set: { lastUsedAt: new Date() } })
+							// Changes nothing; an update is what makes `returning` include existing rows.
+							.onConflictDoUpdate({ target: tags.key, set: { key: sql`excluded.key` } })
 							.returning({ id: tags.id })
 			const ids = rows.map((row) => row.id)
 			await tx

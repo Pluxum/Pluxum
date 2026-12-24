@@ -66,8 +66,7 @@
 		"inject": [
 			"forum",
 			"api"
-		],
-		"legacyExtId": "forum-follows"
+		]
 	},
 	"publishConfig": {
 		"exports": {

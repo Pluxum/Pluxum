@@ -19,6 +19,7 @@ import {
 import {
 	Button,
 	BottomSheet,
+	FormError,
 	MetaItem,
 	MetaList,
 	Popover,
@@ -49,12 +50,16 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 	const mark = useFetcher<{ error?: string }>({ key: 'notification-mark' })
 	const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set())
 	const [allRead, setAllRead] = useState(false)
+	const [markError, setMarkError] = useState<string | undefined>()
 	const [trackedMarkData, setTrackedMarkData] = useState(mark.data)
 	if (mark.state === 'idle' && mark.data !== trackedMarkData) {
 		setTrackedMarkData(mark.data)
 		if (mark.data?.error !== undefined) {
 			setReadIds(new Set())
 			setAllRead(false)
+			setMarkError(mark.data.error)
+		} else {
+			setMarkError(undefined)
 		}
 	}
 
@@ -63,6 +68,7 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 		if (!next) return
 		setReadIds(new Set())
 		setAllRead(false)
+		setMarkError(undefined)
 		void list.load('/notifications')
 	}
 
@@ -134,6 +140,11 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 	)
 	const listBody = (
 		<div className="min-h-0 flex-1 overflow-y-auto">
+			{markError !== undefined && (
+				<div className="px-3 pt-2">
+					<FormError message={markError} />
+				</div>
+			)}
 			{loading ? (
 				<p className="text-ink-weak px-3 py-8 text-center text-ui">
 					<Trans>加载中…</Trans>
@@ -159,6 +170,7 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 								key={item.id}
 								item={item}
 								read={item.read || allRead || readIds.has(item.id)}
+								onMarkRead={() => markRead(item)}
 								onOpen={() => {
 									markRead(item)
 									setOpen(false)
@@ -235,10 +247,12 @@ export function NotificationBell({ meta }: { meta: MetaDto | null }) {
 function PopoverRow({
 	item,
 	read,
+	onMarkRead,
 	onOpen,
 }: {
 	item: NotificationDto
 	read: boolean
+	onMarkRead: () => void
 	onOpen: () => void
 }) {
 	const { t } = useLingui()
@@ -295,6 +309,15 @@ function PopoverRow({
 				>
 					{body}
 				</StageLink>
+			) : !read ? (
+				<button
+					type="button"
+					onClick={onMarkRead}
+					aria-label={t`标为已读`}
+					className={`${rowClass} hover:bg-hover active:bg-pressed w-full cursor-pointer text-left`}
+				>
+					{body}
+				</button>
 			) : (
 				<div className={rowClass}>{body}</div>
 			)}

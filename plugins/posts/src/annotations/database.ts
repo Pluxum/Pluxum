@@ -12,7 +12,6 @@ export const annotations = annotationsSchema.table(
 		id: uuid('id').defaultRandom().primaryKey(),
 		threadId: uuid('thread_id').notNull(),
 		postId: uuid('post_id').notNull(),
-		categoryId: uuid('category_id').notNull(),
 		authorId: uuid('author_id').notNull(),
 		quoteText: text('quote_text').notNull(),
 		prefix: text('prefix').notNull().default(''),

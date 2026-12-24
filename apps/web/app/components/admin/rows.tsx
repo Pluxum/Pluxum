@@ -21,7 +21,8 @@ export const ROW = 'flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5'
 
 /**
  * Something held for good or until a time (a role, an account grant): what it is, when it lapses,
- * and taking it away after a question. `onExpiry` also lets the time be changed.
+ * and taking it away after a question. `onExpiry` also lets the time be changed. Without either it
+ * is only shown.
  */
 export function HeldRow({
 	children,
@@ -37,8 +38,8 @@ export function HeldRow({
 	question: string
 	removeLabel: string
 	/** Throws with the reason when refused. */
-	onRemove: () => Promise<void>
-	onExpiry?: (expiresAt: string | null) => Promise<boolean>
+	onRemove?: (() => Promise<void>) | undefined
+	onExpiry?: ((expiresAt: string | null) => Promise<boolean>) | undefined
 }) {
 	const { t } = useLingui()
 	const [confirming, setConfirming] = useState(false)
@@ -65,9 +66,11 @@ export function HeldRow({
 								<Trans>期限</Trans>
 							</Button>
 						)}
-						<Button size="sm" tone="ghost" onPress={() => setConfirming(true)}>
-							{removeLabel}
-						</Button>
+						{onRemove !== undefined && (
+							<Button size="sm" tone="ghost" onPress={() => setConfirming(true)}>
+								{removeLabel}
+							</Button>
+						)}
 					</div>
 				</>
 			) : (
@@ -93,13 +96,15 @@ export function HeldRow({
 					</Button>
 				</div>
 			)}
-			<ConfirmDialog
-				isOpen={confirming}
-				onOpenChange={setConfirming}
-				title={question}
-				confirmLabel={removeLabel || t`确认`}
-				onConfirm={onRemove}
-			/>
+			{onRemove !== undefined && (
+				<ConfirmDialog
+					isOpen={confirming}
+					onOpenChange={setConfirming}
+					title={question}
+					confirmLabel={removeLabel || t`确认`}
+					onConfirm={onRemove}
+				/>
+			)}
 		</li>
 	)
 }

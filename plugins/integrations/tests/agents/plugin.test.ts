@@ -53,7 +53,7 @@ describe('ForumAgentsPlugin', () => {
 		let llmCalls = 0
 
 		const setupDescriptor = Object.getOwnPropertyDescriptor(ForumAgentsPlugin.prototype, 'setup')
-		vi.spyOn(ForumAgentsPlugin.prototype, 'setup').mockImplementation(function (
+		vi.spyOn(ForumAgentsPlugin.prototype, 'setup').mockImplementation(async function (
 			this: ForumAgentsPlugin,
 		) {
 			this.ctx.http.fetch = async (url, init) => {
@@ -79,7 +79,7 @@ describe('ForumAgentsPlugin', () => {
 			if (typeof setupDescriptor?.value !== 'function') {
 				throw new Error('ForumAgentsPlugin.prototype.setup is missing')
 			}
-			Reflect.apply(setupDescriptor.value, this, [])
+			await Reflect.apply(setupDescriptor.value, this, [])
 		})
 
 		await using harness = await createTestRuntime()
@@ -348,10 +348,17 @@ describe('ForumAgentsPlugin', () => {
 		expect(similarItems[0]?.id).toBe(solvedThread.id)
 		expect(similarItems[0]?.solved).toBe(true)
 
-		// 6. Summarize falls back cleanly to extractive summary without API key, then caches
-		const sum1 = await apiFetch('/api/forum/ext/forum-agents/summarize', {
+		// 6. Summarize requires login, falls back cleanly to extractive summary without API key, then caches
+		const sumAnon = await apiFetch('/api/forum/ext/forum-agents/summarize', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ threadId: restThread.id }),
+		})
+		expect(sumAnon.status).toBe(401)
+
+		const sum1 = await apiFetch('/api/forum/ext/forum-agents/summarize', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', 'x-test-user': alice.id },
 			body: JSON.stringify({ threadId: restThread.id }),
 		})
 		expect(sum1.status).toBe(200)
@@ -362,7 +369,7 @@ describe('ForumAgentsPlugin', () => {
 
 		const sum2 = await apiFetch('/api/forum/ext/forum-agents/summarize', {
 			method: 'POST',
-			headers: { 'content-type': 'application/json' },
+			headers: { 'content-type': 'application/json', 'x-test-user': alice.id },
 			body: JSON.stringify({ threadId: restThread.id }),
 		})
 		expect((await sum2.json()).cached).toBe(true)
@@ -370,7 +377,7 @@ describe('ForumAgentsPlugin', () => {
 		// 7. Translate unavailable without LLM key; succeeds + caches once secret key is stored
 		const transFail = await apiFetch('/api/forum/ext/forum-agents/translate', {
 			method: 'POST',
-			headers: { 'content-type': 'application/json' },
+			headers: { 'content-type': 'application/json', 'x-test-user': alice.id },
 			body: JSON.stringify({ postId: createdReply.id, targetLang: 'zh-CN' }),
 		})
 		expect(transFail.status).toBe(503)
@@ -382,7 +389,7 @@ describe('ForumAgentsPlugin', () => {
 		)
 		const transOk1 = await apiFetch('/api/forum/ext/forum-agents/translate', {
 			method: 'POST',
-			headers: { 'content-type': 'application/json' },
+			headers: { 'content-type': 'application/json', 'x-test-user': alice.id },
 			body: JSON.stringify({ postId: createdReply.id, targetLang: 'zh-CN' }),
 		})
 		expect(transOk1.status).toBe(200)
@@ -393,7 +400,7 @@ describe('ForumAgentsPlugin', () => {
 
 		const transOk2 = await apiFetch('/api/forum/ext/forum-agents/translate', {
 			method: 'POST',
-			headers: { 'content-type': 'application/json' },
+			headers: { 'content-type': 'application/json', 'x-test-user': alice.id },
 			body: JSON.stringify({ postId: createdReply.id, targetLang: 'zh-CN' }),
 		})
 		expect(transOk2.status).toBe(200)
@@ -485,9 +492,53 @@ describe('ForumAgentsPlugin', () => {
 
 		const sumRes = await harness.request('/api/forum/ext/forum-agents/summarize', {
 			method: 'POST',
-			headers: { 'content-type': 'application/json' },
+			headers: { 'content-type': 'application/json', 'x-test-user': adminUser.id },
 			body: JSON.stringify({ threadId: thread.id }),
 		})
 		expect(sumRes.status).toBe(200)
+	})
+
+	it('keeps bots from making bots, and ends them with their owner', async () => {
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumAgentsPlugin, { migrations: AGENTS_MIGRATIONS_DIR })
+		await harness.runtime.startAll()
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
+		const alice = (await core.ensureUser({ subject: 'test:alice', displayName: 'Alice' })).unwrap()
+		const boss = (await core.ensureUser({ subject: 'test:boss', displayName: 'Boss' })).unwrap()
+		;(await core.grantRole(boss.id, 'admin')).unwrap()
+		const talk = (
+			await core.createCategory(await core.principalOf(boss.id), { name: 'Talk' })
+		).unwrap()
+		const post = (action: string, headers: Record<string, string>, body: unknown) =>
+			harness.request(`/api/forum/ext/forum-agents/${action}`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', ...headers },
+				body: JSON.stringify(body),
+			})
+		const asAlice = { 'x-test-user': alice.id }
+		const created = await post('create-bot', asAlice, { displayName: 'Bot', handleHint: 'bot' })
+		expect(created.status).toBe(200)
+		const { token, bot } = await created.json()
+		const asBot = { authorization: `Bearer ${token}` }
+		const nested = await post('create-bot', asBot, { displayName: 'Bot 2', handleHint: 'bot-2' })
+		expect(nested.status).toBe(403)
+
+		const write = () =>
+			harness.request('/api/forum/threads', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', ...asBot },
+				body: JSON.stringify({ categoryId: talk.id, title: 'By the bot', body: 'Hello' }),
+			})
+		expect((await write()).status).toBe(201)
+		;(await core.removeUser(alice.id)).unwrap()
+		expect((await write()).status).toBe(401)
+		// What the bot wrote still says who it is.
+		expect((await core.getUser(bot.userId)).unwrap().ext?.['forum-agents']).toMatchObject({
+			bot: true,
+		})
 	})
 })

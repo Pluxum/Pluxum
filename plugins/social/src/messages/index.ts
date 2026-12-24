@@ -1,4 +1,4 @@
-import type { ForumApiService, ForumResult } from '@pluxum/core'
+import type { ForumApiService, ForumResult, ReportableMessage } from '@pluxum/core'
 import type { ForumApi } from '@pluxum/core/types'
 import {
 	failure,
@@ -6,14 +6,16 @@ import {
 	noticeDetail,
 	noticeFields,
 	placeholderUser,
+	rateSubject,
 	type Principal,
 	type UserDto,
 } from '@pluxum/domain'
 import { definePlugin, deterministicUuid, type PluginDatabase } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, asc, count, desc, eq, gt, inArray, lt, max, ne, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, lt, max, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import {
+	blocks,
 	conversations,
 	members,
 	messages,
@@ -124,6 +126,8 @@ function directKeyOf(a: string, b: string): string {
 const CONTACT_ANYONE = 'messages.contact-anyone'
 /** Lets its holders start conversations and send private messages. */
 const SEND_NODE = 'messages.send'
+/** Lets its holders rename groups and manage group membership. */
+const MANAGE_NODE = 'messages.manage'
 
 const userRef = (user: UserDto): UserRef => ({
 	id: user.id,
@@ -191,6 +195,13 @@ export class ForumMessagesPlugin extends definePlugin({
 					contextual: false,
 				},
 				{
+					node: MANAGE_NODE,
+					label: '管理群聊',
+					description: '重命名群聊以及添加或移除群成员',
+					default: 'member',
+					contextual: false,
+				},
+				{
 					node: CONTACT_ANYONE,
 					label: '私信任何人',
 					description: '不受对方「谁能私信我」设置的限制',
@@ -202,6 +213,11 @@ export class ForumMessagesPlugin extends definePlugin({
 			id: `${MESSAGES_EXT_ID}.removal`,
 			remove: ({ userId, ghostId }) => this.removeUser(userId, ghostId),
 		})
+		this.ctx.onDispose(
+			forum.registerMessageLookup((principal, messageId) =>
+				this.lookupReportableMessage(principal, messageId),
+			),
+		)
 		forum.registerUiSlots({
 			id: MESSAGES_EXT_ID,
 			slots: ['shell.actions', 'user.header', 'user.profile.tabs'],
@@ -239,6 +255,7 @@ export class ForumMessagesPlugin extends definePlugin({
 			input: z.object({
 				since: SeqQuery,
 				conversation: Id.optional(),
+				conversationSince: SeqQuery.optional(),
 				wait: z
 					.string()
 					.regex(/^[0-9]{1,2}$/)
@@ -251,6 +268,7 @@ export class ForumMessagesPlugin extends definePlugin({
 					Number(input.since),
 					input.conversation,
 					Math.min(POLL_WAIT_MAX, Number(input.wait ?? 0)),
+					input.conversationSince === undefined ? undefined : Number(input.conversationSince),
 				),
 		})
 		api.registerExtAction({
@@ -334,8 +352,11 @@ export class ForumMessagesPlugin extends definePlugin({
 			login: true,
 			input: z.object({}),
 			output: MessageSettings,
-			handle: async ({ principal }) =>
-				Result.ok({ allow: await this.allowOf(principal.userId ?? '') }),
+			handle: async ({ principal }) => {
+				if (principal.userId === null)
+					return Result.err(failure('unauthenticated', 'auth.required'))
+				return Result.ok({ allow: await this.allowOf(principal.userId) })
+			},
 		})
 		api.registerExtAction({
 			extId,
@@ -345,6 +366,33 @@ export class ForumMessagesPlugin extends definePlugin({
 			input: MessageSettings,
 			output: MessageSettings,
 			handle: ({ principal, input }) => this.setAllow(principal, input.allow),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'block',
+			method: 'POST',
+			login: true,
+			input: z.object({ userId: Id, on: z.boolean() }),
+			output: z.object({ blocked: z.boolean() }),
+			handle: ({ principal, input }) => this.setBlock(principal, input.userId, input.on),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'blocks',
+			method: 'GET',
+			login: true,
+			input: z.object({}),
+			output: z.object({ items: z.array(UserRef) }),
+			handle: ({ principal }) => this.listBlocks(principal),
+		})
+		api.registerExtAction({
+			extId,
+			action: 'block-state',
+			method: 'GET',
+			login: true,
+			input: z.object({ userId: Id }),
+			output: z.object({ blocked: z.boolean() }),
+			handle: ({ principal, input }) => this.blockState(principal, input.userId),
 		})
 	}
 
@@ -411,10 +459,11 @@ export class ForumMessagesPlugin extends definePlugin({
 		since: number,
 		conversationId: string | undefined,
 		wait: number,
+		conversationSince?: number,
 	): Promise<ForumResult<PollResult>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const open =
+		let open =
 			conversationId !== undefined &&
 			isEntityId(conversationId) &&
 			(await this.isMember(userId, conversationId))
@@ -424,25 +473,39 @@ export class ForumMessagesPlugin extends definePlugin({
 		if (latest <= since && wait > 0) {
 			this.presence.see(userId, open, Date.now() + (wait + 10) * 1000)
 			await this.hub.wait(userId, wait * 1000)
-			// The next poll follows right away; keep counting the viewer as present until then.
-			this.presence.see(userId, open, Date.now() + 10_000)
+			// Re-check membership after waiting: the user may have been removed from the group.
+			if (open !== undefined && !(await this.isMember(userId, open))) {
+				open = undefined
+				this.presence.see(userId, undefined, 0)
+			} else {
+				// The next poll follows right away; keep counting the viewer as present until then.
+				this.presence.see(userId, open, Date.now() + 10_000)
+			}
 			latest = await this.latestSeq(userId)
 		} else {
 			this.presence.see(userId, open, Date.now() + 10_000)
 		}
+		const cursor = conversationSince ?? since
+		const limit = MESSAGE_PAGE * 2
 		const fresh =
-			open === undefined || latest <= since
+			open === undefined || (conversationSince === undefined && latest <= since)
 				? []
 				: await this.ctx.db
 						.select(messageColumns)
 						.from(messages)
-						.where(and(eq(messages.conversationId, open), gt(messages.seq, since)))
+						.where(and(eq(messages.conversationId, open), gt(messages.seq, cursor)))
 						.orderBy(asc(messages.seq))
-						.limit(MESSAGE_PAGE * 2)
+						.limit(limit)
+		const fullBatch = fresh.length >= limit
+		const lastFreshSeq = fresh.at(-1)?.seq
+		const nextSeq =
+			conversationSince === undefined && fullBatch && lastFreshSeq !== undefined
+				? lastFreshSeq
+				: Math.max(latest, since)
 		return Result.ok({
-			seq: Math.max(latest, since),
+			seq: nextSeq,
 			messages: await this.messageDtos(fresh),
-			changed: latest > since,
+			changed: latest > since || fresh.length > 0,
 			unread: await this.unreadTotal(userId),
 		})
 	}
@@ -468,7 +531,7 @@ export class ForumMessagesPlugin extends definePlugin({
 		if (existing !== undefined) return Result.ok({ id: existing.id })
 		const allowed = await this.mayReach(principal, targetId)
 		if (allowed.isErr()) return Result.err(allowed.error)
-		const limited = this.limited(this.startRate, userId)
+		const limited = this.limited(this.startRate, principal)
 		if (limited) return Result.err(limited)
 		const id = await this.ctx.db.transaction(async (tx) => {
 			const [made] = await tx
@@ -514,7 +577,7 @@ export class ForumMessagesPlugin extends definePlugin({
 		if (others.value.length + 1 > GROUP_MEMBERS_MAX) {
 			return Result.err(failure('invalid', 'messages.members_max', { max: GROUP_MEMBERS_MAX }))
 		}
-		const limited = this.limited(this.startRate, userId)
+		const limited = this.limited(this.startRate, principal)
 		if (limited) return Result.err(limited)
 		const id = await this.ctx.db.transaction(async (tx) => {
 			const [made] = await tx
@@ -562,7 +625,7 @@ export class ForumMessagesPlugin extends definePlugin({
 				if (allowed.isErr()) return Result.err(allowed.error)
 			}
 		}
-		const limited = this.limited(this.sendRate, userId)
+		const limited = this.limited(this.sendRate, principal)
 		if (limited) return Result.err(limited)
 		const row = await this.ctx.db.transaction(async (tx) => {
 			const [written] = await tx
@@ -572,11 +635,11 @@ export class ForumMessagesPlugin extends definePlugin({
 			if (written === undefined) throw new Error('Message insert returned no row')
 			await tx
 				.update(conversations)
-				.set({ lastSeq: written.seq })
+				.set({ lastSeq: sql`greatest(${conversations.lastSeq}, ${written.seq})` })
 				.where(eq(conversations.id, conversation.id))
 			await tx
 				.update(members)
-				.set({ lastReadSeq: written.seq })
+				.set({ lastReadSeq: sql`greatest(${members.lastReadSeq}, ${written.seq})` })
 				.where(and(eq(members.conversationId, conversation.id), eq(members.userId, userId)))
 			return written
 		})
@@ -714,6 +777,65 @@ export class ForumMessagesPlugin extends definePlugin({
 		return Result.ok({ allow })
 	}
 
+	async setBlock(
+		principal: Principal,
+		targetRef: string,
+		on: boolean,
+	): Promise<ForumResult<Readonly<{ blocked: boolean }>>> {
+		const userId = principal.userId
+		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		const target = await this.forum.getUser(targetRef, principal)
+		if (target.isErr()) return Result.err(target.error)
+		const targetId = target.value.id
+		if (targetId === userId) return Result.err(failure('invalid', 'messages.self'))
+		if (on) {
+			await this.ctx.db
+				.insert(blocks)
+				.values({ blockerId: userId, blockedId: targetId })
+				.onConflictDoNothing()
+		} else {
+			await this.ctx.db
+				.delete(blocks)
+				.where(and(eq(blocks.blockerId, userId), eq(blocks.blockedId, targetId)))
+		}
+		return Result.ok({ blocked: on })
+	}
+
+	async listBlocks(principal: Principal): Promise<ForumResult<Readonly<{ items: UserRef[] }>>> {
+		const userId = principal.userId
+		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		const rows = await this.ctx.db
+			.select({ blockedId: blocks.blockedId })
+			.from(blocks)
+			.where(eq(blocks.blockerId, userId))
+			.orderBy(desc(blocks.createdAt))
+			.limit(200)
+		const map = await this.users(rows.map((row) => row.blockedId))
+		const items = rows.map(
+			(row) => map.get(row.blockedId) ?? userRef(placeholderUser(row.blockedId)),
+		)
+		return Result.ok({ items })
+	}
+
+	async blockState(
+		principal: Principal,
+		targetRef: string,
+	): Promise<ForumResult<Readonly<{ blocked: boolean }>>> {
+		const userId = principal.userId
+		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
+		const target = await this.forum.getUser(targetRef, principal)
+		if (target.isErr()) return Result.err(target.error)
+		return Result.ok({ blocked: await this.hasBlocked(userId, target.value.id) })
+	}
+
+	private async hasBlocked(blockerId: string, blockedId: string): Promise<boolean> {
+		const [row] = await this.ctx.db
+			.select({ blockedId: blocks.blockedId })
+			.from(blocks)
+			.where(and(eq(blocks.blockerId, blockerId), eq(blocks.blockedId, blockedId)))
+		return row !== undefined
+	}
+
 	// ── Helpers ────────────────────────────────────────────────────────────
 
 	/** The signed-in member, when they may write at all (a ban stops messages too). */
@@ -725,24 +847,33 @@ export class ForumMessagesPlugin extends definePlugin({
 		return Result.ok(principal.userId)
 	}
 
-	private limited(window: RateWindow, userId: string) {
-		const seconds = window.take(userId)
+	private limited(window: RateWindow, principal: Principal) {
+		// A bot spends its owner's allowance.
+		const seconds = window.take(rateSubject(principal) ?? '')
 		return seconds === 0
 			? null
 			: failure('rate_limited', 'rate.limited', { bucket: 'messages', seconds })
 	}
 
-	/** Whether the viewer may start talking to `targetId`, as the target's setting says. */
+	/** Whether the viewer may start talking to `targetId`, as blocks and the target's setting say. */
 	private async mayReach(principal: Principal, targetId: string): Promise<ForumResult<void>> {
 		if (targetId === principal.userId) return Result.err(failure('invalid', 'messages.self'))
 		if (targetId === (await this.forum.findGhostId())) {
 			return Result.err(failure('forbidden', 'permission.denied'))
 		}
+		const viewerId = principal.userId ?? ''
+		if (await this.hasBlocked(viewerId, targetId)) {
+			return Result.err(failure('forbidden', 'messages.blocked'))
+		}
 		if (this.forum.can(principal, CONTACT_ANYONE)) return Result.ok(undefined)
+		// A block reads like a closed inbox, so it is not given away.
+		if (await this.hasBlocked(targetId, viewerId)) {
+			return Result.err(failure('forbidden', 'messages.closed'))
+		}
 		const allow = await this.allowOf(targetId)
 		if (allow === 'nobody') return Result.err(failure('forbidden', 'messages.closed'))
 		if (allow === 'following') {
-			const follows = await this.forum.followsUser(targetId, principal.userId ?? '')
+			const follows = await this.forum.followsUser(targetId, viewerId)
 			// Without a follow plugin there is no one to follow: the setting cannot be met, so it lapses.
 			if (follows === false) return Result.err(failure('forbidden', 'messages.closed'))
 		}
@@ -790,6 +921,11 @@ export class ForumMessagesPlugin extends definePlugin({
 	}
 
 	private async ownedGroup(principal: Principal, conversationId: string) {
+		const writer = this.writer(principal)
+		if (writer.isErr()) return writer
+		if (!this.forum.can(principal, MANAGE_NODE)) {
+			return Result.err(failure('forbidden', 'permission.denied'))
+		}
 		const found = await this.membership(principal, conversationId)
 		if (found.isErr()) return found
 		const { conversation } = found.value
@@ -951,8 +1087,13 @@ export class ForumMessagesPlugin extends definePlugin({
 		author: UserRef,
 		memberRows: readonly Readonly<{ userId: string; lastReadSeq: number }>[],
 	): Promise<void> {
+		const mutedBy = await this.ctx.db
+			.select({ id: blocks.blockerId })
+			.from(blocks)
+			.where(eq(blocks.blockedId, message.authorId))
+		const muted = new Set(mutedBy.map((row) => row.id))
 		for (const member of memberRows) {
-			if (member.userId === message.authorId) continue
+			if (member.userId === message.authorId || muted.has(member.userId)) continue
 			if (this.presence.isLooking(member.userId, message.conversationId)) continue
 			try {
 				// oxlint-disable-next-line no-await-in-loop -- a conversation is at most twenty people.
@@ -990,6 +1131,34 @@ export class ForumMessagesPlugin extends definePlugin({
 		}
 	}
 
+	/**
+	 * Returns a single message strictly when `principal` is a current member of its conversation.
+	 * Intentionally omits `conversationId` and neighbor messages so moderation only sees the reported line.
+	 */
+	private async lookupReportableMessage(
+		principal: Principal,
+		messageId: string,
+	): Promise<ReportableMessage | null> {
+		if (principal.userId === null || !isEntityId(messageId)) return null
+		const [row] = await this.ctx.db
+			.select({
+				id: messages.id,
+				authorId: messages.authorId,
+				body: messages.body,
+			})
+			.from(messages)
+			.innerJoin(
+				members,
+				and(
+					eq(members.conversationId, messages.conversationId),
+					eq(members.userId, principal.userId),
+				),
+			)
+			.where(eq(messages.id, messageId))
+			.limit(1)
+		return row ?? null
+	}
+
 	private async removeUser(userId: string, ghostId: string): Promise<void> {
 		await this.ctx.db.transaction(async (tx) => {
 			const groups = await tx
@@ -1005,6 +1174,7 @@ export class ForumMessagesPlugin extends definePlugin({
 			// What they wrote stays, under Ghost, like their posts.
 			await tx.update(messages).set({ authorId: ghostId }).where(eq(messages.authorId, userId))
 			await tx.delete(messageSettings).where(eq(messageSettings.userId, userId))
+			await tx.delete(blocks).where(or(eq(blocks.blockerId, userId), eq(blocks.blockedId, userId)))
 		})
 	}
 }

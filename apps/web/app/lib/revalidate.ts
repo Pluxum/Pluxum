@@ -19,10 +19,13 @@ function isExplicitRevalidate({
 }
 
 /**
- * Query parameters that only say which panel of a page is open, by page. They select among data the
- * page already has, so a change of them alone loads nothing and keeps the page's scroll.
+ * Query parameters that only say which panel of a page is open or how its list is filtered, by page.
+ * They select among data the page already has, so a change of them alone loads nothing and keeps the
+ * page's scroll.
  */
-const PANEL_PARAMS: Readonly<Record<string, readonly string[]>> = { '/admin/plugins': ['plugin'] }
+const PANEL_PARAMS: Readonly<Record<string, readonly string[]>> = {
+	'/admin/plugins': ['plugin', 'q', 'status', 'configurable'],
+}
 
 /** The page's path and query without what only selects a panel of it. */
 export function pageKeyOf(pathname: string, search: string): string {

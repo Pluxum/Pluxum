@@ -13,6 +13,7 @@ export const ENTITY_NAMES = [
 	'notification',
 	'file',
 	'conversation',
+	'message',
 	'tag',
 	'collection',
 	'poll',
@@ -61,8 +62,20 @@ export const RATE_BUCKETS = [
 	'resets',
 	'messages',
 	'reports',
+	'previews',
+	'searches',
+	'reactions',
+	'follows',
+	'annotations',
+	'uploads',
+	'ai',
+	'actions',
 ] as const
 export type RateBucket = (typeof RATE_BUCKETS)[number]
+
+/** Things an account may only have so many of (`quota.reached`). */
+export const QUOTA_NAMES = ['bots', 'tokens', 'webhooks', 'scheduled', 'attachments'] as const
+export type QuotaName = (typeof QUOTA_NAMES)[number]
 
 /** Every error key and the parameters it takes (`undefined`: none). */
 export type ErrorSpecs = {
@@ -73,6 +86,7 @@ export type ErrorSpecs = {
 	'request.unparsable': undefined
 	'request.method': undefined
 	'request.cross_site': undefined
+	'request.too_large': undefined
 	'route.not_found': undefined
 	'server.internal': undefined
 	'login.unavailable': undefined
@@ -103,6 +117,7 @@ export type ErrorSpecs = {
 	'role.outranked': undefined
 	'role.grant_unheld': undefined
 	'role.last_admin': undefined
+	'role.admin_lockout': undefined
 	'role.expiry_invalid': undefined
 	'permission.node_invalid': undefined
 	'account.invalid_subject': undefined
@@ -126,17 +141,21 @@ export type ErrorSpecs = {
 	'category.stream_undeletable': undefined
 	'category.not_empty': undefined
 	'category.kind_changed': undefined
+	'category.slug_anonymous': undefined
 	'thread.note_no_title': undefined
 	'thread.note_untitled': undefined
 	'thread.convert_needs_title': undefined
 	'thread.topic_not_to_stream': undefined
 	'thread.locked': undefined
+	'thread.move_exposes': undefined
 	'post.opening_undeletable': undefined
+	'post.edited_meanwhile': undefined
 	// Following, solved answers
 	'follow.self': undefined
 	// Messages
 	'messages.self': undefined
 	'messages.closed': undefined
+	'messages.blocked': undefined
 	'messages.members_max': { max: number }
 	'solved.not_allowed': undefined
 	'solved.note': undefined
@@ -162,11 +181,13 @@ export type ErrorSpecs = {
 	'bounty.already_exists': undefined
 	'bounty.not_open': undefined
 	'bounty.invalid_amount': { min: number; max: number }
+	'bounty.anonymous': undefined
 	'schedule.in_past': undefined
 	'schedule.too_far': { days: number }
 	'capsule.already_exists': undefined
 	'capsule.locked_edit': undefined
 	'anonymous.disabled': undefined
+	'anonymous.unavailable': undefined
 	'activitypub.disabled': undefined
 	'activitypub.blocked_domain': undefined
 	'activitypub.remote_error': undefined
@@ -175,19 +196,25 @@ export type ErrorSpecs = {
 	// Moderation
 	'ban.cannot_post': undefined
 	'ban.cannot_act': undefined
+	/** `until`: an ISO time, or empty for a permanent ban. */
+	'ban.cannot_sign_in': { until: string }
 	'ban.self': undefined
 	'ban.admin': undefined
 	'ban.outranked': undefined
 	'ban.duration': undefined
 	'content.banned_words': undefined
 	'report.no_target': undefined
+	'report.self': undefined
 	'report.duplicate': undefined
 	'report.bad_status': undefined
+	'report.handled': undefined
+	'report.undeletable': undefined
 	// The plugin market's review desk
 	'market.outdated': undefined
 	'market.range_invalid': undefined
 	// Rate limits: `seconds` is how long to wait, rounded up
 	'rate.limited': { bucket: RateBucket; seconds: number }
+	'quota.reached': { what: QuotaName; max: number }
 	// Uploads: `limit` is a ready size such as "5 MiB"; `types` is comma separated
 	'upload.avatar_unreadable': undefined
 	'upload.avatar_too_large': { limit: string }
@@ -219,6 +246,7 @@ const ENTITY_TEXT: Readonly<Record<EntityName, string>> = {
 	notification: '通知',
 	file: '文件',
 	conversation: '会话',
+	message: '私信',
 	tag: '话题',
 	collection: '收藏夹',
 	poll: '投票',
@@ -265,6 +293,22 @@ const BUCKET_TEXT: Readonly<Record<RateBucket, string>> = {
 	resets: '重设密码',
 	messages: '发私信',
 	reports: '举报',
+	previews: '预览',
+	searches: '搜索',
+	reactions: '表态',
+	follows: '关注',
+	annotations: '批注',
+	uploads: '上传',
+	ai: '使用 AI',
+	actions: '操作',
+}
+
+const QUOTA_TEXT: Readonly<Record<QuotaName, string>> = {
+	bots: '机器人账号',
+	tokens: '访问令牌',
+	webhooks: 'Webhook',
+	scheduled: '待发布的定时内容',
+	attachments: '附件',
 }
 
 /** "30 秒" / "5 分钟" / "2 小时", rounded up. */
@@ -285,6 +329,7 @@ export const ERROR_TEXT: Texts = {
 	'request.unparsable': () => '请求内容无法解析',
 	'request.method': () => '请求方法不支持',
 	'request.cross_site': () => '不允许跨站请求',
+	'request.too_large': () => '提交的内容过大',
 	'route.not_found': () => '接口不存在',
 	'server.internal': () => '服务器内部错误',
 	'login.unavailable': () => '登录服务暂时不可用，请稍后再试',
@@ -316,6 +361,7 @@ export const ERROR_TEXT: Texts = {
 	'role.outranked': () => '只能管理权重低于你的角色和账号',
 	'role.grant_unheld': () => '只能授予你自己拥有的权限',
 	'role.last_admin': () => '不能移除最后一位管理员',
+	'role.admin_lockout': () => '这样改会让管理员失去后台或角色管理权限，未保存',
 	'role.expiry_invalid': () => '到期时间必须晚于现在',
 	'permission.node_invalid': () => '权限节点格式无效',
 	'account.invalid_subject': () => '无效的账号标识',
@@ -336,15 +382,19 @@ export const ERROR_TEXT: Texts = {
 	'category.stream_undeletable': () => '动态版块不能删除',
 	'category.not_empty': () => '版块内已有主题，不能删除',
 	'category.kind_changed': () => '版块类型已变化，请重试',
+	'category.slug_anonymous': () => '匿名设置按标识登记了这个版块，请先在匿名设置里移除它再改标识',
 	'thread.note_no_title': () => '动态不需要标题',
 	'thread.note_untitled': () => '动态没有标题',
 	'thread.convert_needs_title': () => '转为主题帖需要一个标题',
 	'thread.topic_not_to_stream': () => '主题帖不能移到动态里',
 	'thread.locked': () => '主题已锁定，不能回复',
+	'thread.move_exposes': () => '能看到目标版块的人更多，只有版主可以这样移动主题',
 	'post.opening_undeletable': () => '主楼不能单独删除，请删除整个主题',
+	'post.edited_meanwhile': () => '这条帖子在你编辑期间被改过，请核对后再保存',
 	'follow.self': () => '不能关注自己',
 	'messages.self': () => '不能给自己发私信',
 	'messages.closed': () => '对方不接收你的私信',
+	'messages.blocked': () => '你已屏蔽对方，解除屏蔽后才能发私信',
 	'messages.members_max': ({ max }) => `群聊最多 ${max} 人`,
 	'solved.not_allowed': () => '只有楼主或版主可以采纳答案',
 	'solved.note': () => '动态不能采纳答案',
@@ -370,10 +420,12 @@ export const ERROR_TEXT: Texts = {
 	'bounty.already_exists': () => '这个主题已经发起过悬赏了',
 	'bounty.not_open': () => '该悬赏已结束或已取消',
 	'bounty.invalid_amount': ({ min, max }) => `悬赏积分需在 ${min} 到 ${max} 之间`,
+	'bounty.anonymous': () => '匿名主题不支持悬赏',
 	'schedule.in_past': () => '计划时间必须晚于当前时间',
 	'schedule.too_far': ({ days }) => `计划时间不能超过 ${days} 天后`,
 	'capsule.already_exists': () => '这个帖子已经封存为时间胶囊了',
 	'capsule.locked_edit': () => '时间胶囊在解锁前不能编辑正文',
+	'anonymous.unavailable': () => '这个版块默认匿名，但匿名功能现在不可用，请稍后再发',
 	'anonymous.disabled': () => '当前不允许将已有主题切换为匿名树洞',
 	'activitypub.disabled': () => '联邦功能（ActivityPub）当前未启用',
 	'activitypub.blocked_domain': () => '该联邦域名已被屏蔽',
@@ -382,18 +434,24 @@ export const ERROR_TEXT: Texts = {
 	'feature.disabled': () => '该功能当前未启用',
 	'ban.cannot_post': () => '账号已被封禁，无法发帖或编辑内容',
 	'ban.cannot_act': () => '账号已被封禁，无法执行此操作',
+	'ban.cannot_sign_in': ({ until }) =>
+		until ? `账号已封禁至 ${until}，无法登录` : '账号已被永久封禁，无法登录',
 	'ban.self': () => '不能封禁自己',
 	'ban.admin': () => '不能封禁管理员',
 	'ban.outranked': () => '只能封禁角色权重低于你的账号',
 	'ban.duration': () => '封禁时长必须大于 0',
 	'content.banned_words': () => '内容包含违禁词，请修改后再提交',
 	'report.no_target': () => '缺少举报目标',
+	'report.self': () => '不能举报自己发送的消息',
 	'report.duplicate': () => '你已举报过该内容，正在等待处理',
 	'report.bad_status': () => '无效的举报状态筛选',
+	'report.handled': () => '这条举报已经被处理过了',
+	'report.undeletable': () => '私信内容不能由审核队列删除',
 	'market.outdated': () => '这一项已经被处理过了，请刷新页面',
 	'market.range_invalid': () => '受影响的版本不是有效的 semver 范围，例如 <1.2.3',
 	'rate.limited': ({ bucket, seconds }) =>
 		`${BUCKET_TEXT[bucket]}太频繁了，请 ${waitText(seconds)}后再试`,
+	'quota.reached': ({ what, max }) => `最多只能有 ${max} 个${QUOTA_TEXT[what]}`,
 	'upload.avatar_unreadable': () => '图片数据无法解析',
 	'upload.avatar_too_large': ({ limit }) => `头像图片不能超过 ${limit}`,
 	'upload.avatar_type': () => '头像仅支持 PNG、JPEG、WebP 或 GIF 图片',

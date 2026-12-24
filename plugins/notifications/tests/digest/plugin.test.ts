@@ -5,7 +5,7 @@ import {
 	createForumTestClient as client,
 	createTestRuntime,
 } from '@pluxum/runtime/testing'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '../../src/index.ts'
 
 const FakeAuth = createFakeAuthPlugin({ publicOrigin: 'https://forum.example' })
@@ -70,12 +70,20 @@ describe('ForumDigestPlugin', () => {
 			})
 		).unwrap()
 
-		// Initial touch sets watermark before the new posts.
-		const t0 = new Date(Date.now() - 48 * 3_600_000).toISOString()
+		// Initial touch sets watermark before the new posts using the server clock (ignores client nowIso).
+		const now = Date.now()
+		const t0 = now - 48 * 3_600_000
 		const bobsThread = (
 			await core.createThread(bobP, { categoryId: talk.id, title: 'Bobs Topic', body: 'hello' })
 		).unwrap()
-		await client(harness, bob.id).post('/ext/forum-digest/touch', { nowIso: t0 })
+		const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(t0)
+		try {
+			await client(harness, bob.id).post('/ext/forum-digest/touch', {
+				nowIso: new Date(now).toISOString(),
+			})
+		} finally {
+			nowSpy.mockRestore()
+		}
 
 		// While Bob is away: reply to Bob's thread, a public thread, and a secret thread.
 		await core.createPost(adminP, {
@@ -90,9 +98,7 @@ describe('ForumDigestPlugin', () => {
 		})
 
 		// Bob returns 48h later -> triggers away recap; secret thread is excluded.
-		const touchedBack = await client(harness, bob.id).post('/ext/forum-digest/touch', {
-			nowIso: new Date().toISOString(),
-		})
+		const touchedBack = await client(harness, bob.id).post('/ext/forum-digest/touch', {})
 		expect(touchedBack.body.awaySince).toBeTruthy()
 
 		const recap = await client(harness, bob.id).get('/ext/forum-digest/recap')

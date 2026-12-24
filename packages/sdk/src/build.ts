@@ -243,6 +243,7 @@ export function extractPluginMetadataFromSource(
 	}
 
 	const localDefineNames = new Set<string>(['definePlugin'])
+	let sawSdkImport = false
 	const sdkNamespaces = new Set<string>()
 	const calls: AstNode[] = []
 
@@ -252,7 +253,10 @@ export function extractPluginMetadataFromSource(
 		if (node.type === 'ImportDeclaration' && isAstNode(node.source)) {
 			const source = readStaticString(node.source)
 			if (source === '@pluxum/sdk' && Array.isArray(node.specifiers)) {
-				localDefineNames.clear()
+				if (!sawSdkImport) {
+					localDefineNames.clear()
+					sawSdkImport = true
+				}
 				for (const spec of node.specifiers) {
 					if (!isAstNode(spec)) continue
 					if (

@@ -34,6 +34,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'request.unparsable': (i18n) => t(i18n)`请求内容无法解析`,
 	'request.method': (i18n) => t(i18n)`请求方法不支持`,
 	'request.cross_site': (i18n) => t(i18n)`不允许跨站请求`,
+	'request.too_large': (i18n) => t(i18n)`提交的内容过大`,
 	'route.not_found': (i18n) => t(i18n)`接口不存在`,
 	'server.internal': (i18n) => t(i18n)`服务器内部错误`,
 	'login.unavailable': (i18n) => t(i18n)`登录服务暂不可用`,
@@ -50,6 +51,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 			notification: '通知',
 			file: '文件',
 			conversation: '会话',
+			message: '私信',
 			tag: '话题',
 			collection: '收藏夹',
 			poll: '投票',
@@ -114,6 +116,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'role.outranked': (i18n) => t(i18n)`只能管理权重低于你的角色和账号`,
 	'role.grant_unheld': (i18n) => t(i18n)`只能授予你自己拥有的权限`,
 	'role.last_admin': (i18n) => t(i18n)`不能移除最后一位管理员`,
+	'role.admin_lockout': (i18n) => t(i18n)`这样改会让管理员失去后台或角色管理权限，未保存`,
 	'role.expiry_invalid': (i18n) => t(i18n)`到期时间必须晚于现在`,
 	'permission.node_invalid': (i18n) => t(i18n)`权限节点格式无效`,
 	'account.invalid_subject': (i18n) => t(i18n)`无效的账号标识`,
@@ -140,15 +143,20 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'category.stream_undeletable': (i18n) => t(i18n)`动态版块不能删除`,
 	'category.not_empty': (i18n) => t(i18n)`版块内已有主题，不能删除`,
 	'category.kind_changed': (i18n) => t(i18n)`版块类型已变化，请重试`,
+	'category.slug_anonymous': (i18n) =>
+		t(i18n)`匿名设置按标识登记了这个版块，请先在匿名设置里移除它再改标识`,
 	'thread.note_no_title': (i18n) => t(i18n)`动态不需要标题`,
 	'thread.note_untitled': (i18n) => t(i18n)`动态没有标题`,
 	'thread.convert_needs_title': (i18n) => t(i18n)`转为主题帖需要一个标题`,
 	'thread.topic_not_to_stream': (i18n) => t(i18n)`主题帖不能移到动态里`,
 	'thread.locked': (i18n) => t(i18n)`主题已锁定，不能回复`,
+	'thread.move_exposes': (i18n) => t(i18n)`能看到目标版块的人更多，只有版主可以这样移动主题`,
 	'post.opening_undeletable': (i18n) => t(i18n)`主楼不可单独删除，请删除主题`,
+	'post.edited_meanwhile': (i18n) => t(i18n)`这条帖子在你编辑期间被改过，请核对后再保存`,
 	'follow.self': (i18n) => t(i18n)`不能关注自己`,
 	'messages.self': (i18n) => t(i18n)`不能给自己发私信`,
 	'messages.closed': (i18n) => t(i18n)`对方不接收你的私信`,
+	'messages.blocked': (i18n) => t(i18n)`你已屏蔽对方，解除屏蔽后才能发私信`,
 	'messages.members_max': (i18n, params) => {
 		const max = count(params, 'max')
 		return t(i18n)`群聊最多 ${max} 人`
@@ -203,6 +211,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 		const max = count(params, 'max')
 		return t(i18n)`悬赏积分需在 ${min} 到 ${max} 之间`
 	},
+	'bounty.anonymous': (i18n) => t(i18n)`匿名主题不支持悬赏`,
 	'schedule.in_past': (i18n) => t(i18n)`计划时间必须晚于现在`,
 	'schedule.too_far': (i18n, params) => {
 		const days = count(params, 'days')
@@ -210,6 +219,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	},
 	'capsule.already_exists': (i18n) => t(i18n)`该帖已是时间胶囊`,
 	'capsule.locked_edit': (i18n) => t(i18n)`时间胶囊在解锁前不能编辑正文`,
+	'anonymous.unavailable': (i18n) => t(i18n)`这个版块默认匿名，但匿名功能现在不可用，请稍后再发`,
 	'anonymous.disabled': (i18n) => t(i18n)`当前不允许开启匿名树洞`,
 	'activitypub.disabled': (i18n) => t(i18n)`联邦功能当前未启用`,
 	'activitypub.blocked_domain': (i18n) => t(i18n)`该联邦域名已被屏蔽`,
@@ -218,14 +228,26 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'feature.disabled': (i18n) => t(i18n)`该功能当前未启用`,
 	'ban.cannot_post': (i18n) => t(i18n)`账号已封禁，无法发帖或编辑`,
 	'ban.cannot_act': (i18n) => t(i18n)`账号已封禁，无法操作`,
+	'ban.cannot_sign_in': (i18n, params) => {
+		const until = new Date(text(params, 'until'))
+		if (Number.isNaN(until.getTime())) return t(i18n)`账号已被永久封禁，无法登录`
+		const when = new Intl.DateTimeFormat(i18n.locale, {
+			dateStyle: 'medium',
+			timeStyle: 'short',
+		}).format(until)
+		return t(i18n)`账号已封禁至 ${when}，无法登录`
+	},
 	'ban.self': (i18n) => t(i18n)`不能封禁自己`,
 	'ban.admin': (i18n) => t(i18n)`不能封禁管理员`,
 	'ban.outranked': (i18n) => t(i18n)`只能封禁角色权重低于你的账号`,
 	'ban.duration': (i18n) => t(i18n)`封禁时长必须大于 0`,
 	'content.banned_words': (i18n) => t(i18n)`内容含违禁词`,
 	'report.no_target': (i18n) => t(i18n)`缺少举报目标`,
+	'report.self': (i18n) => t(i18n)`不能举报自己发送的消息`,
 	'report.duplicate': (i18n) => t(i18n)`已举报，等待处理`,
 	'report.bad_status': (i18n) => t(i18n)`无效的举报状态筛选`,
+	'report.handled': (i18n) => t(i18n)`这条举报已经被处理过了`,
+	'report.undeletable': (i18n) => t(i18n)`私信内容不能由审核队列删除`,
 	'market.outdated': (i18n) => t(i18n)`这一项已经被处理过了，请刷新页面`,
 	'market.range_invalid': (i18n) => t(i18n)`受影响的版本不是有效的 semver 范围，例如 <1.2.3`,
 	'rate.limited': (i18n, params) => {
@@ -239,10 +261,29 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 			resets: '重设密码',
 			messages: '发私信',
 			reports: '举报',
+			previews: '预览',
+			searches: '搜索',
+			reactions: '表态',
+			follows: '关注',
+			annotations: '批注',
+			uploads: '上传',
+			ai: '使用 AI',
 			other: '操作',
 		})}`
 		const wait = waitText(i18n, count(params, 'seconds'))
 		return t(i18n)`${what}过于频繁，请 ${wait}后再试`
+	},
+	'quota.reached': (i18n, params) => {
+		const max = count(params, 'max')
+		const what = t(i18n)`${select(text(params, 'what'), {
+			bots: '机器人账号',
+			tokens: '访问令牌',
+			webhooks: 'Webhook',
+			scheduled: '待发布的定时内容',
+			attachments: '附件',
+			other: '项目',
+		})}`
+		return t(i18n)`最多只能有 ${max} 个${what}`
 	},
 	'upload.avatar_unreadable': (i18n) => t(i18n)`图片数据无法解析`,
 	'upload.avatar_too_large': (i18n, params) => {

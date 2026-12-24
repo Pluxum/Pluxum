@@ -7,6 +7,8 @@ export const GHOST_SUBJECT = 'forum:ghost'
 export const GHOST_HANDLE = 'ghost'
 export const GHOST_DISPLAY_NAME = 'Ghost'
 
+const REMOVAL_ATTEMPTS = 3
+
 /** Open registry of user removal handlers, scoped like the other registries to a generation. */
 export class UserRemovalRegistry {
 	private readonly entries = new Map<string, UserRemovalContribution>()
@@ -26,21 +28,28 @@ export class UserRemovalRegistry {
 		}
 	}
 
-	ids(): string[] {
-		return [...this.entries.keys()]
-	}
-
-	/** Runs every handler one after another; a failing one is reported and the rest still run. */
+	/**
+	 * Runs every handler one after another. The account is gone by then and nothing comes back to
+	 * this later, so a failing one is tried again before it is reported; the rest still run.
+	 */
 	async run(
 		removal: UserRemoval,
 		onFailure: (error: unknown, contributionId: string) => void,
 	): Promise<void> {
 		for (const entry of this.entries.values()) {
-			try {
-				// oxlint-disable-next-line no-await-in-loop -- handlers run one at a time on purpose.
-				await entry.remove(removal)
-			} catch (error) {
-				onFailure(error, entry.id)
+			for (let attempt = 1; ; attempt++) {
+				try {
+					// oxlint-disable-next-line no-await-in-loop -- handlers run one at a time on purpose.
+					await entry.remove(removal)
+					break
+				} catch (error) {
+					if (attempt >= REMOVAL_ATTEMPTS) {
+						onFailure(error, entry.id)
+						break
+					}
+					// oxlint-disable-next-line no-await-in-loop -- waiting is the point.
+					await new Promise((resolve) => setTimeout(resolve, 200 * attempt))
+				}
 			}
 		}
 	}

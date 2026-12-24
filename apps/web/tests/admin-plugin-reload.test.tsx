@@ -49,7 +49,6 @@ afterEach(async () => {
 async function open(plugins: Plugins, refresh: () => Promise<void> | void = () => {}) {
 	let loads = 0
 	const loaderData: PageProps['loaderData'] = {
-		available: true,
 		epoch: 1,
 		safeMode: false,
 		restartSuggested: false,
@@ -59,8 +58,6 @@ async function open(plugins: Plugins, refresh: () => Promise<void> | void = () =
 		safetyList: null,
 		sudo: { active: true, remainingMs: 60_000, methods: ['password'] },
 		sudoCallback: null,
-		initialStatus: '',
-		initialQuery: '',
 		initialPlugin: '',
 	}
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page reads only `loaderData`

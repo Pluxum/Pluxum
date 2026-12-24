@@ -5,7 +5,7 @@ import {
 	createForumTestClient as client,
 	createTestRuntime,
 } from '@pluxum/runtime/testing'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
 	ForumMessagesPlugin,
 	GROUP_MEMBERS_MAX,
@@ -261,5 +261,95 @@ describe('ForumMessagesPlugin', () => {
 			(await asAlice.post(`${EXT}/send`, { conversationId: id, body: 'blocked' })).status,
 		).toBe(403)
 		expect((await asAlice.post(`${EXT}/start`, { userId: bob.id })).status).toBe(403)
+	})
+
+	it('lets a member block another, in direct messages and when adding to groups', async () => {
+		await using env = await setUp()
+		const { harness, delivered, admin, alice, bob, carol } = env
+		const asAlice = client(harness, alice.id)
+		const asBob = client(harness, bob.id)
+		const id: string = (await asAlice.post(`${EXT}/start`, { userId: bob.id })).body.id
+		const send = (from: typeof asAlice) =>
+			from.post(`${EXT}/send`, { conversationId: id, body: 'hi' })
+
+		expect((await asBob.post(`${EXT}/block`, { userId: alice.id, on: true })).body).toEqual({
+			blocked: true,
+		})
+		expect((await asBob.get(`${EXT}/block-state?userId=${alice.id}`)).body).toEqual({
+			blocked: true,
+		})
+		// The blocked side reads it as a closed inbox; the blocker is told to unblock first.
+		expect((await send(asAlice)).body.error.key).toBe('messages.closed')
+		expect((await send(asBob)).body.error.key).toBe('messages.blocked')
+		expect(delivered).toHaveLength(0)
+		const group = await asAlice.post(`${EXT}/group`, { title: '', memberIds: [bob.id, carol.id] })
+		expect(group.status).toBe(403)
+
+		// Blocking does not keep moderators out.
+		await asBob.post(`${EXT}/block`, { userId: admin.id, on: true })
+		const asAdmin = client(harness, admin.id)
+		const official = (await asAdmin.post(`${EXT}/start`, { userId: bob.id })).body.id
+		expect(
+			(await asAdmin.post(`${EXT}/send`, { conversationId: official, body: 'hello' })).status,
+		).toBe(200)
+
+		await asBob.post(`${EXT}/block`, { userId: alice.id, on: false })
+		expect((await send(asAlice)).status).toBe(200)
+	})
+
+	it('sends no notice to someone about a group message by a person they blocked', async () => {
+		await using env = await setUp()
+		const { harness, delivered, alice, bob, carol } = env
+		const asAlice = client(harness, alice.id)
+		const id: string = (
+			await asAlice.post(`${EXT}/group`, { title: 'G', memberIds: [bob.id, carol.id] })
+		).body.id
+		await client(harness, bob.id).post(`${EXT}/block`, { userId: alice.id, on: true })
+		await asAlice.post(`${EXT}/send`, { conversationId: id, body: 'hi all' })
+		await vi.waitFor(() => expect(delivered.map((n) => n.recipientId)).toEqual([carol.id]))
+	})
+
+	it('stops showing a group to someone removed while their poll waits', async () => {
+		await using env = await setUp()
+		const { harness, alice, bob, carol } = env
+		const asAlice = client(harness, alice.id)
+		const id: string = (
+			await asAlice.post(`${EXT}/group`, { title: 'G', memberIds: [bob.id, carol.id] })
+		).body.id
+		const waiting = client(harness, bob.id).get(`${EXT}/poll?since=0&conversation=${id}&wait=2`)
+		await new Promise((resolve) => setTimeout(resolve, 300))
+		await asAlice.post(`${EXT}/members`, { conversationId: id, remove: [bob.id] })
+		await asAlice.post(`${EXT}/send`, { conversationId: id, body: 'after bob left' })
+		expect((await waiting).body.messages).toEqual([])
+	})
+
+	it('exposes only the single reported message to current conversation members via lookupReportableMessage', async () => {
+		await using env = await setUp()
+		const { harness, core, admin, alice, bob, carol } = env
+		const asAlice = client(harness, alice.id)
+		const id: string = (
+			await asAlice.post(`${EXT}/group`, { title: '私密群', memberIds: [bob.id] })
+		).body.id
+		const first = (await asAlice.post(`${EXT}/send`, { conversationId: id, body: '普通消息' })).body
+		const second = (await asAlice.post(`${EXT}/send`, { conversationId: id, body: '违规私信' }))
+			.body
+
+		const bobPrincipal = await core.principalOf(bob.id)
+		const carolPrincipal = await core.principalOf(carol.id)
+		const adminPrincipal = await core.principalOf(admin.id)
+
+		// Current member sees only that single message without conversationId or other messages.
+		const found = await core.lookupReportableMessage(bobPrincipal, second.id)
+		expect(found).toEqual({ id: second.id, authorId: alice.id, body: '违规私信' })
+		expect(found).not.toHaveProperty('conversationId')
+
+		// Non-member and even an admin outside the conversation get null.
+		expect(await core.lookupReportableMessage(carolPrincipal, second.id)).toBeNull()
+		expect(await core.lookupReportableMessage(adminPrincipal, second.id)).toBeNull()
+		expect(await core.lookupReportableMessage(adminPrincipal, first.id)).toBeNull()
+
+		// Once removed from the group, former member can no longer look up the message.
+		await asAlice.post(`${EXT}/members`, { conversationId: id, remove: [bob.id] })
+		expect(await core.lookupReportableMessage(bobPrincipal, second.id)).toBeNull()
 	})
 })

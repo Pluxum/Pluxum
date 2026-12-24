@@ -29,6 +29,8 @@ const DraftKey = z
 export const DraftState = z.object({
 	key: z.string(),
 	body: z.string(),
+	/** What the client gave as the version it was written over; null when it gave none. */
+	base: z.string().nullable(),
 	/** When it was last saved; null when there is none. */
 	updatedAt: z.string().nullable(),
 })
@@ -38,21 +40,25 @@ const SaveInput = z.object({
 	key: DraftKey,
 	/** Blank text removes the draft. */
 	body: z.string().max(DRAFT_BODY_MAX),
+	/** The version of a post being edited, so a draft of an older one can be told apart. */
+	base: z.string().max(64).optional(),
 })
 
-/** The draft keys a committed write uses up for its author. */
+/**
+ * The draft keys a committed write uses up for its author. A scheduled publication uses up none:
+ * its draft was cleared when it was queued, and what is there now is newer writing.
+ */
 export function spentKeys(event: PostAfterWriteEvent): string[] {
+	if (event.kind !== 'thread.created' && event.kind !== 'post.created') return []
+	if (event.scheduled) return []
 	if (event.kind === 'thread.created') {
 		return event.threadKind === 'note' ? ['note'] : ['topic', 'topic:title']
 	}
-	if (event.kind === 'post.created') {
-		return [
-			event.parentId === null
-				? `reply:${event.threadId}`
-				: `reply:${event.threadId}:${event.parentId}`,
-		]
-	}
-	return []
+	return [
+		event.parentId === null
+			? `reply:${event.threadId}`
+			: `reply:${event.threadId}:${event.parentId}`,
+	]
 }
 
 /**
@@ -100,7 +106,8 @@ export class DraftsFeature extends Feature {
 				login: true,
 				input: SaveInput,
 				output: DraftState,
-				handle: ({ principal, input }) => this.save(principal, input.key, input.body),
+				handle: ({ principal, input }) =>
+					this.save(principal, input.key, input.body, input.base ?? null),
 			}),
 		)
 	}
@@ -109,30 +116,39 @@ export class DraftsFeature extends Feature {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		const [row] = await this.db
-			.select({ body: drafts.body, updatedAt: drafts.updatedAt })
+			.select({ body: drafts.body, base: drafts.base, updatedAt: drafts.updatedAt })
 			.from(drafts)
 			.where(and(eq(drafts.userId, userId), eq(drafts.key, key)))
 		return Result.ok({
 			key,
 			body: row?.body ?? '',
+			base: row?.base ?? null,
 			updatedAt: row?.updatedAt.toISOString() ?? null,
 		})
 	}
 
 	/** Saves the text of a box, or removes the draft when the text is blank. */
-	async save(principal: Principal, key: string, body: string): Promise<ForumResult<DraftState>> {
+	async save(
+		principal: Principal,
+		key: string,
+		body: string,
+		base: string | null,
+	): Promise<ForumResult<DraftState>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		if (body.trim() === '') {
 			await this.db.delete(drafts).where(and(eq(drafts.userId, userId), eq(drafts.key, key)))
-			return Result.ok({ key, body: '', updatedAt: null })
+			return Result.ok({ key, body: '', base: null, updatedAt: null })
 		}
 		const updatedAt = await this.db.transaction(async (tx) => {
 			const now = new Date()
 			await tx
 				.insert(drafts)
-				.values({ userId, key, body, updatedAt: now })
-				.onConflictDoUpdate({ target: [drafts.userId, drafts.key], set: { body, updatedAt: now } })
+				.values({ userId, key, body, base, updatedAt: now })
+				.onConflictDoUpdate({
+					target: [drafts.userId, drafts.key],
+					set: { body, base, updatedAt: now },
+				})
 			// Over the limit: keep the newest ones.
 			const kept = tx
 				.select({ key: drafts.key })
@@ -143,7 +159,7 @@ export class DraftsFeature extends Feature {
 			await tx.delete(drafts).where(and(eq(drafts.userId, userId), notInArray(drafts.key, kept)))
 			return now
 		})
-		return Result.ok({ key, body, updatedAt: updatedAt.toISOString() })
+		return Result.ok({ key, body, base, updatedAt: updatedAt.toISOString() })
 	}
 
 	private async clearSpent(event: PostAfterWriteEvent): Promise<void> {

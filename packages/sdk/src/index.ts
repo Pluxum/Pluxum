@@ -25,8 +25,12 @@ export type * from './services.ts'
  * module moves the major. A release that does neither leaves it alone.
  *
  * - 1.1.0: the `post.reactions` slot, `useNavigationGuard` and `whenPageUnlocks` in `@pluxum/ui`.
+ * - 1.2.0: `rate` on ext actions, `forum.screenText`, `anonymous` and `scheduled` on write events,
+ *   `ownerId` on a bot's principal. Removed unused web exports (`commands`, `hotkeys`, `admin.pages`,
+ *   `WebPluginProvider`, `WebPluginContext`, `useForum`, `usePluginConfig`, `PluginSlot`), which
+ *   the host never mounted or read.
  */
-export const PLUGIN_API_VERSION = '1.1.0'
+export const PLUGIN_API_VERSION = '1.2.0'
 
 export const PLUGIN_ID_RE: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
@@ -98,6 +102,11 @@ export interface UiMeta {
 	readonly addLabel?: string
 	readonly defaultItem?: Readonly<Record<string, unknown>>
 	readonly widget?: UiWidget
+	/**
+	 * On a field that says where a secret is sent (an issuer, a server address): that secret's key.
+	 * Changing the field while the secret is stored requires entering the secret again.
+	 */
+	readonly secretTarget?: string
 }
 
 export interface JsonSchemaFieldMeta {
@@ -158,7 +167,6 @@ export interface PluginJobEnqueueOptions {
 
 export interface PluginJobs {
 	every(interval: string, name: string, handler: () => void | Promise<void>): Promise<void>
-	at(when: Date | string, name: string, handler: () => void | Promise<void>): Promise<void>
 	enqueue(name: string, payload?: unknown, options?: PluginJobEnqueueOptions): Promise<void>
 	work(name: string, handler: (payload: unknown) => void | Promise<void>): Promise<void>
 	memoryEvery(interval: string, name: string, handler: () => void | Promise<void>): () => void
@@ -496,7 +504,6 @@ export interface PluxumPackageMetadata {
 	readonly optional?: readonly string[]
 	readonly provides?: string | null
 	readonly capabilities?: PluxumCapabilitiesManifest
-	readonly legacyExtId?: string
 	readonly entry?: string
 }
 

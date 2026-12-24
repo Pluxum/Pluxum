@@ -175,7 +175,7 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 			}
 		}
 		const [list, scoped] = await Promise.all([
-			forum.listCategories(principal),
+			forum.manageableCategories(principal),
 			forum.categoryScopedMemberCounts(),
 		])
 		const dto: AdminCategoryDto[] = list.map((category) => ({
@@ -193,35 +193,17 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 		return c.json(dto)
 	})
 
-	/** Swaps a board with its neighbouring board, then renumbers boards 10, 20, 30, ... */
 	app.post(
 		'/categories/:id/move',
 		validateJson(z.object({ direction: z.enum(['up', 'down']) })),
-		async (c) => {
-			const principal = c.get('principal')
-			const order = (await forum.listCategories(principal)).filter(
-				(category) => category.kind === 'board',
-			)
-			const index = order.findIndex((category) => category.id === c.req.param('id'))
-			if (index === -1)
-				throw new ApiFailure(404, keyed('not_found', 'entity.not_found', { entity: 'category' }))
-			const target = c.req.valid('json').direction === 'up' ? index - 1 : index + 1
-			const moved = order[index]
-			const other = order[target]
-			if (moved && other) {
-				order[index] = other
-				order[target] = moved
-			}
-			const results = await Promise.all(
-				order.flatMap((category, i) =>
-					category.position === (i + 1) * 10
-						? []
-						: [forum.updateCategory(principal, category.id, { position: (i + 1) * 10 })],
+		async (c) =>
+			noContent(
+				await forum.moveCategory(
+					c.get('principal'),
+					c.req.param('id'),
+					c.req.valid('json').direction,
 				),
-			)
-			for (const result of results) valueOf(result)
-			return new Response(null, { status: 204 })
-		},
+			),
 	)
 
 	app.get('/categories/:id/members', async (c) =>
@@ -243,7 +225,9 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 	})
 
 	app.get('/users/:id/permissions', async (c) => {
-		const found = valueOf(await forum.userPermissions(c.get('principal'), c.req.param('id')))
+		const principal = c.get('principal')
+		const userId = c.req.param('id')
+		const found = valueOf(await forum.userPermissions(principal, userId))
 		const dto: AdminUserPermissionsDto = {
 			roles: found.roles.map((role) => ({
 				roleId: role.roleId,
@@ -251,6 +235,7 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 				expiresAt: role.expiresAt,
 			})),
 			grants: found.grants.map(grantDto),
+			manageable: forum.canManageUser(principal, await forum.principalOf(userId)),
 		}
 		return c.json(dto)
 	})
@@ -265,7 +250,7 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 		const principal = c.get('principal')
 		const roles = valueOf(forum.roleDetails(principal))
 		const [categories, members] = await Promise.all([
-			forum.listCategories(principal),
+			forum.manageableCategories(principal),
 			forum.roleMemberCounts(),
 		])
 		const dto: AdminRolesDto = {
@@ -295,6 +280,10 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 			})),
 			categories: categories.map((category) => ({ id: category.id, name: category.name })),
 			weightRange: { min: ROLE_WEIGHT_MIN, max: ROLE_WEIGHT_MAX },
+			viewer: forum.roleReach(
+				principal,
+				categories.map((category) => category.id),
+			),
 		}
 		return c.json(dto)
 	})

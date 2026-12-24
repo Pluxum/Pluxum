@@ -1,7 +1,6 @@
 import { t as tm } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useEffect } from 'react'
-import { data, Form, Link, useNavigation, useRevalidator, useRouteLoaderData } from 'react-router'
+import { data, Form, Link, useNavigation, useRouteLoaderData } from 'react-router'
 
 import type { Route } from './+types/verify-email'
 import { Button, FormError, Notice, useResendVerification } from '@pluxum/ui'
@@ -45,7 +44,6 @@ export async function action({ request }: Route.ActionArgs) {
 export default function VerifyEmailRoute({ loaderData, actionData }: Route.ComponentProps) {
 	const { t } = useLingui()
 	const user = useRouteLoaderData<typeof rootLoader>('root')?.meta?.viewer.user ?? null
-	const revalidator = useRevalidator()
 	const busy = useNavigation().state === 'submitting'
 	const {
 		resend,
@@ -54,12 +52,6 @@ export default function VerifyEmailRoute({ loaderData, actionData }: Route.Compo
 		sent: resendSent,
 		error: resendError,
 	} = useResendVerification()
-
-	useEffect(() => {
-		if (actionData?.verified === true) {
-			void revalidator.revalidate()
-		}
-	}, [actionData?.verified, revalidator])
 
 	const resendMessage = resendSent ? t`新的验证邮件已发送，请查收邮箱。` : undefined
 

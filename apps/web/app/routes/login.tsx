@@ -47,13 +47,14 @@ export async function loader({ request }: Route.LoaderArgs) {
 		: null
 	// Without password login this page has nothing of its own: the provider is the way in.
 	if (!forumMeta.auth.password && providerHref !== null) throw redirect(providerHref)
-	const options: AccountOptions | null = forumMeta.auth.password
-		? await accountsCall<AccountOptions>(request, '/options').then(({ result }) =>
-				result.ok ? result.value : null,
-			)
+	const optionsResult = forumMeta.auth.password
+		? await accountsCall<AccountOptions>(request, '/options').then(({ result }) => result)
 		: null
+	const options: AccountOptions | null = optionsResult?.ok ? optionsResult.value : null
+	const optionsFailed = optionsResult !== null && !optionsResult.ok
+	const refused = url.searchParams.get('refused')
 	const mode = options?.registration === true ? modeOf(url) : 'login'
-	return { returnTo, providerHref, providerLabel, options, mode }
+	return { returnTo, providerHref, providerLabel, options, optionsFailed, refused, mode }
 }
 
 type ActionResponse = Readonly<{ error: string }>
@@ -98,7 +99,8 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function LoginRoute({ loaderData, actionData }: Route.ComponentProps) {
 	const { t } = useLingui()
-	const { returnTo, providerHref, providerLabel, options, mode } = loaderData
+	const { returnTo, providerHref, providerLabel, options, optionsFailed, refused, mode } =
+		loaderData
 	const [clientError, setClientError] = useState<string | undefined>(undefined)
 	const navigation = useNavigation()
 	const busy = navigation.state === 'submitting'
@@ -106,12 +108,26 @@ export default function LoginRoute({ loaderData, actionData }: Route.ComponentPr
 	const title = register ? t`注册` : t`登录`
 	const back = `returnTo=${encodeURIComponent(returnTo)}`
 	const passwordMin = options?.passwordMin
+	const refusedMessage =
+		refused === 'ban.cannot_sign_in'
+			? t`该账号当前已被封禁，暂时无法登录。`
+			: refused
+				? t`登录被拒绝，请重试或联系管理员。`
+				: undefined
 
 	if (options === null) {
 		return (
 			<div className="mx-auto flex w-full max-w-sm flex-col gap-4 px-4 py-6">
 				<h1 className="text-ink-strong text-center text-[20px] leading-snug font-bold">{title}</h1>
-				{providerHref !== null ? (
+				{refusedMessage && <FormError message={refusedMessage} />}
+				{optionsFailed ? (
+					<div className="flex flex-col items-center gap-3">
+						<FormError message={t`登录服务暂时不可用，请稍后重试。`} />
+						<Button tone="secondary" onPress={() => window.location.reload()}>
+							<Trans>重试</Trans>
+						</Button>
+					</div>
+				) : providerHref !== null ? (
 					<ButtonAnchor href={providerHref} tone="primary" className="w-full">
 						{providerLabel ?? <Trans>用外部账号登录</Trans>}
 					</ButtonAnchor>
@@ -122,7 +138,7 @@ export default function LoginRoute({ loaderData, actionData }: Route.ComponentPr
 		)
 	}
 
-	const errorMessage = clientError ?? actionData?.error
+	const errorMessage = clientError ?? actionData?.error ?? refusedMessage
 
 	return (
 		<div className="mx-auto flex w-full max-w-sm flex-col gap-5 px-4 py-6">

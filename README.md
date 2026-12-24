@@ -43,3 +43,4 @@ Runs on `:3000`. `pnpm run verify` runs the checks.
 - [AGENTS.md](./AGENTS.md) — Architecture, toolchain, and rules
 - [docs/deploy.md](docs/deploy.md) — Deployment & backups
 - [docs/i18n.md](docs/i18n.md) — Strings, errors, and languages
+- [docs/plugins.md](docs/plugins.md) — Writing plugins

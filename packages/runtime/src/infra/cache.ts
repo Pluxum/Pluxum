@@ -1,6 +1,8 @@
 import type { PluginCache } from '@pluxum/sdk'
 import { Keyv, KeyvBridgeAdapter, type KeyvBridgeStore } from 'keyv'
 import { LRUCache } from 'lru-cache'
+import type pino from 'pino'
+import { createRuntimeLogger, oncePerMinute } from '../observability/logger.ts'
 import type { RedisClient, RedisManagerLike } from './redis.ts'
 
 function createMemoryBridge(maxEntries: number): KeyvBridgeStore {
@@ -61,11 +63,12 @@ export interface RuntimeCacheOptions {
 	readonly connectionId?: string
 	readonly keyPrefix?: string
 	readonly memoryMaxEntries?: number
+	readonly logger?: pino.Logger
 }
 
-function wrapBridge(store: KeyvBridgeStore): Keyv {
+function wrapBridge(store: KeyvBridgeStore, report: (error: unknown) => void): Keyv {
 	const kv = new Keyv({ store: new KeyvBridgeAdapter(store), useKeyPrefix: false })
-	kv.on('error', () => {})
+	kv.on('error', report)
 	return kv
 }
 
@@ -77,12 +80,18 @@ export class RuntimeCacheManager {
 	private readonly memoryMaxEntries: number
 	private readonly stores = new Map<string, Keyv>()
 	private readonly redisStores = new WeakMap<RedisClient, Map<string, Keyv>>()
+	/** The cache fails open, so this is the only sign that it is not working. */
+	private readonly report: (error: unknown) => void
 
 	constructor(options: RuntimeCacheOptions = {}) {
 		this.redis = options.redis
 		this.connectionId = options.connectionId ?? 'cache'
 		this.keyPrefix = options.keyPrefix ?? 'pluxum:cache:'
 		this.memoryMaxEntries = options.memoryMaxEntries ?? 4_000
+		const logger = options.logger ?? createRuntimeLogger()
+		this.report = oncePerMinute((error: unknown) =>
+			logger.warn({ error }, 'Cache operation failed'),
+		)
 	}
 
 	private getStore(pluginId: string): Keyv {
@@ -95,14 +104,14 @@ export class RuntimeCacheManager {
 			}
 			let kv = byPlugin.get(pluginId)
 			if (!kv) {
-				kv = wrapBridge(createRedisBridge(client, `${this.keyPrefix}${pluginId}:`))
+				kv = wrapBridge(createRedisBridge(client, `${this.keyPrefix}${pluginId}:`), this.report)
 				byPlugin.set(pluginId, kv)
 			}
 			return kv
 		}
 		let mem = this.stores.get(pluginId)
 		if (!mem) {
-			mem = wrapBridge(createMemoryBridge(this.memoryMaxEntries))
+			mem = wrapBridge(createMemoryBridge(this.memoryMaxEntries), this.report)
 			this.stores.set(pluginId, mem)
 		}
 		return mem
@@ -112,7 +121,8 @@ export class RuntimeCacheManager {
 		const failOpen = async <T>(op: (store: Keyv) => Promise<T>): Promise<T | undefined> => {
 			try {
 				return await op(this.getStore(pluginId))
-			} catch {
+			} catch (error) {
+				this.report(error)
 				return undefined
 			}
 		}

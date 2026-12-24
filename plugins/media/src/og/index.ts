@@ -27,11 +27,6 @@ export const OG_WORKER_FILE = resolve(import.meta.dirname, `worker${WORKER_EXT}`
 /** The extension's ID: its segment of `/api/forum/ext/:extId/files/:fileId`. */
 export const OG_EXT_ID = 'forum-og'
 
-/** Where a thread's card is served, relative to the forum origin. */
-export function threadCardPath(threadRef: string): string {
-	return `/api/forum/ext/${OG_EXT_ID}/files/${encodeURIComponent(threadRef)}.png`
-}
-
 export const ForumOgConfig = z.object({
 	fontFiles: z
 		.array(z.string().trim().min(1))
@@ -108,7 +103,7 @@ export class ForumOgPlugin extends definePlugin({
 		this.envFontFiles = parseEnvFontFiles(process.env.FONT_FILES)
 		this.api.registerExtFile({
 			extId: OG_EXT_ID,
-			read: ({ fileId, ifNoneMatch }) => this.readCard(fileId, ifNoneMatch),
+			read: ({ principal, fileId, ifNoneMatch }) => this.readCard(principal, fileId, ifNoneMatch),
 		})
 		this.forum.registerUiSlots({ id: OG_EXT_ID, slots: ['thread.social'] })
 		this.ctx.onDispose(() => {
@@ -181,6 +176,7 @@ export class ForumOgPlugin extends definePlugin({
 
 	/** The card of the thread `<ref>.png`, as a guest sees it. */
 	private async readCard(
+		principal: { userId: string | null },
 		fileId: string,
 		ifNoneMatch?: string | null,
 	): Promise<ForumResult<ExtFileObject | 'not_modified'>> {
@@ -216,6 +212,28 @@ export class ForumOgPlugin extends definePlugin({
 				.includes(etag)
 		) {
 			return Result.ok('not_modified')
+		}
+		const cached = this.cards.get(thread.id)
+		if (cached?.etag === etag) {
+			this.cards.delete(thread.id)
+			this.cards.set(thread.id, cached)
+			return Result.ok({
+				body: cached.png,
+				contentType: 'image/png',
+				size: cached.png.byteLength,
+				etag,
+			})
+		}
+		// Guests share one allowance, link previews and crawlers among them, so it is larger.
+		const { userId } = principal
+		const decision = await this.ctx.rates.consume(
+			`og:render:${userId ?? 'guest'}`,
+			userId === null ? 120 : 30,
+			60_000,
+		)
+		if (!decision.allowed) {
+			const seconds = Math.max(1, Math.ceil(decision.retryAfterMs / 1000))
+			return Result.err(failure('rate_limited', 'rate.limited', { bucket: 'actions', seconds }))
 		}
 		const rendered = await this.render(thread.id, etag, card, fonts, mark?.src)
 		return Result.ok({

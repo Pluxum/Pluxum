@@ -50,9 +50,21 @@ export class MailQueue {
 	/** False when the message was dropped: the queue is full or stopped. */
 	push(message: MailMessage): boolean {
 		if (this.stopped || this.waiting >= this.capacity) return false
-		this.waiting += 1
-		this.tail = this.tail.then(() => this.attempt(message))
+		void this.enqueue(message)
 		return true
+	}
+
+	/** Queues a message and resolves true only when the transport accepted it. */
+	pushAsync(message: MailMessage): Promise<boolean> {
+		if (this.stopped || this.waiting >= this.capacity) return Promise.resolve(false)
+		return this.enqueue(message)
+	}
+
+	private enqueue(message: MailMessage): Promise<boolean> {
+		this.waiting += 1
+		const result = this.tail.then(() => this.attempt(message))
+		this.tail = result.then(() => undefined)
+		return result
 	}
 
 	get size(): number {
@@ -70,15 +82,17 @@ export class MailQueue {
 		return this.tail
 	}
 
-	private async attempt(message: MailMessage): Promise<void> {
+	private async attempt(message: MailMessage): Promise<boolean> {
 		this.waiting -= 1
-		if (this.stopped) return
+		if (this.stopped) return false
 		const send = this.send()
 		try {
 			if (send === null) throw new Error('Mail is not configured')
 			await send(message)
+			return true
 		} catch (error) {
 			this.onFailure(error, message)
+			return false
 		}
 	}
 }

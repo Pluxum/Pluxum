@@ -22,6 +22,7 @@ export const searchDocuments = searchSchema.table(
 		plainBody: text('plain_body').notNull(),
 		titleTokens: text('title_tokens').notNull(),
 		bodyTokens: text('body_tokens').notNull(),
+		contentHash: text('content_hash').notNull().default(''),
 		searchVector: tsvector('search_vector').notNull(),
 		createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
 	},

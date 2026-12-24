@@ -51,7 +51,7 @@ export type NotificationsPageData = Readonly<{
 }>
 
 /** Whether a `/notifications` URL asks for the unread ones only (`?unread=1`, or the older `?unreadOnly=`). */
-export function parseUnreadOnly(url: URL): boolean {
+function parseUnreadOnly(url: URL): boolean {
 	const raw = url.searchParams.get('unread') ?? url.searchParams.get('unreadOnly')
 	return raw === '1' || raw === 'true'
 }

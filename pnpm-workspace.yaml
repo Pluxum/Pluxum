@@ -87,7 +87,6 @@ catalogs:
     vitest: 5.0.5
   tooling:
     '@babel/core': ^7.29.0
-    '@electric-sql/pglite-tools': 0.5.0
     '@rolldown/plugin-babel': ^0.3.1
     '@types/npm-registry-fetch': ^8.0.9
     '@types/pg': ^8.23.1

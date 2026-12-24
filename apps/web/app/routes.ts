@@ -64,6 +64,7 @@ export default [
 		route('login', 'routes/login.tsx'),
 		route('reset-password', 'routes/reset-password.tsx'),
 		route('verify-email', 'routes/verify-email.tsx'),
+		route('unsubscribe', 'routes/unsubscribe.tsx'),
 		...pluginPageRoutes(),
 	]),
 	route('t/:id/:floor?', 'routes/thread-shortlink.ts'),

@@ -58,7 +58,6 @@ export interface PluginInstallerEngineOptions {
 	readonly registryStore: PluginRegistryStore
 	readonly sudo: SudoManager
 	readonly auditLog: AuditLogStore
-	readonly restartThreshold?: number
 	readonly now?: () => number
 }
 
@@ -91,11 +90,8 @@ export interface InstallLifecycleContext {
 export interface ConfirmInstallInput {
 	readonly sessionId: string
 	readonly actorId?: string | null
-	readonly reviewId?: string
-	readonly stagedReview?: StagedPluginReview
+	readonly reviewId: string
 	readonly expectedReviewDigest?: string
-	readonly archiveBuffer?: Uint8Array
-	readonly expectedIntegrity?: string
 	readonly overrideCooldown?: boolean
 	readonly acknowledgeDestructiveSql?: boolean
 	/** Only goes to the audit log; whether the origin changed is for the caller to check. */
@@ -244,22 +240,14 @@ export class PluginInstallerEngine {
 	readonly #registryStore: PluginRegistryStore
 	readonly #sudo: SudoManager
 	readonly #auditLog: AuditLogStore
-	readonly #restartThreshold: number
 	readonly #now: () => number
 	readonly #stagedReviews = new Map<string, StagedPluginReview>()
 	#reloadCount = 0
 
 	constructor(options: PluginInstallerEngineOptions) {
-		const restartThreshold = options.restartThreshold ?? DEFAULT_RESTART_SUGGESTED_THRESHOLD
-		if (!Number.isFinite(restartThreshold) || restartThreshold <= 0) {
-			throw new RangeError(
-				`PluginInstallerEngine restartThreshold must be positive, got ${restartThreshold}`,
-			)
-		}
 		this.#registryStore = options.registryStore
 		this.#sudo = options.sudo
 		this.#auditLog = options.auditLog
-		this.#restartThreshold = Math.trunc(restartThreshold)
 		this.#now = options.now ?? (() => Date.now())
 	}
 
@@ -336,19 +324,6 @@ export class PluginInstallerEngine {
 		this.#sudo.require(input.sessionId, nowMs)
 
 		const staged = this.#resolveStagedReview(input)
-
-		if (input.expectedIntegrity !== undefined) {
-			const integrityOk = input.archiveBuffer
-				? verifyIntegrityDigest(input.archiveBuffer, input.expectedIntegrity)
-				: staged.integrity === input.expectedIntegrity.trim()
-			if (!integrityOk) {
-				throw new PluginInstallError(
-					'INTEGRITY_MISMATCH',
-					`Plugin "${staged.review.id}" integrity digest mismatch`,
-					{ pluginId: staged.review.id, expectedIntegrity: input.expectedIntegrity },
-				)
-			}
-		}
 
 		const { review } = staged
 
@@ -614,51 +589,21 @@ export class PluginInstallerEngine {
 		}
 	}
 
-	getReloadCount(): number {
-		return this.#reloadCount
-	}
-
-	isRestartSuggested(threshold: number = this.#restartThreshold): boolean {
+	isRestartSuggested(threshold: number = DEFAULT_RESTART_SUGGESTED_THRESHOLD): boolean {
 		return this.#reloadCount >= threshold
 	}
 
 	/**
 	 * Resolves the review to confirm. Only reviews produced by `stageReview` on this engine are
-	 * accepted: a caller-supplied `stagedReview` must match the stored entry by both `reviewId`
-	 * and exact `reviewDigest`, and the stored entry (never the caller's object) is used.
+	 * accepted, and an optional `expectedReviewDigest` is compared against the stored entry.
 	 */
 	#resolveStagedReview(input: ConfirmInstallInput): StagedPluginReview {
-		const lookupId = input.reviewId ?? input.stagedReview?.reviewId
-		const staged = lookupId !== undefined ? this.#stagedReviews.get(lookupId) : undefined
+		const staged = this.#stagedReviews.get(input.reviewId)
 		if (!staged) {
 			throw new PluginInstallError(
 				'INVALID_REVIEW',
-				lookupId !== undefined
-					? `Staged review "${lookupId}" was not found`
-					: 'A staged review or valid reviewId is required',
-				{ reviewId: lookupId ?? null },
-			)
-		}
-
-		if (input.stagedReview !== undefined) {
-			if (
-				input.stagedReview.reviewId !== staged.reviewId ||
-				input.stagedReview.reviewDigest !== staged.reviewDigest
-			) {
-				throw new PluginInstallError(
-					'INVALID_REVIEW',
-					`Staged review "${input.stagedReview.reviewId}" does not match the review staged by this installer`,
-					{ reviewId: input.stagedReview.reviewId },
-				)
-			}
-		}
-
-		const recomputedDigest = computeReviewDigest(staged.review, staged.source, staged.integrity)
-		if (staged.reviewDigest !== recomputedDigest) {
-			throw new PluginInstallError(
-				'INVALID_REVIEW',
-				`Staged review "${staged.reviewId}" digest verification failed`,
-				{ reviewId: staged.reviewId },
+				`Staged review "${input.reviewId}" was not found`,
+				{ reviewId: input.reviewId },
 			)
 		}
 

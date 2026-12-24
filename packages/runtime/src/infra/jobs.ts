@@ -41,6 +41,9 @@ function pgBossCronOf(spec: string): string | null {
 	return null
 }
 
+const MAX_TIMER_MS = 2 ** 31 - 1
+const ENVELOPE = 'pluxumPayload'
+
 interface PluginJobScopeState {
 	readonly memoryCleanups: Set<() => void>
 	readonly queues: Set<string>
@@ -92,7 +95,7 @@ export class RuntimeJobsManager {
 		const { pool, connectionString } = this.db
 		if (!pool && !connectionString) return null
 
-		this.bossStartPromise = (async () => {
+		const starting = (async () => {
 			const boss = pool
 				? new PgBoss({
 						db: { executeSql: (text, values) => pool.query(text, values) },
@@ -102,11 +105,19 @@ export class RuntimeJobsManager {
 			boss.on('error', (error) => {
 				this.logger?.error('pg-boss error', { error })
 			})
+			boss.on('warning', (warning) => {
+				this.logger?.warn('pg-boss warning', { warning })
+			})
 			await boss.start()
 			this.boss = boss
 			return boss
 		})()
-		return this.bossStartPromise
+		this.bossStartPromise = starting
+		// A database that was briefly away must not keep the queue down until a restart.
+		starting.catch(() => {
+			if (this.bossStartPromise === starting) this.bossStartPromise = undefined
+		})
+		return starting
 	}
 
 	private async ensureQueue(boss: PgBoss, queueName: string): Promise<void> {
@@ -133,27 +144,43 @@ export class RuntimeJobsManager {
 		this.recordWorker(
 			pluginId,
 			queueName,
-			await boss.work(queueName, async () => {
-				await handler()
-			}),
+			await boss.work(queueName, () => this.runForBoss(queueName, handler)),
 		)
+	}
+
+	/** pg-boss records a failure in its table only; log it and let it retry. */
+	private async runForBoss(queueName: string, fn: () => unknown): Promise<void> {
+		try {
+			await fn()
+		} catch (error) {
+			this.logger?.error(`Job "${queueName}" failed`, { error })
+			throw error
+		}
 	}
 
 	private scheduleTimeout(pluginId: string, delayMs: number, fn: () => void): void {
 		const scope = this.getScope(pluginId)
-		const timer = setTimeout(
-			() => {
-				scope.memoryCleanups.delete(cleanup)
-				fn()
-			},
-			Math.max(0, delayMs),
-		)
-		timer.unref?.()
+		const due = Date.now() + delayMs
+		let timer: NodeJS.Timeout
+		// Timers hold 32 bits of milliseconds; a longer wait is taken in turns.
+		const arm = () => {
+			const left = Math.max(0, due - Date.now())
+			timer = setTimeout(
+				() => {
+					if (left > MAX_TIMER_MS) return arm()
+					scope.memoryCleanups.delete(cleanup)
+					fn()
+				},
+				Math.min(left, MAX_TIMER_MS),
+			)
+			timer.unref?.()
+		}
 		const cleanup = () => {
 			clearTimeout(timer)
 			scope.memoryCleanups.delete(cleanup)
 		}
 		scope.memoryCleanups.add(cleanup)
+		arm()
 	}
 
 	private async runLogged(label: string, fn: () => unknown): Promise<void> {
@@ -220,48 +247,28 @@ export class RuntimeJobsManager {
 				}
 				this.scheduleInMemory(pluginId, interval, name, handler)
 			},
-			at: async (when, name, handler) => {
-				const targetDate = typeof when === 'string' ? new Date(when) : when
-				if (Number.isNaN(targetDate.getTime())) {
-					throw new TypeError(`Invalid job schedule date: "${String(when)}"`)
-				}
-				const boss = await this.ensureBoss()
-				if (boss) {
-					const queueName = queueOf(name)
-					await this.registerBossWorker(boss, pluginId, queueName, handler)
-					// `at()` runs on every start; the key makes a re-declared run reuse the job it
-					// already made (pending or finished, while pg-boss still keeps it) instead of adding one.
-					const singletonKey = targetDate.toISOString()
-					const existing = await boss.findJobs(queueName, { key: singletonKey, limit: 1 })
-					if (existing.length === 0) {
-						await boss.sendAfter(queueName, null, { singletonKey }, targetDate)
-					}
-					return
-				}
-				this.scheduleTimeout(pluginId, targetDate.getTime() - Date.now(), () => {
-					void this.runLogged(`One-shot job "${pluginId}:${name}"`, handler)
-				})
-			},
 			enqueue: async (name, payload, options?: PluginJobEnqueueOptions) => {
 				const queueName = queueOf(name)
 				const boss = await this.ensureBoss()
 				if (boss) {
 					await this.ensureQueue(boss, queueName)
-					const data = payload !== null && typeof payload === 'object' ? payload : { payload }
-					const sendOpts =
-						options?.retryLimit !== undefined ? { retryLimit: options.retryLimit } : null
-					if (options?.startAfter !== undefined) {
-						const after =
-							typeof options.startAfter === 'number'
-								? Math.max(0, Math.ceil(options.startAfter / 1000))
-								: options.startAfter
-						if (after instanceof Date) await boss.sendAfter(queueName, data, sendOpts, after)
-						else if (typeof after === 'number')
-							await boss.sendAfter(queueName, data, sendOpts, after)
-						else await boss.sendAfter(queueName, data, sendOpts, after)
-					} else {
-						await boss.send(queueName, data, sendOpts ?? undefined)
-					}
+					const { retryLimit, startAfter } = options ?? {}
+					// pg-boss stores objects only; the envelope brings any payload back as it was.
+					await boss.send(
+						queueName,
+						{ [ENVELOPE]: payload ?? null },
+						{
+							...(retryLimit === undefined ? {} : { retryLimit }),
+							...(startAfter === undefined
+								? {}
+								: {
+										startAfter:
+											typeof startAfter === 'number'
+												? Math.max(0, Math.ceil(startAfter / 1000))
+												: startAfter,
+									}),
+						},
+					)
 					return
 				}
 				const delay =
@@ -284,14 +291,12 @@ export class RuntimeJobsManager {
 					await this.ensureQueue(boss, queueName)
 					const id = await boss.work(queueName, (jobs) =>
 						runSequential(jobs, async (job) => {
-							const data =
-								typeof job.data === 'object' &&
-								job.data !== null &&
-								'payload' in job.data &&
-								Object.keys(job.data).length === 1
-									? Reflect.get(job.data, 'payload')
-									: job.data
-							await handler(data)
+							const data: unknown = job.data
+							const enveloped =
+								typeof data === 'object' && data !== null && Object.hasOwn(data, ENVELOPE)
+							await this.runForBoss(queueName, () =>
+								handler(enveloped ? Reflect.get(data, ENVELOPE) : data),
+							)
 						}),
 					)
 					this.recordWorker(pluginId, queueName, id)

@@ -1,7 +1,15 @@
+import type { AdminRolesDto } from '@pluxum/domain'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useState } from 'react'
 
 import { Button, FormError } from '@pluxum/ui'
-import { draftBody, useAdminChange, type GrantDraftItem } from '../../lib/admin'
+import {
+	draftBody,
+	scopeName,
+	useAdminChange,
+	useAdminNames,
+	type GrantDraftItem,
+} from '../../lib/admin'
 import { LeaveGuard } from '../leave-guard'
 
 /**
@@ -45,18 +53,34 @@ export function SaveBar({
 
 /** Save bar wired to `POST /admin/roles/grants` for staged role-grant drafts. */
 export function GrantSaveBar({
+	view,
 	draft,
 	onReset,
 }: {
+	view: AdminRolesDto
 	draft: ReadonlyMap<string, GrantDraftItem>
 	onReset: () => void
 }) {
+	const { t, i18n } = useLingui()
+	const names = useAdminNames(view)
 	const change = useAdminChange()
+	// The one change that was refused; none of them was saved.
+	const [refused, setRefused] = useState<Readonly<Record<string, unknown>>>({})
+	const { roleId, node, categoryId } = refused
+	let error = change.error
+	if (error !== undefined && typeof roleId === 'string' && typeof node === 'string') {
+		const role = names.role(roleId)
+		const scope = scopeName(i18n, typeof categoryId === 'string' ? categoryId : null, names)
+		const declared = view.groups.flatMap((group) => group.nodes)
+		const permission = declared.find((item) => item.node === node)?.label ?? node
+		const reason = error
+		error = t`「${role}」的「${permission}」（${scope}）：${reason}`
+	}
 	return (
 		<SaveBar
 			count={draft.size}
 			pending={change.pending === 'save'}
-			error={change.error}
+			error={error}
 			onDiscard={() => {
 				onReset()
 				change.clearError()
@@ -64,6 +88,7 @@ export function GrantSaveBar({
 			onSave={async () => {
 				const result = await change.send('save', 'POST', '/admin/roles/grants', draftBody(draft))
 				if (result.ok) onReset()
+				else setRefused(result.params)
 			}}
 		/>
 	)

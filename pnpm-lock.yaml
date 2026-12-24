@@ -235,9 +235,6 @@ catalogs:
     '@babel/core':
       specifier: ^7.29.0
       version: 7.29.7
-    '@electric-sql/pglite-tools':
-      specifier: 0.5.0
-      version: 0.5.0
     '@rolldown/plugin-babel':
       specifier: ^0.3.1
       version: 0.3.1
@@ -615,9 +612,6 @@ importers:
         specifier: catalog:validation
         version: 4.6.7
     devDependencies:
-      '@electric-sql/pglite-tools':
-        specifier: catalog:tooling
-        version: 0.5.0(@electric-sql/pglite@0.6.0)
       '@types/node':
         specifier: catalog:tooling
         version: 26.6.6
@@ -946,9 +940,6 @@ importers:
       '@pluxum/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@tanstack/react-query':
-        specifier: catalog:frontend
-        version: 5.108.3(@types/react@19.3.0)(react@19.3.1)
       better-result:
         specifier: catalog:backend
         version: 3.0.1
@@ -1339,6 +1330,9 @@ importers:
       '@pluxum/core':
         specifier: workspace:*
         version: link:../core
+      '@pluxum/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@pluxum/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -1352,9 +1346,6 @@ importers:
       '@electric-sql/pglite':
         specifier: 0.6.0
         version: 0.6.0
-      '@pluxum/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
       '@pluxum/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
@@ -1553,11 +1544,6 @@ packages:
 
   '@drizzle-team/brocli@0.12.1':
     resolution: {integrity: sha512-yHwomvolVafvUXhy5TdiJVkuNCxXn+bKOs2aWiWEQh/5YaV97Oa/abJz3dmx7lxgIUsUlS1Jl4mEfvJPo3YsVw==}
-
-  '@electric-sql/pglite-tools@0.5.0':
-    resolution: {integrity: sha512-K/NBT/QXQukfBTo7XNOEDMkasdlGXxr+AmLX26Ot54fF6RQpfpL3gcA5399jRn/Y0R3gQt9PMqq821myuBGkKA==}
-    peerDependencies:
-      '@electric-sql/pglite': 0.6.0
 
   '@electric-sql/pglite@0.6.0':
     resolution: {integrity: sha512-g3tAPFjRLEdN1g5FvawTl4ETo9LtmVwBRUJYnH6Erl6mhlKFRGB2mYhPABffIuXMYxki64mX0Al8U4UFUhuYDQ==}
@@ -6002,10 +5988,6 @@ snapshots:
       '@dicebear/core': 9.4.3
 
   '@drizzle-team/brocli@0.12.1': {}
-
-  '@electric-sql/pglite-tools@0.5.0(@electric-sql/pglite@0.6.0)':
-    dependencies:
-      '@electric-sql/pglite': 0.6.0
 
   '@electric-sql/pglite@0.6.0': {}
 

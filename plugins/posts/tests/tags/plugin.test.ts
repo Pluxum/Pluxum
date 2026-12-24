@@ -126,6 +126,7 @@ describe('ForumTagsPlugin', () => {
 		;(await core.updateThread(admin, second.ref, { categoryId: staff.id })).unwrap()
 		expect((await guest.get(`${EXT}/threads?name=rust`)).body.tag.threads).toBe(1)
 		;(await core.deleteThread(alice, first.ref)).unwrap()
-		expect((await guest.get(`${EXT}/threads?name=rust`)).body.tag.threads).toBe(0)
+		// Only hidden threads are left: the same answer as for a topic nobody uses.
+		expect((await guest.get(`${EXT}/threads?name=rust`)).status).toBe(404)
 	})
 })

@@ -129,7 +129,11 @@ export function ForkAction({ post, setMenuItems }: PostActionsProps) {
 
 	const submit = async (event: React.FormEvent) => {
 		event.preventDefault()
-		if (title.trim() === '' || submitting) return
+		if (submitting) return
+		if (title.trim() === '') {
+			setError(t`请输入有效的主题标题`)
+			return
+		}
 		setSubmitting(true)
 		setError(undefined)
 		try {
@@ -168,14 +172,14 @@ export function ForkAction({ post, setMenuItems }: PostActionsProps) {
 			<DialogModal
 				isOpen={open}
 				onOpenChange={(next) => {
-					if (!next) tryClose()
+					if (!next && !submitting) tryClose()
 				}}
 				size="md"
 				title={<Trans>从 #{post.number} 楼分叉出新主题</Trans>}
 				onSubmit={submit}
 				footer={
 					<>
-						<Button tone="ghost" onPress={tryClose}>
+						<Button tone="ghost" isDisabled={submitting} onPress={tryClose}>
 							<Trans>取消</Trans>
 						</Button>
 						<Button type="submit" tone="primary" isPending={submitting}>

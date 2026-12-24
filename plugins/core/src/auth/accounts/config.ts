@@ -38,9 +38,11 @@ export const ForumAccountsConfig = z.object({
 		.meta({ title: '重设链接有效期（分钟）' }),
 	limits: z
 		.object({
-			loginsPerEmail: count('登录尝试 / 邮箱 / 15 分钟', 10),
+			loginsPerEmail: count('登录尝试 / 同一 IP 对同一邮箱 / 15 分钟', 10),
+			loginsPerAddress: count('登录尝试 / IP / 15 分钟', 60),
 			signupsPerAddress: count('注册 / IP / 小时', 5),
 			resetsPerEmail: count('重设邮件 / 邮箱 / 小时', 3),
+			resetsPerAddress: count('重设邮件 / IP / 小时', 20),
 		})
 		.prefault({})
 		.meta({ title: '登录与注册限频' }),

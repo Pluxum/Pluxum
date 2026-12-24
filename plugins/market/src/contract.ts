@@ -143,6 +143,28 @@ export type ReviewDesk = z.infer<typeof ReviewDesk>
 export const ListingInfo = z.object({ origin: z.string().nullable() })
 export type ListingInfo = z.infer<typeof ListingInfo>
 
+export const LookupPackage = z.object({
+	package: z.string(),
+	id: z.string(),
+	status: z.enum(['active', 'withdrawn']),
+	versions: z.array(
+		z.object({
+			version: z.string(),
+			status: z.enum(VERSION_STATUSES),
+			reviewed: z.boolean(),
+			publishedAt: z.string().nullable(),
+		}),
+	),
+})
+export type LookupPackage = z.infer<typeof LookupPackage>
+
+export const RecallPreview = z.object({
+	package: z.string(),
+	exists: z.boolean(),
+	matchingVersions: z.array(z.string()),
+})
+export type RecallPreview = z.infer<typeof RecallPreview>
+
 export const Registered = z.object({
 	package: z.string(),
 	id: z.string(),

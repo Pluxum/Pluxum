@@ -39,7 +39,7 @@ export const apFollowing = activitypubSchema.table(
 	(table) => [primaryKey({ columns: [table.userId, table.actorUri] })],
 )
 
-/** ActivityPub object URI mapping for local outbound notes and federated inbound notes. */
+/** Notes that were sent to followers' servers: only those are ever updated or withdrawn there. */
 export const apObjects = activitypubSchema.table(
 	'ap_objects',
 	{
@@ -50,26 +50,36 @@ export const apObjects = activitypubSchema.table(
 		actorUri: text('actor_uri').notNull(),
 		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 	},
-	(table) => [index('ap_objects_post_idx').on(table.postId)],
+	(table) => [
+		index('ap_objects_post_idx').on(table.postId),
+		index('ap_objects_thread_idx').on(table.threadId),
+	],
 )
 
-/** Delivery audit log for outgoing ActivityPub activities. */
-export const apDeliveries = activitypubSchema.table('ap_deliveries', {
-	id: uuid('id').defaultRandom().primaryKey(),
-	inboxUri: text('inbox_uri').notNull(),
-	activityJson: text('activity_json').notNull(),
-	attempts: integer('attempts').notNull().default(0),
-	status: text('status').notNull().default('pending'),
-	lastError: text('last_error'),
-	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-	updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-})
+/** Delivery queue for outgoing ActivityPub activities. */
+export const apDeliveries = activitypubSchema.table(
+	'ap_deliveries',
+	{
+		id: uuid('id').defaultRandom().primaryKey(),
+		userId: uuid('user_id'),
+		keyId: text('key_id'),
+		inboxUri: text('inbox_uri').notNull(),
+		activityJson: text('activity_json').notNull(),
+		attempts: integer('attempts').notNull().default(0),
+		status: text('status').notNull().default('pending'),
+		lastError: text('last_error'),
+		nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).defaultNow().notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [index('ap_deliveries_due_idx').on(table.status, table.nextAttemptAt)],
+)
 
 export const activitypubTables = {
 	apKeys,
 	apFollowers,
 	apFollowing,
-	apObjects,
 	apDeliveries,
+	apObjects,
 }
 export type ActivityPubTables = typeof activitypubTables

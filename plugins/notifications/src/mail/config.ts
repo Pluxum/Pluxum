@@ -76,7 +76,7 @@ export const ForumMailConfig = z.object({
 		.default('')
 		.meta({
 			title: 'SMTP 服务器',
-			'x-ui': { placeholder: 'smtp.example.com' },
+			'x-ui': { placeholder: 'smtp.example.com', secretTarget: 'smtp-password' },
 		}),
 	port: z.number().int().min(1).max(65_535).default(465).meta({
 		title: '端口',
@@ -97,8 +97,20 @@ export const ForumMailConfig = z.object({
 		}),
 	username: z.string().trim().max(254).default('').meta({
 		title: '用户名',
-		description: '留空不登录；密码存 secret smtp-password',
+		description: '留空不登录',
 	}),
+	/**
+	 * Declares the input only: the admin form stores what is typed as this plugin's secret of the
+	 * same name (`smtp-password`).
+	 */
+	'smtp-password': z
+		.string()
+		.optional()
+		.meta({
+			title: 'SMTP 密码',
+			description: '仅保存在服务端密钥存储中；留空保留已存密码',
+			'x-ui': { widget: 'password' },
+		}),
 	fromAddress: z
 		.string()
 		.trim()

@@ -6,7 +6,7 @@ import {
 	createTestRuntime,
 } from '@pluxum/runtime/testing'
 import { definePlugin } from '@pluxum/sdk'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
 	ForumNotificationsPlugin,
 	INBOX_CHANNEL_ID,
@@ -332,5 +332,42 @@ describe('ForumNotificationsPlugin', () => {
 		})
 		expect((await asAlice.get(UNREAD_COUNT)).body).toEqual({ count: 0 })
 		expect((await asBob.get(UNREAD_COUNT)).body).toEqual({ count: 1 })
+	})
+
+	it('forgets the names of people who left or went anonymous', async () => {
+		await using env = await setUp()
+		const { harness, core, admin, alice, bob, thread } = env
+		const carol = (await core.ensureUser({ subject: 'test:carol', displayName: 'Carol' })).unwrap()
+		const reply = async (userId: string, threadId: string) =>
+			(await core.createPost(await core.principalOf(userId), { threadId, body: 'reply' })).unwrap()
+		const inbox = async () => {
+			const page: NotificationPageDto = (await client(harness, alice.id).get(LIST)).body
+			return page
+		}
+		await reply(bob.id, thread.id)
+		const second = (
+			await core.createThread(await core.principalOf(alice.id), {
+				categoryId: env.category.id,
+				title: 'Second',
+				body: 'body',
+			})
+		).unwrap()
+		await reply(carol.id, second.id)
+		await vi.waitFor(async () => expect((await inbox()).items).toHaveLength(2))
+		expect(JSON.stringify(await inbox())).toContain('Bob')
+
+		;(await core.removeUser(bob.id)).unwrap()
+		expect(JSON.stringify(await inbox())).not.toMatch(new RegExp(`Bob|${bob.id}`))
+
+		const masked = (await core.createCategory(admin, { name: 'Masked' })).unwrap()
+		core.registerAnonymityPolicy({
+			allowsOptIn: () => true,
+			category: (slug) => slug === masked.slug,
+		})
+		expect(JSON.stringify(await inbox())).toContain('Carol')
+		;(await core.updateThread(admin, second.id, { categoryId: masked.id })).unwrap()
+		await vi.waitFor(async () =>
+			expect(JSON.stringify(await inbox())).not.toMatch(new RegExp(`Carol|${carol.id}`)),
+		)
 	})
 })

@@ -7,11 +7,14 @@ import {
 	type PageRequest,
 	parseQueryInt,
 	type Principal,
+	type RateBucket,
+	rateSubject,
 } from '@pluxum/domain'
 import { definePlugin, type ApiService, type HttpIngress, type RawScope } from '@pluxum/sdk'
 import type { StandardSchemaV1 } from '@standard-schema/spec'
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
+import { clientAddress } from '../auth/accounts/client-address.ts'
 import type { AuthFailure, ForumAccounts, Logout } from '../auth/index.ts'
 import { ACTIVITY_WAIT_MAX_MS } from '../bus.ts'
 import type { ActivityWait } from '../index.ts'
@@ -59,6 +62,10 @@ export type RawHandlerContribution = Readonly<{
 	scope: RawEndpointScope
 	handle: (request: Request) => Promise<Response | null>
 }>
+
+/** Rendering a preview costs as much as a page of posts, and nothing of it is kept. */
+const PREVIEW_RATE = { limit: 60, windowSeconds: 60, bucket: 'previews' } as const
+const SEARCH_RATE = { limit: 60, windowSeconds: 60, bucket: 'searches' } as const
 
 /** Public prefix for every forum HTTP route. */
 export const FORUM_API_PREFIX = '/api/forum'
@@ -119,7 +126,8 @@ function pageOf(query: { page?: string; pageSize?: string }): PageRequest {
 /** A long poll's `wait` (seconds) and `known` from the query, or null for a plain count. */
 function longPollOf(
 	query: Readonly<{ wait?: string; known?: string }>,
-	signal: AbortSignal,
+	viewer: Principal,
+	request: Request,
 ): ActivityWait | null {
 	if (query.wait === undefined) return null
 	const seconds = Number(query.wait)
@@ -128,7 +136,8 @@ function longPollOf(
 	return {
 		known: Number.isSafeInteger(known) && known >= 0 ? known : 0,
 		waitMs: Math.min(seconds * 1000, ACTIVITY_WAIT_MAX_MS),
-		signal,
+		signal: request.signal,
+		source: viewer.userId ?? `address:${clientAddress(request)}`,
 	}
 }
 
@@ -297,7 +306,7 @@ export class ForumApiPlugin
 				sort: query.sort,
 				scope: query.scope,
 			}
-			const wait = longPollOf(query, c.req.raw.signal)
+			const wait = longPollOf(query, viewer, c.req.raw)
 			return c.json(
 				valueOf(
 					wait === null
@@ -308,9 +317,11 @@ export class ForumApiPlugin
 		})
 		app.get('/search', validateQuery(schema.searchQuery), async (c) => {
 			const query = c.req.valid('query')
+			const viewer = await this.viewer(c.req.raw)
+			await this.limit('search', SEARCH_RATE, viewer, c.req.raw)
 			return c.json(
 				valueOf(
-					await core.search(await this.viewer(c.req.raw), {
+					await core.search(viewer, {
 						query: query.q ?? '',
 						categoryId: query.categoryId,
 						authorId: query.authorId,
@@ -332,9 +343,9 @@ export class ForumApiPlugin
 		// Auth routes
 		app.get('/auth/login', async (c) => {
 			const returnTo = new URL(c.req.raw.url).searchParams.get('returnTo')
-			const started = await auth.beginLogin(returnTo)
+			const started = await auth.beginLogin(c.req.raw, returnTo)
 			if (started.isErr()) throw authFailure(started.error)
-			return redirect(started.value)
+			return redirect(started.value.url, started.value.setCookie)
 		})
 		app.get('/auth/callback', async (c) => {
 			const outcome = await auth.completeCallback(c.req.raw)
@@ -504,7 +515,7 @@ export class ForumApiPlugin
 			c.header('cache-control', 'private, no-store')
 			const query = c.req.valid('query')
 			const viewer = await this.viewer(c.req.raw)
-			const wait = longPollOf(query, c.req.raw.signal)
+			const wait = longPollOf(query, viewer, c.req.raw)
 			return c.json(
 				valueOf(
 					wait === null
@@ -574,7 +585,17 @@ export class ForumApiPlugin
 		app.get('/posts/:id/history', async (c) =>
 			c.json(valueOf(await core.getPostHistory(await this.viewer(c.req.raw), c.req.param('id')))),
 		)
-		app.patch('/posts/:id', validateJson(schema.postBody), async (c) =>
+		app.put('/posts/:id/history/:revision', validateJson(schema.postVersionBody), async (c) =>
+			noContent(
+				await core.hidePostVersion(
+					await this.actor(c.req.raw),
+					c.req.param('id'),
+					c.req.param('revision'),
+					c.req.valid('json').hidden,
+				),
+			),
+		)
+		app.patch('/posts/:id', validateJson(schema.updatePostBody), async (c) =>
 			c.json(
 				valueOf(
 					await core.updatePost(
@@ -593,6 +614,7 @@ export class ForumApiPlugin
 			if (principal.userId === null) {
 				throw new ApiFailure(401, keyed('unauthenticated', 'auth.required'))
 			}
+			await this.limit('preview', PREVIEW_RATE, principal, c.req.raw)
 			return c.json(valueOf(core.previewBody(c.req.valid('json').body)))
 		})
 
@@ -722,6 +744,15 @@ export class ForumApiPlugin
 		if (found.login && principal.userId === null) {
 			throw new ApiFailure(401, keyed('unauthenticated', 'auth.required'))
 		}
+		if (found.rate) {
+			const { limit, windowSeconds, bucket = 'actions' } = found.rate
+			await this.limit(
+				`ext:${params.extId}/${params.action}`,
+				{ limit, windowSeconds, bucket },
+				principal,
+				request,
+			)
+		}
 		const checkedInput = await found.input['~standard'].validate(raw ?? {})
 		if (checkedInput.issues) {
 			throw new ApiFailure(422, keyed('invalid', 'request.invalid'))
@@ -740,6 +771,28 @@ export class ForumApiPlugin
 			throw new Error(`Ext action "${params.extId}/${params.action}" broke its output schema`)
 		}
 		return Response.json(checkedOutput.value, { headers: { 'cache-control': 'no-store' } })
+	}
+
+	/** Counts one call against the caller's account, or a guest's address; 429 past the limit. */
+	private async limit(
+		key: string,
+		rate: Readonly<{ limit: number; windowSeconds: number; bucket: RateBucket }>,
+		principal: Principal,
+		request: Request,
+	): Promise<void> {
+		const who = rateSubject(principal) ?? `address:${clientAddress(request)}`
+		const decision = await this.ctx.rates.consume(
+			// The limit is part of the key, so a changed one starts a fresh count.
+			`${key}:${rate.limit}-per-${rate.windowSeconds}s:${who}`,
+			rate.limit,
+			rate.windowSeconds * 1000,
+		)
+		if (decision.allowed) return
+		const seconds = Math.max(1, Math.ceil(decision.retryAfterMs / 1000))
+		throw new ApiFailure(
+			429,
+			keyed('rate_limited', 'rate.limited', { bucket: rate.bucket, seconds }),
+		)
 	}
 
 	private async meta(request: Request): Promise<MetaDto> {

@@ -61,5 +61,19 @@ export const messageSettings = messagesSchema.table('message_settings', {
 	updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
-export const messagesTables = { conversations, members, messages, messageSettings }
+/** A member blocking another from messaging them or adding them to groups. */
+export const blocks = messagesSchema.table(
+	'blocks',
+	{
+		blockerId: uuid('blocker_id').notNull(),
+		blockedId: uuid('blocked_id').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.blockerId, table.blockedId] }),
+		index('blocks_blocked_idx').on(table.blockedId),
+	],
+)
+
+export const messagesTables = { conversations, members, messages, messageSettings, blocks }
 export type MessagesTables = typeof messagesTables

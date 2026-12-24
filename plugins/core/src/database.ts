@@ -126,6 +126,8 @@ export const categories = coreSchema.table('categories', {
 	// Counters cover visible (not deleted) threads and posts and change with them in one transaction.
 	threadCount: integer('thread_count').notNull().default(0),
 	postCount: integer('post_count').notNull().default(0),
+	/** New threads here are anonymous, as the anonymity policy last said (see `protectThreads`). */
+	defaultAnonymous: boolean('default_anonymous').notNull().default(false),
 	createdAt: createdAt(),
 })
 
@@ -157,7 +159,11 @@ export const threads = coreSchema.table(
 		lastPostAt: timestamp('last_post_at', { withTimezone: true }).defaultNow().notNull(),
 		deletedAt: timestamp('deleted_at', { withTimezone: true }),
 	},
-	(table) => [index('threads_listing_idx').on(table.categoryId, table.pinned, table.lastPostAt)],
+	(table) => [
+		index('threads_listing_idx').on(table.categoryId, table.pinned, table.lastPostAt),
+		index('threads_activity_idx').on(table.categoryId, table.lastPostAt),
+		index('threads_author_idx').on(table.authorId, table.createdAt),
+	],
 )
 
 export const posts = coreSchema.table(
@@ -188,6 +194,8 @@ export const posts = coreSchema.table(
 		index('posts_thread_idx').on(table.threadId, table.createdAt),
 		index('posts_thread_parent_idx').on(table.threadId, table.parentId, table.createdAt),
 		uniqueIndex('posts_thread_number_idx').on(table.threadId, table.number),
+		index('posts_author_idx').on(table.authorId, table.createdAt),
+		index('posts_created_idx').on(table.createdAt),
 	],
 )
 
@@ -203,6 +211,8 @@ export const postRevisions = coreSchema.table(
 			.notNull()
 			.references(() => users.id),
 		body: text('body').notNull(),
+		/** Who withdrew this version from the public history; null while it is shown. */
+		hiddenBy: text('hidden_by', { enum: ['author', 'moderator'] }),
 		createdAt: createdAt(),
 	},
 	(table) => [index('post_revisions_post_idx').on(table.postId, table.createdAt)],

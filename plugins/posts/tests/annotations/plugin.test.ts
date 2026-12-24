@@ -61,6 +61,22 @@ describe('ForumAnnotationsPlugin', () => {
 		})
 		expect(mismatch.status).toBe(422)
 
+		// A note passes what a reply would: here a word filter refuses it.
+		const dispose = core.registerPostHook({
+			id: 'test.words',
+			beforeWrite: (event) =>
+				event.kind === 'post.create' && event.body.includes('spam')
+					? { code: 'forbidden', message: 'blocked' }
+					: undefined,
+		})
+		const blocked = await client(harness, bob.id).post('/ext/forum-annotations/create', {
+			postId: openingId,
+			quoteText: 'important sentence',
+			body: 'spam link',
+		})
+		expect(blocked.status).toBe(403)
+		dispose()
+
 		// Valid annotation succeeds, increments post ext count, and notifies post author.
 		const created = await client(harness, bob.id).post('/ext/forum-annotations/create', {
 			postId: openingId,

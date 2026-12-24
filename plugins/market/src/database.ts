@@ -1,5 +1,6 @@
 import { pluginSchema } from '@pluxum/sdk'
 import type { PluginInstallReview } from '@pluxum/runtime'
+import { sql } from 'drizzle-orm'
 import {
 	bigint,
 	boolean,
@@ -25,6 +26,8 @@ export const packages = schema.table(
 	{
 		name: text('name').primaryKey(),
 		pluginId: text('plugin_id').notNull(),
+		/** True while this package holds the pluginId claim (active with at least one listed version). */
+		claimed: boolean('claimed').notNull().default(false),
 		status: text('status').$type<PackageStatus>().notNull().default('active'),
 		/** Where it is built. The numbers identify the repository; its name can change hands. */
 		repositoryUrl: text('repository_url').notNull(),
@@ -38,7 +41,9 @@ export const packages = schema.table(
 		pollError: text('poll_error'),
 	},
 	(table) => [
-		uniqueIndex('packages_plugin_id_idx').on(table.pluginId),
+		uniqueIndex('packages_plugin_id_idx')
+			.on(table.pluginId)
+			.where(sql`${table.claimed} = true`),
 		index('packages_polled_at_idx').on(table.polledAt),
 	],
 )

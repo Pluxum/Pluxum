@@ -7,17 +7,12 @@ import { index, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 export const tagsSchema = pluginSchema('tags')
 
 /** A topic: `key` is how spellings are told apart (`tagKey`), `name` the first spelling used. */
-export const tags = tagsSchema.table(
-	'tags',
-	{
-		id: uuid('id').primaryKey().defaultRandom(),
-		key: text('key').notNull().unique(),
-		name: text('name').notNull(),
-		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-		lastUsedAt: timestamp('last_used_at', { withTimezone: true }).defaultNow().notNull(),
-	},
-	(table) => [index('tags_last_used_idx').on(table.lastUsedAt)],
-)
+export const tags = tagsSchema.table('tags', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	key: text('key').notNull().unique(),
+	name: text('name').notNull(),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
 
 /**
  * A thread filed under a topic, from what its opening post says now. The thread's category and
@@ -32,13 +27,11 @@ export const threadTags = tagsSchema.table(
 		categoryId: uuid('category_id').notNull(),
 		threadCreatedAt: timestamp('thread_created_at', { withTimezone: true }).notNull(),
 		lastPostAt: timestamp('last_post_at', { withTimezone: true }).notNull(),
-		taggedAt: timestamp('tagged_at', { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
 		primaryKey({ columns: [table.threadId, table.tagId] }),
 		index('thread_tags_tag_active_idx').on(table.tagId, table.lastPostAt),
 		index('thread_tags_tag_new_idx').on(table.tagId, table.threadCreatedAt),
-		index('thread_tags_tagged_idx').on(table.taggedAt),
 	],
 )
 

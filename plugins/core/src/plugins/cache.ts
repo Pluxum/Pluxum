@@ -6,6 +6,9 @@ import type { RenderedBody } from '../content.ts'
 
 export const CACHE_CONTRIBUTION_ID = 'forum-cache.cache'
 
+/** Memory the rendered posts may take together, whatever their number. */
+const RENDERED_BYTES_MAX = 64 * 1024 * 1024
+
 export const ForumCacheConfig = z.object({
 	listingTtlSeconds: z.number().int().min(1).max(3600).default(60).meta({
 		title: '列表缓存时间（秒）',
@@ -75,7 +78,10 @@ export class ForumCachePlugin extends definePlugin({
 		this.current = next
 		this.rendered?.clear()
 		this.rendered = new LRUCache<string, RenderedBody>({
-			max: Math.max(1, next.renderedEntries),
+			max: next.renderedEntries,
+			maxSize: RENDERED_BYTES_MAX,
+			// UTF-16 code units, two bytes each; the constant covers the entry itself.
+			sizeCalculation: (body) => body.html.length * 2 + 64,
 		})
 	}
 }
