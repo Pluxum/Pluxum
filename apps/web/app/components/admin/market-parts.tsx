@@ -3,6 +3,7 @@ import { ButtonLink, Button, Notice, Tag, type ButtonSize } from '@pluxum/ui'
 
 import type { MarketEntry } from '../../lib/market'
 import { describeInstallFailure } from '../../lib/plugin-install'
+import { ADVISORY_LEVELS, type PluginAdvisoryLevel } from '../../lib/plugin-safety'
 import type { PluginReviewStarter } from './use-plugin-review'
 
 export function MarketMarks({
@@ -14,14 +15,10 @@ export function MarketMarks({
 		<>
 			{entry.reviewed && (
 				<Tag tone="success">
-					<Trans>市场已审核</Trans>
+					<Trans>已审核</Trans>
 				</Tag>
 			)}
-			{entry.advisory !== null && (
-				<Tag tone="warning">
-					<Trans>有召回提示</Trans>
-				</Tag>
-			)}
+			{entry.advisory !== null && <AdvisoryTag level={entry.advisory} />}
 			{typeof entry.deprecated === 'string' && (
 				<Tag tone="warning">
 					<Trans>作者已弃用</Trans>
@@ -29,6 +26,23 @@ export function MarketMarks({
 			)}
 		</>
 	)
+}
+
+const isAdvisoryLevel = (level: string): level is PluginAdvisoryLevel =>
+	Object.hasOwn(ADVISORY_LEVELS, level)
+
+/** How bad a recall is. A level a newer market knows and this site does not still shows. */
+function AdvisoryTag({ level }: { level: string }) {
+	const { i18n } = useLingui()
+	if (!isAdvisoryLevel(level)) {
+		return (
+			<Tag tone="warning">
+				<Trans>有召回提示</Trans>
+			</Tag>
+		)
+	}
+	const { label, tone } = ADVISORY_LEVELS[level]
+	return <Tag tone={tone}>{i18n._(label)}</Tag>
 }
 
 /**
@@ -39,10 +53,13 @@ export function InstallAction({
 	entry,
 	review,
 	size = 'sm',
+	isDisabled = false,
 }: {
 	entry: MarketEntry
 	review: PluginReviewStarter
 	size?: ButtonSize
+	/** Something else on the page is being fetched. */
+	isDisabled?: boolean
 }) {
 	const { installedVersion, version } = entry
 	if (installedVersion !== null && !entry.upgrade) {
@@ -71,7 +88,7 @@ export function InstallAction({
 			tone={size === 'md' ? 'primary' : 'secondary'}
 			className="relative z-10"
 			isPending={review.pending === entry.package}
-			isDisabled={review.pending !== null}
+			isDisabled={isDisabled || review.pending !== null}
 			onPress={() => void review.start({ name: entry.package, version, marketId: entry.id })}
 		>
 			{installedVersion === null ? <Trans>安装</Trans> : <Trans>升级到 v{version}</Trans>}
@@ -90,7 +107,8 @@ export function InstallFailureNotice({
 	const { i18n } = useLingui()
 	if (failure?.name !== name) return null
 	return (
-		<Notice tone="danger" animate className="w-full">
+		// Above the box that makes a market row one link.
+		<Notice tone="danger" animate className="relative z-10 w-full">
 			<span className="break-words">{describeInstallFailure(failure, i18n)}</span>
 		</Notice>
 	)

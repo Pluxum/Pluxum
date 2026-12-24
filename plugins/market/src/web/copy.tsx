@@ -29,7 +29,7 @@ function CopyResult({ result }: { result: Result }) {
 	return (
 		<span role="status" className="text-ink-weak text-meta">
 			{result === 'copied' && <Trans>已复制</Trans>}
-			{result === 'refused' && <Trans>浏览器不允许复制，请手动选中</Trans>}
+			{result === 'refused' && <Trans>复制失败，请手动复制</Trans>}
 		</span>
 	)
 }
@@ -62,7 +62,7 @@ export function CopyPackageIcon({ name }: { name: string }) {
 	const { t } = useLingui()
 	const { result, copy } = useCopy(name)
 	return (
-		<span className="relative z-10 inline-flex items-center gap-1">
+		<span className="relative z-10 inline-flex items-center">
 			<IconButton size="sm" label={t`复制包名 ${name}`} onPress={() => void copy()}>
 				{result === 'copied' ? (
 					<Check aria-hidden className="text-success" />
@@ -70,7 +70,20 @@ export function CopyPackageIcon({ name }: { name: string }) {
 					<Copy aria-hidden />
 				)}
 			</IconButton>
-			<CopyResult result={result} />
+			{/* The green check shows success; words would wrap the row and make the list jump. A
+			refusal has no icon, so it is shown, out of the flow. */}
+			<span
+				role="status"
+				aria-live="polite"
+				className={
+					result === 'refused'
+						? 'bg-panel text-ink-weak absolute right-0 bottom-full px-1 text-meta whitespace-nowrap'
+						: 'sr-only'
+				}
+			>
+				{result === 'copied' && <Trans>已复制</Trans>}
+				{result === 'refused' && <Trans>复制失败，请手动复制</Trans>}
+			</span>
 		</span>
 	)
 }

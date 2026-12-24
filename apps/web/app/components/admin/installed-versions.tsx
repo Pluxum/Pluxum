@@ -116,7 +116,7 @@ export function InstalledVersions({
 					if (!open) setChange(null)
 				}}
 				title={change?.kind === 'switch' ? t`切换到 v${change.version}？` : ''}
-				body={<Trans>只切换代码。数据库保持现状，新版本做过的改动不会撤销。</Trans>}
+				body={<Trans>仅切换代码，已执行的数据库迁移不会撤销。</Trans>}
 				confirmLabel={t`切换`}
 				confirmTone="primary"
 				onConfirm={apply}
@@ -127,7 +127,7 @@ export function InstalledVersions({
 					if (!open) setChange(null)
 				}}
 				title={t`卸载插件 ${pluginId}？`}
-				body={<Trans>会删除所有版本的代码。数据表、配置和密钥保留，重新安装后可继续使用。</Trans>}
+				body={<Trans>将删除所有版本的代码，数据表、配置和密钥保留。</Trans>}
 				confirmLabel={t`卸载`}
 				onConfirm={apply}
 			/>

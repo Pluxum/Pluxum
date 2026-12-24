@@ -144,6 +144,7 @@ describe('install review page', () => {
 			/>,
 		)
 		expect(container.textContent).toContain('审阅已过期')
+		expect(container.querySelector('a[href="/admin/market"]')).toBeNull()
 		await click(button('下载并审阅'))
 		expect(requests).toEqual([
 			{
@@ -152,7 +153,31 @@ describe('install review page', () => {
 				body: { name: '@acme/greeter' },
 			},
 		])
-		expect(address()).toBe('/admin/plugins/install?review=r1')
+		expect(address()).toBe('/admin/plugins/install?review=r1&name=%40acme%2Fgreeter')
+	})
+
+	it('fetches an expired review again for the same release and market plugin', async () => {
+		answer = () => Response.json(REVIEW, { status: 201 })
+		await render(
+			<AdminPluginInstallView
+				sudo={{ active: false, remainingMs: 0 }}
+				sudoCallback={null}
+				packageName="@acme/greeter"
+				version="1.1.0"
+				review={null}
+				pageConflicts={[]}
+				reviewExpired
+				hasMarket
+				marketId="greeter"
+			/>,
+		)
+		expect(container.textContent).toContain('返回插件详情')
+		expect(container.querySelector('a[href="/admin/market"]')?.textContent).toBe('插件市场')
+		await click(button('下载并审阅'))
+		expect(requests[0]?.body).toEqual({ name: '@acme/greeter', version: '1.1.0' })
+		expect(address()).toBe(
+			'/admin/plugins/install?review=r1&name=%40acme%2Fgreeter&version=1.1.0&market=greeter',
+		)
 	})
 
 	it('warns about missing provenance and installs once confirmed', async () => {
@@ -254,7 +279,7 @@ describe('install review page', () => {
 			marketReviewed: true,
 			advisories: [{ ...advisory, level: 'vulnerable' }],
 		})
-		expect(container.textContent).toContain('市场已审核')
+		expect(container.textContent).toContain('已审核')
 		expect(container.textContent).toContain('可以读到私信')
 		expect(container.textContent).toContain('v1.2.0 已修复')
 		expect(button('安装 v1.1.0').disabled).toBe(false)
@@ -263,10 +288,41 @@ describe('install review page', () => {
 		expect(button('安装 v1.1.0').disabled).toBe(true)
 	})
 
-	it('stays locked without re-authentication', async () => {
+	it('re-authenticates from the install button, then installs', async () => {
+		answer = () => Response.json({ ok: true, pluginId: 'greeter', active: true })
 		await renderReview({}, false)
-		expect(button('安装 v1.1.0').disabled).toBe(true)
-		expect(container.textContent).toContain('安装前需验证身份')
+		expect(button('安装 v1.1.0').disabled).toBe(false)
+		await click(button('安装 v1.1.0'))
+		expect(requests).toEqual([])
+
+		const password = document.querySelector<HTMLInputElement>('input[type=password]')!
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+				password,
+				'secret',
+			)
+			password.dispatchEvent(new Event('input', { bubbles: true }))
+		})
+		await click(button('确认验证'))
+		expect(requests.map(({ url }) => url)).toEqual([
+			'/api/forum/admin/sudo',
+			'/api/forum/admin/plugin-reviews/r1/confirm',
+		])
+		expect(address()).toBe('/admin/plugins?plugin=greeter')
+	})
+
+	it('keeps to short notes about what a release brings', async () => {
+		await renderReview({
+			hasBrowserCode: true,
+			dependencies: { zod: '^4.0.0' },
+			migrations: [
+				{ filename: '0001_a.sql', sql: 'SELECT 1;', destructiveFindings: [], applied: false },
+			],
+		})
+		expect(container.textContent).toContain('含前端代码')
+		expect(container.textContent).toContain('作者声明，仅供参考')
+		expect(container.textContent).toContain('未自动安装的依赖： zod@^4.0.0')
+		expect(container.textContent).toContain('待执行 1 个迁移（不可撤销）')
 	})
 
 	it('says why an install failed and does not offer the spent review again', async () => {
@@ -316,7 +372,7 @@ describe('installed versions', () => {
 
 	it('switches to a kept version after saying the database stays', async () => {
 		await click(button('切换到此版本'))
-		expect(document.body.textContent).toContain('数据库保持现状')
+		expect(document.body.textContent).toContain('已执行的数据库迁移不会撤销')
 		await click(button('切换'))
 		expect(requests).toEqual([
 			{

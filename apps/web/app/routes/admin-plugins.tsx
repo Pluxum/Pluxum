@@ -69,6 +69,7 @@ import {
 	type AdminSudoStatus,
 } from '../lib/admin-p4'
 import { NARROW_QUERY } from '../lib/media'
+import { marketEdition } from '../lib/market.server'
 import { installedPageConflicts } from '../lib/page-conflicts.server'
 import { localizedTitle } from '../lib/plugin-install'
 import { NO_PLUGIN_SAFETY, type PluginSafety } from '../lib/plugin-safety'
@@ -197,6 +198,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		plugins: result.value.plugins,
 		pageConflicts: await installedPageConflicts(context.get(pluxumServerContext)),
 		installAvailable: result.value.installAvailable === true,
+		// This site has a market to install from.
+		...(marketEdition() === 'client' && { hasMarket: true }),
 		safetyList: (safetyResult.ok ? safetyResult.value : NO_PLUGIN_SAFETY).list,
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
 		sudoCallback,
@@ -223,6 +226,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		plugins,
 		pageConflicts,
 		installAvailable,
+		hasMarket = false,
 		safetyList,
 		sudo,
 		sudoCallback,
@@ -529,6 +533,22 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		return { ok: true }
 	}
 
+	// A list that cannot be trusted stands above the plugins; otherwise it keeps out of their way.
+	const safetyAlarmed = safetyList !== null && (safetyList.error !== null || safetyList.expired)
+	const safetyPanel = (
+		<fieldset disabled={configDirty} className="m-0 min-w-0 border-0 p-0">
+			<SafetyListPanel
+				list={safetyList}
+				unlocked={adminSudo.status.active}
+				onSudoRequired={adminSudo.requestChallenge}
+				onChanged={async (message) => {
+					setInstallNotice(message)
+					await refreshAfterChange(null, message)
+				}}
+			/>
+		</fieldset>
+	)
+
 	const filteredCount = filtered.length
 	const totalCount = plugins.length
 
@@ -813,17 +833,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				</fieldset>
 			)}
 
-			<fieldset disabled={configDirty} className="m-0 min-w-0 border-0 p-0">
-				<SafetyListPanel
-					list={safetyList}
-					unlocked={adminSudo.status.active}
-					unlockButton={<AdminSudoButton sudo={adminSudo} />}
-					onChanged={async (message) => {
-						setInstallNotice(message)
-						await refreshAfterChange(null, message)
-					}}
-				/>
-			</fieldset>
+			{safetyAlarmed && safetyPanel}
 
 			<div className="flex flex-wrap items-center gap-2">
 				<input
@@ -874,11 +884,21 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				<span className="text-ink-faint ml-auto text-meta tabular-nums">
 					{t`${filteredCount} / ${totalCount} 个插件 · epoch ${epoch}`}
 				</span>
-				{installAvailable && (
-					<ButtonLink to="/admin/plugins/install" size="sm" tone="primary">
-						<Trans>安装插件</Trans>
-					</ButtonLink>
-				)}
+				{installAvailable &&
+					(hasMarket ? (
+						<>
+							<ButtonLink to="/admin/market" size="sm" tone="primary">
+								<Trans>插件市场</Trans>
+							</ButtonLink>
+							<ButtonLink to="/admin/plugins/install" size="sm">
+								<Trans>按包名安装</Trans>
+							</ButtonLink>
+						</>
+					) : (
+						<ButtonLink to="/admin/plugins/install" size="sm" tone="primary">
+							<Trans>安装插件</Trans>
+						</ButtonLink>
+					))}
 			</div>
 
 			{filtered.length === 0 ? (
@@ -1051,6 +1071,8 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 					)}
 				</div>
 			)}
+
+			{!safetyAlarmed && safetyPanel}
 
 			<LeaveGuard
 				dirty={configDirty}

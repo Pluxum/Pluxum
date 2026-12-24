@@ -1,7 +1,14 @@
 // What the market answers and its pages and other forums read.
 import { z } from 'zod'
 
-import { ADVISORY_LEVELS, FINDING_CODES, VERSION_STATUSES } from './shared.ts'
+import {
+	ADVISORY_LEVELS,
+	FINDING_CODES,
+	VERSION_STATUSES,
+	type PackageStatus as ListingState,
+} from './shared.ts'
+
+const PACKAGE_STATUSES = ['active', 'withdrawn'] as const satisfies readonly ListingState[]
 
 /** Why a version did not get listed by itself; `detail` is data (a host, an ID), not a sentence. */
 export const Finding = z.object({ code: z.enum(FINDING_CODES), detail: z.string().optional() })
@@ -146,7 +153,7 @@ export type ListingInfo = z.infer<typeof ListingInfo>
 export const LookupPackage = z.object({
 	package: z.string(),
 	id: z.string(),
-	status: z.enum(['active', 'withdrawn']),
+	status: z.enum(PACKAGE_STATUSES),
 	versions: z.array(
 		z.object({
 			version: z.string(),
@@ -157,6 +164,24 @@ export const LookupPackage = z.object({
 	),
 })
 export type LookupPackage = z.infer<typeof LookupPackage>
+
+/** Where a package stands, for anyone who asks; its author checks on a listing with it. */
+export const PackageStatus = z.object({
+	package: z.string(),
+	id: z.string(),
+	status: z.enum(PACKAGE_STATUSES),
+	versions: z.array(
+		z.object({
+			version: z.string(),
+			status: z.enum(VERSION_STATUSES),
+			reviewed: z.boolean(),
+			/** Why a reviewer turned it down; `null` for any other status. */
+			note: z.string().nullable(),
+			publishedAt: z.string().nullable(),
+		}),
+	),
+})
+export type PackageStatus = z.infer<typeof PackageStatus>
 
 export const RecallPreview = z.object({
 	package: z.string(),

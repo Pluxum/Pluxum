@@ -112,7 +112,7 @@ export function useAdminSudo(
 		requestChallenge: (retry) => {
 			retryRef.current = retry ?? null
 			setExpired(true)
-			setError(t`验证已过期，请重新验证后自动继续`)
+			setError(effectiveStatus.active ? t`验证已过期，请重新验证后自动继续` : t`验证身份后自动继续`)
 			setPasswordOpen(true)
 			void revalidator.revalidate()
 		},

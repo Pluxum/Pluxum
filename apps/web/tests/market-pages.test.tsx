@@ -187,7 +187,8 @@ describe('market pages', () => {
 	it('shows what a plugin declares and takes a report', async () => {
 		await open('/market/p/hello')
 		expect(text()).toContain('api.example.com')
-		expect(text()).toContain('解压后 4 KB')
+		expect(text()).toContain('4 KiB')
+		expect(text()).toContain('含前端代码')
 		await click('举报')
 		await write('它挖矿')
 		await click('提交举报')
@@ -195,6 +196,7 @@ describe('market pages', () => {
 			{ url: '/api/forum/ext/forum-market/report', body: { id: 'hello', reason: '它挖矿' } },
 		])
 		expect(text()).toContain('已举报')
+		expect(text()).toContain('举报已提交')
 	})
 
 	it('copies the package name', async () => {
@@ -207,14 +209,48 @@ describe('market pages', () => {
 		expect(text()).not.toContain('安装到')
 		writeText.mockRejectedValue(new Error('denied'))
 		await click('复制包名')
-		expect(text()).toContain('请手动选中')
+		expect(text()).toContain('复制失败，请手动复制')
 		Reflect.deleteProperty(navigator, 'clipboard')
 	})
 
-	it('gives authors a workflow for this market', async () => {
+	it('gives authors a workflow and lets them check listing status', async () => {
+		vi.stubGlobal('fetch', async (url: string) => {
+			if (url.includes('package-status?package=pluxum-plugin-hello')) {
+				return Response.json({
+					package: 'pluxum-plugin-hello',
+					id: 'hello',
+					status: 'active',
+					versions: [
+						{
+							version: '1.2.0',
+							status: 'rejected',
+							reviewed: false,
+							note: '权限未说明',
+							publishedAt: null,
+						},
+					],
+				})
+			}
+			return Response.json(
+				{ error: { key: 'entity.not_found', message: 'missing' } },
+				{ status: 404 },
+			)
+		})
 		await open('/market/submit')
 		expect(text()).toContain('MARKET: https://market.test')
 		expect(workflowFor('https://m.test')).toContain('ACTION: ${{ inputs.action }}')
+		const input = container.querySelector<HTMLInputElement>('input[aria-label="npm 包名"]')!
+		await act(async () => {
+			Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+				input,
+				'pluxum-plugin-hello',
+			)
+			input.dispatchEvent(new Event('input', { bubbles: true }))
+		})
+		await click('查询')
+		expect(text()).toContain('v1.2.0')
+		expect(text()).toContain('已拒绝')
+		expect(text()).toContain('权限未说明')
 	})
 
 	it('leads reviewers to the review desk', async () => {
@@ -266,18 +302,29 @@ describe('market pages', () => {
 		permissions = ['market.review']
 		await open('/admin/market/review')
 		await click('召回…')
-		expect(container.querySelector<HTMLInputElement>('input[name="package"]')?.value).toBe(
+		expect(document.querySelector<HTMLInputElement>('input[name="package"]')?.value).toBe(
 			ENTRY.package,
 		)
+		await click('取消')
 		await click('下架 v1.1.0…')
 		await write('挖矿')
 		await click('下架')
 		expect(text()).toContain('会上传数据')
 		await click('改为上架…')
 		await click('上架')
-		expect(posts.map(({ body }) => body)).toEqual([
-			{ package: ENTRY.package, version: '1.1.0', approve: false, note: '挖矿' },
-			{ package: 'turned-down', version: '0.1.0', approve: true },
+		expect(posts).toEqual([
+			{
+				url: '/api/forum/ext/forum-market/decide',
+				body: { package: ENTRY.package, version: '1.1.0', approve: false, note: '挖矿' },
+			},
+			{
+				url: '/api/forum/ext/forum-market/resolve-report',
+				body: { id: 'r1' },
+			},
+			{
+				url: '/api/forum/ext/forum-market/decide',
+				body: { package: 'turned-down', version: '0.1.0', approve: true },
+			},
 		])
 	})
 
@@ -396,7 +443,7 @@ describe('the market in /admin of other sites', () => {
 
 	it('says when the market cannot be reached, and offers the other way', async () => {
 		await browse(() => new Response(null, { status: 502 }))
-		expect(text()).toContain('暂时连不上插件市场')
+		expect(text()).toContain('无法连接插件市场')
 		expect(container.querySelector('a[href="/admin/plugins/install"]')).not.toBeNull()
 	})
 
@@ -413,7 +460,36 @@ describe('the market in /admin of other sites', () => {
 				body: { name: ENTRY.package, version: ENTRY.version },
 			},
 		])
-		expect(address).toBe('/admin/plugins/install?review=r1&market=hello')
+		expect(address).toBe(
+			'/admin/plugins/install?review=r1&name=pluxum-plugin-hello&version=1.1.0&market=hello',
+		)
+	})
+
+	it('lets admins install another listed version and shows advisory severity', async () => {
+		const plugin: MarketPlugin = {
+			...PLUGIN,
+			installedVersion: '1.1.0',
+			versions: [
+				{ version: '1.1.0', publishedAt: null, reviewed: true, advisory: null },
+				{ version: '1.0.0', publishedAt: null, reviewed: false, advisory: 'vulnerable' },
+			],
+		}
+		await draw(
+			<MarketPluginView plugin={plugin} publicPage="https://m.test/market/p/hello" />,
+			() => Response.json({ reviewId: 'r2' }, { status: 201 }),
+		)
+		expect(text()).toContain('当前版本')
+		expect(text()).toContain('有安全漏洞')
+		await click('安装此版本')
+		expect(asked).toEqual([
+			{
+				url: '/api/forum/admin/plugin-reviews',
+				body: { name: ENTRY.package, version: '1.0.0' },
+			},
+		])
+		expect(address).toBe(
+			'/admin/plugins/install?review=r2&name=pluxum-plugin-hello&version=1.0.0&market=hello',
+		)
 	})
 
 	it('says beside the button why a package could not be fetched', async () => {

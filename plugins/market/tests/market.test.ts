@@ -31,6 +31,7 @@ import {
 import type {
 	Catalog,
 	LookupPackage,
+	PackageStatus,
 	PluginDetail,
 	RecallPreview,
 	Registered,
@@ -770,6 +771,129 @@ describe('reports and the review desk', () => {
 		expect(await call('withdraw', { package: NAME, token: await token('100') })).toMatchObject({
 			status: 200,
 		})
+	})
+
+	it('tells anyone where a package stands, with the reason only for a rejected version', async () => {
+		const { call, read, listFirst, admin } = await setUp()
+		await listFirst()
+		publish('1.1.0', { at: '2026-12-21T00:00:00.000Z', capabilities: { secrets: true } })
+		await market.poll()
+		const reject = { package: NAME, version: '1.1.0', approve: false, note: 'Why secrets?' }
+		expect(await call('decide', reject, admin)).toMatchObject({ status: 200 })
+
+		expect(await read<PackageStatus>(`package-status?package=${NAME}`)).toEqual({
+			package: NAME,
+			id: 'hello',
+			status: 'active',
+			versions: [
+				{
+					version: '1.1.0',
+					status: 'rejected',
+					reviewed: false,
+					note: 'Why secrets?',
+					publishedAt: '2026-12-21T00:00:00.000Z',
+				},
+				{
+					version: '1.0.0',
+					status: 'listed',
+					reviewed: true,
+					note: null,
+					publishedAt: '2026-12-20T00:00:00.000Z',
+				},
+			],
+		})
+
+		// A note kept with a version that was approved is not given out.
+		expect(
+			await call(
+				'decide',
+				{ package: NAME, version: '1.1.0', approve: true, note: 'For reviewers' },
+				admin,
+			),
+		).toMatchObject({ status: 200 })
+		const approved = await read<PackageStatus>(`package-status?package=${NAME}`)
+		expect(approved.versions.map((version) => version.note)).toEqual([null, null])
+
+		expect(await call('package-status?package=pluxum-plugin-ghost')).toMatchObject({
+			status: 404,
+			body: { error: { key: 'entity.not_found', params: { entity: 'plugin' } } },
+		})
+	})
+
+	it('finds packages by part of their name or plugin ID, exact matches first', async () => {
+		const { call, read, register, admin, alice } = await setUp()
+		publish('1.0.0', { pluginId: 'greeter' }, 'pluxum-plugin-aaa-greeter-extra')
+		publish('1.0.0', { pluginId: 'hello' })
+		publish('1.0.0', { pluginId: 'hello-world' }, 'pluxum-plugin-aaa')
+		for (const name of ['pluxum-plugin-aaa-greeter-extra', NAME, 'pluxum-plugin-aaa']) {
+			// oxlint-disable-next-line no-await-in-loop -- one after another
+			expect(await register(name)).toMatchObject({ status: 200 })
+		}
+		const search = async (q: string) =>
+			(await read<LookupPackage[]>(`search-packages?q=${encodeURIComponent(q)}`, admin)).map(
+				(found) => found.package,
+			)
+
+		// Exact plugin ID before a partial match that sorts earlier by name.
+		expect(await search('HELLO')).toEqual([NAME, 'pluxum-plugin-aaa'])
+		expect(await search(' Plugin-AAA ')).toEqual([
+			'pluxum-plugin-aaa',
+			'pluxum-plugin-aaa-greeter-extra',
+		])
+		expect(await search(NAME.toUpperCase())).toEqual([NAME])
+		// Not wildcards.
+		expect(await search('%')).toEqual([])
+		expect(await search('_')).toEqual([])
+		expect(await read<LookupPackage[]>('search-packages?q=world', admin)).toMatchObject([
+			{
+				package: 'pluxum-plugin-aaa',
+				id: 'hello-world',
+				status: 'active',
+				versions: [{ version: '1.0.0', status: 'held' }],
+			},
+		])
+
+		expect(await call('search-packages?q=hello')).toMatchObject({ status: 401 })
+		expect(await call('search-packages?q=hello', undefined, alice)).toMatchObject({
+			status: 403,
+		})
+	})
+
+	it('edits and clears what a recall points at, and says when a fixed version is not one', async () => {
+		const { call, desk, listFirst, forumList, admin } = await setUp()
+		await listFirst()
+		const recall = {
+			package: NAME,
+			versions: '*',
+			level: 'vulnerable',
+			reason: { en: 'Leaks' },
+		}
+		const invalid = { status: 422, body: { error: { key: 'market.version_invalid' } } }
+		expect(await call('recall', { ...recall, fixedIn: 'soon' }, admin)).toMatchObject(invalid)
+		expect(await call('recall', recall, admin)).toMatchObject({ status: 200 })
+		const [{ id } = { id: '' }] = (await desk()).advisories
+		expect(await call('update-recall', { id, fixedIn: 'v1.2' }, admin)).toMatchObject(invalid)
+
+		const pointers = {
+			replacement: 'pluxum-plugin-safe',
+			url: 'https://example.com/advisory',
+		}
+		expect(await call('update-recall', { id, ...pointers }, admin)).toMatchObject({ status: 200 })
+		expect((await forumList()).advisoriesFor(NAME, '1.0.0')).toMatchObject([pointers])
+		// Left out of an edit, they stay.
+		expect(await call('update-recall', { id, fixedIn: '1.0.1' }, admin)).toMatchObject({
+			status: 200,
+		})
+		expect((await desk()).advisories).toMatchObject([pointers])
+		expect(
+			await call('update-recall', { id, url: 'http://example.com/advisory' }, admin),
+		).toMatchObject({ status: 422 })
+		expect(await call('update-recall', { id, replacement: null, url: null }, admin)).toMatchObject({
+			status: 200,
+		})
+		const [cleared] = (await desk()).advisories
+		expect(cleared).not.toHaveProperty('replacement')
+		expect(cleared).not.toHaveProperty('url')
 	})
 
 	it('backs off a failing OSV recheck so subsequent versions are still checked', async () => {

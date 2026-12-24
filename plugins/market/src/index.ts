@@ -34,8 +34,7 @@ const Config = z.object({
 		.optional()
 		.meta({
 			title: '安全清单签名密钥',
-			description:
-				'一般不用填，首次使用时自动生成。更换为备用密钥时，填 scripts/safety-list-key.mjs 输出的那一行。',
+			description: '留空时自动生成；仅在轮换签名密钥时填写。',
 			'x-ui': { widget: 'password' },
 		}),
 })
@@ -114,8 +113,7 @@ export class ForumMarketPlugin extends definePlugin({
 				{
 					node: REVIEW_NODE,
 					label: '审核插件',
-					description:
-						'审核插件版本、处理举报，以及召回插件。召回会影响所有使用安全清单的站点。还需要能进入管理后台',
+					description: '审核插件版本、处理举报与发布召回（需同时具备后台访问权限）。',
 					default: 'admin',
 				},
 			],

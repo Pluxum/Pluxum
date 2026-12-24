@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { ShieldAlert } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Button, Notice, Panel, SectionLabel, Timestamp } from '@pluxum/ui'
 
 import { mutateAdminRuntimeJson } from '../../lib/admin-p4'
@@ -65,10 +65,7 @@ function AdvisoryText({
 function AfterQuarantine() {
 	return (
 		<p className="text-meta">
-			<Trans>
-				已自动停用，数据保留。它运行时能读到站点的全部数据和密钥：请重启 Pluxum
-				清除内存中的代码，并更换数据库密码、存储和登录等密钥。
-			</Trans>
+			<Trans>已自动停用（保留数据）。请重启服务并轮换数据库、存储与登录密钥。</Trans>
 		</p>
 	)
 }
@@ -143,13 +140,14 @@ export function MaliciousPlugins({ alerts }: { alerts: readonly PluginAlert[] })
 export function SafetyListPanel({
 	list,
 	unlocked,
-	unlockButton,
+	onSudoRequired,
 	onChanged,
 }: {
 	list: PluginSafety['list']
 	/** The admin re-authenticated recently. */
 	unlocked: boolean
-	unlockButton: ReactNode
+	/** Asks the admin to re-authenticate, then runs `retry`. */
+	onSudoRequired?: (retry?: () => Promise<void> | void) => void
 	/** Plugins may have been stopped or started; `message` says what the admin did. */
 	onChanged: (message: string) => Promise<void>
 }) {
@@ -170,8 +168,18 @@ export function SafetyListPanel({
 						body: JSON.stringify({ autoDisable: !autoDisable }),
 					})
 		if (result.ok) await onChanged(message)
-		else setError(result.sudoRequired ? t`请先验证身份，再重试` : result.message)
+		else {
+			if (result.sudoRequired) onSudoRequired?.(() => send(action, message))
+			setError(result.sudoRequired ? t`请先验证身份，再重试` : result.message)
+		}
 		setPending(null)
+	}
+
+	const toggle = () => {
+		const message = autoDisable ? t`已关闭自动停用` : t`已开启自动停用`
+		const run = () => send('toggle', message)
+		if (!unlocked && onSudoRequired) onSudoRequired(run)
+		else void run()
 	}
 
 	return (
@@ -225,19 +233,18 @@ export function SafetyListPanel({
 			<div className="flex flex-wrap items-center gap-2 text-meta">
 				<p className="text-ink-weak mr-auto min-w-0 flex-1 basis-72">
 					{autoDisable ? (
-						<Trans>已安装的插件被确认为恶意时，会自动停用并保留数据。</Trans>
+						<Trans>发现恶意插件时自动停用</Trans>
 					) : (
-						<Trans>已关闭自动停用：恶意插件只会提示，会继续运行。</Trans>
+						<Trans>自动停用已关闭，恶意插件将继续运行</Trans>
 					)}
 				</p>
-				{!unlocked && unlockButton}
 				<Button
 					type="button"
 					size="sm"
 					tone={autoDisable ? 'secondary' : 'primary'}
 					isPending={pending === 'toggle'}
-					isDisabled={!unlocked || pending !== null}
-					onPress={() => void send('toggle', autoDisable ? t`已关闭自动停用` : t`已开启自动停用`)}
+					isDisabled={pending !== null}
+					onPress={toggle}
 				>
 					{autoDisable ? <Trans>关闭自动停用</Trans> : <Trans>开启自动停用</Trans>}
 				</Button>

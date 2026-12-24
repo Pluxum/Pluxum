@@ -79,12 +79,16 @@ async function render(node: ReactNode) {
 	})
 }
 
-const renderPanel = (list: PluginSafety['list'], unlocked = true) =>
+const renderPanel = (
+	list: PluginSafety['list'],
+	unlocked = true,
+	onSudoRequired?: (retry?: () => Promise<void> | void) => void,
+) =>
 	render(
 		<SafetyListPanel
 			list={list}
 			unlocked={unlocked}
-			unlockButton={<button type="button">验证身份</button>}
+			onSudoRequired={onSudoRequired}
 			onChanged={onChanged}
 		/>,
 	)
@@ -124,9 +128,9 @@ describe('recalled plugins', () => {
 	it('says what to do after a malicious plugin was stopped', async () => {
 		await render(<Advisories advisories={[ALERT.advisory]} quarantined />)
 		expect(text()).toContain('会外传数据库密码')
-		expect(text()).toContain('请重启 Pluxum')
+		expect(text()).toContain('请重启服务')
 		await render(<Advisories advisories={[ALERT.advisory]} />)
-		expect(text()).not.toContain('请重启 Pluxum')
+		expect(text()).not.toContain('请重启服务')
 	})
 })
 
@@ -137,21 +141,47 @@ describe('safety list panel', () => {
 	})
 
 	it('checks now without re-authentication', async () => {
-		await renderPanel(LIST, false)
-		expect(button('关闭自动停用').disabled).toBe(true)
-		expect(button('验证身份')).toBeDefined()
+		const onSudoRequired = vi.fn<() => void>()
+		await renderPanel(LIST, false, onSudoRequired)
 		await click('立即检查')
 		expect(requests).toEqual([
 			{ method: 'POST', url: '/api/forum/admin/plugin-safety/check', body: undefined },
 		])
 		expect(onChanged).toHaveBeenCalledWith('已检查安全清单')
+		expect(onSudoRequired).not.toHaveBeenCalled()
+	})
+
+	it('re-authenticates before a switch, then carries it out', async () => {
+		let verified: (() => Promise<void> | void) | undefined
+		await renderPanel(LIST, false, (retry) => {
+			verified = retry
+		})
+		expect(button('关闭自动停用').disabled).toBe(false)
+		await click('关闭自动停用')
+		expect(requests).toEqual([])
+		await act(async () => verified?.())
+		expect(requests).toEqual([
+			{ method: 'PUT', url: '/api/forum/admin/plugin-safety', body: { autoDisable: false } },
+		])
+		expect(onChanged).toHaveBeenCalledWith('已关闭自动停用')
+	})
+
+	it('asks again when the server says the re-authentication has run out', async () => {
+		answer = () =>
+			Response.json({ error: { code: 'SUDO_REQUIRED', message: 'Sudo' } }, { status: 403 })
+		const onSudoRequired = vi.fn<() => void>()
+		await renderPanel(LIST, true, onSudoRequired)
+		await click('关闭自动停用')
+		expect(onSudoRequired).toHaveBeenCalledOnce()
+		expect(text()).toContain('请先验证身份，再重试')
+		expect(onChanged).not.toHaveBeenCalled()
 	})
 
 	it('turns automatic disabling off and on', async () => {
 		await renderPanel(LIST)
 		await click('关闭自动停用')
 		await renderPanel({ ...LIST, autoDisable: false })
-		expect(text()).toContain('会继续运行')
+		expect(text()).toContain('将继续运行')
 		await click('开启自动停用')
 		expect(requests).toEqual([
 			{ method: 'PUT', url: '/api/forum/admin/plugin-safety', body: { autoDisable: false } },
