@@ -1,6 +1,6 @@
 import type { MetaDto } from '@pluxum/domain'
 import { useAppHotkeys, useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
-import type { Hotkey, HotkeyChord } from '@tanstack/react-hotkeys'
+import type { AppHotkeyBinding } from '@tanstack/react-hotkeys'
 import { X } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { useRouteLoaderData } from 'react-router'
@@ -67,13 +67,14 @@ export function HotkeyKeys({
 	hotkey,
 	className = '',
 }: {
-	hotkey: Hotkey | null
+	hotkey: AppHotkeyBinding
 	className?: string
 }) {
 	const format = useFormatForDisplay()
 	if (hotkey === null) return null
-	const steps: readonly HotkeyChord[] = typeof hotkey === 'string' ? [hotkey] : hotkey
-	const parts = steps.flatMap((step) => format(step, { parts: true }))
+	const formatted = format(hotkey, { parts: true })
+	const parts = typeof formatted === 'string' ? [formatted] : formatted.flat()
+	if (parts.length === 0) return null
 	return (
 		<span className={`inline-flex shrink-0 items-center gap-1 ${className}`}>
 			{parts.map((part, index) => (
