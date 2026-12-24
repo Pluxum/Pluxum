@@ -1,9 +1,8 @@
 import { defineConfig } from 'tsdown'
-import getExePath from './node_modules/typescript/lib/getExePath.js'
 
 export default defineConfig({
 	entry: { index: 'src/index.ts' },
-	dts: { generator: 'tsgo', tsgo: { path: getExePath() } },
+	dts: { generator: 'tsgo' },
 	format: ['esm'],
 	sourcemap: true,
 	clean: true,

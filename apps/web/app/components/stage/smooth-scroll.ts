@@ -64,7 +64,7 @@ export function usePaneScroll(
 		// A pane that just appeared is at its top, or where the reader scrolled before hydration.
 		else if (from !== null) place(pane, from)
 		rememberPaneScroll(key, pane.scrollTop)
-		// oxlint-disable-next-line react-hooks/exhaustive-deps -- `place` belongs to the arrival at `key`.
+		// oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- `place` belongs to the arrival at `key`.
 	}, [ref, key, navType])
 	useLayoutEffect(() => {
 		const pane = ref.current

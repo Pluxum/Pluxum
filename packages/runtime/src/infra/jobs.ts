@@ -167,7 +167,10 @@ export class RuntimeJobsManager {
 			const left = Math.max(0, due - Date.now())
 			timer = setTimeout(
 				() => {
-					if (left > MAX_TIMER_MS) return arm()
+					if (left > MAX_TIMER_MS) {
+						arm()
+						return
+					}
 					scope.memoryCleanups.delete(cleanup)
 					fn()
 				},

@@ -363,25 +363,29 @@ function FloorReplies({
 	const shown = fetched ?? replies.items
 	const hidden = replies.total - shown.length
 
+	const loadAllReplies = async (signal?: AbortSignal): Promise<PostDto[]> => {
+		const all: PostDto[] = []
+		for (let page = 1; ; page++) {
+			// oxlint-disable-next-line no-await-in-loop -- pages come in order, rarely more than one.
+			const response = await fetch(
+				`/api/forum/posts/${encodeURIComponent(floor.id)}/replies?page=${page}&pageSize=${REPLY_PAGE}`,
+				{ headers: { accept: 'application/json' }, signal },
+			)
+			if (!response.ok) throw new Error(`replies: ${response.status}`)
+			// oxlint-disable-next-line no-await-in-loop -- see above.
+			const body: unknown = await response.json()
+			if (!isReplyPage(body)) throw new Error('replies: unexpected answer')
+			all.push(...body.items)
+			if (all.length >= body.total || body.items.length === 0) break
+		}
+		return all
+	}
+
 	const fetchAll = async (signal?: AbortSignal) => {
 		setLoading(true)
 		setFailed(false)
 		try {
-			const all: PostDto[] = []
-			for (let page = 1; ; page++) {
-				// oxlint-disable-next-line no-await-in-loop -- pages come in order, rarely more than one.
-				const response = await fetch(
-					`/api/forum/posts/${encodeURIComponent(floor.id)}/replies?page=${page}&pageSize=${REPLY_PAGE}`,
-					{ headers: { accept: 'application/json' }, signal },
-				)
-				if (!response.ok) throw new Error(`replies: ${response.status}`)
-				// oxlint-disable-next-line no-await-in-loop -- see above.
-				const body: unknown = await response.json()
-				if (!isReplyPage(body)) throw new Error('replies: unexpected answer')
-				all.push(...body.items)
-				if (all.length >= body.total || body.items.length === 0) break
-			}
-			setFetched(all)
+			setFetched(await loadAllReplies(signal))
 		} catch {
 			if (!signal?.aborted) setFailed(true)
 		} finally {
@@ -391,13 +395,25 @@ function FloorReplies({
 
 	// The page reloaded (a reply was posted, edited or deleted): an unfolded list follows it.
 	const expanded = fetched !== null
+	/* oxlint-disable react/exhaustive-effect-dependencies -- refetch only when the page's replies change. */
 	useEffect(() => {
 		if (!expanded) return undefined
 		const controller = new AbortController()
-		void fetchAll(controller.signal)
+		void (async () => {
+			try {
+				const all = await loadAllReplies(controller.signal)
+				if (!controller.signal.aborted) {
+					setFetched(all)
+					setFailed(false)
+				}
+			} catch {
+				if (!controller.signal.aborted) setFailed(true)
+			}
+		})()
 		return () => controller.abort()
 		// oxlint-disable-next-line react-hooks/exhaustive-deps -- refetch only when the page's replies change.
 	}, [replies])
+	/* oxlint-enable react/exhaustive-effect-dependencies */
 
 	if (shown.length === 0 && answer === null) return null
 	return (

@@ -138,8 +138,7 @@ export function useDraft({
 	/** What to save: nothing for a field that is as it opened. */
 	const textToSave = () => (latestPristine.current() ? '' : latestValue.current)
 
-	const flush = (keepalive = false) => {
-		saver.cancel()
+	const saveNow = (keepalive = false) => {
 		const text = pending.current
 		const target = latestKey.current
 		pending.current = null
@@ -148,7 +147,11 @@ export function useDraft({
 		void storeDraft(target, text, { base: latestBase.current, keepalive })
 	}
 	// Each pause in typing saves; it reads the latest text through the ref, so it takes no arguments.
-	const saver = useDebouncer(() => flush(), { wait: DRAFT_SAVE_DELAY_MS })
+	const saver = useDebouncer(() => saveNow(), { wait: DRAFT_SAVE_DELAY_MS })
+	const flush = (keepalive = false) => {
+		saver.cancel()
+		saveNow(keepalive)
+	}
 
 	useEffect(() => {
 		if (key === undefined) return undefined
@@ -207,9 +210,10 @@ export function useDraft({
 			// Closing the box or moving on keeps what was typed.
 			if (!submitted.current) flush(true)
 		}
-		// oxlint-disable-next-line react-hooks/exhaustive-deps -- once per key; the callbacks are read through refs.
+		// oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies -- once per key; the callbacks are read through refs.
 	}, [key])
 
+	/* oxlint-disable react/exhaustive-effect-dependencies -- flush reads refs only. */
 	useEffect(() => {
 		// Before the draft is read, typing must not overwrite it with what the box started with.
 		if (key === undefined || saved.current === null) return
@@ -224,4 +228,5 @@ export function useDraft({
 		saver.maybeExecute()
 		// oxlint-disable-next-line react-hooks/exhaustive-deps -- flush reads refs only.
 	}, [key, value])
+	/* oxlint-enable react/exhaustive-effect-dependencies */
 }
