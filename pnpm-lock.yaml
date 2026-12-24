@@ -83,11 +83,11 @@ catalogs:
       version: 2.2.0
   frontend:
     '@dicebear/core':
-      specifier: 9.4.3
-      version: 9.4.3
-    '@dicebear/thumbs':
-      specifier: 9.4.3
-      version: 9.4.3
+      specifier: 11.2.1
+      version: 11.2.1
+    '@dicebear/styles':
+      specifier: 11.2.1
+      version: 11.2.1
     '@fontsource/ibm-plex-sans':
       specifier: 5.3.1
       version: 5.3.1
@@ -312,10 +312,10 @@ importers:
     dependencies:
       '@dicebear/core':
         specifier: catalog:frontend
-        version: 9.4.3
-      '@dicebear/thumbs':
+        version: 11.2.1
+      '@dicebear/styles':
         specifier: catalog:frontend
-        version: 9.4.3(@dicebear/core@9.4.3)
+        version: 11.2.1
       '@electric-sql/pglite':
         specifier: 0.6.0
         version: 0.6.0
@@ -1514,15 +1514,12 @@ packages:
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
 
-  '@dicebear/core@9.4.3':
-    resolution: {integrity: sha512-9ITrQI57k3p5hKuU8HZJ1d0kPdrmTKEJDOdlKQ8CpaChbtmnD1R+dtWmNz5IesYThXM8F64pJ0ZvJ2rsY8Hciw==}
-    engines: {node: '>=18.0.0'}
+  '@dicebear/core@11.2.1':
+    resolution: {integrity: sha512-1Y2stXecpOYSn1JwUDi/2RD6YvBF6w83LZlv9vGDNP989cRCCuKo3p8G9Nyn7QWfYfXF4H6BoRsqgdscZhTFOg==}
+    engines: {node: '>=22.0.0'}
 
-  '@dicebear/thumbs@9.4.3':
-    resolution: {integrity: sha512-qS58CJl7YlWcO40omsSFdUQr08Nk4EzX6EwbYUJRFQVnzyOt52MoQOeCxEcH10o8mu8PCNKX3ZfeioV/yVn+NA==}
-    engines: {node: '>=18.0.0'}
-    peerDependencies:
-      '@dicebear/core': ^9.0.0
+  '@dicebear/styles@11.2.1':
+    resolution: {integrity: sha512-cPtytQkm2WwnniTjePWZI2jcdFVCGbQj1OLUnSr19MwF18/1ZfM/3W2freOoHguEK7ex1jFJ8KTjFGbMuLKSnQ==}
 
   '@drizzle-team/brocli@0.12.1':
     resolution: {integrity: sha512-yHwomvolVafvUXhy5TdiJVkuNCxXn+bKOs2aWiWEQh/5YaV97Oa/abJz3dmx7lxgIUsUlS1Jl4mEfvJPo3YsVw==}
@@ -5924,13 +5921,9 @@ snapshots:
   '@colors/colors@1.5.0':
     optional: true
 
-  '@dicebear/core@9.4.3':
-    dependencies:
-      '@types/json-schema': 7.0.15
+  '@dicebear/core@11.2.1': {}
 
-  '@dicebear/thumbs@9.4.3(@dicebear/core@9.4.3)':
-    dependencies:
-      '@dicebear/core': 9.4.3
+  '@dicebear/styles@11.2.1': {}
 
   '@drizzle-team/brocli@0.12.1': {}
 
