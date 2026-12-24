@@ -16,7 +16,7 @@ catalogs:
     better-result: ^3.0.1
     croner: ^11.2.0
     drizzle-orm: ^0.45.4
-    hono: ^4.13.26
+    hono: ^5.0.3
     keyv: ^6.2.0
     lru-cache: ^11.6.4
     marked: 18.4.2
