@@ -39,7 +39,9 @@ export function usePluginReview() {
 			setFailure({ ...result, name })
 			return
 		}
-		const query = new URLSearchParams({ review: result.data.reviewId })
+		// The package stays in the address, so an expired review can be fetched again in one press.
+		const query = new URLSearchParams({ review: result.data.reviewId, name })
+		if (version) query.set('version', version)
 		if (marketId !== undefined) query.set(FROM_MARKET_PARAM, marketId)
 		await navigate(`${INSTALL_PAGE}?${query}`)
 	}

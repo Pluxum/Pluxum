@@ -21,10 +21,10 @@ export const LEVELS: Readonly<
 
 /** What forums that follow the safety list do about each level. */
 export const LEVEL_EFFECTS: Readonly<Record<AdvisoryLevel, MessageDescriptor>> = {
-	abandoned: msg`只提示，仍能安装和运行。`,
-	vulnerable: msg`警告并建议升级，仍能安装和运行。`,
-	blocked: msg`不能再安装或升级到这些版本，已经装上的继续运行。`,
-	malicious: msg`不能安装，已经装上的自动停用、保留数据。`,
+	abandoned: msg`仅提示`,
+	vulnerable: msg`警告并建议升级`,
+	blocked: msg`禁止新装与升级`,
+	malicious: msg`禁止安装并自动停用`,
 }
 
 const FINDINGS: Readonly<Record<FindingCode, MessageDescriptor>> = {

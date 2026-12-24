@@ -1,9 +1,10 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ArrowLeft, ArrowRight, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { data } from 'react-router'
 import {
 	Button,
+	ButtonLink,
 	Notice,
 	Panel,
 	SectionLabel,
@@ -24,7 +25,7 @@ import {
 	marketPluginPage,
 	usePluginReview,
 } from '../components/admin/use-plugin-review'
-import { AdminSudoButton, AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
+import { AdminSudoPanel, useAdminSudo } from '../components/admin/sudo-panel'
 import { StageLink } from '../components/stage/stage'
 import {
 	fetchAdminRuntimeJson,
@@ -79,6 +80,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
 		sudoCallback: url.searchParams.get('sudo'),
 		packageName: url.searchParams.get('name') ?? '',
+		version: url.searchParams.get('version') ?? '',
 		review,
 		pageConflicts:
 			review === null
@@ -103,6 +105,7 @@ export function AdminPluginInstallView({
 	sudo,
 	sudoCallback,
 	packageName,
+	version = '',
 	review,
 	pageConflicts,
 	reviewExpired,
@@ -112,6 +115,8 @@ export function AdminPluginInstallView({
 	sudo: AdminSudoStatus
 	sudoCallback: string | null
 	packageName: string
+	/** The version asked for before; empty for npm's latest. */
+	version?: string
 	review: PluginReview | null
 	pageConflicts: readonly PageConflict[]
 	reviewExpired: boolean
@@ -128,7 +133,7 @@ export function AdminPluginInstallView({
 				className="text-ink-weak hover:text-ink-strong inline-flex items-center gap-1.5 self-start text-meta"
 			>
 				<ArrowLeft aria-hidden size={14} />
-				{fromMarket === null ? <Trans>返回插件列表</Trans> : <Trans>返回插件市场</Trans>}
+				{fromMarket === null ? <Trans>返回插件列表</Trans> : <Trans>返回插件详情</Trans>}
 			</StageLink>
 			{reviewExpired && (
 				<Notice tone="warning">
@@ -136,7 +141,12 @@ export function AdminPluginInstallView({
 				</Notice>
 			)}
 			{review === null ? (
-				<FetchForm packageName={packageName} hasMarket={hasMarket} />
+				<FetchForm
+					packageName={packageName}
+					initialVersion={version}
+					hasMarket={hasMarket}
+					marketId={fromMarket === null ? null : marketId}
+				/>
 			) : (
 				<>
 					<AdminSudoPanel sudo={adminSudo} />
@@ -144,7 +154,6 @@ export function AdminPluginInstallView({
 					<ConfirmPanel
 						review={review}
 						unlocked={adminSudo.status.active}
-						unlockButton={<AdminSudoButton sudo={adminSudo} />}
 						onSudoRequired={(retry) => adminSudo.requestChallenge(retry)}
 						leaveTo={fromMarket ?? `${INSTALL_PAGE}?name=${encodeURIComponent(review.packageName)}`}
 					/>
@@ -154,83 +163,90 @@ export function AdminPluginInstallView({
 	)
 }
 
-function FetchForm({ packageName, hasMarket }: { packageName: string; hasMarket: boolean }) {
+function FetchForm({
+	packageName,
+	initialVersion,
+	hasMarket,
+	marketId,
+}: {
+	packageName: string
+	initialVersion: string
+	hasMarket: boolean
+	marketId: string | null
+}) {
 	const { t, i18n } = useLingui()
 	const [name, setName] = useState(packageName)
-	const [version, setVersion] = useState('')
+	const [version, setVersion] = useState(initialVersion)
 	const { pending, failure, start } = usePluginReview()
 
 	return (
-		<>
-			<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
-				<div>
-					<h2 className="text-ink-strong text-heading font-bold">
-						<Trans>从 npm 安装插件</Trans>
-					</h2>
-					<p className="text-ink-weak mt-1 text-meta">
-						<Trans>先下载并检查，不会运行任何代码。确认审阅内容后才会安装。</Trans>
-					</p>
-				</div>
-				<form
-					className="flex flex-wrap items-end gap-2"
-					onSubmit={(event) => {
-						event.preventDefault()
-						void start({ name: name.trim(), version: version.trim() })
-					}}
-				>
-					<label className="flex min-w-0 flex-[2] basis-64 flex-col gap-1">
-						<span className="text-ink-weak text-meta">
-							<Trans>npm 包名</Trans>
-						</span>
-						<input
-							name="name"
-							value={name}
-							onChange={(event) => setName(event.currentTarget.value)}
-							placeholder="@scope/pluxum-plugin-example"
-							autoComplete="off"
-							spellCheck={false}
-							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
-						/>
-					</label>
-					<label className="flex min-w-0 flex-1 basis-32 flex-col gap-1">
-						<span className="text-ink-weak text-meta">
-							<Trans>版本（可不填）</Trans>
-						</span>
-						<input
-							name="version"
-							value={version}
-							onChange={(event) => setVersion(event.currentTarget.value)}
-							placeholder="latest"
-							autoComplete="off"
-							spellCheck={false}
-							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
-						/>
-					</label>
-					<Button
-						type="submit"
-						tone="primary"
-						isPending={pending !== null}
-						isDisabled={name.trim() === ''}
-					>
-						{t`下载并审阅`}
-					</Button>
-				</form>
-				{failure && (
-					<Notice tone="danger" animate>
-						<span className="break-words">{describeInstallFailure(failure, i18n)}</span>
-					</Notice>
+		<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<h2 className="text-ink-strong text-heading font-bold">
+					<Trans>从 npm 安装插件</Trans>
+				</h2>
+				{hasMarket && (
+					<ButtonLink to="/admin/market" size="sm">
+						<Trans>插件市场</Trans>
+					</ButtonLink>
 				)}
-			</Panel>
-			{hasMarket && (
-				<StageLink
-					to="/admin/market"
-					className="text-ink-weak hover:text-ink-strong inline-flex items-center gap-1.5 self-start text-meta"
+			</div>
+			<form
+				className="flex flex-wrap items-end gap-2"
+				onSubmit={(event) => {
+					event.preventDefault()
+					const wanted = name.trim()
+					void start({
+						name: wanted,
+						version: version.trim(),
+						// Still the plugin picked in the market, so leaving the review leads back to it.
+						...(marketId !== null && wanted === packageName && { marketId }),
+					})
+				}}
+			>
+				<label className="flex min-w-0 flex-[2] basis-64 flex-col gap-1">
+					<span className="text-ink-weak text-meta">
+						<Trans>npm 包名</Trans>
+					</span>
+					<input
+						name="name"
+						value={name}
+						onChange={(event) => setName(event.currentTarget.value)}
+						placeholder="@scope/pluxum-plugin-example"
+						autoComplete="off"
+						spellCheck={false}
+						className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
+					/>
+				</label>
+				<label className="flex min-w-0 flex-1 basis-32 flex-col gap-1">
+					<span className="text-ink-weak text-meta">
+						<Trans>版本（可不填）</Trans>
+					</span>
+					<input
+						name="version"
+						value={version}
+						onChange={(event) => setVersion(event.currentTarget.value)}
+						placeholder="latest"
+						autoComplete="off"
+						spellCheck={false}
+						className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent border font-mono outline-none"
+					/>
+				</label>
+				<Button
+					type="submit"
+					tone="primary"
+					isPending={pending !== null}
+					isDisabled={name.trim() === ''}
 				>
-					<Trans>到插件市场挑选</Trans>
-					<ArrowRight aria-hidden size={14} />
-				</StageLink>
+					{t`下载并审阅`}
+				</Button>
+			</form>
+			{failure && (
+				<Notice tone="danger" animate>
+					<span className="break-words">{describeInstallFailure(failure, i18n)}</span>
+				</Notice>
 			)}
-		</>
+		</Panel>
 	)
 }
 
@@ -260,7 +276,7 @@ function ReviewDetails({
 					</Tag>
 					{review.marketReviewed && (
 						<Tag tone="success">
-							<Trans>市场已审核</Trans>
+							<Trans>已审核</Trans>
 						</Tag>
 					)}
 				</div>
@@ -302,26 +318,25 @@ function ReviewDetails({
 			</Panel>
 
 			<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
-				<SectionLabel>
+				<SectionLabel
+					actions={
+						review.hasBrowserCode && (
+							<Tag tone="neutral">
+								<Trans>含前端代码</Trans>
+							</Tag>
+						)
+					}
+				>
 					<Trans>能力声明</Trans>
 				</SectionLabel>
 				<p className="text-ink-weak text-meta">
-					<Trans>
-						由插件作者填写，仅供参考。插件与站点在同一进程运行，能访问站点能访问的一切，请只安装信任的插件。
-					</Trans>
+					<Trans>作者声明，仅供参考</Trans>
 				</p>
 				<Capabilities capabilities={review.capabilities} />
 				<PageConflicts conflicts={pageConflicts} />
-				{review.hasBrowserCode && (
-					<Notice tone="info">
-						<Trans>包含前端代码，安装后会在每位访客的浏览器里运行。</Trans>
-					</Notice>
-				)}
 				{dependencies.length > 0 && (
 					<Notice tone="info">
-						<Trans>
-							插件声明了 npm 依赖，但不会自动安装；如果作者没有把它们打包进来，插件会启动失败：
-						</Trans>{' '}
+						<Trans>未自动安装的依赖：</Trans>{' '}
 						<span className="font-mono text-meta">
 							{dependencies.map(([name, range]) => `${name}@${range}`).join(', ')}
 						</span>
@@ -340,9 +355,7 @@ function ReviewDetails({
 				) : (
 					<>
 						<p className="text-ink-weak text-meta">
-							<Trans>
-								将执行 {pending} 个迁移文件。迁移执行后不能撤销，之后切换回旧版本也只会切换代码。
-							</Trans>
+							<Trans>待执行 {pending} 个迁移（不可撤销）</Trans>
 						</p>
 						{review.migrations.map((migration) => (
 							<MigrationSql key={migration.filename} migration={migration} />
@@ -363,7 +376,7 @@ function Provenance({ review }: { review: PluginReview }) {
 					<Trans>没有来源证明</Trans>
 				</p>
 				<p className="text-meta">
-					<Trans>无法确认这个包由哪个代码仓库构建，也无法排除发布账号被盗用。</Trans>
+					<Trans>无法验证构建仓库</Trans>
 				</p>
 			</Notice>
 		)
@@ -429,9 +442,6 @@ function OriginChanges({ changes }: { changes: readonly PluginOriginChange[] }) 
 					</li>
 				))}
 			</ul>
-			<p className="mt-1 text-meta">
-				<Trans>作者可能换了发布方式，也可能账号或仓库被他人控制。先向作者核实。</Trans>
-			</p>
 		</Notice>
 	)
 }
@@ -500,13 +510,11 @@ function Consent({
 function ConfirmPanel({
 	review,
 	unlocked,
-	unlockButton,
 	onSudoRequired,
 	leaveTo,
 }: {
 	review: PluginReview
 	unlocked: boolean
-	unlockButton: ReactNode
 	onSudoRequired: (retry?: () => Promise<void> | void) => void
 	/** Where an admin who does not install it goes. */
 	leaveTo: string
@@ -566,19 +574,17 @@ function ConfirmPanel({
 		<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
 			{review.cooldownBlocked && (
 				<Consent checked={overrideCooldown} onChange={setOverrideCooldown}>
-					<Trans>
-						这个版本发布不足 {cooldownHours} 小时，出问题的版本往往在这段时间内被发现。仍要安装。
-					</Trans>
+					<Trans>发布不足 {cooldownHours} 小时，仍要安装</Trans>
 				</Consent>
 			)}
 			{originChanged && (
 				<Consent checked={acknowledgeOrigin} onChange={setAcknowledgeOrigin}>
-					<Trans>我已核实来源为什么变了，仍要升级。</Trans>
+					<Trans>确认来源变更并继续升级</Trans>
 				</Consent>
 			)}
 			{review.hasDestructiveSql && (
 				<Consent checked={acknowledgeSql} onChange={setAcknowledgeSql}>
-					<Trans>我已看过标红的 SQL，了解它们可能删除数据。</Trans>
+					<Trans>确认执行可能删除数据的 SQL</Trans>
 				</Consent>
 			)}
 			{failure && (
@@ -587,12 +593,6 @@ function ConfirmPanel({
 				</Notice>
 			)}
 			<div className="flex flex-wrap items-center justify-end gap-2">
-				{!unlocked && (
-					<span className="text-ink-weak mr-auto flex items-center gap-2 text-meta">
-						<Trans>安装前需验证身份</Trans>
-						{unlockButton}
-					</span>
-				)}
 				<Button
 					type="button"
 					tone="ghost"
@@ -606,8 +606,11 @@ function ConfirmPanel({
 					type="button"
 					tone="primary"
 					isPending={pending === 'install'}
-					isDisabled={!unlocked || !consented || recalled || over || pending === 'discard'}
-					onPress={() => void confirm()}
+					isDisabled={!consented || recalled || over || pending === 'discard'}
+					onPress={() => {
+						if (unlocked) void confirm()
+						else onSudoRequired(() => confirm())
+					}}
 				>
 					{review.installedVersion === null ? (
 						<Trans>安装 v{review.version}</Trans>

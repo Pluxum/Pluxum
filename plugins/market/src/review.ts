@@ -2,18 +2,25 @@
 import { failure } from '@pluxum/domain'
 import { isUniqueViolation, type ForumResult } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import semver from 'semver'
 
 import { activeRecalls, byPackage, byVersion, type MarketCatalog } from './catalog.ts'
-import { HOUR_MS, iso, type MarketContext } from './context.ts'
-import type { DecidedVersion, LookupPackage, RecallPreview, ReviewDesk } from './contract.ts'
+import { HOUR_MS, iso, type MarketContext, type PackageRow, type VersionRow } from './context.ts'
+import type {
+	DecidedVersion,
+	LookupPackage,
+	PackageStatus,
+	RecallPreview,
+	ReviewDesk,
+} from './contract.ts'
 import { advisories, packages, reports, versions } from './database.ts'
 import type { SafetyListSigner } from './safety-list.ts'
 import type { VersionStatus } from './shared.ts'
 
 const REPORTS_SHOWN = 100
 const DECISIONS_SHOWN = 20
+const MATCHES_SHOWN = 20
 
 export interface Decision {
 	readonly package: string
@@ -25,7 +32,22 @@ export interface Decision {
 export type Recall = Omit<typeof advisories.$inferInsert, 'number' | 'createdBy' | 'source'>
 
 const done = () => Result.ok({ ok: true } as const)
+const isVersion = (version: string) => semver.valid(version) === version
 const outdated = () => Result.err(failure('conflict', 'market.outdated'))
+
+function lookupOf(pkg: PackageRow, rows: readonly VersionRow[]): LookupPackage {
+	return {
+		package: pkg.name,
+		id: pkg.pluginId,
+		status: pkg.status,
+		versions: rows.toSorted(byVersion).map((row) => ({
+			version: row.version,
+			status: row.status,
+			reviewed: row.reviewed,
+			publishedAt: iso(row.publishedAt),
+		})),
+	}
+}
 
 /** A decision can be turned around, so an approved version can be taken off and the reverse. */
 const DECIDABLE: Readonly<Record<'approve' | 'reject', VersionStatus[]>> = {
@@ -189,9 +211,15 @@ export class PluginReviews {
 	}
 
 	async lookupPackage(name: string): Promise<ForumResult<LookupPackage>> {
-		const [pkg] = await this.ctx.db.select().from(packages).where(eq(packages.name, name))
-		if (!pkg) return Result.err(failure('not_found', 'entity.not_found', { entity: 'plugin' }))
-		const rows = await this.ctx.db.select().from(versions).where(eq(versions.package, name))
+		const found = await this.findPackage(name)
+		if (!found) return Result.err(failure('not_found', 'entity.not_found', { entity: 'plugin' }))
+		return Result.ok(lookupOf(found.pkg, found.rows))
+	}
+
+	async packageStatus(name: string): Promise<ForumResult<PackageStatus>> {
+		const found = await this.findPackage(name)
+		if (!found) return Result.err(failure('not_found', 'entity.not_found', { entity: 'plugin' }))
+		const { pkg, rows } = found
 		return Result.ok({
 			package: pkg.name,
 			id: pkg.pluginId,
@@ -200,9 +228,37 @@ export class PluginReviews {
 				version: row.version,
 				status: row.status,
 				reviewed: row.reviewed,
+				note: row.status === 'rejected' ? row.reviewNote : null,
 				publishedAt: iso(row.publishedAt),
 			})),
 		})
+	}
+
+	/** Packages whose name or plugin ID contains `query`, whatever the case; exact matches first. */
+	async searchPackages(query: string): Promise<ForumResult<LookupPackage[]>> {
+		const needle = query.toLowerCase()
+		// `%`, `_` and `\` are searched for as themselves.
+		const pattern = `%${needle.replaceAll(/[\\%_]/g, '\\$&')}%`
+		const exact = sql`(lower(${packages.name}) = ${needle} or lower(${packages.pluginId}) = ${needle})`
+		const pkgs = await this.ctx.db
+			.select()
+			.from(packages)
+			.where(or(ilike(packages.name, pattern), ilike(packages.pluginId, pattern)))
+			.orderBy(desc(exact), asc(packages.name))
+			.limit(MATCHES_SHOWN)
+		if (pkgs.length === 0) return Result.ok([])
+		const names = pkgs.map((pkg) => pkg.name)
+		const rows = byPackage(
+			await this.ctx.db.select().from(versions).where(inArray(versions.package, names)),
+		)
+		return Result.ok(pkgs.map((pkg) => lookupOf(pkg, rows.get(pkg.name) ?? [])))
+	}
+
+	private async findPackage(name: string) {
+		const [pkg] = await this.ctx.db.select().from(packages).where(eq(packages.name, name))
+		if (!pkg) return undefined
+		const rows = await this.ctx.db.select().from(versions).where(eq(versions.package, name))
+		return { pkg, rows }
 	}
 
 	async previewRecall(name: string, range: string): Promise<ForumResult<RecallPreview>> {
@@ -225,6 +281,9 @@ export class PluginReviews {
 		if (semver.validRange(recall.versions) === null) {
 			return Result.err(failure('invalid', 'market.range_invalid'))
 		}
+		if (typeof recall.fixedIn === 'string' && !isVersion(recall.fixedIn)) {
+			return Result.err(failure('invalid', 'market.version_invalid'))
+		}
 		const [pkg] = await this.ctx.db
 			.select({ name: packages.name })
 			.from(packages)
@@ -244,18 +303,18 @@ export class PluginReviews {
 		patch: Readonly<{
 			reason?: Record<string, string>
 			fixedIn?: string | null
+			replacement?: string | null
+			url?: string | null
 		}>,
 	): Promise<ForumResult<{ ok: true }>> {
-		if (
-			patch.fixedIn !== undefined &&
-			patch.fixedIn !== null &&
-			semver.valid(patch.fixedIn) !== patch.fixedIn
-		) {
-			return Result.err(failure('invalid', 'market.range_invalid'))
+		if (typeof patch.fixedIn === 'string' && !isVersion(patch.fixedIn)) {
+			return Result.err(failure('invalid', 'market.version_invalid'))
 		}
 		const set: Partial<typeof advisories.$inferInsert> = {}
 		if (patch.reason !== undefined) set.reason = patch.reason
 		if (patch.fixedIn !== undefined) set.fixedIn = patch.fixedIn
+		if (patch.replacement !== undefined) set.replacement = patch.replacement
+		if (patch.url !== undefined) set.url = patch.url
 		if (Object.keys(set).length === 0) return done()
 		const [row] = await this.ctx.db
 			.update(advisories)

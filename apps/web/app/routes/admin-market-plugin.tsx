@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useState } from 'react'
 import { data, redirect, useRevalidator } from 'react-router'
-import { Button, Crumbs, Notice, Panel, SectionLabel, Timestamp } from '@pluxum/ui'
+import { Button, Crumbs, Notice, Panel, SectionLabel, Tag, Timestamp } from '@pluxum/ui'
 
 import type { Route } from './+types/admin-market-plugin'
 import { InstallAction, InstallFailureNotice, MarketMarks } from '../components/admin/market-parts'
@@ -42,7 +43,7 @@ export default function AdminMarketPluginRoute({ loaderData }: Route.ComponentPr
 			{plugin === null ? (
 				<Notice tone="warning">
 					<p>
-						<Trans>暂时连不上插件市场。</Trans>
+						<Trans>无法连接插件市场</Trans>
 					</p>
 					<Button
 						type="button"
@@ -71,6 +72,10 @@ export function MarketPluginView({
 }) {
 	const { i18n } = useLingui()
 	const review = usePluginReview()
+	// The version list asks on its own, so that what it says stays beside the row that was pressed.
+	const rowReview = usePluginReview()
+	const [requested, setRequested] = useState<string | null>(null)
+	const busy = review.pending !== null || rowReview.pending !== null
 	const { version, engine, installedVersion } = plugin
 	return (
 		<>
@@ -83,6 +88,11 @@ export function MarketPluginView({
 							</h2>
 							<span className="text-ink-weak text-meta">v{version}</span>
 							<MarketMarks entry={plugin} />
+							{plugin.hasBrowserCode && (
+								<Tag tone="neutral">
+									<Trans>含前端代码</Trans>
+								</Tag>
+							)}
 						</div>
 						{plugin.description !== '' && <p className="mt-1 break-words">{plugin.description}</p>}
 						{installedVersion !== null && installedVersion !== version && (
@@ -91,14 +101,14 @@ export function MarketPluginView({
 							</p>
 						)}
 					</div>
-					<InstallAction entry={plugin} review={review} size="md" />
+					<InstallAction
+						entry={plugin}
+						review={review}
+						size="md"
+						isDisabled={rowReview.pending !== null}
+					/>
 				</div>
 				<InstallFailureNotice name={plugin.package} review={review} />
-				{plugin.compatible && (installedVersion === null || plugin.upgrade) && (
-					<p className="text-ink-weak text-meta">
-						<Trans>先下载并检查，不会运行任何代码。确认审阅内容后才会安装。</Trans>
-					</p>
-				)}
 				{plugin.deprecated !== null && (
 					<Notice tone="warning">
 						<Trans>作者已弃用这个版本：{plugin.deprecated}</Trans>
@@ -139,17 +149,17 @@ export function MarketPluginView({
 							</a>
 						)}
 					</Fact>
-					<Fact label={<Trans>需要的插件 API</Trans>}>
+					<Fact label={<Trans>插件 API</Trans>}>
 						<span className="font-mono">{engine ?? '—'}</span>
 					</Fact>
-					<Fact label={<Trans>市场网站</Trans>}>
+					<Fact label={<Trans>市场页面</Trans>}>
 						<a
 							href={publicPage}
 							target="_blank"
 							rel="noreferrer"
 							className="hover:text-accent underline"
 						>
-							<Trans>查看或举报</Trans>
+							<Trans>在市场查看</Trans>
 						</a>
 					</Fact>
 				</dl>
@@ -160,11 +170,6 @@ export function MarketPluginView({
 					<Trans>能力声明</Trans>
 				</SectionLabel>
 				<Capabilities capabilities={plugin.capabilities} />
-				{plugin.hasBrowserCode && (
-					<Notice tone="info" className="mt-3">
-						<Trans>包含前端代码，安装后会在每位访客的浏览器里运行。</Trans>
-					</Notice>
-				)}
 			</Panel>
 
 			{plugin.versions.length > 0 && (
@@ -176,12 +181,41 @@ export function MarketPluginView({
 						{plugin.versions.map((entry) => (
 							<li key={entry.version} className="flex flex-wrap items-center gap-2 px-4 py-2">
 								<span className="text-ink-strong">v{entry.version}</span>
+								{entry.version === installedVersion && (
+									<Tag tone="accent">
+										<Trans>当前版本</Trans>
+									</Tag>
+								)}
 								<MarketMarks entry={entry} />
-								{entry.publishedAt !== null && (
-									<Timestamp
-										iso={entry.publishedAt}
-										className="text-ink-faint ml-auto text-micro"
-									/>
+								<div className="ml-auto flex items-center gap-3">
+									{entry.publishedAt !== null && (
+										<Timestamp iso={entry.publishedAt} className="text-ink-faint text-micro" />
+									)}
+									{entry.version !== installedVersion &&
+										plugin.compatible &&
+										entry.advisory !== 'blocked' &&
+										entry.advisory !== 'malicious' && (
+											<Button
+												type="button"
+												size="sm"
+												tone="ghost"
+												isPending={rowReview.pending !== null && requested === entry.version}
+												isDisabled={busy}
+												onPress={() => {
+													setRequested(entry.version)
+													void rowReview.start({
+														name: plugin.package,
+														version: entry.version,
+														marketId: plugin.id,
+													})
+												}}
+											>
+												<Trans>安装此版本</Trans>
+											</Button>
+										)}
+								</div>
+								{requested === entry.version && (
+									<InstallFailureNotice name={plugin.package} review={rowReview} />
 								)}
 							</li>
 						))}

@@ -3,7 +3,6 @@ import type { ForumApiService } from '@pluxum/core'
 import { failure, type Principal } from '@pluxum/domain'
 import type { ForumResult } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import semver from 'semver'
 import { z } from 'zod'
 
 import type { MarketCatalog } from './catalog.ts'
@@ -12,6 +11,7 @@ import {
 	Catalog,
 	ListingInfo,
 	LookupPackage,
+	PackageStatus,
 	PluginDetail,
 	RecallPreview,
 	Registered,
@@ -28,6 +28,9 @@ const PackageName = z
 	.regex(/^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/)
 const PluginId = z.string().max(100)
 const Done = z.object({ ok: z.literal(true) })
+/** Checked for semver by `PluginReviews`, which says what is wrong with it. */
+const FixedIn = z.string().trim().max(256)
+const DetailsUrl = z.url({ protocol: /^https$/ }).max(1000)
 
 const SearchInput = z.object({
 	q: z.string().trim().max(100).default(''),
@@ -42,15 +45,9 @@ const RecallInput = z.object({
 		.object({ 'zh-CN': z.string().trim().max(REASON_MAX), en: z.string().trim().max(REASON_MAX) })
 		.partial()
 		.refine((reason) => Boolean(reason['zh-CN'] || reason.en)),
-	fixedIn: z
-		.string()
-		.refine((version) => semver.valid(version) === version)
-		.optional(),
+	fixedIn: FixedIn.optional(),
 	replacement: PackageName.optional(),
-	url: z
-		.url({ protocol: /^https$/ })
-		.max(1000)
-		.optional(),
+	url: DetailsUrl.optional(),
 })
 
 export interface MarketParts {
@@ -109,6 +106,15 @@ function registerPublicActions(
 		input: z.object({ id: PluginId }),
 		output: PluginDetail,
 		handle: ({ input }) => catalog.detail(input.id),
+	})
+	api.registerExtAction({
+		extId: EXT_ID,
+		action: 'package-status',
+		method: 'GET',
+		login: false,
+		input: z.object({ package: PackageName }),
+		output: PackageStatus,
+		handle: ({ input }) => reviews.packageStatus(input.package),
 	})
 	api.registerExtAction({
 		extId: EXT_ID,
@@ -198,6 +204,15 @@ function registerReviewActions(api: ForumApiService, { reviews, mayReview }: Mar
 	})
 	api.registerExtAction({
 		extId: EXT_ID,
+		action: 'search-packages',
+		method: 'GET',
+		login: true,
+		input: z.object({ q: z.string().trim().min(1).max(214) }),
+		output: z.array(LookupPackage),
+		handle: ({ principal, input }) => asReviewer(principal, () => reviews.searchPackages(input.q)),
+	})
+	api.registerExtAction({
+		extId: EXT_ID,
 		action: 'preview-recall',
 		method: 'GET',
 		login: true,
@@ -231,11 +246,9 @@ function registerReviewActions(api: ForumApiService, { reviews, mayReview }: Mar
 				.partial()
 				.refine((reason) => Boolean(reason['zh-CN'] || reason.en))
 				.optional(),
-			fixedIn: z
-				.string()
-				.refine((version) => semver.valid(version) === version)
-				.nullable()
-				.optional(),
+			fixedIn: FixedIn.nullable().optional(),
+			replacement: PackageName.nullable().optional(),
+			url: DetailsUrl.nullable().optional(),
 		}),
 		output: Done,
 		handle: ({ principal, input }) =>
@@ -243,6 +256,8 @@ function registerReviewActions(api: ForumApiService, { reviews, mayReview }: Mar
 				reviews.updateRecall(reviewer, Number(input.id.slice('PXA-'.length)), {
 					...(input.reason === undefined ? {} : { reason: input.reason }),
 					...(input.fixedIn === undefined ? {} : { fixedIn: input.fixedIn }),
+					...(input.replacement === undefined ? {} : { replacement: input.replacement }),
+					...(input.url === undefined ? {} : { url: input.url }),
 				}),
 			),
 	})

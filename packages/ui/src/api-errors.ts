@@ -250,6 +250,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 	'report.undeletable': (i18n) => t(i18n)`私信内容不能由审核队列删除`,
 	'market.outdated': (i18n) => t(i18n)`这一项已经被处理过了，请刷新页面`,
 	'market.range_invalid': (i18n) => t(i18n)`受影响的版本不是有效的 semver 范围，例如 <1.2.3`,
+	'market.version_invalid': (i18n) => t(i18n)`修复版本不是有效的 semver 版本号，例如 1.2.3`,
 	'rate.limited': (i18n, params) => {
 		const bucket = text(params, 'bucket')
 		const what = t(i18n)`${select(bucket, {

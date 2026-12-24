@@ -212,6 +212,7 @@ export type ErrorSpecs = {
 	// The plugin market's review desk
 	'market.outdated': undefined
 	'market.range_invalid': undefined
+	'market.version_invalid': undefined
 	// Rate limits: `seconds` is how long to wait, rounded up
 	'rate.limited': { bucket: RateBucket; seconds: number }
 	'quota.reached': { what: QuotaName; max: number }
@@ -449,6 +450,7 @@ export const ERROR_TEXT: Texts = {
 	'report.undeletable': () => '私信内容不能由审核队列删除',
 	'market.outdated': () => '这一项已经被处理过了，请刷新页面',
 	'market.range_invalid': () => '受影响的版本不是有效的 semver 范围，例如 <1.2.3',
+	'market.version_invalid': () => '修复版本不是有效的 semver 版本号，例如 1.2.3',
 	'rate.limited': ({ bucket, seconds }) =>
 		`${BUCKET_TEXT[bucket]}太频繁了，请 ${waitText(seconds)}后再试`,
 	'quota.reached': ({ what, max }) => `最多只能有 ${max} 个${QUOTA_TEXT[what]}`,

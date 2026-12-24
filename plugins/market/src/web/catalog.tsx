@@ -16,6 +16,7 @@ import {
 	Notice,
 	PageHeader,
 	Pager,
+	PaneBar,
 	Panel,
 	postExtJson,
 	SectionLabel,
@@ -68,7 +69,6 @@ function CatalogPage({ data }: WebPluginPageProps<CatalogData>) {
 		<>
 			<PageHeader
 				title={t`插件市场`}
-				description={t`找到插件后复制包名，在自己站点的后台安装。`}
 				actions={
 					<>
 						{data.waiting !== undefined && (
@@ -112,19 +112,14 @@ function CatalogPage({ data }: WebPluginPageProps<CatalogData>) {
 				<Button type="submit" tone="primary">
 					<Trans>搜索</Trans>
 				</Button>
+				{data.q !== '' && (
+					<ButtonLink to="/market" tone="ghost">
+						<Trans>清除</Trans>
+					</ButtonLink>
+				)}
 			</form>
 			{data.items.length === 0 ? (
-				<EmptyState
-					icon={Blocks}
-					title={data.q === '' ? t`还没有插件` : t`没有找到插件`}
-					action={
-						data.q === '' ? undefined : (
-							<ButtonLink to="/market" size="sm">
-								<Trans>清除搜索</Trans>
-							</ButtonLink>
-						)
-					}
-				/>
+				<EmptyState icon={Blocks} title={data.q === '' ? t`还没有插件` : t`没有找到插件`} />
 			) : (
 				<Panel as="ul" className="divide-line-soft divide-y">
 					{data.items.map((entry) => (
@@ -180,7 +175,10 @@ function CatalogRow({ entry }: { entry: CatalogEntry }) {
 				<p className="text-ink mt-0.5 break-words">{entry.description}</p>
 			)}
 			<div className="flex items-center gap-1">
-				<span className="text-ink-weak font-mono text-micro break-all">{entry.package}</span>
+				{/* Above the row's link, so the name can be selected without opening the page. */}
+				<span className="text-ink-weak relative z-10 font-mono text-micro break-all select-all">
+					{entry.package}
+				</span>
 				<CopyPackageIcon name={entry.package} />
 			</div>
 		</li>
@@ -191,17 +189,25 @@ function PluginPage({ data }: WebPluginPageProps<PluginDetail>) {
 	const { i18n, t } = useLingui()
 	const { version } = data
 	const title = localized(data.title, i18n.locale) || data.id
-	const kilobytes = Math.max(1, Math.round(data.totalBytes / 1024))
 	const npmUrl = `https://www.npmjs.com/package/${data.package}`
+	const crumbs = [{ label: t`插件市场`, to: '/market' }, { label: title }]
 	return (
 		<>
-			<PageHeader title={title} actions={<ReportButton id={data.id} />} />
-			<Crumbs items={[{ label: t`插件市场`, to: '/market' }, { label: title }]} />
+			<PaneBar>
+				<Crumbs className="min-w-0 flex-1" items={crumbs} />
+			</PaneBar>
+			<Crumbs className="mb-2 lg:hidden" items={crumbs} />
+			<PageHeader title={title} bar={false} actions={<ReportButton id={data.id} />} />
 			<div className="flex flex-col gap-5">
 				{data.description !== '' && <p className="break-words">{data.description}</p>}
 				<p className="text-ink-weak flex flex-wrap items-center gap-2.5 text-meta">
 					<span>v{version}</span>
 					<Marks entry={data} />
+					{data.hasBrowserCode && (
+						<Tag>
+							<Trans>含前端代码</Trans>
+						</Tag>
+					)}
 					{data.publishedAt !== null && <Timestamp iso={data.publishedAt} />}
 				</p>
 				{data.advisories.map((advisory) => (
@@ -216,24 +222,16 @@ function PluginPage({ data }: WebPluginPageProps<PluginDetail>) {
 					<SectionLabel>
 						<Trans>安装</Trans>
 					</SectionLabel>
-					<Panel className="flex flex-col gap-2 px-4 py-3">
-						<div className="flex flex-wrap items-center gap-3">
-							<code className="text-ink-strong font-mono break-all select-all">{data.package}</code>
-							<CopyButton text={data.package} tone="primary" size="md">
-								<Trans>复制包名</Trans>
-							</CopyButton>
-						</div>
-						<p>
-							<Trans>在自己站点的“管理 › 插件 › 安装插件”里粘贴它。</Trans>
-						</p>
-						<p className="text-ink-weak text-meta">
-							<Trans>插件能读写整个站点。“已审核”表示有人看过这个版本，不保证没有问题。</Trans>
-						</p>
+					<Panel className="flex flex-wrap items-center gap-3 px-4 py-3">
+						<code className="text-ink-strong font-mono break-all select-all">{data.package}</code>
+						<CopyButton text={data.package} tone="primary" size="md">
+							<Trans>复制包名</Trans>
+						</CopyButton>
 					</Panel>
 				</section>
 				<section>
 					<SectionLabel>
-						<Trans>声明的能力</Trans>
+						<Trans>能力声明</Trans>
 					</SectionLabel>
 					<Capabilities declared={data.capabilities} />
 				</section>
@@ -254,18 +252,14 @@ function PluginPage({ data }: WebPluginPageProps<PluginDetail>) {
 						</li>
 						<li>
 							<a href={npmUrl} target="_blank" rel="noreferrer nofollow" className="underline">
-								<Trans>在 npm 上查看说明</Trans>
+								<Trans>npm 页面</Trans>
 							</a>
 						</li>
-						<li className="text-ink-weak">
-							{data.hasBrowserCode
-								? t`解压后 ${kilobytes} KB，含在访客浏览器里运行的代码`
-								: t`解压后 ${kilobytes} KB`}
-						</li>
+						<li className="text-ink-weak">{formatBytes(data.totalBytes, i18n.locale)}</li>
 						{data.engine !== null && (
 							<li className="text-ink-weak">
 								<Trans>
-									需要插件 API <span className="font-mono">{data.engine}</span>
+									插件 API <span className="font-mono">{data.engine}</span>
 								</Trans>
 							</li>
 						)}
@@ -304,6 +298,17 @@ function PluginPage({ data }: WebPluginPageProps<PluginDetail>) {
 	)
 }
 
+// The same units as the host's formatBytes, which a plugin's page cannot import.
+function formatBytes(bytes: number, locale: string): string {
+	const [value, unit] =
+		bytes < 1024
+			? [bytes, 'B']
+			: bytes < 1024 * 1024
+				? [bytes / 1024, 'KiB']
+				: [bytes / (1024 * 1024), 'MiB']
+	return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value)} ${unit}`
+}
+
 function ReportButton({ id }: { id: string }) {
 	const { t, i18n } = useLingui()
 	const viewer = useViewer()
@@ -313,6 +318,14 @@ function ReportButton({ id }: { id: string }) {
 	const [error, setError] = useState<string>()
 	if (!viewer?.user) return null
 
+	// Closing drops what was typed; it waits for a report that is still being sent.
+	const changeOpen = (next: boolean) => {
+		if (!next && state === 'busy') return
+		setOpen(next)
+		if (next) return
+		setReason('')
+		setError(undefined)
+	}
 	const send = async () => {
 		setState('busy')
 		setError(undefined)
@@ -320,6 +333,8 @@ function ReportButton({ id }: { id: string }) {
 			await postExtJson(EXT_ID, 'report', { id, reason: reason.trim() }, { i18n })
 			setState('sent')
 			setOpen(false)
+			setReason('')
+			setError(undefined)
 		} catch (caught) {
 			setState('idle')
 			setError(caught instanceof Error ? caught.message : String(caught))
@@ -327,6 +342,9 @@ function ReportButton({ id }: { id: string }) {
 	}
 	return (
 		<>
+			<span role="status" className={state === 'sent' ? 'text-ink-weak text-meta' : 'sr-only'}>
+				{state === 'sent' && <Trans>举报已提交</Trans>}
+			</span>
 			<Button
 				type="button"
 				tone="ghost"
@@ -339,11 +357,11 @@ function ReportButton({ id }: { id: string }) {
 			</Button>
 			<DialogModal
 				isOpen={open}
-				onOpenChange={setOpen}
+				onOpenChange={changeOpen}
 				title={<Trans>举报插件</Trans>}
 				footer={
 					<>
-						<Button tone="ghost" onPress={() => setOpen(false)}>
+						<Button tone="ghost" isDisabled={state === 'busy'} onPress={() => changeOpen(false)}>
 							<Trans>取消</Trans>
 						</Button>
 						<Button
@@ -363,7 +381,7 @@ function ReportButton({ id }: { id: string }) {
 					maxLength={REPORT_MAX}
 					rows={4}
 					aria-label={t`举报理由`}
-					placeholder={t`它做了什么？在哪里能看到？`}
+					placeholder={t`请描述具体问题`}
 					className="input border-line bg-page text-ink-strong focus:border-accent h-auto w-full border py-2 outline-none"
 				/>
 				<FormError message={error} />
