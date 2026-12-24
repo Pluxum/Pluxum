@@ -92,7 +92,7 @@ const METHODS = [
 	'userActivityStats',
 	'listEmailableUsers',
 	'listPostsSince',
-	'recentActivityForUser',
+	'threadActivityBetween',
 	'listRecentPublicPostsByUser',
 	'postSnapshot',
 	'openingPostIdOf',

@@ -1196,9 +1196,6 @@ importers:
       '@pluxum/domain':
         specifier: workspace:*
         version: link:../../packages/domain
-      '@pluxum/posts':
-        specifier: workspace:*
-        version: link:../posts
       '@pluxum/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -1230,6 +1227,9 @@ importers:
       '@electric-sql/pglite':
         specifier: 0.6.0
         version: 0.6.0
+      '@pluxum/posts':
+        specifier: workspace:*
+        version: link:../posts
       '@pluxum/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime

@@ -67,7 +67,7 @@ const OPS_ACTION_META: Readonly<
 		icon: Sparkles,
 	},
 	'digest-send': {
-		label: msg`立即发送周报`,
+		label: msg`立即发送摘要邮件`,
 		icon: Server,
 	},
 	'jobs-run-scheduled': {
@@ -435,7 +435,7 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 				}
 				body={
 					confirmAction?.key === 'digest-send'
-						? t`将立即向所有符合条件的订阅用户发送本周摘要邮件，发出后无法撤回。`
+						? t`将立即向离开一段时间、且有新内容可看的订阅用户发送摘要邮件，发出后无法撤回。`
 						: confirmAction?.key === 'search-reindex'
 							? t`将重建全站搜索索引，期间可能增加数据库负载。`
 							: t`将重新统计主题与版块计数，期间可能产生短暂查询压力。`

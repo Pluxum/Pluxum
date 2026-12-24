@@ -490,7 +490,7 @@ async function bootWebHost(): Promise<HostBootState> {
 				if (!digest) {
 					throw new Error('Digest plugin is not running')
 				}
-				const result = await digest.runWeeklyDigest()
+				const result = await digest.sendDigests()
 				return { ok: true, ...result }
 			},
 			'search-reindex': async () => {

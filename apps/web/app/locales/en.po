@@ -28,10 +28,8 @@ msgstr "(built-in page)"
 msgid "{0, select, bots {机器人账号} tokens {访问令牌} webhooks {Webhook} scheduled {待发布的定时内容} attachments {附件} other {项目}}"
 msgstr "{0, select, bots {bot accounts} tokens {access tokens} webhooks {webhooks} scheduled {scheduled posts} attachments {attachments} other {items}}"
 
-#. placeholder {0}: item.count
 #. placeholder {0}: item.replyCount
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
-#: ../../plugins/notifications/src/web/digest/digest.tsx
 msgid "{0} 回复"
 msgstr "{0, plural, one {# reply} other {# replies}}"
 
@@ -209,6 +207,10 @@ msgstr "{days, plural, one {In # day} other {In # days}}"
 msgid "{days} 天后的回复"
 msgstr "{days, plural, one {Reply after # day} other {Reply after # days}}"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "{directReplies} 条回复你"
+msgstr "{directReplies, plural, one {# reply to you} other {# replies to you}}"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} message {私信} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {插件} bot {机器人账号} other {内容}}不存在"
 msgstr "{entity, select, category {Category} user {User} post {Post} thread {Thread} floor {Floor} report {Report} notification {Notification} file {File} conversation {Conversation} message {Private message} tag {Topic} collection {Collection} poll {Poll} annotation {Annotation} fork {Fork} bounty {Bounty} capsule {Time capsule} scheduled_post {Scheduled post} token {Access token} webhook {Webhook} plugin {Plugin} bot {Bot account} other {Item}} not found"
@@ -305,6 +307,10 @@ msgstr "{minutes, plural, one {in # minute} other {in # minutes}}"
 msgid "{minutes} 分钟"
 msgstr "{minutes, plural, one {# minute} other {# minutes}}"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "{name}：{excerpt}"
+msgstr "{name}: {excerpt}"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "{name}不能为空"
 msgstr "The {name} cannot be empty"
@@ -330,6 +336,7 @@ msgstr "{names} typing…"
 msgid "{newCount} 条新内容"
 msgstr "{newCount} new"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
 #: app/routes/thread.tsx
 msgid "{newReplies} 条新回复"
 msgstr "{newReplies} new"
@@ -719,6 +726,10 @@ msgstr "A member"
 msgid "一对一私信"
 msgstr "Direct messages"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "一段时间没来时，把错过的内容发到邮箱"
+msgstr "When I have been away for a while, email me what I missed"
+
 #: app/lib/hotkeys.ts
 msgid "上一个主题"
 msgstr "Previous thread"
@@ -759,6 +770,10 @@ msgstr "List a plugin"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "上次使用："
 msgstr "Last used: "
+
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "上次来访 <0/>"
+msgstr "Last visit <0/>"
 
 #. placeholder {0}: list.error
 #: app/components/admin/plugin-safety.tsx
@@ -1251,6 +1266,10 @@ msgstr "The author has deprecated this version: {0}"
 msgid "你关注的时间胶囊已解锁"
 msgstr "A time capsule you subscribed to has unlocked"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "你参与的话题"
+msgstr "Threads you are in"
+
 #: app/components/admin/members.tsx
 msgid "你只能分配权重低于你、且权限不超出你的角色"
 msgstr "You can only assign roles that weigh less than yours and give nothing you don’t have"
@@ -1389,6 +1408,10 @@ msgstr "Rename thread"
 #: ../../plugins/core/src/auth/web/accounts/unverified-notice.tsx
 msgid "修改邮箱"
 msgstr "Change email"
+
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "值得一看"
+msgstr "Worth a look"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: app/routes/admin-plugins.tsx
@@ -1579,6 +1602,7 @@ msgstr "Follow people or categories to see their posts here."
 #: ../../packages/ui/src/bottom-sheet.tsx
 #: ../../packages/ui/src/lightbox.tsx
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
+#: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/components/dock/composer-dock.tsx
 #: app/components/forum/post-history.tsx
@@ -3216,8 +3240,8 @@ msgid "将执行 {pending} 个迁移文件。迁移执行后不能撤销，之�
 msgstr "{pending} migration files will run. Migrations cannot be undone; switching back to an older version later only switches the code."
 
 #: app/routes/admin-ops.tsx
-msgid "将立即向所有符合条件的订阅用户发送本周摘要邮件，发出后无法撤回。"
-msgstr "This will immediately send the weekly digest email to all eligible subscribers and cannot be undone."
+msgid "将立即向离开一段时间、且有新内容可看的订阅用户发送摘要邮件，发出后无法撤回。"
+msgstr "This will immediately email a digest to subscribers who have been away for a while and have something new to read. It cannot be undone."
 
 #: app/routes/admin-ops.tsx
 msgid "将重建全站搜索索引，期间可能增加数据库负载。"
@@ -4378,6 +4402,10 @@ msgstr "Search results"
 msgid "摘要"
 msgstr "Summary"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "摘要邮件"
+msgstr "Digest email"
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "撤回"
 msgstr "Withdraw"
@@ -4517,7 +4545,6 @@ msgstr "Failed to load collections. Please try again."
 msgid "收藏夹操作"
 msgstr "Collection actions"
 
-#: ../../plugins/notifications/src/web/digest/digest.tsx
 #: app/components/forum/note-card.tsx
 #: app/components/forum/post.tsx
 #: app/routes/admin-audit.tsx
@@ -4714,6 +4741,7 @@ msgstr "A new version that adds capabilities or network addresses, or comes from
 msgid "新的验证邮件已发送，请查收邮箱。"
 msgstr "A new verification email has been sent. Please check your inbox."
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/posts/src/tags/web/editor.ts
 msgid "新话题"
 msgstr "New topic"
@@ -5539,14 +5567,6 @@ msgstr "Steps"
 msgid "段落批注"
 msgstr "Annotations"
 
-#: ../../plugins/notifications/src/web/digest/digest.tsx
-msgid "每周发送高热话题摘要邮件"
-msgstr "Email weekly community highlights"
-
-#: ../../plugins/notifications/src/web/digest/digest.tsx
-msgid "每周摘要邮件"
-msgstr "Weekly Digest Email"
-
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "永不过期"
 msgstr "Never expires"
@@ -6245,10 +6265,6 @@ msgstr "Social"
 msgid "社区"
 msgstr "Community"
 
-#: app/lib/admin-catalog.ts
-msgid "社区周报"
-msgstr "Digest"
-
 #: app/components/admin/permission-check.tsx
 #: app/routes/admin-category.tsx
 #: app/routes/admin-role.tsx
@@ -6257,8 +6273,8 @@ msgid "禁止"
 msgstr "Deny"
 
 #: app/lib/admin-catalog.ts
-msgid "离开回顾与社区周报"
-msgstr "Away recap & weekly digest"
+msgid "离开回顾与摘要邮件"
+msgstr "Away recap & digest email"
 
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 #: ../../plugins/social/src/web/messages/messages.tsx
@@ -6367,8 +6383,8 @@ msgstr "Remove link"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
-msgid "立即发送周报"
-msgstr "Send digest now"
+msgid "立即发送摘要邮件"
+msgstr "Send digest emails now"
 
 #: app/routes/admin-ops.tsx
 msgid "立即执行定时任务"
@@ -7537,12 +7553,12 @@ msgid "退回过期悬赏"
 msgstr "Expire bounties"
 
 #: app/routes/unsubscribe.tsx
-msgid "退订后不再收到每周摘要，通知邮件不受影响。"
-msgstr "You will no longer get the weekly digest. Notification emails are not affected."
+msgid "退订后不再收到摘要邮件，通知邮件不受影响。"
+msgstr "You will no longer get digest emails. Notification emails are not affected."
 
 #: app/routes/unsubscribe.tsx
-msgid "退订后不再收到通知邮件，每周摘要不受影响。"
-msgstr "You will no longer get notification emails. The weekly digest is not affected."
+msgid "退订后不再收到通知邮件，摘要邮件不受影响。"
+msgstr "You will no longer get notification emails. Digest emails are not affected."
 
 #: app/routes/unsubscribe.tsx
 msgid "退订邮件"
@@ -8049,6 +8065,10 @@ msgstr "Opening post"
 #: ../../plugins/market/src/web/labels.tsx
 msgid "首次上架"
 msgstr "First listing"
+
+#: app/lib/admin-catalog.ts
+msgid "首页「你离开期间」与摘要邮件"
+msgstr "“While you were away” on the home page, and the digest email"
 
 #: app/routes/home.tsx
 msgid "首页内容切换"

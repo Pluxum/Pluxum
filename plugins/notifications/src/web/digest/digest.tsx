@@ -1,11 +1,12 @@
-import { isRecord, isUnverified, type UserProfileDto } from '@pluxum/domain'
+import { isRecord, isUnverified, type UserDto, type UserProfileDto } from '@pluxum/domain'
 import { t as tm } from '@lingui/core/macro'
 import { MailX, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { Trans, useLingui } from '@lingui/react/macro'
 
-import { useMeta, useViewer } from '@pluxum/sdk/web'
+import { useMeta, UserAvatar, useViewer } from '@pluxum/sdk/web'
 import {
 	Button,
 	IconButton,
@@ -13,35 +14,29 @@ import {
 	Panel,
 	SectionLabel,
 	StageLink,
+	Timestamp,
 	getForumJson,
 	postExtJson,
 } from '@pluxum/ui'
 
 const EXT_ID = 'forum-digest'
-/** How many threads the recap lists. */
-const RECAP_ROWS = 5
+
+type RecapItem = Readonly<{
+	threadId: string
+	threadRef: string
+	title: string
+	category: Readonly<{ slug: string; name: string }>
+	newReplies: number
+	directReplies: number
+	firstFloor: number
+	speaker: UserDto
+	excerpt: string
+}>
 
 type RecapData = Readonly<{
-	show: boolean
 	awaySince: string | null
-	repliedThreads: Array<
-		Readonly<{
-			threadId: string
-			threadRef: string
-			title: string
-			categorySlug: string
-			newReplies: number
-		}>
-	>
-	hotThreads: Array<
-		Readonly<{
-			threadId: string
-			threadRef: string
-			title: string
-			categorySlug: string
-			replyCount: number
-		}>
-	>
+	involved: readonly RecapItem[]
+	highlights: readonly RecapItem[]
 }>
 
 type PrefsData = Readonly<{
@@ -49,50 +44,53 @@ type PrefsData = Readonly<{
 	mailAvailable: boolean
 }>
 
+function parseItem(raw: unknown): RecapItem[] {
+	if (!isRecord(raw) || !isRecord(raw.category) || !isRecord(raw.speaker)) return []
+	const { threadId, threadRef, title, newReplies, directReplies, firstFloor, excerpt } = raw
+	const { slug, name } = raw.category
+	const { id, handle, displayName, ext } = raw.speaker
+	if (
+		typeof threadId !== 'string' ||
+		typeof threadRef !== 'string' ||
+		typeof title !== 'string' ||
+		typeof newReplies !== 'number' ||
+		typeof directReplies !== 'number' ||
+		typeof firstFloor !== 'number' ||
+		typeof excerpt !== 'string' ||
+		typeof slug !== 'string' ||
+		typeof name !== 'string' ||
+		typeof id !== 'string' ||
+		typeof handle !== 'string' ||
+		typeof displayName !== 'string'
+	) {
+		return []
+	}
+	return [
+		{
+			threadId,
+			threadRef,
+			title,
+			category: { slug, name },
+			newReplies,
+			directReplies,
+			firstFloor,
+			speaker: { id, handle, displayName, ...(isRecord(ext) ? { ext } : {}) },
+			excerpt,
+		},
+	]
+}
+
+function itemsOf(raw: unknown): RecapItem[] {
+	return Array.isArray(raw) ? raw.flatMap(parseItem) : []
+}
+
 function parseRecap(raw: unknown): RecapData | null {
-	if (!isRecord(raw) || typeof raw.show !== 'boolean') return null
-	const awaySince = typeof raw.awaySince === 'string' ? raw.awaySince : null
-	const repliedThreads = Array.isArray(raw.repliedThreads)
-		? raw.repliedThreads.flatMap((entry: unknown) =>
-				isRecord(entry) &&
-				typeof entry.threadId === 'string' &&
-				typeof entry.threadRef === 'string' &&
-				typeof entry.title === 'string' &&
-				typeof entry.categorySlug === 'string' &&
-				typeof entry.newReplies === 'number'
-					? [
-							{
-								threadId: entry.threadId,
-								threadRef: entry.threadRef,
-								title: entry.title,
-								categorySlug: entry.categorySlug,
-								newReplies: entry.newReplies,
-							},
-						]
-					: [],
-			)
-		: []
-	const hotThreads = Array.isArray(raw.hotThreads)
-		? raw.hotThreads.flatMap((entry: unknown) =>
-				isRecord(entry) &&
-				typeof entry.threadId === 'string' &&
-				typeof entry.threadRef === 'string' &&
-				typeof entry.title === 'string' &&
-				typeof entry.categorySlug === 'string' &&
-				typeof entry.replyCount === 'number'
-					? [
-							{
-								threadId: entry.threadId,
-								threadRef: entry.threadRef,
-								title: entry.title,
-								categorySlug: entry.categorySlug,
-								replyCount: entry.replyCount,
-							},
-						]
-					: [],
-			)
-		: []
-	return { show: raw.show, awaySince, repliedThreads, hotThreads }
+	if (!isRecord(raw)) return null
+	return {
+		awaySince: typeof raw.awaySince === 'string' ? raw.awaySince : null,
+		involved: itemsOf(raw.involved),
+		highlights: itemsOf(raw.highlights),
+	}
 }
 
 function parsePrefs(raw: unknown): PrefsData | null {
@@ -106,43 +104,135 @@ function parsePrefs(raw: unknown): PrefsData | null {
 	return { weeklyEnabled: raw.weeklyEnabled, mailAvailable: raw.mailAvailable }
 }
 
-/** `home.banner`: "你离开期间" away recap card for returning signed-in members. */
-export function AwayRecapBanner(_props: object) {
-	const { t, i18n } = useLingui()
-	const viewer = useViewer()?.user ?? null
+const recapKey = (viewerId: string) => [EXT_ID, 'recap', viewerId]
+
+const SEEN_KEY = 'pluxum_digest_seen'
+/** How often a browser says that its member is here; absences are counted in days. */
+const REPORT_EVERY = 30 * 60_000
+/** The latest report of this page, for browsers that refuse storage: `<member>:<epoch ms>`. */
+let lastReport = ''
+
+/** Claims the next report for this tab; false while the last one, by any tab, is recent. */
+function claimReport(viewerId: string): boolean {
+	let latest = lastReport
+	try {
+		latest = window.localStorage.getItem(SEEN_KEY) ?? latest
+	} catch {
+		// No storage: this page's own report counts.
+	}
+	const [member, at] = latest.split(':')
+	const age = Date.now() - Number(at)
+	if (member === viewerId && age >= 0 && age < REPORT_EVERY) return false
+	storeReport(`${viewerId}:${Date.now()}`)
+	return true
+}
+
+function storeReport(value: string) {
+	lastReport = value
+	try {
+		window.localStorage.setItem(SEEN_KEY, value)
+	} catch {
+		// No storage: `lastReport` holds it.
+	}
+}
+
+/**
+ * `shell.notice`, drawing nothing: tells the server that the member is here, on any page. It
+ * reports when they open or change a page and when they come back to a tab they left open, so an
+ * old tab does not make a daily visitor look absent.
+ */
+export function PresenceReport(_props: object) {
+	const viewerId = useViewer()?.user?.id
+	const { pathname } = useLocation()
 	const queryClient = useQueryClient()
 
-	const touchingRef = useRef<string | null>(null)
-
 	useEffect(() => {
-		if (viewer === null) return
-		const viewerId = viewer.id
-		const key = 'pluxum_digest_touched'
-		try {
-			if (window.sessionStorage.getItem(key) === viewerId) return
-		} catch {
-			// Ignore sessionStorage restrictions.
+		if (viewerId === undefined) return undefined
+		const report = () => {
+			if (document.visibilityState !== 'visible' || !claimReport(viewerId)) return
+			void postExtJson(EXT_ID, 'touch', {})
+				.then((body) =>
+					isRecord(body) && body.opened === true
+						? queryClient.invalidateQueries({ queryKey: recapKey(viewerId) })
+						: undefined,
+				)
+				// The next page tries again.
+				.catch(() => storeReport(''))
 		}
-		if (touchingRef.current === viewerId) return
-		touchingRef.current = viewerId
-		void postExtJson(EXT_ID, 'touch', {})
-			.then(() => {
-				try {
-					window.sessionStorage.setItem(key, viewerId)
-				} catch {
-					// Ignore sessionStorage restrictions.
-				}
-				return queryClient.invalidateQueries({ queryKey: [EXT_ID, 'recap', viewerId] })
-			})
-			.catch(() => undefined)
-			.finally(() => {
-				if (touchingRef.current === viewerId) touchingRef.current = null
-			})
-	}, [viewer, queryClient])
+		report()
+		document.addEventListener('visibilitychange', report)
+		return () => document.removeEventListener('visibilitychange', report)
+		// oxlint-disable-next-line react/exhaustive-effect-dependencies -- a page change is a sign of the member too.
+	}, [viewerId, pathname, queryClient])
 
-	const recapQuery = useQuery({
-		queryKey: [EXT_ID, 'recap', viewer?.id ?? 'guest'],
-		enabled: viewer !== null,
+	return null
+}
+
+/** One thread: who said what on the left, how much is new and where on the right. */
+function RecapRow({ item }: { item: RecapItem }) {
+	const { t } = useLingui()
+	const { directReplies, newReplies, firstFloor, speaker, excerpt, category } = item
+	const name = speaker.displayName
+	const floor = firstFloor > 1 ? `?floor=${firstFloor}#post-${firstFloor}` : ''
+	return (
+		<li className="hover:bg-hover active:bg-pressed relative flex items-center gap-3 px-4 py-2.5 transition-colors">
+			<UserAvatar user={speaker} />
+			<div className="min-w-0 flex-1">
+				{/* The link's box covers the row, so the whole row is clickable. */}
+				<StageLink
+					to={`/c/${category.slug}/t/${item.threadRef}${floor}`}
+					title={item.title}
+					className="text-ink-strong text-ui block truncate font-bold after:absolute after:inset-0"
+				>
+					{item.title || t`动态`}
+				</StageLink>
+				<p className="text-ink-weak text-meta truncate">
+					{excerpt === '' ? name : t`${name}：${excerpt}`}
+				</p>
+			</div>
+			<div className="text-meta flex max-w-28 shrink-0 flex-col items-end tabular-nums">
+				<span className={directReplies > 0 ? 'text-accent font-bold' : 'text-ink'}>
+					{directReplies > 0
+						? t`${directReplies} 条回复你`
+						: newReplies > 0
+							? t`${newReplies} 条新回复`
+							: t`新话题`}
+				</span>
+				<span className="text-ink-faint max-w-full truncate">{category.name}</span>
+			</div>
+		</li>
+	)
+}
+
+function RecapSection({ label, items }: { label: ReactNode; items: readonly RecapItem[] }) {
+	if (items.length === 0) return null
+	return (
+		<section className="min-w-0">
+			<h3 className="text-ink-weak text-meta px-4 pt-2.5 pb-1 font-bold">{label}</h3>
+			<ul className="pb-1.5">
+				{items.map((item) => (
+					<RecapRow key={item.threadId} item={item} />
+				))}
+			</ul>
+		</section>
+	)
+}
+
+/**
+ * `home.banner`: "你离开期间", for a member back after some days. Threads they take part in come
+ * first, then ones worth a look; a wide feed shows the two side by side. What they read leaves the
+ * card, and the card leaves with its last thread, when closed, or a day after the return.
+ */
+export function AwayRecapBanner(_props: object) {
+	const { t, i18n } = useLingui()
+	const viewerId = useViewer()?.user?.id
+	const queryClient = useQueryClient()
+
+	const { data } = useQuery({
+		queryKey: recapKey(viewerId ?? 'guest'),
+		enabled: viewerId !== undefined,
+		// Coming back from a thread, the card must know that it was read.
+		staleTime: 0,
 		queryFn: async ({ signal }) => parseRecap(await getForumJson(`/ext/${EXT_ID}/recap`, signal)),
 	})
 
@@ -151,37 +241,30 @@ export function AwayRecapBanner(_props: object) {
 			await postExtJson(EXT_ID, 'dismiss', {}, { i18n })
 		},
 		onSuccess: () => {
-			if (viewer) {
-				queryClient.setQueryData([EXT_ID, 'recap', viewer.id], {
-					show: false,
-					awaySince: null,
-					repliedThreads: [],
-					hotThreads: [],
-				})
-			}
+			if (viewerId === undefined) return
+			const closed: RecapData = { awaySince: null, involved: [], highlights: [] }
+			queryClient.setQueryData(recapKey(viewerId), closed)
 		},
 	})
 
-	const data = recapQuery.data
-	if (viewer === null || !data || !data.show) return null
-	// One list: threads with new replies for the viewer first, then hot ones not already listed.
-	const seen = new Set(data.repliedThreads.map((item) => item.threadId))
-	const rows = [
-		...data.repliedThreads.map((item) => ({ ...item, mine: true, count: item.newReplies })),
-		...data.hotThreads
-			.filter((item) => !seen.has(item.threadId))
-			.map((item) => ({ ...item, mine: false, count: item.replyCount })),
-	].slice(0, RECAP_ROWS)
-	if (rows.length === 0) return null
+	if (viewerId === undefined || !data || data.awaySince === null) return null
+	const { awaySince, involved, highlights } = data
+	if (involved.length + highlights.length === 0) return null
+	const both = involved.length > 0 && highlights.length > 0
 
 	return (
-		<Panel className="animate-notice-in mb-4 flex flex-col gap-1.5 py-2.5 pr-2 pl-4">
-			<div className="flex items-center justify-between gap-2">
-				<span className="text-ink-weak text-meta font-bold">
+		<Panel as="section" className="animate-notice-in @container/recap mb-4">
+			<div className="border-line-soft flex items-center gap-3 border-b py-2 pr-2 pl-4">
+				<h2 className="text-ink-strong text-title font-bold">
 					<Trans>你离开期间</Trans>
+				</h2>
+				<span className="text-ink-faint text-meta min-w-0 flex-1 truncate">
+					<Trans>
+						上次来访 <Timestamp iso={awaySince} />
+					</Trans>
 				</span>
 				<IconButton
-					label={t`收起`}
+					label={t`关闭`}
 					size="sm"
 					isPending={dismissMutation.isPending}
 					onPress={() => dismissMutation.mutate()}
@@ -192,28 +275,21 @@ export function AwayRecapBanner(_props: object) {
 			<FormError
 				message={dismissMutation.error instanceof Error ? dismissMutation.error.message : undefined}
 			/>
-			<ul className="flex flex-col gap-1 pr-2 text-ui">
-				{rows.map((item) => (
-					<li key={item.threadId} className="flex items-center justify-between gap-3">
-						<StageLink
-							to={`/c/${item.categorySlug}/t/${item.threadRef}`}
-							className="text-ink-strong truncate hover:underline"
-						>
-							{item.title || t`动态`}
-						</StageLink>
-						<span
-							className={`shrink-0 text-meta tabular-nums ${item.mine ? 'text-accent' : 'text-ink-weak'}`}
-						>
-							{item.mine ? `+${item.count}` : t`${item.count} 回复`}
-						</span>
-					</li>
-				))}
-			</ul>
+			<div
+				className={
+					both
+						? 'divide-line-soft divide-y @2xl/recap:grid @2xl/recap:grid-cols-2 @2xl/recap:divide-x @2xl/recap:divide-y-0'
+						: undefined
+				}
+			>
+				<RecapSection label={<Trans>你参与的话题</Trans>} items={involved} />
+				<RecapSection label={<Trans>值得一看</Trans>} items={highlights} />
+			</div>
 		</Panel>
 	)
 }
 
-/** `user.profile.tabs` (own profile): weekly email digest toggle. */
+/** `user.profile.tabs` (own profile): the digest email's switch. */
 export function DigestSettings({ profile }: { profile: UserProfileDto }) {
 	const { i18n } = useLingui()
 	const meta = useMeta()
@@ -248,7 +324,7 @@ export function DigestSettings({ profile }: { profile: UserProfileDto }) {
 			<section aria-labelledby="digest-settings-heading">
 				<SectionLabel>
 					<span id="digest-settings-heading">
-						<Trans>每周摘要邮件</Trans>
+						<Trans>摘要邮件</Trans>
 					</span>
 				</SectionLabel>
 				<Panel className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
@@ -270,7 +346,7 @@ export function DigestSettings({ profile }: { profile: UserProfileDto }) {
 		<section aria-labelledby="digest-settings-heading">
 			<SectionLabel>
 				<span id="digest-settings-heading">
-					<Trans>每周摘要邮件</Trans>
+					<Trans>摘要邮件</Trans>
 				</span>
 			</SectionLabel>
 			<Panel className="flex flex-col gap-2.5 px-4 py-2.5">
@@ -294,7 +370,7 @@ export function DigestSettings({ profile }: { profile: UserProfileDto }) {
 							onChange={(event) => toggleMutation.mutate(event.currentTarget.checked)}
 						/>
 						<span>
-							<Trans>每周发送高热话题摘要邮件</Trans>
+							<Trans>一段时间没来时，把错过的内容发到邮箱</Trans>
 						</span>
 					</label>
 				)}

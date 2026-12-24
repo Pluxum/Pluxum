@@ -3,10 +3,11 @@
 //   forum-notifications: the bell and the notifications page (`/notifications`).
 //   forum-mail:          the mail notice settings in the profile.
 //   forum-push:          the push notice settings in the profile.
-//   forum-digest:        the while-you-were-away banner and the digest settings.
+//   forum-digest:        the while-you-were-away banner, the presence report behind it and the
+//                        digest settings.
 import { defineWebPlugins } from '@pluxum/sdk/web'
 
-import { AwayRecapBanner, DigestSettings } from './web/digest/digest.tsx'
+import { AwayRecapBanner, DigestSettings, PresenceReport } from './web/digest/digest.tsx'
 import { MailSettings } from './web/mail/mail-settings.tsx'
 import { NotificationBell } from './web/notifications/bell.tsx'
 import { notificationsPage } from './web/notifications/notifications-page.tsx'
@@ -21,6 +22,10 @@ export const webPlugins = defineWebPlugins({
 	'forum-mail': { slots: { 'user.profile.tabs': MailSettings } },
 	'forum-push': { slots: { 'user.profile.tabs': PushSettings } },
 	'forum-digest': {
-		slots: { 'home.banner': AwayRecapBanner, 'user.profile.tabs': DigestSettings },
+		slots: {
+			'shell.notice': PresenceReport,
+			'home.banner': AwayRecapBanner,
+			'user.profile.tabs': DigestSettings,
+		},
 	},
 })

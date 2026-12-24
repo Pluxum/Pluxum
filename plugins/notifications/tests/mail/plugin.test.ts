@@ -258,7 +258,7 @@ describe('mail composition', () => {
 		const message = notificationMail(
 			'a@example.org',
 			{ ...notice('00000000-0000-4000-8000-000000000000', '<b>标题</b>'), path: '/t/1/1' },
-			{ name: 'Pluxum', url: undefined },
+			{ name: 'Pluxum', url: undefined, theme: 'nord', logo: '/pwa-192.png' },
 		)
 		expect(message.html).toContain('&lt;b&gt;标题&lt;/b&gt;')
 		expect(message.html).not.toContain('<b>标题')

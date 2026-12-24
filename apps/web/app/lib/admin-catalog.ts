@@ -183,8 +183,8 @@ export const PLUGIN_CATALOG: Readonly<Record<string, PluginCatalogEntry>> = {
 		category: 'notifications',
 	},
 	digest: {
-		title: msg`社区周报`,
-		description: msg`离开回顾与社区周报`,
+		title: msg`离开回顾与摘要邮件`,
+		description: msg`首页「你离开期间」与摘要邮件`,
 		category: 'notifications',
 	},
 	push: {
@@ -258,7 +258,7 @@ export const AUDIT_ACTION_CATALOG: readonly AuditActionMeta[] = [
 	{ action: 'ops.og-cache-clear', label: msg`清空 OG 缓存`, tone: 'warning' },
 	{ action: 'ops.mail-test', label: msg`发送测试邮件`, tone: 'neutral' },
 	{ action: 'ops.bounty-expire', label: msg`退回过期悬赏`, tone: 'accent' },
-	{ action: 'ops.digest-send', label: msg`立即发送周报`, tone: 'warning' },
+	{ action: 'ops.digest-send', label: msg`立即发送摘要邮件`, tone: 'warning' },
 	{ action: 'ops.jobs-run-scheduled', label: msg`执行定时任务`, tone: 'accent' },
 	{ action: 'ops.recount', label: msg`重算计数`, tone: 'accent' },
 ]

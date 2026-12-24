@@ -1,4 +1,5 @@
-import { escapeHtml, type ForumNotification } from '@pluxum/domain'
+import type { ForumApi } from '@pluxum/core'
+import { escapeHtml, type ForumNotification, type ThemeId } from '@pluxum/domain'
 import {
 	DEFAULT_MAIL_LOCALE,
 	DEFAULT_TEMPLATES,
@@ -7,6 +8,7 @@ import {
 	type MailLocale,
 	type MailTemplates,
 } from './templates.ts'
+import { MAIL_SCHEMES, MAIL_THEMES } from './theme.ts'
 
 export { escapeHtml, normalizeEmail } from '@pluxum/domain'
 
@@ -25,7 +27,32 @@ export type MailSite = Readonly<{
 	name: string
 	/** Absolute origin of the public forum, or undefined when not configured (no links then). */
 	url: string | undefined
+	/** The site's default theme, whose colours the mail wears. */
+	theme: ThemeId
+	/** Forum path of the brand mark, an image every mail client can draw. */
+	logo: string
 }>
+
+/** Images mail clients show; an uploaded logo of another type (SVG) gives way to the default mark. */
+const MAIL_IMAGES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/gif'])
+const DEFAULT_LOGO = '/pwa-192.png'
+
+export function mailSiteOf(
+	forum: Pick<ForumApi, 'site' | 'brandAssetMeta'>,
+	publicOrigin: string | null,
+): MailSite {
+	const { name, defaultTheme, brand } = forum.site()
+	const type = forum.brandAssetMeta('logo')?.type
+	return {
+		name,
+		url: publicOrigin ?? undefined,
+		theme: defaultTheme,
+		logo:
+			brand.logo !== null && type !== undefined && MAIL_IMAGES.has(type)
+				? brand.logo
+				: DEFAULT_LOGO,
+	}
+}
 
 /** `a***@example.com`: enough to recognise one's own address, not to harvest it. */
 export function maskEmail(email: string): string {
@@ -48,29 +75,83 @@ export function linkTo(site: MailSite, path: string | undefined): string | undef
 }
 
 /** Subject lines stay on one line and within what mail clients show. */
-function subjectOf(value: string): string {
+export function subjectOf(value: string): string {
 	const single = value.replaceAll(/\s+/gu, ' ').trim()
 	const chars = Array.from(single)
 	return chars.length <= 120 ? single : `${chars.slice(0, 119).join('')}…`
 }
 
-function layout(site: MailSite, locale: MailLocale, body: string, footer = ''): string {
-	const footerHtml =
-		footer === '' ? '' : `<p style="margin:24px 0 0;color:#77756f;font-size:13px">${footer}</p>`
+const FONTS =
+	"'IBM Plex Sans','Noto Sans SC',-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif"
+
+/**
+ * The page every HTML mail sits on, drawn like the forum: the brand mark and name, one square panel
+ * holding `body`, and `footer` in small print under it. Both are HTML; the panel has no padding of
+ * its own. Tables and inline styles, because that is what mail clients agree on.
+ */
+export function layout(site: MailSite, locale: MailLocale, body: string, footer = ''): string {
+	const colours = MAIL_THEMES[site.theme]
+	const scheme = MAIL_SCHEMES[site.theme]
+	const logo = linkTo(site, site.logo)
+	// The default mark is a disc on the forum; an uploaded logo keeps its own shape.
+	const round = site.logo === DEFAULT_LOGO ? ';border-radius:14px' : ''
+	const mark = logo
+		? `<td style="padding-right:8px"><img src="${escapeHtml(logo)}" width="28" height="28" alt="" style="display:block;border:0${round}"></td>`
+		: ''
 	return (
-		`<!doctype html><html lang="${locale}"><body style="margin:0;padding:24px;background:#f6f6f4;` +
-		"font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Noto Sans SC',sans-serif;" +
-		'color:#1f1f1d;font-size:15px;line-height:1.6">' +
-		'<div style="max-width:560px;margin:0 auto;background:#fff;border-radius:8px;padding:24px 28px">' +
-		`<p style="margin:0 0 20px;font-weight:600">${escapeHtml(site.name)}</p>` +
-		body +
-		footerHtml +
-		'</div></body></html>'
+		`<!doctype html><html lang="${locale}"><head><meta charset="utf-8">` +
+		'<meta name="viewport" content="width=device-width">' +
+		`<meta name="color-scheme" content="${scheme}"><meta name="supported-color-schemes" content="${scheme}">` +
+		`</head><body style="margin:0;padding:0;background:${colours.page}">` +
+		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${colours.page}" style="background:${colours.page}"><tr><td align="center" style="padding:24px 12px">` +
+		`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;text-align:left;font-family:${FONTS};font-size:14px;line-height:1.6;color:${colours.text}">` +
+		`<tr><td style="padding:0 4px 16px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${mark}` +
+		`<td style="font-size:16px;font-weight:700;color:${colours.strong}">${escapeHtml(site.name)}</td></tr></table></td></tr>` +
+		`<tr><td bgcolor="${colours.panel}" style="background:${colours.panel};border-radius:2px">${body}</td></tr>` +
+		(footer === ''
+			? ''
+			: `<tr><td style="padding:16px 4px 0;font-size:12px;color:${colours.faint}">${footer}</td></tr>`) +
+		'</table></td></tr></table></body></html>'
 	)
 }
 
-function bodyHtml(text: string): string {
-	return `<p style="margin:0 0 16px">${escapeHtml(text).replaceAll(/\r\n?|\n/g, '<br>')}</p>`
+/** The forum's primary button. */
+export function buttonHtml(site: MailSite, href: string, label: string): string {
+	const { accent, page } = MAIL_THEMES[site.theme]
+	return `<a href="${escapeHtml(href)}" style="display:inline-block;padding:6px 16px;background:${accent};color:${page};border-radius:2px;font-weight:700;text-decoration:none">${escapeHtml(label)}</a>`
+}
+
+/** Small links in the footer, one after the other. */
+export function footerLinks(
+	site: MailSite,
+	links: ReadonlyArray<Readonly<{ href: string | null | undefined; label: string }>>,
+): string {
+	const { weak } = MAIL_THEMES[site.theme]
+	return links
+		.flatMap(({ href, label }) =>
+			href
+				? [
+						`<a href="${escapeHtml(href)}" style="margin-right:12px;color:${weak}">${escapeHtml(label)}</a>`,
+					]
+				: [],
+		)
+		.join('')
+}
+
+/** Plain text inside the panel, its line breaks kept and its web addresses clickable. */
+export function textPanel(site: MailSite, text: string, action = ''): string {
+	const { accent } = MAIL_THEMES[site.theme]
+	const html = escapeHtml(text)
+		.replaceAll(
+			/https?:\/\/(?:(?!&(?:lt|gt|quot|#39);)[\w\-.~:/?#[\]@!$&*+,;=%])+(?<![.,;:!?])/g,
+			(url) => `<a href="${url}" style="color:${accent};word-break:break-all">${url}</a>`,
+		)
+		.replaceAll(/\r\n?|\n/g, '<br>')
+	return (
+		`<div style="padding:20px"><p style="margin:0">${html}</p>` +
+		(action === '' ? '' : `<p style="margin:16px 0 0">${action}</p>`) +
+		'</div>'
+	)
 }
 
 /** The mail for one forum notification. Templates are plain text, even in the HTML part. */
@@ -107,15 +188,6 @@ export function notificationMail(
 	]
 		.filter(Boolean)
 		.join('\n\n')
-	const button = link
-		? `<p style="margin:0 0 16px"><a href="${escapeHtml(link)}" style="display:inline-block;padding:8px 16px;background:#1f1f1d;color:#fff;border-radius:6px;text-decoration:none">${escapeHtml(view)}</a></p>`
-		: ''
-	const settingsHtml = settings
-		? `<br><a href="${escapeHtml(settings)}" style="color:#77756f">${escapeHtml(settingsLabel)}</a>`
-		: ''
-	const unsubHtml = unsubscribeUrl
-		? `<br><a href="${escapeHtml(unsubscribeUrl)}" style="color:#77756f">${escapeHtml(unsubLabel)}</a>`
-		: ''
 	const headers = unsubscribeUrl
 		? {
 				'List-Unsubscribe': `<${unsubscribeUrl}>`,
@@ -129,8 +201,11 @@ export function notificationMail(
 		html: layout(
 			site,
 			locale,
-			bodyHtml(body) + button,
-			escapeHtml(footer) + settingsHtml + unsubHtml,
+			textPanel(site, body, link ? buttonHtml(site, link, view) : ''),
+			`${escapeHtml(footer)}<br>${footerLinks(site, [
+				{ href: settings, label: settingsLabel },
+				{ href: unsubscribeUrl, label: unsubLabel },
+			])}`,
 		),
 		...(headers === undefined ? {} : { headers }),
 	}

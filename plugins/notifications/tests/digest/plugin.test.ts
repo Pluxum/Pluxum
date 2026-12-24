@@ -5,129 +5,187 @@ import {
 	createForumTestClient as client,
 	createTestRuntime,
 } from '@pluxum/runtime/testing'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { DIGEST_MIGRATIONS_DIR, ForumDigestPlugin } from '../../src/index.ts'
 
 const FakeAuth = createFakeAuthPlugin({ publicOrigin: 'https://forum.example' })
+const DAY = 86_400_000
+const EXT = '/ext/forum-digest'
 
-describe('ForumDigestPlugin', () => {
-	it('tracks away watermark, shows visible recap, dismisses it, and sends weekly digest', async () => {
-		const sentMails: Array<Readonly<{ to: string; subject: string; text: string }>> = []
-		await using harness = await createTestRuntime()
-		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
-		harness.register(FakeAuth)
-		harness.register(ForumApiPlugin)
-		harness.register(ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR })
-		harness.register(ForumDigestPlugin, { migrations: DIGEST_MIGRATIONS_DIR })
-		await harness.runtime.startAll()
+/** Runs `work` with the plugin's clock `days` from now; PostgreSQL's own clock stays. */
+const at = async <T>(days: number, work: () => Promise<T>): Promise<T> => {
+	const now = Date.now() + days * DAY
+	const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+	try {
+		return await work()
+	} finally {
+		clock.mockRestore()
+	}
+}
 
-		const core = harness.runtime.getService('forum')
-		if (!core) throw new Error('the forum service is not active')
-		const auth = harness.runtime.getService('auth')
-		if (!auth) throw new Error('the auth service is not active')
-		const digest = harness.runtime.getService('digest')
-		if (!digest) throw new Error('the digest service is not active')
+async function boot() {
+	const mails: Array<Readonly<{ to: string; subject: string; text: string }>> = []
+	const harness = await createTestRuntime()
+	onTestFinished(() => harness.close())
+	harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+	harness.register(FakeAuth)
+	harness.register(ForumApiPlugin)
+	harness.register(ForumPostsPlugin, { migrations: POSTS_MIGRATIONS_DIR })
+	harness.register(ForumDigestPlugin, { migrations: DIGEST_MIGRATIONS_DIR })
+	await harness.runtime.startAll()
 
-		auth.registerMailer({
-			canSend: () => true,
-			sendTransactional: (msg) => {
-				sentMails.push(msg)
-				return true
-			},
-		})
+	const core = harness.runtime.getService('forum')
+	const auth = harness.runtime.getService('auth')
+	const digest = harness.runtime.getService('digest')
+	if (!core || !auth || !digest) throw new Error('a service is not active')
+	auth.registerMailer({
+		canSend: () => true,
+		sendTransactional: (message) => {
+			mails.push(message)
+			return true
+		},
+	})
 
-		const adminUser = (
-			await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
-		).unwrap()
-		;(await core.grantRole(adminUser.id, 'admin')).unwrap()
-		await core.setContactEmail(adminUser.id, 'admin@example.com')
-		const bob = (await core.ensureUser({ subject: 'test:bob', displayName: 'Bob' })).unwrap()
-		await core.setContactEmail(bob.id, 'bob@example.com')
-
-		const adminP = await core.principalOf(adminUser.id)
-		const bobP = await core.principalOf(bob.id)
-		const talk = (await core.createCategory(adminP, { name: 'Talk', slug: 'talk' })).unwrap()
-		const secret = (await core.createCategory(adminP, { name: 'Secret', slug: 'secret' })).unwrap()
-		;(
-			await core.setRoleGrant(adminP, 'guest', {
+	const signUp = async (name: string) => {
+		const user = (await core.ensureUser({ subject: `test:${name}`, displayName: name })).unwrap()
+		return { id: user.id, api: client(harness, user.id), who: () => core.principalOf(user.id) }
+	}
+	const admin = await signUp('Admin')
+	;(await core.grantRole(admin.id, 'admin')).unwrap()
+	const [bob, carol] = [await signUp('Bob'), await signUp('Carol')]
+	const adminP = await admin.who()
+	const talk = (await core.createCategory(adminP, { name: 'Talk', slug: 'talk' })).unwrap()
+	const secret = (await core.createCategory(adminP, { name: 'Secret', slug: 'secret' })).unwrap()
+	const grant = async (role: string, value: boolean) =>
+		(
+			await core.setRoleGrant(adminP, role, {
 				node: 'category.view',
 				categoryId: secret.id,
-				value: false,
+				value,
 			})
 		).unwrap()
-		;(
-			await core.setRoleGrant(adminP, 'member', {
-				node: 'category.view',
-				categoryId: secret.id,
-				value: false,
-			})
-		).unwrap()
-		;(
-			await core.setRoleGrant(adminP, 'admin', {
-				node: 'category.view',
-				categoryId: secret.id,
-				value: true,
-			})
-		).unwrap()
+	await grant('guest', false)
+	await grant('member', false)
+	await grant('admin', true)
+	const post = async (by: typeof admin, threadId: string, body: string) =>
+		(await core.createPost(await by.who(), { threadId, body })).unwrap()
+	const start = async (by: typeof admin, categoryId: string, title: string) =>
+		(await core.createThread(await by.who(), { categoryId, title, body: `关于${title}` })).unwrap()
+	return { core, digest, mails, admin, bob, carol, talk, secret, post, start }
+}
 
-		// Initial touch sets watermark before the new posts using the server clock (ignores client nowIso).
-		const now = Date.now()
-		const t0 = now - 48 * 3_600_000
-		const bobsThread = (
-			await core.createThread(bobP, { categoryId: talk.id, title: 'Bobs Topic', body: 'hello' })
-		).unwrap()
-		const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(t0)
-		try {
-			await client(harness, bob.id).post('/ext/forum-digest/touch', {
-				nowIso: new Date(now).toISOString(),
-			})
-		} finally {
-			nowSpy.mockRestore()
+const titlesOf = (list: unknown) =>
+	Array.isArray(list)
+		? list.map((item: unknown) =>
+				typeof item === 'object' && item !== null && 'title' in item ? item.title : null,
+			)
+		: []
+
+describe('the recap card', () => {
+	it('shows what others wrote during the absence and nothing older, hidden or read', async () => {
+		const { core, bob, admin, carol, talk, secret, post, start } = await boot()
+		// Bob's thread exists before he leaves; so does an old one with many replies.
+		const bobs = await start(bob, talk.id, 'Bobs Topic')
+		const old = await start(admin, talk.id, 'Old Hit')
+		// Unread markers start at a member's first look at a list.
+		await core.listRecentThreads(await carol.who())
+		for (const by of [admin, carol, admin, carol]) {
+			// oxlint-disable-next-line no-await-in-loop -- floors are written in order.
+			await post(by, old.id, 'old words')
 		}
+		await bob.api.post(`${EXT}/touch`, {})
 
-		// While Bob is away: reply to Bob's thread, a public thread, and a secret thread.
-		await core.createPost(adminP, {
-			threadId: bobsThread.id,
-			body: 'Admin replied while you slept',
+		await post(admin, bobs.id, 'Admin **replied** while you slept')
+		await post(admin, bobs.id, 'and again')
+		const news = await start(admin, talk.id, 'Hot News')
+		await post(carol, news.id, 'one')
+		await post(admin, news.id, 'two')
+		const hidden = await start(admin, secret.id, 'Classified')
+		await post(admin, hidden.id, 'do not leak')
+
+		// Back the next day: too soon for a card.
+		expect((await at(1, () => bob.api.post(`${EXT}/touch`, {}))).body).toEqual({ opened: false })
+		// Four days after that he has been away for long, but nothing happened in those days.
+		expect((await at(5, () => bob.api.post(`${EXT}/touch`, {}))).body).toEqual({ opened: false })
+		expect((await bob.api.get(`${EXT}/recap`)).body.awaySince).toBeNull()
+
+		// Carol was last seen before all of it.
+		await at(-4, () => carol.api.post(`${EXT}/touch`, {}))
+		expect((await carol.api.post(`${EXT}/touch`, {})).body).toEqual({ opened: true })
+		const recap = (await carol.api.get(`${EXT}/recap`)).body
+		expect(new Set(titlesOf(recap.involved))).toEqual(new Set(['Hot News', 'Old Hit']))
+		expect(titlesOf(recap.highlights)).toEqual(['Bobs Topic'])
+		expect(JSON.stringify(recap)).not.toContain('Classified')
+		expect(recap.highlights[0]).toMatchObject({
+			newReplies: 2,
+			people: 2,
+			speaker: { displayName: 'Bob' },
+			excerpt: '关于Bobs Topic',
 		})
-		await core.createThread(adminP, { categoryId: talk.id, title: 'Hot News', body: 'big news' })
-		await core.createThread(adminP, {
-			categoryId: secret.id,
-			title: 'Classified',
-			body: 'do not leak',
+
+		// A read thread leaves the card, and closing takes the rest away.
+		await carol.api.post('/ext/forum-reads/mark', { threadId: old.id })
+		expect(titlesOf((await carol.api.get(`${EXT}/recap`)).body.involved)).toEqual(['Hot News'])
+		await carol.api.post(`${EXT}/dismiss`, {})
+		expect((await carol.api.get(`${EXT}/recap`)).body.awaySince).toBeNull()
+	})
+
+	it('goes away by itself after a day and does not come back within the cooldown', async () => {
+		const { bob, admin, talk, post, start } = await boot()
+		const bobs = await start(bob, talk.id, 'Bobs Topic')
+		await post(admin, bobs.id, 'an answer')
+		await at(-4, () => bob.api.post(`${EXT}/touch`, {}))
+		expect((await bob.api.post(`${EXT}/touch`, {})).body).toEqual({ opened: true })
+		expect(titlesOf((await bob.api.get(`${EXT}/recap`)).body.involved)).toEqual(['Bobs Topic'])
+		// A second visit on the same day keeps it.
+		await at(0.5, () => bob.api.post(`${EXT}/touch`, {}))
+		expect((await at(0.5, () => bob.api.get(`${EXT}/recap`))).body.awaySince).not.toBeNull()
+		expect((await at(1.1, () => bob.api.get(`${EXT}/recap`))).body.awaySince).toBeNull()
+	})
+})
+
+describe('the digest mail', () => {
+	it('goes only to members who stay away and missed something, less and less often', async () => {
+		const { core, digest, mails, bob, admin, carol, talk, secret, post, start } = await boot()
+		await core.setContactEmail(admin.id, 'admin@example.com')
+		await core.setContactEmail(bob.id, 'bob@example.com')
+		await core.setContactEmail(carol.id, 'carol@example.com')
+		const bobs = await start(bob, talk.id, 'Bobs Topic')
+		await start(admin, secret.id, 'Classified')
+		await at(-1, () => bob.api.post(`${EXT}/touch`, {}))
+		await at(-1, () => carol.api.post(`${EXT}/touch`, {}))
+		await post(admin, bobs.id, 'an answer')
+		const send = (days: number) => digest.sendDigests(Date.now() + days * DAY)
+
+		// Everyone was here this week.
+		expect((await send(1)).sent).toBe(0)
+		// Bob has an answer waiting; one quiet highlight is not enough for Carol.
+		await at(6, () => admin.api.post(`${EXT}/touch`, {}))
+		expect(await send(6.5)).toEqual({ sent: 1, skipped: 2 })
+		expect(mails).toHaveLength(1)
+		expect(mails[0]).toMatchObject({
+			to: 'bob@example.com',
+			subject: '「Bobs Topic」有 1 条新回复',
 		})
+		expect(mails[0]?.text).toContain(`https://forum.example/t/${bobs.ref}/2`)
+		expect(mails[0]?.text).toContain('Admin：an answer')
+		expect(mails[0]?.text).not.toContain('Classified')
 
-		// Bob returns 48h later -> triggers away recap; secret thread is excluded.
-		const touchedBack = await client(harness, bob.id).post('/ext/forum-digest/touch', {})
-		expect(touchedBack.body.awaySince).toBeTruthy()
+		// Nothing new since that mail: silence, however long it takes.
+		expect((await send(40)).sent).toBe(0)
 
-		const recap = await client(harness, bob.id).get('/ext/forum-digest/recap')
-		expect(recap.status).toBe(200)
-		expect(recap.body.show).toBe(true)
-		expect(recap.body.repliedThreads).toHaveLength(1)
-		const hotList: unknown[] = Array.isArray(recap.body.hotThreads) ? recap.body.hotThreads : []
-		const hotTitles = hotList.map((t: unknown) =>
-			typeof t === 'object' && t !== null && 'title' in t ? String(t.title) : '',
-		)
-		expect(hotTitles).toContain('Hot News')
-		expect(hotTitles).not.toContain('Classified')
+		// Switched off stays off.
+		await bob.api.post(`${EXT}/set-preferences`, { weeklyEnabled: false })
+		expect((await send(6.5)).sent).toBe(0)
+	})
 
-		// Dismiss hides it.
-		await client(harness, bob.id).post('/ext/forum-digest/dismiss', {})
-		const afterDismiss = await client(harness, bob.id).get('/ext/forum-digest/recap')
-		expect(afterDismiss.body.show).toBe(false)
-
-		// Weekly digest emails Bob & Admin once, and respects opt-out.
-		const firstSend = await digest.runWeeklyDigest()
-		expect(firstSend.sent).toBe(2)
-		expect(sentMails).toHaveLength(2)
-		const secondSend = await digest.runWeeklyDigest(Date.now() + 60_000)
-		expect(secondSend.sent).toBe(0)
-
-		await client(harness, bob.id).post('/ext/forum-digest/set-preferences', {
-			weeklyEnabled: false,
-		})
-		const nextWeekSend = await digest.runWeeklyDigest(Date.now() + 8 * 86_400_000)
-		expect(nextWeekSend.sent).toBe(1)
+	it('mails each member once when two runs overlap', async () => {
+		const { core, digest, mails, bob, admin, talk, post, start } = await boot()
+		await core.setContactEmail(bob.id, 'bob@example.com')
+		const bobs = await start(bob, talk.id, 'Bobs Topic')
+		await post(admin, bobs.id, 'an answer')
+		await at(-10, () => bob.api.post(`${EXT}/touch`, {}))
+		await Promise.all([digest.sendDigests(), digest.sendDigests()])
+		expect(mails).toHaveLength(1)
 	})
 })

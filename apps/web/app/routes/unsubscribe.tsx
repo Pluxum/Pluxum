@@ -72,8 +72,8 @@ export default function UnsubscribeRoute({ loaderData, actionData }: Route.Compo
 				<Form method="post" className="flex flex-col gap-4">
 					<p className="text-ink text-center">
 						{scope === 'digest'
-							? t`退订后不再收到每周摘要，通知邮件不受影响。`
-							: t`退订后不再收到通知邮件，每周摘要不受影响。`}
+							? t`退订后不再收到摘要邮件，通知邮件不受影响。`
+							: t`退订后不再收到通知邮件，摘要邮件不受影响。`}
 					</p>
 					<FormError message={actionData?.error} />
 					<Button type="submit" tone="primary" isPending={busy} isDisabled={busy} fullWidth>

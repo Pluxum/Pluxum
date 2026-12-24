@@ -106,6 +106,7 @@ import {
 	isNull,
 	lt,
 	lte,
+	max,
 	ne,
 	or,
 	sql,
@@ -379,6 +380,37 @@ export function trimmedDailyAverage(dailyCounts: readonly number[]): number | nu
 	const total = kept.reduce((sum, n) => sum + n, 0)
 	return total / kept.length
 }
+/** `threadActivityBetween` answers at most this many threads. */
+const THREAD_ACTIVITY_MAX = 200
+/** A category the reader wrote in this recently is one they know (`ThreadSpanActivity.familiar`). */
+const FAMILIAR_WINDOW_DAYS = 90
+/** What others did in one thread during a span of time, seen by one reader. */
+export type ThreadSpanActivity = Readonly<{
+	threadId: string
+	categoryId: string
+	/** The thread was started inside the span. */
+	started: boolean
+	/** The reader started the thread. */
+	own: boolean
+	/** The reader has a post in the thread. */
+	joined: boolean
+	newReplies: number
+	/** New replies that answer a post of the reader's. */
+	directReplies: number
+	/** How many people wrote in it, its author included when it was started inside the span. */
+	people: number
+	/** Interaction points of the thread over its whole life. */
+	engagement: number
+	/** The first and the last of the new floors. */
+	firstFloor: number
+	lastFloor: number
+	lastAt: string
+	/** Why the reader may care: they follow who started it, or its category. */
+	followed: 'author' | 'category' | null
+	/** The reader wrote in its category lately. */
+	familiar: boolean
+}>
+
 /** `getThreadSummaries` answers at most this many threads per call. */
 export const THREAD_SUMMARIES_MAX = 100
 
@@ -518,6 +550,8 @@ const author = { id: users.id, handle: users.handle, displayName: users.displayN
 /** A post's history shows at most this many earlier versions (the newest ones). */
 const POST_HISTORY_MAX = 200
 const replyToUsers = alias(users, 'reply_to_users')
+/** The floor a post replies inside. */
+const answeredPosts = alias(posts, 'answered_posts')
 const replyTo = {
 	id: replyToUsers.id,
 	handle: replyToUsers.handle,
@@ -1920,9 +1954,17 @@ export class ForumCorePlugin extends definePlugin({
 		})
 	}
 
-	/** Every non-Ghost user who has a verified email address on record (for weekly digests). */
+	/** Every non-Ghost user who has a verified email address on record (for email digests). */
 	async listEmailableUsers(): Promise<
-		Array<Readonly<{ id: string; handle: string; displayName: string; email: string }>>
+		Array<
+			Readonly<{
+				id: string
+				handle: string
+				displayName: string
+				email: string
+				createdAt: Date
+			}>
+		>
 	> {
 		const rows = await this.read((db) =>
 			db
@@ -1931,6 +1973,7 @@ export class ForumCorePlugin extends definePlugin({
 					handle: users.handle,
 					displayName: users.displayName,
 					email: users.email,
+					createdAt: users.createdAt,
 				})
 				.from(users)
 				.where(
@@ -1941,9 +1984,7 @@ export class ForumCorePlugin extends definePlugin({
 				),
 		)
 		return rows.flatMap((row) =>
-			row.email === null || row.email === ''
-				? []
-				: [{ id: row.id, handle: row.handle, displayName: row.displayName, email: row.email }],
+			row.email === null || row.email === '' ? [] : [{ ...row, email: row.email }],
 		)
 	}
 
@@ -1987,89 +2028,96 @@ export class ForumCorePlugin extends definePlugin({
 	}
 
 	/**
-	 * Activity recap for a signed-in user since `sinceIso`: threads they participated in that
-	 * received new replies from others, plus top hot threads in categories they can view.
+	 * What other people wrote between two instants, one entry per thread the reader may see: plain
+	 * facts for a recap to rank (forum-digest), with no words of the posts. Counts leave the
+	 * reader's own posts out. At most `THREAD_ACTIVITY_MAX` threads, those the reader wrote in first.
+	 * Empty for guests.
 	 */
-	async recentActivityForUser(
+	async threadActivityBetween(
 		principal: Principal,
-		sinceIso: string,
-		limit = 5,
-	): Promise<
-		Readonly<{
-			repliedThreads: Array<
-				Readonly<{
-					threadId: string
-					threadRef: string
-					title: string
-					categorySlug: string
-					newReplies: number
-				}>
-			>
-			hotThreads: RecentThreadDto[]
-		}>
-	> {
-		const since = parseInstant(sinceIso)
-		if (since === null || principal.userId === null) {
-			return { repliedThreads: [], hotThreads: [] }
-		}
+		since: Date,
+		until: Date,
+	): Promise<ThreadSpanActivity[]> {
 		const userId = principal.userId
-		const visible = await this.visibleCategories(principal)
-		if (visible.length === 0) return { repliedThreads: [], hotThreads: [] }
-		const visibleIds = visible.map((c) => c.id)
-		const slugs = new Map(visible.map((c) => [c.id, c.slug]))
-		const capped = Math.min(Math.max(1, limit), 20)
-		const repliedRows = await this.read((db) =>
-			db
-				.select({
-					threadId: threads.id,
-					number: threads.number,
-					slug: threads.slug,
-					title: threads.title,
-					categoryId: threads.categoryId,
-					newReplies: sql<number>`count(${posts.id})::int`,
-				})
-				.from(posts)
-				.innerJoin(threads, eq(threads.id, posts.threadId))
-				.where(
-					and(
-						inArray(threads.categoryId, visibleIds),
-						isNull(threads.deletedAt),
-						isNull(posts.deletedAt),
-						gt(posts.createdAt, since),
-						ne(posts.authorId, userId),
-						hasRows(
-							db
-								.select({ id: posts.id })
-								.from(posts)
-								.where(
-									and(
-										eq(posts.threadId, threads.id),
-										eq(posts.authorId, userId),
-										isNull(posts.deletedAt),
-									),
-								),
+		if (userId === null || since >= until) return []
+		const visibleIds = (await this.visibleCategories(principal)).map((category) => category.id)
+		if (visibleIds.length === 0) return []
+		const followed = await this.followedBy(userId)
+		const followedPeople = new Set(followed?.userIds)
+		const followedCategories = new Set(followed?.categoryIds)
+		const familiarSince = new Date(until.getTime() - FAMILIAR_WINDOW_DAYS * DAY_MS)
+		const [rows, familiar] = await this.read((db) => {
+			const joined = sql<boolean>`exists (select 1 from ${posts} as mine where mine.thread_id = ${threads.id} and mine.author_id = ${userId} and mine.deleted_at is null)`
+			const replies = sql<number>`count(*) filter (where not ${posts.opening})::int`
+			return Promise.all([
+				db
+					.select({
+						threadId: threads.id,
+						categoryId: threads.categoryId,
+						authorId: threads.authorId,
+						anonymous: threads.anonymous,
+						createdAt: threads.createdAt,
+						engagement: threads.engagement,
+						joined,
+						newReplies: replies,
+						people: sql<number>`count(distinct ${posts.authorId})::int`,
+						directReplies: sql<number>`count(*) filter (where ${posts.replyToId} = ${userId} or ${answeredPosts.authorId} = ${userId})::int`,
+						firstFloor: sql<number>`min(${posts.number})::int`,
+						lastFloor: sql<number>`max(${posts.number})::int`,
+						lastAt: max(posts.createdAt),
+					})
+					.from(posts)
+					.innerJoin(threads, eq(threads.id, posts.threadId))
+					.leftJoin(answeredPosts, eq(answeredPosts.id, posts.parentId))
+					.where(
+						and(
+							inArray(threads.categoryId, visibleIds),
+							isNull(threads.deletedAt),
+							isNull(posts.deletedAt),
+							gt(posts.createdAt, since),
+							lte(posts.createdAt, until),
+							ne(posts.authorId, userId),
+						),
+					)
+					.groupBy(threads.id)
+					.orderBy(desc(joined), desc(replies), desc(threads.id))
+					.limit(THREAD_ACTIVITY_MAX),
+				db
+					.selectDistinct({ categoryId: threads.categoryId })
+					.from(posts)
+					.innerJoin(threads, eq(threads.id, posts.threadId))
+					.where(
+						and(
+							eq(posts.authorId, userId),
+							isNull(posts.deletedAt),
+							gt(posts.createdAt, familiarSince),
 						),
 					),
-				)
-				.groupBy(threads.id, threads.number, threads.slug, threads.title, threads.categoryId)
-				.orderBy(desc(sql`count(${posts.id})`), desc(threads.id))
-				.limit(capped),
-		)
-		const hot = await this.listRecentThreads(
-			principal,
-			{ page: 1, pageSize: capped },
-			{ sort: 'hot' },
-		)
-		return {
-			repliedThreads: repliedRows.map((row) => ({
-				threadId: row.threadId,
-				threadRef: formatThreadRef(row.number, row.slug),
-				title: row.title,
-				categorySlug: slugs.get(row.categoryId) ?? '',
-				newReplies: row.newReplies,
-			})),
-			hotThreads: hot.items,
-		}
+			])
+		})
+		const familiarIds = new Set(familiar.map((row) => row.categoryId))
+		return rows.map((row) => ({
+			threadId: row.threadId,
+			categoryId: row.categoryId,
+			started: row.createdAt > since,
+			own: row.authorId === userId,
+			joined: row.joined,
+			newReplies: row.newReplies,
+			directReplies: row.directReplies,
+			people: row.people,
+			engagement: row.engagement,
+			firstFloor: row.firstFloor,
+			lastFloor: row.lastFloor,
+			lastAt: (row.lastAt ?? until).toISOString(),
+			// Never for an anonymous thread: that it is there would tell who wrote it.
+			followed:
+				!row.anonymous && followedPeople.has(row.authorId)
+					? 'author'
+					: followedCategories.has(row.categoryId)
+						? 'category'
+						: null,
+			familiar: familiarIds.has(row.categoryId),
+		}))
 	}
 
 	/** Public posts written by `userId` in guest-visible categories (for ActivityPub outbox). */

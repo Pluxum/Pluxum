@@ -1,15 +1,27 @@
 import type { ForumApiService, ForumAuthService, ForumApi, ForumResult } from '@pluxum/core'
-import { escapeHtml, failure, GUEST, isEntityId, type Principal } from '@pluxum/domain'
-import type { PostsApi } from '@pluxum/posts'
+import { failure, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { mailSiteOf } from '../mail/compose.ts'
 import type { MailApi } from '../mail/index.ts'
 import { migrationsDir } from '../migrations.ts'
 import { digestState, digestTables } from './database.ts'
+import { digestMail } from './mail.ts'
+import { buildRecap, isWorthShowing, type Recap } from './recap.ts'
+import {
+	CARD_LIFETIME_MS,
+	DAY_MS,
+	HOUR_MS,
+	hourIn,
+	isTimeZone,
+	mailDueSince,
+	opensCard,
+	SPAN_MAX_MS,
+} from './schedule.ts'
 
-type _EnsureServices = [ForumApi, ForumApiService, ForumAuthService, PostsApi, MailApi]
+type _EnsureServices = [ForumApi, ForumApiService, ForumAuthService, MailApi]
 
 export { digestSchema, digestState, digestTables, type DigestTables } from './database.ts'
 
@@ -17,24 +29,48 @@ export { digestSchema, digestState, digestTables, type DigestTables } from './da
 export const DIGEST_MIGRATIONS_DIR = migrationsDir('digest')
 
 export const DIGEST_EXT_ID = 'forum-digest'
-const HOUR_MS = 3_600_000
-const WEEK_MS = 7 * 86_400_000
+
+/** Threads per section, and the length of the line quoted from each. */
+const CARD = { limit: 3, excerptChars: 80 }
+const MAIL = { limit: 5, excerptChars: 140 }
+/** Without news in the member's own threads, a card or a mail needs this many highlights. */
+const CARD_MIN_HIGHLIGHTS = 2
+const MAIL_MIN_HIGHLIGHTS = 3
+/** Digests put together at the same time: each reads the forum as its member sees it. */
+const MAIL_BATCH = 5
 
 export const ForumDigestConfig = z.object({
-	awayThresholdHours: z.number().int().min(1).max(720).default(24).meta({
+	awayThresholdHours: z.number().int().min(1).max(720).default(72).meta({
 		title: '触发回顾的离开小时数',
-		description: '超过后首页展示「离开期间」卡片',
+		description: '离开超过该时长且有值得看的内容时，首页展示「你离开期间」',
+	}),
+	recapCooldownDays: z.number().int().min(0).max(90).default(7).meta({
+		title: '两次回顾的最短间隔天数',
+		description: '间隔内再次回来不展示',
 	}),
 	weeklyEnabled: z
 		.boolean()
 		.default(true)
-		.meta({ title: '开启每周邮件摘要', 'x-ui': { widget: 'switch' } }),
+		.meta({ title: '开启摘要邮件', 'x-ui': { widget: 'switch' } }),
+	emailAwayDays: z.number().int().min(1).max(90).default(7).meta({
+		title: '发送摘要邮件的离开天数',
+		description: '一直未回来时间隔逐次翻倍，连发 3 封后停止',
+	}),
+	emailHour: z.number().int().min(0).max(23).default(9).meta({
+		title: '摘要邮件发送时刻',
+		description: '0 至 23 点',
+	}),
+	emailTimeZone: z
+		.string()
+		.refine(isTimeZone, '时区名称无效')
+		.default('Asia/Shanghai')
+		.meta({ title: '摘要邮件时区', 'x-ui': { placeholder: 'Asia/Shanghai' } }),
 })
 export type ForumDigestConfig = z.infer<typeof ForumDigestConfig>
 
 export type DigestApi = Readonly<{
-	/** Sends weekly email digest to opted-in members who haven't been emailed in the last 7 days. */
-	runWeeklyDigest(nowMs?: number): Promise<Readonly<{ sent: number; skipped: number }>>
+	/** Mails a digest to every member who is due one (see `mailDueSince`) and has missed enough. */
+	sendDigests(nowMs?: number): Promise<Readonly<{ sent: number; skipped: number }>>
 }>
 
 declare module '@pluxum/sdk' {
@@ -43,29 +79,35 @@ declare module '@pluxum/sdk' {
 	}
 }
 
-const RecapThreadDto = z.object({
+const RecapItemDto = z.object({
 	threadId: z.string(),
 	threadRef: z.string(),
 	title: z.string(),
-	categorySlug: z.string(),
-	replyCount: z.number().int(),
-	highlightScore: z.number().int().optional(),
-})
-
-const RepliedThreadDto = z.object({
-	threadId: z.string(),
-	threadRef: z.string(),
-	title: z.string(),
-	categorySlug: z.string(),
+	category: z.object({ slug: z.string(), name: z.string() }),
+	started: z.boolean(),
 	newReplies: z.number().int(),
+	directReplies: z.number().int(),
+	people: z.number().int(),
+	firstFloor: z.number().int(),
+	speaker: z.object({
+		id: z.string(),
+		handle: z.string(),
+		displayName: z.string(),
+		ext: z.record(z.string(), z.unknown()).optional(),
+	}),
+	excerpt: z.string(),
 })
 
 export const RecapOutput = z.object({
-	show: z.boolean(),
+	/** The span the card covers; null while there is no card. */
 	awaySince: z.string().nullable(),
-	repliedThreads: z.array(RepliedThreadDto),
-	hotThreads: z.array(RecapThreadDto),
+	returnedAt: z.string().nullable(),
+	involved: z.array(RecapItemDto),
+	highlights: z.array(RecapItemDto),
 })
+type RecapOutput = z.infer<typeof RecapOutput>
+
+const NO_RECAP: RecapOutput = { awaySince: null, returnedAt: null, involved: [], highlights: [] }
 
 const PreferencesDto = z.object({
 	weeklyEnabled: z.boolean(),
@@ -73,25 +115,29 @@ const PreferencesDto = z.object({
 })
 
 const TouchOutput = z.object({
-	awaySince: z.string().nullable(),
+	/** Whether this visit opened a recap card. */
+	opened: z.boolean(),
 })
 const EmptyInput = z.object({})
 const DismissOutput = z.object({ dismissed: z.boolean() })
 const SetPreferencesInput = z.object({ weeklyEnabled: z.boolean() })
 
 /**
- * "While you were away" home recap card and weekly email digest (`「你离开期间」`).
- * Tracks member last-seen watermarks, summarizes missed replies & hot threads within visible
- * categories, and sends weekly mail via `auth.mailer()`.
+ * The "while you were away" card on the home page and the digest mail (`「你离开期间」`). Both show
+ * what others wrote during the member's absence, ranked for that member (`rank.ts`); `schedule.ts`
+ * decides when either appears. The mail is for people who stay away, so whoever still visits never
+ * gets one.
  */
 export class ForumDigestPlugin extends definePlugin({
 	id: 'digest',
-	inject: ['forum', 'api', 'auth', 'posts'],
+	inject: ['forum', 'api', 'auth'],
 	optional: ['mail'],
 	provides: 'digest',
 	config: ForumDigestConfig,
 	database: digestTables,
 }) {
+	private sending: Promise<Readonly<{ sent: number; skipped: number }>> | null = null
+
 	override async setup(): Promise<DigestApi> {
 		const mail = this.mail
 		if (mail !== undefined) {
@@ -114,7 +160,7 @@ export class ForumDigestPlugin extends definePlugin({
 		})
 		this.forum.registerUiSlots({
 			id: DIGEST_EXT_ID,
-			slots: ['home.banner', 'user.profile.tabs'],
+			slots: ['shell.notice', 'home.banner', 'user.profile.tabs'],
 		})
 		this.api.registerExtAction({
 			extId: DIGEST_EXT_ID,
@@ -163,83 +209,85 @@ export class ForumDigestPlugin extends definePlugin({
 		})
 
 		await this.ctx.jobs.every('1h', 'weekly-digest', async () => {
-			await this.runWeeklyDigest()
+			const { emailHour, emailTimeZone } = this.ctx.config
+			if (hourIn(emailTimeZone, Date.now()) === emailHour) await this.sendDigests()
 		})
 
 		return {
-			runWeeklyDigest: (nowMs) => this.runWeeklyDigest(nowMs),
+			sendDigests: (nowMs) => this.sendDigests(nowMs),
 		}
 	}
 
+	/**
+	 * Records that the member is here. When they were away long enough, and enough happened that they
+	 * have not read, it opens a card over their absence.
+	 */
 	async touch(principal: Principal): Promise<ForumResult<z.infer<typeof TouchOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const now = new Date(Date.now())
-		const thresholdMs = this.ctx.config.awayThresholdHours * HOUR_MS
-
+		const now = Date.now()
+		const seen = { lastSeenAt: new Date(now), unansweredEmails: 0 }
+		const { awayThresholdHours, recapCooldownDays } = this.ctx.config
+		// One tab at a time: only the first to report a return sees the absence.
 		const awaySince = await this.ctx.db.transaction(async (tx) => {
-			const [current] = await tx.select().from(digestState).where(eq(digestState.userId, userId))
-			if (!current) {
-				await tx.insert(digestState).values({ userId, lastSeenAt: now })
-				return null
-			}
-			let nextAway = current.awaySince
-			if (now.getTime() - current.lastSeenAt.getTime() >= thresholdMs) {
-				nextAway = current.lastSeenAt
-			}
-			await tx
-				.update(digestState)
-				.set({ lastSeenAt: now, awaySince: nextAway })
+			await tx.insert(digestState).values({ userId }).onConflictDoNothing()
+			const [state] = await tx
+				.select()
+				.from(digestState)
 				.where(eq(digestState.userId, userId))
-			return nextAway
+				.for('update')
+			await tx.update(digestState).set(seen).where(eq(digestState.userId, userId))
+			const opens =
+				state !== undefined &&
+				opensCard(
+					state,
+					{ awayMs: awayThresholdHours * HOUR_MS, cooldownMs: recapCooldownDays * DAY_MS },
+					now,
+				)
+			return opens ? state.lastSeenAt : null
 		})
-
-		return Result.ok({ awaySince: awaySince ? awaySince.toISOString() : null })
+		if (awaySince === null) return Result.ok({ opened: false })
+		const returnedAt = new Date(now)
+		const recap = await this.cardOver(principal, awaySince, returnedAt)
+		if (!isWorthShowing(recap, CARD_MIN_HIGHLIGHTS)) return Result.ok({ opened: false })
+		await this.ctx.db
+			.update(digestState)
+			.set({ awaySince, returnedAt, lastRecapAt: returnedAt })
+			.where(eq(digestState.userId, userId))
+		return Result.ok({ opened: true })
 	}
 
-	async recap(principal: Principal): Promise<ForumResult<z.infer<typeof RecapOutput>>> {
+	private cardOver(principal: Principal, awaySince: Date, until: Date): Promise<Recap> {
+		const since = new Date(Math.max(awaySince.getTime(), until.getTime() - SPAN_MAX_MS))
+		return buildRecap(this.forum, principal, { since, until }, CARD)
+	}
+
+	/** The open card, less what the member has read since; empty once it is read, closed or a day old. */
+	async recap(principal: Principal): Promise<ForumResult<RecapOutput>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
 		const [row] = await this.ctx.db.select().from(digestState).where(eq(digestState.userId, userId))
-		const sinceIso = row?.awaySince ? row.awaySince.toISOString() : null
-		if (sinceIso === null) {
-			return Result.ok({ show: false, awaySince: null, repliedThreads: [], hotThreads: [] })
+		const since = row?.awaySince ?? null
+		const until = row?.returnedAt ?? null
+		if (since === null || until === null || Date.now() - until.getTime() > CARD_LIFETIME_MS) {
+			return Result.ok(NO_RECAP)
 		}
-
-		const activity = await this.forum.recentActivityForUser(principal, sinceIso, 5)
-		const hotOpeningIds = activity.hotThreads
-			.map((t) => t.opening?.id)
-			.filter((id): id is string => typeof id === 'string' && isEntityId(id))
-		const topReacted =
-			hotOpeningIds.length > 0 ? await this.posts.topReactedPosts(hotOpeningIds, 5) : []
-		const scoreByPost = new Map(topReacted.map((entry) => [entry.postId, entry.score]))
-
+		const recap = await this.cardOver(principal, since, until)
+		if (recap.involved.length + recap.highlights.length === 0) return Result.ok(NO_RECAP)
 		return Result.ok({
-			show: activity.repliedThreads.length > 0 || activity.hotThreads.length > 0,
-			awaySince: sinceIso,
-			repliedThreads: activity.repliedThreads,
-			hotThreads: activity.hotThreads.map((t) => ({
-				threadId: t.id,
-				threadRef: t.ref,
-				title: t.title,
-				categorySlug: t.category.slug,
-				replyCount: t.replyCount,
-				highlightScore: t.opening ? scoreByPost.get(t.opening.id) : undefined,
-			})),
+			awaySince: since.toISOString(),
+			returnedAt: until.toISOString(),
+			...recap,
 		})
 	}
 
 	async dismiss(principal: Principal): Promise<ForumResult<z.infer<typeof DismissOutput>>> {
 		const userId = principal.userId
 		if (userId === null) return Result.err(failure('unauthenticated', 'auth.required'))
-		const now = new Date(Date.now())
 		await this.ctx.db
-			.insert(digestState)
-			.values({ userId, lastSeenAt: now, awaySince: null })
-			.onConflictDoUpdate({
-				target: digestState.userId,
-				set: { awaySince: null },
-			})
+			.update(digestState)
+			.set({ awaySince: null, returnedAt: null })
+			.where(eq(digestState.userId, userId))
 		return Result.ok({ dismissed: true })
 	}
 
@@ -269,119 +317,97 @@ export class ForumDigestPlugin extends definePlugin({
 		})
 	}
 
-	/** Sends weekly email digest in batches to opted-in members who haven't been emailed in the last 7 days. */
-	async runWeeklyDigest(nowMs = Date.now()): Promise<Readonly<{ sent: number; skipped: number }>> {
-		if (!this.ctx.config.weeklyEnabled) return { sent: 0, skipped: 0 }
-		const mailer = this.auth.mailer()
-		const mail = this.mail
-		if (!mailer || !mailer.canSend()) return { sent: 0, skipped: 0 }
+	/** One run at a time: the hourly job and the admin's button must not mail someone twice. */
+	sendDigests(nowMs = Date.now()): Promise<Readonly<{ sent: number; skipped: number }>> {
+		this.sending ??= this.mailDueMembers(nowMs).finally(() => {
+			this.sending = null
+		})
+		return this.sending
+	}
 
-		const [users, states, recent] = await Promise.all([
+	private async mailDueMembers(
+		nowMs: number,
+	): Promise<Readonly<{ sent: number; skipped: number }>> {
+		if (!this.ctx.config.weeklyEnabled || this.auth.mailer()?.canSend() !== true) {
+			return { sent: 0, skipped: 0 }
+		}
+		const [users, states] = await Promise.all([
 			this.forum.listEmailableUsers(),
 			this.ctx.db.select().from(digestState),
-			this.forum.listRecentThreads(GUEST, { page: 1, pageSize: 5 }, { sort: 'hot' }),
 		])
-		if (recent.items.length === 0) return { sent: 0, skipped: users.length }
-
-		const stateByUser = new Map(states.map((s) => [s.userId, s]))
-		const site = this.forum.site().name
-		const origin = this.auth.publicOrigin() ?? ''
-
-		const buildDigest = (locale: 'zh-CN' | 'en', unsubUrl: string | null) => {
-			const isEn = locale === 'en'
-			const lines = recent.items.map((t, i) => {
-				const title = t.title || (isEn ? 'Post' : '动态')
-				const url = origin ? ` ${origin}/t/${t.ref}` : ''
-				return isEn
-					? `${i + 1}. ${title} (${t.replyCount} replies)${url}`
-					: `${i + 1}. ${title}（${t.replyCount} 回复）${url}`
-			})
-			const footer = unsubUrl
-				? isEn
-					? `Unsubscribe: ${unsubUrl}`
-					: `退订每周摘要：${unsubUrl}`
-				: isEn
-					? 'Adjust digest preferences on your profile page.'
-					: '可在个人资料页调整订阅偏好。'
-			const text = [
-				isEn ? `${site} weekly highlights:` : `${site} 本周热门讨论摘要：`,
-				'',
-				...lines,
-				'',
-				footer,
-			].join('\n')
-			const subject = isEn ? `${site} weekly digest` : `${site} 本周社区摘要`
-			const html = `<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(text)}</pre>`
-			const headers = unsubUrl
-				? {
-						'List-Unsubscribe': `<${unsubUrl}>`,
-						'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-					}
-				: undefined
-			return { subject, text, html, headers }
-		}
-
-		let sent = 0
-		let skipped = 0
-		const sentIds: string[] = []
-		const BATCH_SIZE = 20
-
-		const candidates = users.filter((user) => {
+		const stateByUser = new Map(states.map((state) => [state.userId, state]))
+		const awayMs = this.ctx.config.emailAwayDays * DAY_MS
+		const due = users.flatMap((user) => {
 			const state = stateByUser.get(user.id)
-			if (state && !state.weeklyEnabled) {
-				skipped += 1
-				return false
-			}
-			if (state?.lastEmailedAt && nowMs - state.lastEmailedAt.getTime() < WEEK_MS) {
-				skipped += 1
-				return false
-			}
-			return true
+			if (state?.weeklyEnabled === false) return []
+			const since = mailDueSince(
+				{
+					lastSeenAt: state?.lastSeenAt ?? user.createdAt,
+					lastEmailedAt: state?.lastEmailedAt,
+					unansweredEmails: state?.unansweredEmails ?? 0,
+				},
+				awayMs,
+				nowMs,
+			)
+			return since === null ? [] : [{ userId: user.id, to: user.email, since }]
 		})
 
-		for (let offset = 0; offset < candidates.length; offset += BATCH_SIZE) {
-			const batch = candidates.slice(offset, offset + BATCH_SIZE)
-			// oxlint-disable-next-line no-await-in-loop -- intentional batching to avoid flooding SMTP.
-			await Promise.all(
-				batch.map(async (user) => {
-					const locale = mail ? await mail.localeOf(user.id) : 'zh-CN'
-					const unsubUrl = mail ? await mail.unsubscribeUrl(user.id, 'digest') : null
-					const content = buildDigest(locale, unsubUrl)
-					const ok = mail
-						? await mail.sendDigest({
-								to: user.email,
-								subject: content.subject,
-								text: content.text,
-								html: content.html,
-								...(content.headers === undefined ? {} : { headers: content.headers }),
-							})
-						: mailer.sendTransactional({
-								to: user.email,
-								subject: content.subject,
-								text: content.text,
-							})
-					if (ok) {
-						sent += 1
-						sentIds.push(user.id)
-					} else {
-						skipped += 1
+		let sent = 0
+		for (let offset = 0; offset < due.length; offset += MAIL_BATCH) {
+			// oxlint-disable-next-line no-await-in-loop -- intentional batching to spare the database and SMTP.
+			const results = await Promise.all(
+				due.slice(offset, offset + MAIL_BATCH).map(async (member) => {
+					try {
+						return await this.mailDigest(member, nowMs)
+					} catch (error) {
+						this.ctx.log.error('digest mail failed', { error, userId: member.userId })
+						return false
 					}
 				}),
 			)
+			sent += results.filter(Boolean).length
 		}
+		return { sent, skipped: users.length - sent }
+	}
 
-		if (sentIds.length > 0) {
-			const emailedAt = new Date(nowMs)
-			// One statement: a transaction's connection runs one query at a time (pg 9 refuses overlap).
-			await this.ctx.db
-				.insert(digestState)
-				.values(sentIds.map((userId) => ({ userId, lastEmailedAt: emailedAt })))
-				.onConflictDoUpdate({
-					target: digestState.userId,
-					set: { lastEmailedAt: emailedAt },
-				})
-		}
-
-		return { sent, skipped }
+	/** Mails one member what they missed; false when that is too little, or the mail was refused. */
+	private async mailDigest(
+		member: Readonly<{ userId: string; to: string; since: Date }>,
+		nowMs: number,
+	): Promise<boolean> {
+		const { userId, to, since } = member
+		const principal = await this.forum.principalOf(userId)
+		const recap = await buildRecap(this.forum, principal, { since, until: new Date(nowMs) }, MAIL)
+		if (!isWorthShowing(recap, MAIL_MIN_HIGHLIGHTS)) return false
+		const mail = this.mail
+		const message = digestMail({
+			to,
+			userId,
+			recap,
+			since,
+			awayDays: this.ctx.config.emailAwayDays,
+			site: mailSiteOf(this.forum, this.auth.publicOrigin()),
+			locale: mail ? await mail.localeOf(userId) : 'zh-CN',
+			timeZone: this.ctx.config.emailTimeZone,
+			unsubscribeUrl: mail ? await mail.unsubscribeUrl(userId, 'digest') : null,
+		})
+		const accepted = mail
+			? await mail.sendDigest(message)
+			: this.auth.mailer()?.sendTransactional({
+					to,
+					subject: message.subject,
+					text: message.text,
+				}) === true
+		if (!accepted) return false
+		// Recorded at once, so a run cut short does not mail the same people again.
+		const lastEmailedAt = new Date(nowMs)
+		await this.ctx.db
+			.insert(digestState)
+			.values({ userId, lastEmailedAt, unansweredEmails: 1 })
+			.onConflictDoUpdate({
+				target: digestState.userId,
+				set: { lastEmailedAt, unansweredEmails: sql`${digestState.unansweredEmails} + 1` },
+			})
+		return true
 	}
 }

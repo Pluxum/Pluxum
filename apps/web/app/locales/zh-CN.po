@@ -28,10 +28,8 @@ msgstr "（站点自带页面）"
 msgid "{0, select, bots {机器人账号} tokens {访问令牌} webhooks {Webhook} scheduled {待发布的定时内容} attachments {附件} other {项目}}"
 msgstr "{0, select, bots {机器人账号} tokens {访问令牌} webhooks {Webhook} scheduled {待发布的定时内容} attachments {附件} other {项目}}"
 
-#. placeholder {0}: item.count
 #. placeholder {0}: item.replyCount
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
-#: ../../plugins/notifications/src/web/digest/digest.tsx
 msgid "{0} 回复"
 msgstr "{0} 回复"
 
@@ -209,6 +207,10 @@ msgstr "{days} 天后"
 msgid "{days} 天后的回复"
 msgstr "{days} 天后的回复"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "{directReplies} 条回复你"
+msgstr "{directReplies} 条回复你"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} message {私信} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {插件} bot {机器人账号} other {内容}}不存在"
 msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} message {私信} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {插件} bot {机器人账号} other {内容}}不存在"
@@ -305,6 +307,10 @@ msgstr "{minutes, plural, other {#分钟后}}"
 msgid "{minutes} 分钟"
 msgstr "{minutes} 分钟"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "{name}：{excerpt}"
+msgstr "{name}：{excerpt}"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "{name}不能为空"
 msgstr "{name}不能为空"
@@ -330,6 +336,7 @@ msgstr "{names} 正在回复…"
 msgid "{newCount} 条新内容"
 msgstr "{newCount} 条新内容"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
 #: app/routes/thread.tsx
 msgid "{newReplies} 条新回复"
 msgstr "{newReplies} 条新回复"
@@ -719,6 +726,10 @@ msgstr "一位成员"
 msgid "一对一私信"
 msgstr "一对一私信"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "一段时间没来时，把错过的内容发到邮箱"
+msgstr "一段时间没来时，把错过的内容发到邮箱"
+
 #: app/lib/hotkeys.ts
 msgid "上一个主题"
 msgstr "上一个主题"
@@ -759,6 +770,10 @@ msgstr "上架插件"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "上次使用："
 msgstr "上次使用："
+
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "上次来访 <0/>"
+msgstr "上次来访 <0/>"
 
 #. placeholder {0}: list.error
 #: app/components/admin/plugin-safety.tsx
@@ -1251,6 +1266,10 @@ msgstr "作者已弃用这个版本：{0}"
 msgid "你关注的时间胶囊已解锁"
 msgstr "你关注的时间胶囊已解锁"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "你参与的话题"
+msgstr "你参与的话题"
+
 #: app/components/admin/members.tsx
 msgid "你只能分配权重低于你、且权限不超出你的角色"
 msgstr "你只能分配权重低于你、且权限不超出你的角色"
@@ -1389,6 +1408,10 @@ msgstr "修改标题"
 #: ../../plugins/core/src/auth/web/accounts/unverified-notice.tsx
 msgid "修改邮箱"
 msgstr "修改邮箱"
+
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "值得一看"
+msgstr "值得一看"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: app/routes/admin-plugins.tsx
@@ -1579,6 +1602,7 @@ msgstr "关注用户或版块后，新帖会出现在这里。"
 #: ../../packages/ui/src/bottom-sheet.tsx
 #: ../../packages/ui/src/lightbox.tsx
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
+#: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/components/dock/composer-dock.tsx
 #: app/components/forum/post-history.tsx
@@ -3216,8 +3240,8 @@ msgid "将执行 {pending} 个迁移文件。迁移执行后不能撤销，之�
 msgstr "将执行 {pending} 个迁移文件。迁移执行后不能撤销，之后切换回旧版本也只会切换代码。"
 
 #: app/routes/admin-ops.tsx
-msgid "将立即向所有符合条件的订阅用户发送本周摘要邮件，发出后无法撤回。"
-msgstr "将立即向所有符合条件的订阅用户发送本周摘要邮件，发出后无法撤回。"
+msgid "将立即向离开一段时间、且有新内容可看的订阅用户发送摘要邮件，发出后无法撤回。"
+msgstr "将立即向离开一段时间、且有新内容可看的订阅用户发送摘要邮件，发出后无法撤回。"
 
 #: app/routes/admin-ops.tsx
 msgid "将重建全站搜索索引，期间可能增加数据库负载。"
@@ -4378,6 +4402,10 @@ msgstr "搜索结果"
 msgid "摘要"
 msgstr "摘要"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
+msgid "摘要邮件"
+msgstr "摘要邮件"
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "撤回"
 msgstr "撤回"
@@ -4517,7 +4545,6 @@ msgstr "收藏夹加载失败，请重试。"
 msgid "收藏夹操作"
 msgstr "收藏夹操作"
 
-#: ../../plugins/notifications/src/web/digest/digest.tsx
 #: app/components/forum/note-card.tsx
 #: app/components/forum/post.tsx
 #: app/routes/admin-audit.tsx
@@ -4714,6 +4741,7 @@ msgstr "新版本如果增加了能力或联网地址，或者换了仓库、换
 msgid "新的验证邮件已发送，请查收邮箱。"
 msgstr "新的验证邮件已发送，请查收邮箱。"
 
+#: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/posts/src/tags/web/editor.ts
 msgid "新话题"
 msgstr "新话题"
@@ -5539,14 +5567,6 @@ msgstr "步骤"
 msgid "段落批注"
 msgstr "段落批注"
 
-#: ../../plugins/notifications/src/web/digest/digest.tsx
-msgid "每周发送高热话题摘要邮件"
-msgstr "每周发送高热话题摘要邮件"
-
-#: ../../plugins/notifications/src/web/digest/digest.tsx
-msgid "每周摘要邮件"
-msgstr "每周摘要邮件"
-
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "永不过期"
 msgstr "永不过期"
@@ -6245,10 +6265,6 @@ msgstr "社交"
 msgid "社区"
 msgstr "社区"
 
-#: app/lib/admin-catalog.ts
-msgid "社区周报"
-msgstr "社区周报"
-
 #: app/components/admin/permission-check.tsx
 #: app/routes/admin-category.tsx
 #: app/routes/admin-role.tsx
@@ -6257,8 +6273,8 @@ msgid "禁止"
 msgstr "禁止"
 
 #: app/lib/admin-catalog.ts
-msgid "离开回顾与社区周报"
-msgstr "离开回顾与社区周报"
+msgid "离开回顾与摘要邮件"
+msgstr "离开回顾与摘要邮件"
 
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 #: ../../plugins/social/src/web/messages/messages.tsx
@@ -6367,8 +6383,8 @@ msgstr "移除链接"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
-msgid "立即发送周报"
-msgstr "立即发送周报"
+msgid "立即发送摘要邮件"
+msgstr "立即发送摘要邮件"
 
 #: app/routes/admin-ops.tsx
 msgid "立即执行定时任务"
@@ -7537,12 +7553,12 @@ msgid "退回过期悬赏"
 msgstr "退回过期悬赏"
 
 #: app/routes/unsubscribe.tsx
-msgid "退订后不再收到每周摘要，通知邮件不受影响。"
-msgstr "退订后不再收到每周摘要，通知邮件不受影响。"
+msgid "退订后不再收到摘要邮件，通知邮件不受影响。"
+msgstr "退订后不再收到摘要邮件，通知邮件不受影响。"
 
 #: app/routes/unsubscribe.tsx
-msgid "退订后不再收到通知邮件，每周摘要不受影响。"
-msgstr "退订后不再收到通知邮件，每周摘要不受影响。"
+msgid "退订后不再收到通知邮件，摘要邮件不受影响。"
+msgstr "退订后不再收到通知邮件，摘要邮件不受影响。"
 
 #: app/routes/unsubscribe.tsx
 msgid "退订邮件"
@@ -8049,6 +8065,10 @@ msgstr "首帖"
 #: ../../plugins/market/src/web/labels.tsx
 msgid "首次上架"
 msgstr "首次上架"
+
+#: app/lib/admin-catalog.ts
+msgid "首页「你离开期间」与摘要邮件"
+msgstr "首页「你离开期间」与摘要邮件"
 
 #: app/routes/home.tsx
 msgid "首页内容切换"

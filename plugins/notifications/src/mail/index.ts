@@ -7,11 +7,13 @@ import { eq } from 'drizzle-orm'
 import type { Transporter } from 'nodemailer'
 import { z } from 'zod'
 import {
-	escapeHtml,
+	layout,
 	linkTo,
+	mailSiteOf,
 	maskEmail,
 	normalizeEmail,
 	notificationMail,
+	textPanel,
 	type MailMessage,
 	type MailSite,
 } from './compose.ts'
@@ -233,7 +235,7 @@ export class ForumMailPlugin extends definePlugin({
 
 	/** Links in mail start at the forum's public address, set once in Pluxum Auth. */
 	private site(): MailSite {
-		return { name: this.forum.site().name, url: this.auth.publicOrigin() ?? undefined }
+		return mailSiteOf(this.forum, this.auth.publicOrigin())
 	}
 
 	private templatesFor(locale: MailLocale) {
@@ -371,7 +373,8 @@ export class ForumMailPlugin extends definePlugin({
 		if (!this.available()) return false
 		const to = normalizeEmail(input.to)
 		if (to === null) return false
-		const html = `<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(input.text)}</pre>`
+		const site = this.site()
+		const html = layout(site, this.ctx.config.defaultLocale, textPanel(site, input.text))
 		return this.transactionalQueue.push({ to, subject: input.subject, text: input.text, html })
 	}
 
@@ -385,19 +388,19 @@ export class ForumMailPlugin extends definePlugin({
 		])
 		const to = contact === null ? null : normalizeEmail(contact)
 		if (to === null) throw new Error('Your account has no email address')
-		const site = this.site().name
+		const site = this.site()
 		const locale = preferences.locale ?? this.ctx.config.defaultLocale
 		const templates = this.templatesFor(locale)
 		const defaults = DEFAULT_TEMPLATES[locale]
 		const subject = renderTemplate(templates.testSubject || defaults.testSubject, {
-			siteName: site,
+			siteName: site.name,
 		})
-		const text = renderTemplate(templates.testBody || defaults.testBody, { siteName: site })
+		const text = renderTemplate(templates.testBody || defaults.testBody, { siteName: site.name })
 		await send({
 			to,
 			subject,
 			text,
-			html: `<p>${escapeHtml(text).replaceAll(/\r\n?|\n/g, '<br>')}</p>`,
+			html: layout(site, locale, textPanel(site, text)),
 		})
 		return { to: maskEmail(to) }
 	}

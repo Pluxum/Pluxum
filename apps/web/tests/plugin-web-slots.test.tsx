@@ -19,7 +19,7 @@ beforeAll(loadWebPlugins)
 const SERVED: Readonly<Record<string, readonly string[]>> = {
 	'forum-trust': ['thread.view', 'user.header', 'user.profile.tabs'],
 	'forum-activitypub': ['user.profile.tabs'],
-	'forum-digest': ['home.banner', 'user.profile.tabs'],
+	'forum-digest': ['home.banner', 'shell.notice', 'user.profile.tabs'],
 	'forum-accounts': ['shell.notice', 'user.profile.tabs'],
 	'forum-quotes': ['post.actions', 'post.embeds', 'thread.sidebar'],
 	'forum-notifications': ['shell.actions'],
