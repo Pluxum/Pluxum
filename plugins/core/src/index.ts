@@ -1724,16 +1724,26 @@ export class ForumCorePlugin extends definePlugin({
 				const taken = new Set(takenRows.map((row) => row.handle))
 				const chosen =
 					candidates.find((candidate) => !taken.has(candidate)) ?? `u${inserted.number}`
-				const avatar = await this.drawnAvatar(inserted.id)
-				await tx.update(users).set({ handle: chosen, avatar }).where(eq(users.id, inserted.id))
+				await tx.update(users).set({ handle: chosen }).where(eq(users.id, inserted.id))
 			}
 
 			const [user] = await tx.select(author).from(users).where(eq(users.subject, subject))
 			if (!user) throw new Error('User row is missing right after its upsert')
 			return Result.ok(user)
 		})
-		// The community panel lists the newest members.
-		if (created) await this.listingsChanged()
+		// Draw and store the default avatar outside the transaction so native PNG rendering never
+		// holds a PostgreSQL connection open.
+		if (created) {
+			const avatar = await this.drawnAvatar(found.value.id)
+			if (avatar) {
+				await this.ctx.db
+					.update(users)
+					.set({ avatar })
+					.where(and(eq(users.id, found.value.id), isNull(users.avatar)))
+			}
+			// The community panel lists the newest members.
+			await this.listingsChanged()
+		}
 		return found
 	}
 
@@ -2083,6 +2093,30 @@ export class ForumCorePlugin extends definePlugin({
 		const [rows, familiar] = await this.read((db) => {
 			const joined = sql<boolean>`exists (select 1 from ${posts} as mine where mine.thread_id = ${threads.id} and mine.author_id = ${userId} and mine.deleted_at is null)`
 			const replies = sql<number>`count(*) filter (where not ${posts.opening})::int`
+			const directReplies = sql<number>`count(*) filter (where ${posts.replyToId} = ${userId} or ${answeredPosts.authorId} = ${userId})::int`
+			const followedAuthorCond =
+				followedPeople.size > 0
+					? and(eq(threads.anonymous, false), inArray(threads.authorId, [...followedPeople]))
+					: undefined
+			const followedCategoryCond =
+				followedCategories.size > 0
+					? inArray(threads.categoryId, [...followedCategories])
+					: undefined
+			const followedAny =
+				followedAuthorCond && followedCategoryCond
+					? or(followedAuthorCond, followedCategoryCond)
+					: (followedAuthorCond ?? followedCategoryCond)
+			const followedNew =
+				followedAny !== undefined
+					? sql<boolean>`(${threads.createdAt} > ${since} and (${followedAny}))`
+					: undefined
+			const order = [
+				desc(joined),
+				desc(directReplies),
+				...(followedNew === undefined ? [] : [desc(followedNew)]),
+				desc(replies),
+				desc(threads.id),
+			]
 			return Promise.all([
 				db
 					.select({
@@ -2095,7 +2129,7 @@ export class ForumCorePlugin extends definePlugin({
 						joined,
 						newReplies: replies,
 						people: sql<number>`count(distinct ${posts.authorId})::int`,
-						directReplies: sql<number>`count(*) filter (where ${posts.replyToId} = ${userId} or ${answeredPosts.authorId} = ${userId})::int`,
+						directReplies,
 						firstFloor: sql<number>`min(${posts.number})::int`,
 						lastFloor: sql<number>`max(${posts.number})::int`,
 						lastAt: max(posts.createdAt),
@@ -2114,7 +2148,7 @@ export class ForumCorePlugin extends definePlugin({
 						),
 					)
 					.groupBy(threads.id)
-					.orderBy(desc(joined), desc(replies), desc(threads.id))
+					.orderBy(...order)
 					.limit(THREAD_ACTIVITY_MAX),
 				db
 					.selectDistinct({ categoryId: threads.categoryId })

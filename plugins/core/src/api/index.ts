@@ -66,6 +66,7 @@ export type RawHandlerContribution = Readonly<{
 /** Rendering a preview costs as much as a page of posts, and nothing of it is kept. */
 const PREVIEW_RATE = { limit: 60, windowSeconds: 60, bucket: 'previews' } as const
 const SEARCH_RATE = { limit: 60, windowSeconds: 60, bucket: 'searches' } as const
+const AVATAR_RATE = { limit: 120, windowSeconds: 60, bucket: 'actions' } as const
 
 /** Public prefix for every forum HTTP route. */
 export const FORUM_API_PREFIX = '/api/forum'
@@ -291,7 +292,7 @@ export class ForumApiPlugin
 			}),
 		)
 		app.get('/meta', async (c) => c.json(await this.meta(c.req.raw)))
-		app.get('/avatars/:file', (c) => this.serveDefaultAvatar(c.req.param('file')))
+		app.get('/avatars/:file', (c) => this.serveDefaultAvatar(c.req.raw, c.req.param('file')))
 		app.get('/brand/:kind', (c) => this.serveBrandAsset(c.req.raw, c.req.param('kind')))
 		app.get('/palette', async (c) => c.json(core.paletteCommandsFor(await this.viewer(c.req.raw))))
 		app.get('/community', async (c) =>
@@ -727,9 +728,13 @@ export class ForumApiPlugin
 	}
 
 	/** The default avatar `<user ID>.png`. It is drawn once and never changes, so it is cached for good. */
-	private async serveDefaultAvatar(file: string): Promise<Response> {
+	private async serveDefaultAvatar(request: Request, file: string): Promise<Response> {
 		const userId = /^(.+)\.png$/.exec(file)?.[1]
-		const png = userId === undefined ? null : await this.forum.defaultAvatar(userId)
+		if (userId === undefined) {
+			throw new ApiFailure(404, keyed('not_found', 'entity.not_found', { entity: 'file' }))
+		}
+		await this.limit('avatar', AVATAR_RATE, GUEST, request)
+		const png = await this.forum.defaultAvatar(userId)
 		if (!png) throw new ApiFailure(404, keyed('not_found', 'entity.not_found', { entity: 'file' }))
 		return new Response(png, {
 			headers: {
