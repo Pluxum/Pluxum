@@ -29,7 +29,8 @@ const PANEL_PARAMS: Readonly<Record<string, readonly string[]>> = {
 
 /** The page's path and query without what only selects a panel of it. */
 export function pageKeyOf(pathname: string, search: string): string {
-	const panels = PANEL_PARAMS[pathname]
+	const panels =
+		PANEL_PARAMS[pathname] ?? (pathname.startsWith('/market/p/') ? ['q', 'page'] : undefined)
 	if (panels === undefined) return `${pathname}${search}`
 	const params = new URLSearchParams(search)
 	for (const name of panels) params.delete(name)

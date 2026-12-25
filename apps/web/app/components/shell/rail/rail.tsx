@@ -85,13 +85,21 @@ export function ForumRail({
 		(mode === 'auto' && isAutoMini) ||
 		(mode === 'auto-sidebar' && isAutoSidebarMini)
 
-	// Animate folding only during an explicit preference toggle (button or `\`), never during
-	// route view transitions where CSS width transitions fight the VT snapshot width.
-	const [prevPreference, setPrevPreference] = useState(preference)
+	// Animate folding during explicit preference toggles (button or `\`) or same-route side-panel
+	// toggles, never during route view transitions where CSS width transitions fight the VT snapshot.
+	const panelOpen = panel !== null
+	const [prevToggle, setPrevToggle] = useState({ preference, panelOpen, pathname })
 	const [prefTransitioning, setPrefTransitioning] = useState(false)
-	if (prevPreference !== preference) {
-		setPrevPreference(preference)
-		setPrefTransitioning(true)
+	if (
+		prevToggle.preference !== preference ||
+		prevToggle.panelOpen !== panelOpen ||
+		prevToggle.pathname !== pathname
+	) {
+		const animate =
+			prevToggle.preference !== preference ||
+			(prevToggle.pathname === pathname && prevToggle.panelOpen !== panelOpen)
+		setPrevToggle({ preference, panelOpen, pathname })
+		if (animate) setPrefTransitioning(true)
 	}
 	useEffect(() => {
 		if (!prefTransitioning) return undefined

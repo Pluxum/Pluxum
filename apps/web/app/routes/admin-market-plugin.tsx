@@ -35,6 +35,7 @@ export const handle = defineStage({
 	wide: true,
 	aside: true,
 	nested: true,
+	detail: true,
 })
 
 /** One plugin of the market, installable on this site with one press. */

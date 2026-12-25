@@ -9,6 +9,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import {
 	SidePanel,
+	useAnimatedSidePanel,
 	useOpenSidePanel,
 	useSidePanelLifetime,
 } from '../app/components/shell/side-panel'
@@ -33,6 +34,27 @@ function Shell() {
 	return (
 		<>
 			{panel !== null && <SidePanel panel={panel} />}
+			<main>reading</main>
+		</>
+	)
+}
+
+function AnimatedShell() {
+	const { pathname } = useLocation()
+	useSidePanelLifetime(pathname)
+	const panel = useOpenSidePanel(pathname)
+	const animated = useAnimatedSidePanel(panel, pathname, false)
+	return (
+		<>
+			{animated.rendered !== null && (
+				<SidePanel
+					panel={animated.rendered}
+					open={animated.open}
+					entering={animated.entering}
+					collapseWidth={animated.collapseWidth}
+					onExitEnd={animated.onExitEnd}
+				/>
+			)}
 			<main>reading</main>
 		</>
 	)
@@ -147,5 +169,31 @@ describe('side panel', () => {
 		wide = false
 		await act(async () => openSidePanel('/notifications'))
 		expect(pane()).toBeNull()
+	})
+
+	it('keeps the panel mounted to animate closing on the same page, then unmounts', async () => {
+		const animatedRouter = createMemoryRouter(
+			[{ id: 'root', path: '*', loader: () => ({ meta }), Component: AnimatedShell }],
+			{ initialEntries: ['/c/general'] },
+		)
+		await act(async () => {
+			root.render(
+				<QueryClientProvider client={new QueryClient()}>
+					<I18nProvider i18n={createI18n()}>
+						<WebHostProvider bridge={webHostBridge}>
+							<RouterProvider router={animatedRouter} />
+						</WebHostProvider>
+					</I18nProvider>
+				</QueryClientProvider>,
+			)
+		})
+		await act(async () => openSidePanel('/notifications'))
+		await vi.waitFor(() => expect(pane()?.textContent).toContain('Notice n1'))
+		await act(async () => openSidePanel(null))
+		// Still mounted with inert + collapsed width while the close animation plays.
+		expect(pane()).not.toBeNull()
+		expect(pane()?.hasAttribute('inert')).toBe(true)
+		expect(pane()?.className).toContain('w-0')
+		await vi.waitFor(() => expect(pane()).toBeNull())
 	})
 })

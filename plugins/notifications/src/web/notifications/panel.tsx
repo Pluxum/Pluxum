@@ -118,7 +118,7 @@ export function NotificationsPanel({ onClose }: WebPluginPanelProps) {
 	const unread = page?.unreadCount ?? 0
 	return (
 		<>
-			<NotificationsHead unread={unread} onMarkAll={feed.markAllRead}>
+			<NotificationsHead unread={unread} markingAll={feed.markingAll} onMarkAll={feed.markAllRead}>
 				<IconButton label={t`关闭通知`} onPress={onClose}>
 					<X aria-hidden />
 				</IconButton>

@@ -914,16 +914,16 @@
 		text-decoration: underline dotted var(--c-text-weak);
 		text-underline-offset: 3px;
 	}
-	.post-body details.spoiler {
+	.post-body details {
 		border: 1px solid var(--c-line);
 		border-radius: 2px;
 		background: var(--c-page);
 		padding: 0;
 	}
-	.post-body details.spoiler[open] {
+	.post-body details[open] {
 		padding-bottom: 10px;
 	}
-	.post-body details.spoiler > summary {
+	.post-body details > summary {
 		display: flex;
 		align-items: center;
 		gap: 6px;
@@ -933,28 +933,28 @@
 		font-size: var(--fs-meta);
 		color: var(--c-text-weak);
 	}
-	.post-body details.spoiler > summary::-webkit-details-marker {
+	.post-body details > summary::-webkit-details-marker {
 		display: none;
 	}
-	.post-body details.spoiler > summary::before {
+	.post-body details > summary::before {
 		content: '▸';
 		font-size: 0.85em;
 		transition: transform 160ms var(--stage-ease);
 	}
-	.post-body details.spoiler[open] > summary::before {
+	.post-body details[open] > summary::before {
 		transform: rotate(90deg);
 	}
-	.post-body details.spoiler > summary:hover {
+	.post-body details > summary:hover {
 		color: var(--c-text-strong);
 		background: var(--c-hover);
 	}
-	.post-body details.spoiler > :not(summary) {
+	.post-body details > :not(summary) {
 		padding-inline: 12px;
 	}
-	.post-body details.spoiler > summary + * {
+	.post-body details > summary + * {
 		margin-top: 8px;
 	}
-	.post-body details.spoiler > :not(summary) + :not(summary) {
+	.post-body details > :not(summary) + :not(summary) {
 		margin-top: 0.95em;
 	}
 	.composer-editor .spoiler-block {
@@ -1443,7 +1443,13 @@
 /* The columns ease their width and padding when they fold. A navigation that turns a list from the
    page into the narrow column already moves it, so there it takes its new shape at once. */
 :root:active-view-transition
-	:is([data-list-pane], [data-side-pane], [data-nested-pane], [data-fold-strip]) {
+	:is(
+		[data-list-pane],
+		[data-side-pane],
+		[data-nested-pane],
+		[data-fold-strip],
+		[data-side-panel-pane]
+	) {
 	transition: none;
 }
 
@@ -1507,9 +1513,12 @@
 ::view-transition-new(stage-foot):only-child {
 	animation: stage-fade-in 140ms linear var(--stage-duration-out) both;
 }
-/* The panel opens without a navigation. */
+/* The panel opens and closes without a navigation when replacing an underlying column. */
 .side-panel > * {
 	animation: stage-enter-from-left var(--stage-duration) var(--stage-ease) both;
+}
+.side-panel[data-closing] > * {
+	animation: stage-exit-to-left 180ms var(--stage-ease-in) both;
 }
 
 /* A detail covers the list it slides over, and both pass under the bars. */
@@ -1537,6 +1546,14 @@
 }
 ::view-transition-new(stage-bar):only-child {
 	animation: stage-bar-in var(--stage-duration) var(--stage-ease) both;
+}
+
+/* A detail pane coming or going outside push/pop (e.g. admin section switches) fades cleanly. */
+::view-transition-old(stage-detail):only-child {
+	animation: stage-fade-out var(--stage-duration-out) linear both;
+}
+::view-transition-new(stage-detail):only-child {
+	animation: stage-rise-in var(--stage-duration) var(--stage-ease) var(--stage-duration-out) both;
 }
 
 /*
@@ -1568,7 +1585,9 @@
 	}
 	/* Under a detail only: a list that takes a page's place fades like any other page. */
 	:root[data-stage-motion='push'][data-stage-depth='2']::view-transition-old(stage-list):only-child,
-	:root[data-stage-motion='push'][data-stage-depth='2']::view-transition-old(stage-page):only-child {
+	:root[data-stage-motion='push'][data-stage-depth='2']::view-transition-old(stage-page):only-child,
+	:root[data-stage-motion='push'][data-stage-depth='2']::view-transition-old(stage-side):only-child,
+	:root[data-stage-motion='push'][data-stage-depth='2']::view-transition-old(stage-nested):only-child {
 		animation: stage-under-out 320ms var(--stage-ease) both;
 	}
 }
@@ -1577,7 +1596,9 @@
 :root[data-stage-motion='pop']::view-transition-old(stage-detail):only-child {
 	animation: stage-exit-to-right var(--stage-duration-out) linear both;
 }
-:root[data-stage-motion='pop']::view-transition-old(stage-list-side):only-child {
+:root[data-stage-motion='pop']::view-transition-old(stage-list-side):only-child,
+:root[data-stage-motion='pop']::view-transition-old(stage-side):only-child,
+:root[data-stage-motion='pop']::view-transition-old(stage-nested):only-child {
 	animation: stage-exit-to-left var(--stage-duration-out) linear both;
 }
 :root[data-stage-motion='pop']::view-transition-old(stage-list):only-child {
@@ -1595,7 +1616,9 @@
 		animation: stage-cover-out 260ms cubic-bezier(0.4, 0, 0.6, 1) both;
 	}
 	:root[data-stage-motion='pop'][data-stage-from='2']::view-transition-new(stage-list):only-child,
-	:root[data-stage-motion='pop'][data-stage-from='2']::view-transition-new(stage-page):only-child {
+	:root[data-stage-motion='pop'][data-stage-from='2']::view-transition-new(stage-page):only-child,
+	:root[data-stage-motion='pop'][data-stage-from='2']::view-transition-new(stage-side):only-child,
+	:root[data-stage-motion='pop'][data-stage-from='2']::view-transition-new(stage-nested):only-child {
 		animation: stage-under-in 260ms cubic-bezier(0.4, 0, 0.6, 1) both;
 	}
 }

@@ -192,6 +192,12 @@ export function MarketBrowser() {
 	const review = usePluginReview()
 	// Narrows the page on show; the market itself only searches.
 	const [show, setShow] = useState<Show>('all')
+	const pageKey = `${q}\0${page}`
+	const [lastPageKey, setLastPageKey] = useState(pageKey)
+	if (lastPageKey !== pageKey) {
+		setLastPageKey(pageKey)
+		setShow('all')
+	}
 	const { data } = found
 	const items = data?.items ?? []
 	const shown = items.filter(SHOWN[show])
@@ -234,6 +240,7 @@ export function MarketBrowser() {
 			) : (
 				<>
 					<SegmentNav
+						tabs
 						label={t`按状态筛选`}
 						name="market-filter"
 						items={filters.map(([value, content]) => ({

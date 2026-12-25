@@ -267,7 +267,8 @@ function scrollWithLenis(element: HTMLElement, options?: ScrollIntoViewOptions):
 		if (lenis !== undefined) {
 			const paneRect = cursor.getBoundingClientRect()
 			const elRect = element.getBoundingClientRect()
-			const headHeight = cursor.querySelector<HTMLElement>('.lg\\:pane-bar')?.offsetHeight ?? 0
+			const headHeight =
+				cursor.querySelector<HTMLElement>('.lg\\:pane-bar, .lg\\:pane-head')?.offsetHeight ?? 0
 			const nextTop = targetScrollTopFor(
 				paneRect.top,
 				paneRect.height,

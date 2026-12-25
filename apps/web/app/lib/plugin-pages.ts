@@ -49,13 +49,14 @@ export function resolvePluginPage(
 }
 
 /** The stage handle semantics of a page, from the spec's fields. */
-export function pluginStageSpec(page: ResolvedPluginPage['page']): StageSpec {
+export function pluginStageSpec(page: ResolvedPluginPage['page'], hasDetail = false): StageSpec {
 	if (page.list !== true) {
 		return {
 			layer: 'page',
 			nav: page.nav === true,
 			wide: page.wide === true,
 			aside: page.aside === true,
+			...(page.aside === true && hasDetail ? { detail: true } : {}),
 		}
 	}
 	return {

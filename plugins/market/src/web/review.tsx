@@ -354,7 +354,7 @@ function DeskTabs({
 					{counts[tab] > 0 && (
 						<Tag tone={tab === 'waiting' ? 'accent' : 'neutral'}>{counts[tab]}</Tag>
 					)}
-					{tab === selected && <TabIndicator name="market-review-tab" />}
+					{tab === selected && <TabIndicator name="market-review-tab" transition={false} />}
 				</button>
 			))}
 		</div>
@@ -1027,14 +1027,14 @@ function RecallDialog({
 		<DialogModal
 			isOpen
 			onOpenChange={(open) => {
-				if (!open && !busy && draft === null) onClose()
+				if (!open && !busy && !previewing && draft === null) onClose()
 			}}
 			size="lg"
 			title={t`新建召回`}
 			wrap={scrollingForm((event) => void review(event))}
 			footer={
 				<>
-					<Button tone="ghost" onPress={onClose}>
+					<Button tone="ghost" isDisabled={busy || previewing} onPress={onClose}>
 						<Trans>取消</Trans>
 					</Button>
 					<Button type="submit" tone="danger" isPending={previewing} isDisabled={unexplained}>

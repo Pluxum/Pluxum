@@ -23,7 +23,9 @@ import { IconButton, PaneHeadTools } from '@pluxum/ui'
 import type { SidePanesProps } from '@pluxum/sdk/web'
 import { pageKeyOf } from '../../lib/revalidate'
 
+import { useSidePanelPath } from '../shell/side-panel-state'
 import {
+	motionDepth,
 	onlyTabChanged,
 	type ResolvedStage,
 	resolveStage,
@@ -73,16 +75,21 @@ export { StageLink, useStageNavigate } from '@pluxum/ui'
  * where the pane ends.
  */
 function fitPaneHeads(root: HTMLElement) {
+	for (const name of ['main', 'side', 'nested']) {
+		root.style.removeProperty(`--${name}-head-clip`)
+	}
 	if (!window.matchMedia('(min-width: 1024px)').matches) return
 	for (const pane of document.querySelectorAll<HTMLElement>('[data-head-pane]')) {
-		const head = [...pane.querySelectorAll<HTMLElement>('.lg\\:pane-bar')].find(
+		const name = pane.dataset.headPane
+		if (name === undefined || name === '' || name === 'none') continue
+		const head = [...pane.querySelectorAll<HTMLElement>('.lg\\:pane-bar, .lg\\:pane-head')].find(
 			(bar) => bar.closest('[data-head-pane]') === pane,
 		)
 		if (head === undefined) continue
 		const box = head.getBoundingClientRect()
 		const left = pane.getBoundingClientRect().left + pane.clientLeft
 		root.style.setProperty(
-			`--${pane.dataset.headPane}-head-clip`,
+			`--${name}-head-clip`,
 			`inset(0 ${box.right - left - pane.clientWidth}px 0 ${left - box.left}px)`,
 		)
 	}
@@ -109,7 +116,9 @@ export function StageMotionSync() {
 		let motion: StageMotion = from === null ? 'none' : stageMotion(from.stage, stage)
 		// Another standalone page (the overview, notifications, moderation) takes the same pane.
 		if (motion === 'none' && from !== null && stage.depth === 0) {
-			if (from.pathname === pathname && from.search !== search && pathname === '/') {
+			if (from.stage.pageDetail && stage.pageDetail) {
+				motion = from.pathname !== pathname ? 'detail' : 'none'
+			} else if (from.pathname === pathname && from.search !== search && pathname === '/') {
 				motion = 'tab'
 			} else {
 				motion = pageMotion(from.pathname, pathname)
@@ -128,8 +137,8 @@ export function StageMotionSync() {
 		const root = document.documentElement
 		fitPaneHeads(root)
 		root.dataset.stageMotion = motion
-		root.dataset.stageDepth = String(stage.depth)
-		if (from !== null) root.dataset.stageFrom = String(from.stage.depth)
+		root.dataset.stageDepth = String(motionDepth(stage))
+		if (from !== null) root.dataset.stageFrom = String(motionDepth(from.stage))
 	}, [stage, pathname, search])
 	return null
 }
@@ -153,14 +162,14 @@ const LIST_NARROW_FOLDED = 'w-0 px-0 opacity-0'
  */
 const LIST_NARROW_CONTENT = 'min-w-[231px] xl:min-w-[271px] 2xl:min-w-[331px]'
 /** The same for a page's own column, which a phone shows at full width. */
-const SIDE_CONTENT = 'lg:min-w-[231px] xl:min-w-[271px] 2xl:min-w-[331px]'
+export const SIDE_CONTENT = 'lg:min-w-[231px] xl:min-w-[271px] 2xl:min-w-[331px]'
 /** A page's own column folded away, and folded to its icons. A phone never folds it. */
 const SIDE_GONE = 'lg:invisible lg:w-0 lg:border-transparent lg:px-0 lg:opacity-0'
 const SIDE_ICONS = 'lg:w-14'
 /** Beside a page with a column of its own: icons only until there is room for both. */
 const SIDE_AUTO_ICONS = 'lg:max-xl:w-14 xl:w-[320px] 2xl:w-[380px]'
 /** Folding and unfolding animate the width, as the category column does. */
-const FOLD_MOTION =
+export const FOLD_MOTION =
 	'transition-[width,padding,opacity,border-color,visibility] duration-300 ease-[var(--stage-ease)]'
 const DETAIL =
 	'bg-page min-w-0 flex-1 px-4 py-5 [view-transition-name:stage-detail] max-lg:min-h-[calc(100dvh-var(--h-bar))] lg:overflow-x-hidden lg:overflow-y-auto lg:px-10 lg:pt-0 lg:pb-7'
@@ -382,7 +391,8 @@ export function SidePanes({
 	icons?: boolean
 }) {
 	const { t } = useLingui()
-	const { wide, nested } = useStage()
+	const { wide, nested, pageDetail } = useStage()
+	const panelOpen = useSidePanelPath() !== null
 	const scrolls = !fill && !nested
 	const { pathname, search } = useLocation()
 	const asideRef = useRef<HTMLElement>(null)
@@ -393,10 +403,15 @@ export function SidePanes({
 	usePaneScroll(mainRef, scrolls ? pageKeyOf(pathname, search) : null)
 
 	const [folded, toggleFold] = useSideFold()
-	useFoldHotkey(toggleFold, aside !== null && !nested)
+	useFoldHotkey(toggleFold, aside !== null && !nested && !panelOpen)
 	const motion = useHydrated() ? FOLD_MOTION : ''
 	const icons = hasIcons || nested
 	const gone = folded && !icons
+	const mainVt = nested
+		? ''
+		: aside !== null && !icons && pageDetail
+			? '[view-transition-name:stage-detail]'
+			: '[view-transition-name:stage-page]'
 	const width = gone
 		? SIDE_GONE
 		: `px-4 ${folded ? SIDE_ICONS : nested ? SIDE_AUTO_ICONS : SIDE_WIDTH}`
@@ -427,6 +442,7 @@ export function SidePanes({
 					data-side-pane
 					data-head-pane={gone ? 'none' : 'side'}
 					data-icons={icons ? (folded ? 'always' : nested ? 'auto' : undefined) : undefined}
+					inert={gone}
 					className={`border-line-soft bg-page min-w-0 max-lg:flex-1 max-lg:px-4 max-lg:py-5 lg:shrink-0 lg:overflow-x-hidden lg:overflow-y-auto lg:border-r lg:pb-5 lg:group-data-[side-panel]/stage:hidden side-icons:[&_header]:justify-center side-icons:[&_header>:first-child]:sr-only ${gone ? '' : '[view-transition-name:stage-side]'} ${motion} ${width} ${open ? 'max-lg:hidden' : ''}`}
 				>
 					<PaneHeadTools
@@ -445,8 +461,8 @@ export function SidePanes({
 			<div
 				ref={mainRef}
 				data-page-pane
-				data-head-pane="main"
-				className={`min-w-0 flex-1 [view-transition-name:stage-page] ${
+				data-head-pane={nested ? undefined : 'main'}
+				className={`min-w-0 flex-1 ${mainVt} ${
 					fill
 						? 'flex flex-col max-lg:h-[calc(100dvh-var(--h-bar))] lg:min-h-0'
 						: nested
@@ -487,8 +503,10 @@ export function NestedPanes({
 	children: React.ReactNode
 }) {
 	const { t } = useLingui()
+	const { pageDetail } = useStage()
+	const panelOpen = useSidePanelPath() !== null
 	const [folded, toggleFold] = useSideFold(true)
-	useFoldHotkey(toggleFold, true)
+	useFoldHotkey(toggleFold, !panelOpen)
 	const motion = useHydrated() ? FOLD_MOTION : ''
 	return (
 		<div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-0">
@@ -504,6 +522,7 @@ export function NestedPanes({
 				aria-label={label}
 				data-nested-pane
 				data-head-pane={folded ? 'none' : 'nested'}
+				inert={folded}
 				className={`border-line-soft bg-page max-lg:order-2 lg:shrink-0 lg:overflow-x-hidden lg:overflow-y-auto lg:border-r lg:pb-5 ${motion} ${folded ? SIDE_GONE : `lg:px-4 lg:[view-transition-name:stage-nested] ${SIDE_WIDTH}`} ${open ? 'max-lg:hidden' : ''}`}
 			>
 				<PaneHeadTools
@@ -519,7 +538,9 @@ export function NestedPanes({
 			<div
 				ref={mainRef}
 				data-head-pane="main"
-				className="min-w-0 max-lg:order-1 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:px-6 lg:pb-8 xl:px-10"
+				className={`min-w-0 max-lg:order-1 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:px-6 lg:pb-8 xl:px-10 ${
+					pageDetail ? '[view-transition-name:stage-detail]' : '[view-transition-name:stage-page]'
+				}`}
 			>
 				<div className={`mx-auto w-full ${pageWidthClass(true)}`}>{children}</div>
 			</div>

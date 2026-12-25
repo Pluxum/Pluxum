@@ -34,6 +34,8 @@ export type StagePageSpec = Readonly<{
 	aside?: boolean
 	/** With `aside`, inside another page's frame: the page has a column too, beside the frame's own. */
 	nested?: boolean
+	/** With `aside`: a detail sub-page is open beside the column (e.g. `/market/p/:id`). */
+	detail?: boolean
 }>
 
 export type StageListSpec = Readonly<{
@@ -87,6 +89,8 @@ export type ResolvedStage = Readonly<{
 	aside: boolean
 	/** The page inside that frame draws a further column and scrolls its own panes. */
 	nested: boolean
+	/** A detail sub-page is open beside a page's own column (`aside` + `detail`). */
+	pageDetail: boolean
 	/** Desktop renders full height with panes that scroll on their own. */
 	split: boolean
 	/** The list without any detail: where closing a detail goes. */
@@ -189,6 +193,7 @@ export function resolveStage(matches: readonly StageMatch[], url: URL): Resolved
 			wide: page?.wide === true,
 			aside: page?.nav === true && page.aside === true,
 			nested: page?.nav === true && page.nested === true,
+			pageDetail: page?.nav === true && page.aside === true && page.detail === true,
 			split: page?.nav === true,
 			listHref: null,
 			listPath: null,
@@ -208,6 +213,7 @@ export function resolveStage(matches: readonly StageMatch[], url: URL): Resolved
 		wide: false,
 		aside: false,
 		nested: false,
+		pageDetail: false,
 		split: true,
 		listHref:
 			list.spec.standsAt === undefined
@@ -274,14 +280,25 @@ export function onlyTabChanged(from: string | null, to: string | null): boolean 
 	return a.search === b.search
 }
 
+/** Effective depth for stage transitions: an open page detail (`pageDetail`) sits at depth 2. */
+export function motionDepth(
+	stage: Pick<ResolvedStage, 'depth'> & { pageDetail?: boolean },
+): StageDepth {
+	return stage.pageDetail === true ? 2 : stage.depth
+}
+
 export function stageMotion(
-	from: Pick<ResolvedStage, 'depth' | 'listKey' | 'detailKey'>,
-	to: Pick<ResolvedStage, 'depth' | 'listKey' | 'detailKey'>,
+	from: Pick<ResolvedStage, 'depth' | 'listKey' | 'detailKey'> & { pageDetail?: boolean },
+	to: Pick<ResolvedStage, 'depth' | 'listKey' | 'detailKey'> & { pageDetail?: boolean },
 ): StageMotion {
-	if (to.depth > from.depth) return 'push'
-	if (to.depth < from.depth) return 'pop'
+	const fromDepth = motionDepth(from)
+	const toDepth = motionDepth(to)
+	if (toDepth > fromDepth) return 'push'
+	if (toDepth < fromDepth) return 'pop'
 	if (onlyTabChanged(from.listKey, to.listKey)) return 'tab'
-	if (from.listKey !== to.listKey) return 'list'
+	if (from.listKey !== to.listKey) {
+		return from.pageDetail !== to.pageDetail ? 'detail' : 'list'
+	}
 	if (from.detailKey !== to.detailKey) return 'detail'
 	return 'none'
 }

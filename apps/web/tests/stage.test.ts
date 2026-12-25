@@ -6,9 +6,11 @@ import {
 	defineStage,
 	listPathOf,
 	listShouldRevalidate,
+	motionDepth,
 	pageMotion,
 	pagePathOf,
 	resolveStage,
+	stageMotion,
 } from '../app/lib/stage'
 
 describe('standalone page motion', () => {
@@ -215,6 +217,7 @@ describe('panels of a page', () => {
 	it('leaves the open plugin out of the page', () => {
 		expect(pageKeyOf('/admin/plugins', '?plugin=core')).toBe('/admin/plugins')
 		expect(pageKeyOf('/admin/plugins', '?q=a&plugin=core')).toBe('/admin/plugins')
+		expect(pageKeyOf('/market/p/hello', '?q=hi&page=2')).toBe('/market/p/hello')
 		expect(pageKeyOf('/search', '?plugin=core')).toBe('/search?plugin=core')
 	})
 
@@ -247,9 +250,36 @@ const at = (...specs: Parameters<typeof defineStage>[0][]) =>
 
 describe('columns of a page', () => {
 	it('keeps the frame’s column for a page inside it, which may add one of its own', () => {
-		expect(at(admin)).toMatchObject({ aside: true, nested: false })
-		expect(at(admin, { layer: 'page', nav: true })).toMatchObject({ aside: true, nested: false })
-		expect(at(admin, { ...admin, nested: true })).toMatchObject({ aside: true, nested: true })
-		expect(at({ layer: 'page', nav: true })).toMatchObject({ aside: false, nested: false })
+		expect(at(admin)).toMatchObject({ aside: true, nested: false, pageDetail: false })
+		expect(at(admin, { layer: 'page', nav: true })).toMatchObject({
+			aside: true,
+			nested: false,
+			pageDetail: false,
+		})
+		expect(at(admin, { ...admin, nested: true })).toMatchObject({
+			aside: true,
+			nested: true,
+			pageDetail: false,
+		})
+		expect(at(admin, { ...admin, nested: true, detail: true })).toMatchObject({
+			aside: true,
+			nested: true,
+			pageDetail: true,
+		})
+		expect(at({ layer: 'page', nav: true })).toMatchObject({
+			aside: false,
+			nested: false,
+			pageDetail: false,
+		})
+	})
+
+	it('pushes and pops page details (e.g. market plugins) like list details', () => {
+		const catalog = at({ layer: 'page', nav: true, aside: true })
+		const plugin = at({ layer: 'page', nav: true, aside: true, detail: true })
+		expect(motionDepth(catalog)).toBe(0)
+		expect(motionDepth(plugin)).toBe(2)
+		expect(stageMotion(catalog, plugin)).toBe('push')
+		expect(stageMotion(plugin, catalog)).toBe('pop')
+		expect(stageMotion(plugin, plugin)).toBe('none')
 	})
 })

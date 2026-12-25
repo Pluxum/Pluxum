@@ -114,7 +114,7 @@ export function PluginPane({
 							<Capabilities declared={data.capabilities} />
 						</section>
 					</div>
-					<div className="flex min-w-0 flex-col gap-6 @3xl/plugin:row-span-2">
+					<div className="flex min-w-0 flex-col gap-6 @3xl/plugin:sticky @3xl/plugin:row-span-2 @3xl/plugin:self-start @3xl/plugin:overflow-y-auto @3xl/plugin:overscroll-contain @3xl/plugin:max-lg:top-[calc(var(--h-bar)+1.25rem)] @3xl/plugin:max-lg:max-h-[calc(100dvh-var(--h-bar)-2.5rem)] @3xl/plugin:lg:top-[calc(var(--h-pane-bar)+1.25rem)] @3xl/plugin:lg:max-h-[calc(100dvh-var(--h-pane-bar)-2.5rem)]">
 						<section>
 							<SectionLabel>
 								<Trans>来源</Trans>

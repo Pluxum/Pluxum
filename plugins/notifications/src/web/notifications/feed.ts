@@ -32,6 +32,7 @@ export type NotificationFeed = Readonly<{
 	/** Null until the first page has arrived. */
 	page: NotificationPageDto | null
 	loading: boolean
+	markingAll: boolean
 	failed: boolean
 	/** What a failed "mark read" said. */
 	error: string | undefined
@@ -54,11 +55,14 @@ export function useNotificationFeed(enabled: boolean, unreadOnly = false): Notif
 	const badge = useNotificationsUnread()
 	const [page, setPage] = useState<NotificationPageDto | null>(null)
 	const [loading, setLoading] = useState(false)
+	const [markingAll, setMarkingAll] = useState(false)
 	const [failed, setFailed] = useState(false)
 	const [error, setError] = useState<string | undefined>()
 	const [asked, setAsked] = useState(0)
 	// Only the latest request may land: a filter change overtakes a slow answer.
 	const latest = useRef(0)
+	// Wait for in-flight mark requests to settle before reloading on badge drift.
+	const pendingMarks = useRef(0)
 
 	const load = useCallback(
 		async (number: number) => {
@@ -102,13 +106,23 @@ export function useNotificationFeed(enabled: boolean, unreadOnly = false): Notif
 		countedRef.current = counted
 	}, [counted])
 	useEffect(() => {
-		if (!enabled || countedRef.current === undefined || countedRef.current === badge) return
+		if (
+			!enabled ||
+			pendingMarks.current > 0 ||
+			countedRef.current === undefined ||
+			countedRef.current === badge
+		) {
+			return
+		}
 		// oxlint-disable-next-line react/set-state-in-effect -- see above.
 		void load(1)
 	}, [enabled, load, badge])
 
 	async function settle(id: string) {
+		if (id === 'all' && markingAll) return
 		setError(undefined)
+		if (id === 'all') setMarkingAll(true)
+		pendingMarks.current += 1
 		setPage((current) => {
 			if (current === null) return null
 			const reads = (item: NotificationDto) => !item.read && (id === 'all' || item.id === id)
@@ -127,12 +141,16 @@ export function useNotificationFeed(enabled: boolean, unreadOnly = false): Notif
 				caught instanceof Error && caught.message !== '' ? caught.message : t`操作失败，请重试`,
 			)
 			setAsked((count) => count + 1)
+		} finally {
+			pendingMarks.current = Math.max(0, pendingMarks.current - 1)
+			if (id === 'all') setMarkingAll(false)
 		}
 	}
 
 	return {
 		page,
 		loading,
+		markingAll,
 		failed,
 		error,
 		hasMore: page !== null && page.page * page.pageSize < page.total,

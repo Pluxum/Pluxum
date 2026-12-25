@@ -495,13 +495,20 @@ export function SegmentNav({
 						active ? 'text-ink-strong font-bold' : 'text-ink-weak hover:text-ink-strong'
 					}`,
 				}
+				const isLink = 'to' in item
 				const inside = (
 					<>
 						{content}
-						{active && <TabIndicator name={name} className={column ? '-bottom-px' : ''} />}
+						{active && (
+							<TabIndicator
+								name={name}
+								transition={isLink}
+								className={column ? '-bottom-px' : ''}
+							/>
+						)}
 					</>
 				)
-				return 'to' in item ? (
+				return isLink ? (
 					<StageLink key={item.to} to={item.to} {...shared}>
 						{inside}
 					</StageLink>
@@ -537,11 +544,21 @@ export function SegmentIndicator({ name }: { name: string }) {
  * slide it from the old tab to the new one; every indicator shares the `indicator` class, which
  * app.css animates. The parent needs `relative`.
  */
-export function TabIndicator({ name, className }: { name: string; className?: string }) {
+export function TabIndicator({
+	name,
+	className,
+	transition = true,
+}: {
+	name: string
+	className?: string
+	transition?: boolean
+}) {
 	return (
 		<span
 			aria-hidden
-			style={{ viewTransitionName: name, viewTransitionClass: 'indicator' }}
+			style={
+				transition ? { viewTransitionName: name, viewTransitionClass: 'indicator' } : undefined
+			}
 			className={`bg-accent absolute inset-x-0 bottom-0 h-0.5 ${className ?? ''}`}
 		/>
 	)

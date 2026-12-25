@@ -39,6 +39,7 @@ export function GlobalShortcuts() {
 	const viewer = meta?.viewer
 	const signedIn = viewer?.user != null
 	const rail = useRailPreference()
+	const panelPath = useSidePanelPath()
 
 	const step = (by: 1 | -1) => {
 		const links = listedThreads()
@@ -56,7 +57,13 @@ export function GlobalShortcuts() {
 	useHotkey(appHotkeys['list.next'], () => step(1))
 	useHotkey(appHotkeys['list.previous'], () => step(-1))
 
-	useHotkey(appHotkeys['view.focus'], () => toggleFocusReading(), { enabled: stage.depth === 2 })
+	useHotkey(
+		appHotkeys['view.focus'],
+		() => {
+			if (window.matchMedia('(min-width: 1024px)').matches) toggleFocusReading()
+		},
+		{ enabled: stage.depth === 2 && panelPath === null },
+	)
 	// Folds the category column to its icons, or opens it again (wide screens only).
 	useHotkey(
 		appHotkeys['view.rail'],
@@ -77,7 +84,6 @@ export function GlobalShortcuts() {
 
 	useHotkey(appHotkeys['go.home'], () => void navigate('/'))
 	// A page with a panel opens it beside what is on screen where there is room (see SidePanel).
-	const panelPath = useSidePanelPath()
 	const goToNotifications = () => {
 		if (!stage.nav || !sidePanelFits() || sidePanelOf(meta, '/notifications') === null) {
 			void navigate('/notifications')

@@ -295,47 +295,57 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 		(status === 401 || status === 403) &&
 		root?.meta?.viewer.user == null &&
 		root?.meta?.auth.loginAvailable === true
+	const hotkeyDefaults = {
+		platform: root?.platform,
+		hotkey: { ignoreDefaultPrevented: true },
+	}
 	return (
 		<QueryClientProvider client={queryClient}>
-			<Shell meta={root?.meta ?? null} standalone>
-				<div className="flex flex-col items-center gap-3 py-16 text-center">
-					<TriangleAlert aria-hidden size={24} className="text-ink-weak" strokeWidth={1.75} />
-					<h1 className="text-ink-strong text-[32px] leading-none font-bold tabular-nums">
-						{status ?? t`出错了`}
-					</h1>
-					<p className="text-ink max-w-md">{details}</p>
-					<div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-						{needsLogin && (
-							<ButtonAnchor
-								href={loginHref(root?.meta?.auth, `${location.pathname}${location.search}`)}
-								tone="primary"
-							>
-								<LogIn aria-hidden />
-								<Trans>登录</Trans>
-							</ButtonAnchor>
-						)}
-						<Button tone="ghost" onPress={() => window.history.back()}>
-							<ArrowLeft aria-hidden />
-							<Trans>返回上一页</Trans>
-						</Button>
-						<ButtonLink to="/" tone="secondary">
-							<Home aria-hidden />
-							<Trans>返回首页</Trans>
-						</ButtonLink>
-						{canSearch && (
-							<ButtonLink to="/search" tone="ghost">
-								<Search aria-hidden />
-								<Trans>搜索</Trans>
-							</ButtonLink>
-						)}
-					</div>
-				</div>
-				{stack !== undefined && (
-					<pre className="border-line bg-panel text-ink-weak mt-4 overflow-x-auto rounded-[2px] border p-4 font-mono text-meta">
-						<code>{stack}</code>
-					</pre>
-				)}
-			</Shell>
+			<WebHostProvider bridge={webHostBridge}>
+				<HotkeysProvider appHotkeys={appHotkeys} defaultOptions={hotkeyDefaults}>
+					<PaletteProvider>
+						<Shell meta={root?.meta ?? null} standalone>
+							<div className="flex flex-col items-center gap-3 py-16 text-center">
+								<TriangleAlert aria-hidden size={24} className="text-ink-weak" strokeWidth={1.75} />
+								<h1 className="text-ink-strong text-[32px] leading-none font-bold tabular-nums">
+									{status ?? t`出错了`}
+								</h1>
+								<p className="text-ink max-w-md">{details}</p>
+								<div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+									{needsLogin && (
+										<ButtonAnchor
+											href={loginHref(root?.meta?.auth, `${location.pathname}${location.search}`)}
+											tone="primary"
+										>
+											<LogIn aria-hidden />
+											<Trans>登录</Trans>
+										</ButtonAnchor>
+									)}
+									<Button tone="ghost" onPress={() => window.history.back()}>
+										<ArrowLeft aria-hidden />
+										<Trans>返回上一页</Trans>
+									</Button>
+									<ButtonLink to="/" tone="secondary">
+										<Home aria-hidden />
+										<Trans>返回首页</Trans>
+									</ButtonLink>
+									{canSearch && (
+										<ButtonLink to="/search" tone="ghost">
+											<Search aria-hidden />
+											<Trans>搜索</Trans>
+										</ButtonLink>
+									)}
+								</div>
+							</div>
+							{stack !== undefined && (
+								<pre className="border-line bg-panel text-ink-weak mt-4 overflow-x-auto rounded-[2px] border p-4 font-mono text-meta">
+									<code>{stack}</code>
+								</pre>
+							)}
+						</Shell>
+					</PaletteProvider>
+				</HotkeysProvider>
+			</WebHostProvider>
 		</QueryClientProvider>
 	)
 }

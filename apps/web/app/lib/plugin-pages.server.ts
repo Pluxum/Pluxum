@@ -149,6 +149,6 @@ export async function loadPluginPage(request: Request, url: URL, detailOpen: boo
 			matched.detail === null ? null : { path: matched.detail.spec.path, data: detailResult?.data },
 		title: translatedTitle(i18n, detailResult?.title ?? result?.title),
 		description: detailResult?.description ?? result?.description,
-		stage: pluginStageSpec(page),
+		stage: pluginStageSpec(page, matched.detail !== null),
 	}
 }

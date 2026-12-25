@@ -6,7 +6,12 @@ import { ForumRail } from '../components/shell/rail/rail'
 import { useRailPreference } from '../components/shell/rail-state'
 import { usePaneScroll, useSmoothScroll } from '../components/stage/smooth-scroll'
 import { pageWidthClass, useStage } from '../components/stage/stage'
-import { SidePanel, useOpenSidePanel, useSidePanelLifetime } from '../components/shell/side-panel'
+import {
+	SidePanel,
+	useAnimatedSidePanel,
+	useOpenSidePanel,
+	useSidePanelLifetime,
+} from '../components/shell/side-panel'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { railMode } from '../lib/rail'
 import { pageKeyOf, stageShouldRevalidate } from '../lib/revalidate'
@@ -36,8 +41,12 @@ export default function ForumStage({ loaderData }: Route.ComponentProps) {
 	const hasThreadSidebar = useHasFilledSlot('thread.sidebar')
 	useSidePanelLifetime(pathname)
 	const panel = useOpenSidePanel(pathname)
+	// `/market` without an open plugin draws a single pane (`aside={null}`).
+	const hasAside =
+		stage.depth === 2 || (stage.aside && (pathname !== '/market' || stage.pageDetail))
+	const sidePanel = useAnimatedSidePanel(panel, pathname, hasAside)
 	// A second column, whoever draws it, takes the room the rail's labels would on a laptop.
-	const beside = stage.depth === 2 || stage.aside || panel !== null
+	const beside = hasAside || panel !== null
 	const mode = railMode(
 		preference,
 		beside ? 2 : stage.depth,
@@ -53,7 +62,7 @@ export default function ForumStage({ loaderData }: Route.ComponentProps) {
 	return (
 		<div
 			data-stage-depth={stage.depth}
-			data-side-panel={panel === null ? undefined : ''}
+			data-side-panel={sidePanel.rendered === null ? undefined : ''}
 			className="group/stage relative flex min-h-0 w-full flex-1 lg:overflow-hidden"
 		>
 			<ForumRail
@@ -65,7 +74,16 @@ export default function ForumStage({ loaderData }: Route.ComponentProps) {
 				mode={mode}
 				preference={preference}
 			/>
-			{panel !== null && <SidePanel key={panel.path} panel={panel} />}
+			{sidePanel.rendered !== null && (
+				<SidePanel
+					key={sidePanel.rendered.path}
+					panel={sidePanel.rendered}
+					open={sidePanel.open}
+					entering={sidePanel.entering}
+					collapseWidth={sidePanel.collapseWidth}
+					onExitEnd={sidePanel.onExitEnd}
+				/>
+			)}
 			{isPage ? (
 				// A page beside the column: one scrolling pane with a reading width, opening with its head.
 				<div
