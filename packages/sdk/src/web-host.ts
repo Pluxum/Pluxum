@@ -108,6 +108,8 @@ export interface SidePanesProps {
 	readonly open: boolean
 	/** The pane fills the window's height and scrolls inside itself (a conversation). */
 	readonly fill?: boolean
+	/** `children` get the pane's whole width and lay themselves out in it, not a centred column. */
+	readonly full?: boolean
 	readonly children: ReactNode
 }
 

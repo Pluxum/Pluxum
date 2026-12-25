@@ -171,6 +171,7 @@ Declare plugin pages with `WebPluginSpec.pages: [defineWebPluginPage({ path, lis
 - For a page with a second column of its own, set `aside: true` and draw the page with `SidePanes`
   from `@pluxum/sdk/web`: `aside` is the column (a list or a menu, always the same width), `children` the
   main pane. Wide screens show both; a phone shows the column, or the main pane while `open`.
+  The main pane centres `children` in a reading column; with `full` they get its whole width.
   Members can fold the column (the button is added to its `PageHeader` or `PaneBar`; `[` does the same).
 - A pane's head stays still while the content under it changes. `PageHeader` and `PaneBar` do this by
   themselves; give a head of your own the class `lg:pane-head`, and a bar fixed to the bottom of the pane

@@ -30,6 +30,9 @@ export type CatalogContext = Readonly<{ closeHref: string }>
 /** `readme` is `null` when it could not be read. */
 export type PluginPageData = PluginDetail & Readonly<{ readme: PluginReadme | null }>
 
+/** What is read, as opposed to the facts at its side: a line that stays readable, centred. */
+const MAIN_COLUMN = 'mx-auto w-full min-w-0 max-w-[64rem]'
+
 /** Versions shown before the rest is folded away. */
 const VERSIONS_SHOWN = 5
 
@@ -65,38 +68,39 @@ export function PluginPane({
 					</>
 				}
 			/>
-			<div className="@container/plugin flex flex-col gap-6">
-				<div className="flex flex-col gap-3">
-					{data.description !== '' && (
-						<p className="text-ink-strong text-heading break-words">{data.description}</p>
-					)}
-					<div className="text-ink-weak flex flex-wrap items-center gap-2.5 text-meta">
-						<span>v{version}</span>
-						{!data.reviewed && (
-							<Tag>
-								<Trans>未经人工审核</Trans>
-							</Tag>
-						)}
-						<Marks entry={data} />
-						{data.hasBrowserCode && (
-							<Tag icon={CodeXml}>
-								<Trans>含前端代码</Trans>
-							</Tag>
-						)}
-						{data.publishedAt !== null && <Timestamp iso={data.publishedAt} />}
-					</div>
-					{data.advisories.map((advisory) => (
-						<AdvisoryNotice
-							key={advisory.id}
-							advisory={advisory}
-							unaffected={advisory.affectsCurrent ? undefined : version}
-						/>
-					))}
-					{data.deprecated !== null && <Notice tone="warning">{data.deprecated}</Notice>}
-				</div>
-				{/* One column in reading order; with room, where it is from and its versions stand beside. */}
-				<div className="grid grid-cols-1 gap-6 @3xl/plugin:grid-cols-[minmax(0,1fr)_18rem] @3xl/plugin:grid-rows-[auto_1fr]">
-					<div className="flex min-w-0 flex-col gap-6">
+			<div className="@container/plugin">
+				{/* One column in reading order. With room, where it is from and its versions stand at the right
+				edge, and the rest is centred in what is left. */}
+				<div className="grid grid-cols-1 gap-6 @3xl/plugin:gap-x-10 @3xl/plugin:grid-cols-[minmax(0,1fr)_18rem] @3xl/plugin:grid-rows-[auto_1fr]">
+					<div className={`flex flex-col gap-6 ${MAIN_COLUMN}`}>
+						<div className="flex flex-col gap-3">
+							{data.description !== '' && (
+								<p className="text-ink-strong text-heading break-words">{data.description}</p>
+							)}
+							<div className="text-ink-weak flex flex-wrap items-center gap-2.5 text-meta">
+								<span>v{version}</span>
+								{!data.reviewed && (
+									<Tag>
+										<Trans>未经人工审核</Trans>
+									</Tag>
+								)}
+								<Marks entry={data} />
+								{data.hasBrowserCode && (
+									<Tag icon={CodeXml}>
+										<Trans>含前端代码</Trans>
+									</Tag>
+								)}
+								{data.publishedAt !== null && <Timestamp iso={data.publishedAt} />}
+							</div>
+							{data.advisories.map((advisory) => (
+								<AdvisoryNotice
+									key={advisory.id}
+									advisory={advisory}
+									unaffected={advisory.affectsCurrent ? undefined : version}
+								/>
+							))}
+							{data.deprecated !== null && <Notice tone="warning">{data.deprecated}</Notice>}
+						</div>
 						<section>
 							<SectionLabel>
 								<Trans>安装</Trans>
@@ -205,7 +209,7 @@ function Versions({ versions }: Pick<PluginDetail, 'versions'>) {
 /** The package's README, open until the reader folds it. `html` is filtered by the server. */
 function Readme({ html, truncated, url }: { html: string; truncated: boolean; url: string }) {
 	return (
-		<details open className="group/readme bg-panel min-w-0 self-start rounded-[2px]">
+		<details open className={`group/readme bg-panel self-start rounded-[2px] ${MAIN_COLUMN}`}>
 			<summary className="hover:bg-hover active:bg-pressed flex cursor-pointer list-none items-center gap-2 px-4 py-3 -outline-offset-2 transition-colors [&::-webkit-details-marker]:hidden">
 				<ChevronRight
 					aria-hidden

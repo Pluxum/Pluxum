@@ -374,6 +374,7 @@ export function SidePanes({
 	aside,
 	open,
 	fill = false,
+	full = false,
 	icons: hasIcons = false,
 	children,
 }: SidePanesProps & {
@@ -456,7 +457,9 @@ export function SidePanes({
 				{!scrolls ? (
 					children
 				) : (
-					<div className={`mx-auto w-full ${pageWidthClass(wide)}`}>{children}</div>
+					<div className={full ? 'w-full' : `mx-auto w-full ${pageWidthClass(wide)}`}>
+						{children}
+					</div>
 				)}
 			</div>
 		</div>

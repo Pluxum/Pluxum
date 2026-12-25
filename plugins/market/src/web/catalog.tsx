@@ -82,6 +82,7 @@ function CatalogPage({
 			<SidePanes
 				label={t`插件列表`}
 				open
+				full
 				aside={
 					<>
 						<PageHeader
