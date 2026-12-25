@@ -1,6 +1,6 @@
 # Deploying Pluxum
 
-Pluxum ships as a single image (`ghcr.io/itzdrli/pluxum`) combining React Router SSR, the Hono API,
+Pluxum ships as a single image (`ghcr.io/pluxum/pluxum`) combining React Router SSR, the Hono API,
 and the built-in plugin runtime in one Node process, run alongside PostgreSQL and Valkey from one
 compose file.
 
@@ -11,8 +11,8 @@ out of the box; an OpenID Connect provider (Zitadel, Keycloak, Authentik, Auth0,
 
 ```sh
 mkdir pluxum && cd pluxum
-curl -fsSLO https://raw.githubusercontent.com/itzdrli/Pluxum/main/compose.yaml
-curl -fsSL https://raw.githubusercontent.com/itzdrli/Pluxum/main/.env.example -o .env
+curl -fsSLO https://raw.githubusercontent.com/Pluxum/pluxum/main/compose.yaml
+curl -fsSL https://raw.githubusercontent.com/Pluxum/pluxum/main/.env.example -o .env
 ```
 
 Fill in `.env`:
@@ -116,7 +116,7 @@ keep a separate backup of the keyring file (`PLUXUM_SECRET_KEY_FILE`): encrypted
 docker compose pull && docker compose up -d
 ```
 
-Image tags are published to `ghcr.io/itzdrli/pluxum` automatically:
+Image tags are published to `ghcr.io/pluxum/pluxum` automatically:
 
 - `latest`, `<x.y>`, and `<x.y.z>`: built by `images.yml` when the `Release` workflow publishes a
   `pluxum@<x.y.z>` release tag.
@@ -181,7 +181,7 @@ deployments, dump and restore into a fresh PostgreSQL 19 volume:
 ## Building the image yourself
 
 ```sh
-docker build -t ghcr.io/itzdrli/pluxum:local .
+docker build -t ghcr.io/pluxum/pluxum:local .
 ```
 
 Then set `PLUXUM_VERSION=local` in `.env`.

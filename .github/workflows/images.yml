@@ -1,7 +1,7 @@
 name: Images
 
 # Builds and publishes the single-process deployment image to GitHub Container Registry:
-#   ghcr.io/itzdrli/pluxum
+#   ghcr.io/pluxum/pluxum
 # Release workflow calls this via workflow_call with `version` to publish `<version>`, `<major>.<minor>`, and `latest`.
 # (A called workflow sees its caller's event name, so `inputs.version` tells the two apart.)
 # Pushes to `main` publish `edge` and `sha-<short>` only after CI succeeds.

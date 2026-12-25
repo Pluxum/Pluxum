@@ -6,7 +6,7 @@
 	"license": "AGPL-3.0-only",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/itzdrli/Pluxum.git",
+		"url": "git+https://github.com/Pluxum/pluxum.git",
 		"directory": "plugins/integrations"
 	},
 	"type": "module",

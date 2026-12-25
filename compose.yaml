@@ -34,7 +34,7 @@ services:
       retries: 20
 
   pluxum:
-    image: ghcr.io/itzdrli/pluxum:${PLUXUM_VERSION:-latest}
+    image: ghcr.io/pluxum/pluxum:${PLUXUM_VERSION:-latest}
     restart: unless-stopped
     init: true
     depends_on:

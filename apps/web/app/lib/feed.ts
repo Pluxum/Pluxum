@@ -97,7 +97,7 @@ export function renderAtom(feed: Feed): string {
 		`<link rel="self" type="application/atom+xml" href="${escapeXml(feed.selfUrl)}"/>`,
 		`<link rel="alternate" type="text/html" href="${escapeXml(feed.pageUrl)}"/>`,
 		...(feed.iconUrl ? [`<icon>${escapeXml(feed.iconUrl)}</icon>`] : []),
-		'<generator uri="https://github.com/itzdrli/Pluxum">Pluxum</generator>',
+		'<generator uri="https://github.com/Pluxum/pluxum">Pluxum</generator>',
 	]
 	for (const entry of feed.entries) {
 		lines.push(

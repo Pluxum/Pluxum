@@ -39,7 +39,7 @@ export const paper = tegami({
 		formatDraft(),
 		buildBeforePublish(),
 		github({
-			repo: 'itzdrli/Pluxum',
+			repo: 'Pluxum/pluxum',
 			versionPr: { base: 'main' },
 		}),
 	],
