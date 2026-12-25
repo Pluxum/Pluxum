@@ -56,6 +56,9 @@ import {
 import { EventLoopMonitor, PluginMetricsRegistry } from '../observability/metrics.ts'
 import type { SecretKeyPair, SecretKeyring } from '../secrets/jwe.ts'
 import { MemorySecretStore, PgSecretStore, type SecretStore } from '../secrets/store.ts'
+import runtimePackage from '../../package.json' with { type: 'json' }
+
+const DEFAULT_RUNTIME_VERSION = runtimePackage.version || '0.0.0'
 
 export type PluginSource = 'builtin' | 'external'
 export type PluginStatus = 'registered' | 'running' | 'stopped' | 'failed' | 'missing-deps'
@@ -505,7 +508,8 @@ export class PluxumRuntime {
 		this.metrics = options.metrics ?? new PluginMetricsRegistry()
 		this.eventLoop = options.eventLoop ?? new EventLoopMonitor()
 		this.sudo = options.sudo ?? new SudoManager()
-		this.version = options.version ?? (process.env.PLUXUM_VERSION?.trim() || '0.0.0')
+		this.version =
+			options.version ?? (process.env.PLUXUM_VERSION?.trim() || DEFAULT_RUNTIME_VERSION)
 		this.redisManager = options.redis ?? NOOP_REDIS_MANAGER
 		this.cacheManager =
 			options.cache ?? new RuntimeCacheManager({ redis: options.redis, logger: this.rootLogger })

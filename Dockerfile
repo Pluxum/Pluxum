@@ -20,7 +20,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 	deploy --prod --ignore-scripts /out/web
 
 FROM ${NODE_IMAGE} AS pluxum
-ARG PLUXUM_VERSION=0.0.0
+ARG PLUXUM_VERSION=
 LABEL org.opencontainers.image.source=https://github.com/Pluxum/pluxum \
 	org.opencontainers.image.description="Pluxum forum (single-process React Router SSR + Hono API + PluxumRuntime)" \
 	org.opencontainers.image.licenses=AGPL-3.0-only
