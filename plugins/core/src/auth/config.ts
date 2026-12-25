@@ -60,7 +60,8 @@ const OidcSchema = z
 		}),
 		/** After a local logout, also end the provider's own session (RP-initiated logout). */
 		providerLogout: z.boolean().default(false).meta({
-			title: '同时退出 Zitadel',
+			title: '同时退出身份提供商',
+			description: '本地退出后同步结束 OIDC 端会话（需提供方支持 RP-Initiated Logout）',
 		}),
 	})
 	.meta({
@@ -103,7 +104,7 @@ export const ForumAuthConfig = z.object({
 			title: '论坛公开地址',
 			'x-ui': { placeholder: 'https://forum.example.com' },
 		}),
-	/** OpenID Connect provider (Zitadel). */
+	/** OpenID Connect identity provider. */
 	oidc: OidcSchema.optional(),
 	/**
 	 * Declares the input only: the admin form stores what is typed as this plugin's secret of the
@@ -137,8 +138,8 @@ export const ForumAuthConfig = z.object({
 		.default([])
 		.meta({
 			title: '管理员',
-			description: 'Zitadel sub，登录即授管理员',
-			'x-ui': { itemLabel: '用户 ID', addLabel: '添加管理员' },
+			description: 'OIDC 用户标识（sub），登录即授管理员',
+			'x-ui': { itemLabel: '用户 sub', addLabel: '添加管理员' },
 		}),
 })
 

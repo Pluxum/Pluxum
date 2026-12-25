@@ -59,6 +59,11 @@ export function useAdminSudo(
 		setSeenStatus(status)
 		setExpired(false)
 	}
+	const [seenCallback, setSeenCallback] = useState(callback)
+	if (seenCallback !== callback) {
+		setSeenCallback(callback)
+		setCallbackDismissed(false)
+	}
 
 	useEffect(() => {
 		if (callback === null) return

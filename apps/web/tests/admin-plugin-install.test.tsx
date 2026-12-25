@@ -311,6 +311,56 @@ describe('install review page', () => {
 		expect(address()).toBe('/admin/plugins?plugin=greeter')
 	})
 
+	it('returns to the review page unlocked after OIDC sudo re-authentication', async () => {
+		const reviewUrl =
+			'/admin/plugins/install?review=r1&name=%40acme%2Fgreeter&version=1.1.0&market=greeter'
+		window.history.replaceState(null, '', reviewUrl)
+		answer = () => Response.json({ url: 'https://idp.example/authorize?state=s1' })
+		await render(
+			<AdminPluginInstallView
+				sudo={{ active: false, remainingMs: 0, methods: ['oidc'], oidcLabel: 'SSO' }}
+				sudoCallback={null}
+				packageName="@acme/greeter"
+				version="1.1.0"
+				review={REVIEW}
+				pageConflicts={[]}
+				reviewExpired={false}
+			/>,
+		)
+		await click(button('通过 SSO 验证'))
+		expect(requests).toEqual([
+			{
+				method: 'POST',
+				url: '/api/forum/admin/sudo/oidc',
+				body: { returnTo: reviewUrl },
+			},
+		])
+
+		// After the OIDC provider redirects back with `?sudo=ok`, the review page stays intact,
+		// strips `sudo=ok` from the address bar, and unlocks installation.
+		window.history.replaceState(null, '', `${reviewUrl}&sudo=ok`)
+		await render(
+			<AdminPluginInstallView
+				sudo={{
+					active: true,
+					remainingMs: 600_000,
+					method: 'oidc',
+					methods: ['oidc'],
+					oidcLabel: 'SSO',
+				}}
+				sudoCallback="ok"
+				packageName="@acme/greeter"
+				version="1.1.0"
+				review={REVIEW}
+				pageConflicts={[]}
+				reviewExpired={false}
+			/>,
+		)
+		expect(container.textContent).toContain('已解锁敏感操作')
+		expect(window.location.pathname + window.location.search).toBe(reviewUrl)
+		expect(button('安装 v1.1.0').disabled).toBe(false)
+	})
+
 	it('keeps to short notes about what a release brings', async () => {
 		await renderReview({
 			hasBrowserCode: true,

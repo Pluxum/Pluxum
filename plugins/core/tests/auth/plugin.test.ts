@@ -306,6 +306,21 @@ describe('ForumAuthPlugin OIDC sudo re-authentication', () => {
 		})
 		expect(events).toEqual([{ ok: true, reason: undefined, method: 'oidc', userId }])
 
+		// Returning to a plugin install review page preserves review, name, version and market params.
+		const reviewPath =
+			'/admin/plugins/install?review=rev-1&name=%40acme%2Fgreeter&version=1.1.0&market=greeter'
+		const reviewReauthUrl = (await auth.beginReauth(withSession(sessionId), reviewPath)).unwrap()
+		const reviewCallback = issuer.authorize(reviewReauthUrl, { sub, name: 'Ada' })
+		const reviewCompleted = (
+			await auth.completeCallback(
+				new Request(reviewCallback, { headers: { cookie: `${COOKIE}=${sessionId}` } }),
+			)
+		).unwrap()
+		expect(reviewCompleted).toEqual({
+			kind: 'reauth',
+			returnTo: `${reviewPath}&sudo=ok`,
+		})
+
 		// Replaying a reauth state fails.
 		const replay = await auth.completeCallback(
 			new Request(reauthCallback, { headers: { cookie: `${COOKIE}=${sessionId}` } }),
@@ -360,6 +375,7 @@ describe('ForumAuthPlugin OIDC sudo re-authentication', () => {
 		expect(canceled.isErr() && canceled.error.returnTo).toBe('/admin/plugins?sudo=canceled')
 
 		expect(events.map((e) => (e.ok ? 'ok' : e.reason))).toEqual([
+			'ok',
 			'ok',
 			'mismatch',
 			'stale',
