@@ -67,11 +67,14 @@ export function linkTo(site: MailSite, path: string | undefined): string | undef
 		site.url === undefined ||
 		path === undefined ||
 		!path.startsWith('/') ||
-		path.startsWith('//')
+		path.startsWith('//') ||
+		path.startsWith('/\\')
 	) {
 		return undefined
 	}
-	return new URL(path, site.url).toString()
+	const origin = new URL(site.url).origin
+	const resolved = new URL(path, site.url)
+	return resolved.origin === origin ? resolved.toString() : undefined
 }
 
 /** Subject lines stay on one line and within what mail clients show. */
@@ -164,7 +167,7 @@ export function notificationMail(
 	unsubscribeUrl?: string,
 ): MailMessage {
 	const link = linkTo(site, notification.path)
-	const settings = linkTo(site, `/u/${notification.recipientId}`)
+	const settings = linkTo(site, '/settings')
 	const defaults = DEFAULT_TEMPLATES[locale]
 	const values = {
 		siteName: site.name,

@@ -1,11 +1,21 @@
 // The README in a package: read from the checked tarball, shown on the plugin's page.
-import { readdir, readFile } from 'node:fs/promises'
+import { open, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createMarkdownRenderer } from '@pluxum/core'
 import sanitizeHtml from 'sanitize-html'
 
 /** Characters kept of a README; the page links to the repository for the rest. */
 export const README_MAX = 64 * 1024
+/** Worst-case UTF-8 byte budget for `README_MAX + 1` code units plus an optional BOM. */
+const README_READ_BYTES = (README_MAX + 1) * 4 + 4
+
+/** Slices UTF-16 text without splitting a surrogate pair at the boundary. */
+function sliceText(text: string, max: number): string {
+	if (text.length <= max) return text
+	const code = text.charCodeAt(max - 1)
+	const end = code >= 0xd800 && code <= 0xdbff ? max - 1 : max
+	return text.slice(0, end)
+}
 
 export interface PackageReadme {
 	/** Markdown as published, one character over `README_MAX` when it was cut; empty without one. */
@@ -27,17 +37,31 @@ export async function readReadme(root: string, repository: unknown): Promise<Pac
 		files.filter((entry) => entry.isFile() && entry.name.toLowerCase() === name),
 	)
 	if (!file) return NO_README
-	const text = await readFile(resolve(root, file.name), 'utf8')
+	const handle = await open(resolve(root, file.name), 'r')
+	let text: string
+	try {
+		const buffer = Buffer.allocUnsafe(README_READ_BYTES)
+		let offset = 0
+		while (offset < buffer.byteLength) {
+			// oxlint-disable-next-line no-await-in-loop -- bounded prefix read from one file handle
+			const { bytesRead } = await handle.read(buffer, offset, buffer.byteLength - offset, null)
+			if (bytesRead === 0) break
+			offset += bytesRead
+		}
+		// Stream decode drops any incomplete trailing UTF-8 sequence when the file exceeded the cap.
+		text = new TextDecoder('utf-8').decode(buffer.subarray(0, offset), {
+			stream: offset === buffer.byteLength,
+		})
+	} finally {
+		await handle.close()
+	}
 	const directory: unknown =
 		typeof repository === 'object' && repository !== null
 			? Reflect.get(repository, 'directory')
 			: undefined
 	return {
 		// PostgreSQL refuses NUL in text.
-		source: text
-			.replace(/^\uFEFF/, '')
-			.replaceAll('\0', '')
-			.slice(0, README_MAX + 1),
+		source: sliceText(text.replace(/^\uFEFF/, '').replaceAll('\0', ''), README_MAX + 1),
 		directory: typeof directory === 'string' && DIRECTORY.test(directory) ? directory : '',
 	}
 }
@@ -101,7 +125,7 @@ const TAGS = [
 /** The README as safe HTML; `null` when there is nothing to show. */
 export function renderReadme(readme: PackageReadme, repositoryUrl: string): string | null {
 	const addresses = addressesIn(repositoryUrl, readme.directory)
-	const html = sanitizeHtml(toMarkup(readme.source.slice(0, README_MAX)), {
+	const html = sanitizeHtml(toMarkup(sliceText(readme.source, README_MAX)), {
 		allowedTags: TAGS,
 		allowedAttributes: {
 			a: ['href', 'rel', 'target'],

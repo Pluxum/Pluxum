@@ -399,7 +399,9 @@ export class ForumDigestPlugin extends definePlugin({
 					text: message.text,
 				}) === true
 		if (!accepted) return false
-		// Recorded at once, so a run cut short does not mail the same people again.
+		// Recorded at once, so a run cut short does not mail the same people again. If the member
+		// returned while SMTP was in flight (`last_seen_at > lastEmailedAt`), leave their fresh
+		// return state untouched.
 		const lastEmailedAt = new Date(nowMs)
 		await this.ctx.db
 			.insert(digestState)
@@ -407,6 +409,7 @@ export class ForumDigestPlugin extends definePlugin({
 			.onConflictDoUpdate({
 				target: digestState.userId,
 				set: { lastEmailedAt, unansweredEmails: sql`${digestState.unansweredEmails} + 1` },
+				setWhere: sql`${digestState.lastSeenAt} IS NULL OR ${digestState.lastSeenAt} <= ${lastEmailedAt}`,
 			})
 		return true
 	}

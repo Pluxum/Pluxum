@@ -234,6 +234,7 @@ export class VersionWatcher {
 			.where(and(eq(versions.status, 'listed'), isNull(readmes.package)))
 			.orderBy(asc(versions.checkedAt))
 			.limit(READMES_PER_POLL)
+		let consecutiveFailures = 0
 		for (const row of due) {
 			try {
 				// oxlint-disable-next-line no-await-in-loop -- one request at a time is polite to npm
@@ -243,14 +244,34 @@ export class VersionWatcher {
 					row.package,
 					row.version,
 				)
+				if (inspection.refusal !== null) {
+					// Do not poison `readmes` with `NO_README` when inspection refused; back off this row.
+					this.ctx.log.warn('Refused while backfilling README; backing off', {
+						...row,
+						refusal: inspection.refusal,
+					})
+					// oxlint-disable-next-line no-await-in-loop -- backoff write for the failing row
+					await this.ctx.db
+						.update(versions)
+						.set({ checkedAt: new Date(this.ctx.now()) })
+						.where(isVersion(row))
+					continue
+				}
+				consecutiveFailures = 0
 				// Only what was checked when it was listed may speak for it.
 				const same = inspection.row.integrity === row.integrity
 				// oxlint-disable-next-line no-await-in-loop -- as above
 				await this.keepReadme(row, same ? inspection : { readme: NO_README })
 			} catch (error) {
-				// npm or sigstore is away; the next poll goes on from here.
-				this.ctx.log.warn('Could not read a README', { ...row, error })
-				return
+				consecutiveFailures += 1
+				// npm or sigstore is away; move this row to the back so one package cannot starve the rest.
+				this.ctx.log.warn('Could not read a README; backing off', { ...row, error })
+				// oxlint-disable-next-line no-await-in-loop -- backoff write for the failing row
+				await this.ctx.db
+					.update(versions)
+					.set({ checkedAt: new Date(this.ctx.now()) })
+					.where(isVersion(row))
+				if (consecutiveFailures >= 3) return
 			}
 		}
 	}

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { digestMail } from '../../src/digest/mail.ts'
 import type { RecapItem } from '../../src/digest/recap.ts'
+import { linkTo } from '../../src/mail/compose.ts'
 import { MAIL_THEMES } from '../../src/mail/theme.ts'
 
 const ANN = '6f9619ff-8b86-4011-b42d-00c04fc964ff'
@@ -44,7 +45,14 @@ describe('digestMail', () => {
 		expect(mail.text).toContain('12月10日以来')
 		expect(mail.text).toContain('综合 · 3 条新回复 · 1 条回复你 · 2 人参与')
 		expect(mail.html).toContain('href="https://forum.example/t/1001/4"')
+		expect(mail.html).toContain('href="https://forum.example/settings"')
 		expect(mail.headers?.['List-Unsubscribe']).toBe(`<${BASE.unsubscribeUrl}>`)
+	})
+
+	it('rejects backslash cross-origin paths in linkTo', () => {
+		expect(linkTo(BASE.site, '/\\evil.com')).toBeUndefined()
+		expect(linkTo(BASE.site, '//evil.com')).toBeUndefined()
+		expect(linkTo(BASE.site, '/t/1001')).toBe('https://forum.example/t/1001')
 	})
 
 	it('shows the picture of who wrote last, or their initial', () => {

@@ -124,7 +124,7 @@ export function digestMail(
 	const since = words.since(date)
 	const why = words.why(input.awayDays)
 	const home = linkTo(site, '/')
-	const settings = linkTo(site, `/u/${input.userId}`)
+	const settings = linkTo(site, '/settings')
 
 	const text = [
 		`${words.heading} · ${since}`,
