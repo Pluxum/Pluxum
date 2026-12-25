@@ -22,7 +22,7 @@ catalogs:
     keyv: ^6.2.0
     lru-cache: ^11.6.6
     marked: 18.4.4
-    nodemailer: 10.6.8
+    nodemailer: 11.1.0
     npm-registry-fetch: ^20.0.2
     pg: ^8.23.1
     pg-boss: ^12.43.0
