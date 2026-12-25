@@ -79,6 +79,13 @@ const PluginSchema = EntrySchema.extend({
 		.catch([]),
 })
 
+const ReadmeSchema = z.object({
+	html: z.string().nullable().catch(null),
+	truncated: z.boolean().catch(false),
+})
+
+export type MarketPluginReadme = Readonly<z.infer<typeof ReadmeSchema>>
+
 type Fitting<T> = Readonly<T> & {
 	/** Its `engine` accepts this host. */
 	readonly compatible: boolean
@@ -93,6 +100,7 @@ export type MarketPlugin = Fitting<Omit<z.infer<typeof PluginSchema>, 'advisorie
 			readonly affectsCurrent: boolean
 		}
 	>
+	readonly readme: MarketPluginReadme | null
 }
 
 export interface MarketPage {
@@ -161,7 +169,10 @@ export async function searchMarket(
 
 /** One plugin of the market at `origin`; `null` when the market does not list it. */
 export async function readMarketPlugin(origin: string, id: string): Promise<MarketPlugin | null> {
-	const found = await askMarket(origin, 'plugin', { id }, PluginSchema)
+	const [found, readme] = await Promise.all([
+		askMarket(origin, 'plugin', { id }, PluginSchema),
+		askMarket(origin, 'readme', { id }, ReadmeSchema).catch(() => null),
+	])
 	if (found === null) return null
 	const advisories = found.advisories.map((advisory) => ({
 		...advisory,
@@ -169,5 +180,5 @@ export async function readMarketPlugin(origin: string, id: string): Promise<Mark
 			includePrerelease: true,
 		}),
 	}))
-	return { ...fitting(found), advisories }
+	return { ...fitting(found), advisories, readme }
 }

@@ -154,8 +154,11 @@ export function CategoryFollow({ category }: { category: CategoryDto }) {
 	})
 	const saved = loaded.data?.id === category.id ? loaded.data : null
 	const { shown, busy, error, toggle } = useFollow('category', category.id, saved)
-	if (shown === null) return null
 	const signedIn = viewer?.user != null
+	if (shown === null) {
+		// Signed-in visitors always get the follow button once loaded; reserve its height to avoid a 36px shift.
+		return signedIn ? <div aria-hidden className="h-control-sm" /> : null
+	}
 	if (!signedIn && shown.followers === 0) return null
 	const followers = shown.followers
 	return (

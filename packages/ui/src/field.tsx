@@ -47,10 +47,15 @@ export function TextInputField({
 	const [value, setValue] = useState(defaultValue ?? '')
 	const [showPassword, setShowPassword] = useState(false)
 	const latest = useRef(value)
+	const onValueChangeRef = useRef(onValueChange)
 	useEffect(() => {
+		onValueChangeRef.current = onValueChange
+	}, [onValueChange])
+	useEffect(() => {
+		if (latest.current === value) return
 		latest.current = value
-		onValueChange?.(value)
-	}, [value, onValueChange])
+		onValueChangeRef.current?.(value)
+	}, [value])
 	const box = useRef<HTMLDivElement>(null)
 	// A field that keeps a draft is controlled, and its state starts empty on the server and in the
 	// browser alike: text typed into the server-rendered input before hydration is adopted, not wiped

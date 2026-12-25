@@ -400,168 +400,170 @@ export function AdminOverviewView({
 				</div>
 			)}
 
-			<div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
-				<section className="xl:col-span-7">
-					<SectionLabel
-						actions={
-							<StageLink
-								to="/admin/audit"
-								className="text-ink-weak hover:text-ink-strong text-meta"
-							>
-								<Trans>查看完整审计</Trans>
-							</StageLink>
-						}
-					>
-						<Trans>最近操作</Trans>
-					</SectionLabel>
-					{recentAudit.length === 0 ? (
-						<Panel className="border-line-soft border p-4">
-							<p className="text-ink-weak text-meta">
-								<Trans>暂无记录</Trans>
-							</p>
-						</Panel>
-					) : (
-						<Panel as="ul" className="border-line-soft divide-line-soft divide-y border">
-							{recentAudit.map((entry) => {
-								const actionMeta = describeAuditAction(i18n, entry.action)
-								const actor = entry.actorId ? actors[entry.actorId] : undefined
-								const actorLabel = actor
-									? actor.displayName
-									: entry.actorId
-										? shortenId(entry.actorId)
-										: t`系统`
-								return (
-									<li
-										key={entry.id}
-										className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5"
-									>
-										<Tag tone={actionMeta.tone} className={!actionMeta.known ? 'font-mono' : ''}>
-											{actionMeta.label}
-										</Tag>
-										<span className="text-ink-strong min-w-0 flex-1 basis-48 text-ui">
-											{formatAuditSummary(entry, i18n, timeZone)}
-										</span>
-										<span className="text-ink-weak shrink-0 text-meta">{actorLabel}</span>
-										<Timestamp
-											iso={entry.createdAt}
-											className="text-ink-faint shrink-0 text-micro"
-										/>
-									</li>
-								)
-							})}
-						</Panel>
-					)}
-				</section>
-
-				<section className="flex flex-col gap-4 xl:col-span-5">
-					<div>
-						<SectionLabel>
-							<Trans>运行诊断</Trans>
+			<div className="@container/overview">
+				<div className="grid grid-cols-1 gap-6 @4xl/overview:grid-cols-12">
+					<section className="@4xl/overview:col-span-7">
+						<SectionLabel
+							actions={
+								<StageLink
+									to="/admin/audit"
+									className="text-ink-weak hover:text-ink-strong text-meta"
+								>
+									<Trans>查看完整审计</Trans>
+								</StageLink>
+							}
+						>
+							<Trans>最近操作</Trans>
 						</SectionLabel>
-						{!hasEventLoop && slowPlugins.length === 0 ? (
-							<Panel className="border-line-soft flex items-center gap-2.5 border p-4 text-meta">
-								<CheckCircle2 aria-hidden size={16} className="text-success shrink-0" />
-								<span className="text-ink-weak">
-									<Trans>运行正常</Trans>
-								</span>
+						{recentAudit.length === 0 ? (
+							<Panel className="border-line-soft border p-4">
+								<p className="text-ink-weak text-meta">
+									<Trans>暂无记录</Trans>
+								</p>
 							</Panel>
 						) : (
-							<div className="flex flex-col gap-3">
-								{hasEventLoop && (
-									<Panel className="border-line-soft border p-4">
-										<div className="mb-2.5 flex items-center justify-between gap-2">
-											<div>
-												<p className="text-ink-strong text-ui font-bold">
-													<Trans>服务响应延迟</Trans>
-												</p>
-												{loopBaselineMs > 0 && (
-													<p className="text-ink-faint mt-0.5 text-micro">
-														<Trans>扣除 {loopBaselineMs} ms 采样基准后的额外等待时间</Trans>
-													</p>
-												)}
-											</div>
-											<Tag tone={lagStatus.tone}>{i18n._(lagStatus.label)}</Tag>
-										</div>
-										<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-											<MetricCell label={t`平时`} value={formatLagMs(lagP50)} hint="p50" />
-											<MetricCell label={t`平均`} value={formatLagMs(lagMean)} hint="mean" />
-											<MetricCell label={t`较慢时`} value={formatLagMs(lagP95)} hint="p95" />
-											<MetricCell label={t`偶发峰值`} value={formatLagMs(lagP99)} hint="p99" />
-										</div>
-									</Panel>
-								)}
-								{slowPlugins.length === 0 ? (
-									<Panel className="border-line-soft flex items-center gap-2.5 border p-4 text-meta">
-										<CheckCircle2 aria-hidden size={16} className="text-success shrink-0" />
-										<span className="text-ink-weak">
-											<Trans>暂无异常耗时或报错插件</Trans>
-										</span>
-									</Panel>
-								) : (
-									<Panel className="border-line-soft overflow-x-auto border">
-										<p className="border-line-soft text-ink-faint border-b px-3 py-2 text-micro">
-											<Trans>报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms</Trans>
-										</p>
-										<table className="w-full text-left text-meta">
-											<thead className="border-line-soft text-ink-faint border-b">
-												<tr>
-													<th className="px-3 py-2 font-normal">
-														<Trans>需关注的插件</Trans>
-													</th>
-													<th className="px-3 py-2 text-right font-normal">
-														<Trans>最慢 / 平均</Trans>
-													</th>
-													<th className="px-3 py-2 text-right font-normal">
-														<Trans>次数 / 错误</Trans>
-													</th>
-												</tr>
-											</thead>
-											<tbody className="divide-line-soft divide-y">
-												{slowPlugins.map((metric) => {
-													const op = metric.slowestOperation
-													const opText = op ? describePluginOperation(i18n, op) : undefined
-													const rawOp = op ? `${op.kind}:${op.name}` : undefined
-													const pluginTitle = resolvePluginTitle(i18n, metric.pluginId)
-													return (
-														<tr key={metric.pluginId}>
-															<td className="px-3 py-2">
-																<span className="text-ink-strong block font-bold">
-																	{pluginTitle}
-																</span>
-																<span title={rawOp} className="text-ink-faint block text-micro">
-																	{opText ?? metric.pluginId}
-																	{pluginTitle !== metric.pluginId && (
-																		<span className="ml-1.5 font-mono">{metric.pluginId}</span>
-																	)}
-																</span>
-															</td>
-															<td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
-																{formatMs(metric.maxMs)} / {formatMs(metric.avgMs)}
-															</td>
-															<td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
-																{metric.errorCount > 0 ? (
-																	<span className="text-danger font-medium">
-																		<Trans>
-																			{metric.count} 次 · {metric.errorCount} 错误
-																		</Trans>
-																	</span>
-																) : (
-																	<span className="text-ink-weak">
-																		<Trans>{metric.count} 次</Trans>
-																	</span>
-																)}
-															</td>
-														</tr>
-													)
-												})}
-											</tbody>
-										</table>
-									</Panel>
-								)}
-							</div>
+							<Panel as="ul" className="border-line-soft divide-line-soft divide-y border">
+								{recentAudit.map((entry) => {
+									const actionMeta = describeAuditAction(i18n, entry.action)
+									const actor = entry.actorId ? actors[entry.actorId] : undefined
+									const actorLabel = actor
+										? actor.displayName
+										: entry.actorId
+											? shortenId(entry.actorId)
+											: t`系统`
+									return (
+										<li
+											key={entry.id}
+											className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5"
+										>
+											<Tag tone={actionMeta.tone} className={!actionMeta.known ? 'font-mono' : ''}>
+												{actionMeta.label}
+											</Tag>
+											<span className="text-ink-strong min-w-0 flex-1 basis-48 text-ui">
+												{formatAuditSummary(entry, i18n, timeZone)}
+											</span>
+											<span className="text-ink-weak shrink-0 text-meta">{actorLabel}</span>
+											<Timestamp
+												iso={entry.createdAt}
+												className="text-ink-faint shrink-0 text-micro"
+											/>
+										</li>
+									)
+								})}
+							</Panel>
 						)}
-					</div>
-				</section>
+					</section>
+
+					<section className="flex flex-col gap-4 @4xl/overview:col-span-5">
+						<div>
+							<SectionLabel>
+								<Trans>运行诊断</Trans>
+							</SectionLabel>
+							{!hasEventLoop && slowPlugins.length === 0 ? (
+								<Panel className="border-line-soft flex items-center gap-2.5 border p-4 text-meta">
+									<CheckCircle2 aria-hidden size={16} className="text-success shrink-0" />
+									<span className="text-ink-weak">
+										<Trans>运行正常</Trans>
+									</span>
+								</Panel>
+							) : (
+								<div className="flex flex-col gap-3">
+									{hasEventLoop && (
+										<Panel className="border-line-soft border p-4">
+											<div className="mb-2.5 flex items-center justify-between gap-2">
+												<div>
+													<p className="text-ink-strong text-ui font-bold">
+														<Trans>服务响应延迟</Trans>
+													</p>
+													{loopBaselineMs > 0 && (
+														<p className="text-ink-faint mt-0.5 text-micro">
+															<Trans>扣除 {loopBaselineMs} ms 采样基准后的额外等待时间</Trans>
+														</p>
+													)}
+												</div>
+												<Tag tone={lagStatus.tone}>{i18n._(lagStatus.label)}</Tag>
+											</div>
+											<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+												<MetricCell label={t`平时`} value={formatLagMs(lagP50)} hint="p50" />
+												<MetricCell label={t`平均`} value={formatLagMs(lagMean)} hint="mean" />
+												<MetricCell label={t`较慢时`} value={formatLagMs(lagP95)} hint="p95" />
+												<MetricCell label={t`偶发峰值`} value={formatLagMs(lagP99)} hint="p99" />
+											</div>
+										</Panel>
+									)}
+									{slowPlugins.length === 0 ? (
+										<Panel className="border-line-soft flex items-center gap-2.5 border p-4 text-meta">
+											<CheckCircle2 aria-hidden size={16} className="text-success shrink-0" />
+											<span className="text-ink-weak">
+												<Trans>暂无异常耗时或报错插件</Trans>
+											</span>
+										</Panel>
+									) : (
+										<Panel className="border-line-soft overflow-x-auto border">
+											<p className="border-line-soft text-ink-faint border-b px-3 py-2 text-micro">
+												<Trans>报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms</Trans>
+											</p>
+											<table className="w-full text-left text-meta">
+												<thead className="border-line-soft text-ink-faint border-b">
+													<tr>
+														<th className="px-3 py-2 font-normal">
+															<Trans>需关注的插件</Trans>
+														</th>
+														<th className="px-3 py-2 text-right font-normal">
+															<Trans>最慢 / 平均</Trans>
+														</th>
+														<th className="px-3 py-2 text-right font-normal">
+															<Trans>次数 / 错误</Trans>
+														</th>
+													</tr>
+												</thead>
+												<tbody className="divide-line-soft divide-y">
+													{slowPlugins.map((metric) => {
+														const op = metric.slowestOperation
+														const opText = op ? describePluginOperation(i18n, op) : undefined
+														const rawOp = op ? `${op.kind}:${op.name}` : undefined
+														const pluginTitle = resolvePluginTitle(i18n, metric.pluginId)
+														return (
+															<tr key={metric.pluginId}>
+																<td className="px-3 py-2">
+																	<span className="text-ink-strong block font-bold">
+																		{pluginTitle}
+																	</span>
+																	<span title={rawOp} className="text-ink-faint block text-micro">
+																		{opText ?? metric.pluginId}
+																		{pluginTitle !== metric.pluginId && (
+																			<span className="ml-1.5 font-mono">{metric.pluginId}</span>
+																		)}
+																	</span>
+																</td>
+																<td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+																	{formatMs(metric.maxMs)} / {formatMs(metric.avgMs)}
+																</td>
+																<td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+																	{metric.errorCount > 0 ? (
+																		<span className="text-danger font-medium">
+																			<Trans>
+																				{metric.count} 次 · {metric.errorCount} 错误
+																			</Trans>
+																		</span>
+																	) : (
+																		<span className="text-ink-weak">
+																			<Trans>{metric.count} 次</Trans>
+																		</span>
+																	)}
+																</td>
+															</tr>
+														)
+													})}
+												</tbody>
+											</table>
+										</Panel>
+									)}
+								</div>
+							)}
+						</div>
+					</section>
+				</div>
 			</div>
 		</div>
 	)

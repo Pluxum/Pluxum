@@ -276,8 +276,16 @@ export function composerExtensions(): Extensions {
 			link: {
 				// A click inside the editor places the cursor; it does not leave the page.
 				openOnClick: false,
-				protocols: ['http', 'https', 'mailto'],
 				defaultProtocol: 'https',
+				// Keep the forum's safe URI policy without passing built-in schemes to `protocols`
+				// (which makes `@tiptap/extension-link` re-register them in `linkifyjs` on every editor).
+				isAllowedUri: (url) => {
+					const trimmed = url.trim()
+					if (trimmed === '') return false
+					return /^(?:(?:https?|mailto):|\/(?!\/)|#|[^a-z]|[a-z0-9+.-]+(?:[^a-z0-9+.:-]|$))/i.test(
+						trimmed,
+					)
+				},
 				// What the forum core puts on rendered links, so the editor shows the same thing.
 				HTMLAttributes: { rel: 'nofollow ugc noopener', target: null },
 			},

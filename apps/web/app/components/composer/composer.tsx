@@ -59,6 +59,11 @@ function shouldStartRich({
 	return !deferRich && hasRichModule && format === 'markdown' && !sourcePreferred
 }
 
+/** Normalizes outer blank lines and CRLF that `markdownOf()` strips without changing rendered HTML. */
+function normalizeMarkdownEdges(source: string): string {
+	return source.replaceAll('\r\n', '\n').replace(/^\n+/, '').trimEnd()
+}
+
 /** The mode a box can start in without waiting. Before the editor is loaded (or when deferred) that is the source. */
 function initialMode(format: string, source: string, deferRich: boolean): Mode {
 	const currentRich = loadedRich
@@ -75,16 +80,18 @@ function initialMode(format: string, source: string, deferRich: boolean): Mode {
 	}
 	if (source.trim() === '') return 'rich'
 	try {
-		return currentRich.roundTrip(source) === source ? 'rich' : 'source'
+		return normalizeMarkdownEdges(currentRich.roundTrip(source)) === normalizeMarkdownEdges(source)
+			? 'rich'
+			: 'source'
 	} catch {
 		return 'source'
 	}
 }
 
-/** Whether the rich editor writes `source` back unchanged. */
+/** Whether the rich editor writes `source` back unchanged (ignoring leading/trailing blank lines). */
 function keepsSource(rich: RichModule, extra: Extensions, source: string): boolean {
 	try {
-		return rich.roundTrip(source, extra) === source
+		return normalizeMarkdownEdges(rich.roundTrip(source, extra)) === normalizeMarkdownEdges(source)
 	} catch {
 		return false
 	}
@@ -128,7 +135,7 @@ async function fitsRichEditor(
 	} catch {
 		return false
 	}
-	if (rewritten === source) return true
+	if (normalizeMarkdownEdges(rewritten) === normalizeMarkdownEdges(source)) return true
 	if (renderedHtml === undefined) return false
 	return (await renderedHtmlOf(rewritten, signal)) === renderedHtml
 }
@@ -218,10 +225,17 @@ export function Composer({
 	const root = useRef<HTMLDivElement>(null)
 	const triggerUpgradeRef = useRef<(() => void) | null>(null)
 	const latest = useRef(value)
+	const lastNotified = useRef(value)
+	const onValueChangeRef = useRef(onValueChange)
+	useEffect(() => {
+		onValueChangeRef.current = onValueChange
+	}, [onValueChange])
 	useEffect(() => {
 		latest.current = value
-		onValueChange?.(value)
-	}, [value, onValueChange])
+		if (lastNotified.current === value) return
+		lastNotified.current = value
+		onValueChangeRef.current?.(value)
+	}, [value])
 	// A restored draft replaces the text; the rich editor takes text only when it mounts.
 	const [restoreCount, setRestoreCount] = useState(0)
 	const restored = useRef<string | null>(null)
@@ -524,6 +538,8 @@ export function Composer({
 		</button>
 	)
 
+	const upgradingToRich = !showRich && rich === null && format === 'markdown' && !deferRich
+
 	const editorBody = showRich ? (
 		<>
 			<input type="hidden" name={name} value={value} />
@@ -546,41 +562,44 @@ export function Composer({
 			/>
 		</>
 	) : (
-		<TextField
-			name={name}
-			isRequired={required}
-			maxLength={maxLength}
-			value={value}
-			aria-label={label}
-			onChange={(next) => {
-				latest.current = next
-				setValue(next)
-				if (validationError !== undefined) setValidationError(undefined)
-			}}
-			fullWidth
-		>
-			<TextArea
-				id={fieldId}
-				rows={rows}
-				placeholder={placeholder}
-				autoFocus={autoFocus}
-				className={format === 'markdown' ? 'font-mono' : undefined}
-				onFocus={() => {
-					if (
-						deferRich &&
-						mode === 'source' &&
-						format === 'markdown' &&
-						preferredMode() !== 'source'
-					) {
-						setFocusOnUpgrade(true)
-						triggerUpgradeRef.current?.()
-					}
+		<div className={upgradingToRich ? 'composer' : undefined}>
+			{upgradingToRich && <div aria-hidden className="composer-toolbar h-9" />}
+			<TextField
+				name={name}
+				isRequired={required}
+				maxLength={maxLength}
+				value={value}
+				aria-label={label}
+				onChange={(next) => {
+					latest.current = next
+					setValue(next)
+					if (validationError !== undefined) setValidationError(undefined)
 				}}
-				onBlur={() => {
-					setFocusOnUpgrade(false)
-				}}
-			/>
-		</TextField>
+				fullWidth
+			>
+				<TextArea
+					id={fieldId}
+					rows={rows}
+					placeholder={placeholder}
+					autoFocus={autoFocus}
+					className={format === 'markdown' ? 'font-mono' : undefined}
+					onFocus={() => {
+						if (
+							deferRich &&
+							mode === 'source' &&
+							format === 'markdown' &&
+							preferredMode() !== 'source'
+						) {
+							setFocusOnUpgrade(true)
+							triggerUpgradeRef.current?.()
+						}
+					}}
+					onBlur={() => {
+						setFocusOnUpgrade(false)
+					}}
+				/>
+			</TextField>
+		</div>
 	)
 
 	const countIndicator = showCount && (

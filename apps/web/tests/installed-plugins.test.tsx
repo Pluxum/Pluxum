@@ -99,10 +99,13 @@ describe('installed plugin frontends', () => {
 		const own = await loadMessages('en')
 		const [id = ''] = Object.keys(own)
 		setInstalledPluginMessages(
-			runtimeWith([{ messages: { en: { 'p.hi': 'Hi', [id]: 'hijacked' } } }]),
+			runtimeWith([
+				{ messages: { en: { 'p.hi': 'Hi', 'p.greet': 'Hello {name}!', [id]: 'hijacked' } } },
+			]),
 		)
 		const merged = await loadMessages('en')
-		expect(merged['p.hi']).toBe('Hi')
+		expect(merged['p.hi']).toEqual(['Hi'])
+		expect(merged['p.greet']).toEqual(['Hello ', ['name'], '!'])
 		expect(merged[id]).toEqual(own[id])
 	})
 

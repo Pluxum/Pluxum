@@ -90,10 +90,12 @@ export default function ForumStage({ loaderData }: Route.ComponentProps) {
 					ref={pageRef}
 					data-page-pane
 					data-head-pane="main"
-					className="min-w-0 flex-1 px-4 py-5 [view-transition-name:stage-page] lg:overflow-x-hidden lg:overflow-y-auto lg:px-10 lg:pt-0 lg:pb-8"
+					className="min-w-0 flex-1 px-4 py-5 [view-transition-name:stage-page] lg:overflow-x-hidden lg:overflow-y-auto lg:px-0 lg:pt-0 lg:pb-8"
 				>
-					<div className={`mx-auto w-full ${pageWidthClass(stage.wide)}`}>
-						<Outlet />
+					<div className="min-h-full lg:overflow-x-clip lg:px-10">
+						<div className={`mx-auto w-full ${pageWidthClass(stage.wide)}`}>
+							<Outlet />
+						</div>
 					</div>
 				</div>
 			) : (

@@ -105,8 +105,15 @@ export const handle = defineStage({
 	nested: true,
 })
 
+/** Forces the next panel-dropping navigation (e.g. after uninstall) to revalidate instead of skipping. */
+let forceNextRevalidate = false
+
 /** Selecting a plugin shows data the page already has, so it stays instant. */
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
+	if (forceNextRevalidate) {
+		forceNextRevalidate = false
+		return true
+	}
 	return onlyPanelChanged(args) ? false : args.defaultShouldRevalidate
 }
 
@@ -441,7 +448,9 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		if (!result.ok) {
 			if (result.sudoRequired) {
 				const message = describeAdminRuntimeError(i18n, result)
-				adminSudo.requestChallenge()
+				adminSudo.requestChallenge(() => {
+					void deletePluginSecret(pluginId, secretKey).catch(() => undefined)
+				})
 				setPluginFeedback(pluginId, {
 					tone: 'warning',
 					sudoRequired: true,
@@ -480,13 +489,14 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		if (!result.ok) {
 			if (result.sudoRequired) {
 				const message = describeAdminRuntimeError(i18n, result)
-				adminSudo.requestChallenge()
+				const retry = meta.retry
+				adminSudo.requestChallenge(retry ? () => retry() : undefined)
 				setPluginFeedback(plugin.id, {
 					tone: 'warning',
 					sudoRequired: true,
 					message,
 				})
-				return { ok: false, error: message }
+				return { ok: false, error: message, sudoRequired: true }
 			}
 			if (result.code === 'revision_conflict') {
 				void revalidator.revalidate()
@@ -759,9 +769,27 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 									setInstallNotice(uninstalled ? message : null)
 									if (uninstalled) {
 										leaving.current = true
-										dropPlugin()
+										forceNextRevalidate = true
+										const nextParams = new URLSearchParams(searchParams)
+										nextParams.delete('plugin')
+										const nextQuery = nextParams.toString()
+										const nextPath =
+											nextQuery === '' ? '/admin/plugins' : `/admin/plugins?${nextQuery}`
+										try {
+											await keepNoticeAcrossReload({ pluginId: null, message }, async () => {
+												if (searchParams.has('plugin')) {
+													await navigate(nextPath, { replace: true, preventScrollReset: true })
+												} else {
+													await revalidator.revalidate()
+												}
+											})
+										} finally {
+											forceNextRevalidate = false
+											leaving.current = false
+										}
+										return
 									}
-									await refreshAfterChange(uninstalled ? null : plugin.id, message)
+									await refreshAfterChange(plugin.id, message)
 								}}
 							/>
 						</fieldset>
@@ -801,8 +829,10 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							<h2 className="text-ink-strong min-w-0 flex-1 truncate text-heading font-bold">
 								<Trans>插件</Trans>
 							</h2>
-							{installLinks}
 						</PaneBar>
+						{installLinks && (
+							<div className="mb-2 flex flex-wrap items-center gap-2">{installLinks}</div>
+						)}
 						<div className="mb-2 flex flex-wrap items-center gap-2">
 							<input
 								type="search"
@@ -849,7 +879,6 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								<SlidersHorizontal aria-hidden size={14} />
 								<Trans>仅可配置</Trans>
 							</button>
-							<div className="flex items-center gap-2 lg:hidden">{installLinks}</div>
 							<p className="text-ink-faint w-full text-meta tabular-nums">
 								{t`${filteredCount} / ${totalCount} 个插件 · epoch ${epoch}`}
 							</p>

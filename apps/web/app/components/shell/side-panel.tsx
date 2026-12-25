@@ -210,11 +210,9 @@ export function SidePanel({
 	const slideClose = !collapseWidth && !open
 	const widthClass = collapseWidth
 		? `${FOLD_MOTION} ${
-				collapsed
-					? 'w-0 border-transparent px-0 opacity-0 invisible'
-					: `${SIDE_WIDTH} px-4 opacity-100`
+				collapsed ? 'w-0 border-transparent opacity-0 invisible' : `${SIDE_WIDTH} opacity-100`
 			}`
-		: `${SIDE_WIDTH} px-4`
+		: SIDE_WIDTH
 	return (
 		<section
 			ref={ref}
@@ -240,12 +238,14 @@ export function SidePanel({
 			}}
 			className={`${collapseWidth ? '' : 'side-panel '}border-line-soft bg-page shrink-0 border-r pb-5 outline-none [view-transition-name:stage-panel] max-lg:hidden lg:overflow-x-hidden lg:overflow-y-auto ${widthClass}`}
 		>
-			<div className={SIDE_CONTENT}>
-				<PluginErrorBoundary pluginId={panel.extId}>
-					<Suspense fallback={null}>
-						<Panel onClose={close} />
-					</Suspense>
-				</PluginErrorBoundary>
+			<div className="min-h-full px-4 lg:overflow-x-clip">
+				<div className={SIDE_CONTENT}>
+					<PluginErrorBoundary pluginId={panel.extId}>
+						<Suspense fallback={null}>
+							<Panel onClose={close} />
+						</Suspense>
+					</PluginErrorBoundary>
+				</div>
 			</div>
 		</section>
 	)

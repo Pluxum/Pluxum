@@ -28,6 +28,37 @@ export function installedPluginAssets(runtime: PluxumRuntime): InstalledPluginAs
 
 const MESSAGES = Symbol.for('pluxum.installedPluginMessages')
 
+/**
+ * Lingui v6 expects compiled message arrays (e.g. `["Guestbook"]` or `["Hello ", ["name"]]`).
+ * Third-party plugins often ship plain JSON strings in `dist/locales/*.json`; convert simple
+ * strings (literal text and `{name}` placeholders) so Lingui never logs "Uncompiled message detected".
+ */
+function compilePlainMessage(message: string): Messages[string] {
+	if (message.includes("'") || /\{[^}]*,/.test(message)) return message
+	const parts: Array<string | [string]> = []
+	let last = 0
+	const placeholderRe = /\{([A-Za-z0-9_]+)\}/g
+	for (const match of message.matchAll(placeholderRe)) {
+		const index = match.index ?? 0
+		if (index > last) parts.push(message.slice(last, index))
+		const name = match[1]
+		if (name !== undefined) parts.push([name])
+		last = index + match[0].length
+	}
+	if (last < message.length || parts.length === 0) parts.push(message.slice(last))
+	return parts
+}
+
+function normalizeMessages(raw: Record<string, string | readonly unknown[]> | undefined): Messages {
+	if (raw === undefined) return {}
+	const out: Messages = {}
+	for (const [id, value] of Object.entries(raw)) {
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- validated by readPluginWebBundle
+		out[id] = typeof value === 'string' ? compilePlainMessage(value) : (value as Messages[string])
+	}
+	return out
+}
+
 /** Binds the runtime whose installed plugins bring catalogs; global like the in-process API. */
 export function setInstalledPluginMessages(runtime: PluxumRuntime): void {
 	Reflect.set(globalThis, MESSAGES, (locale: string): Messages =>
@@ -37,7 +68,9 @@ export function setInstalledPluginMessages(runtime: PluxumRuntime): void {
 				.listWebFrontends()
 				.toReversed()
 				.map(({ bundle }) =>
-					Object.hasOwn(bundle.messages, locale) ? bundle.messages[locale] : undefined,
+					Object.hasOwn(bundle.messages, locale)
+						? normalizeMessages(bundle.messages[locale])
+						: undefined,
 				),
 		),
 	)

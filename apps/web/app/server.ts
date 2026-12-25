@@ -687,9 +687,31 @@ async function readBodyWithinLimit(request: Request, limit: number): Promise<Arr
 	return null
 }
 
+function isPrefetchRequest(request: Request): boolean {
+	const secPurpose = request.headers.get('sec-purpose')?.toLowerCase() ?? ''
+	if (secPurpose.includes('prefetch')) return true
+	const purpose = request.headers.get('purpose')?.toLowerCase() ?? ''
+	return purpose.includes('prefetch')
+}
+
+function applyPrefetchCacheControl(response: Response, request: Request): Response {
+	if (request.method.toUpperCase() !== 'GET' || !response.ok) return response
+	const pathname = new URL(request.url).pathname
+	if (!pathname.endsWith('.data') || !isPrefetchRequest(request)) return response
+	if (response.headers.has('Cache-Control')) return response
+	const headers = new Headers(response.headers)
+	// Let the browser reuse a hovered `.data` prefetch on the ensuing click without caching on CDNs.
+	headers.set('Cache-Control', 'private, max-age=8')
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	})
+}
+
 function applySecurityHeaders(response: Response, request: Request, production: boolean): Response {
 	const contentType = response.headers.get('content-type') ?? ''
-	if (!contentType.includes('text/html')) return response
+	if (!contentType.includes('text/html')) return applyPrefetchCacheControl(response, request)
 	const pathname = new URL(request.url).pathname
 	if (SECURITY_SKIP_RE.test(pathname)) return response
 	const headers = new Headers(response.headers)
@@ -706,7 +728,7 @@ function applySecurityHeaders(response: Response, request: Request, production: 
 		// Report-only until inline hydration scripts and third-party plugin assets are validated with nonces.
 		headers.set(
 			'Content-Security-Policy-Report-Only',
-			"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+			"default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
 		)
 	}
 	if (production && isHttpsRequest(request)) {

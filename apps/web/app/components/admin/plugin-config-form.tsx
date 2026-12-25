@@ -16,7 +16,7 @@ import {
 
 export type PluginConfigSubmitResult =
 	| Readonly<{ ok: true }>
-	| Readonly<{ ok: false; error: string; field?: string; secret?: string }>
+	| Readonly<{ ok: false; error: string; field?: string; secret?: string; sudoRequired?: boolean }>
 
 const DRAFT_STORAGE_PREFIX = 'pluxum:admin-config-draft:'
 
@@ -46,6 +46,8 @@ export interface PluginConfigSubmitMeta {
 	/** Dot-paths of secrets present in `secrets`. */
 	readonly changedSecretKeys: readonly string[]
 	readonly revision?: number | null
+	/** Re-runs the submission using the latest form state (e.g. automatically after sudo unlocks). */
+	readonly retry?: () => Promise<void>
 }
 
 export interface PluginConfigFormProps {
@@ -408,8 +410,8 @@ export function PluginConfigForm({
 		setResetToken((prev) => prev + 1)
 	}
 
-	const handleSubmit = async (event: React.FormEvent) => {
-		event.preventDefault()
+	const submitCurrentRef = useRef<() => Promise<void>>(async () => undefined)
+	const submitCurrent = async () => {
 		if (disabled || pending) return
 		if (Object.keys(jsonErrors).length > 0) {
 			setFieldErrors((prev) => ({ ...prev, ...jsonErrors }))
@@ -437,6 +439,7 @@ export function PluginConfigForm({
 				secrets: built.secrets,
 				changedSecretKeys: built.changedSecretKeys,
 				revision,
+				retry: () => submitCurrentRef.current(),
 			})
 			if (result && !result.ok) {
 				setSubmitError(result.error)
@@ -454,6 +457,14 @@ export function PluginConfigForm({
 		} finally {
 			setPending(false)
 		}
+	}
+	useEffect(() => {
+		submitCurrentRef.current = submitCurrent
+	})
+
+	const handleSubmit = async (event: React.FormEvent) => {
+		event.preventDefault()
+		await submitCurrent()
 	}
 
 	const entries = orderedEntries(schema)

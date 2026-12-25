@@ -471,7 +471,8 @@ describe('plugin install admin API', () => {
 					],
 				},
 			})
-			expect(asked.at(-1)).toBe('/api/forum/ext/forum-market/plugin?id=greeter')
+			expect(asked).toContain('/api/forum/ext/forum-market/plugin?id=greeter')
+			expect(asked).toContain('/api/forum/ext/forum-market/readme?id=greeter')
 			expect((await host.call('GET', `${MARKET}/gone`)).status).toBe(404)
 			expect((await host.call('GET', `${MARKET}/greeter`, undefined, '')).status).toBe(403)
 			body = '<html>'

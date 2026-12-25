@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigation } from 'react-router'
 
 /**
- * A hairline progress bar across the top edge during slow client navigations: waits 120ms so
- * fast transitions stay invisible, then smoothly trickles forward and finishes to 100% from its
+ * A hairline progress bar across the top edge during slow client navigations: waits 300ms so
+ * ordinary transitions stay invisible, then smoothly trickles forward and finishes to 100% from its
  * live scaleX position before fading out.
  */
 export function NavigationProgress() {
@@ -16,11 +16,11 @@ export function NavigationProgress() {
 
 	useEffect(() => {
 		if (loading && phase === 'idle') {
-			const timer = window.setTimeout(() => setPhase('loading'), 120)
+			const timer = window.setTimeout(() => setPhase('loading'), 300)
 			return () => window.clearTimeout(timer)
 		}
 		if (loading && phase === 'finishing') {
-			const timer = window.setTimeout(() => setPhase('loading'), 120)
+			const timer = window.setTimeout(() => setPhase('loading'), 300)
 			return () => window.clearTimeout(timer)
 		}
 		if (phase === 'finishing') {

@@ -361,7 +361,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 			return this.asJson(
 				{
 					version: '2.0',
-					software: { name: 'pluxum', version: '0.1.0' },
+					software: { name: 'pluxum', version: process.env.PLUXUM_VERSION?.trim() || '0.0.0' },
 					protocols: ['activitypub'],
 					openRegistrations: true,
 					metadata: { nodeName: this.forum.site().name },

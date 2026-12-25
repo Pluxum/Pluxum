@@ -144,9 +144,10 @@ export function StageMotionSync() {
 }
 
 // Every pane opens with its head (`pane-bar`, wide screens), so panes have no top padding there.
-// They clip sideways: the head's background and line reach past its column to the pane's edges.
+// Inner wrappers clip sideways (`lg:overflow-x-clip`) so `pane-bar::before` spans the pane's full
+// width without creating hidden horizontal scroll overflow on the scroll container.
 const LIST_WIDE =
-	'min-w-0 flex-1 px-4 py-5 [view-transition-name:stage-list] lg:overflow-x-hidden lg:overflow-y-auto lg:px-10 lg:pt-0 lg:pb-7'
+	'min-w-0 flex-1 px-4 py-5 [view-transition-name:stage-list] lg:overflow-x-hidden lg:overflow-y-auto lg:px-0 lg:pt-0 lg:pb-7'
 const LIST_NARROW =
 	'bg-page shrink-0 pb-5 max-lg:hidden lg:overflow-x-hidden lg:overflow-y-auto lg:group-data-[side-panel]/stage:hidden'
 const LIST_NARROW_VT = '[view-transition-name:stage-list-side]'
@@ -154,8 +155,8 @@ const LIST_NARROW_VT = '[view-transition-name:stage-list-side]'
 export const SIDE_WIDTH = 'lg:w-[280px] xl:w-[320px] 2xl:w-[380px]'
 /** The narrow list, open and folded away (focus reading). Its edge is an element of its own beside
     it, 1px wide, so the line stays while another list comes in. */
-const LIST_NARROW_OPEN = 'w-[279px] px-4 xl:w-[319px] 2xl:w-[379px]'
-const LIST_NARROW_FOLDED = 'w-0 px-0 opacity-0'
+const LIST_NARROW_OPEN = 'w-[279px] xl:w-[319px] 2xl:w-[379px]'
+const LIST_NARROW_FOLDED = 'w-0 opacity-0'
 /**
  * The narrow list's content keeps (about) its open width while the pane folds, so it is clipped
  * rather than rewrapped line by line. 16px less than the room inside, for a classic scrollbar.
@@ -172,7 +173,7 @@ const SIDE_AUTO_ICONS = 'lg:max-xl:w-14 xl:w-[320px] 2xl:w-[380px]'
 export const FOLD_MOTION =
 	'transition-[width,padding,opacity,border-color,visibility] duration-300 ease-[var(--stage-ease)]'
 const DETAIL =
-	'bg-page min-w-0 flex-1 px-4 py-5 [view-transition-name:stage-detail] max-lg:min-h-[calc(100dvh-var(--h-bar))] lg:overflow-x-hidden lg:overflow-y-auto lg:px-10 lg:pt-0 lg:pb-7'
+	'bg-page min-w-0 flex-1 px-4 py-5 [view-transition-name:stage-detail] max-lg:min-h-[calc(100dvh-var(--h-bar))] lg:overflow-x-hidden lg:overflow-y-auto lg:px-0 lg:pt-0 lg:pb-7'
 
 /**
  * Folds the list beside a detail away (focus reading) — it sits in the list's own head, next to
@@ -334,11 +335,19 @@ export function StageSplit({
 				<div
 					className={
 						detailOpen
-							? `@container/threads ${LIST_NARROW_CONTENT}`
-							: '@container/threads mx-auto max-w-[1040px]'
+							? 'min-h-full lg:overflow-x-clip lg:px-4'
+							: 'min-h-full lg:overflow-x-clip lg:px-10'
 					}
 				>
-					{children(detailOpen)}
+					<div
+						className={
+							detailOpen
+								? `@container/threads ${LIST_NARROW_CONTENT}`
+								: '@container/threads mx-auto max-w-[1040px]'
+						}
+					>
+						{children(detailOpen)}
+					</div>
 				</div>
 			</section>
 			{detailOpen && !focus && (
@@ -356,7 +365,9 @@ export function StageSplit({
 				>
 					{/* Three surfaces: the pane is the page tone, the posts and the reply box are panels raised
 					    on it, and the editor is a well sunk into its panel. */}
-					<Outlet />
+					<div className="min-h-full lg:overflow-x-clip lg:px-10">
+						<Outlet />
+					</div>
 				</div>
 			)}
 		</div>
@@ -412,9 +423,7 @@ export function SidePanes({
 		: aside !== null && !icons && pageDetail
 			? '[view-transition-name:stage-detail]'
 			: '[view-transition-name:stage-page]'
-	const width = gone
-		? SIDE_GONE
-		: `px-4 ${folded ? SIDE_ICONS : nested ? SIDE_AUTO_ICONS : SIDE_WIDTH}`
+	const width = gone ? SIDE_GONE : folded ? SIDE_ICONS : nested ? SIDE_AUTO_ICONS : SIDE_WIDTH
 	const Icon = folded ? PanelLeftOpen : PanelLeftClose
 	// On a nested page `[` belongs to the further column.
 	const name = folded
@@ -445,17 +454,19 @@ export function SidePanes({
 					inert={gone}
 					className={`border-line-soft bg-page min-w-0 max-lg:flex-1 max-lg:px-4 max-lg:py-5 lg:shrink-0 lg:overflow-x-hidden lg:overflow-y-auto lg:border-r lg:pb-5 lg:group-data-[side-panel]/stage:hidden side-icons:[&_header]:justify-center side-icons:[&_header>:first-child]:sr-only ${gone ? '' : '[view-transition-name:stage-side]'} ${motion} ${width} ${open ? 'max-lg:hidden' : ''}`}
 				>
-					<PaneHeadTools
-						value={
-							<span className={nested && !folded ? 'contents lg:max-xl:hidden' : 'contents'}>
-								<IconButton label={name} aria-expanded={!folded} onPress={toggleFold}>
-									<Icon aria-hidden />
-								</IconButton>
-							</span>
-						}
-					>
-						{icons ? aside : <div className={SIDE_CONTENT}>{aside}</div>}
-					</PaneHeadTools>
+					<div className="min-h-full lg:overflow-x-clip lg:px-4">
+						<PaneHeadTools
+							value={
+								<span className={nested && !folded ? 'contents lg:max-xl:hidden' : 'contents'}>
+									<IconButton label={name} aria-expanded={!folded} onPress={toggleFold}>
+										<Icon aria-hidden />
+									</IconButton>
+								</span>
+							}
+						>
+							{icons ? aside : <div className={SIDE_CONTENT}>{aside}</div>}
+						</PaneHeadTools>
+					</div>
 				</section>
 			)}
 			<div
@@ -467,14 +478,16 @@ export function SidePanes({
 						? 'flex flex-col max-lg:h-[calc(100dvh-var(--h-bar))] lg:min-h-0'
 						: nested
 							? 'px-4 py-5 lg:flex lg:min-h-0 lg:flex-col lg:p-0'
-							: 'px-4 py-5 lg:overflow-x-hidden lg:overflow-y-auto lg:px-10 lg:pt-0 lg:pb-8'
+							: 'px-4 py-5 lg:overflow-x-hidden lg:overflow-y-auto lg:px-0 lg:pt-0 lg:pb-8'
 				} ${aside !== null && !open ? 'max-lg:hidden' : ''}`}
 			>
 				{!scrolls ? (
 					children
 				) : (
-					<div className={full ? 'w-full' : `mx-auto w-full ${pageWidthClass(wide)}`}>
-						{children}
+					<div className="min-h-full lg:overflow-x-clip lg:px-10">
+						<div className={full ? 'w-full' : `mx-auto w-full ${pageWidthClass(wide)}`}>
+							{children}
+						</div>
 					</div>
 				)}
 			</div>
@@ -523,26 +536,30 @@ export function NestedPanes({
 				data-nested-pane
 				data-head-pane={folded ? 'none' : 'nested'}
 				inert={folded}
-				className={`border-line-soft bg-page max-lg:order-2 lg:shrink-0 lg:overflow-x-hidden lg:overflow-y-auto lg:border-r lg:pb-5 ${motion} ${folded ? SIDE_GONE : `lg:px-4 lg:[view-transition-name:stage-nested] ${SIDE_WIDTH}`} ${open ? 'max-lg:hidden' : ''}`}
+				className={`border-line-soft bg-page max-lg:order-2 lg:shrink-0 lg:overflow-x-hidden lg:overflow-y-auto lg:border-r lg:pb-5 ${motion} ${folded ? SIDE_GONE : `lg:[view-transition-name:stage-nested] ${SIDE_WIDTH}`} ${open ? 'max-lg:hidden' : ''}`}
 			>
-				<PaneHeadTools
-					value={
-						<IconButton label={t`收起侧栏（[）`} aria-expanded={!folded} onPress={toggleFold}>
-							<PanelLeftClose aria-hidden />
-						</IconButton>
-					}
-				>
-					<div className={SIDE_CONTENT}>{aside}</div>
-				</PaneHeadTools>
+				<div className="min-h-full lg:overflow-x-clip lg:px-4">
+					<PaneHeadTools
+						value={
+							<IconButton label={t`收起侧栏（[）`} aria-expanded={!folded} onPress={toggleFold}>
+								<PanelLeftClose aria-hidden />
+							</IconButton>
+						}
+					>
+						<div className={SIDE_CONTENT}>{aside}</div>
+					</PaneHeadTools>
+				</div>
 			</section>
 			<div
 				ref={mainRef}
 				data-head-pane="main"
-				className={`min-w-0 max-lg:order-1 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:px-6 lg:pb-8 xl:px-10 ${
+				className={`min-w-0 max-lg:order-1 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:pb-8 ${
 					pageDetail ? '[view-transition-name:stage-detail]' : '[view-transition-name:stage-page]'
 				}`}
 			>
-				<div className={`mx-auto w-full ${pageWidthClass(true)}`}>{children}</div>
+				<div className="min-h-full lg:overflow-x-clip lg:px-6 xl:px-10">
+					<div className={`mx-auto w-full ${pageWidthClass(true)}`}>{children}</div>
+				</div>
 			</div>
 		</div>
 	)

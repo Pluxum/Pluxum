@@ -55,4 +55,8 @@ export interface MarketPlugin extends MarketEntry {
 			readonly affectsCurrent: boolean
 		}
 	>
+	readonly readme?: Readonly<{
+		readonly html: string | null
+		readonly truncated: boolean
+	}> | null
 }

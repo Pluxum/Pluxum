@@ -477,7 +477,7 @@ describe('PluginConfigForm', () => {
 				mode: 'tls',
 				retries: 2,
 			},
-			{ secrets: {}, changedSecretKeys: [], revision: 4 },
+			expect.objectContaining({ secrets: {}, changedSecretKeys: [], revision: 4 }),
 		)
 
 		// Now type a new backupToken and submit again: secret MUST go in meta.secrets, NEVER in value
@@ -496,11 +496,11 @@ describe('PluginConfigForm', () => {
 				mode: 'tls',
 				retries: 2,
 			},
-			{
+			expect.objectContaining({
 				secrets: { backupToken: 'new-token-value' },
 				changedSecretKeys: ['backupToken'],
 				revision: 4,
-			},
+			}),
 		)
 		const submittedValue = onSubmit.mock.calls[1]?.[0]
 		expect(JSON.stringify(submittedValue)).not.toContain('new-token-value')
@@ -600,7 +600,7 @@ describe('PluginConfigForm', () => {
 		})
 		expect(onSubmit).toHaveBeenCalledWith(
 			{ rules: ['x', 1] },
-			{ secrets: {}, changedSecretKeys: [], revision: undefined },
+			expect.objectContaining({ secrets: {}, changedSecretKeys: [], revision: undefined }),
 		)
 
 		// Click Reset after modifying -> restores baseline
@@ -680,7 +680,7 @@ describe('PluginConfigForm', () => {
 			{
 				endpoints: [{ name: 'primary', tls: { ca: 'custom.pem', verify: true } }],
 			},
-			{ secrets: {}, changedSecretKeys: [], revision: undefined },
+			expect.objectContaining({ secrets: {}, changedSecretKeys: [], revision: undefined }),
 		)
 
 		await act(async () => root.unmount())

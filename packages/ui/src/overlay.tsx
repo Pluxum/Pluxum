@@ -258,7 +258,9 @@ export function DialogModal({
 		<>
 			<Modal.Header
 				className={
-					headerAction !== undefined ? 'flex items-center justify-between gap-2' : undefined
+					headerAction !== undefined
+						? 'flex flex-row items-center justify-between gap-2'
+						: undefined
 				}
 			>
 				<Modal.Heading className="text-ink-strong text-heading font-bold">{title}</Modal.Heading>

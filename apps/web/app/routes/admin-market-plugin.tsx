@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { X } from 'lucide-react'
+import { ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { data, redirect, useRevalidator } from 'react-router'
 import {
@@ -222,6 +222,37 @@ export function MarketPluginView({
 				</SectionLabel>
 				<Capabilities capabilities={plugin.capabilities} />
 			</Panel>
+
+			{plugin.readme !== null && plugin.readme !== undefined && plugin.readme.html !== null && (
+				<details
+					open
+					className="group/readme bg-panel border-line-soft self-start rounded-[2px] border"
+				>
+					<summary className="hover:bg-hover active:bg-pressed flex cursor-pointer list-none items-center gap-2 px-4 py-3 -outline-offset-2 transition-colors [&::-webkit-details-marker]:hidden">
+						<ChevronRight
+							aria-hidden
+							size={14}
+							className="text-ink-weak shrink-0 transition-transform group-open/readme:rotate-90"
+						/>
+						<h3 className="section-label">README</h3>
+					</summary>
+					<div className="border-line-soft border-t px-4 py-4 sm:px-5">
+						<div className="post-body" dangerouslySetInnerHTML={{ __html: plugin.readme.html }} />
+						{plugin.readme.truncated && plugin.repositoryUrl !== null && (
+							<p className="border-line-soft mt-4 border-t pt-3 text-meta">
+								<a
+									href={plugin.repositoryUrl}
+									target="_blank"
+									rel="noreferrer nofollow"
+									className="underline"
+								>
+									<Trans>内容过长，到仓库查看完整 README</Trans>
+								</a>
+							</p>
+						)}
+					</div>
+				</details>
+			)}
 
 			{plugin.versions.length > 0 && (
 				<section>
