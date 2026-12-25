@@ -296,9 +296,15 @@ function ReviewDetails({
 						{review.publishedAt === null ? '—' : <Timestamp iso={review.publishedAt} />}
 					</Fact>
 					<Fact label={<Trans>体积</Trans>}>
-						<Trans>
-							{formatBytes(review.totalBytes, i18n.locale)}，{review.fileCount} 个文件
-						</Trans>
+						{(() => {
+							const size = formatBytes(review.totalBytes, i18n.locale)
+							const files = review.fileCount
+							return (
+								<Trans>
+									{size}，{files} 个文件
+								</Trans>
+							)
+						})()}
 					</Fact>
 					<Fact label={<Trans>提供服务</Trans>}>{review.provides ?? '—'}</Fact>
 					<Fact label={<Trans>必需服务</Trans>}>{review.inject.join(', ') || '—'}</Fact>

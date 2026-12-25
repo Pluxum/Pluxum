@@ -1,8 +1,8 @@
-import { LOCALES, type LocaleId } from '@pluxum/domain'
+import { LOCALES } from '@pluxum/domain'
 import { z } from 'zod'
 import {
 	DEFAULT_MAIL_LOCALE,
-	DEFAULT_TEMPLATES,
+	defaultTemplatesFor,
 	MAIL_LOCALES,
 	validTemplate,
 	type MailLocale,
@@ -12,11 +12,9 @@ const SITE_TOKEN = ['siteName'] as const
 const TITLE_TOKENS = ['siteName', 'title'] as const
 const BODY_TOKENS = ['siteName', 'title', 'body'] as const
 
-export const MAIL_LOCALE_LABELS: Record<LocaleId, string> = {
-	...Object.fromEntries(LOCALES.map((locale) => [locale.id, locale.label])),
-	'zh-CN': LOCALES[0].label,
-	en: LOCALES[1].label,
-}
+export const MAIL_LOCALE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+	LOCALES.map((locale) => [locale.id, locale.label]),
+)
 
 function templateField(
 	label: string,
@@ -41,8 +39,31 @@ function templateField(
 		})
 }
 
+function optionalTemplateField(
+	label: string,
+	fallback: string,
+	placeholders: readonly string[],
+	rows?: number,
+) {
+	const tokens = placeholders.map((name) => `{${name}}`).join('、')
+	return z
+		.string()
+		.trim()
+		.max(rows === undefined ? 240 : 4000)
+		.refine((value) => validTemplate(value, placeholders), `可用占位符：${tokens}`)
+		.optional()
+		.meta({
+			title: label,
+			description: `留空用默认。可用：${tokens}`,
+			'x-ui':
+				rows === undefined
+					? { placeholder: fallback }
+					: { widget: 'textarea', placeholder: fallback },
+		})
+}
+
 function templates(locale: MailLocale) {
-	const defaults = DEFAULT_TEMPLATES[locale]
+	const defaults = defaultTemplatesFor(locale)
 	return z
 		.object({
 			notificationSubject: templateField('通知主题', defaults.notificationSubject, TITLE_TOKENS),
@@ -50,12 +71,43 @@ function templates(locale: MailLocale) {
 			viewLabel: templateField('查看按钮', defaults.viewLabel, SITE_TOKEN),
 			footer: templateField('通知页脚', defaults.footer, SITE_TOKEN, 2),
 			settingsLabel: templateField('邮件设置链接', defaults.settingsLabel, SITE_TOKEN),
+			unsubscribeLabel: templateField('退订链接', defaults.unsubscribeLabel, SITE_TOKEN),
 			testSubject: templateField('测试邮件主题', defaults.testSubject, SITE_TOKEN),
 			testBody: templateField('测试邮件正文', defaults.testBody, SITE_TOKEN, 3),
 		})
 		.prefault({})
-		.meta({ title: MAIL_LOCALE_LABELS[locale] })
+		.meta({ title: MAIL_LOCALE_LABELS[locale] ?? locale })
 }
+
+function legacyTemplates(locale: MailLocale) {
+	const defaults = defaultTemplatesFor(locale)
+	return z
+		.object({
+			notificationSubject: optionalTemplateField(
+				'通知主题',
+				defaults.notificationSubject,
+				TITLE_TOKENS,
+			),
+			notificationBody: optionalTemplateField(
+				'通知正文',
+				defaults.notificationBody,
+				BODY_TOKENS,
+				4,
+			),
+			viewLabel: optionalTemplateField('查看按钮', defaults.viewLabel, SITE_TOKEN),
+			footer: optionalTemplateField('通知页脚', defaults.footer, SITE_TOKEN, 2),
+			settingsLabel: optionalTemplateField('邮件设置链接', defaults.settingsLabel, SITE_TOKEN),
+			unsubscribeLabel: optionalTemplateField('退订链接', defaults.unsubscribeLabel, SITE_TOKEN),
+			testSubject: optionalTemplateField('测试邮件主题', defaults.testSubject, SITE_TOKEN),
+			testBody: optionalTemplateField('测试邮件正文', defaults.testBody, SITE_TOKEN, 3),
+		})
+		.optional()
+		.meta({ 'x-ui': { hidden: true } })
+}
+
+const templatesShape = Object.fromEntries(
+	LOCALES.map((locale) => [locale.id, templates(locale.id)]),
+)
 
 /**
  * SMTP settings. The password is not configuration: it lives in this plugin's secret record
@@ -131,8 +183,10 @@ export const ForumMailConfig = z.object({
 			title: '默认邮件语言',
 			'x-ui': { enumLabels: MAIL_LOCALE_LABELS },
 		}),
-	templatesZhCN: templates('zh-CN'),
-	templatesEn: templates('en'),
+	templates: z.object(templatesShape).prefault({}).meta({ title: '邮件模板' }),
+	// Legacy fields kept hidden so previously saved configs and callers continue to validate.
+	templatesZhCN: legacyTemplates('zh-CN'),
+	templatesEn: legacyTemplates('en'),
 })
 export type ForumMailConfig = z.infer<typeof ForumMailConfig>
 

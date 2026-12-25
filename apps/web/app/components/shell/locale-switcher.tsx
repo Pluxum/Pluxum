@@ -1,4 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
+import { NativeSelect } from '@pluxum/ui'
 import { useRevalidator } from 'react-router'
 
 import { isLocaleId, LOCALES, localeCookie, type LocaleId } from '../../lib/locale'
@@ -9,9 +10,9 @@ function rememberLocale(id: LocaleId) {
 }
 
 /**
- * The interface languages as a row of buttons. Choosing one writes the cookie in the browser and
- * revalidates the root loader, which then sends the new catalog; the server reads the same cookie
- * on the next request, so server-rendered pages come out in the chosen language.
+ * The interface languages as a row of buttons (up to 3) or a compact select (4+). Choosing one
+ * writes the cookie in the browser and revalidates the root loader, which then sends the new
+ * catalog; the server reads the same cookie on the next request.
  */
 export function LocaleSwitcher({ className }: { className?: string }) {
 	const { t, i18n } = useLingui()
@@ -22,6 +23,28 @@ export function LocaleSwitcher({ className }: { className?: string }) {
 		if (id === current) return
 		rememberLocale(id)
 		void revalidator.revalidate()
+	}
+
+	if (LOCALES.length > 3) {
+		return (
+			<div className={`text-meta flex items-center ${className ?? ''}`}>
+				<NativeSelect
+					aria-label={t`语言`}
+					value={current ?? ''}
+					onChange={(event) => {
+						const next = event.currentTarget.value
+						if (isLocaleId(next)) choose(next)
+					}}
+					className="h-6 py-0 text-meta"
+				>
+					{LOCALES.map((locale) => (
+						<option key={locale.id} value={locale.id} lang={locale.id}>
+							{locale.label}
+						</option>
+					))}
+				</NativeSelect>
+			</div>
+		)
 	}
 
 	return (
@@ -38,8 +61,8 @@ export function LocaleSwitcher({ className }: { className?: string }) {
 						type="button"
 						lang={locale.id}
 						aria-pressed={selected}
-						aria-label={locale.short}
-						title={locale.short}
+						aria-label={locale.label}
+						title={locale.label}
 						onClick={() => choose(locale.id)}
 						className={`cursor-pointer min-w-7 rounded-[2px] border px-1.5 py-0.5 text-center transition-colors ${
 							selected

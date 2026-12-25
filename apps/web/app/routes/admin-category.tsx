@@ -8,6 +8,7 @@ import { data } from 'react-router'
 import type { Route } from './+types/admin-category'
 import { choiceOf, Check, valueOfChoice, type GrantChoice } from '../components/admin/fields'
 import { Members } from '../components/admin/members'
+import { localizedCategoryName } from '../components/admin/localized-fields'
 import { GrantSaveBar } from '../components/admin/save-bar'
 import { Button, Crumbs, Panel, SectionLabel, NativeSelect } from '@pluxum/ui'
 import {
@@ -22,6 +23,7 @@ import {
 } from '../lib/admin'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { i18nFromRequest } from '../lib/i18n.server'
+import { permissionNodeLabel } from '../lib/permission-labels'
 import { t as tm } from '@lingui/core/macro'
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -40,12 +42,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export default function AdminCategoryRoute({ loaderData, params }: Route.ComponentProps) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const { view, category, members } = loaderData
 	return (
 		<div className="flex flex-col gap-8">
 			<div>
-				<Crumbs items={[{ label: t`站点`, to: '/admin/site' }, { label: category.name }]} />
+				<Crumbs
+					items={[
+						{ label: t`站点`, to: '/admin/site' },
+						{ label: localizedCategoryName(category, i18n.locale) },
+					]}
+				/>
 				<Matrix key={params.categoryId} view={view} categoryId={category.id} />
 			</div>
 			<section>
@@ -202,7 +209,7 @@ function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string 
 									title={node.node}
 									className="text-ink min-w-28 px-3 py-1.5 font-normal"
 								>
-									{node.label}
+									{permissionNodeLabel(i18n, node)}
 								</th>
 								{roles.map((role) => {
 									if (role.id === 'guest' && !node.guestAllowed) {
@@ -213,7 +220,7 @@ function Matrix({ view, categoryId }: { view: AdminRolesDto; categoryId: string 
 									const choice = choiceOf(draftedGrant(view, draft, role.id, node.node, categoryId))
 									const allowed = previewRole(model, role.id, node.node, categoryId).value
 									const name = roleName(role.id)
-									const label = node.label
+									const label = permissionNodeLabel(i18n, node)
 									return (
 										<td key={role.id} className="px-1.5 py-1.5">
 											<NativeSelect

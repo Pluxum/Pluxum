@@ -1,6 +1,7 @@
 import type { RoleId } from './permissions.ts'
 import type { ErrorKey, ErrorParams } from './errors.ts'
 import type { NoticeKey, NoticeParams } from './notices.ts'
+import type { CategoryI18n, LocalizedStrings, RoleI18n, SiteI18n } from './locales.ts'
 
 // Wire shapes shared by forum-api and the frontend. Timestamps are ISO 8601 strings.
 
@@ -16,7 +17,9 @@ export type PaletteCommandDto = Readonly<{
 	/** `<contributor>.<command>`, unique. */
 	id: string
 	label: string
+	labelI18n?: LocalizedStrings
 	group: string
+	groupI18n?: LocalizedStrings
 	keywords: string[]
 	/** A forum path or an http(s) URL. */
 	href: string
@@ -45,6 +48,7 @@ export type CategoryDto = Readonly<{
 	slug: string
 	name: string
 	description: string
+	i18n?: CategoryI18n
 	position: number
 	kind: CategoryKind
 	threadCount: number
@@ -75,6 +79,7 @@ export type UserRolesDto = Readonly<{
 export type RoleDto = Readonly<{
 	id: string
 	name: string
+	i18n?: RoleI18n
 	weight: number
 	/** CSS colour of the badge (`#rrggbb`), or null for the default one. */
 	color: string | null
@@ -289,6 +294,7 @@ export type CategorySummaryDto = Readonly<{
 	id: string
 	slug: string
 	name: string
+	i18n?: CategoryI18n
 }>
 
 export type RecentThreadDto = ThreadDto &
@@ -445,12 +451,12 @@ export function isFooterIcon(value: unknown): value is FooterIcon {
 }
 
 /** A link in the site footer. `href` is a forum path (`/...`) or an http(s) URL. */
-export type FooterLinkDto = Readonly<{ label: string; href: string }>
+export type FooterLinkDto = Readonly<{ label: string; labelI18n?: LocalizedStrings; href: string }>
 
 /** Footer links, merged across contributors. */
 export type FooterLinksDto = Readonly<{
 	/** Columns of text links; contributors naming the same title share one column. */
-	groups: Array<Readonly<{ title: string; links: FooterLinkDto[] }>>
+	groups: Array<Readonly<{ title: string; titleI18n?: LocalizedStrings; links: FooterLinkDto[] }>>
 	/** Icon-only links in the footer's bottom row. */
 	icons: Array<FooterLinkDto & Readonly<{ icon: FooterIcon }>>
 }>
@@ -460,6 +466,8 @@ export type FooterDto = FooterLinksDto &
 	Readonly<{
 		/** Short lines in the bottom row: licence, filing number, copyright, ... */
 		notes: string[]
+		/** Per-locale overrides aligned with `notes`. */
+		notesI18n?: Readonly<Record<string, readonly string[]>>
 		/** Whether to show the built-in "站内" column (forum pages) before the link columns. */
 		siteLinks: boolean
 	}>
@@ -488,6 +496,8 @@ export type SiteDto = Readonly<{
 	tagline: string
 	/** The home page's meta description. */
 	description: string
+	/** Optional per-locale overrides for `name`, `tagline`, and `description`. */
+	i18n?: SiteI18n
 	/** The theme a visitor sees until they pick one. */
 	defaultTheme: ThemeId
 	/** Forum-relative URLs of uploaded brand images; null keeps the built-in one. */
@@ -503,6 +513,8 @@ export type MetaDto = Readonly<{
 		provider: boolean
 		/** The provider button's text set by the operator; null keeps the web app's wording. */
 		providerLabel: string | null
+		/** Optional per-locale overrides for `providerLabel`. */
+		providerLabelI18n?: LocalizedStrings
 		/** Sign-in with email and password (the Pluxum Accounts plugin is running). */
 		password: boolean
 	}>

@@ -1,3 +1,4 @@
+import { pickLocalizedString } from '@pluxum/domain'
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -7,7 +8,7 @@ import type { Advisory, Capabilities as Declared, CatalogEntry, Finding } from '
 import type { AdvisoryLevel, FindingCode } from '../shared.ts'
 
 export function localized(text: Readonly<Record<string, string>>, locale: string): string {
-	return text[locale] ?? text.en ?? Object.values(text)[0] ?? ''
+	return pickLocalizedString(text, locale) ?? ''
 }
 
 export const LEVELS: Readonly<

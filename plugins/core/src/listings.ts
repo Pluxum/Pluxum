@@ -1,4 +1,4 @@
-import type { CategoryDto, ThreadDto, UserDto } from '@pluxum/domain'
+import { isLocalizedMap, type CategoryDto, type ThreadDto, type UserDto } from '@pluxum/domain'
 
 /**
  * Read models the core keeps in the cache (see `cache.ts`), before extension data is attached.
@@ -75,6 +75,7 @@ function isCategory(value: unknown): value is CategoryDto {
 	return (
 		isFields(value) &&
 		hasStrings(value, ['id', 'slug', 'name', 'description']) &&
+		(value.i18n === undefined || isLocalizedMap(value.i18n)) &&
 		(value.kind === 'board' || value.kind === 'stream') &&
 		Number.isSafeInteger(value.position) &&
 		isCount(value.threadCount) &&

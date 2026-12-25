@@ -51,6 +51,10 @@ class FakeAuth extends definePlugin({
 		return null
 	}
 
+	providerLabelI18n(): undefined {
+		return undefined
+	}
+
 	beginLogin(): Promise<AuthResult<StartedLogin>> {
 		return Promise.resolve(Result.err({ code: 'unavailable', message: 'not used' }))
 	}
@@ -232,6 +236,7 @@ async function boot(
 		origin: string | null = ORIGIN,
 		cookie: string | null = null,
 		address = '203.0.113.7',
+		extraHeaders: Record<string, string> = {},
 	) => {
 		const response = await service.fetch(
 			new Request(`http://pluxum.test/api/forum/accounts${path}`, {
@@ -241,6 +246,7 @@ async function boot(
 					'x-forwarded-for': address,
 					...(origin === null ? {} : { origin }),
 					...(cookie === null ? {} : { cookie }),
+					...extraHeaders,
 				},
 				body: payload === undefined ? undefined : JSON.stringify(payload),
 			}),
@@ -675,5 +681,79 @@ describe('email verification', () => {
 		})
 		expect(await canPost(plain.body.userId)).toBe(true)
 		expect((await env.as(plain.body.userId).get('/me')).body.account.emailVerified).toBe(true)
+	})
+
+	it('sends single-language verification and reset emails matching cookie or Accept-Language', async () => {
+		await using env = await boot()
+		const mails: Array<{ to: string; subject: string; text: string }> = []
+		env.auth.registerMailer({
+			canSend: () => true,
+			sendTransactional: (mail) => {
+				mails.push(mail)
+				return true
+			},
+		})
+		await env.harness.runtime.updateConfig('core', {
+			site: {
+				name: 'Pluxum',
+				i18n: { en: { name: 'Pluxum EN' } },
+			},
+		})
+
+		// Default (no cookie, no Accept-Language) -> Chinese only.
+		await env.send('/register', {
+			email: 'zh@example.com',
+			password: 'password one',
+			displayName: 'ZhUser',
+		})
+		// Explicit forum_locale=en cookie -> English only with localized site name.
+		await env.send(
+			'/register',
+			{ email: 'en-cookie@example.com', password: 'password one', displayName: 'EnCookie' },
+			ORIGIN,
+			'forum_locale=en',
+		)
+		// Accept-Language header -> English only.
+		await env.send(
+			'/register',
+			{ email: 'en-header@example.com', password: 'password one', displayName: 'EnHeader' },
+			ORIGIN,
+			null,
+			'203.0.113.8',
+			{ 'accept-language': 'en-US,en;q=0.9' },
+		)
+		// Reset request honors Accept-Language as well.
+		await env.send(
+			'/reset-request',
+			{ email: 'en-header@example.com' },
+			ORIGIN,
+			null,
+			'203.0.113.9',
+			{ 'accept-language': 'en-GB,en;q=0.8' },
+		)
+
+		const zhVerify = mails.find((m) => m.to === 'zh@example.com')
+		const enCookieVerify = mails.find((m) => m.to === 'en-cookie@example.com')
+		const enHeaderVerify = mails.find(
+			(m) => m.to === 'en-header@example.com' && m.text.includes('verify-email'),
+		)
+		const enReset = mails.find(
+			(m) => m.to === 'en-header@example.com' && m.text.includes('reset-password'),
+		)
+
+		expect(zhVerify?.subject).toBe('Pluxum 验证邮箱')
+		expect(zhVerify?.subject).not.toContain(' / ')
+		expect(zhVerify?.text).not.toContain('Verify your email')
+
+		expect(enCookieVerify?.subject).toBe('Verify your email on Pluxum EN')
+		expect(enCookieVerify?.subject).not.toContain(' / ')
+		expect(enCookieVerify?.text).not.toContain('验证')
+
+		expect(enHeaderVerify?.subject).toBe('Verify your email on Pluxum EN')
+		expect(enHeaderVerify?.text).not.toContain('验证')
+
+		expect(enReset?.subject).toBe('Reset your Pluxum EN password')
+		expect(enReset?.subject).not.toContain(' / ')
+		expect(enReset?.text).not.toContain('重设')
 	})
 })

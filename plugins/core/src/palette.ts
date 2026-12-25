@@ -1,6 +1,8 @@
 import {
 	isPermissionNode,
 	isSignedIn,
+	pruneLocalizedStrings,
+	sanitizeLocalizedStrings,
 	type PaletteCommandDto,
 	type Principal,
 } from '@pluxum/domain'
@@ -65,13 +67,27 @@ export class PaletteCommandRegistry {
 					`Palette command "${id}.${commandId}" names an invalid permission: ${String(permission)}`,
 				)
 			}
+			const labelI18n =
+				command.labelI18n === undefined
+					? undefined
+					: pruneLocalizedStrings(
+							sanitizeLocalizedStrings(command.labelI18n, PALETTE_LABEL_MAX) ?? undefined,
+						)
+			const groupI18n =
+				command.groupI18n === undefined
+					? undefined
+					: pruneLocalizedStrings(
+							sanitizeLocalizedStrings(command.groupI18n, PALETTE_GROUP_MAX) ?? undefined,
+						)
 			return {
 				id: `${id}.${commandId}`,
 				label: checkText(id, 'label', command.label, PALETTE_LABEL_MAX),
+				...(labelI18n === undefined ? {} : { labelI18n }),
 				group:
 					command.group === undefined
 						? DEFAULT_GROUP
 						: checkText(id, 'group', command.group, PALETTE_GROUP_MAX),
+				...(groupI18n === undefined ? {} : { groupI18n }),
 				keywords: keywords.map((word: string) =>
 					checkText(id, 'keyword', word, PALETTE_KEYWORD_MAX),
 				),

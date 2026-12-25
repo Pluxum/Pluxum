@@ -1,5 +1,14 @@
 import type { ForumApiService, ForumAuth, ForumResult } from '@pluxum/core'
-import { failure, type ForumNotification, type Principal } from '@pluxum/domain'
+import {
+	DEFAULT_LOCALE,
+	failure,
+	isLocaleId,
+	LOCALE_IDS,
+	localeFallbackChain,
+	pickLocalizedFields,
+	type ForumNotification,
+	type Principal,
+} from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { and, desc, eq, notInArray } from 'drizzle-orm'
@@ -34,8 +43,21 @@ export const SUBSCRIPTIONS_PER_USER = 20
 /** How long a push service keeps trying to reach a browser that is offline. */
 const TTL_SECONDS = 24 * 3600
 
-export const PushLocale = z.enum(['zh-CN', 'en'])
+export const PushLocale = z.enum(LOCALE_IDS)
 export type PushLocale = z.infer<typeof PushLocale>
+
+const PUSH_TEST_BODY: Partial<Record<string, string>> & Record<'zh-CN' | 'en', string> = {
+	'zh-CN': '通知已开启。',
+	en: 'Notifications are on.',
+}
+
+function pushTestBodyFor(locale: string): string {
+	for (const candidate of localeFallbackChain(locale)) {
+		const found = PUSH_TEST_BODY[candidate]
+		if (found !== undefined) return found
+	}
+	return PUSH_TEST_BODY[DEFAULT_LOCALE]
+}
 
 /** What a browser learns about push: whether the forum sends it, and whether this browser gets it. */
 export const PushState = z.object({
@@ -283,11 +305,16 @@ export class ForumPushPlugin extends definePlugin({
 			.from(pushSubscriptions)
 			.where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId)))
 		if (row === undefined) return Result.err(failure('invalid', 'request.invalid'))
-		const locale: PushLocale = row.locale === 'en' ? 'en' : 'zh-CN'
-		const site = this.forum.site().name
+		const locale: PushLocale = isLocaleId(row.locale) ? row.locale : DEFAULT_LOCALE
+		const siteInfo = this.forum.site()
+		const site = pickLocalizedFields(
+			{ name: siteInfo.name, tagline: siteInfo.tagline, description: siteInfo.description },
+			siteInfo.i18n,
+			locale,
+		).name
 		const sent = await this.sendTo(row, {
 			title: site,
-			body: locale === 'en' ? 'Notifications are on.' : '通知已开启',
+			body: pushTestBodyFor(locale),
 			url: '/notifications',
 			tag: 'forum-push-test',
 		})
@@ -304,7 +331,10 @@ export class ForumPushPlugin extends definePlugin({
 		// Push services can be slow; the forum does not wait for them.
 		const job = Promise.allSettled(
 			rows.map((row) =>
-				this.sendTo(row, pushMessage(notification, row.locale === 'en' ? 'en' : 'zh-CN')),
+				this.sendTo(
+					row,
+					pushMessage(notification, isLocaleId(row.locale) ? row.locale : DEFAULT_LOCALE),
+				),
 			),
 		).then(() => undefined)
 		this.sending.add(job)

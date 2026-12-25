@@ -90,7 +90,14 @@ export type ConfigSchema<TInput = unknown, TOutput = TInput> = StandardSchemaV1<
 	StandardJSONSchemaV1<TInput, TOutput>
 
 export type UiControl = 'select' | 'segmented' | 'radio'
-export type UiWidget = 'text' | 'textarea' | 'password' | 'url' | 'number' | 'switch'
+export type UiWidget =
+	| 'text'
+	| 'textarea'
+	| 'password'
+	| 'url'
+	| 'number'
+	| 'switch'
+	| 'locale-group'
 
 export interface UiMeta {
 	readonly placeholder?: string
@@ -109,10 +116,20 @@ export interface UiMeta {
 	readonly secretTarget?: string
 }
 
+export interface JsonSchemaLocaleMeta {
+	readonly title?: string
+	readonly description?: string
+	readonly placeholder?: string
+	readonly itemLabel?: string
+	readonly addLabel?: string
+	readonly enumLabels?: Readonly<Record<string, string>>
+}
+
 export interface JsonSchemaFieldMeta {
 	readonly title?: string
 	readonly description?: string
 	readonly 'x-ui'?: UiMeta
+	readonly 'x-i18n'?: Readonly<Record<string, JsonSchemaLocaleMeta>>
 }
 
 /** Converts a Standard JSON Schema into a plain JSON Schema object for `/admin` forms. */

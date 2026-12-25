@@ -7,7 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import { scopeName, sourceText, tierName, useRoleName } from '../../lib/admin'
+import { scopeName, sourceText, tierName, useAdminNames, useRoleName } from '../../lib/admin'
 import { apiErrorTextOfBody } from '@pluxum/ui'
 import { Button, FormError, Panel, Tag, NativeSelect } from '@pluxum/ui'
 import { NodeSelect, ScopeSelect, Segmented, UserPicker, type PickedUser } from './fields'
@@ -29,10 +29,7 @@ export function PermissionCheck({
 	const [node, setNode] = useState('category.view')
 	const [categoryId, setCategoryId] = useState<string | null>(null)
 
-	const names = {
-		role: roleName,
-		category: (id: string) => view.categories.find((item) => item.id === id)?.name ?? id,
-	}
+	const names = useAdminNames(view)
 	const target: AdminPermissionCheckTarget | null =
 		userId !== undefined
 			? { kind: 'user', userId }

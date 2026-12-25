@@ -1,29 +1,23 @@
 // The interface languages. Pure helpers (no Lingui import) so the server loader, the browser and
 // the tests all read a request's language the same way. Catalogs live in app/locales/<id>.po.
 
-import { DEFAULT_LOCALE, isLocaleId, LOCALES, type LocaleId } from '@pluxum/domain'
-import { formatPreferenceCookie, readCookie } from './cookies'
+import {
+	DEFAULT_LOCALE,
+	isLocaleId,
+	LOCALES,
+	localeFromHeaders,
+	type LocaleId,
+} from '@pluxum/domain'
+import { formatPreferenceCookie } from './cookies'
 
 export { DEFAULT_LOCALE, isLocaleId, LOCALES, type LocaleId }
 
 /** Cookie that remembers the visitor's language, so server-rendered pages come out right first time. */
 export const LOCALE_COOKIE = 'forum_locale'
 
-/** The first supported language in an Accept-Language header (`en-US,en;q=0.9` → `en`). */
-function fromAcceptLanguage(header: string): LocaleId | null {
-	for (const part of header.split(',')) {
-		const tag = part.split(';')[0]?.trim().toLowerCase() ?? ''
-		if (tag === 'zh' || tag.startsWith('zh-')) return 'zh-CN'
-		if (tag === 'en' || tag.startsWith('en-')) return 'en'
-	}
-	return null
-}
-
 /** The language the request asks for: its cookie, else its Accept-Language, else the default. */
 export function localeFromRequest(request: Pick<Request, 'headers'>): LocaleId {
-	const value = readCookie(request.headers.get('cookie'), LOCALE_COOKIE)
-	if (isLocaleId(value)) return value
-	return fromAcceptLanguage(request.headers.get('accept-language') ?? '') ?? DEFAULT_LOCALE
+	return localeFromHeaders(request.headers, LOCALE_COOKIE)
 }
 
 export function localeCookie(id: LocaleId): string {

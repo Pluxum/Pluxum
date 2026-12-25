@@ -15,6 +15,10 @@ msgstr "、"
 msgid "“{name}”超过 {maxSize}"
 msgstr "“{name}”超过 {maxSize}"
 
+#: app/lib/config-schema-i18n.ts
+msgid "(回复+互动) / (小时+2)^n，越大新帖越靠前"
+msgstr "(回复+互动) / (小时+2)^n，越大新帖越靠前"
+
 #: app/components/admin/page-conflicts.tsx
 msgid "（扩展 {extId}）"
 msgstr "（扩展 {extId}）"
@@ -55,12 +59,6 @@ msgstr "{0} 次 · {1} 错误"
 msgid "{0} 项待处理"
 msgstr "{0} 项待处理"
 
-#. placeholder {0}: formatBytes(review.totalBytes, i18n.locale)
-#. placeholder {1}: review.fileCount
-#: app/routes/admin-plugin-install.tsx
-msgid "{0}，{1} 个文件"
-msgstr "{0}，{1} 个文件"
-
 #. placeholder {0}: roleName(candidate.id)
 #: app/components/admin/role-form.tsx
 msgid "{0}（权重过高，需取消或调高权重）"
@@ -70,62 +68,77 @@ msgstr "{0}（权重过高，需取消或调高权重）"
 msgid "{accepted}，单个不超过 {maxSize}"
 msgstr "{accepted}，单个不超过 {maxSize}"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 从你的回复分叉出了新主题《{title}》"
 msgstr "{actor} 从你的回复分叉出了新主题《{title}》"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 关注了你"
 msgstr "{actor} 关注了你"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 回复了你的主题《{title}》"
 msgstr "{actor} 回复了你的主题《{title}》"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 回复了你的动态"
 msgstr "{actor} 回复了你的动态"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 在《{title}》中回复了你"
 msgstr "{actor} 在《{title}》中回复了你"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 在《{title}》中提到了你"
 msgstr "{actor} 在《{title}》中提到了你"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 在动态中回复了你"
 msgstr "{actor} 在动态中回复了你"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 在动态中提到了你"
 msgstr "{actor} 在动态中提到了你"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 批注了你在《{title}》中的帖子"
 msgstr "{actor} 批注了你在《{title}》中的帖子"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 批注了你的动态"
 msgstr "{actor} 批注了你的动态"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 的收藏夹「{name}」有新内容"
 msgstr "{actor} 的收藏夹「{name}」有新内容"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 给你发了私信"
 msgstr "{actor} 给你发了私信"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 转发了你的帖子"
 msgstr "{actor} 转发了你的帖子"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 采纳了你在《{title}》中的回答，获得 {amount} 积分悬赏"
 msgstr "{actor} 采纳了你在《{title}》中的回答，获得 {amount} 积分悬赏"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "{actor} 采纳了你的回答"
 msgstr "{actor} 采纳了你的回答"
@@ -422,6 +435,10 @@ msgstr "{sendKeys} 回复"
 msgid "{siteName} 首页"
 msgstr "{siteName} 首页"
 
+#: app/routes/admin-plugin-install.tsx
+msgid "{size}，{files} 个文件"
+msgstr "{size}，{files} 个文件"
+
 #: app/components/palette/command-palette.tsx
 #: app/routes/home.tsx
 #: app/routes/user.tsx
@@ -511,9 +528,25 @@ msgstr "「定时发布」到时间后才会自动发出主题，此前仅自己
 msgid "「时间胶囊」立即建立主题但严格封存正文，直到到期自动解封。"
 msgstr "「时间胶囊」立即建立主题但严格封存正文，直到到期自动解封。"
 
+#: app/lib/config-schema-i18n.ts
+msgid "「有用」的热度"
+msgstr "「有用」的热度"
+
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "@user@mastodon.social"
 msgstr "@user@mastodon.social"
+
+#: app/lib/config-schema-i18n.ts
+msgid "@提及"
+msgstr "@提及"
+
+#: app/lib/config-schema-i18n.ts
+msgid "/ 站内 · http(s) 外链 · mailto:/tel:/sms:"
+msgstr "/ 站内 · http(s) 外链 · mailto:/tel:/sms:"
+
+#: app/lib/config-schema-i18n.ts
+msgid "/c/general、https://… 或 mailto:…"
+msgstr "/c/general、https://… 或 mailto:…"
 
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgid "<0>{followers}</0> 粉丝"
@@ -522,6 +555,14 @@ msgstr "<0>{followers}</0> 粉丝"
 #: ../../plugins/market/src/web/review.tsx
 msgid "<1.2.3 或 *"
 msgstr "<1.2.3 或 *"
+
+#: app/lib/config-schema-i18n.ts
+msgid "0 不限"
+msgstr "0 不限"
+
+#: app/lib/config-schema-i18n.ts
+msgid "0 至 23 点"
+msgstr "0 至 23 点"
 
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "1 小时"
@@ -580,6 +621,10 @@ msgstr "API 服务"
 msgid "Bot"
 msgstr "Bot"
 
+#: app/lib/permission-labels.ts
+msgid "Bot 与开发者"
+msgstr "Bot 与开发者"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "Bot 名称"
 msgstr "Bot 名称"
@@ -587,6 +632,14 @@ msgstr "Bot 名称"
 #: app/lib/admin-catalog.ts
 msgid "Bot、Webhook 与 AI 辅助"
 msgstr "Bot、Webhook 与 AI 辅助"
+
+#: app/lib/config-schema-i18n.ts
+msgid "Dusk（暗）"
+msgstr "Dusk（暗）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "Frost（亮）"
+msgstr "Frost（亮）"
 
 #: app/lib/admin-catalog.ts
 msgid "HTTP 入口与路由分发"
@@ -599,6 +652,10 @@ msgstr "JSON 格式不正确"
 #: app/routes/admin-audit.tsx
 msgid "JSON（当前页）"
 msgstr "JSON（当前页）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "LLM 模型名称"
+msgstr "LLM 模型名称"
 
 #: app/lib/admin-catalog.ts
 msgid "Markdown 渲染"
@@ -615,6 +672,10 @@ msgstr "Markdown 解析与消毒"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "MCP Streamable HTTP 接口"
 msgstr "MCP Streamable HTTP 接口"
+
+#: app/lib/config-schema-i18n.ts
+msgid "Nord（暗）"
+msgstr "Nord（暗）"
 
 #: app/lib/plugin-install.ts
 msgid "npm 上没有这个包或版本"
@@ -639,9 +700,21 @@ msgstr "npm 发布账号：{publisher}"
 msgid "npm 发布账号从 {previous} 变成了 {next}"
 msgstr "npm 发布账号从 {previous} 变成了 {next}"
 
+#: app/lib/config-schema-i18n.ts
+msgid "OIDC Client Secret"
+msgstr "OIDC Client Secret"
+
+#: app/lib/config-schema-i18n.ts
+msgid "OIDC 用户标识（sub），登录即授管理员"
+msgstr "OIDC 用户标识（sub），登录即授管理员"
+
 #: app/lib/admin-catalog.ts
 msgid "Open Graph 分享图"
 msgstr "Open Graph 分享图"
+
+#: app/lib/config-schema-i18n.ts
+msgid "OpenAI 兼容 API Base URL"
+msgstr "OpenAI 兼容 API Base URL"
 
 #: ../../plugins/market/src/web/labels.tsx
 msgid "OSV 漏洞库有记录"
@@ -659,34 +732,114 @@ msgstr "PNG、JPEG、WebP 或 GIF，不超过 {maxSize}（动图仅保留首帧�
 msgid "Redis"
 msgstr "Redis"
 
+#: app/lib/config-schema-i18n.ts
+msgid "Redis 连接"
+msgstr "Redis 连接"
+
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
 msgid "Redis 连通性检查"
 msgstr "Redis 连通性检查"
 
+#: app/lib/config-schema-i18n.ts
+msgid "Sand（亮）"
+msgstr "Sand（亮）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "SEO 摘要"
+msgstr "SEO 摘要"
+
+#: app/lib/config-schema-i18n.ts
+msgid "SMTP 密码"
+msgstr "SMTP 密码"
+
+#: app/lib/config-schema-i18n.ts
+msgid "SMTP 服务器"
+msgstr "SMTP 服务器"
+
 #: app/lib/admin-catalog.ts
 msgid "SMTP 邮件发送"
 msgstr "SMTP 邮件发送"
+
+#: app/lib/config-schema-i18n.ts
+msgid "STARTTLS（连接后升级，必须成功）"
+msgstr "STARTTLS（连接后升级，必须成功）"
 
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL0 新手"
 msgstr "TL0 新手"
 
+#: app/lib/config-schema-i18n.ts
+msgid "TL0 每小时最多发帖/回复"
+msgstr "TL0 每小时最多发帖/回复"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TL0 禁止发表外链"
+msgstr "TL0 禁止发表外链"
+
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL1 基本成员"
 msgstr "TL1 基本成员"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TL1 所需访问天数"
+msgstr "TL1 所需访问天数"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TL1 所需阅读主题数"
+msgstr "TL1 所需阅读主题数"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TL1 所需阅读秒数"
+msgstr "TL1 所需阅读秒数"
 
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL1 解锁外链权限"
 msgstr "TL1 解锁外链权限"
 
+#: app/lib/config-schema-i18n.ts
+msgid "TL2 所需发帖数"
+msgstr "TL2 所需发帖数"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TL2 所需获赞数"
+msgstr "TL2 所需获赞数"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TL2 所需访问天数"
+msgstr "TL2 所需访问天数"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TL2 所需阅读主题数"
+msgstr "TL2 所需阅读主题数"
+
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL2 活跃成员"
 msgstr "TL2 活跃成员"
 
+#: app/lib/config-schema-i18n.ts
+msgid "TL3 所需发帖数"
+msgstr "TL3 所需发帖数"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TL3 所需获赞数"
+msgstr "TL3 所需获赞数"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TL3 所需访问天数"
+msgstr "TL3 所需访问天数"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TL3 所需阅读主题数"
+msgstr "TL3 所需阅读主题数"
+
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "TL3 核心成员"
 msgstr "TL3 核心成员"
+
+#: app/lib/config-schema-i18n.ts
+msgid "TLS（连接即加密）"
+msgstr "TLS（连接即加密）"
 
 #: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-safety.tsx
@@ -718,6 +871,11 @@ msgstr "Wiki"
 msgid "Wiki 协作主楼"
 msgstr "Wiki 协作主楼"
 
+#: app/lib/config-schema-i18n.ts
+#: app/lib/permission-labels.ts
+msgid "Wiki 楼"
+msgstr "Wiki 楼"
+
 #: app/lib/admin-catalog.ts
 msgid "Worker 池"
 msgstr "Worker 池"
@@ -734,6 +892,10 @@ msgstr "一对一私信"
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 msgid "一段时间没来时，把错过的内容发到邮箱"
 msgstr "一段时间没来时，把错过的内容发到邮箱"
+
+#: app/lib/config-schema-i18n.ts
+msgid "一直未回来时间隔逐次翻倍，连发 3 封后停止"
+msgstr "一直未回来时间隔逐次翻倍，连发 3 封后停止"
 
 #: app/lib/hotkeys.ts
 msgid "上一个主题"
@@ -762,6 +924,10 @@ msgstr "上传失败，请重试"
 #: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "上传头像"
 msgstr "上传头像"
+
+#: app/lib/permission-labels.ts
+msgid "上传帖子附件"
+msgstr "上传帖子附件"
 
 #: ../../plugins/market/src/web/review.tsx
 msgid "上架"
@@ -796,6 +962,14 @@ msgstr "上次检查失败，仍在使用已有的清单：{0}"
 #: app/routes/admin-site.tsx
 msgid "上移 {name}"
 msgstr "上移 {name}"
+
+#: app/lib/config-schema-i18n.ts
+msgid "上限 20 MiB"
+msgstr "上限 20 MiB"
+
+#: app/lib/config-schema-i18n.ts
+msgid "上限 5 MiB"
+msgstr "上限 5 MiB"
 
 #: app/lib/hotkeys.ts
 msgid "下一个主题"
@@ -854,6 +1028,22 @@ msgstr "下载并审阅"
 msgid "不允许跨站请求"
 msgstr "不允许跨站请求"
 
+#: app/lib/config-schema-i18n.ts
+msgid "不加密（只用于本机中继）"
+msgstr "不加密（只用于本机中继）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "不区分大小写与全半角"
+msgstr "不区分大小写与全半角"
+
+#: app/lib/permission-labels.ts
+msgid "不受写入限频"
+msgstr "不受写入限频"
+
+#: app/lib/permission-labels.ts
+msgid "不受对方「谁能私信我」设置的限制"
+msgstr "不受对方「谁能私信我」设置的限制"
+
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
 msgid "不可用"
@@ -862,6 +1052,10 @@ msgstr "不可用"
 #: app/lib/admin-p4.ts
 msgid "不在可选范围内"
 msgstr "不在可选范围内"
+
+#: app/lib/config-schema-i18n.ts
+msgid "不影响主题和回复"
+msgstr "不影响主题和回复"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "不截止"
@@ -924,6 +1118,10 @@ msgstr "不能移除最后一位管理员"
 msgid "不能给自己发私信"
 msgstr "不能给自己发私信"
 
+#: app/lib/config-schema-i18n.ts
+msgid "不需要"
+msgstr "不需要"
+
 #: app/components/forum/post-history.tsx
 msgid "与上一版的差异"
 msgstr "与上一版的差异"
@@ -935,6 +1133,10 @@ msgstr "丢弃"
 #: app/components/dock/composer-dock.tsx
 msgid "丢弃并关闭"
 msgstr "丢弃并关闭"
+
+#: app/lib/config-schema-i18n.ts
+msgid "两次回顾的最短间隔天数"
+msgstr "两次回顾的最短间隔天数"
 
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
@@ -1055,6 +1257,10 @@ msgstr "主题收藏合集"
 msgid "主题模式"
 msgstr "主题模式"
 
+#: app/lib/permission-labels.ts
+msgid "主题锁定后不可"
+msgstr "主题锁定后不可"
+
 #: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
@@ -1140,6 +1346,14 @@ msgstr "人觉得有用"
 msgid "人身攻击或骚扰"
 msgstr "人身攻击或骚扰"
 
+#: app/lib/config-schema-i18n.ts
+msgid "仅保存在服务端密钥存储中；留空保留已存密码"
+msgstr "仅保存在服务端密钥存储中；留空保留已存密码"
+
+#: app/lib/config-schema-i18n.ts
+msgid "仅保存在服务端密钥存储中；留空保留已存密钥"
+msgstr "仅保存在服务端密钥存储中；留空保留已存密钥"
+
 #: app/components/admin/installed-versions.tsx
 msgid "仅切换代码，已执行的数据库迁移不会撤销。"
 msgstr "仅切换代码，已执行的数据库迁移不会撤销。"
@@ -1152,9 +1366,29 @@ msgstr "仅删除收藏夹，不影响其中的帖子。"
 msgid "仅可配置"
 msgstr "仅可配置"
 
+#: app/lib/permission-labels.ts
+msgid "仅在限频设置里开启「豁免」时生效"
+msgstr "仅在限频设置里开启「豁免」时生效"
+
+#: app/lib/config-schema-i18n.ts
+msgid "仅存 SHA-256；留空关闭 /auth/test-login"
+msgstr "仅存 SHA-256；留空关闭 /auth/test-login"
+
 #: app/routes/admin-role.tsx
 msgid "仅已设置"
 msgstr "仅已设置"
+
+#: app/lib/config-schema-i18n.ts
+msgid "仅影响新回复"
+msgstr "仅影响新回复"
+
+#: app/lib/config-schema-i18n.ts
+msgid "仅影响新操作"
+msgstr "仅影响新操作"
+
+#: app/lib/config-schema-i18n.ts
+msgid "仅影响新通知"
+msgstr "仅影响新通知"
 
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "仅提交这一条私信的内容与发送者供审核，版主无法查看会话中的其他消息。"
@@ -1209,6 +1443,10 @@ msgstr "从现在起再封禁"
 msgid "仓库地址还是 {previous}，但已经不是原来那个仓库或主人"
 msgstr "仓库地址还是 {previous}，但已经不是原来那个仓库或主人"
 
+#: app/lib/permission-labels.ts
+msgid "代发起人颁发悬赏，查看他人的积分明细"
+msgstr "代发起人颁发悬赏，查看他人的积分明细"
+
 #: app/components/composer/rich-editor.tsx
 msgid "代码块"
 msgstr "代码块"
@@ -1243,6 +1481,7 @@ msgid "任务队列"
 msgstr "任务队列"
 
 #: ../../plugins/social/src/web/messages/messages-page.tsx
+#: app/lib/config-schema-i18n.ts
 msgid "会话"
 msgstr "会话"
 
@@ -1284,6 +1523,7 @@ msgstr "作者已弃用"
 msgid "作者已弃用这个版本：{0}"
 msgstr "作者已弃用这个版本：{0}"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "你关注的时间胶囊已解锁"
 msgstr "你关注的时间胶囊已解锁"
@@ -1308,14 +1548,17 @@ msgstr "你已屏蔽对方，解除屏蔽后才能发私信"
 msgid "你没有这项权限，只能把它设为禁止"
 msgstr "你没有这项权限，只能把它设为禁止"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "你的信任等级已提升至 TL{level}"
 msgstr "你的信任等级已提升至 TL{level}"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "你的定时内容发布失败"
 msgstr "你的定时内容发布失败"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "你的时间胶囊解锁失败，可在帖子下取回原文"
 msgstr "你的时间胶囊解锁失败，可在帖子下取回原文"
@@ -1345,6 +1588,10 @@ msgstr "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调�
 msgid "保存"
 msgstr "保存"
 
+#: app/lib/config-schema-i18n.ts
+msgid "保存后重建索引"
+msgstr "保存后重建索引"
+
 #: app/components/forum/post.tsx
 msgid "保存失败，网络异常或服务器未响应，请重试。"
 msgstr "保存失败，网络异常或服务器未响应，请重试。"
@@ -1369,8 +1616,13 @@ msgstr "保存资料"
 msgid "保存配置"
 msgstr "保存配置"
 
+#: app/lib/config-schema-i18n.ts
+msgid "保留以兼容旧配置"
+msgstr "保留以兼容旧配置"
+
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 #: app/lib/admin-catalog.ts
+#: app/lib/permission-labels.ts
 msgid "信任等级"
 msgstr "信任等级"
 
@@ -1485,6 +1737,14 @@ msgstr "允许"
 msgid "允许多选"
 msgstr "允许多选"
 
+#: app/lib/config-schema-i18n.ts
+msgid "允许成员发布普通主题时设为匿名树洞"
+msgstr "允许成员发布普通主题时设为匿名树洞"
+
+#: app/lib/config-schema-i18n.ts
+msgid "允许的文档类型"
+msgstr "允许的文档类型"
+
 #: app/lib/admin-catalog.ts
 msgid "入口网关"
 msgstr "入口网关"
@@ -1582,6 +1842,10 @@ msgstr "公开 GitHub 仓库，经 Actions 发布到 npm，带来源证明"
 msgid "公开可见"
 msgstr "公开可见"
 
+#: app/lib/config-schema-i18n.ts
+msgid "公开客户端留空，仅用 PKCE"
+msgstr "公开客户端留空，仅用 PKCE"
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "公开投票人"
 msgstr "公开投票人"
@@ -1589,6 +1853,10 @@ msgstr "公开投票人"
 #: app/routes/admin-plugin-install.tsx
 msgid "公开日志"
 msgstr "公开日志"
+
+#: app/lib/permission-labels.ts
+msgid "关注"
+msgstr "关注"
 
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgctxt "count of people one follows"
@@ -1610,6 +1878,14 @@ msgstr "关注"
 msgid "关注关系"
 msgstr "关注关系"
 
+#: app/lib/permission-labels.ts
+msgid "关注或取消关注其他用户与版块"
+msgstr "关注或取消关注其他用户与版块"
+
+#: app/lib/permission-labels.ts
+msgid "关注或取消关注其他联邦实例账号"
+msgstr "关注或取消关注其他联邦实例账号"
+
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgid "关注提醒"
 msgstr "关注提醒"
@@ -1617,6 +1893,10 @@ msgstr "关注提醒"
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgid "关注版块"
 msgstr "关注版块"
+
+#: app/lib/permission-labels.ts
+msgid "关注用户和版块"
+msgstr "关注用户和版块"
 
 #: app/routes/home.tsx
 msgid "关注用户或版块后，新帖会出现在这里。"
@@ -1631,6 +1911,7 @@ msgstr "关注用户或版块后，新帖会出现在这里。"
 #: app/components/dock/composer-dock.tsx
 #: app/components/forum/post-history.tsx
 #: app/components/shell/shortcut-sheet.tsx
+#: app/lib/config-schema-i18n.ts
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
@@ -1650,9 +1931,21 @@ msgstr "关闭划词批注"
 msgid "关闭发布主题"
 msgstr "关闭发布主题"
 
+#: app/lib/config-schema-i18n.ts
+msgid "关闭后仅禁用邮箱登录/注册；请确保 OIDC 与非本地管理员可用"
+msgstr "关闭后仅禁用邮箱登录/注册；请确保 OIDC 与非本地管理员可用"
+
+#: app/lib/config-schema-i18n.ts
+msgid "关闭后保留已有数据"
+msgstr "关闭后保留已有数据"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "关闭后将无法再次查看该密钥，如需使用需重新生成。"
 msgstr "关闭后将无法再次查看该密钥，如需使用需重新生成。"
+
+#: app/lib/config-schema-i18n.ts
+msgid "关闭后已创建的 Bot 令牌同步失效"
+msgstr "关闭后已创建的 Bot 令牌同步失效"
 
 #: app/routes/category.tsx
 msgid "关闭提示"
@@ -1704,6 +1997,7 @@ msgid "内容已删除或不可见"
 msgstr "内容已删除或不可见"
 
 #: ../../plugins/market/src/web/plugin-pane.tsx
+#: app/routes/admin-market-plugin.tsx
 msgid "内容过长，到仓库查看完整 README"
 msgstr "内容过长，到仓库查看完整 README"
 
@@ -1730,9 +2024,21 @@ msgstr "最多创建 {max} 个收藏夹"
 msgid "最多只能有 {max} 个{what}"
 msgstr "最多只能有 {max} 个{what}"
 
+#: app/lib/config-schema-i18n.ts
+msgid "最大悬赏积分"
+msgstr "最大悬赏积分"
+
+#: app/lib/config-schema-i18n.ts
+msgid "最大提前定时天数"
+msgstr "最大提前定时天数"
+
 #: app/components/dock/composer-dock.tsx
 msgid "最小化"
 msgstr "最小化"
+
+#: app/lib/config-schema-i18n.ts
+msgid "最小悬赏积分"
+msgstr "最小悬赏积分"
 
 #: app/routes/admin-overview.tsx
 msgid "最慢 / 平均"
@@ -1759,6 +2065,10 @@ msgstr "最近处理"
 msgid "最近操作"
 msgstr "最近操作"
 
+#: app/lib/config-schema-i18n.ts
+msgid "最长有效期（秒）"
+msgstr "最长有效期（秒）"
+
 #: app/components/shell/mobile-stage-bar.tsx
 #: app/routes/thread.tsx
 msgid "写下你的回复"
@@ -1775,6 +2085,14 @@ msgstr "写入密钥 {key}"
 #: app/lib/admin-catalog.ts
 msgid "写入密钥 {key}（客户端加密）"
 msgstr "写入密钥 {key}（客户端加密）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "写入时自动失效"
+msgstr "写入时自动失效"
+
+#: app/lib/permission-labels.ts
+msgid "写入限频"
+msgstr "写入限频"
 
 #: app/lib/admin-catalog.ts
 msgid "写入频率限制"
@@ -1883,6 +2201,10 @@ msgstr "划词"
 msgid "划词批注"
 msgstr "划词批注"
 
+#: app/lib/config-schema-i18n.ts
+msgid "列表缓存时间（秒）"
+msgstr "列表缓存时间（秒）"
+
 #: ../../packages/ui/src/format.ts
 msgid "刚刚"
 msgstr "刚刚"
@@ -1902,6 +2224,18 @@ msgstr "创建 Bot"
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "创建分叉主题"
 msgstr "创建分叉主题"
+
+#: app/lib/permission-labels.ts
+msgid "创建和管理自己的收藏夹"
+msgstr "创建和管理自己的收藏夹"
+
+#: app/lib/permission-labels.ts
+msgid "创建或停用自己的 AI Bot 账号"
+msgstr "创建或停用自己的 AI Bot 账号"
+
+#: app/lib/permission-labels.ts
+msgid "创建收藏夹"
+msgstr "创建收藏夹"
 
 #: app/routes/home.tsx
 msgid "创建版块"
@@ -1927,6 +2261,14 @@ msgstr "删除 Webhook 订阅？"
 #: app/routes/thread.tsx
 msgid "删除主题"
 msgstr "删除主题"
+
+#: app/lib/permission-labels.ts
+msgid "删除任何主题"
+msgstr "删除任何主题"
+
+#: app/lib/permission-labels.ts
+msgid "删除任何回复"
+msgstr "删除任何回复"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "删除内容"
@@ -1987,6 +2329,14 @@ msgstr "删除第 {0} 项"
 #: app/components/composer/rich-editor.tsx
 msgid "删除线"
 msgstr "删除线"
+
+#: app/lib/permission-labels.ts
+msgid "删除自己的主题"
+msgstr "删除自己的主题"
+
+#: app/lib/permission-labels.ts
+msgid "删除自己的回复"
+msgstr "删除自己的回复"
 
 #: app/components/composer/rich-editor.tsx
 msgid "删除行"
@@ -2079,9 +2429,17 @@ msgstr "剧透，点击显示"
 msgid "剧透块"
 msgstr "剧透块"
 
+#: app/lib/config-schema-i18n.ts
+msgid "功能"
+msgstr "功能"
+
 #: app/routes/user.tsx
 msgid "加入于"
 msgstr "加入于"
+
+#: app/lib/config-schema-i18n.ts
+msgid "加密方式"
+msgstr "加密方式"
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
@@ -2147,10 +2505,18 @@ msgstr "动态不能采纳答案"
 msgid "动态不需要标题"
 msgstr "动态不需要标题"
 
+#: app/lib/config-schema-i18n.ts
+msgid "动态与热度"
+msgstr "动态与热度"
+
 #: ../../plugins/posts/src/quotes/web/quotes.tsx
 #: app/components/forum/note-card.tsx
 msgid "动态内容"
 msgstr "动态内容"
+
+#: app/lib/config-schema-i18n.ts
+msgid "动态字数上限"
+msgstr "动态字数上限"
 
 #: app/routes/home.tsx
 msgid "动态暂时不可用。"
@@ -2177,6 +2543,7 @@ msgid "匿名主题不支持悬赏"
 msgstr "匿名主题不支持悬赏"
 
 #: ../../plugins/modes/src/web/anonymous/anonymous.tsx
+#: app/lib/permission-labels.ts
 msgid "匿名树洞"
 msgstr "匿名树洞"
 
@@ -2263,6 +2630,22 @@ msgstr "原文只有你能看到。你可以复制它，再编辑这条帖子手
 msgid "原版本"
 msgstr "原版本"
 
+#: app/lib/permission-labels.ts
+msgid "参与投票"
+msgstr "参与投票"
+
+#: app/lib/config-schema-i18n.ts
+msgid "发主题"
+msgstr "发主题"
+
+#: app/lib/config-schema-i18n.ts
+msgid "发件人名称"
+msgstr "发件人名称"
+
+#: app/lib/config-schema-i18n.ts
+msgid "发件地址"
+msgstr "发件地址"
+
 #: app/routes/thread.tsx
 msgid "发到版块"
 msgstr "发到版块"
@@ -2286,6 +2669,7 @@ msgstr "发布"
 msgid "发布不足 {cooldownHours} 小时，仍要安装"
 msgstr "发布不足 {cooldownHours} 小时，仍要安装"
 
+#: app/lib/permission-labels.ts
 #: app/routes/category.tsx
 #: app/routes/home.tsx
 #: app/routes/thread-new.tsx
@@ -2349,9 +2733,21 @@ msgstr "发布者"
 msgid "发帖"
 msgstr "发帖"
 
+#: app/lib/config-schema-i18n.ts
+msgid "发帖 / 回复奖励积分"
+msgstr "发帖 / 回复奖励积分"
+
+#: app/lib/config-schema-i18n.ts
+msgid "发帖与互动前需验证邮箱；发信失败时不拦"
+msgstr "发帖与互动前需验证邮箱；发信失败时不拦"
+
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "发帖与回复"
 msgstr "发帖与回复"
+
+#: app/lib/permission-labels.ts
+msgid "发帖或编辑时携带外部 http(s) 链接（TL1 起自动解锁）"
+msgstr "发帖或编辑时携带外部 http(s) 链接（TL1 起自动解锁）"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "发帖超过 {minutes} 分钟，无法添加投票"
@@ -2378,9 +2774,17 @@ msgstr "发表回复"
 msgid "发表回复奖励"
 msgstr "发表回复奖励"
 
+#: app/lib/permission-labels.ts
+msgid "发起会话和发送私信消息"
+msgstr "发起会话和发送私信消息"
+
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "发起悬赏托管"
 msgstr "发起悬赏托管"
+
+#: app/lib/permission-labels.ts
+msgid "发起投票"
+msgstr "发起投票"
 
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 msgid "发起聊天"
@@ -2394,6 +2798,10 @@ msgstr "发送"
 msgid "发送中…"
 msgstr "发送中…"
 
+#: app/lib/permission-labels.ts
+msgid "发送外部链接"
+msgstr "发送外部链接"
+
 #: app/components/dock/composer-dock.tsx
 msgid "发送失败，网络异常或服务器未响应，请重试。"
 msgstr "发送失败，网络异常或服务器未响应，请重试。"
@@ -2406,6 +2814,10 @@ msgstr "发送失败，请重试"
 msgid "发送失败，请重试。"
 msgstr "发送失败，请重试。"
 
+#: app/lib/config-schema-i18n.ts
+msgid "发送摘要邮件的离开天数"
+msgstr "发送摘要邮件的离开天数"
+
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "发送测试"
 msgstr "发送测试"
@@ -2414,6 +2826,14 @@ msgstr "发送测试"
 #: app/routes/admin-ops.tsx
 msgid "发送测试邮件"
 msgstr "发送测试邮件"
+
+#: app/lib/permission-labels.ts
+msgid "发送私信"
+msgstr "发送私信"
+
+#: app/lib/config-schema-i18n.ts
+msgid "发送邮件"
+msgstr "发送邮件"
 
 #: app/routes/reset-password.tsx
 msgid "发送重设链接"
@@ -2462,6 +2882,10 @@ msgstr "取消 Wiki 协作？"
 #: ../../plugins/posts/src/web/reactions/reactions.tsx
 msgid "取消「有用」"
 msgstr "取消「有用」"
+
+#: app/lib/permission-labels.ts
+msgid "取消他人排队中的定时内容"
+msgstr "取消他人排队中的定时内容"
 
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgid "取消关注"
@@ -2544,6 +2968,10 @@ msgstr "只有楼主或版主可以采纳答案"
 msgid "只能封禁角色权重低于你的账号"
 msgstr "只能封禁角色权重低于你的账号"
 
+#: app/lib/permission-labels.ts
+msgid "只能封禁角色权重低于自己的账号，管理员不能被封禁"
+msgstr "只能封禁角色权重低于自己的账号，管理员不能被封禁"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "只能授予你自己拥有的权限"
 msgstr "只能授予你自己拥有的权限"
@@ -2551,6 +2979,10 @@ msgstr "只能授予你自己拥有的权限"
 #: ../../packages/ui/src/api-errors.ts
 msgid "只能管理权重低于你的角色和账号"
 msgstr "只能管理权重低于你的角色和账号"
+
+#: app/lib/permission-labels.ts
+msgid "只能管理权重低于自己的角色和账号，且只能授予自己拥有的权限（管理员不受限）"
+msgstr "只能管理权重低于自己的角色和账号，且只能授予自己拥有的权限（管理员不受限）"
 
 #: app/routes/admin-category.tsx
 msgid "只读"
@@ -2634,8 +3066,14 @@ msgstr "同帖在线人数"
 msgid "同时将该举报标为已处理"
 msgstr "同时将该举报标为已处理"
 
+#: app/lib/config-schema-i18n.ts
+msgid "同时退出身份提供商"
+msgstr "同时退出身份提供商"
+
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
+#: app/components/admin/localized-fields.tsx
 #: app/components/admin/role-form.tsx
+#: app/lib/config-schema-i18n.ts
 #: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "名称"
@@ -2672,9 +3110,41 @@ msgstr "启用"
 msgid "启用 {label}"
 msgstr "启用 {label}"
 
+#: app/lib/config-schema-i18n.ts
+msgid "启用 ActivityPub 联邦"
+msgstr "启用 ActivityPub 联邦"
+
+#: app/lib/config-schema-i18n.ts
+msgid "启用 AI Bot 账号"
+msgstr "启用 AI Bot 账号"
+
+#: app/lib/config-schema-i18n.ts
+msgid "启用 AI 总结与翻译"
+msgstr "启用 AI 总结与翻译"
+
+#: app/lib/config-schema-i18n.ts
+msgid "启用 MCP 接口"
+msgstr "启用 MCP 接口"
+
+#: app/lib/config-schema-i18n.ts
+msgid "启用个人访问令牌（PAT）"
+msgstr "启用个人访问令牌（PAT）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "启用事件 Webhook"
+msgstr "启用事件 Webhook"
+
 #: app/lib/admin-catalog.ts
 msgid "启用插件"
 msgstr "启用插件"
+
+#: app/lib/config-schema-i18n.ts
+msgid "启用相似讨论推荐"
+msgstr "启用相似讨论推荐"
+
+#: app/lib/config-schema-i18n.ts
+msgid "启用邮箱密码账号"
+msgstr "启用邮箱密码账号"
 
 #. placeholder {0}: draft.matchingVersions.map((v) => `v${v}`).join('、')
 #: ../../plugins/market/src/web/review.tsx
@@ -2726,6 +3196,7 @@ msgstr "回复"
 #: app/components/dock/composer-dock.tsx
 #: app/components/forum/note-card.tsx
 #: app/components/forum/post.tsx
+#: app/lib/permission-labels.ts
 #: app/routes/thread.tsx
 msgctxt "verb"
 msgid "回复"
@@ -2749,9 +3220,25 @@ msgstr "回复内容"
 msgid "回复分叉新主题"
 msgstr "回复分叉新主题"
 
+#: app/lib/config-schema-i18n.ts
+msgid "回复摘要长度"
+msgstr "回复摘要长度"
+
 #: app/components/forum/post.tsx
 msgid "回复第 {number} 楼"
 msgstr "回复第 {number} 楼"
+
+#: app/lib/config-schema-i18n.ts
+msgid "回复计 1 分，仅影响新操作"
+msgstr "回复计 1 分，仅影响新操作"
+
+#: app/lib/config-schema-i18n.ts
+msgid "回帖"
+msgstr "回帖"
+
+#: app/lib/permission-labels.ts
+msgid "回应帖子"
+msgstr "回应帖子"
 
 #: app/lib/admin-catalog.ts
 msgid "回滚插件"
@@ -2765,11 +3252,23 @@ msgstr "回答获选发放悬赏"
 msgid "因它自动停用的插件会在各站点下次检查时恢复运行。"
 msgstr "因它自动停用的插件会在各站点下次检查时恢复运行。"
 
+#: app/lib/config-schema-i18n.ts
+msgid "图标"
+msgstr "图标"
+
+#: app/lib/config-schema-i18n.ts
+msgid "图标链接"
+msgstr "图标链接"
+
 #: ../../packages/ui/src/lightbox.tsx
 #: ../../plugins/media/src/attachments/web/attachments/attachments.tsx
 #: ../../plugins/media/src/attachments/web/attachments/shared.ts
 msgid "图片"
 msgstr "图片"
+
+#: app/lib/config-schema-i18n.ts
+msgid "图片始终允许"
+msgstr "图片始终允许"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "图片数据无法解析"
@@ -2807,14 +3306,26 @@ msgstr "在右侧插入列"
 msgid "在市场查看"
 msgstr "在市场查看"
 
+#: app/lib/permission-labels.ts
+msgid "在帖子中上传图片和文件"
+msgstr "在帖子中上传图片和文件"
+
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "在当前设备接收推送"
 msgstr "在当前设备接收推送"
+
+#: app/lib/permission-labels.ts
+msgid "在投票帖中选择或修改选项"
+msgstr "在投票帖中选择或修改选项"
 
 #. placeholder {0}: parsed.text
 #: app/components/palette/command-palette.tsx
 msgid "在搜索页中查找“{0}”"
 msgstr "在搜索页中查找“{0}”"
+
+#: app/lib/permission-labels.ts
+msgid "在未锁定的 Wiki 主题中协作编辑主楼"
+msgstr "在未锁定的 Wiki 主题中协作编辑主楼"
 
 #: ../../plugins/market/src/web/review.tsx
 msgid "在架中"
@@ -2827,6 +3338,10 @@ msgstr "在用户名旁显示徽章"
 #: app/lib/admin-catalog.ts
 msgid "在线在场"
 msgstr "在线在场"
+
+#: app/lib/permission-labels.ts
+msgid "在自己发布的主题或动态上附加投票"
+msgstr "在自己发布的主题或动态上附加投票"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
@@ -2845,11 +3360,16 @@ msgstr "基础设施"
 msgid "填入那份修改"
 msgstr "填入那份修改"
 
+#: app/lib/config-schema-i18n.ts
+msgid "填版块 slug，其余仅点赞"
+msgstr "填版块 slug，其余仅点赞"
+
 #: ../../plugins/market/src/web/listing.tsx
 msgid "声明用到的能力和联网地址"
 msgstr "声明用到的能力和联网地址"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
+#: app/lib/permission-labels.ts
 msgid "处理举报"
 msgstr "处理举报"
 
@@ -2931,6 +3451,11 @@ msgstr "外部"
 msgid "外链权限已解锁"
 msgstr "外链权限已解锁"
 
+#: app/components/admin/localized-fields.tsx
+#: app/lib/config-schema-i18n.ts
+msgid "多语言翻译"
+msgstr "多语言翻译"
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "多选"
 msgstr "多选"
@@ -2963,13 +3488,33 @@ msgstr "头像仅支持 PNG、JPEG、WebP 或 GIF 图片"
 msgid "头像图片不能超过 {limit}"
 msgstr "头像图片不能超过 {limit}"
 
+#: app/lib/config-schema-i18n.ts
+msgid "头像大小上限（MiB）"
+msgstr "头像大小上限（MiB）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "如版权、备案号"
+msgstr "如版权、备案号"
+
 #: app/lib/admin-catalog.ts
 msgid "媒体"
 msgstr "媒体"
 
+#: app/lib/config-schema-i18n.ts
+msgid "字体文件"
+msgstr "字体文件"
+
+#: app/lib/config-schema-i18n.ts
+msgid "字体路径"
+msgstr "字体路径"
+
 #: app/lib/admin-catalog.ts
 msgid "存储"
 msgstr "存储"
+
+#: app/lib/config-schema-i18n.ts
+msgid "存储桶"
+msgstr "存储桶"
 
 #: app/routes/admin-overview.tsx
 msgid "存在卡顿"
@@ -3011,6 +3556,10 @@ msgstr "安全模式已启用"
 #: app/components/admin/plugin-safety.tsx
 msgid "安全清单"
 msgstr "安全清单"
+
+#: app/lib/config-schema-i18n.ts
+msgid "安全清单签名密钥"
+msgstr "安全清单签名密钥"
 
 #: ../../plugins/market/src/web/review.tsx
 msgid "安全清单配置"
@@ -3067,6 +3616,10 @@ msgstr "完整的版本号，例如 1.2.3"
 msgid "定时 / 胶囊"
 msgstr "定时 / 胶囊"
 
+#: app/lib/config-schema-i18n.ts
+msgid "定时与时间胶囊"
+msgstr "定时与时间胶囊"
+
 #: app/lib/settings-sections.ts
 msgid "定时与胶囊"
 msgstr "定时与胶囊"
@@ -3085,6 +3638,7 @@ msgid "定时内容列表加载失败"
 msgstr "定时内容列表加载失败"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
+#: app/lib/permission-labels.ts
 #: app/routes/thread-new.tsx
 msgid "定时发布"
 msgstr "定时发布"
@@ -3093,6 +3647,7 @@ msgstr "定时发布"
 msgid "定时发布 / 时间胶囊"
 msgstr "定时发布 / 时间胶囊"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "定时发布《{title}》失败"
 msgstr "定时发布《{title}》失败"
@@ -3133,8 +3688,17 @@ msgstr "实际禁止"
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/user-menu.tsx
+#: app/lib/permission-labels.ts
 msgid "审核"
 msgstr "审核"
+
+#: app/lib/permission-labels.ts
+msgid "审核插件"
+msgstr "审核插件"
+
+#: app/lib/permission-labels.ts
+msgid "审核插件版本、处理举报与发布召回（需同时具备后台访问权限）。"
+msgstr "审核插件版本、处理举报与发布召回（需同时具备后台访问权限）。"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核日志"
@@ -3149,12 +3713,17 @@ msgid "审核视图"
 msgstr "审核视图"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
+#: app/components/palette/command-palette.tsx
 msgid "审核队列"
 msgstr "审核队列"
 
 #: app/routes/admin.tsx
 msgid "审计"
 msgstr "审计"
+
+#: app/lib/permission-labels.ts
+msgid "审计匿名树洞帖中的匿名马甲与真实成员对应关系"
+msgstr "审计匿名树洞帖中的匿名马甲与真实成员对应关系"
 
 #: app/lib/plugin-install.ts
 msgid "审阅已过期，请重新获取"
@@ -3176,6 +3745,10 @@ msgstr "密码"
 #: ../../packages/ui/src/api-errors.ts
 msgid "密码不能超过 {max} 个字符"
 msgstr "密码不能超过 {max} 个字符"
+
+#: app/lib/config-schema-i18n.ts
+msgid "密码最短长度"
+msgstr "密码最短长度"
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "密码已修改，其他设备已退出"
@@ -3219,6 +3792,10 @@ msgstr "富文本"
 msgid "对外 HTTP API 与鉴权"
 msgstr "对外 HTTP API 与鉴权"
 
+#: app/lib/config-schema-i18n.ts
+msgid "对外公网 Origin（可选）"
+msgstr "对外公网 Origin（可选）"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "对方不接收你的私信"
 msgstr "对方不接收你的私信"
@@ -3261,6 +3838,7 @@ msgstr "封禁至"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
+#: app/lib/permission-labels.ts
 msgid "封禁账号"
 msgstr "封禁账号"
 
@@ -3271,6 +3849,10 @@ msgstr "将「{removeName}」移出群聊？"
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "将于 <0/> 解封"
 msgstr "将于 <0/> 解封"
+
+#: app/lib/permission-labels.ts
+msgid "将他人的主题主楼设为或取消 Wiki 协作模式"
+msgstr "将他人的主题主楼设为或取消 Wiki 协作模式"
 
 #: app/components/admin/installed-versions.tsx
 msgid "将删除所有版本的代码，数据表、配置和密钥保留。"
@@ -3317,6 +3899,14 @@ msgstr "屏蔽"
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "屏蔽「{0}」？"
 msgstr "屏蔽「{0}」？"
+
+#: app/lib/config-schema-i18n.ts
+msgid "屏蔽的远程实例域名（逗号分隔）"
+msgstr "屏蔽的远程实例域名（逗号分隔）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "屏蔽词"
+msgstr "屏蔽词"
 
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "屏蔽该用户"
@@ -3777,9 +4367,17 @@ msgstr "开发者接入"
 msgid "开发者配置加载失败，部分列表可能不完整。"
 msgstr "开发者配置加载失败，部分列表可能不完整。"
 
+#: app/lib/config-schema-i18n.ts
+msgid "开启「有用」的版块"
+msgstr "开启「有用」的版块"
+
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "开启划词批注"
 msgstr "开启划词批注"
+
+#: app/lib/config-schema-i18n.ts
+msgid "开启摘要邮件"
+msgstr "开启摘要邮件"
 
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "开启现场模式"
@@ -3800,6 +4398,10 @@ msgstr "开始日期"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "开始翻译"
 msgstr "开始翻译"
+
+#: app/lib/config-schema-i18n.ts
+msgid "开放"
+msgstr "开放"
 
 #: app/routes/admin-ops.tsx
 msgid "异常"
@@ -3913,6 +4515,10 @@ msgstr "待确认"
 msgid "必需服务"
 msgstr "必需服务"
 
+#: app/lib/config-schema-i18n.ts
+msgid "必须包含 openid"
+msgstr "必须包含 openid"
+
 #: app/routes/login.tsx
 msgid "忘记密码"
 msgstr "忘记密码"
@@ -3948,6 +4554,10 @@ msgstr "恶意插件"
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "恶意灌水或偏离主题"
 msgstr "恶意灌水或偏离主题"
+
+#: app/lib/config-schema-i18n.ts
+msgid "悬停与读屏文字"
+msgstr "悬停与读屏文字"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "悬赏"
@@ -4052,6 +4662,14 @@ msgstr "所有人"
 msgid "所有回复会一并删除。"
 msgstr "所有回复会一并删除。"
 
+#: app/lib/permission-labels.ts
+msgid "手动指定或重置成员的信任等级"
+msgstr "手动指定或重置成员的信任等级"
+
+#: app/lib/permission-labels.ts
+msgid "打开 /admin，查看用户列表并修改品牌图片"
+msgstr "打开 /admin，查看用户列表并修改品牌图片"
+
 #: ../../plugins/market/src/web/review.tsx
 msgid "打开插件市场"
 msgstr "打开插件市场"
@@ -4099,6 +4717,8 @@ msgid "批注加载失败，请重试。"
 msgstr "批注加载失败，请重试。"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
+#: app/lib/config-schema-i18n.ts
+#: app/lib/permission-labels.ts
 msgid "投票"
 msgstr "投票"
 
@@ -4181,6 +4801,10 @@ msgstr "按状态筛选"
 #: app/routes/admin-users.tsx
 msgid "按角色筛选"
 msgstr "按角色筛选"
+
+#: app/lib/config-schema-i18n.ts
+msgid "按附注顺序填写，留空使用默认文字"
+msgstr "按附注顺序填写，留空使用默认文字"
 
 #: ../../plugins/market/src/web/labels.tsx
 msgid "换了仓库或主人"
@@ -4318,6 +4942,7 @@ msgstr "插件启动失败，已恢复原来的插件"
 
 #: ../../plugins/market/src/web/catalog.tsx
 #: ../../plugins/market/src/web/review.tsx
+#: app/components/palette/command-palette.tsx
 #: app/routes/admin.tsx
 msgid "插件审核"
 msgstr "插件审核"
@@ -4346,8 +4971,10 @@ msgstr "插件已标记启用，但缺少依赖"
 #: ../../plugins/market/src/web/listing.tsx
 #: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/components/admin/market-browser.tsx
+#: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
+#: app/lib/permission-labels.ts
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 #: app/routes/admin-plugins.tsx
@@ -4457,6 +5084,18 @@ msgstr "摘要"
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 msgid "摘要邮件"
 msgstr "摘要邮件"
+
+#: app/lib/config-schema-i18n.ts
+msgid "摘要邮件发送时刻"
+msgstr "摘要邮件发送时刻"
+
+#: app/lib/config-schema-i18n.ts
+msgid "摘要邮件时区"
+msgstr "摘要邮件时区"
+
+#: app/lib/config-schema-i18n.ts
+msgid "摘要长度"
+msgstr "摘要长度"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "撤回"
@@ -4578,6 +5217,10 @@ msgstr "收到回复或提及时发送邮件"
 msgid "收到点赞或有用"
 msgstr "收到点赞或有用"
 
+#: app/lib/config-schema-i18n.ts
+msgid "收到表态奖励积分"
+msgstr "收到表态奖励积分"
+
 #: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "收藏到…"
 msgstr "收藏到…"
@@ -4586,6 +5229,7 @@ msgstr "收藏到…"
 msgid "收藏合集"
 msgstr "收藏合集"
 
+#: app/lib/permission-labels.ts
 #: app/routes/user.tsx
 msgid "收藏夹"
 msgstr "收藏夹"
@@ -4730,6 +5374,10 @@ msgstr "文件存储"
 msgid "文件过大"
 msgstr "文件过大"
 
+#: app/lib/config-schema-i18n.ts
+msgid "文字"
+msgstr "文字"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "文本附件包含无效的二进制字符"
 msgstr "文本附件包含无效的二进制字符"
@@ -4780,6 +5428,10 @@ msgstr "新增访客浏览器代码"
 msgid "新密码"
 msgstr "新密码"
 
+#: app/lib/permission-labels.ts
+msgid "新建、编辑、排序和删除版块"
+msgstr "新建、编辑、排序和删除版块"
+
 #: ../../plugins/market/src/web/review.tsx
 msgid "新建召回"
 msgstr "新建召回"
@@ -4797,6 +5449,10 @@ msgstr "新建版块"
 #: app/routes/admin-roles.tsx
 msgid "新建角色"
 msgstr "新建角色"
+
+#: app/lib/config-schema-i18n.ts
+msgid "新成员初始积分"
+msgstr "新成员初始积分"
 
 #: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "新收藏夹"
@@ -4910,14 +5566,20 @@ msgstr "时长：{durationText}。原因：{trimmedReason}"
 msgid "时间"
 msgstr "时间"
 
+#: app/lib/config-schema-i18n.ts
+msgid "时间窗口（分钟）"
+msgstr "时间窗口（分钟）"
+
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "时间胶囊"
 msgstr "时间胶囊"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "时间胶囊《{title}》已解锁"
 msgstr "时间胶囊《{title}》已解锁"
 
+#: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/notices.ts
 msgid "时间胶囊《{title}》解锁失败，可在帖子下取回原文"
 msgstr "时间胶囊《{title}》解锁失败，可在帖子下取回原文"
@@ -4934,6 +5596,10 @@ msgstr "是"
 #: app/routes/user.tsx
 msgid "昵称"
 msgstr "昵称"
+
+#: app/lib/config-schema-i18n.ts
+msgid "显示「站内」栏"
+msgstr "显示「站内」栏"
 
 #: ../../packages/ui/src/field.tsx
 msgid "显示密码"
@@ -5164,6 +5830,10 @@ msgstr "服务响应延迟"
 msgid "服务器内部错误"
 msgstr "服务器内部错误"
 
+#: app/lib/config-schema-i18n.ts
+msgid "服务器路径，叠加 FONT_FILES 环境变量"
+msgstr "服务器路径，叠加 FONT_FILES 环境变量"
+
 #: app/routes/reset-password.tsx
 msgid "服务暂时不可用，请稍后重试。"
 msgstr "服务暂时不可用，请稍后重试。"
@@ -5242,6 +5912,10 @@ msgstr "未设置"
 msgid "未读"
 msgstr "未读"
 
+#: app/lib/config-schema-i18n.ts
+msgid "未读标记"
+msgstr "未读标记"
+
 #: ../../plugins/market/src/web/review.tsx
 msgid "未配置签名密钥，无法发布召回，请检查服务器日志。"
 msgstr "未配置签名密钥，无法发布召回，请检查服务器日志。"
@@ -5265,6 +5939,10 @@ msgstr "本地密码"
 #: app/lib/admin-catalog.ts
 msgid "本地账号"
 msgstr "本地账号"
+
+#: app/lib/config-schema-i18n.ts
+msgid "本地退出后同步结束 OIDC 端会话（需提供方支持 RP-Initiated Logout）"
+msgstr "本地退出后同步结束 OIDC 端会话（需提供方支持 RP-Initiated Logout）"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "本帖 {amount} 积分悬赏已颁发给获胜回答"
@@ -5396,6 +6074,10 @@ msgstr "查找相似或已解决讨论"
 msgid "查看全部通知"
 msgstr "查看全部通知"
 
+#: app/lib/permission-labels.ts
+msgid "查看匿名真身"
+msgstr "查看匿名真身"
+
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "查看匿名身份"
 msgstr "查看匿名身份"
@@ -5412,6 +6094,10 @@ msgstr "查看处理办法"
 msgid "查看完整审计"
 msgstr "查看完整审计"
 
+#: app/lib/permission-labels.ts
+msgid "查看审核队列、处理举报和查看审核记录"
+msgstr "查看审核队列、处理举报和查看审核记录"
+
 #: app/components/forum/post.tsx
 msgid "查看帖子现在的内容（再次保存会用你的内容替换它）"
 msgstr "查看帖子现在的内容（再次保存会用你的内容替换它）"
@@ -5420,9 +6106,17 @@ msgstr "查看帖子现在的内容（再次保存会用你的内容替换它）
 msgid "查看待发布队列"
 msgstr "查看待发布队列"
 
+#: app/lib/config-schema-i18n.ts
+msgid "查看按钮"
+msgstr "查看按钮"
+
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "查看正文"
 msgstr "查看正文"
+
+#: app/lib/permission-labels.ts
+msgid "查看版块"
+msgstr "查看版块"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "查看目标"
@@ -5490,11 +6184,27 @@ msgstr "标识（留空自动生成）"
 msgid "标识只能包含小写字母、数字和连字符"
 msgstr "标识只能包含小写字母、数字和连字符"
 
+#: app/lib/config-schema-i18n.ts
+msgid "标语"
+msgstr "标语"
+
 #: app/components/composer/rich-editor.tsx
 #: app/routes/thread-new.tsx
 #: app/routes/thread.tsx
 msgid "标题"
 msgstr "标题"
+
+#: app/lib/config-schema-i18n.ts
+msgid "栏目"
+msgstr "栏目"
+
+#: app/lib/config-schema-i18n.ts
+msgid "栏目标题"
+msgstr "栏目标题"
+
+#: app/lib/config-schema-i18n.ts
+msgid "树洞马甲"
+msgstr "树洞马甲"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
@@ -5554,6 +6264,7 @@ msgid "楼层头部"
 msgstr "楼层头部"
 
 #: ../../plugins/posts/src/web/outline/outline.tsx
+#: app/lib/config-schema-i18n.ts
 msgid "楼层时间线"
 msgstr "楼层时间线"
 
@@ -5575,6 +6286,10 @@ msgstr "概览加载失败：{0}"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "模型标签（可选）"
 msgstr "模型标签（可选）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "次数"
+msgstr "次数"
 
 #: app/routes/admin-overview.tsx
 msgid "次数 / 错误"
@@ -5654,6 +6369,10 @@ msgstr "步骤"
 msgid "段落批注"
 msgstr "段落批注"
 
+#: app/lib/config-schema-i18n.ts
+msgid "每账号附件配额（MiB）"
+msgstr "每账号附件配额（MiB）"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "永不过期"
 msgstr "永不过期"
@@ -5672,6 +6391,10 @@ msgstr "永久封禁"
 #: ../../plugins/posts/src/web/revive/revive.tsx
 msgid "沉睡 {days} 天"
 msgstr "沉睡 {days} 天"
+
+#: app/lib/config-schema-i18n.ts
+msgid "沉睡天数"
+msgstr "沉睡天数"
 
 #: app/routes/admin-audit.tsx
 msgid "没有匹配的审计记录"
@@ -5762,9 +6485,14 @@ msgstr "没有额外角色"
 msgid "治理"
 msgstr "治理"
 
+#: app/lib/config-schema-i18n.ts
 #: app/routes/login.tsx
 msgid "注册"
 msgstr "注册"
+
+#: app/lib/config-schema-i18n.ts
+msgid "注册 / IP / 小时"
+msgstr "注册 / IP / 小时"
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 msgid "注销后不可恢复，已发内容将匿名保留。"
@@ -5785,6 +6513,18 @@ msgstr "流畅"
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "测试推送发送失败，请重试"
 msgstr "测试推送发送失败，请重试"
+
+#: app/lib/config-schema-i18n.ts
+msgid "测试登录令牌（SHA-256）"
+msgstr "测试登录令牌（SHA-256）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "测试邮件主题"
+msgstr "测试邮件主题"
+
+#: app/lib/config-schema-i18n.ts
+msgid "测试邮件正文"
+msgstr "测试邮件正文"
 
 #: app/routes/home.tsx
 msgid "浏览最新讨论"
@@ -5813,9 +6553,25 @@ msgstr "消息内容"
 msgid "添加"
 msgstr "添加"
 
+#: app/lib/config-schema-i18n.ts
+msgid "添加 scope"
+msgstr "添加 scope"
+
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "添加到主屏幕后可开启"
 msgstr "添加到主屏幕后可开启"
+
+#: app/lib/config-schema-i18n.ts
+msgid "添加图标链接"
+msgstr "添加图标链接"
+
+#: app/lib/config-schema-i18n.ts
+msgid "添加字体"
+msgstr "添加字体"
+
+#: app/lib/config-schema-i18n.ts
+msgid "添加屏蔽词"
+msgstr "添加屏蔽词"
 
 #: ../../plugins/social/src/web/messages/conversation.tsx
 #: ../../plugins/social/src/web/messages/people-picker.tsx
@@ -5826,13 +6582,45 @@ msgstr "添加成员"
 msgid "添加投票"
 msgstr "添加投票"
 
+#: app/lib/config-schema-i18n.ts
+msgid "添加栏目"
+msgstr "添加栏目"
+
+#: app/lib/config-schema-i18n.ts
+msgid "添加版块"
+msgstr "添加版块"
+
+#: app/lib/config-schema-i18n.ts
+msgid "添加管理员"
+msgstr "添加管理员"
+
+#: app/lib/config-schema-i18n.ts
+msgid "添加类型"
+msgstr "添加类型"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "添加订阅"
 msgstr "添加订阅"
 
+#: app/lib/config-schema-i18n.ts
+msgid "添加词"
+msgstr "添加词"
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "添加选项"
 msgstr "添加选项"
+
+#: app/lib/config-schema-i18n.ts
+msgid "添加链接"
+msgstr "添加链接"
+
+#: app/lib/config-schema-i18n.ts
+msgid "添加附注"
+msgstr "添加附注"
+
+#: app/lib/config-schema-i18n.ts
+msgid "添加附注译文"
+msgstr "添加附注译文"
 
 #: app/components/admin/plugin-config-form.tsx
 msgid "添加项"
@@ -5868,6 +6656,10 @@ msgstr "清除搜索"
 msgid "清除设置"
 msgstr "清除设置"
 
+#: app/lib/config-schema-i18n.ts
+msgid "渲染结果条数"
+msgstr "渲染结果条数"
+
 #: app/components/admin/permission-check.tsx
 #: app/lib/roles.ts
 msgid "游客"
@@ -5891,9 +6683,25 @@ msgstr "点赞"
 msgid "点赞、采纳、草稿、@提及与已读"
 msgstr "点赞、采纳、草稿、@提及与已读"
 
+#: app/lib/config-schema-i18n.ts
+msgid "点赞与「有用」"
+msgstr "点赞与「有用」"
+
+#: app/lib/config-schema-i18n.ts
+msgid "点赞的热度"
+msgstr "点赞的热度"
+
+#: app/lib/permission-labels.ts
+msgid "点赞等回应"
+msgstr "点赞等回应"
+
 #: app/lib/home.ts
 msgid "热门"
 msgstr "热门"
+
+#: app/lib/config-schema-i18n.ts
+msgid "热门衰减"
+msgstr "热门衰减"
 
 #: ../../plugins/posts/src/tags/web/hot-tags.tsx
 #: app/components/shell/rail/rail-hot-tags.tsx
@@ -5964,6 +6772,10 @@ msgstr "版块快捷栏"
 msgid "版块权限"
 msgstr "版块权限"
 
+#: app/lib/config-schema-i18n.ts
+msgid "版块标识"
+msgstr "版块标识"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "版块标识已被使用"
 msgstr "版块标识已被使用"
@@ -6024,6 +6836,7 @@ msgid "现场已结束并生成回顾纪要"
 msgstr "现场已结束并生成回顾纪要"
 
 #: ../../plugins/modes/src/web/live/live.tsx
+#: app/lib/config-schema-i18n.ts
 msgid "现场帖"
 msgstr "现场帖"
 
@@ -6050,10 +6863,15 @@ msgstr "用当前版本"
 msgid "用户"
 msgstr "用户"
 
+#: app/lib/config-schema-i18n.ts
+msgid "用户 sub"
+msgstr "用户 sub"
+
 #: app/routes/admin.tsx
 msgid "用户与权限"
 msgstr "用户与权限"
 
+#: app/lib/config-schema-i18n.ts
 #: app/routes/user.tsx
 msgid "用户名"
 msgstr "用户名"
@@ -6096,8 +6914,21 @@ msgid "界面插槽"
 msgstr "界面插槽"
 
 #: app/components/admin/replacement-choices.tsx
+#: app/lib/config-schema-i18n.ts
 msgid "界面组件"
 msgstr "界面组件"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空不登录"
+msgstr "留空不登录"
+
+#: app/components/admin/localized-fields.tsx
+msgid "留空使用默认"
+msgstr "留空使用默认"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空使用默认文字"
+msgstr "留空使用默认文字"
 
 #: app/components/admin/plugin-config-form.tsx
 msgid "留空保持不变"
@@ -6106,6 +6937,34 @@ msgstr "留空保持不变"
 #: app/routes/home.tsx
 msgid "留空则按名称生成"
 msgstr "留空则按名称生成"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空时自动生成；仅在轮换签名密钥时填写。"
+msgstr "留空时自动生成；仅在轮换签名密钥时填写。"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空沿用 Auth 公网地址"
+msgstr "留空沿用 Auth 公网地址"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空用站点名"
+msgstr "留空用站点名"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空用默认。可用：{siteName}"
+msgstr "留空用默认。可用：{siteName}"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空用默认。可用：{siteName}、{title}"
+msgstr "留空用默认。可用：{siteName}、{title}"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空用默认。可用：{siteName}、{title}、{body}"
+msgstr "留空用默认。可用：{siteName}、{title}、{body}"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空用默认文字"
+msgstr "留空用默认文字"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
@@ -6118,6 +6977,10 @@ msgstr "留空则按名称生成"
 #: app/routes/thread.tsx
 msgid "登录"
 msgstr "登录"
+
+#: app/lib/config-schema-i18n.ts
+msgid "登录与注册限频"
+msgstr "登录与注册限频"
 
 #: app/routes/category.tsx
 msgid "登录后发布"
@@ -6136,6 +6999,22 @@ msgstr "登录后投票"
 #: app/routes/login.tsx
 msgid "登录尚未配置"
 msgstr "登录尚未配置"
+
+#: app/lib/config-schema-i18n.ts
+msgid "登录尝试 / IP / 15 分钟"
+msgstr "登录尝试 / IP / 15 分钟"
+
+#: app/lib/config-schema-i18n.ts
+msgid "登录尝试 / 同一 IP 对同一邮箱 / 15 分钟"
+msgstr "登录尝试 / 同一 IP 对同一邮箱 / 15 分钟"
+
+#: app/lib/config-schema-i18n.ts
+msgid "登录按钮多语言文字"
+msgstr "登录按钮多语言文字"
+
+#: app/lib/config-schema-i18n.ts
+msgid "登录按钮文字"
+msgstr "登录按钮文字"
 
 #: ../../packages/ui/src/api-errors.ts
 #: app/components/shell/shell.tsx
@@ -6208,6 +7087,10 @@ msgstr "目标语言"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "相似讨论关键词"
 msgstr "相似讨论关键词"
+
+#: app/lib/permission-labels.ts
+msgid "看到版块及其中的主题"
+msgstr "看到版块及其中的主题"
 
 #: ../../plugins/market/src/web/listing.tsx
 msgid "看日志末行：held 待审核，listed 已上架，refused 或报错附原因"
@@ -6381,10 +7264,15 @@ msgstr "禁止新装与升级"
 msgid "离开回顾与摘要邮件"
 msgstr "离开回顾与摘要邮件"
 
+#: app/lib/config-schema-i18n.ts
+msgid "离开超过该时长且有值得看的内容时，首页展示「你离开期间」"
+msgstr "离开超过该时长且有值得看的内容时，首页展示「你离开期间」"
+
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 #: ../../plugins/social/src/web/messages/messages.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
+#: app/lib/permission-labels.ts
 msgid "私信"
 msgstr "私信"
 
@@ -6400,6 +7288,10 @@ msgstr "私信（{unread} 条未读）"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "私信举报"
 msgstr "私信举报"
+
+#: app/lib/permission-labels.ts
+msgid "私信任何人"
+msgstr "私信任何人"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "私信内容不能由审核队列删除"
@@ -6427,6 +7319,7 @@ msgid "积分将立即发放给 #{floorNumber} 楼答主 {winnerName}，操作�
 msgstr "积分将立即发放给 #{floorNumber} 楼答主 {winnerName}，操作不可撤回。"
 
 #: app/lib/admin-catalog.ts
+#: app/lib/permission-labels.ts
 msgid "积分悬赏"
 msgstr "积分悬赏"
 
@@ -6486,6 +7379,10 @@ msgstr "移除投票"
 msgid "移除链接"
 msgstr "移除链接"
 
+#: app/lib/config-schema-i18n.ts
+msgid "空闲过期（秒）"
+msgstr "空闲过期（秒）"
+
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
 msgid "立即发送摘要邮件"
@@ -6516,13 +7413,29 @@ msgstr "站内通知与未读数"
 msgid "站点"
 msgstr "站点"
 
+#: app/lib/config-schema-i18n.ts
+msgid "站点信息"
+msgstr "站点信息"
+
+#: app/lib/config-schema-i18n.ts
+msgid "站点名称"
+msgstr "站点名称"
+
 #: app/routes/admin-site.tsx
 msgid "站点图标"
 msgstr "站点图标"
 
+#: app/lib/config-schema-i18n.ts
+msgid "站点简介"
+msgstr "站点简介"
+
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
 msgid "站点默认语言"
 msgstr "站点默认语言"
+
+#: app/lib/config-schema-i18n.ts
+msgid "端口"
+msgstr "端口"
 
 #. placeholder {0}: list.sequence
 #: ../../plugins/market/src/web/review.tsx
@@ -6558,6 +7471,7 @@ msgid "筛选权限"
 msgstr "筛选权限"
 
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
+#: app/components/admin/localized-fields.tsx
 #: app/routes/admin-site.tsx
 #: app/routes/home.tsx
 msgid "简介"
@@ -6574,6 +7488,23 @@ msgstr "简体中文"
 msgid "管理"
 msgstr "管理"
 
+#: app/lib/permission-labels.ts
+msgid "管理 Bot 与令牌"
+msgstr "管理 Bot 与令牌"
+
+#: app/lib/permission-labels.ts
+msgid "管理 Wiki 楼"
+msgstr "管理 Wiki 楼"
+
+#: app/lib/permission-labels.ts
+msgid "管理主题"
+msgstr "管理主题"
+
+#: app/lib/permission-labels.ts
+msgid "管理信任等级"
+msgstr "管理信任等级"
+
+#: app/lib/config-schema-i18n.ts
 #: app/lib/roles.ts
 msgid "管理员"
 msgstr "管理员"
@@ -6594,13 +7525,37 @@ msgstr "管理员指定（自动计算为 TL{computedLevel}）"
 msgid "管理员设定："
 msgstr "管理员设定："
 
+#: app/lib/permission-labels.ts
+msgid "管理定时发布"
+msgstr "管理定时发布"
+
+#: app/lib/permission-labels.ts
+msgid "管理悬赏与积分"
+msgstr "管理悬赏与积分"
+
 #: app/lib/admin-p4.ts
 msgid "管理接口暂不可用，请稍后重试"
 msgstr "管理接口暂不可用，请稍后重试"
 
+#: app/lib/permission-labels.ts
+msgid "管理版块"
+msgstr "管理版块"
+
+#: app/lib/permission-labels.ts
+msgid "管理群聊"
+msgstr "管理群聊"
+
+#: app/lib/permission-labels.ts
+msgid "管理角色与权限"
+msgstr "管理角色与权限"
+
 #: app/routes/user.tsx
 msgid "管理账号"
 msgstr "管理账号"
+
+#: app/lib/config-schema-i18n.ts
+msgid "类型"
+msgstr "类型"
 
 #: app/components/composer/rich-editor.tsx
 msgid "粗体"
@@ -6689,13 +7644,30 @@ msgstr "缓存服务"
 #: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: app/components/forum/post.tsx
+#: app/lib/config-schema-i18n.ts
 #: app/routes/admin-site.tsx
 msgid "编辑"
 msgstr "编辑"
 
+#: app/lib/permission-labels.ts
+msgid "编辑 Wiki 楼"
+msgstr "编辑 Wiki 楼"
+
 #: app/components/forum/post-history.tsx
 msgid "编辑于 {editedAt}"
 msgstr "编辑于 {editedAt}"
+
+#: app/lib/permission-labels.ts
+msgid "编辑任何主题"
+msgstr "编辑任何主题"
+
+#: app/lib/permission-labels.ts
+msgid "编辑任何人的资料"
+msgstr "编辑任何人的资料"
+
+#: app/lib/permission-labels.ts
+msgid "编辑任何回复"
+msgstr "编辑任何回复"
 
 #: app/components/forum/post.tsx
 msgid "编辑内容"
@@ -6713,6 +7685,18 @@ msgstr "编辑器工具栏"
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "编辑收藏夹"
 msgstr "编辑收藏夹"
+
+#: app/lib/permission-labels.ts
+msgid "编辑自己的主题"
+msgstr "编辑自己的主题"
+
+#: app/lib/permission-labels.ts
+msgid "编辑自己的回复"
+msgstr "编辑自己的回复"
+
+#: app/lib/permission-labels.ts
+msgid "编辑自己的资料"
+msgstr "编辑自己的资料"
 
 #: app/components/forum/post-history.tsx
 msgid "编辑记录"
@@ -6765,6 +7749,10 @@ msgctxt "menu action"
 msgid "置顶"
 msgstr "置顶"
 
+#: app/lib/permission-labels.ts
+msgid "置顶、锁定、移动主题，并可在锁定的主题中回复"
+msgstr "置顶、锁定、移动主题，并可在锁定的主题中回复"
+
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "群主"
 msgstr "群主"
@@ -6804,6 +7792,10 @@ msgstr "翻译内容 (#{0})"
 msgid "翻译失败"
 msgstr "翻译失败"
 
+#: app/lib/config-schema-i18n.ts
+msgid "老帖被顶起"
+msgstr "老帖被顶起"
+
 #: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
 msgid "联网地址"
@@ -6831,6 +7823,7 @@ msgid "联邦标识："
 msgstr "联邦标识："
 
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
+#: app/lib/permission-labels.ts
 #: app/lib/settings-sections.ts
 msgid "联邦社交"
 msgstr "联邦社交"
@@ -6890,6 +7883,10 @@ msgstr "自动引用原楼层摘要"
 msgid "自动计算"
 msgstr "自动计算"
 
+#: app/lib/config-schema-i18n.ts
+msgid "自定义词"
+msgstr "自定义词"
+
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
@@ -6904,10 +7901,18 @@ msgstr "节点"
 msgid "若邮箱已注册，重设链接已发送。"
 msgstr "若邮箱已注册，重设链接已发送。"
 
+#: app/lib/config-schema-i18n.ts
+msgid "英文逗号分隔，对应版块自动匿名"
+msgstr "英文逗号分隔，对应版块自动匿名"
+
 #: app/components/admin/fields.tsx
 #: app/components/admin/permission-check.tsx
 msgid "范围"
 msgstr "范围"
+
+#: app/lib/config-schema-i18n.ts
+msgid "草稿同步"
+msgstr "草稿同步"
 
 #: app/components/dock/composer-dock.tsx
 msgid "草稿同步当前不可用，关闭回复抽屉后已输入内容将丢失。"
@@ -7030,6 +8035,10 @@ msgstr "解除屏蔽「{0}」？"
 msgid "解除锁定"
 msgstr "解除锁定"
 
+#: app/lib/config-schema-i18n.ts
+msgid "触发回顾的离开小时数"
+msgstr "触发回顾的离开小时数"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "计划时间不能超过 {days} 天后"
 msgstr "计划时间不能超过 {days} 天后"
@@ -7058,11 +8067,16 @@ msgstr "讨论"
 msgid "记录编号"
 msgstr "记录编号"
 
+#: app/lib/config-schema-i18n.ts
+msgid "论坛公开地址"
+msgstr "论坛公开地址"
+
 #: app/lib/forum-api.server.ts
 msgid "论坛服务暂时不可用"
 msgstr "论坛服务暂时不可用"
 
 #: app/lib/admin-catalog.ts
+#: app/lib/permission-labels.ts
 msgid "论坛核心"
 msgstr "论坛核心"
 
@@ -7097,6 +8111,10 @@ msgstr "设置积分悬赏"
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "访问天数"
 msgstr "访问天数"
+
+#: app/lib/config-schema-i18n.ts
+msgid "词"
+msgstr "词"
 
 #: ../../plugins/posts/src/tags/web/editor.ts
 msgid "话题"
@@ -7298,6 +8316,10 @@ msgstr "谁可以给我发私信"
 msgid "警告并建议升级"
 msgstr "警告并建议升级"
 
+#: app/lib/config-schema-i18n.ts
+msgid "豁免「不受写入限频」权限的持有者"
+msgstr "豁免「不受写入限频」权限的持有者"
+
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/user-menu.tsx
 msgid "账号"
@@ -7348,11 +8370,16 @@ msgstr "账号未验证邮箱，无法接收邮件。"
 msgid "账号状态"
 msgstr "账号状态"
 
+#: app/lib/config-schema-i18n.ts
+msgid "超出后无法继续上传附件"
+msgstr "超出后无法继续上传附件"
+
 #: app/lib/admin-catalog.ts
 msgid "跨帖引用摘录"
 msgstr "跨帖引用摘录"
 
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
+#: app/lib/permission-labels.ts
 msgid "跨站关注"
 msgstr "跨站关注"
 
@@ -7595,6 +8622,14 @@ msgstr "这样改会让管理员失去后台或角色管理权限，未保存"
 msgid "这次审阅已过期，请重新获取。"
 msgstr "这次审阅已过期，请重新获取。"
 
+#: app/lib/permission-labels.ts
+msgid "进入管理后台"
+msgstr "进入管理后台"
+
+#: app/lib/config-schema-i18n.ts
+msgid "进程内存缓存上限"
+msgstr "进程内存缓存上限"
+
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "远程联邦账号"
 msgstr "远程联邦账号"
@@ -7654,6 +8689,10 @@ msgstr "退订后不再收到通知邮件，摘要邮件不受影响。"
 #: app/routes/unsubscribe.tsx
 msgid "退订邮件"
 msgstr "退订邮件"
+
+#: app/lib/config-schema-i18n.ts
+msgid "退订链接"
+msgstr "退订链接"
 
 #: app/routes/unsubscribe.tsx
 msgid "退订链接无效。登录后可以在个人主页的设置里关闭邮件。"
@@ -7717,6 +8756,7 @@ msgstr "通用"
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 #: ../../plugins/notifications/src/web/notifications/panel.tsx
+#: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/lib/admin-catalog.ts
@@ -7731,9 +8771,21 @@ msgstr "通知（{unread} 条未读）"
 msgid "通知与隐私"
 msgstr "通知与隐私"
 
+#: app/lib/config-schema-i18n.ts
+msgid "通知主题"
+msgstr "通知主题"
+
+#: app/lib/config-schema-i18n.ts
+msgid "通知正文"
+msgstr "通知正文"
+
 #: ../../plugins/notifications/src/web/notifications/panel.tsx
 msgid "通知筛选"
 msgstr "通知筛选"
+
+#: app/lib/config-schema-i18n.ts
+msgid "通知页脚"
+msgstr "通知页脚"
 
 #: app/lib/admin-catalog.ts
 msgid "通过 {method} 重新验证"
@@ -7764,6 +8816,10 @@ msgstr "通配符…"
 msgid "速率限制"
 msgstr "速率限制"
 
+#: app/lib/config-schema-i18n.ts
+msgid "邮件"
+msgstr "邮件"
+
 #: app/lib/admin-catalog.ts
 msgid "邮件投递"
 msgstr "邮件投递"
@@ -7771,6 +8827,14 @@ msgstr "邮件投递"
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
 msgid "邮件提醒"
 msgstr "邮件提醒"
+
+#: app/lib/config-schema-i18n.ts
+msgid "邮件模板"
+msgstr "邮件模板"
+
+#: app/lib/config-schema-i18n.ts
+msgid "邮件设置链接"
+msgstr "邮件设置链接"
 
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
 msgid "邮件语言"
@@ -7805,6 +8869,10 @@ msgstr "邮箱或密码不对"
 #: app/lib/admin-catalog.ts
 msgid "邮箱注册、登录与找回密码"
 msgstr "邮箱注册、登录与找回密码"
+
+#: app/lib/config-schema-i18n.ts
+msgid "邮箱验证"
+msgstr "邮箱验证"
 
 #: app/lib/admin-catalog.ts
 msgid "配置"
@@ -7854,6 +8922,10 @@ msgstr "采纳回答并发放 {bountyAmount} 积分悬赏？"
 msgid "采纳操作未成功"
 msgstr "采纳操作未成功"
 
+#: app/lib/config-schema-i18n.ts
+msgid "采纳答案"
+msgstr "采纳答案"
+
 #: app/components/composer/rich-editor.tsx
 msgid "重做"
 msgstr "重做"
@@ -7873,6 +8945,10 @@ msgstr "重命名"
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "重命名群聊"
 msgstr "重命名群聊"
+
+#: app/lib/permission-labels.ts
+msgid "重命名群聊以及添加或移除群成员"
+msgstr "重命名群聊以及添加或移除群成员"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
@@ -7926,6 +9002,14 @@ msgstr "重置缩放"
 msgid "重设密码"
 msgstr "重设密码"
 
+#: app/lib/config-schema-i18n.ts
+msgid "重设邮件 / 邮箱 / 小时"
+msgstr "重设邮件 / 邮箱 / 小时"
+
+#: app/lib/config-schema-i18n.ts
+msgid "重设链接有效期（分钟）"
+msgstr "重设链接有效期（分钟）"
+
 #: app/routes/reset-password.tsx
 msgid "重设链接格式无效或已损坏，请确认链接完整后重试或重新申请。"
 msgstr "重设链接格式无效或已损坏，请确认链接完整后重试或重新申请。"
@@ -7954,6 +9038,7 @@ msgid "重试"
 msgstr "重试"
 
 #: app/components/composer/rich-editor.tsx
+#: app/lib/config-schema-i18n.ts
 msgid "链接"
 msgstr "链接"
 
@@ -7964,6 +9049,10 @@ msgstr "链接地址"
 #: ../../packages/ui/src/api-errors.ts
 msgid "链接无效或已过期"
 msgstr "链接无效或已过期"
+
+#: app/lib/config-schema-i18n.ts
+msgid "链接栏目"
+msgstr "链接栏目"
 
 #: app/components/hover/hover-cards.tsx
 msgid "链接预览"
@@ -7990,6 +9079,10 @@ msgstr "长度不能超过 {max}"
 msgid "问题（可选）"
 msgstr "问题（可选）"
 
+#: app/lib/config-schema-i18n.ts
+msgid "间隔内再次回来不展示"
+msgstr "间隔内再次回来不展示"
+
 #: app/lib/hotkeys.ts
 msgid "阅读"
 msgstr "阅读"
@@ -8004,6 +9097,7 @@ msgstr "阅读时长"
 
 #: ../../plugins/media/src/attachments/web/attachments/attachments.tsx
 #: ../../plugins/media/src/attachments/web/attachments/upload.tsx
+#: app/lib/permission-labels.ts
 msgid "附件"
 msgstr "附件"
 
@@ -8011,9 +9105,25 @@ msgstr "附件"
 msgid "附件与头像"
 msgstr "附件与头像"
 
+#: app/lib/config-schema-i18n.ts
+msgid "附件大小上限（MiB）"
+msgstr "附件大小上限（MiB）"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "附件大小不能超过 {limit}"
 msgstr "附件大小不能超过 {limit}"
+
+#: app/lib/config-schema-i18n.ts
+msgid "附注"
+msgstr "附注"
+
+#: app/lib/config-schema-i18n.ts
+msgid "附注多语言翻译"
+msgstr "附注多语言翻译"
+
+#: app/lib/config-schema-i18n.ts
+msgid "附注文字"
+msgstr "附注文字"
 
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
@@ -8051,6 +9161,14 @@ msgstr "需关注的插件"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "需启用访问令牌（PAT）并携带 plx_... Bearer Token 才可调用工具。"
 msgstr "需启用访问令牌（PAT）并携带 plx_... Bearer Token 才可调用工具。"
+
+#: app/lib/config-schema-i18n.ts
+msgid "需在 REDIS_CONNECTIONS 中声明"
+msgstr "需在 REDIS_CONNECTIONS 中声明"
+
+#: app/lib/config-schema-i18n.ts
+msgid "需要"
+msgstr "需要"
 
 #: ../../plugins/market/src/web/review.tsx
 msgid "需要人工确认的原因"
@@ -8111,6 +9229,10 @@ msgstr "页码"
 #: app/lib/admin-catalog.ts
 msgid "页脚信息"
 msgstr "页脚信息"
+
+#: app/lib/config-schema-i18n.ts
+msgid "页脚副标题，可留空"
+msgstr "页脚副标题，可留空"
 
 #: app/components/shell/site-footer.tsx
 msgid "页脚链接"
@@ -8238,9 +9360,25 @@ msgstr "验证链接无效或缺少验证令牌。"
 msgid "默认"
 msgstr "默认"
 
+#: app/lib/config-schema-i18n.ts
+msgid "默认 30 天，不短于空闲过期"
+msgstr "默认 30 天，不短于空闲过期"
+
+#: app/lib/config-schema-i18n.ts
+msgid "默认 7 天"
+msgstr "默认 7 天"
+
+#: app/lib/config-schema-i18n.ts
+msgid "默认主题"
+msgstr "默认主题"
+
 #: app/lib/admin.ts
 msgid "默认值"
 msgstr "默认值"
+
+#: app/lib/config-schema-i18n.ts
+msgid "默认匿名版块 Slug"
+msgstr "默认匿名版块 Slug"
 
 #: app/routes/admin-category.tsx
 msgid "默认可"
@@ -8249,3 +9387,15 @@ msgstr "默认可"
 #: app/routes/admin-category.tsx
 msgid "默认否"
 msgstr "默认否"
+
+#: app/lib/config-schema-i18n.ts
+msgid "默认悬赏有效期（天）"
+msgstr "默认悬赏有效期（天）"
+
+#: app/lib/config-schema-i18n.ts
+msgid "默认版主与管理员持有"
+msgstr "默认版主与管理员持有"
+
+#: app/lib/config-schema-i18n.ts
+msgid "默认邮件语言"
+msgstr "默认邮件语言"

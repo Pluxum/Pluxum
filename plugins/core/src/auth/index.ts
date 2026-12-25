@@ -2,10 +2,12 @@ import {
 	errorDetail,
 	failureOf,
 	LIMITS,
+	pruneLocalizedStrings,
 	validateDisplayName,
 	type ErrorDetail,
 	type ErrorKey,
 	type ErrorParams,
+	type LocalizedStrings,
 } from '@pluxum/domain'
 import { isOidcAuthTimeFresh, type SudoMethod } from '@pluxum/runtime'
 import { definePlugin } from '@pluxum/sdk'
@@ -201,6 +203,7 @@ export interface ForumAuth {
 	adminSubjects(): readonly string[]
 	loginAvailable(): boolean
 	providerLabel(): string | null
+	providerLabelI18n(): LocalizedStrings | undefined
 	publicOrigin(): string | null
 	openSession(userId: string, userAgent: string | null): Promise<string>
 	authenticate(request: Request): Promise<Authentication>
@@ -265,7 +268,7 @@ export class ForumAuthPlugin
 		this.ctx.onConfigChange((next, prev) => {
 			// The button text is display only: changing it keeps the cached discovery and keys.
 			const settings = (oidc: typeof next.oidc) =>
-				oidc === undefined ? null : { ...oidc, buttonLabel: undefined }
+				oidc === undefined ? null : { ...oidc, buttonLabel: undefined, buttonLabelI18n: undefined }
 			const oidcChanged =
 				prev.publicOrigin !== next.publicOrigin ||
 				JSON.stringify(settings(prev.oidc)) !== JSON.stringify(settings(next.oidc))
@@ -290,6 +293,7 @@ export class ForumAuthPlugin
 			adminSubjects: this.adminSubjects.bind(this),
 			loginAvailable: this.loginAvailable.bind(this),
 			providerLabel: this.providerLabel.bind(this),
+			providerLabelI18n: this.providerLabelI18n.bind(this),
 			publicOrigin: this.publicOrigin.bind(this),
 			openSession: this.openSession.bind(this),
 			authenticate: this.authenticate.bind(this),
@@ -458,6 +462,11 @@ export class ForumAuthPlugin
 	providerLabel(): string | null {
 		const label = this.ctx.config.oidc?.buttonLabel ?? ''
 		return this.oidc !== undefined && label !== '' ? label : null
+	}
+
+	providerLabelI18n(): LocalizedStrings | undefined {
+		if (this.oidc === undefined) return undefined
+		return pruneLocalizedStrings(this.ctx.config.oidc?.buttonLabelI18n)
 	}
 
 	publicOrigin(): string | null {

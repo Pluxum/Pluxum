@@ -9,6 +9,7 @@ import type {
 	ForumErrorCode,
 	ForumNotification,
 	ForumResource,
+	LocalizedStrings,
 	PermissionDefault,
 	Principal,
 	RateBucket,
@@ -81,12 +82,16 @@ export type FooterLinkContribution = Readonly<{
 	id: string
 	/** Title of the column the text `links` go in; contributors with the same title share it. */
 	group?: string
+	/** Optional per-locale overrides for `group`. */
+	groupI18n?: LocalizedStrings
 	/** Text links, shown in the `group` column. */
 	links?: readonly FooterLinkDto[]
 	/** Icon-only links in the footer's bottom row. */
 	icons?: ReadonlyArray<FooterLinkDto & Readonly<{ icon: FooterIcon }>>
 	/** Short plain-text lines for the footer's bottom row (licence, filing number, ...). */
 	notes?: readonly string[]
+	/** Optional per-locale overrides aligned with `notes`. */
+	notesI18n?: Readonly<Record<string, readonly string[]>>
 	/** Asks for the built-in "站内" column of forum pages. */
 	siteLinks?: boolean
 }>
@@ -96,8 +101,12 @@ export type PaletteCommandInput = Readonly<{
 	/** Unique within the contributor, e.g. `queue`. */
 	id: string
 	label: string
+	/** Optional per-locale overrides for `label`. */
+	labelI18n?: LocalizedStrings
 	/** The palette's section for it; default `前往`. */
 	group?: string
+	/** Optional per-locale overrides for `group`. */
+	groupI18n?: LocalizedStrings
 	/** Extra words the palette matches besides the label. */
 	keywords?: readonly string[]
 	/** A forum path or an http(s) URL; the frontend navigates to it. */
@@ -122,7 +131,9 @@ export type PaletteCommandContribution = Readonly<{
 export type PermissionNodeInput = Readonly<{
 	node: string
 	label: string
+	labelI18n?: LocalizedStrings
 	description?: string
+	descriptionI18n?: LocalizedStrings
 	default?: PermissionDefault
 	/** Whether a category may override it; default false. */
 	contextual?: boolean
@@ -135,6 +146,7 @@ export type PermissionContribution = Readonly<{
 	id: string
 	/** The plugin's name, heading its nodes on the admin page. */
 	label: string
+	labelI18n?: LocalizedStrings
 	nodes: readonly PermissionNodeInput[]
 }>
 

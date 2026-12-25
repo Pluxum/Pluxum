@@ -18,7 +18,11 @@ import {
 	isForumAction,
 	isImpliedRole,
 	isNodeGuestEligible,
+	isRecord,
+	LOCALE_KEY_RE,
 	outranks as outranksIn,
+	pruneLocalizedMap,
+	type CategoryI18n,
 	type PermissionResolution,
 	type RoleDto,
 	type RoleId,
@@ -420,12 +424,14 @@ export type CreateCategoryInput = Readonly<{
 	/** Derived from the name when omitted; required for names without ASCII letters or digits. */
 	slug?: string
 	description?: string
+	i18n?: CategoryI18n
 	position?: number
 }>
 export type UpdateCategoryInput = Readonly<{
 	name?: string
 	slug?: string
 	description?: string
+	i18n?: CategoryI18n
 	position?: number
 }>
 /** Who posts anonymously: whether members may ask for it, and the categories where everyone does. */
@@ -588,12 +594,53 @@ type CategoryRow = typeof categories.$inferSelect
 type ThreadRow = typeof threads.$inferSelect
 type PostRow = typeof posts.$inferSelect
 
+function validateCategoryI18n(
+	input: unknown,
+): { ok: true; value: CategoryI18n } | { ok: false; error: ErrorDetail } {
+	if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+		return { ok: false, error: errorDetail('request.invalid') }
+	}
+	const entries = Object.entries(input)
+	if (entries.length > 32) return { ok: false, error: errorDetail('request.invalid') }
+	const out: Record<string, { name?: string; description?: string }> = {}
+	for (const [locale, rawFields] of entries) {
+		if (!LOCALE_KEY_RE.test(locale) || !isRecord(rawFields)) {
+			return { ok: false, error: errorDetail('request.invalid') }
+		}
+		const fields = rawFields
+		const cleaned: { name?: string; description?: string } = {}
+		if (fields.name !== undefined) {
+			if (typeof fields.name !== 'string')
+				return { ok: false, error: errorDetail('request.invalid') }
+			if (fields.name.trim() !== '') {
+				const name = validateCategoryName(fields.name)
+				if (!name.ok) return { ok: false, error: name.error }
+				cleaned.name = name.value
+			}
+		}
+		if (fields.description !== undefined) {
+			if (typeof fields.description !== 'string') {
+				return { ok: false, error: errorDetail('request.invalid') }
+			}
+			if (fields.description.trim() !== '') {
+				const description = validateCategoryDescription(fields.description)
+				if (!description.ok) return { ok: false, error: description.error }
+				cleaned.description = description.value
+			}
+		}
+		if (Object.keys(cleaned).length > 0) out[locale] = cleaned
+	}
+	return { ok: true, value: out }
+}
+
 function toCategoryDto(row: CategoryRow): CategoryDto {
+	const i18n = pruneLocalizedMap(row.i18n)
 	return {
 		id: row.id,
 		slug: row.slug,
 		name: row.name,
 		description: row.description,
+		...(i18n === undefined ? {} : { i18n }),
 		position: row.position,
 		kind: row.kind,
 		threadCount: row.threadCount,
@@ -1249,8 +1296,11 @@ export class ForumCorePlugin extends definePlugin({
 	/** The site's name, blurbs and default theme from config, and the uploaded brand images. */
 	site(): SiteDto {
 		const brand = this.brand
+		const { i18n: rawI18n, ...rest } = this.ctx.config.site
+		const i18n = pruneLocalizedMap(rawI18n)
 		return {
-			...this.ctx.config.site,
+			...rest,
+			...(i18n === undefined ? {} : { i18n }),
 			brand: {
 				logo: brand?.url('logo') ?? null,
 				icon: brand?.url('icon') ?? null,
@@ -1282,9 +1332,11 @@ export class ForumCorePlugin extends definePlugin({
 
 	/** The footer: what running plugins registered (see `registerFooterLinks`). */
 	footer(): FooterDto {
+		const notesI18n = this.footerLinks.notesI18n()
 		return {
 			...this.footerLinks.list(),
 			notes: this.footerLinks.notes(),
+			...(notesI18n === undefined ? {} : { notesI18n }),
 			siteLinks: this.footerLinks.siteLinks(),
 		}
 	}
@@ -1308,15 +1360,26 @@ export class ForumCorePlugin extends definePlugin({
 	): Promise<Readonly<{ category: CategorySummaryDto; canPost: boolean }> | null> {
 		const [row] = await this.read((db) =>
 			db
-				.select({ id: categories.id, slug: categories.slug, name: categories.name })
+				.select({
+					id: categories.id,
+					slug: categories.slug,
+					name: categories.name,
+					i18n: categories.i18n,
+				})
 				.from(categories)
 				.where(eq(categories.kind, 'stream'))
 				.orderBy(asc(categories.position), asc(categories.id))
 				.limit(1),
 		)
 		if (!row || !this.can(principal, 'category.view', { categoryId: row.id })) return null
+		const i18n = pruneLocalizedMap(row.i18n)
 		return {
-			category: row,
+			category: {
+				id: row.id,
+				slug: row.slug,
+				name: row.name,
+				...(i18n === undefined ? {} : { i18n }),
+			},
 			canPost: this.can(principal, 'thread.create', { categoryId: row.id }),
 		}
 	}
@@ -2766,6 +2829,12 @@ export class ForumCorePlugin extends definePlugin({
 		}
 		const description = validateCategoryDescription(input.description ?? '')
 		if (!description.ok) return invalid(description.error)
+		let i18n: CategoryI18n = {}
+		if (input.i18n !== undefined) {
+			const checked = validateCategoryI18n(input.i18n)
+			if (!checked.ok) return invalid(checked.error)
+			i18n = checked.value
+		}
 		const position = input.position ?? 0
 		if (!isPosition(position)) return invalid(errorDetail('position.not_integer'))
 
@@ -2776,6 +2845,7 @@ export class ForumCorePlugin extends definePlugin({
 					name: name.value,
 					slug: slug.value,
 					description: description.value,
+					i18n,
 					position,
 					createdAt: new Date(),
 				})
@@ -2793,7 +2863,8 @@ export class ForumCorePlugin extends definePlugin({
 	): Promise<ForumResult<CategoryDto>> {
 		if (!this.can(principal, 'category.manage', { categoryId })) return denied(principal)
 		if (!isEntityId(categoryId)) return notFound('category')
-		const patch: Partial<Pick<CategoryRow, 'name' | 'slug' | 'description' | 'position'>> = {}
+		const patch: Partial<Pick<CategoryRow, 'name' | 'slug' | 'description' | 'i18n' | 'position'>> =
+			{}
 		if (input.name !== undefined) {
 			const name = validateCategoryName(input.name)
 			if (!name.ok) return invalid(name.error)
@@ -2808,6 +2879,11 @@ export class ForumCorePlugin extends definePlugin({
 			const description = validateCategoryDescription(input.description)
 			if (!description.ok) return invalid(description.error)
 			patch.description = description.value
+		}
+		if (input.i18n !== undefined) {
+			const checked = validateCategoryI18n(input.i18n)
+			if (!checked.ok) return invalid(checked.error)
+			patch.i18n = checked.value
 		}
 		if (input.position !== undefined) {
 			if (!isPosition(input.position)) return invalid(errorDetail('position.not_integer'))
@@ -2895,7 +2971,10 @@ export class ForumCorePlugin extends definePlugin({
 		if (scoped === null) return empty
 		const following = scoped.where
 		const categoriesById = new Map<string, CategorySummaryDto>(
-			visibleCategories.map(({ id, slug, name }) => [id, { id, slug, name }]),
+			visibleCategories.map(({ id, slug, name, i18n }) => [
+				id,
+				{ id, slug, name, ...(i18n === undefined ? {} : { i18n }) },
+			]),
 		)
 		const gravity = this.ctx.config.social.hotGravity
 		const hotScore = sql`(${threads.replyCount} + ${threads.engagement})::float8 / power(extract(epoch from (now() - ${threads.createdAt})) / 3600 + 2, ${gravity}::float8)`
@@ -3071,7 +3150,10 @@ export class ForumCorePlugin extends definePlugin({
 		const visibleCategories = await this.visibleCategories(principal)
 		if (visibleCategories.length === 0) return []
 		const categoriesById = new Map<string, CategorySummaryDto>(
-			visibleCategories.map(({ id, slug, name }) => [id, { id, slug, name }]),
+			visibleCategories.map(({ id, slug, name, i18n }) => [
+				id,
+				{ id, slug, name, ...(i18n === undefined ? {} : { i18n }) },
+			]),
 		)
 		const read = await this.read(async (db) => {
 			const rows = await db
@@ -3371,13 +3453,17 @@ export class ForumCorePlugin extends definePlugin({
 					id: categories.id,
 					slug: categories.slug,
 					name: categories.name,
+					i18n: categories.i18n,
 				})
 				.from(categories)
 				.orderBy(asc(categories.position), asc(categories.id)),
 		)
-		return all.filter((category) =>
-			this.can(principal, 'category.view', { categoryId: category.id }),
-		)
+		return all
+			.filter((category) => this.can(principal, 'category.view', { categoryId: category.id }))
+			.map(({ id, slug, name, i18n }) => {
+				const cleaned = pruneLocalizedMap(i18n)
+				return { id, slug, name, ...(cleaned === undefined ? {} : { i18n: cleaned }) }
+			})
 	}
 
 	/**

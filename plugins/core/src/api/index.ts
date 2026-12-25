@@ -844,6 +844,9 @@ export class ForumApiPlugin
 				loginAvailable: auth.loginAvailable() || auth.passwordLoginAvailable(),
 				provider: auth.loginAvailable(),
 				providerLabel: auth.providerLabel(),
+				...(auth.providerLabelI18n() === undefined
+					? {}
+					: { providerLabelI18n: auth.providerLabelI18n() }),
 				password: auth.passwordLoginAvailable(),
 			},
 			search: { available: core.searchAvailable() },

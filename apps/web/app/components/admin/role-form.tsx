@@ -1,4 +1,4 @@
-import type { AdminRoleDto, AdminRolesDto } from '@pluxum/domain'
+import type { AdminRoleDto, AdminRolesDto, RoleI18n } from '@pluxum/domain'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 
@@ -6,6 +6,7 @@ import { IMPLIED_ROLES, useAdminChange, useRoleName } from '../../lib/admin'
 import { Button, FormError, ConfirmDialog, Notice } from '@pluxum/ui'
 import { LeaveGuard } from '../leave-guard'
 import { Check } from './fields'
+import { equalI18n, LocalizedFieldsEditor, normalizeI18nPayload } from './localized-fields'
 
 const COLORS = [
 	'#e03131',
@@ -60,6 +61,7 @@ export function RoleForm({
 	const [color, setColor] = useState<string | null>(role?.color ?? null)
 	const [badge, setBadge] = useState(role?.badge ?? true)
 	const [description, setDescription] = useState(role?.description ?? '')
+	const [i18nMap, setI18nMap] = useState<RoleI18n>(role?.i18n ?? {})
 	const [removing, setRemoving] = useState(false)
 	const [savedNotice, setSavedNotice] = useState(false)
 	const [weightError, setWeightError] = useState<string | undefined>()
@@ -88,6 +90,7 @@ export function RoleForm({
 	const dirty =
 		name !== (role?.name ?? '') ||
 		description !== (role?.description ?? '') ||
+		!equalI18n(i18nMap, role?.i18n ?? {}) ||
 		color !== (role?.color ?? null) ||
 		badge !== (role?.badge ?? true) ||
 		(!builtIn &&
@@ -105,6 +108,7 @@ export function RoleForm({
 		const fields = {
 			name,
 			description,
+			i18n: normalizeI18nPayload(i18nMap),
 			color,
 			badge,
 			...(builtIn
@@ -257,6 +261,14 @@ export function RoleForm({
 						className="input w-full"
 					/>
 				</label>
+				<LocalizedFieldsEditor
+					value={i18nMap}
+					onChange={setI18nMap}
+					fields={['name', 'description']}
+					nameMax={32}
+					descriptionMax={200}
+					disabled={locked}
+				/>
 				<FormError message={weightError ?? change.error} />
 				{savedNotice && (
 					<Notice tone="success">
@@ -268,6 +280,7 @@ export function RoleForm({
 					onDiscard={() => {
 						setName(role?.name ?? '')
 						setDescription(role?.description ?? '')
+						setI18nMap(role?.i18n ?? {})
 						setColor(role?.color ?? null)
 						setBadge(role?.badge ?? true)
 						setWeight(String(role?.weight ?? 100))

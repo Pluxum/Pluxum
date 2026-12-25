@@ -110,6 +110,10 @@ class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 		return null
 	}
 
+	providerLabelI18n(): undefined {
+		return undefined
+	}
+
 	authenticate(request: Request): Promise<Authentication> {
 		const user = request.headers.get('x-test-user')
 		if (user === null) return Promise.resolve({ status: 'guest' })

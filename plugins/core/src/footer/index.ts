@@ -1,4 +1,4 @@
-import { FOOTER_ICONS } from '@pluxum/domain'
+import { FOOTER_ICONS, pruneLocalizedStrings, SECONDARY_LOCALES } from '@pluxum/domain'
 import {
 	FOOTER_GROUP_MAX,
 	FOOTER_LABEL_MAX,
@@ -15,6 +15,23 @@ export const FOOTER_CONTRIBUTOR_ID = 'forum-footer'
 
 const text = (max: number) => z.string().trim().min(1).max(max)
 
+const localeStrings = (max: number) =>
+	z
+		.object(
+			Object.fromEntries(
+				SECONDARY_LOCALES.map((locale) => [
+					locale.id,
+					z.string().trim().max(max).default('').meta({ title: locale.label }),
+				]),
+			),
+		)
+		.prefault({})
+		.meta({
+			title: '多语言翻译',
+			description: '留空使用默认文字',
+			'x-ui': { widget: 'locale-group' },
+		})
+
 const href = z
 	.string()
 	.trim()
@@ -27,7 +44,7 @@ const href = z
 
 const label = text(FOOTER_LABEL_MAX).meta({ title: '文字' })
 
-const FooterLink = z.object({ label, href })
+const FooterLink = z.object({ label, labelI18n: localeStrings(FOOTER_LABEL_MAX), href })
 
 const FooterIconLink = z.object({
 	icon: z.enum(FOOTER_ICONS).meta({
@@ -35,11 +52,13 @@ const FooterIconLink = z.object({
 		'x-ui': { enumLabels: { github: 'GitHub', rss: 'RSS', mail: '邮件', link: '链接' } },
 	}),
 	label: text(FOOTER_LABEL_MAX).meta({ title: '名称', description: '悬停与读屏文字' }),
+	labelI18n: localeStrings(FOOTER_LABEL_MAX),
 	href,
 })
 
 const FooterGroup = z.object({
 	title: text(FOOTER_GROUP_MAX).meta({ title: '栏目标题' }),
+	titleI18n: localeStrings(FOOTER_GROUP_MAX),
 	links: z
 		.array(FooterLink)
 		.min(1)
@@ -49,6 +68,29 @@ const FooterGroup = z.object({
 			'x-ui': { itemLabel: '链接', addLabel: '添加链接', defaultItem: { label: '', href: '/' } },
 		}),
 })
+
+const notesI18nSchema = z
+	.object(
+		Object.fromEntries(
+			SECONDARY_LOCALES.map((locale) => [
+				locale.id,
+				z
+					.array(z.string().trim().max(FOOTER_NOTE_MAX))
+					.max(FOOTER_NOTES_MAX)
+					.default([])
+					.meta({
+						title: locale.label,
+						'x-ui': { itemLabel: '附注', addLabel: '添加附注译文' },
+					}),
+			]),
+		),
+	)
+	.prefault({})
+	.meta({
+		title: '附注多语言翻译',
+		description: '按附注顺序填写，留空使用默认文字',
+		'x-ui': { widget: 'locale-group' },
+	})
 
 /** What the site footer shows. All of it is optional. */
 export const ForumFooterConfig = z.object({
@@ -86,6 +128,7 @@ export const ForumFooterConfig = z.object({
 			description: '如版权、备案号',
 			'x-ui': { itemLabel: '附注', addLabel: '添加附注' },
 		}),
+	notesI18n: notesI18nSchema,
 })
 export type ForumFooterConfig = z.infer<typeof ForumFooterConfig>
 
@@ -102,20 +145,36 @@ export class ForumFooterPlugin extends definePlugin({
 }) {
 	/** Registers what the config holds. An empty config registers nothing. */
 	override setup(): void {
-		const { siteLinks, groups, icons, notes } = this.ctx.config
+		const { siteLinks, groups, icons, notes, notesI18n } = this.ctx.config
 		// One registry entry per column: a contribution has a single `group` title.
 		for (const [index, group] of groups.entries()) {
+			const groupI18n = pruneLocalizedStrings(group.titleI18n)
 			this.forum.registerFooterLinks({
 				id: `${FOOTER_CONTRIBUTOR_ID}-${index}`,
 				group: group.title,
-				links: group.links,
+				...(groupI18n === undefined ? {} : { groupI18n }),
+				links: group.links.map((link) => {
+					const labelI18n = pruneLocalizedStrings(link.labelI18n)
+					return labelI18n === undefined
+						? { label: link.label, href: link.href }
+						: { label: link.label, labelI18n, href: link.href }
+				}),
 			})
 		}
 		if (siteLinks || icons.length + notes.length > 0) {
+			const cleanedNotesI18n = Object.fromEntries(
+				Object.entries(notesI18n).filter(([, list]) => list.some((entry) => entry.trim() !== '')),
+			)
 			this.forum.registerFooterLinks({
 				id: `${FOOTER_CONTRIBUTOR_ID}-extras`,
-				icons,
+				icons: icons.map((icon) => {
+					const labelI18n = pruneLocalizedStrings(icon.labelI18n)
+					return labelI18n === undefined
+						? { icon: icon.icon, label: icon.label, href: icon.href }
+						: { icon: icon.icon, label: icon.label, labelI18n, href: icon.href }
+				}),
 				notes,
+				...(Object.keys(cleanedNotesI18n).length === 0 ? {} : { notesI18n: cleanedNotesI18n }),
 				siteLinks,
 			})
 		}

@@ -18,6 +18,7 @@ const roleOf = (id: string, weight: number, grants: AdminRoleDto['grants'] = [])
 	id,
 	name: id,
 	description: '',
+	i18n: {},
 	weight,
 	parents: [],
 	color: null,

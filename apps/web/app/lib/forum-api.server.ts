@@ -210,12 +210,19 @@ export async function call<T>(
 		forwardHeaders: ['cookie', 'origin', 'x-forwarded-for'],
 	})
 	if (!dispatched.ok) return dispatched
-	// Notification titles and stand-in users arrive as keys: word them in the visitor's language.
-	if (
-		dispatched.body !== null &&
-		(dispatched.raw.includes('"titleKey"') || dispatched.raw.includes('"placeholder"'))
-	) {
-		localizeBody(await i18nFromRequest(request), dispatched.body)
+	// Word notification titles, stand-in users, and (on non-admin routes) configurable content i18n
+	// overrides in the visitor's language. Admin routes keep raw base columns for editing forms.
+	if (dispatched.body !== null) {
+		const isAdminPath = path.startsWith('/admin/')
+		if (
+			!isAdminPath ||
+			dispatched.raw.includes('"titleKey"') ||
+			dispatched.raw.includes('"placeholder"')
+		) {
+			localizeBody(await i18nFromRequest(request), dispatched.body, {
+				projectContent: !isAdminPath,
+			})
+		}
 	}
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- forum-api validates every success response against the schema these DTO types mirror; this is the one place that trust is stated.
 	return { ok: true, value: dispatched.body as T }
@@ -240,7 +247,7 @@ export async function accountsCall<T>(
 	const dispatched = await dispatchJson(request, `/api/forum/accounts${path}`, {
 		method: body === undefined ? 'GET' : 'POST',
 		body,
-		forwardHeaders: ['cookie', 'origin', 'user-agent', 'x-forwarded-for'],
+		forwardHeaders: ['cookie', 'origin', 'user-agent', 'x-forwarded-for', 'accept-language'],
 	})
 	if (!dispatched.ok) return { result: dispatched, setCookie: null }
 	const setCookies = dispatched.response.headers.getSetCookie()

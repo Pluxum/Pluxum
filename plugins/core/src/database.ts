@@ -1,6 +1,7 @@
 // Server-only: the forum core's managed database. Extension plugins never import these tables;
 // they keep their own and refer to the stable IDs (userId / threadId / postId) published in DTOs.
 import { resolve } from 'node:path'
+import type { CategoryI18n, RoleI18n } from '@pluxum/domain'
 import { pluginSchema } from '@pluxum/sdk'
 import {
 	type AnyPgColumn,
@@ -57,6 +58,7 @@ export const roles = coreSchema.table('roles', {
 	id: text('id').primaryKey(),
 	name: text('name').notNull(),
 	description: text('description').notNull().default(''),
+	i18n: jsonb('i18n').$type<RoleI18n>().notNull().default({}),
 	weight: integer('weight').notNull(),
 	/** Roles this one inherits from. */
 	parents: jsonb('parents').$type<string[]>().notNull().default([]),
@@ -130,6 +132,7 @@ export const categories = coreSchema.table('categories', {
 	slug: text('slug').notNull().unique(),
 	name: text('name').notNull(),
 	description: text('description').notNull().default(''),
+	i18n: jsonb('i18n').$type<CategoryI18n>().notNull().default({}),
 	position: integer('position').notNull().default(0),
 	/** `board` holds titled topics; `stream` holds notes and stays out of category navigation. */
 	kind: text('kind', { enum: ['board', 'stream'] })

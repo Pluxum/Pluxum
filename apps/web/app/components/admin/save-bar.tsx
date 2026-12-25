@@ -11,6 +11,7 @@ import {
 	type GrantDraftItem,
 } from '../../lib/admin'
 import { LeaveGuard } from '../leave-guard'
+import { permissionNodeLabel } from '../../lib/permission-labels'
 
 /**
  * Unsaved changes: a bar at the foot of the pane with save and discard, and a question before
@@ -72,7 +73,8 @@ export function GrantSaveBar({
 		const role = names.role(roleId)
 		const scope = scopeName(i18n, typeof categoryId === 'string' ? categoryId : null, names)
 		const declared = view.groups.flatMap((group) => group.nodes)
-		const permission = declared.find((item) => item.node === node)?.label ?? node
+		const matched = declared.find((item) => item.node === node)
+		const permission = matched ? permissionNodeLabel(i18n, matched) : node
 		const reason = error
 		error = t`「${role}」的「${permission}」（${scope}）：${reason}`
 	}

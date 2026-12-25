@@ -21,7 +21,13 @@ import { migrationsDir } from '../migrations.ts'
 import { ForumMailConfig, isSendable } from './config.ts'
 import { mailPreferences, mailTables } from './database.ts'
 import { fromOf, MailQueue, smtpTransport, type MailSender } from './smtp.ts'
-import { DEFAULT_TEMPLATES, MAIL_LOCALES, renderTemplate, type MailLocale } from './templates.ts'
+import {
+	defaultTemplatesFor,
+	MAIL_LOCALES,
+	renderTemplate,
+	type MailLocale,
+	type MailTemplates,
+} from './templates.ts'
 
 export { maskEmail, normalizeEmail, notificationMail } from './compose.ts'
 export type { MailMessage } from './compose.ts'
@@ -57,8 +63,7 @@ const UnsubscribeDoneOutput = z.object({
 	scope: z.enum(['mail', 'digest']).nullable(),
 })
 
-const [chinese, english] = MAIL_LOCALES
-const MailLocaleOrDefault = z.union([z.literal(chinese), z.literal(english), z.null()])
+const MailLocaleOrDefault = z.enum(MAIL_LOCALES).nullable()
 
 export const MailAddressResult = z.object({
 	/** Whether the forum sends mail at all right now. */
@@ -234,12 +239,36 @@ export class ForumMailPlugin extends definePlugin({
 	}
 
 	/** Links in mail start at the forum's public address, set once in Pluxum Auth. */
-	private site(): MailSite {
-		return mailSiteOf(this.forum, this.auth.publicOrigin())
+	private site(locale?: MailLocale): MailSite {
+		return mailSiteOf(this.forum, this.auth.publicOrigin(), locale)
 	}
 
-	private templatesFor(locale: MailLocale) {
-		return locale === 'en' ? this.ctx.config.templatesEn : this.ctx.config.templatesZhCN
+	private templatesFor(locale: MailLocale): MailTemplates {
+		const defaults = defaultTemplatesFor(locale)
+		const configured = this.ctx.config.templates[locale] as Partial<MailTemplates> | undefined
+		const legacy =
+			locale === 'en'
+				? this.ctx.config.templatesEn
+				: locale === 'zh-CN'
+					? this.ctx.config.templatesZhCN
+					: undefined
+		const pick = (key: keyof MailTemplates): string => {
+			const current = configured?.[key]
+			if (current !== undefined && current !== '' && current !== defaults[key]) return current
+			const old = legacy?.[key]
+			if (old !== undefined && old !== '') return old
+			return current ?? defaults[key]
+		}
+		return {
+			notificationSubject: pick('notificationSubject'),
+			notificationBody: pick('notificationBody'),
+			viewLabel: pick('viewLabel'),
+			footer: pick('footer'),
+			settingsLabel: pick('settingsLabel'),
+			unsubscribeLabel: pick('unsubscribeLabel'),
+			testSubject: pick('testSubject'),
+			testBody: pick('testBody'),
+		}
 	}
 
 	private sender(): MailSender | null {
@@ -352,7 +381,7 @@ export class ForumMailPlugin extends definePlugin({
 		const message = notificationMail(
 			email,
 			notification,
-			this.site(),
+			this.site(locale),
 			locale,
 			this.templatesFor(locale),
 			unsubscribeUrl ?? undefined,
@@ -388,10 +417,10 @@ export class ForumMailPlugin extends definePlugin({
 		])
 		const to = contact === null ? null : normalizeEmail(contact)
 		if (to === null) throw new Error('Your account has no email address')
-		const site = this.site()
 		const locale = preferences.locale ?? this.ctx.config.defaultLocale
+		const site = this.site(locale)
 		const templates = this.templatesFor(locale)
-		const defaults = DEFAULT_TEMPLATES[locale]
+		const defaults = defaultTemplatesFor(locale)
 		const subject = renderTemplate(templates.testSubject || defaults.testSubject, {
 			siteName: site.name,
 		})

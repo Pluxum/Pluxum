@@ -10,6 +10,7 @@ import {
 	GUEST,
 	isBuiltInRole,
 	isNodeGuestEligible,
+	pickLocalizedFields,
 	resolvePermission,
 	type AdminRolesDto,
 	type AdminViewerDto,
@@ -131,10 +132,15 @@ export function useRoleName(): (roleId: string) => string {
 
 /** Role and category name lookups for admin permission views. */
 export function useAdminNames(view: Pick<AdminRolesDto, 'categories'>): Names {
+	const { i18n } = useLingui()
 	const role = useRoleName()
 	return {
 		role,
-		category: (id) => view.categories.find((item) => item.id === id)?.name ?? id,
+		category: (id) => {
+			const item = view.categories.find((entry) => entry.id === id)
+			if (item === undefined) return id
+			return pickLocalizedFields({ name: item.name, description: '' }, item.i18n, i18n.locale).name
+		},
 	}
 }
 

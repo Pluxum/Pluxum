@@ -1,5 +1,5 @@
 import type { ForumApiService, ForumAuthService, ForumApi, ForumResult } from '@pluxum/core'
-import { failure, type Principal } from '@pluxum/domain'
+import { DEFAULT_LOCALE, failure, type Principal } from '@pluxum/domain'
 import { definePlugin } from '@pluxum/sdk'
 import { Result } from 'better-result'
 import { eq, sql } from 'drizzle-orm'
@@ -380,14 +380,15 @@ export class ForumDigestPlugin extends definePlugin({
 		const recap = await buildRecap(this.forum, principal, { since, until: new Date(nowMs) }, MAIL)
 		if (!isWorthShowing(recap, MAIL_MIN_HIGHLIGHTS)) return false
 		const mail = this.mail
+		const locale = mail ? await mail.localeOf(userId) : DEFAULT_LOCALE
 		const message = digestMail({
 			to,
 			userId,
 			recap,
 			since,
 			awayDays: this.ctx.config.emailAwayDays,
-			site: mailSiteOf(this.forum, this.auth.publicOrigin()),
-			locale: mail ? await mail.localeOf(userId) : 'zh-CN',
+			site: mailSiteOf(this.forum, this.auth.publicOrigin(), locale),
+			locale,
 			timeZone: this.ctx.config.emailTimeZone,
 			unsubscribeUrl: mail ? await mail.unsubscribeUrl(userId, 'digest') : null,
 		})

@@ -29,6 +29,15 @@ export interface JsonSchemaUiHints {
 	readonly secretTarget?: string
 }
 
+export interface JsonSchemaLocaleMeta {
+	readonly title?: string
+	readonly description?: string
+	readonly placeholder?: string
+	readonly itemLabel?: string
+	readonly addLabel?: string
+	readonly enumLabels?: Readonly<Record<string, string>>
+}
+
 export interface JsonSchemaProperty {
 	readonly type?:
 		| 'string'
@@ -55,6 +64,7 @@ export interface JsonSchemaProperty {
 	readonly required?: readonly string[]
 	readonly items?: JsonSchemaProperty
 	readonly 'x-ui'?: JsonSchemaUiHints
+	readonly 'x-i18n'?: Readonly<Record<string, JsonSchemaLocaleMeta>>
 }
 
 export interface PluginConfigSchema extends JsonSchemaProperty {

@@ -2,6 +2,7 @@
 import type { Messages } from '@lingui/core'
 import type { PluxumRuntime } from '@pluxum/runtime'
 
+import { localeFallbackChain } from '@pluxum/domain'
 import type { LocaleId } from './locale'
 
 export interface InstalledPluginAssets {
@@ -60,20 +61,19 @@ function normalizeMessages(raw: Record<string, string | readonly unknown[]> | un
 }
 
 /** Binds the runtime whose installed plugins bring catalogs; global like the in-process API. */
-export function setInstalledPluginMessages(runtime: PluxumRuntime): void {
-	Reflect.set(globalThis, MESSAGES, (locale: string): Messages =>
-		Object.assign(
-			{},
-			...runtime
-				.listWebFrontends()
-				.toReversed()
-				.map(({ bundle }) =>
-					Object.hasOwn(bundle.messages, locale)
-						? normalizeMessages(bundle.messages[locale])
-						: undefined,
-				),
-		),
-	)
+export function setInstalledPluginMessages(runtime: Pick<PluxumRuntime, 'listWebFrontends'>): void {
+	Reflect.set(globalThis, MESSAGES, (locale: string): Messages => {
+		const fallbacks = localeFallbackChain(locale).toReversed()
+		const merged: Messages = {}
+		for (const { bundle } of runtime.listWebFrontends().toReversed()) {
+			for (const candidate of fallbacks) {
+				if (Object.hasOwn(bundle.messages, candidate)) {
+					Object.assign(merged, normalizeMessages(bundle.messages[candidate]))
+				}
+			}
+		}
+		return merged
+	})
 }
 
 /** The running installed plugins' messages in one language. */

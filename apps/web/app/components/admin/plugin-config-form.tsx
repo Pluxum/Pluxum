@@ -13,6 +13,7 @@ import {
 	type JsonSchemaProperty,
 	type PluginConfigSchema,
 } from '../../lib/admin-p4'
+import { localizeConfigSchema } from '../../lib/config-schema-i18n'
 
 export type PluginConfigSubmitResult =
 	| Readonly<{ ok: true }>
@@ -294,6 +295,7 @@ export function PluginConfigForm({
 }: PluginConfigFormProps) {
 	const { t, i18n } = useLingui()
 	const formId = useId()
+	const localizedSchema = useMemo(() => localizeConfigSchema(schema, i18n), [schema, i18n])
 	const baseline = useMemo(() => buildBaseline(schema, initialValue), [schema, initialValue])
 	const baselineKey = useMemo(() => JSON.stringify(baseline), [baseline])
 	const configuredSecretSet = useMemo(() => new Set(configuredSecrets), [configuredSecrets])
@@ -467,8 +469,8 @@ export function PluginConfigForm({
 		await submitCurrent()
 	}
 
-	const entries = orderedEntries(schema)
-	const requiredKeys = new Set(schema.required ?? [])
+	const entries = orderedEntries(localizedSchema)
+	const requiredKeys = new Set(localizedSchema.required ?? [])
 	const changedCount = changedPaths.size
 
 	return (
@@ -479,10 +481,12 @@ export function PluginConfigForm({
 			className="flex flex-col gap-4"
 			data-plugin-config-form={pluginId}
 		>
-			{schema.title && (
+			{localizedSchema.title && (
 				<div>
-					<h3 className="text-ink-strong text-title font-bold">{schema.title}</h3>
-					{schema.description && <p className="text-ink-weak text-meta">{schema.description}</p>}
+					<h3 className="text-ink-strong text-title font-bold">{localizedSchema.title}</h3>
+					{localizedSchema.description && (
+						<p className="text-ink-weak text-meta">{localizedSchema.description}</p>
+					)}
 				</div>
 			)}
 			{entries.length === 0 ? (
@@ -609,6 +613,61 @@ function SchemaField({
 	}
 
 	if (primaryType === 'object' && schema.properties !== undefined) {
+		if (schema['x-ui']?.widget === 'locale-group') {
+			const objValue = isPlainObject(value) ? value : {}
+			const nestedRequired = new Set(schema.required ?? [])
+			const filledLocales = orderedEntries(schema).filter(([childKey]) => {
+				const entry = objValue[childKey]
+				if (typeof entry === 'string') return entry.trim() !== ''
+				if (Array.isArray(entry))
+					return entry.some((item) => typeof item === 'string' && item.trim() !== '')
+				if (isPlainObject(entry)) {
+					return Object.values(entry).some((item) => typeof item === 'string' && item.trim() !== '')
+				}
+				return false
+			})
+			return (
+				<details className="border-line-soft rounded-[2px] border px-3 py-2">
+					<summary className="text-ink-weak hover:text-ink-strong cursor-pointer text-meta flex items-center gap-2 select-none">
+						<span className="font-medium">{label}</span>
+						{filledLocales.length > 0 && (
+							<span className="text-ink-faint text-micro font-mono">
+								{filledLocales.map(([childKey]) => childKey).join(', ')}
+							</span>
+						)}
+					</summary>
+					<div className="mt-3 flex flex-col gap-3">
+						{schema.description && (
+							<p className="text-ink-faint text-micro">{schema.description}</p>
+						)}
+						{orderedEntries(schema).map(([childKey, childSchema]) => {
+							const childPath = `${path}.${childKey}`
+							return (
+								<SchemaField
+									key={childPath}
+									fieldId={`${fieldId}-${childKey}`}
+									name={childKey}
+									path={childPath}
+									schema={childSchema}
+									value={objValue[childKey]}
+									secretValue={secretDraft.get(childPath) ?? ''}
+									secretDraft={secretDraft}
+									required={nestedRequired.has(childKey)}
+									disabled={disabled}
+									errors={errors}
+									configuredSecrets={configuredSecrets}
+									onChange={onChange}
+									onSecretChange={onSecretChange}
+									onJsonErrorChange={onJsonErrorChange}
+									resetToken={resetToken}
+								/>
+							)
+						})}
+						{error && <p className="field-error text-danger">{error}</p>}
+					</div>
+				</details>
+			)
+		}
 		const isOptional = !required && schema.default === undefined
 		const enabled = !isOptional || isPlainObject(value)
 		const objValue = isPlainObject(value) ? value : {}

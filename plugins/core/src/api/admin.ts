@@ -44,9 +44,18 @@ const grantChange = z.object({
 	expiresAt: iso.nullable().optional(),
 })
 
+const roleI18nSchema = z.record(
+	z.string().max(32),
+	z.object({
+		name: z.string().max(64).optional(),
+		description: z.string().max(400).optional(),
+	}),
+)
+
 const roleFields = {
 	name: z.string().max(64),
 	description: z.string().max(400).optional(),
+	i18n: roleI18nSchema.optional(),
 	weight: z.number().int().optional(),
 	parents: z.array(roleId).max(32).optional(),
 	color: z.string().max(16).nullable().optional(),
@@ -183,6 +192,7 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 			slug: category.slug,
 			name: category.name,
 			description: category.description,
+			i18n: category.i18n ?? {},
 			kind: category.kind,
 			position: category.position,
 			threadCount: category.threadCount,
@@ -258,6 +268,7 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 				id: role.id,
 				name: role.name,
 				description: role.description,
+				i18n: role.i18n ?? {},
 				weight: role.weight,
 				parents: [...role.parents],
 				color: role.color,
@@ -269,16 +280,23 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 			groups: forum.permissionGroups().map((group) => ({
 				id: group.id,
 				label: group.label,
+				...(group.labelI18n === undefined ? {} : { labelI18n: group.labelI18n }),
 				nodes: group.nodes.map((node) => ({
 					node: node.node,
 					label: node.label,
+					...(node.labelI18n === undefined ? {} : { labelI18n: node.labelI18n }),
 					description: node.description ?? '',
+					...(node.descriptionI18n === undefined ? {} : { descriptionI18n: node.descriptionI18n }),
 					default: node.default,
 					contextual: node.contextual,
 					guestAllowed: isNodeGuestEligible(node),
 				})),
 			})),
-			categories: categories.map((category) => ({ id: category.id, name: category.name })),
+			categories: categories.map((category) => ({
+				id: category.id,
+				name: category.name,
+				...(category.i18n === undefined ? {} : { i18n: category.i18n }),
+			})),
 			weightRange: { min: ROLE_WEIGHT_MIN, max: ROLE_WEIGHT_MAX },
 			viewer: forum.roleReach(
 				principal,

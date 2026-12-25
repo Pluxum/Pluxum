@@ -1,6 +1,7 @@
 // Wire contract of `/api/forum/admin/*`: site settings, categories, accounts, roles and grants.
 // Every route needs `admin.access`; each change also checks its own node in the core.
 import type { BrandAssetKind, CategoryKind } from './dto.ts'
+import type { CategoryI18n, LocalizedStrings, RoleI18n } from './locales.ts'
 import type { PermissionResolution } from './permissions.ts'
 
 /** A category as the admin page lists it. */
@@ -9,6 +10,7 @@ export type AdminCategoryDto = Readonly<{
 	slug: string
 	name: string
 	description: string
+	i18n: CategoryI18n
 	/** The stream holds notes and keeps its place; only boards are reordered. */
 	kind: CategoryKind
 	position: number
@@ -51,6 +53,7 @@ export type AdminRoleDto = Readonly<{
 	id: string
 	name: string
 	description: string
+	i18n: RoleI18n
 	weight: number
 	parents: readonly string[]
 	color: string | null
@@ -63,7 +66,9 @@ export type AdminRoleDto = Readonly<{
 export type AdminPermissionNodeDto = Readonly<{
 	node: string
 	label: string
+	labelI18n?: LocalizedStrings
 	description: string
+	descriptionI18n?: LocalizedStrings
 	/** The weakest built-in role holding it by default; null for none. */
 	default: string | null
 	contextual: boolean
@@ -93,9 +98,10 @@ export type AdminRolesDto = Readonly<{
 	groups: readonly Readonly<{
 		id: string
 		label: string
+		labelI18n?: LocalizedStrings
 		nodes: readonly AdminPermissionNodeDto[]
 	}>[]
-	categories: readonly Readonly<{ id: string; name: string }>[]
+	categories: readonly Readonly<{ id: string; name: string; i18n?: CategoryI18n }>[]
 	weightRange: Readonly<{ min: number; max: number }>
 	viewer: AdminViewerDto
 }>

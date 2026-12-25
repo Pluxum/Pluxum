@@ -33,6 +33,7 @@ class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 			loginAvailable: () => false,
 			passwordLoginAvailable: () => false,
 			providerLabel: () => null,
+			providerLabelI18n: () => undefined,
 		}
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only what these routes call
 		return fake as unknown as ForumAuth

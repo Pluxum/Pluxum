@@ -1,8 +1,13 @@
 import type { ForumApi } from '@pluxum/core'
-import { escapeHtml, type ForumNotification, type ThemeId } from '@pluxum/domain'
+import {
+	escapeHtml,
+	pickLocalizedFields,
+	type ForumNotification,
+	type ThemeId,
+} from '@pluxum/domain'
 import {
 	DEFAULT_MAIL_LOCALE,
-	DEFAULT_TEMPLATES,
+	defaultTemplatesFor,
 	mailNoticeTitle,
 	renderTemplate,
 	type MailLocale,
@@ -40,8 +45,18 @@ const DEFAULT_LOGO = '/pwa-192.png'
 export function mailSiteOf(
 	forum: Pick<ForumApi, 'site' | 'brandAssetMeta'>,
 	publicOrigin: string | null,
+	locale?: string,
 ): MailSite {
-	const { name, defaultTheme, brand } = forum.site()
+	const site = forum.site()
+	const { defaultTheme, brand } = site
+	const name =
+		locale === undefined
+			? site.name
+			: pickLocalizedFields(
+					{ name: site.name, tagline: site.tagline, description: site.description },
+					site.i18n,
+					locale,
+				).name
 	const type = forum.brandAssetMeta('logo')?.type
 	return {
 		name,
@@ -163,12 +178,12 @@ export function notificationMail(
 	notification: ForumNotification,
 	site: MailSite,
 	locale: MailLocale = DEFAULT_MAIL_LOCALE,
-	templates: MailTemplates = DEFAULT_TEMPLATES[locale],
+	templates: MailTemplates = defaultTemplatesFor(locale),
 	unsubscribeUrl?: string,
 ): MailMessage {
 	const link = linkTo(site, notification.path)
 	const settings = linkTo(site, '/settings')
-	const defaults = DEFAULT_TEMPLATES[locale]
+	const defaults = defaultTemplatesFor(locale)
 	const values = {
 		siteName: site.name,
 		title: mailNoticeTitle(notification, locale),
@@ -180,7 +195,7 @@ export function notificationMail(
 	const view = render('viewLabel')
 	const footer = render('footer')
 	const settingsLabel = render('settingsLabel')
-	const unsubLabel = locale === 'en' ? 'Unsubscribe' : '退订此类邮件'
+	const unsubLabel = render('unsubscribeLabel')
 	const text = [
 		body,
 		...(link ? [`${view}: ${link}`] : []),

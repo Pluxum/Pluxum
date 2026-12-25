@@ -1,15 +1,20 @@
 import { GHOST_SUBJECT } from '../../removals.ts'
 import {
 	accountableIds,
+	DEFAULT_LOCALE,
 	errorDetail,
 	failure,
 	failureOf,
 	FORUM_ERROR_HTTP_STATUS,
+	localeFallbackChain,
+	localeFromHeaders,
 	normalizeEmail,
+	pickLocalizedFields,
 	validateDisplayName,
 	type ApiError,
 	type ErrorDetail,
 	type ForumErrorCode,
+	type LocaleId,
 	type RateBucket,
 } from '@pluxum/domain'
 import { definePlugin, isUniqueViolation } from '@pluxum/sdk'
@@ -35,6 +40,89 @@ import {
 	sha256,
 	verifyPassword,
 } from './password.ts'
+
+const LOCALE_COOKIE = 'forum_locale'
+
+type AccountMailCopy = Readonly<{
+	resetSubject: (site: string) => string
+	resetText: (site: string, minutes: number, link: string) => string
+	verifySubject: (site: string) => string
+	verifyText: (site: string, hours: number, link: string) => string
+	passwordChangedSubject: (site: string) => string
+	passwordChangedText: string
+	emailChangedSubject: (site: string) => string
+	emailChangedText: (newEmail: string) => string
+	accountDeletedSubject: (site: string) => string
+	accountDeletedText: string
+	notYou: string
+}>
+
+const ACCOUNT_MAIL_COPY: Partial<Record<string, AccountMailCopy>> &
+	Record<'zh-CN' | 'en', AccountMailCopy> = {
+	'zh-CN': {
+		resetSubject: (site) => `${site} 重设密码`,
+		resetText: (site, minutes, link) =>
+			[
+				`有人申请重设你在 ${site} 的账号密码。打开以下链接设置新密码（${minutes} 分钟内有效）：`,
+				'',
+				link,
+				'',
+				'如果不是你本人操作，忽略这封邮件即可。',
+			].join('\n'),
+		verifySubject: (site) => `${site} 验证邮箱`,
+		verifyText: (site, hours, link) =>
+			[
+				`打开以下链接验证你在 ${site} 的邮箱（${hours} 小时内有效），验证后即可发帖和回复：`,
+				'',
+				link,
+				'',
+				'如果你没有注册过，忽略这封邮件即可。',
+			].join('\n'),
+		passwordChangedSubject: (site) => `${site} 密码已修改`,
+		passwordChangedText: '你的账号密码已修改，其他设备已退出登录。',
+		emailChangedSubject: (site) => `${site} 邮箱已更换`,
+		emailChangedText: (newEmail) => `你的账号邮箱已改为 ${newEmail}，后续邮件将不再发至此地址。`,
+		accountDeletedSubject: (site) => `${site} 账号已注销`,
+		accountDeletedText: '你的账号已注销，该邮箱可以重新注册。',
+		notYou: '如果不是你本人操作，请尽快联系管理员。',
+	},
+	en: {
+		resetSubject: (site) => `Reset your ${site} password`,
+		resetText: (site, minutes, link) =>
+			[
+				`Someone requested a password reset for your ${site} account. Open this link to set a new password (expires in ${minutes} minutes):`,
+				'',
+				link,
+				'',
+				'If this wasn’t you, ignore this email.',
+			].join('\n'),
+		verifySubject: (site) => `Verify your email on ${site}`,
+		verifyText: (site, hours, link) =>
+			[
+				`Open this link to verify your email address on ${site} (expires in ${hours} hours):`,
+				'',
+				link,
+				'',
+				'If you didn’t sign up, ignore this email.',
+			].join('\n'),
+		passwordChangedSubject: (site) => `${site}: password changed`,
+		passwordChangedText: 'Your password was changed and all other devices were signed out.',
+		emailChangedSubject: (site) => `${site}: email address changed`,
+		emailChangedText: (newEmail) =>
+			`Your account email is now ${newEmail}. Future emails will no longer be sent here.`,
+		accountDeletedSubject: (site) => `${site}: account deleted`,
+		accountDeletedText: 'Your account has been deleted. This email can be used to sign up again.',
+		notYou: 'If this wasn’t you, contact an administrator immediately.',
+	},
+}
+
+function accountMailCopyFor(locale: string): AccountMailCopy {
+	for (const candidate of localeFallbackChain(locale)) {
+		const found = ACCOUNT_MAIL_COPY[candidate]
+		if (found !== undefined) return found
+	}
+	return ACCOUNT_MAIL_COPY[DEFAULT_LOCALE]
+}
 
 export { ForumAccountsConfig } from './config.ts'
 export { ACCOUNTS_MIGRATIONS_DIR, accountsSchema, accountsTables, type AccountsTables }
@@ -385,7 +473,10 @@ export class ForumAccountsPlugin extends definePlugin({
 		if (!inserted) throw refuse('conflict', errorDetail('account.email_taken'))
 		if (verify) {
 			this.unverified.add(user.value.id)
-			await this.sendVerification({ id, email, emailKey })
+			await this.sendVerification(
+				{ id, email, emailKey },
+				localeFromHeaders(request.headers, LOCALE_COOKIE),
+			)
 		} else {
 			await this.forum.setContactEmail(user.value.id, email)
 		}
@@ -435,19 +526,19 @@ export class ForumAccountsPlugin extends definePlugin({
 		await this.limit('resets', email.toLowerCase())
 		const link = await this.resetLinkFor(email)
 		if (link !== null) {
-			const site = this.forum.site().name
+			const locale = localeFromHeaders(request.headers, LOCALE_COOKIE)
+			const copy = accountMailCopyFor(locale)
+			const siteInfo = this.forum.site()
+			const site = pickLocalizedFields(
+				{ name: siteInfo.name, tagline: siteInfo.tagline, description: siteInfo.description },
+				siteInfo.i18n,
+				locale,
+			).name
 			const minutes = this.ctx.config.resetMinutes
 			const sent = mail.sendTransactional({
 				to: email,
-				subject: `${site} 重设密码 / Reset your password`,
-				text: [
-					`有人为你在 ${site} 的账号申请了重设密码。打开下面的链接设置新密码（${minutes} 分钟内有效）：`,
-					`Someone asked to reset the password of your account on ${site}. Open this link to set a new one (valid for ${minutes} minutes):`,
-					'',
-					link,
-					'',
-					'如果不是你申请的，忽略这封邮件即可。 / If it was not you, ignore this mail.',
-				].join('\n'),
+				subject: copy.resetSubject(site),
+				text: copy.resetText(site, minutes, link),
 			})
 			if (!sent) this.ctx.log.warn('password reset mail was not queued')
 		}
@@ -529,10 +620,9 @@ export class ForumAccountsPlugin extends definePlugin({
 			await tx.delete(passwordResets).where(eq(passwordResets.accountId, account.id))
 		})
 		await this.auth.revokeUserSessions(account.userId, 'password')
-		this.notice(account.email, '密码已修改 / Your password was changed', [
-			'你的账号密码刚刚修改过，其他设备都已退出登录。',
-			'The password of your account was just changed; every other device was signed out.',
-		])
+		const locale = localeFromHeaders(request.headers, LOCALE_COOKIE)
+		const copy = accountMailCopyFor(locale)
+		this.notice(account.email, locale, copy.passwordChangedSubject, [copy.passwordChangedText])
 		this.ctx.log.info('password changed', { userId: account.userId })
 		return this.signedIn(request, account.userId, 200)
 	}
@@ -579,16 +669,15 @@ export class ForumAccountsPlugin extends definePlugin({
 			updated.emailVerifiedAt === null ? null : email,
 		)
 		if (moved) {
+			const locale = localeFromHeaders(request.headers, LOCALE_COOKIE)
+			const copy = accountMailCopyFor(locale)
 			if (updated.emailVerifiedAt === null) {
 				this.unverified.add(account.userId)
-				await this.sendVerification(updated)
+				await this.sendVerification(updated, locale)
 			} else {
 				this.unverified.delete(account.userId)
 			}
-			this.notice(account.email, '邮箱已更换 / Your email address was changed', [
-				`你的账号邮箱已改为 ${email}，以后的邮件不再发到这里。`,
-				`The email address of your account is now ${email}; mail no longer comes here.`,
-			])
+			this.notice(account.email, locale, copy.emailChangedSubject, [copy.emailChangedText(email)])
 		}
 		this.ctx.log.info('account email changed', { userId: account.userId })
 		return Response.json(
@@ -614,10 +703,9 @@ export class ForumAccountsPlugin extends definePlugin({
 		const auth = this.auth
 		const { setCookie } = await auth.logout(request)
 		await auth.revokeUserSessions(account.userId, 'removal')
-		this.notice(account.email, '账号已注销 / Your account was deleted', [
-			'你的账号已经注销，这个邮箱可以重新注册。',
-			'Your account was deleted; this address can sign up again.',
-		])
+		const locale = localeFromHeaders(request.headers, LOCALE_COOKIE)
+		const copy = accountMailCopyFor(locale)
+		this.notice(account.email, locale, copy.accountDeletedSubject, [copy.accountDeletedText])
 		this.ctx.log.info('account deleted', { userId: account.userId })
 		return Response.json(
 			{ ok: true },
@@ -671,7 +759,7 @@ export class ForumAccountsPlugin extends definePlugin({
 			if (!this.verificationOn())
 				throw refuse('unavailable', errorDetail('account.reset_unavailable'))
 			await this.limit('resets', `verify:${account.id}`)
-			await this.sendVerification(account)
+			await this.sendVerification(account, localeFromHeaders(request.headers, LOCALE_COOKIE))
 		}
 		return Response.json({ ok: true }, { headers: { 'cache-control': 'no-store' } })
 	}
@@ -762,6 +850,7 @@ export class ForumAccountsPlugin extends definePlugin({
 	/** Mails a confirmation link for the account's current address; older links stop working. */
 	private async sendVerification(
 		account: Readonly<{ id: string; email: string; emailKey: string }>,
+		locale: LocaleId = DEFAULT_LOCALE,
 	): Promise<void> {
 		const auth = this.auth
 		const mail = auth.mailer()
@@ -779,36 +868,42 @@ export class ForumAccountsPlugin extends definePlugin({
 				expiresAt,
 			})
 		})
-		const site = this.forum.site().name
+		const copy = accountMailCopyFor(locale)
+		const siteInfo = this.forum.site()
+		const site = pickLocalizedFields(
+			{ name: siteInfo.name, tagline: siteInfo.tagline, description: siteInfo.description },
+			siteInfo.i18n,
+			locale,
+		).name
 		const link = `${origin}${VERIFY_PAGE_PATH}?token=${token}`
 		const sent = mail.sendTransactional({
 			to: account.email,
-			subject: `${site} 验证邮箱 / Confirm your email address`,
-			text: [
-				`打开下面的链接验证你在 ${site} 的邮箱（${VERIFY_HOURS} 小时内有效），验证后就能发帖和回复：`,
-				`Open this link to confirm your email address on ${site} (valid for ${VERIFY_HOURS} hours); you can post once it is confirmed:`,
-				'',
-				link,
-				'',
-				'如果你没有注册过，忽略这封邮件即可。 / If you did not sign up, ignore this mail.',
-			].join('\n'),
+			subject: copy.verifySubject(site),
+			text: copy.verifyText(site, VERIFY_HOURS, link),
 		})
 		if (!sent) this.ctx.log.warn('verification mail was not queued')
 	}
 
 	/** Tells the owner about a change to their account, when Pluxum Mail can send. */
-	private notice(to: string, subject: string, lines: readonly string[]): void {
+	private notice(
+		to: string,
+		locale: LocaleId,
+		subjectOfSite: (site: string) => string,
+		lines: readonly string[],
+	): void {
 		const mail = this.auth.mailer()
 		if (!mail?.canSend()) return
-		const site = this.forum.site().name
+		const copy = accountMailCopyFor(locale)
+		const siteInfo = this.forum.site()
+		const site = pickLocalizedFields(
+			{ name: siteInfo.name, tagline: siteInfo.tagline, description: siteInfo.description },
+			siteInfo.i18n,
+			locale,
+		).name
 		const sent = mail.sendTransactional({
 			to,
-			subject: `${site} ${subject}`,
-			text: [
-				...lines,
-				'',
-				'如果不是你本人操作，请尽快联系管理员。 / If it was not you, contact an administrator.',
-			].join('\n'),
+			subject: subjectOfSite(site),
+			text: [...lines, '', copy.notYou].join('\n'),
 		})
 		if (!sent) this.ctx.log.warn('account notice mail was not queued')
 	}

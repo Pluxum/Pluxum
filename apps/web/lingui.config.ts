@@ -3,6 +3,7 @@ import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@lingui/conf'
 import { formatter } from '@lingui/format-po'
+import { DEFAULT_LOCALE, LOCALE_IDS } from '../../packages/domain/src/locales.ts'
 
 // Frontend plugin code lives in `web` folders under `plugins/<package>/src`: `src/web` or, in a
 // package that merges several features, `src/<feature>/web`. Scan only each plugin's `src` folder
@@ -23,8 +24,8 @@ const pluginWebDirs = readdirSync(PLUGINS, { withFileTypes: true })
 // Source strings are written in Chinese: the message id IS the zh-CN text, so zh-CN needs no
 // translation file content and an untranslated message in any locale falls back to Chinese.
 export default defineConfig({
-	sourceLocale: 'zh-CN',
-	locales: ['zh-CN', 'en'],
+	sourceLocale: DEFAULT_LOCALE,
+	locales: [...LOCALE_IDS],
 	catalogs: [
 		{
 			path: '<rootDir>/app/locales/{locale}',

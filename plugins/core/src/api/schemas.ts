@@ -63,10 +63,19 @@ export const searchQuery = z.object({
 	...pagingFields,
 })
 
+const categoryI18nSchema = z.record(
+	z.string().max(32),
+	z.object({
+		name: text(LIMITS.categoryNameMax).optional(),
+		description: text(LIMITS.categoryDescriptionMax).optional(),
+	}),
+)
+
 export const createCategoryBody = z.object({
 	name: text(LIMITS.categoryNameMax),
 	slug: text(LIMITS.slugMax).optional(),
 	description: text(LIMITS.categoryDescriptionMax).optional(),
+	i18n: categoryI18nSchema.optional(),
 	position: z.number().int().optional(),
 })
 
@@ -74,6 +83,7 @@ export const updateCategoryBody = z.object({
 	name: text(LIMITS.categoryNameMax).optional(),
 	slug: text(LIMITS.slugMax).optional(),
 	description: text(LIMITS.categoryDescriptionMax).optional(),
+	i18n: categoryI18nSchema.optional(),
 	position: z.number().int().optional(),
 })
 

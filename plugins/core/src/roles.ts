@@ -18,15 +18,20 @@ import {
 	isPermissionPattern,
 	isRoleId,
 	isSignedIn,
+	LOCALE_KEY_RE,
+	pruneLocalizedMap,
+	pruneLocalizedStrings,
 	resolvePermission,
 	ROLE_WEIGHT_MAX,
 	ROLE_WEIGHT_MIN,
+	sanitizeLocalizedStrings,
 	slugify,
 	topWeight,
 	type BuiltInRole,
 	type ErrorDetail,
 	type ForumError,
 	type ForumErrorCode,
+	type LocalizedStrings,
 	type PermissionGrant,
 	type PermissionModel,
 	type PermissionNodeDef,
@@ -36,6 +41,7 @@ import {
 	type RoleDto,
 	type AdminViewerDto,
 	type RoleId,
+	type RoleI18n,
 	type ScopedRole,
 	type UserRoleDto,
 } from '@pluxum/domain'
@@ -93,7 +99,12 @@ const notFound = (entity: 'user' | 'category') =>
 
 // ── Node registry ────────────────────────────────────────────────────────────────────────────
 
-export type PermissionGroup = Readonly<{ id: string; label: string; nodes: PermissionNodeDef[] }>
+export type PermissionGroup = Readonly<{
+	id: string
+	label: string
+	labelI18n?: LocalizedStrings
+	nodes: PermissionNodeDef[]
+}>
 
 /**
  * Open registry of permission nodes. Registration is scoped to the contributor's generation: the
@@ -106,11 +117,15 @@ export class PermissionNodeRegistry {
 	constructor(private readonly changed: () => void) {}
 
 	register(contribution: PermissionContribution): () => void {
-		const { id, label, nodes } = contribution
+		const { id, label, labelI18n, nodes } = contribution
 		if (typeof id !== 'string' || !CONTRIBUTION_ID.test(id)) {
 			throw new TypeError(`Invalid permission contribution ID: ${id}`)
 		}
 		if (this.groups.has(id)) throw new Error(`Permissions "${id}" are already registered`)
+		const cleanLabelI18n =
+			labelI18n === undefined
+				? undefined
+				: pruneLocalizedStrings(sanitizeLocalizedStrings(labelI18n, 64) ?? undefined)
 		const defs: PermissionNodeDef[] = []
 		for (const input of nodes) {
 			if (!isPermissionNode(input?.node)) {
@@ -124,16 +139,31 @@ export class PermissionNodeRegistry {
 					`Permission node "${input.node}" names an unknown default: ${String(fallback)}`,
 				)
 			}
+			const nodeLabelI18n =
+				input.labelI18n === undefined
+					? undefined
+					: pruneLocalizedStrings(sanitizeLocalizedStrings(input.labelI18n, 64) ?? undefined)
+			const nodeDescI18n =
+				input.descriptionI18n === undefined
+					? undefined
+					: pruneLocalizedStrings(sanitizeLocalizedStrings(input.descriptionI18n, 200) ?? undefined)
 			defs.push({
 				node: input.node,
 				label: input.label,
+				...(nodeLabelI18n === undefined ? {} : { labelI18n: nodeLabelI18n }),
 				...(input.description === undefined ? {} : { description: input.description }),
+				...(nodeDescI18n === undefined ? {} : { descriptionI18n: nodeDescI18n }),
 				default: fallback,
 				contextual: input.contextual === true,
 				...(input.guestAllowed === true ? { guestAllowed: true } : {}),
 			})
 		}
-		const group: PermissionGroup = { id, label, nodes: defs }
+		const group: PermissionGroup = {
+			id,
+			label,
+			...(cleanLabelI18n === undefined ? {} : { labelI18n: cleanLabelI18n }),
+			nodes: defs,
+		}
 		this.groups.set(id, group)
 		for (const def of defs) this.owners.set(def.node, id)
 		this.changed()
@@ -177,6 +207,7 @@ export type RoleInput = Readonly<{
 	/** Optional: defaults to 100 (member tier). */
 	weight?: number
 	description?: string
+	i18n?: RoleI18n
 	parents?: readonly string[]
 	color?: string | null
 	badge?: boolean
@@ -331,9 +362,10 @@ export class RoleStore {
 
 	/** Every role, strongest first, as everyone may see it. */
 	list(): RoleDto[] {
-		return this.details().map(({ id, name, weight, color, badge }) => ({
+		return this.details().map(({ id, name, i18n, weight, color, badge }) => ({
 			id,
 			name,
+			...(i18n === undefined ? {} : { i18n }),
 			weight,
 			color,
 			badge,
@@ -347,9 +379,11 @@ export class RoleStore {
 			.toSorted((a, b) => b.weight - a.weight || (a.id < b.id ? -1 : 1))
 			.map((role) => {
 				const row = stored.get(role.id)
+				const i18n = pruneLocalizedMap(row?.i18n)
 				return {
 					id: role.id,
 					name: row?.name ?? role.id,
+					...(i18n === undefined ? {} : { i18n }),
 					weight: role.weight,
 					color: row?.color ?? null,
 					badge: row?.badge ?? false,
@@ -725,6 +759,7 @@ export class RoleStore {
 					id: roleId,
 					name: fields.value.name ?? roleId,
 					description: fields.value.description ?? '',
+					i18n: fields.value.i18n ?? {},
 					weight,
 					parents: [...parents],
 					color: fields.value.color ?? null,
@@ -1220,6 +1255,42 @@ export class RoleStore {
 		}
 		if (input.description !== undefined) {
 			out.description = input.description.trim().slice(0, DESCRIPTION_MAX)
+		}
+		if (input.i18n !== undefined) {
+			if (typeof input.i18n !== 'object' || input.i18n === null || Array.isArray(input.i18n)) {
+				return invalid(errorDetail('request.invalid'))
+			}
+			const entries = Object.entries(input.i18n)
+			if (entries.length > 32) return invalid(errorDetail('request.invalid'))
+			const cleaned: Record<string, { name?: string; description?: string }> = {}
+			for (const [locale, rawFields] of entries) {
+				if (
+					!LOCALE_KEY_RE.test(locale) ||
+					typeof rawFields !== 'object' ||
+					rawFields === null ||
+					Array.isArray(rawFields)
+				) {
+					return invalid(errorDetail('request.invalid'))
+				}
+				const localized: { name?: string; description?: string } = {}
+				if (rawFields.name !== undefined) {
+					const name = rawFields.name.trim()
+					if (name !== '') {
+						if (/\p{Cc}/u.test(name) || Array.from(name).length > NAME_MAX) {
+							return invalid(errorDetail('role.name_invalid'))
+						}
+						localized.name = name
+					}
+				}
+				if (rawFields.description !== undefined) {
+					const description = rawFields.description.trim()
+					if (description !== '') {
+						localized.description = Array.from(description).slice(0, DESCRIPTION_MAX).join('')
+					}
+				}
+				if (Object.keys(localized).length > 0) cleaned[locale] = localized
+			}
+			out.i18n = cleaned
 		}
 		if (input.weight !== undefined) {
 			const weight = input.weight

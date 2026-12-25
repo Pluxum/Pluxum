@@ -64,6 +64,7 @@ class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
 			allowsOrigin: () => true,
 			loginAvailable: () => false,
 			providerLabel: () => null,
+			providerLabelI18n: () => undefined,
 			passwordLoginAvailable: () => false,
 			publicOrigin: () => ORIGIN,
 		}

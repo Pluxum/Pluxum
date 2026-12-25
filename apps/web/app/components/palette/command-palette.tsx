@@ -1,4 +1,8 @@
+import type { I18n, MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import {
+	pickLocalizedFields,
+	pickLocalizedString,
 	type MetaDto,
 	type PaletteCommandDto,
 	type SearchHitDto,
@@ -70,6 +74,48 @@ function scrollNearest(element: HTMLElement | null) {
 const SEARCH_DEBOUNCE_MS = 180
 const SEARCH_HITS = 6
 
+const BUILT_IN_COMMAND_LABELS: Readonly<Record<string, MessageDescriptor>> = {
+	'forum-moderation.queue': msg`审核队列`,
+	'forum-search.page': msg`搜索`,
+	'forum-market.market': msg`插件市场`,
+	'forum-market.review': msg`插件审核`,
+	'forum-notifications.inbox': msg`通知`,
+}
+
+const BUILT_IN_COMMAND_GROUPS: Readonly<Record<string, MessageDescriptor>> = {
+	前往: msg`前往`,
+}
+
+function localizePaletteCommand(
+	i18n: I18n,
+	command: PaletteCommandDto,
+): Readonly<{ label: string; group: string; extraKeywords: string[] }> {
+	const labelOverride = pickLocalizedString(command.labelI18n, i18n.locale, command.label)
+	const builtInLabel = BUILT_IN_COMMAND_LABELS[command.id]
+	const label =
+		labelOverride !== undefined && labelOverride !== command.label
+			? labelOverride
+			: builtInLabel !== undefined
+				? i18n._(builtInLabel)
+				: Object.hasOwn(i18n.messages, command.label)
+					? i18n._(command.label)
+					: command.label
+
+	const groupOverride = pickLocalizedString(command.groupI18n, i18n.locale, command.group)
+	const builtInGroup = BUILT_IN_COMMAND_GROUPS[command.group]
+	const group =
+		groupOverride !== undefined && groupOverride !== command.group
+			? groupOverride
+			: builtInGroup !== undefined
+				? i18n._(builtInGroup)
+				: Object.hasOwn(i18n.messages, command.group)
+					? i18n._(command.group)
+					: command.group
+
+	const extraKeywords = label === command.label ? [] : [command.label]
+	return { label, group, extraKeywords }
+}
+
 /** Fetches JSON from the forum API; null when it fails, so the palette just shows less. */
 async function getJson<T>(path: string, signal: AbortSignal): Promise<T | null> {
 	try {
@@ -125,7 +171,7 @@ function CommandPalette({
 	initial: string
 	onClose: () => void
 }) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const meta: MetaDto | null | undefined = useRouteLoaderData<typeof rootLoader>('root')?.meta
 	const navigate = useStageNavigate()
 	const [trackedToken, setTrackedToken] = useState(openToken)
@@ -230,8 +276,15 @@ function CommandPalette({
 
 	// Not memoized: the labels depend on the language, and ranking this few items per keystroke is cheap.
 	const sections = (() => {
-		const categories = loaded?.categories ?? []
-		const categoryName = new Map(categories.map((category) => [category.id, category.name]))
+		const categories = (loaded?.categories ?? []).map((category) => ({
+			...category,
+			displayName: pickLocalizedFields(
+				{ name: category.name, description: category.description },
+				category.i18n,
+				i18n.locale,
+			).name,
+		}))
+		const categoryName = new Map(categories.map((category) => [category.id, category.displayName]))
 		const signedIn = meta?.viewer.user != null
 		const goTitle = t`前往`
 		const categoryTitle = t`版块`
@@ -259,26 +312,29 @@ function CommandPalette({
 					openShortcutSheet()
 				},
 			},
-			...(loaded?.commands ?? []).map((command): Item => ({
-				id: command.id,
-				section: command.group,
-				label: command.label,
-				keywords: command.keywords,
-				icon: command.external ? CornerDownLeft : LayoutGrid,
-				run: () => go(command.href, command.external),
-			})),
+			...(loaded?.commands ?? []).map((command): Item => {
+				const localized = localizePaletteCommand(i18n, command)
+				return {
+					id: command.id,
+					section: localized.group,
+					label: localized.label,
+					keywords: [...command.keywords, ...localized.extraKeywords],
+					icon: command.external ? CornerDownLeft : LayoutGrid,
+					run: () => go(command.href, command.external),
+				}
+			}),
 			...(signedIn
 				? // The stream takes notes, written in the note box, not topics.
 					categories
 						.filter((category) => category.kind === 'board' && category.can.createThread)
 						.map((category): Item => {
-							const name = category.name
+							const name = category.displayName
 							return {
 								id: `new.${category.id}`,
 								section: t`发布`,
 								label: t`发布新主题`,
 								hint: name,
-								keywords: ['新主题', '发帖', 'new thread', category.name],
+								keywords: ['新主题', '发帖', 'new thread', category.name, category.displayName],
 								icon: FilePlus2,
 								run: () => {
 									onClose()
@@ -332,9 +388,9 @@ function CommandPalette({
 			return {
 				id: `cat.${category.id}`,
 				section: categoryTitle,
-				label: category.name,
+				label: category.displayName,
 				hint: t`${threadCount} 主题`,
-				keywords: [category.slug],
+				keywords: [category.slug, category.name],
 				icon: Hash,
 				run: () => go(`/c/${category.slug}`),
 			}

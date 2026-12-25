@@ -1,7 +1,37 @@
-import { LIMITS, THEME_IDS } from '@pluxum/domain'
+import { LIMITS, SECONDARY_LOCALES, THEME_IDS } from '@pluxum/domain'
 import { z } from 'zod'
 
 const text = (max: number) => z.string().trim().min(1).max(max)
+
+const siteLocaleFields = z.object({
+	name: z.string().trim().max(40).default('').meta({ title: '站点名称' }),
+	tagline: z.string().trim().max(80).default('').meta({ title: '标语' }),
+	description: z
+		.string()
+		.trim()
+		.max(200)
+		.default('')
+		.meta({
+			title: '站点简介',
+			'x-ui': { widget: 'textarea' },
+		}),
+})
+
+const siteI18nSchema = z
+	.object(
+		Object.fromEntries(
+			SECONDARY_LOCALES.map((locale) => [
+				locale.id,
+				siteLocaleFields.prefault({}).meta({ title: locale.label }),
+			]),
+		),
+	)
+	.prefault({})
+	.meta({
+		title: '多语言翻译',
+		description: '留空使用默认文字',
+		'x-ui': { widget: 'locale-group' },
+	})
 
 /**
  * Pluxum Core's settings: the site's name and blurbs, the note length limit and how fast "hot"
@@ -43,6 +73,7 @@ export const ForumCoreConfig = z.object({
 						},
 					},
 				}),
+			i18n: siteI18nSchema,
 		})
 		.prefault({})
 		.meta({ title: '站点信息' }),

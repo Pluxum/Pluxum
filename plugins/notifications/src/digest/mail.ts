@@ -1,4 +1,12 @@
-import { avatarUrlOf, defaultAvatarUrlOf, escapeHtml } from '@pluxum/domain'
+import {
+	avatarUrlOf,
+	DEFAULT_LOCALE,
+	defaultAvatarUrlOf,
+	escapeHtml,
+	localeFallbackChain,
+	localeMeta,
+	pickLocalizedFields,
+} from '@pluxum/domain'
 import {
 	buttonHtml,
 	footerLinks,
@@ -30,7 +38,7 @@ type Words = Readonly<{
 	unsubscribe: string
 }>
 
-const WORDS: Readonly<Record<MailLocale, Words>> = {
+const WORDS: Partial<Record<string, Words>> & Record<'zh-CN' | 'en', Words> = {
 	'zh-CN': {
 		subject: (first, title, involved, others) =>
 			(involved ? `「${title}」有 ${first.newReplies} 条新回复` : title) +
@@ -79,6 +87,14 @@ function monogramOf(name: string): string {
 	return Array.from(name.trim())[0]?.toUpperCase() ?? '?'
 }
 
+function wordsFor(locale: string): Words {
+	for (const candidate of localeFallbackChain(locale)) {
+		const found = WORDS[candidate]
+		if (found !== undefined) return found
+	}
+	return WORDS[DEFAULT_LOCALE]
+}
+
 /** The digest mail for one member: the same recap as the card on the home page, with more room. */
 export function digestMail(
 	input: Readonly<{
@@ -94,7 +110,10 @@ export function digestMail(
 	}>,
 ): MailMessage {
 	const { recap, site, locale, unsubscribeUrl } = input
-	const words = WORDS[locale]
+	const words = wordsFor(locale)
+	const categoryNameOf = (item: RecapItem) =>
+		pickLocalizedFields({ name: item.category.name, description: '' }, item.category.i18n, locale)
+			.name
 	const titleOf = (item: RecapItem) => item.title || words.untitled
 	const hrefOf = (item: RecapItem) =>
 		linkTo(
@@ -103,7 +122,7 @@ export function digestMail(
 		)
 	const metaOf = (item: RecapItem) =>
 		[
-			item.category.name,
+			categoryNameOf(item),
 			item.started ? words.started : '',
 			item.newReplies > 0 ? words.replies(item.newReplies) : '',
 			item.directReplies > 0 ? words.direct(item.directReplies) : '',
@@ -116,7 +135,7 @@ export function digestMail(
 		{ heading: words.highlights, items: recap.highlights },
 	].filter((section) => section.items.length > 0)
 
-	const date = new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'zh-CN', {
+	const date = new Intl.DateTimeFormat(localeMeta(locale).intlTag, {
 		timeZone: input.timeZone,
 		month: 'long',
 		day: 'numeric',
@@ -182,7 +201,7 @@ export function digestMail(
 			}</div>` +
 			`<div style="font-size:13px;color:${colours.weak}">${escapeHtml(says)}</div></td>` +
 			`<td valign="top" align="right" style="padding:8px 16px 8px 0;font-size:13px;white-space:nowrap;color:${colours.text}">${count}` +
-			`<div style="color:${colours.faint}">${escapeHtml(item.category.name)}</div></td></tr>`
+			`<div style="color:${colours.faint}">${escapeHtml(categoryNameOf(item))}</div></td></tr>`
 		)
 	}
 	const table = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'

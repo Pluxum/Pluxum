@@ -29,6 +29,11 @@ import {
 } from '../lib/admin'
 import { forumApi, orThrow } from '../lib/forum-api.server'
 import { i18nFromRequest } from '../lib/i18n.server'
+import {
+	permissionGroupLabel,
+	permissionNodeDescription,
+	permissionNodeLabel,
+} from '../lib/permission-labels'
 
 export async function loader({ request, params }: Route.LoaderArgs) {
 	const view = orThrow(await forumApi.adminRoles(request))
@@ -154,7 +159,10 @@ function Grants({
 					(categoryId === null || node.contextual) &&
 					(!guest || node.guestAllowed) &&
 					(!onlySet || valueOf(node.node) !== null) &&
-					(query === '' || node.label.toLowerCase().includes(query) || node.node.includes(query)),
+					(query === '' ||
+						permissionNodeLabel(i18n, node).toLowerCase().includes(query) ||
+						node.label.toLowerCase().includes(query) ||
+						node.node.includes(query)),
 			),
 		}))
 		.filter((group) => group.nodes.length > 0)
@@ -191,15 +199,16 @@ function Grants({
 
 			{groups.map((group) => (
 				<section key={group.id}>
-					<SectionLabel>{group.label}</SectionLabel>
+					<SectionLabel>{permissionGroupLabel(i18n, group)}</SectionLabel>
 					<Rows>
 						{group.nodes.map((node) => {
 							const result = previewRole(model, role.id, node.node, categoryId)
 							const locked = role.id === 'admin' && ADMIN_PROTECTED_NODES.has(node.node)
-							const label = node.label
+							const label = permissionNodeLabel(i18n, node)
+							const description = permissionNodeDescription(i18n, node)
 							return (
 								<li key={node.node} className={ROW}>
-									<div className="min-w-0 flex-1 basis-52" title={node.description || undefined}>
+									<div className="min-w-0 flex-1 basis-52" title={description || undefined}>
 										<p className="flex min-w-0 items-baseline gap-2">
 											<span className="text-ink-strong">{label}</span>
 											<span className="text-ink-faint truncate font-mono text-micro">

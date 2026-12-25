@@ -6,6 +6,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 
 import type { Expiry } from '../../lib/admin'
+import { permissionGroupLabel, permissionNodeLabel } from '../../lib/permission-labels'
+import { localizedCategoryName } from './localized-fields'
 import { getForumJson } from '@pluxum/ui'
 import { NativeSelect } from '@pluxum/ui'
 
@@ -108,7 +110,7 @@ export function ScopeSelect({
 	className?: string
 	label?: string
 }) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	return (
 		<NativeSelect
 			aria-label={label ?? t`范围`}
@@ -119,7 +121,7 @@ export function ScopeSelect({
 			<option value="">{withCount(t`全站`, counts?.get(null))}</option>
 			{categories.map((category) => (
 				<option key={category.id} value={category.id}>
-					{withCount(category.name, counts?.get(category.id))}
+					{withCount(localizedCategoryName(category, i18n.locale), counts?.get(category.id))}
 				</option>
 			))}
 		</NativeSelect>
@@ -186,7 +188,7 @@ export function NodeSelect({
 	extra?: ReactNode
 	className?: string
 }) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	return (
 		<NativeSelect
 			aria-label={t`权限`}
@@ -200,10 +202,10 @@ export function NodeSelect({
 					(node) => (categoryId === null || node.contextual) && (!forGuest || node.guestAllowed),
 				)
 				return nodes.length === 0 ? null : (
-					<optgroup key={group.id} label={group.label}>
+					<optgroup key={group.id} label={permissionGroupLabel(i18n, group)}>
 						{nodes.map((node) => (
 							<option key={node.node} value={node.node}>
-								{node.label}
+								{permissionNodeLabel(i18n, node)}
 							</option>
 						))}
 					</optgroup>

@@ -1,4 +1,9 @@
-import type { AdminBrandAssetDto, AdminCategoryDto, BrandAssetKind } from '@pluxum/domain'
+import type {
+	AdminBrandAssetDto,
+	AdminCategoryDto,
+	BrandAssetKind,
+	CategoryI18n,
+} from '@pluxum/domain'
 import { msg } from '@lingui/core/macro'
 import type { MessageDescriptor } from '@lingui/core'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -7,6 +12,12 @@ import { useRef, useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
 
 import type { Route } from './+types/admin-site'
+import {
+	equalI18n,
+	localizedCategoryName,
+	LocalizedFieldsEditor,
+	normalizeI18nPayload,
+} from '../components/admin/localized-fields'
 import { ROW, Rows } from '../components/admin/rows'
 import { LeaveGuard } from '../components/leave-guard'
 import { StageLink } from '../components/stage/stage'
@@ -134,7 +145,7 @@ function BrandRow({ asset }: { asset: AdminBrandAssetDto }) {
 }
 
 function Categories({ categories }: { categories: readonly AdminCategoryDto[] }) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const root = useRouteLoaderData<typeof rootLoader>('root')
 	const can = root?.meta?.viewer.can
 	const manage = can?.manageCategories === true
@@ -143,7 +154,7 @@ function Categories({ categories }: { categories: readonly AdminCategoryDto[] })
 	// A category's id, `new` for the form of a new one, or nothing.
 	const [editing, setEditing] = useState<string | null>(null)
 	const [removing, setRemoving] = useState<AdminCategoryDto | null>(null)
-	const removingName = removing?.name ?? ''
+	const removingName = removing === null ? '' : localizedCategoryName(removing, i18n.locale)
 
 	return (
 		<section>
@@ -167,7 +178,7 @@ function Categories({ categories }: { categories: readonly AdminCategoryDto[] })
 			<Rows empty={t`暂无版块`}>
 				{categories.map((category) => {
 					const index = boards.indexOf(category)
-					const name = category.name
+					const name = localizedCategoryName(category, i18n.locale)
 					const threads = category.threadCount
 					const posts = category.postCount
 					const overrides = category.overrides
@@ -274,14 +285,22 @@ function CategoryForm({ category, onClose }: { category?: AdminCategoryDto; onCl
 	const [name, setName] = useState(category?.name ?? '')
 	const [slug, setSlug] = useState(category?.slug ?? '')
 	const [description, setDescription] = useState(category?.description ?? '')
+	const [i18nMap, setI18nMap] = useState<CategoryI18n>(category?.i18n ?? {})
 	const dirty =
 		name !== (category?.name ?? '') ||
 		slug !== (category?.slug ?? '') ||
-		description !== (category?.description ?? '')
+		description !== (category?.description ?? '') ||
+		!equalI18n(i18nMap, category?.i18n ?? {})
 
 	const save = async (event: React.FormEvent) => {
 		event.preventDefault()
-		const body = { name, description, ...(slug.trim() === '' ? {} : { slug: slug.trim() }) }
+		const cleanedI18n = normalizeI18nPayload(i18nMap)
+		const body = {
+			name,
+			description,
+			i18n: cleanedI18n,
+			...(slug.trim() === '' ? {} : { slug: slug.trim() }),
+		}
 		const result =
 			category === undefined
 				? await change.send('save', 'POST', '/categories', body)
@@ -339,6 +358,13 @@ function CategoryForm({ category, onClose }: { category?: AdminCategoryDto; onCl
 					className="input w-full"
 				/>
 			</label>
+			<LocalizedFieldsEditor
+				value={i18nMap}
+				onChange={setI18nMap}
+				fields={['name', 'description']}
+				nameMax={limits?.categoryNameMax}
+				descriptionMax={200}
+			/>
 			<FormError message={change.error} />
 			<div className="flex justify-end gap-2">
 				<Button size="sm" tone="ghost" type="button" onPress={onClose}>

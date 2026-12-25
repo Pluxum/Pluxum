@@ -1,3 +1,5 @@
+import type { LocalizedStrings } from './locales.ts'
+
 // The forum's permission model, after LuckPerms: plugins declare permission nodes, roles hold
 // grants of them (optionally only inside one category), roles inherit from roles, and an account
 // may carry grants of its own. Resolution is a pure function of a compiled model and a principal,
@@ -125,7 +127,9 @@ export type PermissionNodeDef = Readonly<{
 	node: string
 	/** Short Chinese name for the admin pages. */
 	label: string
+	labelI18n?: LocalizedStrings
 	description?: string
+	descriptionI18n?: LocalizedStrings
 	default: PermissionDefault
 	/** Whether a category may override it (checks inside a category look there first). */
 	contextual: boolean

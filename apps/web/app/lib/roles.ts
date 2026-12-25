@@ -1,6 +1,6 @@
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import type { BuiltInRole, RoleDto } from '@pluxum/domain'
+import { pickLocalizedFields, type BuiltInRole, type RoleDto } from '@pluxum/domain'
 
 /** What each built-in role is called in the interface. */
 const BUILT_IN_LABELS: Readonly<Record<BuiltInRole, MessageDescriptor>> = {
@@ -23,11 +23,21 @@ function isBuiltIn(id: string): id is BuiltInRole {
 }
 
 /**
- * A role's name in the visitor's language: a built-in role that keeps its default name is
- * translated; a renamed or custom role is shown as the operator named it.
+ * A role's name in the visitor's language:
+ * 1. Explicit `role.i18n` translation for the current locale (or its non-default fallback);
+ * 2. Built-in role label when it still keeps its default name;
+ * 3. Operator-supplied `role.name` (or `roleId`).
  */
 export function roleLabel(i18n: I18n, roleId: string, roles: readonly RoleDto[]): string {
 	const role = roles.find((candidate) => candidate.id === roleId)
+	if (role?.i18n !== undefined) {
+		const projected = pickLocalizedFields(
+			{ name: role.name, description: '' },
+			role.i18n,
+			i18n.locale,
+		)
+		if (projected.name !== role.name) return projected.name
+	}
 	if (isBuiltIn(roleId) && (role === undefined || role.name === BUILT_IN_NAMES[roleId])) {
 		return i18n._(BUILT_IN_LABELS[roleId])
 	}

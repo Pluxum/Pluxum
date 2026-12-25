@@ -31,6 +31,7 @@ import {
 } from '../lib/admin'
 import { isPlainObject } from '../lib/admin-p4'
 import { forumApi, orThrow } from '../lib/forum-api.server'
+import { permissionNodeLabel } from '../lib/permission-labels'
 
 export async function loader({ request, params }: Route.LoaderArgs) {
 	const [held, view, profile] = await Promise.all([
@@ -227,7 +228,9 @@ export function Grants({ userId, held, view }: Props) {
 	const expiresAt = expiryIso(expiry)
 	const node = choice === PATTERN ? pattern.trim() : choice
 	const labels = new Map(
-		view.groups.flatMap((group) => group.nodes.map((item) => [item.node, item.label] as const)),
+		view.groups.flatMap((group) =>
+			group.nodes.map((item) => [item.node, permissionNodeLabel(i18n, item)] as const),
+		),
 	)
 	const stored = held.grants.find((grant) => grant.node === node && grant.categoryId === scope)
 	const mayAllow = node === '' || mayGrant(view.viewer, node, scope, true, stored?.value ?? null)

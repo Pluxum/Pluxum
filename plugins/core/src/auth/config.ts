@@ -1,3 +1,4 @@
+import { SECONDARY_LOCALES } from '@pluxum/domain'
 import { z } from 'zod'
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -58,6 +59,21 @@ const OidcSchema = z
 			title: '登录按钮文字',
 			description: '留空用默认文字',
 		}),
+		buttonLabelI18n: z
+			.object(
+				Object.fromEntries(
+					SECONDARY_LOCALES.map((locale) => [
+						locale.id,
+						z.string().trim().max(40).default('').meta({ title: locale.label }),
+					]),
+				),
+			)
+			.prefault({})
+			.meta({
+				title: '登录按钮多语言文字',
+				description: '留空使用默认文字',
+				'x-ui': { widget: 'locale-group' },
+			}),
 		/** After a local logout, also end the provider's own session (RP-initiated logout). */
 		providerLogout: z.boolean().default(false).meta({
 			title: '同时退出身份提供商',

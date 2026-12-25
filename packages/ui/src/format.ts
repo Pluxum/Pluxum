@@ -1,3 +1,4 @@
+import { localeMeta } from '@pluxum/domain'
 import type { I18n } from '@lingui/core'
 import { t, plural } from '@lingui/core/macro'
 
@@ -8,9 +9,9 @@ const WEEK = 7 * DAY
 const MONTH = 30 * DAY
 const YEAR = 365 * DAY
 
-/** The Intl locale tag of an interface language (the ids are already BCP 47). */
+/** The Intl locale tag of an interface language from the shared locale registry. */
 function intlLocale(locale: string): string {
-	return locale === 'en' ? 'en-US' : locale
+	return localeMeta(locale).intlTag
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>()
@@ -22,6 +23,7 @@ function formatter(
 	const key = `${locale}|${kind}|${timeZone}`
 	let found = formatters.get(key)
 	if (found === undefined) {
+		const meta = localeMeta(locale)
 		const base = { timeZone }
 		found = new Intl.DateTimeFormat(
 			intlLocale(locale),
@@ -29,8 +31,8 @@ function formatter(
 				? {
 						...base,
 						year: 'numeric',
-						month: locale === 'en' ? 'short' : '2-digit',
-						day: locale === 'en' ? 'numeric' : '2-digit',
+						month: meta.dateStyle === 'mdy' ? 'short' : '2-digit',
+						day: meta.dateStyle === 'mdy' ? 'numeric' : '2-digit',
 						hour: '2-digit',
 						minute: '2-digit',
 						hourCycle: 'h23',

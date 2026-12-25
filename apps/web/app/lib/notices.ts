@@ -1,8 +1,12 @@
 import type { I18n } from '@lingui/core'
 import { select, t } from '@lingui/core/macro'
 import {
+	isLocalizedMap,
+	isLocalizedStrings,
 	isNoticeKey,
 	isRecord,
+	pickLocalizedFields,
+	pickLocalizedString,
 	PLACEHOLDER_KINDS,
 	type NoticeKey,
 	type NoticeParams,
@@ -127,13 +131,120 @@ function isParams(value: unknown): value is NoticeParams {
 	)
 }
 
+function projectFooter(locale: string, footer: Record<string, unknown>): void {
+	const groups = footer.groups
+	if (Array.isArray(groups)) {
+		for (const group of groups) {
+			if (!isRecord(group)) continue
+			if (typeof group.title === 'string' && isLocalizedStrings(group.titleI18n)) {
+				group.title = pickLocalizedString(group.titleI18n, locale, group.title) ?? group.title
+			}
+			if (Array.isArray(group.links)) {
+				for (const link of group.links) {
+					if (
+						isRecord(link) &&
+						typeof link.label === 'string' &&
+						isLocalizedStrings(link.labelI18n)
+					) {
+						link.label = pickLocalizedString(link.labelI18n, locale, link.label) ?? link.label
+					}
+				}
+			}
+		}
+	}
+	const icons = footer.icons
+	if (Array.isArray(icons)) {
+		for (const icon of icons) {
+			if (isRecord(icon) && typeof icon.label === 'string' && isLocalizedStrings(icon.labelI18n)) {
+				icon.label = pickLocalizedString(icon.labelI18n, locale, icon.label) ?? icon.label
+			}
+		}
+	}
+	const notes = footer.notes
+	const notesI18n = footer.notesI18n
+	if (Array.isArray(notes) && isRecord(notesI18n)) {
+		const map: Record<string, readonly unknown[]> = {}
+		for (const [key, list] of Object.entries(notesI18n)) {
+			if (Array.isArray(list)) map[key] = list
+		}
+		footer.notes = notes.map((note, index) => {
+			if (typeof note !== 'string') return note
+			const perIndex: Record<string, string> = {}
+			for (const [key, list] of Object.entries(map)) {
+				const value = list[index]
+				if (typeof value === 'string' && value.trim() !== '') perIndex[key] = value
+			}
+			return pickLocalizedString(perIndex, locale, note) ?? note
+		})
+	}
+}
+
+function projectContentFields(locale: string, body: Record<string, unknown>): void {
+	// Category / CategorySummary
+	if (typeof body.slug === 'string' && typeof body.name === 'string' && isLocalizedMap(body.i18n)) {
+		const base =
+			typeof body.description === 'string'
+				? { name: body.name, description: body.description }
+				: { name: body.name, description: '' }
+		const projected = pickLocalizedFields(base, body.i18n, locale)
+		body.name = projected.name
+		if (typeof body.description === 'string') body.description = projected.description
+	}
+	// Role
+	if (
+		typeof body.id === 'string' &&
+		typeof body.weight === 'number' &&
+		typeof body.name === 'string' &&
+		isLocalizedMap(body.i18n)
+	) {
+		const base =
+			typeof body.description === 'string'
+				? { name: body.name, description: body.description }
+				: { name: body.name, description: '' }
+		const projected = pickLocalizedFields(base, body.i18n, locale)
+		body.name = projected.name
+		if (typeof body.description === 'string') body.description = projected.description
+	}
+	// Site
+	if (
+		typeof body.name === 'string' &&
+		typeof body.tagline === 'string' &&
+		typeof body.description === 'string' &&
+		typeof body.defaultTheme === 'string' &&
+		isLocalizedMap(body.i18n)
+	) {
+		const projected = pickLocalizedFields(
+			{ name: body.name, tagline: body.tagline, description: body.description },
+			body.i18n,
+			locale,
+		)
+		body.name = projected.name
+		body.tagline = projected.tagline
+		body.description = projected.description
+	}
+	// Footer
+	if (Array.isArray(body.groups) && Array.isArray(body.icons) && Array.isArray(body.notes)) {
+		projectFooter(locale, body)
+	}
+	// Meta.auth.providerLabel
+	if ('providerLabel' in body && isLocalizedStrings(body.providerLabelI18n)) {
+		const fallback = typeof body.providerLabel === 'string' ? body.providerLabel : undefined
+		body.providerLabel = pickLocalizedString(body.providerLabelI18n, locale, fallback) ?? null
+	}
+}
+
 /**
- * Words the notification titles and stand-in users inside an API response body in the visitor's
- * language, in place. Everything else in the body is left as it is.
+ * Words notification titles, stand-in users, and (when `projectContent` is true) configurable
+ * content overrides (`i18n` maps on categories, roles, site, footer, auth button) in the visitor's
+ * language, in place. Admin API callers pass `projectContent: false` so forms edit base columns.
  */
-export function localizeBody(i18n: I18n, body: unknown): void {
+export function localizeBody(
+	i18n: I18n,
+	body: unknown,
+	options: Readonly<{ projectContent?: boolean }> = {},
+): void {
 	if (Array.isArray(body)) {
-		for (const entry of body) localizeBody(i18n, entry)
+		for (const entry of body) localizeBody(i18n, entry, options)
 		return
 	}
 	if (!isRecord(body)) return
@@ -149,5 +260,8 @@ export function localizeBody(i18n: I18n, body: unknown): void {
 	if (kind !== undefined && typeof body.displayName === 'string') {
 		body.displayName = placeholderName(i18n, kind)
 	}
-	for (const value of Object.values(body)) localizeBody(i18n, value)
+	if (options.projectContent === true) {
+		projectContentFields(i18n.locale, body)
+	}
+	for (const value of Object.values(body)) localizeBody(i18n, value, options)
 }

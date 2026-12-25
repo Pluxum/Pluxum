@@ -91,6 +91,28 @@ describe('digestMail', () => {
 		expect(mail.html).not.toContain('<img src=x')
 		expect(mail.headers).toBeUndefined()
 	})
+
+	it('localizes category names when i18n overrides are present', () => {
+		const mail = digestMail({
+			...BASE,
+			locale: 'en',
+			recap: {
+				involved: [
+					item({
+						category: {
+							slug: 'general',
+							name: '综合',
+							i18n: { en: { name: 'General' } },
+						},
+					}),
+				],
+				highlights: [],
+			},
+		})
+		expect(mail.text).toContain('General · 3 new replies')
+		expect(mail.html).toContain('General')
+		expect(mail.text).not.toContain('综合 · 3 new replies')
+	})
 })
 
 it('wears the colours of the forum themes', () => {

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serve } from '@hono/node-server'
-import { errorDetail } from '@pluxum/domain'
+import { errorDetail, localeFromHeaders, pickLocalizedString } from '@pluxum/domain'
 import {
 	ACTIVITYPUB_MIGRATIONS_DIR,
 	AGENTS_MIGRATIONS_DIR,
@@ -397,7 +397,12 @@ async function bootWebHost(): Promise<HostBootState> {
 			if (!userId) return null
 			return {
 				methods: await auth.sudoMethods(userId),
-				oidcLabel: auth.providerLabel(),
+				oidcLabel:
+					pickLocalizedString(
+						auth.providerLabelI18n(),
+						localeFromHeaders(request.headers),
+						auth.providerLabel() ?? undefined,
+					) ?? null,
 			}
 		},
 		beginOidcSudo: async (request, returnTo) => {

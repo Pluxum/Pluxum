@@ -1,4 +1,5 @@
 // The review an admin reads before installing a plugin from npm, and what its failures mean.
+import { pickLocalizedString } from '@pluxum/domain'
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 
@@ -85,14 +86,12 @@ export interface PluginInstallOutcome {
 	readonly version: string
 }
 
-/** The plugin's own title in the reader's language, else in English, else in whatever it has. */
+/** The plugin's own title in the reader's language, else along its fallback chain. */
 export function localizedTitle(
 	title: Readonly<Record<string, string>> | undefined,
 	locale: string,
 ): string | undefined {
-	if (title === undefined) return undefined
-	const language = locale.split('-')[0] ?? locale
-	return title[locale] ?? title[language] ?? title.en ?? Object.values(title)[0]
+	return pickLocalizedString(title, locale)
 }
 
 export function formatBytes(bytes: number, locale: string): string {

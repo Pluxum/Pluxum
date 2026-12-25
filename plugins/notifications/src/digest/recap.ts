@@ -2,6 +2,7 @@ import type { ForumApi, ThreadSpanActivity } from '@pluxum/core'
 import {
 	markdownExcerpt,
 	readThroughOf,
+	type CategoryI18n,
 	type Principal,
 	type RecentThreadDto,
 	type UserDto,
@@ -18,7 +19,7 @@ export type RecapItem = Readonly<{
 	threadRef: string
 	/** The opening words for a note; empty when it has none. */
 	title: string
-	category: Readonly<{ slug: string; name: string }>
+	category: Readonly<{ slug: string; name: string; i18n?: CategoryI18n }>
 	/** Started during the span. */
 	started: boolean
 	newReplies: number
@@ -90,7 +91,11 @@ export async function buildRecap(
 			threadId: thread.id,
 			threadRef: thread.ref,
 			title,
-			category: { slug: thread.category.slug, name: thread.category.name },
+			category: {
+				slug: thread.category.slug,
+				name: thread.category.name,
+				...(thread.category.i18n ? { i18n: thread.category.i18n } : {}),
+			},
 			started: activity.started,
 			newReplies: activity.newReplies,
 			directReplies: activity.directReplies,

@@ -1579,3 +1579,107 @@ describe('category access', () => {
 		expect((await core.getThread(admin, notice.id)).unwrap().thread.title).toBe('Notice')
 	})
 })
+
+describe('content i18n', () => {
+	it('seeds stream category English copy, persists category/role i18n with pruning, and exposes site/footer i18n', async () => {
+		await using env = await startCore()
+		const { core } = env
+		const { admin, alice } = await seed(core)
+
+		// Default `stream` category migration seed has English "Notes".
+		const stream = (await core.listCategories(GUEST)).find((c) => c.slug === 'stream')
+		expect(stream?.i18n?.en).toEqual({
+			name: 'Notes',
+			description: 'Short untitled posts.',
+		})
+
+		// Category create/update prunes blank values and rejects invalid payloads.
+		const created = (
+			await core.createCategory(admin, {
+				slug: 'qa',
+				name: '问答',
+				description: '提问和解答',
+				i18n: {
+					en: { name: ' Q&A ', description: '   ' },
+				},
+			})
+		).unwrap()
+		expect(created.i18n).toEqual({ en: { name: 'Q&A' } })
+
+		const updated = (
+			await core.updateCategory(admin, created.id, {
+				i18n: { en: { name: 'Questions', description: 'Ask and answer' } },
+			})
+		).unwrap()
+		expect(updated.i18n).toEqual({
+			en: { name: 'Questions', description: 'Ask and answer' },
+		})
+
+		const badCategory = await core.createCategory(admin, {
+			slug: 'bad',
+			name: '坏版块',
+			i18n: { en: { name: 'x'.repeat(200) } },
+		})
+		expect(badCategory.isErr()).toBe(true)
+
+		// Recent threads carry category i18n.
+		;(
+			await core.createThread(alice, { categoryId: created.id, title: 'Hello', body: 'World' })
+		).unwrap()
+		const recent = await core.listRecentThreads(GUEST)
+		const hit = recent.items.find((t) => t.category.id === created.id)
+		expect(hit?.category.i18n).toEqual({
+			en: { name: 'Questions', description: 'Ask and answer' },
+		})
+
+		// Role create/update persists and prunes i18n.
+		const role = (
+			await core.createRole(admin, {
+				id: 'sponsor',
+				name: '赞助者',
+				description: '支持社区',
+				i18n: { en: { name: ' Sponsor ', description: ' ' } },
+			})
+		).unwrap()
+		expect(role.i18n).toEqual({ en: { name: 'Sponsor' } })
+
+		const updatedRole = (
+			await core.updateRole(admin, 'sponsor', {
+				i18n: { en: { name: 'Backer', description: 'Supports the forum' } },
+			})
+		).unwrap()
+		expect(updatedRole.i18n).toEqual({
+			en: { name: 'Backer', description: 'Supports the forum' },
+		})
+
+		// Site config i18n is pruned and exposed on core.site().
+		await env.harness.runtime.updateConfig('core', {
+			site: {
+				name: 'Pluxum',
+				tagline: '万物皆插件',
+				i18n: { en: { tagline: ' Everything is a module ', description: '   ' } },
+			},
+		})
+		expect(core.site().i18n).toEqual({
+			en: { tagline: 'Everything is a module' },
+		})
+
+		// Footer contributor i18n is preserved on core.footer().
+		const stopFooter = core.registerFooterLinks({
+			id: 'test-i18n-footer',
+			group: '社区',
+			groupI18n: { en: 'Community' },
+			links: [{ label: '关于', labelI18n: { en: 'About' }, href: '/about' }],
+			notes: ['版权所有'],
+			notesI18n: { en: ['All rights reserved'] },
+		})
+		const footer = core.footer()
+		expect(footer.groups.find((g) => g.title === '社区')).toMatchObject({
+			title: '社区',
+			titleI18n: { en: 'Community' },
+			links: [{ label: '关于', labelI18n: { en: 'About' }, href: '/about' }],
+		})
+		expect(footer.notesI18n).toEqual({ en: ['All rights reserved'] })
+		stopFooter()
+	})
+})

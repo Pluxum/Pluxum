@@ -37,6 +37,7 @@ function makeFakeAuth(revokedUsers: string[]) {
 				allowsOrigin: () => true,
 				loginAvailable: () => false,
 				providerLabel: () => null,
+				providerLabelI18n: () => undefined,
 				passwordLoginAvailable: () => false,
 				revokeUserSessions: (userId: string): Promise<number> => {
 					revokedUsers.push(userId)

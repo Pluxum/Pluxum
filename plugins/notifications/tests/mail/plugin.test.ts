@@ -187,12 +187,17 @@ describe('forum mail plugin', () => {
 		await core.setContactEmail(recipient.id, 'recipient@example.com')
 		await configure({
 			defaultLocale: 'en',
-			templatesEn: {
-				notificationSubject: '[{siteName}] {title}',
-				notificationBody: 'New activity at {siteName}\n\n{title}\n\n{body}',
-				viewLabel: 'Open thread',
+			templates: {
+				en: {
+					notificationSubject: '[{siteName}] {title}',
+					notificationBody: 'New activity at {siteName}\n\n{title}\n\n{body}',
+					viewLabel: 'Open thread',
+				},
 			},
 		})
+		await expect(
+			configure({ templates: { en: { notificationSubject: '{unknown}' } } }),
+		).rejects.toThrow(/可用占位符/)
 		await expect(configure({ templatesEn: { notificationSubject: '{unknown}' } })).rejects.toThrow(
 			/可用占位符/,
 		)
