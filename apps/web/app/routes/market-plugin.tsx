@@ -72,7 +72,7 @@ export default function PublicMarketPluginRoute({ loaderData }: Route.ComponentP
 		<>
 			<Crumbs
 				className="mb-2 lg:hidden"
-				items={[{ label: t`模块`, to: closeHref }, { label: title }]}
+				items={[{ label: t`模块目录`, to: closeHref }, { label: title }]}
 			/>
 			<PageHeader
 				title={title}
@@ -199,7 +199,7 @@ function Source({ plugin }: { plugin: MarketPlugin }) {
 			</li>
 			{engine !== null && (
 				<li className="flex max-w-full">
-					<RegistryBadge icon={<Plug aria-hidden size={13} />} label={<Trans>插件 API</Trans>}>
+					<RegistryBadge icon={<Plug aria-hidden size={13} />} label={<Trans>模块 API</Trans>}>
 						{engine}
 					</RegistryBadge>
 				</li>

@@ -203,7 +203,7 @@ export function Roles({ userId, held, view }: Props) {
 				isOpen={confirmAdmin}
 				onOpenChange={setConfirmAdmin}
 				title={t`授予管理员角色？`}
-				body={t`管理员拥有全站最高权限，可访问后台并管理所有用户、角色与插件。`}
+				body={t`管理员拥有全站最高权限，可访问后台并管理所有用户、角色与模块。`}
 				confirmLabel={t`确认授予`}
 				confirmTone="danger"
 				isPending={change.pending === 'add'}

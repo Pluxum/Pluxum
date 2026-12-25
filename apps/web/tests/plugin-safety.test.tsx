@@ -107,7 +107,7 @@ const text = () => container.textContent
 describe('recalled plugins', () => {
 	it('names a stopped malicious plugin and links to it', async () => {
 		await render(<MaliciousPlugins alerts={[ALERT]} />)
-		expect(text()).toContain('插件 问候 v1.1.0 被确认为恶意插件，已停用')
+		expect(text()).toContain('模块 问候 v1.1.0 被确认为恶意模块，已停用')
 		expect(container.querySelector('a')?.getAttribute('href')).toBe('/admin/plugins?plugin=greeter')
 	})
 

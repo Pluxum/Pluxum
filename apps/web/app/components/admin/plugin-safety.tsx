@@ -114,11 +114,11 @@ export function MaliciousPlugins({ alerts }: { alerts: readonly PluginAlert[] })
 							<span className="font-bold">
 								{quarantined ? (
 									<Trans>
-										插件 {name} v{version} 被确认为恶意插件，已停用
+										模块 {name} v{version} 被确认为恶意模块，已停用
 									</Trans>
 								) : (
 									<Trans>
-										插件 {name} v{version} 被确认为恶意插件，仍在使用
+										模块 {name} v{version} 被确认为恶意模块，仍在使用
 									</Trans>
 								)}
 							</span>
@@ -226,16 +226,16 @@ export function SafetyListPanel({
 			{expired && (
 				<Notice tone="warning">
 					<span className="text-meta">
-						<Trans>清单已过期，可能漏掉最近召回的插件。</Trans>
+						<Trans>清单已过期，可能漏掉最近召回的模块。</Trans>
 					</span>
 				</Notice>
 			)}
 			<div className="flex flex-wrap items-center gap-2 text-meta">
 				<p className="text-ink-weak mr-auto min-w-0 flex-1 basis-72">
 					{autoDisable ? (
-						<Trans>发现恶意插件时自动停用</Trans>
+						<Trans>发现恶意模块时自动停用</Trans>
 					) : (
-						<Trans>自动停用已关闭，恶意插件将继续运行</Trans>
+						<Trans>自动停用已关闭，恶意模块将继续运行</Trans>
 					)}
 				</p>
 				<Button

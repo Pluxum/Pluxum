@@ -893,7 +893,7 @@ describe('AdminOverviewView', () => {
 		expect(container.textContent).toContain('3 次 · 1 错误')
 		expect(container.textContent).toContain('更新配置')
 		expect(container.textContent).toContain('配置版本 r2')
-		// Redundant top quick-nav shortcuts to 运维 / 插件 / 审计 are removed
+		// Redundant top quick-nav shortcuts to 运维 / 模块 / 审计 are removed
 		expect(container.textContent).not.toContain('组件与任务')
 		expect(container.textContent).not.toContain('启停与配置')
 		expect(container.textContent).not.toContain('筛选与导出')
@@ -994,7 +994,7 @@ describe('AdminOverviewView', () => {
 		expect(container.textContent).toContain('0.1 ms')
 		expect(container.textContent).toContain('0.5 ms')
 		expect(container.textContent).toContain('流畅')
-		expect(container.textContent).toContain('暂无异常耗时或报错插件')
+		expect(container.textContent).toContain('暂无异常耗时或报错模块')
 		expect(container.textContent).not.toContain('160.1 ms')
 		expect(container.textContent).not.toContain('2.4 ms')
 

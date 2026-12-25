@@ -133,7 +133,7 @@ export function AdminPluginInstallView({
 				className="text-ink-weak hover:text-ink-strong inline-flex items-center gap-1.5 self-start text-meta"
 			>
 				<ArrowLeft aria-hidden size={14} />
-				{fromMarket === null ? <Trans>返回插件列表</Trans> : <Trans>返回插件详情</Trans>}
+				{fromMarket === null ? <Trans>返回模块列表</Trans> : <Trans>返回模块详情</Trans>}
 			</StageLink>
 			{reviewExpired && (
 				<Notice tone="warning">
@@ -183,11 +183,11 @@ function FetchForm({
 		<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<h2 className="text-ink-strong text-heading font-bold">
-					<Trans>从 npm 安装插件</Trans>
+					<Trans>从 npm 安装模块</Trans>
 				</h2>
 				{hasMarket && (
 					<ButtonLink to="/admin/market" size="sm">
-						<Trans>插件市场</Trans>
+						<Trans>模块目录</Trans>
 					</ButtonLink>
 				)}
 			</div>
@@ -563,7 +563,7 @@ function ConfirmPanel({
 			return
 		}
 		const target = `/admin/plugins?plugin=${encodeURIComponent(result.data.pluginId)}`
-		await keepNoticeAcrossReload({ pluginId: result.data.pluginId, message: t`插件已安装` }, () =>
+		await keepNoticeAcrossReload({ pluginId: result.data.pluginId, message: t`模块已安装` }, () =>
 			Promise.resolve(navigate(target)),
 		)
 	}

@@ -245,7 +245,7 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 						<Trans>安全模式已启用</Trans>
 					</p>
 					<p className="text-meta">
-						<Trans>维护任务与非核心插件已受限</Trans>
+						<Trans>维护任务与非核心模块已受限</Trans>
 					</p>
 				</Notice>
 			)}

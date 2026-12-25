@@ -50,5 +50,5 @@ export const ADVISORY_LEVELS: Readonly<
 	abandoned: { label: msg`已停止维护`, tone: 'neutral' },
 	vulnerable: { label: msg`有安全漏洞`, tone: 'warning' },
 	blocked: { label: msg`已禁止安装`, tone: 'danger' },
-	malicious: { label: msg`恶意插件`, tone: 'danger' },
+	malicious: { label: msg`恶意模块`, tone: 'danger' },
 }

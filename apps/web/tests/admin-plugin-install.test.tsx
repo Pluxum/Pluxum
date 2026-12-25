@@ -171,8 +171,8 @@ describe('install review page', () => {
 				marketId="greeter"
 			/>,
 		)
-		expect(container.textContent).toContain('返回插件详情')
-		expect(container.querySelector('a[href="/admin/market"]')?.textContent).toBe('插件市场')
+		expect(container.textContent).toContain('返回模块详情')
+		expect(container.querySelector('a[href="/admin/market"]')?.textContent).toBe('模块目录')
 		await click(button('下载并审阅'))
 		expect(requests[0]?.body).toEqual({ name: '@acme/greeter', version: '1.1.0' })
 		expect(address()).toBe(
@@ -383,7 +383,7 @@ describe('install review page', () => {
 			)
 		await renderReview({})
 		await click(button('安装 v1.1.0'))
-		expect(container.textContent).toContain('插件启动失败，已恢复原来的插件: boom at setup')
+		expect(container.textContent).toContain('模块启动失败，已恢复原来的模块: boom at setup')
 		expect(button('安装 v1.1.0').disabled).toBe(true)
 		answer = () => Response.json({ ok: true })
 		await click(button('重新获取'))
@@ -450,7 +450,7 @@ describe('installed versions', () => {
 			method: 'DELETE',
 			url: '/api/forum/admin/plugins/greeter',
 		})
-		expect(onChanged).toHaveBeenCalledWith('插件 greeter 已卸载', true)
+		expect(onChanged).toHaveBeenCalledWith('模块 greeter 已卸载', true)
 	})
 })
 

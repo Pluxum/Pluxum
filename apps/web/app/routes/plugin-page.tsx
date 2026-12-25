@@ -86,7 +86,7 @@ export default function PluginPage({ loaderData }: Pick<Route.ComponentProps, 'l
 				data-plugin-missing={extId}
 				className="text-ink-weak flex flex-col items-center justify-center gap-2 px-6 py-16 text-center text-ui"
 			>
-				<p>{t`此插件页面暂时不可用，请刷新页面后重试。`}</p>
+				<p>{t`此模块页面暂时不可用，请刷新页面后重试。`}</p>
 			</div>
 		)
 	}

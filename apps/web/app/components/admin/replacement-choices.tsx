@@ -60,7 +60,7 @@ export function ReplacementChoices({
 				<Trans>界面组件</Trans>
 			</SectionLabel>
 			<p className="text-ink-weak text-meta">
-				<Trans>有插件可以替换以下组件，选择由谁显示。</Trans>
+				<Trans>有模块可以替换以下组件，选择由谁显示。</Trans>
 			</p>
 			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
 				{offers.map(({ name, extIds }) => {

@@ -796,7 +796,7 @@ function parseJsonBody(raw: string): unknown {
 function formatRuntimeErrorMessage(code: string, status: number, rawMessage: string): string {
 	if (status === 401 || code === 'unauthorized') return '登录状态已失效，请重新登录'
 	if (status === 501 || code === 'not_implemented') return '当前站点暂未启用此功能'
-	if (code === 'protected_plugin') return rawMessage || '核心内置插件不允许停用'
+	if (code === 'protected_plugin') return rawMessage || '核心内置模块不允许停用'
 	if (code === 'SUDO_REQUIRED') return '请先验证身份后再继续操作'
 	if (code === 'SECRET_REENTRY_REQUIRED') return '目标地址已更改，请重新填写对应密钥'
 	if (code === 'revision_conflict') return '配置已被其他人修改，已自动拉取最新版本号，请确认后重试'

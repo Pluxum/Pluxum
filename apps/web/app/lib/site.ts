@@ -6,8 +6,8 @@ import type { MetaDescriptor } from 'react-router'
 
 const DEFAULT_SITE: SiteDto = {
 	name: 'Pluxum',
-	tagline: '万物皆插件的论坛',
-	description: '万物皆插件的论坛',
+	tagline: '万物皆模块的论坛',
+	description: '万物皆模块的论坛',
 	defaultTheme: 'nord',
 	brand: { logo: null, icon: null, social: null },
 }

@@ -250,7 +250,7 @@ export function AdminOverviewView({
 						<Trans>安全模式已启用</Trans>
 					</p>
 					<p className="text-meta">
-						<Trans>非核心插件与自动任务已暂停</Trans>
+						<Trans>非核心模块与自动任务已暂停</Trans>
 					</p>
 				</Notice>
 			)}
@@ -278,7 +278,7 @@ export function AdminOverviewView({
 			)}
 
 			{!pluginsAvailable && (
-				<Notice tone="danger">{t`插件状态加载失败：${pluginsError ?? 'HTTP 404'}`}</Notice>
+				<Notice tone="danger">{t`模块状态加载失败：${pluginsError ?? 'HTTP 404'}`}</Notice>
 			)}
 
 			{/* High-signal summary cards */}
@@ -303,7 +303,7 @@ export function AdminOverviewView({
 				>
 					<div className="flex items-center justify-between gap-2">
 						<span className="text-ink-faint text-meta">
-							<Trans>运行中插件</Trans>
+							<Trans>运行中模块</Trans>
 						</span>
 						<span aria-hidden className="bg-success size-2 shrink-0 rounded-full" />
 					</div>
@@ -323,7 +323,7 @@ export function AdminOverviewView({
 				>
 					<div className="flex items-center justify-between gap-2">
 						<span className="text-ink-faint text-meta">
-							<Trans>异常插件</Trans>
+							<Trans>异常模块</Trans>
 						</span>
 						{attentionCount > 0 && (
 							<span
@@ -495,7 +495,7 @@ export function AdminOverviewView({
 										<Panel className="border-line-soft flex items-center gap-2.5 border p-4 text-meta">
 											<CheckCircle2 aria-hidden size={16} className="text-success shrink-0" />
 											<span className="text-ink-weak">
-												<Trans>暂无异常耗时或报错插件</Trans>
+												<Trans>暂无异常耗时或报错模块</Trans>
 											</span>
 										</Panel>
 									) : (
@@ -507,7 +507,7 @@ export function AdminOverviewView({
 												<thead className="border-line-soft text-ink-faint border-b">
 													<tr>
 														<th className="px-3 py-2 font-normal">
-															<Trans>需关注的插件</Trans>
+															<Trans>需关注的模块</Trans>
 														</th>
 														<th className="px-3 py-2 text-right font-normal">
 															<Trans>最慢 / 平均</Trans>

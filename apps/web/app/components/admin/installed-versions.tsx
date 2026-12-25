@@ -40,7 +40,7 @@ export function InstalledVersions({
 			throw new Error(describeInstallFailure(result, i18n))
 		}
 		await onChanged(
-			change.kind === 'switch' ? t`已切换到 v${change.version}` : t`插件 ${pluginId} 已卸载`,
+			change.kind === 'switch' ? t`已切换到 v${change.version}` : t`模块 ${pluginId} 已卸载`,
 			change.kind === 'uninstall',
 		)
 	}
@@ -126,7 +126,7 @@ export function InstalledVersions({
 				onOpenChange={(open) => {
 					if (!open) setChange(null)
 				}}
-				title={t`卸载插件 ${pluginId}？`}
+				title={t`卸载模块 ${pluginId}？`}
 				body={<Trans>将删除所有版本的代码，数据表、配置和密钥保留。</Trans>}
 				confirmLabel={t`卸载`}
 				onConfirm={apply}

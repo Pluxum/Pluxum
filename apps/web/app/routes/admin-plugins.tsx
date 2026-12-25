@@ -418,7 +418,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			}
 			setPluginFeedback(plugin.id, {
 				tone: 'danger',
-				message: describeAdminRuntimeError(i18n, result, t`切换插件状态失败，请稍后再试`),
+				message: describeAdminRuntimeError(i18n, result, t`切换模块状态失败，请稍后再试`),
 			})
 			return
 		}
@@ -427,11 +427,11 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			nextEnabled && (returnedStatus === 'failed' || returnedStatus === 'missing-deps')
 		const message = failedStart
 			? returnedStatus === 'missing-deps'
-				? t`插件已标记启用，但缺少依赖`
-				: t`插件已标记启用，但启动失败`
+				? t`模块已标记启用，但缺少依赖`
+				: t`模块已标记启用，但启动失败`
 			: nextEnabled
-				? t`插件已启用`
-				: t`插件已停用`
+				? t`模块已启用`
+				: t`模块已停用`
 		const tone: PluginFeedback['tone'] = failedStart ? 'warning' : 'success'
 		await refreshAfterChange(plugin.id, message)
 		clearOptimistic(plugin.id)
@@ -512,7 +512,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			}
 			return {
 				ok: false,
-				error: describeAdminRuntimeError(i18n, result, t`保存插件配置失败，请稍后再试`),
+				error: describeAdminRuntimeError(i18n, result, t`保存模块配置失败，请稍后再试`),
 			}
 		}
 		await refreshAfterChange(plugin.id, t`配置已保存`)
@@ -638,7 +638,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 						</div>
 						<div>
 							<dt className="text-ink-faint text-micro">
-								<Trans>插件版本</Trans>
+								<Trans>模块版本</Trans>
 							</dt>
 							<dd className="text-ink-strong font-mono">
 								{plugin.version ? `v${plugin.version}` : '—'}
@@ -688,7 +688,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 
 					{plugin.loaded === false && plugin.safeMode && !plugin.error && (
 						<Notice tone="warning">
-							<Trans>安全模式下不加载已安装的插件</Trans>
+							<Trans>安全模式下不加载已安装的模块</Trans>
 						</Notice>
 					)}
 
@@ -804,7 +804,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 		(hasMarket ? (
 			<>
 				<ButtonLink to="/admin/market" size="sm" tone="primary">
-					<Trans>插件市场</Trans>
+					<Trans>模块目录</Trans>
 				</ButtonLink>
 				<ButtonLink to="/admin/plugins/install" size="sm">
 					<Trans>按包名安装</Trans>
@@ -812,14 +812,14 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 			</>
 		) : (
 			<ButtonLink to="/admin/plugins/install" size="sm" tone="primary">
-				<Trans>安装插件</Trans>
+				<Trans>安装模块</Trans>
 			</ButtonLink>
 		))
 
 	return (
 		<>
 			<NestedPanes
-				label={t`插件列表`}
+				label={t`模块列表`}
 				open={selectedPlugin !== null}
 				asideRef={listRef}
 				mainRef={mainRef}
@@ -827,7 +827,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 					<>
 						<PaneBar>
 							<h2 className="text-ink-strong min-w-0 flex-1 truncate text-heading font-bold">
-								<Trans>插件</Trans>
+								<Trans>模块</Trans>
 							</h2>
 						</PaneBar>
 						{installLinks && (
@@ -842,8 +842,8 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 									setQuery(next)
 									setFilterParam('q', next)
 								}}
-								aria-label={t`搜索插件`}
-								placeholder={t`搜索插件`}
+								aria-label={t`搜索模块`}
+								placeholder={t`搜索模块`}
 								className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent w-full min-w-0 border outline-none"
 							/>
 							<NativeSelect
@@ -880,12 +880,12 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								<Trans>仅可配置</Trans>
 							</button>
 							<p className="text-ink-faint w-full text-meta tabular-nums">
-								{t`${filteredCount} / ${totalCount} 个插件 · epoch ${epoch}`}
+								{t`${filteredCount} / ${totalCount} 个模块 · epoch ${epoch}`}
 							</p>
 						</div>
 						{filtered.length === 0 ? (
 							<p className="text-ink-weak py-10 text-center text-ui">
-								<Trans>没有匹配的插件</Trans>
+								<Trans>没有匹配的模块</Trans>
 							</p>
 						) : (
 							<ul className="max-lg:divide-line-soft -mx-4 max-lg:divide-y lg:-mx-2 lg:space-y-0.5">
@@ -1005,7 +1005,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							)}
 							{!safetyAlarmed && safetyPanel}
 							<div className="max-lg:hidden">
-								<EmptyState icon={Puzzle} title={t`选择一个插件`} />
+								<EmptyState icon={Puzzle} title={t`选择一个模块`} />
 							</div>
 						</>
 					) : (
@@ -1014,7 +1014,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							<div className="lg:hidden">
 								<Button type="button" size="sm" tone="ghost" onPress={closePlugin}>
 									<ArrowLeft aria-hidden size={14} />
-									<Trans>返回插件列表</Trans>
+									<Trans>返回模块列表</Trans>
 								</Button>
 							</div>
 							{renderDetailPanel(selectedPlugin)}
@@ -1039,10 +1039,10 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 				onOpenChange={(open) => {
 					if (!open) setDisablingPlugin(null)
 				}}
-				title={disablingPlugin ? t`停用插件 ${disablingPlugin.id}？` : t`停用插件？`}
+				title={disablingPlugin ? t`停用模块 ${disablingPlugin.id}？` : t`停用模块？`}
 				body={
 					disablingPlugin && (disablingPlugin.dependents?.length ?? 0) > 0
-						? t`以下依赖它的运行中插件也会一并停止：${disablingPlugin.dependents!.join('、')}`
+						? t`以下依赖它的运行中模块也会一并停止：${disablingPlugin.dependents!.join('、')}`
 						: undefined
 				}
 				confirmLabel={t`停用`}

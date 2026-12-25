@@ -196,7 +196,7 @@ describe('the market in /admin', () => {
 
 	it('says when the market cannot be reached, and offers the other way', async () => {
 		await browse(() => new Response(null, { status: 502 }))
-		expect(text()).toContain('无法连接插件市场')
+		expect(text()).toContain('无法连接模块目录')
 		expect(container.querySelector('a[href="/admin/plugins/install"]')).not.toBeNull()
 	})
 
@@ -206,7 +206,7 @@ describe('the market in /admin', () => {
 		)
 		expect(text()).toContain('api.example.com')
 		expect(text()).toContain('Hello README')
-		expect(text()).not.toContain('在市场查看')
+		expect(text()).not.toContain('在目录查看')
 		await click('安装')
 		expect(asked).toEqual([
 			{
@@ -224,7 +224,7 @@ describe('the market in /admin', () => {
 			<MarketPluginView plugin={PLUGIN} publicPage="https://registry.pluxum.dev/plugins/hello" />,
 			() => Response.json({ reviewId: 'r1' }, { status: 201 }),
 		)
-		expect(text()).toContain('在市场查看')
+		expect(text()).toContain('在目录查看')
 		expect(
 			container.querySelector('a[href="https://registry.pluxum.dev/plugins/hello"]'),
 		).not.toBeNull()

@@ -34,7 +34,7 @@ export interface PublicMarketOutletContext {
 	readonly closeHref: string
 }
 
-const TITLE = msg`模块`
+const TITLE = msg`模块目录`
 
 export function meta({ matches }: Route.MetaArgs): Route.MetaDescriptors {
 	const root = matches[0].loaderData
@@ -78,7 +78,7 @@ export default function PublicMarketRoute({ loaderData }: Route.ComponentProps) 
 	const unreachable = (
 		<Notice tone="warning">
 			<p>
-				<Trans>无法连接插件市场</Trans>
+				<Trans>无法连接模块目录</Trans>
 			</p>
 			<Button
 				type="button"
@@ -95,7 +95,7 @@ export default function PublicMarketRoute({ loaderData }: Route.ComponentProps) 
 	if (openId !== undefined) {
 		return (
 			<SidePanes
-				label={t`插件列表`}
+				label={t`模块列表`}
 				open
 				full
 				aside={
@@ -103,7 +103,7 @@ export default function PublicMarketRoute({ loaderData }: Route.ComponentProps) 
 						<PageHeader
 							title={
 								<StageLink to={marketHref(q, page)} className="hover:text-accent">
-									<Trans>模块</Trans>
+									<Trans>模块目录</Trans>
 								</StageLink>
 							}
 						/>
@@ -112,7 +112,7 @@ export default function PublicMarketRoute({ loaderData }: Route.ComponentProps) 
 							unreachable
 						) : items.length === 0 ? (
 							<p className="text-ink-weak py-8 text-center text-ui">
-								{q === '' ? <Trans>还没有插件</Trans> : <Trans>没有找到插件</Trans>}
+								{q === '' ? <Trans>还没有模块</Trans> : <Trans>没有找到模块</Trans>}
 							</p>
 						) : (
 							<ul className="-mx-2 space-y-0.5">
@@ -136,9 +136,9 @@ export default function PublicMarketRoute({ loaderData }: Route.ComponentProps) 
 	}
 
 	return (
-		<SidePanes label={t`插件列表`} open aside={null}>
+		<SidePanes label={t`模块列表`} open aside={null}>
 			<PageHeader
-				title={t`模块`}
+				title={t`模块目录`}
 				actions={
 					<ButtonAnchor
 						href={REGISTRY_REPO_URL}
@@ -148,7 +148,7 @@ export default function PublicMarketRoute({ loaderData }: Route.ComponentProps) 
 						size="sm"
 					>
 						<Plus aria-hidden size={14} />
-						<Trans>上架插件</Trans>
+						<Trans>提交模块</Trans>
 					</ButtonAnchor>
 				}
 			/>
@@ -156,7 +156,7 @@ export default function PublicMarketRoute({ loaderData }: Route.ComponentProps) 
 			{unavailable ? (
 				unreachable
 			) : items.length === 0 ? (
-				<EmptyState icon={Blocks} title={q === '' ? t`还没有插件` : t`没有找到插件`} />
+				<EmptyState icon={Blocks} title={q === '' ? t`还没有模块` : t`没有找到模块`} />
 			) : (
 				<Panel as="ul" className="divide-line-soft divide-y">
 					{items.map((entry) => (
@@ -190,8 +190,8 @@ function SearchForm({ q, openId }: { q: string; openId?: string }) {
 				name="q"
 				defaultValue={q}
 				maxLength={100}
-				aria-label={t`搜索插件`}
-				placeholder={t`搜索插件`}
+				aria-label={t`搜索模块`}
+				placeholder={t`搜索模块`}
 				className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 border outline-none"
 			/>
 			{!beside && (

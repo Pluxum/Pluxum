@@ -122,7 +122,7 @@ describe('messages across a plugin reload', () => {
 		await click('卸载')
 		await click('卸载')
 		await reopen([])
-		expect(text()).toContain('插件 greeter 已卸载')
+		expect(text()).toContain('模块 greeter 已卸载')
 	})
 
 	it('forgets the message when the page did not reload', async () => {

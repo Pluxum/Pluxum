@@ -66,7 +66,7 @@ export default function AdminMarketPluginRoute({ loaderData }: Route.ComponentPr
 	const closeHref = marketHref(q, page)
 	return (
 		<NestedPanes
-			label={t`插件市场`}
+			label={t`模块目录`}
 			open
 			asideRef={listRef}
 			mainRef={mainRef}
@@ -87,12 +87,12 @@ export default function AdminMarketPluginRoute({ loaderData }: Route.ComponentPr
 			<div className="flex flex-col gap-4">
 				<Crumbs
 					className="lg:hidden"
-					items={[{ label: t`插件市场`, to: closeHref }, { label: title }]}
+					items={[{ label: t`模块目录`, to: closeHref }, { label: title }]}
 				/>
 				{plugin === null ? (
 					<Notice tone="warning">
 						<p>
-							<Trans>无法连接插件市场</Trans>
+							<Trans>无法连接模块目录</Trans>
 						</p>
 						<Button
 							type="button"
@@ -200,18 +200,18 @@ export function MarketPluginView({
 							</a>
 						)}
 					</Fact>
-					<Fact label={<Trans>插件 API</Trans>}>
+					<Fact label={<Trans>模块 API</Trans>}>
 						<span className="font-mono">{engine ?? '—'}</span>
 					</Fact>
 					{publicPage !== null && (
-						<Fact label={<Trans>市场页面</Trans>}>
+						<Fact label={<Trans>目录页面</Trans>}>
 							<a
 								href={publicPage}
 								target="_blank"
 								rel="noreferrer"
 								className="hover:text-accent underline"
 							>
-								<Trans>在市场查看</Trans>
+								<Trans>在目录查看</Trans>
 							</a>
 						</Fact>
 					)}

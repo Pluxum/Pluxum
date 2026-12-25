@@ -62,7 +62,7 @@ const TEXT: Readonly<Record<ErrorKey, (i18n: I18n, params: Params) => string>> =
 			scheduled_post: '定时帖子',
 			token: '访问令牌',
 			webhook: 'Webhook',
-			plugin: '插件',
+			plugin: '模块',
 			bot: '机器人账号',
 			other: '内容',
 		})}不存在`

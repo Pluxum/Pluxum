@@ -82,8 +82,8 @@ function MarketSearch({
 				name="q"
 				defaultValue={q}
 				maxLength={100}
-				aria-label={t`搜索插件`}
-				placeholder={t`搜索插件`}
+				aria-label={t`搜索模块`}
+				placeholder={t`搜索模块`}
 				className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent min-w-0 flex-1 basis-48 border outline-none"
 			/>
 			{children}
@@ -100,7 +100,7 @@ function MarketUnreachable({ found }: { found: ReturnType<typeof useMarketPage>[
 	return (
 		<Notice tone="warning">
 			<p>
-				<Trans>无法连接插件市场</Trans>
+				<Trans>无法连接模块目录</Trans>
 			</p>
 			<Button
 				type="button"
@@ -125,7 +125,7 @@ export function MarketColumn({ openId }: { openId: string }) {
 			<PaneBar>
 				<h2 className="text-ink-strong min-w-0 flex-1 truncate text-heading font-bold">
 					<StageLink to={marketHref(q, page)} className="hover:text-accent">
-						<Trans>插件市场</Trans>
+						<Trans>模块目录</Trans>
 					</StageLink>
 				</h2>
 			</PaneBar>
@@ -134,13 +134,13 @@ export function MarketColumn({ openId }: { openId: string }) {
 				<MarketUnreachable found={found} />
 			) : data === undefined ? (
 				<p role="status" className="text-ink-weak">
-					<Trans>正在读取插件市场…</Trans>
+					<Trans>正在读取模块目录…</Trans>
 				</p>
 			) : (
 				<>
 					{data.items.length === 0 && (
 						<p role="status" className="text-ink-weak py-8 text-center text-ui">
-							<Trans>没有找到插件</Trans>
+							<Trans>没有找到模块</Trans>
 						</p>
 					)}
 					<ul className="-mx-2 space-y-0.5">
@@ -222,15 +222,15 @@ export function MarketBrowser() {
 				<MarketUnreachable found={found} />
 			) : data === undefined ? (
 				<p role="status" className="text-ink-weak">
-					<Trans>正在读取插件市场…</Trans>
+					<Trans>正在读取模块目录…</Trans>
 				</p>
 			) : data.items.length === 0 ? (
 				<p role="status" className="text-ink-weak">
 					{q === '' ? (
-						<Trans>市场里还没有插件</Trans>
+						<Trans>目录里还没有模块</Trans>
 					) : (
 						<>
-							<Trans>没有找到插件</Trans>{' '}
+							<Trans>没有找到模块</Trans>{' '}
 							<StageLink to="/admin/market" className="underline">
 								<Trans>清除搜索</Trans>
 							</StageLink>
@@ -252,7 +252,7 @@ export function MarketBrowser() {
 					/>
 					{shown.length === 0 ? (
 						<p role="status" className="text-ink-weak">
-							<Trans>本页没有符合条件的插件</Trans>
+							<Trans>本页没有符合条件的模块</Trans>
 						</p>
 					) : (
 						<Panel as="ul" className="divide-line-soft border-line-soft divide-y border">

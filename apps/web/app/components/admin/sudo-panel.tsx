@@ -235,9 +235,9 @@ export function AdminSudoPanel({ sudo }: { sudo: AdminSudoController }) {
 							<Trans>密码验证</Trans>
 						)
 					) : canOidc && !canPassword ? (
-						<Trans>改动配置、密钥和安装插件需经 {oidcLabel} 验证</Trans>
+						<Trans>改动配置、密钥和安装模块需经 {oidcLabel} 验证</Trans>
 					) : canPassword ? (
-						<Trans>改动配置、密钥和安装插件需验证身份</Trans>
+						<Trans>改动配置、密钥和安装模块需验证身份</Trans>
 					) : (
 						<Trans>无可用的验证方式</Trans>
 					)}

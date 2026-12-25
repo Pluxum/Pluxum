@@ -220,16 +220,16 @@ msgid "{directReplies} 条回复你"
 msgstr "{directReplies} 条回复你"
 
 #: ../../packages/ui/src/api-errors.ts
-msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} message {私信} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {插件} bot {机器人账号} other {内容}}不存在"
-msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} message {私信} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {插件} bot {机器人账号} other {内容}}不存在"
+msgid "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} message {私信} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {模块} bot {机器人账号} other {内容}}不存在"
+msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {主题} floor {楼层} report {举报记录} notification {通知} file {文件} conversation {会话} message {私信} tag {话题} collection {收藏夹} poll {投票} annotation {批注} fork {分叉记录} bounty {悬赏} capsule {时间胶囊} scheduled_post {定时帖子} token {访问令牌} webhook {Webhook} plugin {模块} bot {机器人账号} other {内容}}不存在"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 msgstr "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 
 #: app/routes/admin-plugins.tsx
-msgid "{filteredCount} / {totalCount} 个插件 · epoch {epoch}"
-msgstr "{filteredCount} / {totalCount} 个插件 · epoch {epoch}"
+msgid "{filteredCount} / {totalCount} 个模块 · epoch {epoch}"
+msgstr "{filteredCount} / {totalCount} 个模块 · epoch {epoch}"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "{floor} 楼"
@@ -904,10 +904,6 @@ msgstr "上传头像"
 msgid "上传帖子附件"
 msgstr "上传帖子附件"
 
-#: app/routes/market.tsx
-msgid "上架插件"
-msgstr "上架插件"
-
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "上次使用："
 msgstr "上次使用："
@@ -1336,8 +1332,8 @@ msgid "从 #{0} 楼分叉出新主题"
 msgstr "从 #{0} 楼分叉出新主题"
 
 #: app/routes/admin-plugin-install.tsx
-msgid "从 npm 安装插件"
-msgstr "从 npm 安装插件"
+msgid "从 npm 安装模块"
+msgstr "从 npm 安装模块"
 
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 msgid "从收藏夹移出"
@@ -1377,8 +1373,8 @@ msgstr "令牌权限范围"
 
 #. placeholder {0}: disablingPlugin.dependents!.join('、')
 #: app/routes/admin-plugins.tsx
-msgid "以下依赖它的运行中插件也会一并停止：{0}"
-msgstr "以下依赖它的运行中插件也会一并停止：{0}"
+msgid "以下依赖它的运行中模块也会一并停止：{0}"
+msgstr "以下依赖它的运行中模块也会一并停止：{0}"
 
 #: app/lib/admin-catalog.ts
 msgid "任务队列"
@@ -1501,13 +1497,13 @@ msgstr "保存失败，网络异常或服务器未响应，请重试。"
 msgid "保存失败，请稍后再试"
 msgstr "保存失败，请稍后再试"
 
-#: app/routes/admin-plugins.tsx
-msgid "保存插件配置失败，请稍后再试"
-msgstr "保存插件配置失败，请稍后再试"
-
 #: app/routes/thread.tsx
 msgid "保存标题"
 msgstr "保存标题"
+
+#: app/routes/admin-plugins.tsx
+msgid "保存模块配置失败，请稍后再试"
+msgstr "保存模块配置失败，请稍后再试"
 
 #: app/routes/settings.tsx
 #: app/routes/user.tsx
@@ -1600,17 +1596,17 @@ msgid "停用后将吊销该 Bot 的全部访问令牌，其账号与历史发�
 msgstr "停用后将吊销该 Bot 的全部访问令牌，其账号与历史发言将被保留。"
 
 #: app/lib/admin-catalog.ts
-msgid "停用插件"
-msgstr "停用插件"
+msgid "停用模块"
+msgstr "停用模块"
 
 #. placeholder {0}: disablingPlugin.id
 #: app/routes/admin-plugins.tsx
-msgid "停用插件 {0}？"
-msgstr "停用插件 {0}？"
+msgid "停用模块 {0}？"
+msgstr "停用模块 {0}？"
 
 #: app/routes/admin-plugins.tsx
-msgid "停用插件？"
-msgstr "停用插件？"
+msgid "停用模块？"
+msgstr "停用模块？"
 
 #: app/routes/admin-overview.tsx
 msgid "停用清理"
@@ -2068,8 +2064,8 @@ msgid "切换到此版本"
 msgstr "切换到此版本"
 
 #: app/routes/admin-plugins.tsx
-msgid "切换插件状态失败，请稍后再试"
-msgstr "切换插件状态失败，请稍后再试"
+msgid "切换模块状态失败，请稍后再试"
+msgstr "切换模块状态失败，请稍后再试"
 
 #: app/components/shell/mobile-stage-bar.tsx
 msgid "切换版块"
@@ -2443,12 +2439,12 @@ msgid "升级到 v{version}"
 msgstr "升级到 v{version}"
 
 #: app/lib/admin-catalog.ts
-msgid "升级插件"
-msgstr "升级插件"
+msgid "升级模块"
+msgstr "升级模块"
 
 #: app/lib/admin-catalog.ts
-msgid "升级插件失败"
-msgstr "升级插件失败"
+msgid "升级模块失败"
+msgstr "升级模块失败"
 
 #: app/components/dock/composer-dock.tsx
 msgid "半屏"
@@ -2471,12 +2467,12 @@ msgid "卸载"
 msgstr "卸载"
 
 #: app/lib/admin-catalog.ts
-msgid "卸载插件"
-msgstr "卸载插件"
+msgid "卸载模块"
+msgstr "卸载模块"
 
 #: app/components/admin/installed-versions.tsx
-msgid "卸载插件 {pluginId}？"
-msgstr "卸载插件 {pluginId}？"
+msgid "卸载模块 {pluginId}？"
+msgstr "卸载模块 {pluginId}？"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
@@ -2625,8 +2621,8 @@ msgid "发帖超过 {minutes} 分钟，无法添加投票"
 msgstr "发帖超过 {minutes} 分钟，无法添加投票"
 
 #: app/components/admin/plugin-safety.tsx
-msgid "发现恶意插件时自动停用"
-msgstr "发现恶意插件时自动停用"
+msgid "发现恶意模块时自动停用"
+msgstr "发现恶意模块时自动停用"
 
 #: app/routes/admin-ops.tsx
 msgid "发至当前管理员邮箱"
@@ -2903,8 +2899,8 @@ msgid "吊销访问令牌「{tokenLabel}」？"
 msgstr "吊销访问令牌「{tokenLabel}」？"
 
 #: app/lib/plugin-install.ts
-msgid "同一 ID 的插件来自另一个 npm 包，需先卸载"
-msgstr "同一 ID 的插件来自另一个 npm 包，需先卸载"
+msgid "同一 ID 的模块来自另一个 npm 包，需先卸载"
+msgstr "同一 ID 的模块来自另一个 npm 包，需先卸载"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "同一内容另有 {otherOpenReports} 条待处理举报"
@@ -2982,8 +2978,8 @@ msgid "启用事件 Webhook"
 msgstr "启用事件 Webhook"
 
 #: app/lib/admin-catalog.ts
-msgid "启用插件"
-msgstr "启用插件"
+msgid "启用模块"
+msgstr "启用模块"
 
 #: app/lib/config-schema-i18n.ts
 msgid "启用相似讨论推荐"
@@ -3083,8 +3079,8 @@ msgid "回应帖子"
 msgstr "回应帖子"
 
 #: app/lib/admin-catalog.ts
-msgid "回滚插件"
-msgstr "回滚插件"
+msgid "回滚模块"
+msgstr "回滚模块"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "回答获选发放悬赏"
@@ -3128,10 +3124,6 @@ msgstr "在下方插入行"
 msgid "在右侧插入列"
 msgstr "在右侧插入列"
 
-#: app/routes/admin-market-plugin.tsx
-msgid "在市场查看"
-msgstr "在市场查看"
-
 #: app/lib/permission-labels.ts
 msgid "在帖子中上传图片和文件"
 msgstr "在帖子中上传图片和文件"
@@ -3156,6 +3148,10 @@ msgstr "在未锁定的 Wiki 主题中协作编辑主楼"
 #: app/components/admin/role-form.tsx
 msgid "在用户名旁显示徽章"
 msgstr "在用户名旁显示徽章"
+
+#: app/routes/admin-market-plugin.tsx
+msgid "在目录查看"
+msgstr "在目录查看"
 
 #: app/lib/admin-catalog.ts
 msgid "在线在场"
@@ -3351,12 +3347,12 @@ msgid "安全模式：热变更受限"
 msgstr "安全模式：热变更受限"
 
 #: app/routes/admin-plugins.tsx
-msgid "安全模式下不加载已安装的插件"
-msgstr "安全模式下不加载已安装的插件"
+msgid "安全模式下不加载已安装的模块"
+msgstr "安全模式下不加载已安装的模块"
 
 #: app/lib/plugin-install.ts
-msgid "安全模式下不能安装插件"
-msgstr "安全模式下不能安装插件"
+msgid "安全模式下不能安装模块"
+msgstr "安全模式下不能安装模块"
 
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
@@ -3381,18 +3377,18 @@ msgstr "安装"
 msgid "安装 v{0}"
 msgstr "安装 v{0}"
 
-#: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
-msgid "安装插件"
-msgstr "安装插件"
-
-#: app/lib/admin-catalog.ts
-msgid "安装插件失败"
-msgstr "安装插件失败"
-
 #: app/components/admin/installed-versions.tsx
 msgid "安装新版本"
 msgstr "安装新版本"
+
+#: app/lib/admin-catalog.ts
+#: app/routes/admin-plugins.tsx
+msgid "安装模块"
+msgstr "安装模块"
+
+#: app/lib/admin-catalog.ts
+msgid "安装模块失败"
+msgstr "安装模块失败"
 
 #: app/routes/admin-market-plugin.tsx
 msgid "安装此版本"
@@ -4008,14 +4004,6 @@ msgstr "已附加投票、悬赏或现场模式时不可设为定时或胶囊"
 msgid "已驳回"
 msgstr "已驳回"
 
-#: app/components/admin/market-browser.tsx
-msgid "市场里还没有插件"
-msgstr "市场里还没有插件"
-
-#: app/routes/admin-market-plugin.tsx
-msgid "市场页面"
-msgstr "市场页面"
-
 #: app/routes/home.tsx
 msgid "帖子"
 msgstr "帖子"
@@ -4119,8 +4107,8 @@ msgid "异常"
 msgstr "异常"
 
 #: app/routes/admin-overview.tsx
-msgid "异常插件"
-msgstr "异常插件"
+msgid "异常模块"
+msgstr "异常模块"
 
 #: app/components/composer/rich-editor.tsx
 msgid "引用"
@@ -4240,16 +4228,16 @@ msgid "总结讨论"
 msgstr "总结讨论"
 
 #: app/lib/admin-catalog.ts
-msgid "恢复误判的插件"
-msgstr "恢复误判的插件"
+msgid "恢复误判的模块"
+msgstr "恢复误判的模块"
 
 #: app/routes/admin-site.tsx
 msgid "恢复默认"
 msgstr "恢复默认"
 
 #: app/lib/plugin-safety.ts
-msgid "恶意插件"
-msgstr "恶意插件"
+msgid "恶意模块"
+msgstr "恶意模块"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 msgid "恶意灌水或偏离主题"
@@ -4396,10 +4384,6 @@ msgstr "执行成功"
 msgid "执行成功：{summary}"
 msgstr "执行成功：{summary}"
 
-#: app/routes/admin.tsx
-msgid "扩展"
-msgstr "扩展"
-
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "批注"
 msgstr "批注"
@@ -4533,6 +4517,10 @@ msgstr "提交举报失败"
 msgid "提交失败（{status}）。内容还在，请重试。"
 msgstr "提交失败（{status}）。内容还在，请重试。"
 
+#: app/routes/market.tsx
+msgid "提交模块"
+msgstr "提交模块"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "提交的内容过大"
 msgstr "提交的内容过大"
@@ -4553,107 +4541,6 @@ msgstr "提到的人"
 #: app/lib/admin-catalog.ts
 msgid "提权会话"
 msgstr "提权会话"
-
-#: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
-#: app/routes/admin.tsx
-msgid "插件"
-msgstr "插件"
-
-#: app/components/admin/plugin-safety.tsx
-msgid "插件 {name} v{version} 被确认为恶意插件，仍在使用"
-msgstr "插件 {name} v{version} 被确认为恶意插件，仍在使用"
-
-#: app/components/admin/plugin-safety.tsx
-msgid "插件 {name} v{version} 被确认为恶意插件，已停用"
-msgstr "插件 {name} v{version} 被确认为恶意插件，已停用"
-
-#: app/components/admin/installed-versions.tsx
-msgid "插件 {pluginId} 已卸载"
-msgstr "插件 {pluginId} 已卸载"
-
-#: app/routes/admin-market-plugin.tsx
-#: app/routes/market-plugin.tsx
-msgid "插件 API"
-msgstr "插件 API"
-
-#: app/lib/plugin-install.ts
-msgid "插件 ID 与内置插件冲突"
-msgstr "插件 ID 与内置插件冲突"
-
-#: app/lib/plugin-install.ts
-msgid "插件与当前 Pluxum 版本不兼容"
-msgstr "插件与当前 Pluxum 版本不兼容"
-
-#: app/lib/plugin-install.ts
-msgid "插件依赖的服务没有运行"
-msgstr "插件依赖的服务没有运行"
-
-#: app/routes/admin-plugins.tsx
-#: app/routes/market.tsx
-msgid "插件列表"
-msgstr "插件列表"
-
-#: app/lib/plugin-install.ts
-msgid "插件包内的名称或版本与 npm 上的不一致"
-msgstr "插件包内的名称或版本与 npm 上的不一致"
-
-#: app/lib/plugin-install.ts
-msgid "插件包含有不允许的链接文件，已拒绝"
-msgstr "插件包含有不允许的链接文件，已拒绝"
-
-#: app/lib/plugin-install.ts
-msgid "插件包超出大小限制"
-msgstr "插件包超出大小限制"
-
-#: app/lib/plugin-install.ts
-msgid "插件启动失败，已恢复原来的插件"
-msgstr "插件启动失败，已恢复原来的插件"
-
-#: app/routes/admin-plugins.tsx
-msgid "插件已停用"
-msgstr "插件已停用"
-
-#: app/routes/admin-plugins.tsx
-msgid "插件已启用"
-msgstr "插件已启用"
-
-#: app/routes/admin-plugin-install.tsx
-msgid "插件已安装"
-msgstr "插件已安装"
-
-#: app/routes/admin-plugins.tsx
-msgid "插件已标记启用，但启动失败"
-msgstr "插件已标记启用，但启动失败"
-
-#: app/routes/admin-plugins.tsx
-msgid "插件已标记启用，但缺少依赖"
-msgstr "插件已标记启用，但缺少依赖"
-
-#: app/components/admin/market-browser.tsx
-#: app/routes/admin-market-plugin.tsx
-#: app/routes/admin-plugin-install.tsx
-#: app/routes/admin-plugins.tsx
-#: app/routes/admin.tsx
-msgid "插件市场"
-msgstr "插件市场"
-
-#: app/lib/plugin-install.ts
-msgid "插件提供的服务已由其他插件提供"
-msgstr "插件提供的服务已由其他插件提供"
-
-#: app/lib/plugin-install.ts
-msgid "插件文件在审阅后被改动，请重新获取"
-msgstr "插件文件在审阅后被改动，请重新获取"
-
-#: app/routes/admin-plugins.tsx
-msgid "插件版本"
-msgstr "插件版本"
-
-#. placeholder {0}: pluginsError ?? 'HTTP 404'
-#: app/routes/admin-overview.tsx
-msgid "插件状态加载失败：{0}"
-msgstr "插件状态加载失败：{0}"
 
 #: app/components/composer/rich-editor.tsx
 msgid "插入表格"
@@ -4710,12 +4597,6 @@ msgstr "搜索帖子中…"
 msgid "搜索或输入命令"
 msgstr "搜索或输入命令"
 
-#: app/components/admin/market-browser.tsx
-#: app/routes/admin-plugins.tsx
-#: app/routes/market.tsx
-msgid "搜索插件"
-msgstr "搜索插件"
-
 #: ../../packages/ui/src/api-errors.ts
 msgid "搜索服务暂时不可用"
 msgstr "搜索服务暂时不可用"
@@ -4723,6 +4604,12 @@ msgstr "搜索服务暂时不可用"
 #: ../../packages/ui/src/api-errors.ts
 msgid "搜索服务未启用"
 msgstr "搜索服务未启用"
+
+#: app/components/admin/market-browser.tsx
+#: app/routes/admin-plugins.tsx
+#: app/routes/market.tsx
+msgid "搜索模块"
+msgstr "搜索模块"
 
 #: app/components/admin/fields.tsx
 #: app/routes/admin-users.tsx
@@ -4920,12 +4807,12 @@ msgid "收起真身记录"
 msgstr "收起真身记录"
 
 #: app/components/admin/sudo-panel.tsx
-msgid "改动配置、密钥和安装插件需经 {oidcLabel} 验证"
-msgstr "改动配置、密钥和安装插件需经 {oidcLabel} 验证"
+msgid "改动配置、密钥和安装模块需经 {oidcLabel} 验证"
+msgstr "改动配置、密钥和安装模块需经 {oidcLabel} 验证"
 
 #: app/components/admin/sudo-panel.tsx
-msgid "改动配置、密钥和安装插件需验证身份"
-msgstr "改动配置、密钥和安装插件需验证身份"
+msgid "改动配置、密钥和安装模块需验证身份"
+msgstr "改动配置、密钥和安装模块需验证身份"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "改票"
@@ -4992,8 +4879,8 @@ msgid "数据库改动"
 msgstr "数据库改动"
 
 #: app/lib/plugin-install.ts
-msgid "数据库迁移失败，已恢复原来的插件"
-msgstr "数据库迁移失败，已恢复原来的插件"
+msgid "数据库迁移失败，已恢复原来的模块"
+msgstr "数据库迁移失败，已恢复原来的模块"
 
 #: app/routes/admin-ops.tsx
 msgid "整体状态"
@@ -5165,8 +5052,8 @@ msgstr "无法读取该图片"
 #: app/components/admin/market-browser.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/market.tsx
-msgid "无法连接插件市场"
-msgstr "无法连接插件市场"
+msgid "无法连接模块目录"
+msgstr "无法连接模块目录"
 
 #: app/routes/admin-plugin-install.tsx
 msgid "无法验证构建仓库"
@@ -5266,8 +5153,8 @@ msgid "暂无帖子"
 msgstr "暂无帖子"
 
 #: app/routes/admin-overview.tsx
-msgid "暂无异常耗时或报错插件"
-msgstr "暂无异常耗时或报错插件"
+msgid "暂无异常耗时或报错模块"
+msgstr "暂无异常耗时或报错模块"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "暂无待发布的定时内容"
@@ -5368,8 +5255,8 @@ msgid "更换邮箱后，需前往新邮箱点击验证链接确认后才能恢�
 msgstr "更换邮箱后，需前往新邮箱点击验证链接确认后才能恢复全部权限。"
 
 #: app/lib/admin-catalog.ts
-msgid "更改恶意插件自动停用"
-msgstr "更改恶意插件自动停用"
+msgid "更改恶意模块自动停用"
+msgstr "更改恶意模块自动停用"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-overview.tsx
@@ -5400,10 +5287,6 @@ msgstr "有安全漏洞"
 msgid "有序列表"
 msgstr "有序列表"
 
-#: app/components/admin/replacement-choices.tsx
-msgid "有插件可以替换以下组件，选择由谁显示。"
-msgstr "有插件可以替换以下组件，选择由谁显示。"
-
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "有效"
 msgstr "有效"
@@ -5423,6 +5306,10 @@ msgstr "有效至 {expires}"
 #: app/components/forum/rows.tsx
 msgid "有未读内容"
 msgstr "有未读内容"
+
+#: app/components/admin/replacement-choices.tsx
+msgid "有模块可以替换以下组件，选择由谁显示。"
+msgstr "有模块可以替换以下组件，选择由谁显示。"
 
 #: ../../plugins/posts/src/web/reactions/reactions.tsx
 msgid "有用"
@@ -5539,12 +5426,12 @@ msgid "本帖 {amount} 积分悬赏已颁发给获胜回答"
 msgstr "本帖 {amount} 积分悬赏已颁发给获胜回答"
 
 #: app/lib/plugin-install.ts
-msgid "本机已有这个版本，可在插件详情中切换"
-msgstr "本机已有这个版本，可在插件详情中切换"
+msgid "本机已有这个版本，可在模块详情中切换"
+msgstr "本机已有这个版本，可在模块详情中切换"
 
 #: app/lib/plugin-install.ts
-msgid "本机没有这个插件或版本"
-msgstr "本机没有这个插件或版本"
+msgid "本机没有这个模块或版本"
+msgstr "本机没有这个模块或版本"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "本站暂不开放注册"
@@ -5559,8 +5446,8 @@ msgid "本页无内容"
 msgstr "本页无内容"
 
 #: app/components/admin/market-browser.tsx
-msgid "本页没有符合条件的插件"
-msgstr "本页没有符合条件的插件"
+msgid "本页没有符合条件的模块"
+msgstr "本页没有符合条件的模块"
 
 #: app/routes/admin-roles.tsx
 msgid "权重 {weight}"
@@ -5841,10 +5728,107 @@ msgstr "概览加载失败：{0}"
 
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
-#: app/routes/market-plugin.tsx
-#: app/routes/market.tsx
+#: app/lib/admin-catalog.ts
+#: app/routes/admin-plugins.tsx
+#: app/routes/admin.tsx
 msgid "模块"
 msgstr "模块"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "模块 {name} v{version} 被确认为恶意模块，仍在使用"
+msgstr "模块 {name} v{version} 被确认为恶意模块，仍在使用"
+
+#: app/components/admin/plugin-safety.tsx
+msgid "模块 {name} v{version} 被确认为恶意模块，已停用"
+msgstr "模块 {name} v{version} 被确认为恶意模块，已停用"
+
+#: app/components/admin/installed-versions.tsx
+msgid "模块 {pluginId} 已卸载"
+msgstr "模块 {pluginId} 已卸载"
+
+#: app/routes/admin-market-plugin.tsx
+#: app/routes/market-plugin.tsx
+msgid "模块 API"
+msgstr "模块 API"
+
+#: app/lib/plugin-install.ts
+msgid "模块 ID 与内置模块冲突"
+msgstr "模块 ID 与内置模块冲突"
+
+#: app/lib/plugin-install.ts
+msgid "模块与当前 Pluxum 版本不兼容"
+msgstr "模块与当前 Pluxum 版本不兼容"
+
+#: app/lib/plugin-install.ts
+msgid "模块依赖的服务没有运行"
+msgstr "模块依赖的服务没有运行"
+
+#: app/routes/admin-plugins.tsx
+#: app/routes/market.tsx
+msgid "模块列表"
+msgstr "模块列表"
+
+#: app/lib/plugin-install.ts
+msgid "模块包内的名称或版本与 npm 上的不一致"
+msgstr "模块包内的名称或版本与 npm 上的不一致"
+
+#: app/lib/plugin-install.ts
+msgid "模块包含有不允许的链接文件，已拒绝"
+msgstr "模块包含有不允许的链接文件，已拒绝"
+
+#: app/lib/plugin-install.ts
+msgid "模块包超出大小限制"
+msgstr "模块包超出大小限制"
+
+#: app/lib/plugin-install.ts
+msgid "模块启动失败，已恢复原来的模块"
+msgstr "模块启动失败，已恢复原来的模块"
+
+#: app/routes/admin-plugins.tsx
+msgid "模块已停用"
+msgstr "模块已停用"
+
+#: app/routes/admin-plugins.tsx
+msgid "模块已启用"
+msgstr "模块已启用"
+
+#: app/routes/admin-plugin-install.tsx
+msgid "模块已安装"
+msgstr "模块已安装"
+
+#: app/routes/admin-plugins.tsx
+msgid "模块已标记启用，但启动失败"
+msgstr "模块已标记启用，但启动失败"
+
+#: app/routes/admin-plugins.tsx
+msgid "模块已标记启用，但缺少依赖"
+msgstr "模块已标记启用，但缺少依赖"
+
+#: app/lib/plugin-install.ts
+msgid "模块提供的服务已由其他模块提供"
+msgstr "模块提供的服务已由其他模块提供"
+
+#: app/lib/plugin-install.ts
+msgid "模块文件在审阅后被改动，请重新获取"
+msgstr "模块文件在审阅后被改动，请重新获取"
+
+#: app/routes/admin-plugins.tsx
+msgid "模块版本"
+msgstr "模块版本"
+
+#. placeholder {0}: pluginsError ?? 'HTTP 404'
+#: app/routes/admin-overview.tsx
+msgid "模块状态加载失败：{0}"
+msgstr "模块状态加载失败：{0}"
+
+#: app/components/admin/market-browser.tsx
+#: app/routes/admin-market-plugin.tsx
+#: app/routes/admin-plugin-install.tsx
+#: app/routes/admin-plugins.tsx
+#: app/routes/market-plugin.tsx
+#: app/routes/market.tsx
+msgid "模块目录"
+msgstr "模块目录"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "模型标签（可选）"
@@ -5879,8 +5863,8 @@ msgid "正在现场讨论中"
 msgstr "正在现场讨论中"
 
 #: app/components/admin/market-browser.tsx
-msgid "正在读取插件市场…"
-msgstr "正在读取插件市场…"
+msgid "正在读取模块目录…"
+msgstr "正在读取模块目录…"
 
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 #: app/routes/admin-ops.tsx
@@ -5908,13 +5892,13 @@ msgstr "正文和回复会一并保留。"
 msgid "正文行内批注"
 msgstr "正文行内批注"
 
-#: app/routes/plugin-page.tsx
-msgid "此插件页面暂时不可用，请刷新页面后重试。"
-msgstr "此插件页面暂时不可用，请刷新页面后重试。"
-
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "此操作将删除被举报目标并标记举报为已处理，无法撤销。"
 msgstr "此操作将删除被举报目标并标记举报为已处理，无法撤销。"
+
+#: app/routes/plugin-page.tsx
+msgid "此模块页面暂时不可用，请刷新页面后重试。"
+msgstr "此模块页面暂时不可用，请刷新页面后重试。"
 
 #: ../../plugins/notifications/src/web/push/push-settings.tsx
 msgid "此浏览器不支持推送"
@@ -5960,8 +5944,8 @@ msgid "没有匹配的审计记录"
 msgstr "没有匹配的审计记录"
 
 #: app/routes/admin-plugins.tsx
-msgid "没有匹配的插件"
-msgstr "没有匹配的插件"
+msgid "没有匹配的模块"
+msgstr "没有匹配的模块"
 
 #: app/routes/admin-user.tsx
 msgid "没有单独授权"
@@ -5977,8 +5961,8 @@ msgstr "没有找到"
 
 #: app/components/admin/market-browser.tsx
 #: app/routes/market.tsx
-msgid "没有找到插件"
-msgstr "没有找到插件"
+msgid "没有找到模块"
+msgstr "没有找到模块"
 
 #: app/routes/admin-users.tsx
 msgid "没有找到用户"
@@ -6167,8 +6151,8 @@ msgid "添加项"
 msgstr "添加项"
 
 #: app/components/admin/plugin-safety.tsx
-msgid "清单已过期，可能漏掉最近召回的插件。"
-msgstr "清单已过期，可能漏掉最近召回的插件。"
+msgid "清单已过期，可能漏掉最近召回的模块。"
+msgstr "清单已过期，可能漏掉最近召回的模块。"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-ops.tsx
@@ -6586,6 +6570,18 @@ msgstr "的动态"
 msgctxt "screen-reader suffix after the newest reply's time"
 msgid "的回复"
 msgstr "的回复"
+
+#: app/routes/admin.tsx
+msgid "目录"
+msgstr "目录"
+
+#: app/components/admin/market-browser.tsx
+msgid "目录里还没有模块"
+msgstr "目录里还没有模块"
+
+#: app/routes/admin-market-plugin.tsx
+msgid "目录页面"
+msgstr "目录页面"
 
 #: app/routes/admin-audit.tsx
 msgid "目标对象"
@@ -7033,8 +7029,8 @@ msgid "管理员不可封禁"
 msgstr "管理员不可封禁"
 
 #: app/routes/admin-user.tsx
-msgid "管理员拥有全站最高权限，可访问后台并管理所有用户、角色与插件。"
-msgstr "管理员拥有全站最高权限，可访问后台并管理所有用户、角色与插件。"
+msgid "管理员拥有全站最高权限，可访问后台并管理所有用户、角色与模块。"
+msgstr "管理员拥有全站最高权限，可访问后台并管理所有用户、角色与模块。"
 
 #: ../../plugins/moderation/src/web/trust/trust.tsx
 msgid "管理员指定（自动计算为 TL{computedLevel}）"
@@ -7136,8 +7132,8 @@ msgid "继承自"
 msgstr "继承自"
 
 #: app/routes/admin-ops.tsx
-msgid "维护任务与非核心插件已受限"
-msgstr "维护任务与非核心插件已受限"
+msgid "维护任务与非核心模块已受限"
+msgstr "维护任务与非核心模块已受限"
 
 #: app/routes/admin-site.tsx
 #: app/routes/home.tsx
@@ -7370,12 +7366,12 @@ msgid "自动（{first}）"
 msgstr "自动（{first}）"
 
 #: app/components/admin/plugin-safety.tsx
-msgid "自动停用已关闭，恶意插件将继续运行"
-msgstr "自动停用已关闭，恶意插件将继续运行"
+msgid "自动停用已关闭，恶意模块将继续运行"
+msgstr "自动停用已关闭，恶意模块将继续运行"
 
 #: app/lib/admin-catalog.ts
-msgid "自动停用恶意插件"
-msgstr "自动停用恶意插件"
+msgid "自动停用恶意模块"
+msgstr "自动停用恶意模块"
 
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "自动引用原楼层摘要"
@@ -7979,8 +7975,8 @@ msgid "运行中"
 msgstr "运行中"
 
 #: app/routes/admin-overview.tsx
-msgid "运行中插件"
-msgstr "运行中插件"
+msgid "运行中模块"
+msgstr "运行中模块"
 
 #: app/routes/admin-ops.tsx
 msgid "运行摘要"
@@ -8017,12 +8013,12 @@ msgstr "返回列表"
 
 #: app/routes/admin-plugin-install.tsx
 #: app/routes/admin-plugins.tsx
-msgid "返回插件列表"
-msgstr "返回插件列表"
+msgid "返回模块列表"
+msgstr "返回模块列表"
 
 #: app/routes/admin-plugin-install.tsx
-msgid "返回插件详情"
-msgstr "返回插件详情"
+msgid "返回模块详情"
+msgstr "返回模块详情"
 
 #: app/routes/reset-password.tsx
 msgid "返回登录"
@@ -8052,16 +8048,16 @@ msgid "还没有取到"
 msgstr "还没有取到"
 
 #: app/routes/market.tsx
-msgid "还没有插件"
-msgstr "还没有插件"
+msgid "还没有模块"
+msgstr "还没有模块"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "这一项已经被处理过了，请刷新页面"
 msgstr "这一项已经被处理过了，请刷新页面"
 
 #: app/lib/plugin-install.ts
-msgid "这不是有效的 Pluxum 插件包"
-msgstr "这不是有效的 Pluxum 插件包"
+msgid "这不是有效的 Pluxum 模块包"
+msgstr "这不是有效的 Pluxum 模块包"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "这个时间胶囊没能解封。"
@@ -8197,8 +8193,8 @@ msgid "选择一个会话"
 msgstr "选择一个会话"
 
 #: app/routes/admin-plugins.tsx
-msgid "选择一个插件"
-msgstr "选择一个插件"
+msgid "选择一个模块"
+msgstr "选择一个模块"
 
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "选择一条通知"
@@ -8357,6 +8353,11 @@ msgid "邮箱验证"
 msgstr "邮箱验证"
 
 #: app/lib/admin-catalog.ts
+msgid "配置"
+msgstr "配置"
+
+#: app/routes/admin.tsx
+msgctxt "admin nav"
 msgid "配置"
 msgstr "配置"
 
@@ -8638,8 +8639,8 @@ msgid "需先确认来源变化"
 msgstr "需先确认来源变化"
 
 #: app/routes/admin-overview.tsx
-msgid "需关注的插件"
-msgstr "需关注的插件"
+msgid "需关注的模块"
+msgstr "需关注的模块"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "需启用访问令牌（PAT）并携带 plx_... Bearer Token 才可调用工具。"
@@ -8698,8 +8699,8 @@ msgid "需重启 Pluxum 后才能安装这个版本"
 msgstr "需重启 Pluxum 后才能安装这个版本"
 
 #: app/routes/admin-overview.tsx
-msgid "非核心插件与自动任务已暂停"
-msgstr "非核心插件与自动任务已暂停"
+msgid "非核心模块与自动任务已暂停"
+msgstr "非核心模块与自动任务已暂停"
 
 #: ../../packages/ui/src/pager.tsx
 msgid "页码"

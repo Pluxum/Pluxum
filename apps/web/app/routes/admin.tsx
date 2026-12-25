@@ -62,10 +62,10 @@ const GROUPS: readonly Readonly<{ label?: MessageDescriptor; sections: readonly 
 		],
 	},
 	{
-		label: msg`扩展`,
+		label: msg`模块`,
 		sections: [
-			{ to: '/admin/plugins', label: msg`插件`, icon: Puzzle },
-			{ to: '/admin/market', label: msg`插件市场`, icon: Blocks },
+			{ to: '/admin/plugins', label: msg({ message: '配置', context: 'admin nav' }), icon: Puzzle },
+			{ to: '/admin/market', label: msg`目录`, icon: Blocks },
 		],
 	},
 	{
