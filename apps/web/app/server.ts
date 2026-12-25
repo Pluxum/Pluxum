@@ -36,7 +36,6 @@ import {
 	ForumOgPlugin,
 	OG_WORKER_FILE,
 } from '@pluxum/media'
-import { ForumMarketPlugin, MARKET_MIGRATIONS_DIR } from '@pluxum/market'
 import {
 	ANNOTATIONS_MIGRATIONS_DIR,
 	BOUNTY_MIGRATIONS_DIR,
@@ -103,7 +102,7 @@ import type { Hono } from 'hono'
 import { RouterContextProvider } from 'react-router'
 import { setInProcessApiFetch } from './lib/forum-api.server'
 import { setInstalledPluginMessages } from './lib/installed-plugins.server'
-import { clientMarketUrl, marketEdition } from './lib/market.server'
+import { clientMarketUrl } from './lib/market.server'
 import type { HostRoutes } from './lib/page-conflicts.server'
 import { setInstalledWebPlugins } from './lib/web-plugins'
 import { pluxumServerContext } from './server-context'
@@ -565,10 +564,6 @@ async function bootWebHost(): Promise<HostBootState> {
 		['search', ForumSearchPlugin, { migrations: SEARCH_MIGRATIONS_DIR }],
 		['og', ForumOgPlugin],
 		['activitypub', ForumActivityPubPlugin, { migrations: ACTIVITYPUB_MIGRATIONS_DIR }],
-		// Only the official edition runs it; every other forum installs from it in /admin.
-		...(marketEdition() === 'official'
-			? [['market', ForumMarketPlugin, { migrations: MARKET_MIGRATIONS_DIR }] as const]
-			: []),
 	]
 	for (const [id, ctor, options] of builtIns) {
 		if (!runtime.getState(id)) runtime.registerBuiltIn(ctor, options)

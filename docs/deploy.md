@@ -24,11 +24,13 @@ Fill in `.env`:
 - Optional S3-compatible storage (`PLUXUM_STORAGE_S3_ENDPOINT`, `PLUXUM_STORAGE_S3_ACCESS_KEY_ID`,
   `PLUXUM_STORAGE_S3_SECRET_ACCESS_KEY`, `PLUXUM_STORAGE_S3_REGION`); leave empty to store uploads
   on local disk inside the `pluxum-data` volume (`/data/storage`).
-- Optional plugin market (`PLUXUM_MARKET_URL`): its address, so that admins can browse it in
-  `/admin/market` and install from a plugin's page. Installs still download from npm, and nothing
-  runs before the admin has confirmed the review. There is no official market yet.
-- Optional plugin safety list (`PLUXUM_SAFETY_LIST_URL`, `PLUXUM_SAFETY_LIST_KEYS`), see
-  [below](#plugin-safety-list). Empty by default.
+- Plugin registry (`PLUXUM_MARKET_URL`, optional): defaults to `https://registry.pluxum.dev`, so
+  admins can browse plugins in `/admin/market` and install from a plugin's page out of the box.
+  Installs still download directly from npm, and nothing runs before the admin confirms the review.
+  Set to another registry URL to override, or `none` to disable.
+- Plugin safety list (`PLUXUM_SAFETY_LIST_URL`, `PLUXUM_SAFETY_LIST_KEYS`, optional): defaults to
+  the official signed list at `https://registry.pluxum.dev/safety-list.jws` verified against the
+  built-in official keys. See [below](#plugin-safety-list).
 
 ## 2. Start
 
@@ -69,34 +71,26 @@ absent).
 
 ### Plugin safety list
 
-A plugin market can publish a signed list of recalled plugin versions. Set `PLUXUM_SAFETY_LIST_URL`
-to its address and `PLUXUM_SAFETY_LIST_KEYS` to the Ed25519 public keys that may sign it, as
-`<key id>:<base64url>` separated by commas. Set both or neither: Pluxum does not start with only one.
+Pluxum follows the official signed safety list at `https://registry.pluxum.dev/safety-list.jws` by
+default, verified against the built-in Ed25519 public keys (online signing key + offline spare key).
+To use a different registry, set both `PLUXUM_SAFETY_LIST_URL` and `PLUXUM_SAFETY_LIST_KEYS`
+(`<key id>:<base64url>` separated by commas). To disable recalls explicitly, set
+`PLUXUM_SAFETY_LIST_URL=none`.
 
 Pluxum downloads the list at startup and every six hours and compares it with the installed plugins
-itself; it never tells the market what is installed. When the market is unreachable, the last list
-stays in use. A recalled version can no longer be installed. An installed plugin recalled as
+itself; it never tells the registry what is installed. When the registry is unreachable, the last
+list stays in use. A recalled version can no longer be installed. An installed plugin recalled as
 malicious is stopped and its data kept, unless an admin turned that off in `/admin/plugins`. It had
 access to the whole site while it ran: restart Pluxum afterwards and change the database password and
 the other secrets.
 
-### Running a plugin market
+### Self-hosting a plugin registry
 
-`PLUXUM_MARKET_SERVER=true` turns this forum into a market: `/market`, in the main navigation for
-everyone, lists plugins, authors list theirs from GitHub Actions as `/market/submit` explains, and
-admins review and recall on `/admin/market/review` (permission `market.review`). Run no third-party
-plugins on such a site: they could read the signing key.
-
-A site is one or the other. With `PLUXUM_MARKET_SERVER=true` it has the review desk, its plugin pages
-only offer the package name to copy, and `PLUXUM_MARKET_URL` is ignored. Other sites have no review
-desk and install straight from the market's pages in their own `/admin/market`.
-
-- The key that signs the safety list is made on first use and kept with the other encrypted secrets.
-  `/admin/market/review` shows its public half and the two settings other forums need.
-- Make a spare with `node scripts/safety-list-key.mjs spare-2027` and keep its private line offline.
-  Forums should trust both public keys from the start. If the market's key leaks or is lost, put the
-  spare's private line into the market plugin's setting, then have forums drop the old key.
-- New versions are looked up on npm every 15 minutes, and on OSV again once a day.
+The official registry is maintained separately in [`Pluxum/registry`](https://github.com/Pluxum/registry),
+which builds static `index.json`, `plugins/<id>.json`, and `safety-list.jws` files via GitHub
+Actions with no long-running backend. To run your own registry, fork `Pluxum/registry`, generate
+signing keys (`node scripts/safety-list-key.mjs <kid>`), and point `PLUXUM_MARKET_URL`,
+`PLUXUM_SAFETY_LIST_URL`, and `PLUXUM_SAFETY_LIST_KEYS` at your deployment.
 
 ## Data and backups
 

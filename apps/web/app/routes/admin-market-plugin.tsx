@@ -1,7 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { data, redirect, useRevalidator } from 'react-router'
+import { data, useRevalidator } from 'react-router'
 import {
 	Button,
 	ButtonLink,
@@ -24,7 +24,7 @@ import { usePaneScroll, useSmoothScroll } from '../components/stage/smooth-scrol
 import { NestedPanes } from '../components/stage/stage'
 import { fetchAdminRuntimeJson } from '../lib/admin-p4'
 import type { MarketPlugin } from '../lib/market'
-import { marketEdition, requireClientMarket } from '../lib/market.server'
+import { requireClientMarket } from '../lib/market.server'
 import { formatBytes, localizedTitle } from '../lib/plugin-install'
 import { defineStage } from '../lib/stage'
 
@@ -41,14 +41,14 @@ export const handle = defineStage({
 /** One plugin of the market, installable on this site with one press. */
 export async function loader({ request, params }: Route.LoaderArgs) {
 	const id = encodeURIComponent(params.id)
-	if (marketEdition() === 'official') throw redirect(`/market/p/${id}`)
-	const marketUrl = requireClientMarket()
+	requireClientMarket()
 	const result = await fetchAdminRuntimeJson<MarketPlugin>(request, `/admin/plugin-market/${id}`)
 	if (!result.ok && !result.available) throw data(null, { status: 404 })
+	const plugin = result.ok ? result.value : null
 	return {
 		id: params.id,
-		plugin: result.ok ? result.value : null,
-		publicPage: new URL(`/market/p/${id}`, marketUrl).href,
+		plugin,
+		publicPage: plugin?.url ?? null,
 	}
 }
 
@@ -115,11 +115,11 @@ export default function AdminMarketPluginRoute({ loaderData }: Route.ComponentPr
 
 export function MarketPluginView({
 	plugin,
-	publicPage,
+	publicPage = null,
 }: {
 	plugin: MarketPlugin
-	/** The plugin's page on the market's own site. */
-	publicPage: string
+	/** Optional human-readable page for this plugin on the registry site. */
+	publicPage?: string | null
 }) {
 	const { i18n } = useLingui()
 	const review = usePluginReview()
@@ -203,16 +203,18 @@ export function MarketPluginView({
 					<Fact label={<Trans>插件 API</Trans>}>
 						<span className="font-mono">{engine ?? '—'}</span>
 					</Fact>
-					<Fact label={<Trans>市场页面</Trans>}>
-						<a
-							href={publicPage}
-							target="_blank"
-							rel="noreferrer"
-							className="hover:text-accent underline"
-						>
-							<Trans>在市场查看</Trans>
-						</a>
-					</Fact>
+					{publicPage !== null && (
+						<Fact label={<Trans>市场页面</Trans>}>
+							<a
+								href={publicPage}
+								target="_blank"
+								rel="noreferrer"
+								className="hover:text-accent underline"
+							>
+								<Trans>在市场查看</Trans>
+							</a>
+						</Fact>
+					)}
 				</dl>
 			</Panel>
 

@@ -22,7 +22,6 @@ const GROUP_LABELS: Readonly<Record<string, MessageDescriptor>> = {
 	'forum-trust': msg`信任等级`,
 	'forum-messages': msg`私信`,
 	'forum-follows': msg`关注`,
-	'forum-market': msg`插件市场`,
 	'forum-schedule': msg`定时发布`,
 	'forum-anonymous': msg`匿名树洞`,
 	'forum-wiki': msg`Wiki 楼`,
@@ -88,10 +87,6 @@ const NODE_LABELS: Readonly<
 		description: msg`不受对方「谁能私信我」设置的限制`,
 	},
 	'follows.manage': { label: msg`关注用户和版块`, description: msg`关注或取消关注其他用户与版块` },
-	'market.review': {
-		label: msg`审核插件`,
-		description: msg`审核插件版本、处理举报与发布召回（需同时具备后台访问权限）。`,
-	},
 	'schedule.manage': { label: msg`管理定时发布`, description: msg`取消他人排队中的定时内容` },
 	'anonymous.reveal': {
 		label: msg`查看匿名真身`,

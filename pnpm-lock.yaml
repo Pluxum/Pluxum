@@ -352,9 +352,6 @@ importers:
       '@pluxum/integrations':
         specifier: workspace:*
         version: link:../../plugins/integrations
-      '@pluxum/market':
-        specifier: workspace:*
-        version: link:../../plugins/market
       '@pluxum/media':
         specifier: workspace:*
         version: link:../../plugins/media
@@ -907,82 +904,6 @@ importers:
       '@types/react':
         specifier: catalog:frontend
         version: 19.3.4
-      react:
-        specifier: catalog:frontend
-        version: 19.3.1
-      tsdown:
-        specifier: catalog:tooling
-        version: 0.23.11(@vue/language-core@3.3.14)(typescript@7.1.2)(vue-tsc@3.3.14(typescript@7.1.2))
-      typescript:
-        specifier: catalog:tooling
-        version: 7.1.2
-      vitest:
-        specifier: catalog:test
-        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/browser-preview@5.0.5)(happy-dom@21.0.4)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2)(yaml@2.9.1))
-
-  plugins/market:
-    dependencies:
-      '@lingui/core':
-        specifier: catalog:frontend
-        version: 6.13.0(@babel/core@7.29.7(supports-color@10.2.2))
-      '@lingui/react':
-        specifier: catalog:frontend
-        version: 6.13.0(@babel/core@7.29.7(supports-color@10.2.2))(react@19.3.1)
-      '@pluxum/core':
-        specifier: workspace:*
-        version: link:../core
-      '@pluxum/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
-      '@pluxum/runtime':
-        specifier: workspace:*
-        version: link:../../packages/runtime
-      '@pluxum/sdk':
-        specifier: workspace:*
-        version: link:../../packages/sdk
-      '@pluxum/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      better-result:
-        specifier: catalog:backend
-        version: 3.0.1
-      drizzle-orm:
-        specifier: catalog:backend
-        version: 0.45.4(@electric-sql/pglite@0.6.0)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
-      jose:
-        specifier: catalog:prod
-        version: 6.3.1
-      lucide-react:
-        specifier: catalog:frontend
-        version: 1.94.0(@types/react@19.3.4)(react@19.3.1)
-      react-router:
-        specifier: catalog:frontend
-        version: 8.5.5(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      sanitize-html:
-        specifier: catalog:backend
-        version: 2.19.0
-      semver:
-        specifier: catalog:backend
-        version: 7.8.6
-      zod:
-        specifier: catalog:validation
-        version: 4.6.7
-    devDependencies:
-      '@electric-sql/pglite':
-        specifier: 0.6.0
-        version: 0.6.0
-      '@types/node':
-        specifier: catalog:tooling
-        version: 26.6.12
-      '@types/react':
-        specifier: catalog:frontend
-        version: 19.3.4
-      '@types/sanitize-html':
-        specifier: catalog:tooling
-        version: 2.16.2
-      '@types/semver':
-        specifier: catalog:tooling
-        version: 7.8.0
       react:
         specifier: catalog:frontend
         version: 19.3.1

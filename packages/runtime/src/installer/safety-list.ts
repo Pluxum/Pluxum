@@ -8,6 +8,22 @@ import { isEnoent } from '../internal.ts'
 /** `typ` of the signed file, so that nothing else signed with the same key passes for a list. */
 export const SAFETY_LIST_TYPE = 'pluxum-safety-list'
 
+/** Default official Pluxum safety list published by `Pluxum/registry`. */
+export const DEFAULT_SAFETY_LIST_URL = 'https://registry.pluxum.dev/safety-list.jws'
+
+/** Built-in Ed25519 public keys (online signing key + offline spare key). */
+export const DEFAULT_SAFETY_LIST_KEYS: Readonly<Record<string, string>> = {
+	'reg-2026-1': 'qUjNxNwXbYl9Fk4mvCnvRnWtdEIdhlnuselWXpdqWNc',
+	'spare-2026-1': '1MW1qgw-FPsTL7CvOp3rqoXIbAIjDEpC4w6RB4_PWBo',
+}
+
+export const DEFAULT_SAFETY_LIST_SOURCE: SafetyListSource = {
+	url: DEFAULT_SAFETY_LIST_URL,
+	keys: DEFAULT_SAFETY_LIST_KEYS,
+}
+
+const DISABLED_VALUES = new Set(['none', 'off', 'false', '0'])
+
 const MAX_LIST_BYTES = 8 * 1024 * 1024
 const REQUEST_TIMEOUT_MS = 15_000
 
@@ -324,14 +340,17 @@ export class PluginSafetyList {
 
 /**
  * Reads `PLUXUM_SAFETY_LIST_URL` and `PLUXUM_SAFETY_LIST_KEYS` (`<key id>:<base64url>`, comma
- * separated). A half-configured list throws: running without recalls has to be a choice.
+ * separated). Defaults to the official Pluxum registry safety list when both are unset; set
+ * `PLUXUM_SAFETY_LIST_URL=none` (or `off` / `false`) to disable recalls explicitly. A
+ * half-configured custom list throws.
  */
 export function parseSafetyListEnv(
 	env: Readonly<Record<string, string | undefined>>,
 ): SafetyListSource | undefined {
 	const url = env.PLUXUM_SAFETY_LIST_URL?.trim() ?? ''
 	const rawKeys = env.PLUXUM_SAFETY_LIST_KEYS?.trim() ?? ''
-	if (url === '' && rawKeys === '') return undefined
+	if (DISABLED_VALUES.has(url.toLowerCase())) return undefined
+	if (url === '' && rawKeys === '') return DEFAULT_SAFETY_LIST_SOURCE
 	const keys = Object.fromEntries(
 		rawKeys.split(',').map((entry): [string, string] => {
 			const [kid = '', key = ''] = entry.trim().split(':', 2)

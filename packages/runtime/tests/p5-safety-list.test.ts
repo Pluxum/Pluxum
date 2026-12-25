@@ -4,7 +4,11 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { compareOrigins, parseOrigin, type PluginOrigin } from '../src/installer/origin.ts'
 import { readSourceRepository } from '../src/installer/provenance.ts'
-import { parseSafetyListEnv, PluginSafetyList } from '../src/installer/safety-list.ts'
+import {
+	DEFAULT_SAFETY_LIST_SOURCE,
+	parseSafetyListEnv,
+	PluginSafetyList,
+} from '../src/installer/safety-list.ts'
 import { advisory, startFakeMarket, type FakeMarket } from './helpers/safety-fixture.ts'
 
 const NOW = Date.UTC(2026, 11, 22)
@@ -139,10 +143,13 @@ describe('PluginSafetyList', () => {
 		expect(list.advisoriesFor('bad', '1.0.0')).toHaveLength(1)
 	})
 
-	it('reads its address from the environment, whole or not at all', () => {
+	it('defaults to the official registry, supports opt-out, and validates custom overrides', () => {
 		const key = Buffer.alloc(32, 1).toString('base64url')
 		const url = 'https://market.example/safety.jws'
-		expect(parseSafetyListEnv({})).toBeUndefined()
+		expect(parseSafetyListEnv({})).toEqual(DEFAULT_SAFETY_LIST_SOURCE)
+		expect(parseSafetyListEnv({ PLUXUM_SAFETY_LIST_URL: 'none' })).toBeUndefined()
+		expect(parseSafetyListEnv({ PLUXUM_SAFETY_LIST_URL: 'OFF' })).toBeUndefined()
+		expect(parseSafetyListEnv({ PLUXUM_SAFETY_LIST_URL: 'false' })).toBeUndefined()
 		expect(
 			parseSafetyListEnv({
 				PLUXUM_SAFETY_LIST_URL: url,

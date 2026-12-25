@@ -32,7 +32,7 @@ import {
 	mutateAdminRuntimeJson,
 	type AdminSudoStatus,
 } from '../lib/admin-p4'
-import { marketEdition } from '../lib/market.server'
+import { hasClientMarket } from '../lib/market.server'
 import { reviewPageConflicts } from '../lib/page-conflicts.server'
 import { keepNoticeAcrossReload } from '../lib/reload-notice'
 import {
@@ -91,7 +91,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 						review.capabilities?.pages ?? [],
 					),
 		reviewExpired: reviewResult !== null && !reviewResult.ok,
-		hasMarket: marketEdition() === 'client',
+		hasMarket: hasClientMarket(),
 		marketId: url.searchParams.get(FROM_MARKET_PARAM),
 	}
 }

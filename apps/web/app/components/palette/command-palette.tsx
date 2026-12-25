@@ -77,8 +77,6 @@ const SEARCH_HITS = 6
 const BUILT_IN_COMMAND_LABELS: Readonly<Record<string, MessageDescriptor>> = {
 	'forum-moderation.queue': msg`审核队列`,
 	'forum-search.page': msg`搜索`,
-	'forum-market.market': msg`插件市场`,
-	'forum-market.review': msg`插件审核`,
 	'forum-notifications.inbox': msg`通知`,
 }
 

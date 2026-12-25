@@ -160,10 +160,10 @@ describe('plugin page routes & dispatch', () => {
 			'routes/admin',
 			'routes/admin-site',
 		])
-		expect(matchedIds('/admin/market/review')).toEqual([
+		expect(matchedIds('/admin/market/p/hello')).toEqual([
 			'routes/forum-stage',
 			'routes/admin',
-			'routes/admin-market-review',
+			'routes/admin-market-plugin',
 		])
 		expect(matchedIds('/a/b/c/d/e/f')).toEqual(['routes/not-found'])
 	})

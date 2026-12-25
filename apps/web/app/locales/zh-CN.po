@@ -54,11 +54,6 @@ msgstr "{0} 次"
 msgid "{0} 次 · {1} 错误"
 msgstr "{0} 次 · {1} 错误"
 
-#. placeholder {0}: data.waiting
-#: ../../plugins/market/src/web/catalog.tsx
-msgid "{0} 项待处理"
-msgstr "{0} 项待处理"
-
 #. placeholder {0}: roleName(candidate.id)
 #: app/components/admin/role-form.tsx
 msgid "{0}（权重过高，需取消或调高权重）"
@@ -552,10 +547,6 @@ msgstr "/c/general、https://… 或 mailto:…"
 msgid "<0>{followers}</0> 粉丝"
 msgstr "<0>{followers}</0> 粉丝"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "<1.2.3 或 *"
-msgstr "<1.2.3 或 *"
-
 #: app/lib/config-schema-i18n.ts
 msgid "0 不限"
 msgstr "0 不限"
@@ -686,15 +677,9 @@ msgstr "npm 上没有这个包或版本"
 msgid "npm 包"
 msgstr "npm 包"
 
-#: ../../plugins/market/src/web/listing.tsx
-#: ../../plugins/market/src/web/review.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "npm 包名"
 msgstr "npm 包名"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "npm 发布账号：{publisher}"
-msgstr "npm 发布账号：{publisher}"
 
 #: app/routes/admin-plugin-install.tsx
 msgid "npm 发布账号从 {previous} 变成了 {next}"
@@ -715,14 +700,6 @@ msgstr "Open Graph 分享图"
 #: app/lib/config-schema-i18n.ts
 msgid "OpenAI 兼容 API Base URL"
 msgstr "OpenAI 兼容 API Base URL"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "OSV 漏洞库有记录"
-msgstr "OSV 漏洞库有记录"
-
-#: ../../plugins/market/src/web/listing.tsx
-msgid "package.json 的 pluxum 字段写明 id 和 engine，id 先到先得"
-msgstr "package.json 的 pluxum 字段写明 id 和 engine，id 先到先得"
 
 #: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 msgid "PNG、JPEG、WebP 或 GIF，不超过 {maxSize}（动图仅保留首帧）"
@@ -841,12 +818,10 @@ msgstr "TL3 核心成员"
 msgid "TLS（连接即加密）"
 msgstr "TLS（连接即加密）"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-safety.tsx
 msgid "v{fixedIn} 已修复，请升级。"
 msgstr "v{fixedIn} 已修复，请升级。"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-safety.tsx
 msgid "v{unaffected} 不受影响。"
 msgstr "v{unaffected} 不受影响。"
@@ -929,23 +904,6 @@ msgstr "上传头像"
 msgid "上传帖子附件"
 msgstr "上传帖子附件"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "上架"
-msgstr "上架"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "上架 {chosenTarget}？"
-msgstr "上架 {chosenTarget}？"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "上架…"
-msgstr "上架…"
-
-#: ../../plugins/market/src/web/catalog.tsx
-#: ../../plugins/market/src/web/listing.tsx
-msgid "上架插件"
-msgstr "上架插件"
-
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "上次使用："
 msgstr "上次使用："
@@ -982,31 +940,6 @@ msgstr "下一张"
 #: ../../packages/ui/src/pager.tsx
 msgid "下一页"
 msgstr "下一页"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "下架"
-msgstr "下架"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "下架 {target}？"
-msgstr "下架 {target}？"
-
-#. placeholder {0}: listed.version
-#: ../../plugins/market/src/web/review.tsx
-msgid "下架 v{0}…"
-msgstr "下架 v{0}…"
-
-#: ../../plugins/market/src/web/listing.tsx
-msgid "下架：运行同一 workflow，选择 withdraw"
-msgstr "下架：运行同一 workflow，选择 withdraw"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "下架…"
-msgstr "下架…"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "下架理由（公开可见）"
-msgstr "下架理由（公开可见）"
 
 #: app/routes/admin-site.tsx
 msgid "下移 {name}"
@@ -1163,10 +1096,6 @@ msgstr "个人资料"
 msgid "中文名称无法自动生成标识，请填写英文或数字"
 msgstr "中文名称无法自动生成标识，请填写英文或数字"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "中英文原因至少填一项。"
-msgstr "中英文原因至少填一项。"
-
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "为分支讨论起个标题"
 msgstr "为分支讨论起个标题"
@@ -1261,8 +1190,6 @@ msgstr "主题模式"
 msgid "主题锁定后不可"
 msgstr "主题锁定后不可"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
-#: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "举报"
@@ -1284,25 +1211,9 @@ msgstr "举报列表"
 msgid "举报审核与封禁"
 msgstr "举报审核与封禁"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
-msgid "举报已提交"
-msgstr "举报已提交"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "举报已标为已处理"
-msgstr "举报已标为已处理"
-
-#: ../../plugins/market/src/web/plugin-pane.tsx
-msgid "举报插件"
-msgstr "举报插件"
-
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "举报状态筛选"
 msgstr "举报状态筛选"
-
-#: ../../plugins/market/src/web/plugin-pane.tsx
-msgid "举报理由"
-msgstr "举报理由"
 
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "举报私信"
@@ -1316,11 +1227,6 @@ msgstr "举报这条私信"
 msgid "举报队列"
 msgstr "举报队列"
 
-#: ../../plugins/market/src/web/listing.tsx
-msgid "之后"
-msgstr "之后"
-
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
 msgid "事件"
 msgstr "事件"
@@ -1394,10 +1300,6 @@ msgstr "仅影响新通知"
 msgid "仅提交这一条私信的内容与发送者供审核，版主无法查看会话中的其他消息。"
 msgstr "仅提交这一条私信的内容与发送者供审核，版主无法查看会话中的其他消息。"
 
-#: ../../plugins/market/src/web/labels.tsx
-msgid "仅提示"
-msgstr "仅提示"
-
 #: app/routes/admin-site.tsx
 msgid "仅支持小写字母、数字和连字符"
 msgstr "仅支持小写字母、数字和连字符"
@@ -1467,10 +1369,6 @@ msgstr "令牌有效期"
 msgid "令牌权限范围"
 msgstr "令牌权限范围"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "以 https:// 开头的地址"
-msgstr "以 https:// 开头的地址"
-
 #. placeholder {0}: disablingPlugin.dependents!.join('、')
 #: app/routes/admin-plugins.tsx
 msgid "以下依赖它的运行中插件也会一并停止：{0}"
@@ -1497,7 +1395,6 @@ msgstr "会话操作"
 msgid "位置"
 msgstr "位置"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "体积"
@@ -1511,7 +1408,6 @@ msgstr "作用版块"
 msgid "作者声明，仅供参考"
 msgstr "作者声明，仅供参考"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/market-parts.tsx
 msgid "作者已弃用"
 msgstr "作者已弃用"
@@ -1567,7 +1463,6 @@ msgstr "你的时间胶囊解锁失败，可在帖子下取回原文"
 msgid "你离开期间"
 msgstr "你离开期间"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
 msgid "使用"
 msgstr "使用"
@@ -1577,7 +1472,6 @@ msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调�
 msgstr "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
 
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
-#: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/components/admin/role-form.tsx
@@ -1642,14 +1536,6 @@ msgstr "信任等级设定"
 #: app/routes/home.tsx
 msgid "信息流"
 msgstr "信息流"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "修复版本（可不填）"
-msgstr "修复版本（可不填）"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "修复版本（留空可清除）"
-msgstr "修复版本（留空可清除）"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "修复版本不是有效的 semver 版本号，例如 1.2.3"
@@ -1785,10 +1671,6 @@ msgstr "全部"
 msgid "全部 (*)"
 msgstr "全部 (*)"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
-msgid "全部 {count} 个版本"
-msgstr "全部 {count} 个版本"
-
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "全部已读"
 msgstr "全部已读"
@@ -1832,10 +1714,6 @@ msgstr "公告"
 #: app/routes/admin-category.tsx
 msgid "公开"
 msgstr "公开"
-
-#: ../../plugins/market/src/web/listing.tsx
-msgid "公开 GitHub 仓库，经 Actions 发布到 npm，带来源证明"
-msgstr "公开 GitHub 仓库，经 Actions 发布到 npm，带来源证明"
 
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/posts/src/collections/web/collections.tsx
@@ -1905,7 +1783,6 @@ msgstr "关注用户或版块后，新帖会出现在这里。"
 #: ../../packages/ui/src/bottom-sheet.tsx
 #: ../../packages/ui/src/lightbox.tsx
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/components/dock/composer-dock.tsx
@@ -1996,7 +1873,6 @@ msgstr "内容审核"
 msgid "内容已删除或不可见"
 msgstr "内容已删除或不可见"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 msgid "内容过长，到仓库查看完整 README"
 msgstr "内容过长，到仓库查看完整 README"
@@ -2056,10 +1932,6 @@ msgstr "最新活跃讨论"
 #: app/lib/home.ts
 msgid "最近回复"
 msgstr "最近回复"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "最近处理"
-msgstr "最近处理"
 
 #: app/routes/admin-overview.tsx
 msgid "最近操作"
@@ -2530,10 +2402,6 @@ msgstr "动态没有标题"
 msgid "动态版块不能删除"
 msgstr "动态版块不能删除"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "包名或插件 ID"
-msgstr "包名或插件 ID"
-
 #: app/lib/plugin-install.ts
 msgid "包名或版本号格式不正确"
 msgstr "包名或版本号格式不正确"
@@ -2596,23 +2464,11 @@ msgstr "卸载插件"
 msgid "卸载插件 {pluginId}？"
 msgstr "卸载插件 {pluginId}？"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "历史与查询"
-msgstr "历史与查询"
-
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 #: app/lib/admin-catalog.ts
 msgid "原因"
 msgstr "原因"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "原因（中文）"
-msgstr "原因（中文）"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "原因（英文）"
-msgstr "原因（英文）"
 
 #: ../../plugins/moderation/src/web/moderation/user-ban-tab.tsx
 msgid "原因只有对方本人和有封禁权限的人能看到。"
@@ -2845,8 +2701,6 @@ msgstr "取关"
 
 #: ../../packages/ui/src/overlay.tsx
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
-#: ../../plugins/market/src/web/plugin-pane.tsx
-#: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
@@ -2943,10 +2797,6 @@ msgstr "取消置顶"
 msgid "取消采纳"
 msgstr "取消采纳"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "受影响版本"
-msgstr "受影响版本"
-
 #: ../../packages/ui/src/api-errors.ts
 msgid "受影响的版本不是有效的 semver 范围，例如 <1.2.3"
 msgstr "受影响的版本不是有效的 semver 范围，例如 <1.2.3"
@@ -2988,19 +2838,6 @@ msgstr "只能管理权重低于自己的角色和账号，且只能授予自己
 msgid "只读"
 msgstr "只读"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "召回"
-msgstr "召回"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "召回 {target}？"
-msgstr "召回 {target}？"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "召回…"
-msgstr "召回…"
-
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-safety.tsx
 msgid "可以换用 <0>{replacement}</0>。"
 msgstr "可以换用 <0>{replacement}</0>。"
@@ -3062,10 +2899,6 @@ msgstr "同一内容另有 {otherOpenReports} 条待处理举报"
 msgid "同帖在线人数"
 msgstr "同帖在线人数"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "同时将该举报标为已处理"
-msgstr "同时将该举报标为已处理"
-
 #: app/lib/config-schema-i18n.ts
 msgid "同时退出身份提供商"
 msgstr "同时退出身份提供商"
@@ -3083,8 +2916,6 @@ msgstr "名称"
 msgid "否"
 msgstr "否"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
-#: ../../plugins/market/src/web/review.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "含前端代码"
@@ -3145,11 +2976,6 @@ msgstr "启用相似讨论推荐"
 #: app/lib/config-schema-i18n.ts
 msgid "启用邮箱密码账号"
 msgstr "启用邮箱密码账号"
-
-#. placeholder {0}: draft.matchingVersions.map((v) => `v${v}`).join('、')
-#: ../../plugins/market/src/web/review.tsx
-msgid "命中版本：{0}"
-msgstr "命中版本：{0}"
 
 #: app/components/palette/command-palette.tsx
 msgid "命令"
@@ -3248,10 +3074,6 @@ msgstr "回滚插件"
 msgid "回答获选发放悬赏"
 msgstr "回答获选发放悬赏"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "因它自动停用的插件会在各站点下次检查时恢复运行。"
-msgstr "因它自动停用的插件会在各站点下次检查时恢复运行。"
-
 #: app/lib/config-schema-i18n.ts
 msgid "图标"
 msgstr "图标"
@@ -3282,21 +3104,9 @@ msgstr "图片文件上传与头像"
 msgid "图片文件内容与格式不符"
 msgstr "图片文件内容与格式不符"
 
-#: ../../plugins/market/src/web/listing.tsx
-msgid "在 GitHub Actions 中运行 Pluxum market，选择 register"
-msgstr "在 GitHub Actions 中运行 Pluxum market，选择 register"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "在 npm 上看文件"
-msgstr "在 npm 上看文件"
-
 #: app/components/composer/rich-editor.tsx
 msgid "在下方插入行"
 msgstr "在下方插入行"
-
-#: ../../plugins/market/src/web/listing.tsx
-msgid "在仓库中新建 <0>{WORKFLOW_FILE}</0>"
-msgstr "在仓库中新建 <0>{WORKFLOW_FILE}</0>"
 
 #: app/components/composer/rich-editor.tsx
 msgid "在右侧插入列"
@@ -3326,10 +3136,6 @@ msgstr "在搜索页中查找“{0}”"
 #: app/lib/permission-labels.ts
 msgid "在未锁定的 Wiki 主题中协作编辑主楼"
 msgstr "在未锁定的 Wiki 主题中协作编辑主楼"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "在架中"
-msgstr "在架中"
 
 #: app/components/admin/role-form.tsx
 msgid "在用户名旁显示徽章"
@@ -3364,10 +3170,6 @@ msgstr "填入那份修改"
 msgid "填版块 slug，其余仅点赞"
 msgstr "填版块 slug，其余仅点赞"
 
-#: ../../plugins/market/src/web/listing.tsx
-msgid "声明用到的能力和联网地址"
-msgstr "声明用到的能力和联网地址"
-
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: app/lib/permission-labels.ts
 msgid "处理举报"
@@ -3393,14 +3195,6 @@ msgstr "备注（可选）"
 msgid "复制"
 msgstr "复制"
 
-#: ../../plugins/market/src/web/copy.tsx
-msgid "复制包名"
-msgstr "复制包名"
-
-#: ../../plugins/market/src/web/copy.tsx
-msgid "复制包名 {name}"
-msgstr "复制包名 {name}"
-
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "复制原文"
 msgstr "复制原文"
@@ -3410,17 +3204,12 @@ msgid "复制地址"
 msgstr "复制地址"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
-#: ../../plugins/market/src/web/copy.tsx
 msgid "复制失败，请手动复制"
 msgstr "复制失败，请手动复制"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "复制失败，请手动选中复制"
 msgstr "复制失败，请手动选中复制"
-
-#: ../../plugins/market/src/web/listing.tsx
-msgid "复制文件内容"
-msgstr "复制文件内容"
 
 #: app/components/forum/post.tsx
 msgid "复制本楼链接"
@@ -3433,10 +3222,6 @@ msgstr "复制短链"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "复制译文"
 msgstr "复制译文"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "复制配置"
-msgstr "复制配置"
 
 #: app/components/forum/post.tsx
 msgid "复制链接"
@@ -3561,11 +3346,6 @@ msgstr "安全清单"
 msgid "安全清单签名密钥"
 msgstr "安全清单签名密钥"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "安全清单配置"
-msgstr "安全清单配置"
-
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/components/admin/market-parts.tsx
 msgid "安装"
 msgstr "安装"
@@ -3574,14 +3354,6 @@ msgstr "安装"
 #: app/routes/admin-plugin-install.tsx
 msgid "安装 v{0}"
 msgstr "安装 v{0}"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "安装包有问题"
-msgstr "安装包有问题"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "安装包里有链接文件"
-msgstr "安装包里有链接文件"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
@@ -3607,10 +3379,6 @@ msgstr "安静"
 #: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "完成"
 msgstr "完成"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "完整的版本号，例如 1.2.3"
-msgstr "完整的版本号，例如 1.2.3"
 
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "定时 / 胶囊"
@@ -3692,21 +3460,9 @@ msgstr "实际禁止"
 msgid "审核"
 msgstr "审核"
 
-#: app/lib/permission-labels.ts
-msgid "审核插件"
-msgstr "审核插件"
-
-#: app/lib/permission-labels.ts
-msgid "审核插件版本、处理举报与发布召回（需同时具备后台访问权限）。"
-msgstr "审核插件版本、处理举报与发布召回（需同时具备后台访问权限）。"
-
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核日志"
 msgstr "审核日志"
-
-#: ../../plugins/market/src/web/listing.tsx
-msgid "审核状态和拒绝理由可在上方查询"
-msgstr "审核状态和拒绝理由可在上方查询"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核视图"
@@ -3762,7 +3518,6 @@ msgstr "密码至少需要 {min} 个字符"
 msgid "密码验证"
 msgstr "密码验证"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
 #: app/lib/admin-catalog.ts
 msgid "密钥"
@@ -3940,28 +3695,6 @@ msgstr "展开全文"
 msgid "展开剩余 {hidden} 条回复"
 msgstr "展开剩余 {hidden} 条回复"
 
-#: ../../plugins/market/src/web/listing.tsx
-#: ../../plugins/market/src/web/review.tsx
-msgid "已上架"
-msgstr "已上架"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "已上架 {target}"
-msgstr "已上架 {target}"
-
-#: ../../plugins/market/src/web/listing.tsx
-msgid "已下架"
-msgstr "已下架"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "已下架 {target}"
-msgstr "已下架 {target}"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "已下架 {target}，但举报未能标为已处理"
-msgstr "已下架 {target}，但举报未能标为已处理"
-
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "已举报"
@@ -3970,11 +3703,6 @@ msgstr "已举报"
 #: ../../packages/ui/src/api-errors.ts
 msgid "已举报，等待处理"
 msgstr "已举报，等待处理"
-
-#: ../../plugins/market/src/web/listing.tsx
-#: ../../plugins/market/src/web/review.tsx
-msgid "已从 npm 移除"
-msgstr "已从 npm 移除"
 
 #: app/components/admin/role-form.tsx
 msgid "已保存"
@@ -3994,7 +3722,6 @@ msgstr "已停止"
 msgid "已停止 {0}"
 msgstr "已停止 {0}"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/lib/plugin-safety.ts
 msgid "已停止维护"
 msgstr "已停止维护"
@@ -4049,14 +3776,6 @@ msgstr "已发送至 {to}"
 msgid "已取消验证"
 msgstr "已取消验证"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "已召回 {target}"
-msgstr "已召回 {target}"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "已召回 {target}，但举报未能标为已处理"
-msgstr "已召回 {target}，但举报未能标为已处理"
-
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "已吊销"
 msgstr "已吊销"
@@ -4071,7 +3790,6 @@ msgid "已处理"
 msgstr "已处理"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
-#: ../../plugins/market/src/web/copy.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "已复制"
 msgstr "已复制"
@@ -4105,13 +3823,6 @@ msgstr "已安装的版本"
 msgid "已安装的版本能证明由 {previous} 构建，这个版本没有来源证明"
 msgstr "已安装的版本能证明由 {previous} 构建，这个版本没有来源证明"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "已安装的站点不受影响；如需拦截请使用召回。"
-msgstr "已安装的站点不受影响；如需拦截请使用召回。"
-
-#: ../../plugins/market/src/web/labels.tsx
-#: ../../plugins/market/src/web/listing.tsx
-#: ../../plugins/market/src/web/review.tsx
 #: app/components/admin/market-parts.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "已审核"
@@ -4145,20 +3856,6 @@ msgstr "已截止"
 msgid "已执行过，不再执行"
 msgstr "已执行过，不再执行"
 
-#: ../../plugins/market/src/web/listing.tsx
-#: ../../plugins/market/src/web/review.tsx
-msgid "已拒绝"
-msgstr "已拒绝"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "已拒绝 {target}"
-msgstr "已拒绝 {target}"
-
-#: ../../plugins/market/src/web/listing.tsx
-#: ../../plugins/market/src/web/review.tsx
-msgid "已拦截"
-msgstr "已拦截"
-
 #: app/routes/search.tsx
 msgid "已按作者筛选"
 msgstr "已按作者筛选"
@@ -4170,19 +3867,6 @@ msgstr "已接入操作"
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "已接受"
 msgstr "已接受"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "已撤回"
-msgstr "已撤回"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "已撤销召回 {id}"
-msgstr "已撤销召回 {id}"
-
-#. placeholder {0}: advisory.id
-#: ../../plugins/market/src/web/review.tsx
-msgid "已更新召回 {0}"
-msgstr "已更新召回 {0}"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "已有角色使用这个权重"
@@ -4209,7 +3893,6 @@ msgstr "已注销成员"
 msgid "已清空 {cleared} 张"
 msgstr "已清空 {cleared} 张"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/lib/plugin-safety.ts
 msgid "已禁止安装"
 msgstr "已禁止安装"
@@ -4460,10 +4143,6 @@ msgstr "当前密码"
 msgid "当前密码不对"
 msgstr "当前密码不对"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "当前没有已收录的版本命中此范围。"
-msgstr "当前没有已收录的版本命中此范围。"
-
 #: app/components/shell/user-menu.tsx
 msgid "当前浏览器及其他所有已登录终端都将退出，需重新登录。"
 msgstr "当前浏览器及其他所有已登录终端都将退出，需重新登录。"
@@ -4492,16 +4171,10 @@ msgstr "当前账号需要通过 {oidcLabel} 完成验证，未保存的非密�
 msgid "待发布的定时内容"
 msgstr "待发布的定时内容"
 
-#: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: app/components/shell/rail/rail.tsx
 msgid "待处理"
 msgstr "待处理"
-
-#: ../../plugins/market/src/web/listing.tsx
-#: ../../plugins/market/src/web/review.tsx
-msgid "待审核"
-msgstr "待审核"
 
 #: app/routes/admin-plugin-install.tsx
 msgid "待执行 {pending} 个迁移（不可撤销）"
@@ -4546,7 +4219,6 @@ msgstr "恢复误判的插件"
 msgid "恢复默认"
 msgstr "恢复默认"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/lib/plugin-safety.ts
 msgid "恶意插件"
 msgstr "恶意插件"
@@ -4670,10 +4342,6 @@ msgstr "手动指定或重置成员的信任等级"
 msgid "打开 /admin，查看用户列表并修改品牌图片"
 msgstr "打开 /admin，查看用户列表并修改品牌图片"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "打开插件市场"
-msgstr "打开插件市场"
-
 #: app/routes/admin-overview.tsx
 msgid "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
 msgstr "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
@@ -4747,22 +4415,9 @@ msgstr "折叠版块栏"
 msgid "报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms"
 msgstr "报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms"
 
-#: ../../plugins/market/src/web/review.tsx
 #: app/components/admin/permission-check.tsx
 msgid "拒绝"
 msgstr "拒绝"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "拒绝 {target}？"
-msgstr "拒绝 {target}？"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "拒绝…"
-msgstr "拒绝…"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "拒绝理由（公开可见）"
-msgstr "拒绝理由（公开可见）"
 
 #: app/components/admin/role-form.tsx
 msgid "持有它的账号会失去这个角色。"
@@ -4806,14 +4461,6 @@ msgstr "按角色筛选"
 msgid "按附注顺序填写，留空使用默认文字"
 msgstr "按附注顺序填写，留空使用默认文字"
 
-#: ../../plugins/market/src/web/labels.tsx
-msgid "换了仓库或主人"
-msgstr "换了仓库或主人"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "换了发布账号"
-msgstr "换了发布账号"
-
 #: app/components/forum/role-manager.tsx
 #: app/routes/admin-user.tsx
 msgid "授予"
@@ -4844,7 +4491,6 @@ msgstr "接口不存在"
 msgid "推送通知"
 msgstr "推送通知"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
@@ -4898,7 +4544,6 @@ msgstr "插件 {name} v{version} 被确认为恶意插件，已停用"
 msgid "插件 {pluginId} 已卸载"
 msgstr "插件 {pluginId} 已卸载"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 msgid "插件 API"
 msgstr "插件 API"
@@ -4906,10 +4551,6 @@ msgstr "插件 API"
 #: app/lib/plugin-install.ts
 msgid "插件 ID 与内置插件冲突"
 msgstr "插件 ID 与内置插件冲突"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "插件 ID 变了"
-msgstr "插件 ID 变了"
 
 #: app/lib/plugin-install.ts
 msgid "插件与当前 Pluxum 版本不兼容"
@@ -4919,7 +4560,6 @@ msgstr "插件与当前 Pluxum 版本不兼容"
 msgid "插件依赖的服务没有运行"
 msgstr "插件依赖的服务没有运行"
 
-#: ../../plugins/market/src/web/catalog.tsx
 #: app/routes/admin-plugins.tsx
 msgid "插件列表"
 msgstr "插件列表"
@@ -4939,13 +4579,6 @@ msgstr "插件包超出大小限制"
 #: app/lib/plugin-install.ts
 msgid "插件启动失败，已恢复原来的插件"
 msgstr "插件启动失败，已恢复原来的插件"
-
-#: ../../plugins/market/src/web/catalog.tsx
-#: ../../plugins/market/src/web/review.tsx
-#: app/components/palette/command-palette.tsx
-#: app/routes/admin.tsx
-msgid "插件审核"
-msgstr "插件审核"
 
 #: app/routes/admin-plugins.tsx
 msgid "插件已停用"
@@ -4967,14 +4600,7 @@ msgstr "插件已标记启用，但启动失败"
 msgid "插件已标记启用，但缺少依赖"
 msgstr "插件已标记启用，但缺少依赖"
 
-#: ../../plugins/market/src/web/catalog.tsx
-#: ../../plugins/market/src/web/listing.tsx
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/components/admin/market-browser.tsx
-#: app/components/palette/command-palette.tsx
-#: app/components/shell/mobile-nav-drawer.tsx
-#: app/components/shell/rail/rail.tsx
-#: app/lib/permission-labels.ts
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 #: app/routes/admin-plugins.tsx
@@ -5003,7 +4629,6 @@ msgstr "插件状态加载失败：{0}"
 msgid "插入表格"
 msgstr "插入表格"
 
-#: ../../plugins/market/src/web/catalog.tsx
 #: app/components/admin/market-browser.tsx
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/site-footer.tsx
@@ -5054,7 +4679,6 @@ msgstr "搜索帖子中…"
 msgid "搜索或输入命令"
 msgstr "搜索或输入命令"
 
-#: ../../plugins/market/src/web/catalog.tsx
 #: app/components/admin/market-browser.tsx
 #: app/routes/admin-plugins.tsx
 msgid "搜索插件"
@@ -5113,14 +4737,6 @@ msgstr "撤销"
 msgid "撤销「{name}」在「{0}」的「{1}」？"
 msgstr "撤销「{name}」在「{0}」的「{1}」？"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "撤销召回"
-msgstr "撤销召回"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "撤销召回 {id}？"
-msgstr "撤销召回 {id}？"
-
 #: app/components/forum/role-manager.tsx
 msgid "撤销后该用户将立即失去此角色对应的权限。"
 msgstr "撤销后该用户将立即失去此角色对应的权限。"
@@ -5168,7 +4784,6 @@ msgstr "操作失败，请稍后再试"
 
 #: ../../packages/ui/src/forum-json.ts
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
-#: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 #: ../../plugins/media/src/attachments/web/attachments/shared.ts
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
@@ -5272,14 +4887,6 @@ msgstr "收起或展开侧栏"
 msgid "收起真身记录"
 msgstr "收起真身记录"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "改为上架 {target}？"
-msgstr "改为上架 {target}？"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "改为上架…"
-msgstr "改为上架…"
-
 #: app/components/admin/sudo-panel.tsx
 msgid "改动配置、密钥和安装插件需经 {oidcLabel} 验证"
 msgstr "改动配置、密钥和安装插件需经 {oidcLabel} 验证"
@@ -5343,7 +4950,6 @@ msgstr "放弃未发送的回复？"
 msgid "放弃正在编写的回复？"
 msgstr "放弃正在编写的回复？"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
 #: app/lib/admin-catalog.ts
 msgid "数据库"
@@ -5365,7 +4971,6 @@ msgstr "整体状态"
 msgid "文件内容无法解析"
 msgstr "文件内容无法解析"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
 msgid "文件存储"
 msgstr "文件存储"
@@ -5407,22 +5012,6 @@ msgstr "新加入的成员可以看到本群的全部历史消息。"
 msgid "新发布"
 msgstr "新发布"
 
-#: ../../plugins/market/src/web/labels.tsx
-msgid "新增联网地址"
-msgstr "新增联网地址"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "新增能力"
-msgstr "新增能力"
-
-#: ../../plugins/market/src/web/listing.tsx
-msgid "新增能力或联网地址、更换仓库或发布账号时，需重新审核"
-msgstr "新增能力或联网地址、更换仓库或发布账号时，需重新审核"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "新增访客浏览器代码"
-msgstr "新增访客浏览器代码"
-
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/reset-password.tsx
 msgid "新密码"
@@ -5431,10 +5020,6 @@ msgstr "新密码"
 #: app/lib/permission-labels.ts
 msgid "新建、编辑、排序和删除版块"
 msgstr "新建、编辑、排序和删除版块"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "新建召回"
-msgstr "新建召回"
 
 #: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "新建并收藏"
@@ -5765,14 +5350,6 @@ msgstr "更早的消息"
 msgid "更早的通知"
 msgstr "更早的通知"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "替代插件的包名（可不填）"
-msgstr "替代插件的包名（可不填）"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "替代插件的包名（留空可清除）"
-msgstr "替代插件的包名（留空可清除）"
-
 #: app/components/composer/composer.tsx
 msgid "有一份没保存的修改，但帖子在那之后又被改过，所以没有自动填入"
 msgstr "有一份没保存的修改，但帖子在那之后又被改过，所以没有自动填入"
@@ -5781,11 +5358,6 @@ msgstr "有一份没保存的修改，但帖子在那之后又被改过，所以
 msgid "有召回提示"
 msgstr "有召回提示"
 
-#: ../../plugins/market/src/web/labels.tsx
-msgid "有可能丢数据的 SQL"
-msgstr "有可能丢数据的 SQL"
-
-#: ../../plugins/market/src/web/labels.tsx
 #: app/lib/plugin-safety.ts
 msgid "有安全漏洞"
 msgstr "有安全漏洞"
@@ -5853,14 +5425,6 @@ msgstr "期限"
 msgid "未启用"
 msgstr "未启用"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "未在市场显示"
-msgstr "未在市场显示"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "未找到包名 {pkgName}，请确认该包已登记"
-msgstr "未找到包名 {pkgName}，请确认该包已登记"
-
 #: ../../plugins/social/src/web/messages/people-picker.tsx
 msgid "未找到匹配成员"
 msgstr "未找到匹配成员"
@@ -5868,10 +5432,6 @@ msgstr "未找到匹配成员"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "未找到相似讨论，可以放心发帖。"
 msgstr "未找到相似讨论，可以放心发帖。"
-
-#: ../../plugins/market/src/web/listing.tsx
-msgid "未找到该包"
-msgstr "未找到该包"
 
 #: app/components/shell/user-menu.tsx
 msgid "未登录"
@@ -5890,10 +5450,6 @@ msgstr "未知的操作。"
 #: ../../packages/ui/src/api-errors.ts
 msgid "未知的角色"
 msgstr "未知的角色"
-
-#: ../../plugins/market/src/web/plugin-pane.tsx
-msgid "未经人工审核"
-msgstr "未经人工审核"
 
 #: app/routes/admin-plugin-install.tsx
 msgid "未自动安装的依赖："
@@ -5915,10 +5471,6 @@ msgstr "未读"
 #: app/lib/config-schema-i18n.ts
 msgid "未读标记"
 msgstr "未读标记"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "未配置签名密钥，无法发布召回，请检查服务器日志。"
-msgstr "未配置签名密钥，无法发布召回，请检查服务器日志。"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "未配置邮件，请联系管理员重设"
@@ -5960,10 +5512,6 @@ msgstr "本机没有这个插件或版本"
 msgid "本站暂不开放注册"
 msgstr "本站暂不开放注册"
 
-#: ../../plugins/market/src/web/listing.tsx
-msgid "本站未设置公开地址，暂时不能上架。"
-msgstr "本站未设置公开地址，暂时不能上架。"
-
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/posts/src/tags/web/tag-page.tsx
 #: app/routes/category.tsx
@@ -5988,7 +5536,6 @@ msgstr "权重（100 成员 / 500 版主 / 1000 管理员）"
 msgid "权重必须是 {min} 到 {max} 之间的整数"
 msgstr "权重必须是 {min} 到 {max} 之间的整数"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/fields.tsx
 #: app/components/admin/plugin-facts.tsx
 #: app/routes/admin-category.tsx
@@ -6010,15 +5557,10 @@ msgstr "权限节点格式无效"
 msgid "权限范围："
 msgstr "权限范围："
 
-#: ../../plugins/market/src/web/listing.tsx
-msgid "条件"
-msgstr "条件"
-
 #: app/components/forum/note-card.tsx
 msgid "条回复"
 msgstr "条回复"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
 msgid "来源"
@@ -6061,10 +5603,6 @@ msgstr "查找"
 #: ../../plugins/posts/src/web/mentions/editor.ts
 msgid "查找中…"
 msgstr "查找中…"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "查找插件版本"
-msgstr "查找插件版本"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "查找相似或已解决讨论"
@@ -6122,30 +5660,13 @@ msgstr "查看版块"
 msgid "查看目标"
 msgstr "查看目标"
 
-#: ../../plugins/market/src/web/listing.tsx
-#: ../../plugins/market/src/web/review.tsx
-msgid "查询"
-msgstr "查询"
-
-#: ../../plugins/market/src/web/listing.tsx
-msgid "查询上架状态"
-msgstr "查询上架状态"
-
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "查询中…"
 msgstr "查询中…"
 
-#: ../../plugins/market/src/web/listing.tsx
-msgid "查询失败，请重试"
-msgstr "查询失败，请重试"
-
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "查重"
 msgstr "查重"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "标为已处理"
-msgstr "标为已处理"
 
 #: ../../plugins/notifications/src/web/notifications/row.tsx
 #: app/lib/hotkeys.ts
@@ -6238,10 +5759,6 @@ msgstr "检查于 <0/>"
 #: app/components/admin/permission-check.tsx
 msgid "检查失败"
 msgstr "检查失败"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "检查失败（将自动重试）"
-msgstr "检查失败（将自动重试）"
 
 #: app/components/admin/permission-check.tsx
 msgid "检查对象"
@@ -6361,10 +5878,6 @@ msgstr "此浏览器不支持推送"
 msgid "此项为必填"
 msgstr "此项为必填"
 
-#: ../../plugins/market/src/web/listing.tsx
-msgid "步骤"
-msgstr "步骤"
-
 #: app/lib/admin-catalog.ts
 msgid "段落批注"
 msgstr "段落批注"
@@ -6400,7 +5913,6 @@ msgstr "沉睡天数"
 msgid "没有匹配的审计记录"
 msgstr "没有匹配的审计记录"
 
-#: ../../plugins/market/src/web/review.tsx
 #: app/routes/admin-plugins.tsx
 msgid "没有匹配的插件"
 msgstr "没有匹配的插件"
@@ -6409,20 +5921,14 @@ msgstr "没有匹配的插件"
 msgid "没有单独授权"
 msgstr "没有单独授权"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
 msgid "没有声明任何能力。"
 msgstr "没有声明任何能力。"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "没有待审核的版本"
-msgstr "没有待审核的版本"
 
 #: app/components/admin/fields.tsx
 msgid "没有找到"
 msgstr "没有找到"
 
-#: ../../plugins/market/src/web/catalog.tsx
 #: app/components/admin/market-browser.tsx
 msgid "没有找到插件"
 msgstr "没有找到插件"
@@ -6444,10 +5950,6 @@ msgstr "没有授予"
 msgid "没有权限"
 msgstr "没有权限"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "没有权限审核插件"
-msgstr "没有权限审核插件"
-
 #: app/lib/admin-p4.ts
 msgid "没有权限执行此操作"
 msgstr "没有权限执行此操作"
@@ -6456,18 +5958,9 @@ msgstr "没有权限执行此操作"
 msgid "没有权限访问审核队列"
 msgstr "没有权限访问审核队列"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "没有来源证明"
 msgstr "没有来源证明"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "没有版本记录"
-msgstr "没有版本记录"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "没有生效中的召回"
-msgstr "没有生效中的召回"
 
 #: app/routes/login.tsx
 msgid "没有账号？注册"
@@ -6635,7 +6128,6 @@ msgstr "清单已过期，可能漏掉最近召回的插件。"
 msgid "清空 OG 缓存"
 msgstr "清空 OG 缓存"
 
-#: ../../plugins/market/src/web/catalog.tsx
 #: app/components/admin/market-browser.tsx
 msgid "清除"
 msgstr "清除"
@@ -6669,7 +6161,6 @@ msgstr "游客"
 msgid "游客和成员是自动拥有的角色，不能手动分配"
 msgstr "游客和成员是自动拥有的角色，不能手动分配"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 msgid "源代码"
 msgstr "源代码"
@@ -6796,7 +6287,6 @@ msgstr "版块简介"
 msgid "版块类型已变化，请重试"
 msgstr "版块类型已变化，请重试"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-ops.tsx
@@ -6818,10 +6308,6 @@ msgstr "版本（可不填）"
 #: app/lib/admin-catalog.ts
 msgid "状态"
 msgstr "状态"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "环境变量配置"
-msgstr "环境变量配置"
 
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "现场中"
@@ -6908,7 +6394,6 @@ msgstr "由管理人员处理"
 msgid "由管理人员驳回"
 msgstr "由管理人员驳回"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
 msgid "界面插槽"
 msgstr "界面插槽"
@@ -7092,10 +6577,6 @@ msgstr "相似讨论关键词"
 msgid "看到版块及其中的主题"
 msgstr "看到版块及其中的主题"
 
-#: ../../plugins/market/src/web/listing.tsx
-msgid "看日志末行：held 待审核，listed 已上架，refused 或报错附原因"
-msgstr "看日志末行：held 待审核，listed 已上架，refused 或报错附原因"
-
 #: ../../packages/ui/src/overlay.tsx
 msgid "知道了"
 msgstr "知道了"
@@ -7251,14 +6732,6 @@ msgstr "社区"
 #: app/routes/admin-user.tsx
 msgid "禁止"
 msgstr "禁止"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "禁止安装并自动停用"
-msgstr "禁止安装并自动停用"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "禁止新装与升级"
-msgstr "禁止新装与升级"
 
 #: app/lib/admin-catalog.ts
 msgid "离开回顾与摘要邮件"
@@ -7437,11 +6910,6 @@ msgstr "站点默认语言"
 msgid "端口"
 msgstr "端口"
 
-#. placeholder {0}: list.sequence
-#: ../../plugins/market/src/web/review.tsx
-msgid "第 {0} 号，签发于 <0/>"
-msgstr "第 {0} 号，签发于 <0/>"
-
 #: app/components/forum/post.tsx
 msgid "第 {number} 楼的操作"
 msgstr "第 {number} 楼的操作"
@@ -7567,14 +7035,6 @@ msgstr "粗体"
 msgid "系统"
 msgstr "系统"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "级别"
-msgstr "级别"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "级别：{levelLabel}"
-msgstr "级别：{levelLabel}"
-
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "累计支出"
 msgstr "累计支出"
@@ -7641,7 +7101,6 @@ msgstr "缓存"
 msgid "缓存服务"
 msgstr "缓存服务"
 
-#: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: app/components/forum/post.tsx
 #: app/lib/config-schema-i18n.ts
@@ -7672,11 +7131,6 @@ msgstr "编辑任何回复"
 #: app/components/forum/post.tsx
 msgid "编辑内容"
 msgstr "编辑内容"
-
-#. placeholder {0}: advisory.id
-#: ../../plugins/market/src/web/review.tsx
-msgid "编辑召回 {0}"
-msgstr "编辑召回 {0}"
 
 #: app/components/admin/replacement-choices.tsx
 msgid "编辑器工具栏"
@@ -7733,8 +7187,6 @@ msgstr "网络请求失败"
 
 #: ../../packages/ui/src/forum-json.ts
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
-#: ../../plugins/market/src/web/listing.tsx
-#: ../../plugins/market/src/web/review.tsx
 #: ../../plugins/media/src/attachments/web/attachments/shared.ts
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
 msgid "网络错误，请重试"
@@ -7796,7 +7248,6 @@ msgstr "翻译失败"
 msgid "老帖被顶起"
 msgstr "老帖被顶起"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
 msgid "联网地址"
 msgstr "联网地址"
@@ -7853,7 +7304,6 @@ msgstr "胶囊已解封"
 msgid "胶囊解封失败"
 msgstr "胶囊解封失败"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 msgid "能力声明"
@@ -8172,14 +7622,6 @@ msgstr "该邮箱已注册"
 msgid "详情"
 msgstr "详情"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "详情链接（可不填）"
-msgstr "详情链接（可不填）"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "详情链接（留空可清除）"
-msgstr "详情链接（留空可清除）"
-
 #: app/routes/admin-audit.tsx
 msgid "详细信息"
 msgstr "详细信息"
@@ -8248,10 +7690,6 @@ msgstr "请填写{name}"
 msgid "请填写内容"
 msgstr "请填写内容"
 
-#: ../../plugins/market/src/web/plugin-pane.tsx
-msgid "请描述具体问题"
-msgstr "请描述具体问题"
-
 #: ../../packages/ui/src/api-errors.ts
 msgid "请求内容无法解析"
 msgstr "请求内容无法解析"
@@ -8311,10 +7749,6 @@ msgstr "读取文件失败。"
 #: ../../plugins/social/src/web/messages/messages.tsx
 msgid "谁可以给我发私信"
 msgstr "谁可以给我发私信"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "警告并建议升级"
-msgstr "警告并建议升级"
 
 #: app/lib/config-schema-i18n.ts
 msgid "豁免「不受写入限频」权限的持有者"
@@ -8565,10 +7999,6 @@ msgstr "返回首页"
 msgid "还没有取到"
 msgstr "还没有取到"
 
-#: ../../plugins/market/src/web/catalog.tsx
-msgid "还没有插件"
-msgstr "还没有插件"
-
 #: ../../packages/ui/src/api-errors.ts
 msgid "这一项已经被处理过了，请刷新页面"
 msgstr "这一项已经被处理过了，请刷新页面"
@@ -8798,10 +8228,6 @@ msgstr "通过 {method} 验证 · 有效至 {expires}"
 #: app/components/admin/sudo-panel.tsx
 msgid "通过 {oidcLabel} 验证"
 msgstr "通过 {oidcLabel} 验证"
-
-#: ../../plugins/market/src/web/review.tsx
-msgid "通过并上架"
-msgstr "通过并上架"
 
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
@@ -9170,10 +8596,6 @@ msgstr "需在 REDIS_CONNECTIONS 中声明"
 msgid "需要"
 msgstr "需要"
 
-#: ../../plugins/market/src/web/review.tsx
-msgid "需要人工确认的原因"
-msgstr "需要人工确认的原因"
-
 #: app/components/admin/market-parts.tsx
 msgid "需要其他版本的 Pluxum"
 msgstr "需要其他版本的 Pluxum"
@@ -9242,7 +8664,6 @@ msgstr "页脚链接"
 msgid "页脚链接与附注"
 msgstr "页脚链接与附注"
 
-#: ../../plugins/market/src/web/labels.tsx
 #: app/components/admin/plugin-facts.tsx
 msgid "页面"
 msgstr "页面"
@@ -9271,17 +8692,9 @@ msgstr "颜色"
 msgid "颜色必须是 #rrggbb 格式"
 msgstr "颜色必须是 #rrggbb 格式"
 
-#: ../../plugins/market/src/web/listing.tsx
-msgid "首个版本人工审核，之后的版本自动收录"
-msgstr "首个版本人工审核，之后的版本自动收录"
-
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "首帖"
 msgstr "首帖"
-
-#: ../../plugins/market/src/web/labels.tsx
-msgid "首次上架"
-msgstr "首次上架"
 
 #: app/lib/admin-catalog.ts
 msgid "首页「你离开期间」与摘要邮件"

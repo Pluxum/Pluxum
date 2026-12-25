@@ -1,17 +1,6 @@
-// The market's plugins as /admin shows them on a site that installs from one.
-import type { MetaDto } from '@pluxum/domain'
-
-import { isExtensionRunning } from './extensions'
+// The market's plugins as /admin shows them on a site that installs from a static registry.
 import type { PluginReviewCapabilities } from './plugin-install'
 import type { PluginAdvisory, PluginAdvisoryLevel } from './plugin-safety'
-
-/** Whether this site runs a market of its own, open to everyone at `/market`. */
-export const hasMarket = (meta: MetaDto | null | undefined): boolean =>
-	isExtensionRunning(meta, 'forum-market')
-
-/** The market's public pages; the review desk belongs to /admin. */
-export const isMarketPath = (pathname: string | undefined): boolean =>
-	pathname === '/market' || pathname?.startsWith('/market/') === true
 
 export interface MarketEntry {
 	readonly id: string
@@ -39,6 +28,7 @@ export interface MarketPage {
 
 export interface MarketPlugin extends MarketEntry {
 	readonly repositoryUrl: string | null
+	readonly url?: string | null
 	readonly publisher: string | null
 	readonly capabilities: PluginReviewCapabilities
 	readonly hasBrowserCode: boolean

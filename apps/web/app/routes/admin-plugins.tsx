@@ -69,7 +69,7 @@ import {
 	type AdminSudoStatus,
 } from '../lib/admin-p4'
 import { NARROW_QUERY } from '../lib/media'
-import { marketEdition } from '../lib/market.server'
+import { hasClientMarket } from '../lib/market.server'
 import { installedPageConflicts } from '../lib/page-conflicts.server'
 import { localizedTitle } from '../lib/plugin-install'
 import { NO_PLUGIN_SAFETY, type PluginSafety } from '../lib/plugin-safety'
@@ -184,7 +184,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		pageConflicts: await installedPageConflicts(context.get(pluxumServerContext)),
 		installAvailable: result.value.installAvailable === true,
 		// This site has a market to install from.
-		...(marketEdition() === 'client' && { hasMarket: true }),
+		...(hasClientMarket() && { hasMarket: true }),
 		safetyList: (safetyResult.ok ? safetyResult.value : NO_PLUGIN_SAFETY).list,
 		sudo: sudoResult.ok ? sudoResult.value : { active: false, remainingMs: 0 },
 		sudoCallback,

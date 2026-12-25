@@ -393,27 +393,61 @@ describe('plugin install admin API', () => {
 		const { body } = await boot().call('GET', '/api/forum/admin/plugin-safety')
 		expect(body).toEqual({ list: null, alerts: [] })
 	})
-	it('searches the catalogue of the market it is given', async () => {
+	it('searches the static catalogue of the registry it is given', async () => {
+		const { clearMarketCatalogCache } = await import('../src/installer/market-catalog.ts')
+		clearMarketCatalogCache()
 		const asked: string[] = []
-		let body = JSON.stringify({
+		let indexBody = JSON.stringify({
+			format: 1,
+			generatedAt: '2026-12-25T00:00:00.000Z',
 			items: [
 				{
 					id: 'greeter',
 					package: NAME,
+					title: { en: 'A Greeter B' },
+					description: 'Greets members',
 					version: '1.1.0',
 					engine: '^1.0.0',
 					reviewed: true,
 					extra: 1,
 				},
-				{ id: 'later', package: 'pluxum-plugin-later', version: '1.0.0', engine: '^9.0.0' },
+				{
+					id: 'later',
+					package: 'pluxum-plugin-later',
+					title: { en: 'Later' },
+					description: 'A B future plugin',
+					version: '1.0.0',
+					engine: '^9.0.0',
+				},
 			],
-			total: 2,
-			pageSize: 20,
+		})
+		let pluginBody = JSON.stringify({
+			id: 'greeter',
+			package: NAME,
+			version: '1.0.0',
+			engine: '^1.0.0',
+			repositoryUrl: 'javascript:alert(1)',
+			url: 'https://registry.pluxum.dev/plugins/greeter',
+			capabilities: { network: ['a.example'], hooks: 7 },
+			advisories: ['<1.0.0', '<=1.0.0'].map((versions) => ({
+				...advisory({ package: NAME }),
+				versions,
+			})),
+			readme: { html: '<p>Hello</p>', truncated: false },
 		})
 		const server = createServer((request, response) => {
 			asked.push(request.url ?? '')
-			if (request.url?.endsWith('id=gone')) response.statusCode = 404
-			response.end(body)
+			if (request.url === '/index.json') {
+				response.setHeader('etag', '"v1"')
+				response.end(indexBody)
+				return
+			}
+			if (request.url === '/plugins/greeter.json') {
+				response.end(pluginBody)
+				return
+			}
+			response.statusCode = 404
+			response.end()
 		})
 		await new Promise<void>((done) => {
 			server.listen(0, '127.0.0.1', done)
@@ -427,10 +461,11 @@ describe('plugin install admin API', () => {
 			host.sudo()
 			publish('1.0.0')
 			expect((await install(host)).status).toBe(200)
-			expect(await host.call('GET', `${MARKET}?q=a%20b&page=2`)).toMatchObject({
+			expect(await host.call('GET', `${MARKET}?q=a%20b&page=1`)).toMatchObject({
 				status: 200,
 				body: {
 					total: 2,
+					pageSize: 20,
 					items: [
 						{
 							id: 'greeter',
@@ -443,20 +478,13 @@ describe('plugin install admin API', () => {
 					],
 				},
 			})
-			expect(asked).toEqual(['/api/forum/ext/forum-market/search?q=a+b&page=2'])
-			expect((await host.call('GET', MARKET, undefined, '')).status).toBe(403)
-			body = JSON.stringify({
-				id: 'greeter',
-				package: NAME,
-				version: '1.0.0',
-				engine: '^1.0.0',
-				repositoryUrl: 'javascript:alert(1)',
-				capabilities: { network: ['a.example'], hooks: 7 },
-				advisories: ['<1.0.0', '<=1.0.0'].map((versions) => ({
-					...advisory({ package: NAME }),
-					versions,
-				})),
+			// Local filter + in-memory cache: no second fetch to /index.json!
+			expect(await host.call('GET', `${MARKET}?q=greeter&page=1`)).toMatchObject({
+				status: 200,
+				body: { total: 1, items: [{ id: 'greeter' }] },
 			})
+			expect(asked).toEqual(['/index.json'])
+			expect((await host.call('GET', MARKET, undefined, '')).status).toBe(403)
 			expect(await host.call('GET', `${MARKET}/greeter`)).toMatchObject({
 				status: 200,
 				body: {
@@ -464,25 +492,33 @@ describe('plugin install admin API', () => {
 					installedVersion: '1.0.0',
 					upgrade: false,
 					repositoryUrl: null,
+					url: 'https://registry.pluxum.dev/plugins/greeter',
 					capabilities: { network: ['a.example'] },
 					advisories: [
 						{ versions: '<1.0.0', affectsCurrent: false },
 						{ versions: '<=1.0.0', affectsCurrent: true },
 					],
+					readme: { html: '<p>Hello</p>', truncated: false },
 				},
 			})
-			expect(asked).toContain('/api/forum/ext/forum-market/plugin?id=greeter')
-			expect(asked).toContain('/api/forum/ext/forum-market/readme?id=greeter')
+			expect(asked).toContain('/plugins/greeter.json')
 			expect((await host.call('GET', `${MARKET}/gone`)).status).toBe(404)
 			expect((await host.call('GET', `${MARKET}/greeter`, undefined, '')).status).toBe(403)
-			body = '<html>'
+			clearMarketCatalogCache()
+			indexBody = '<html>'
 			expect(await host.call('GET', MARKET)).toMatchObject({
+				status: 502,
+				body: { error: { code: 'MARKET_UNAVAILABLE' } },
+			})
+			pluginBody = '<html>'
+			expect(await host.call('GET', `${MARKET}/greeter`)).toMatchObject({
 				status: 502,
 				body: { error: { code: 'MARKET_UNAVAILABLE' } },
 			})
 			expect((await boot().call('GET', MARKET)).status).toBe(404)
 			expect((await boot().call('GET', `${MARKET}/greeter`)).status).toBe(404)
 		} finally {
+			clearMarketCatalogCache()
 			server.close()
 		}
 	})

@@ -3,7 +3,6 @@ import { useLingui } from '@lingui/react/macro'
 import { useAppHotkeys } from '@tanstack/react-hotkeys'
 import {
 	Bell,
-	Blocks,
 	Keyboard,
 	LayoutGrid,
 	MessageCircle,
@@ -25,7 +24,6 @@ import {
 	useMediaQuery,
 } from '../../../lib/media'
 import { isHomePath } from '../../../lib/home'
-import { hasMarket, isMarketPath } from '../../../lib/market'
 import { MESSAGES_EXT_ID, useUnreadMessages } from '../../../lib/messages'
 import { type RailMode, type RailPreference, railWidthClass } from '../../../lib/rail'
 import { siteOf } from '../../../lib/site'
@@ -249,16 +247,6 @@ export function ForumRail({
 							active={activeSlug === stream.slug}
 							pending={pendingSlug === stream.slug}
 							trailing={<CategoryBadgeSlots categoryId={stream.id} />}
-							collapsed={visuallyCollapsed}
-						/>
-					)}
-					{hasMarket(meta) && (
-						<RailNavItem
-							to="/market"
-							icon={Blocks}
-							label={t`插件市场`}
-							active={isMarketPath(pathname)}
-							pending={isMarketPath(pendingPathname)}
 							collapsed={visuallyCollapsed}
 						/>
 					)}

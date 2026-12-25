@@ -10,4 +10,6 @@ if (!/^[\w.-]+$/.test(kid)) {
 }
 const { x, d } = generateKeyPairSync('ed25519').privateKey.export({ format: 'jwk' })
 console.log(`Public, for PLUXUM_SAFETY_LIST_KEYS:\n${kid}:${x}\n`)
-console.log(`Private, for the market plugin's setting:\n${JSON.stringify({ kid, x, d })}`)
+console.log(
+	`Private, for SAFETY_LIST_SIGNING_KEY secret or offline backup:\n${JSON.stringify({ kid, x, d })}`,
+)

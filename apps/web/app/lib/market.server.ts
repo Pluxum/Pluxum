@@ -1,26 +1,25 @@
-// The plugin market comes in two editions, chosen by the environment:
-//
-// - `official`: this site runs the market. Everyone browses it at /market and copies package
-//   names, reviewers work at /admin/market/review, and nothing installs from it here.
-// - `client`: admins browse another site's market at /admin/market and install from it.
+// Address of the static plugin registry admins browse in `/admin/market`.
+// Defaults to the official Pluxum registry; set `PLUXUM_MARKET_URL` to override or `none`/`off` to disable.
 import { data } from 'react-router'
 
-export type MarketEdition = 'official' | 'client'
+export const DEFAULT_MARKET_URL = 'https://registry.pluxum.dev'
 
-const setting = (name: string) => process.env[name]?.trim() ?? ''
+const DISABLED_VALUES = new Set(['none', 'off', 'false', '0'])
 
-/** Running the market wins over pointing at one: its site installs no plugins of others. */
-export function marketEdition(): MarketEdition | null {
-	if (setting('PLUXUM_MARKET_SERVER') === 'true') return 'official'
-	return setting('PLUXUM_MARKET_URL') === '' ? null : 'client'
-}
-
-/** Address of the market this site's admins install from. */
+/** Address of the plugin registry this site's admins install from, or `undefined` when disabled. */
 export function clientMarketUrl(): string | undefined {
-	return marketEdition() === 'client' ? setting('PLUXUM_MARKET_URL') : undefined
+	const raw = process.env.PLUXUM_MARKET_URL?.trim() ?? ''
+	if (raw === '') return DEFAULT_MARKET_URL
+	if (DISABLED_VALUES.has(raw.toLowerCase())) return undefined
+	return raw
 }
 
-/** The same for a page that is only there with a market to install from. */
+/** Whether `/admin/market` is enabled on this site. */
+export function hasClientMarket(): boolean {
+	return clientMarketUrl() !== undefined
+}
+
+/** The same for a page that is only there with a registry to install from. */
 export function requireClientMarket(): string {
 	const url = clientMarketUrl()
 	if (url === undefined) throw data(null, { status: 404 })

@@ -5,7 +5,6 @@ import {
 	Blocks,
 	Gauge,
 	Globe,
-	PackageCheck,
 	Puzzle,
 	ScrollText,
 	Users,
@@ -26,8 +25,7 @@ import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
 import { NO_PLUGIN_SAFETY, type PluginSafety } from '../lib/plugin-safety'
 import { onlyPanelChanged } from '../lib/revalidate'
-import { hasMarket } from '../lib/market'
-import { marketEdition } from '../lib/market.server'
+import { hasClientMarket } from '../lib/market.server'
 import { pageTitle } from '../lib/site'
 import { defineStage } from '../lib/stage'
 
@@ -67,13 +65,7 @@ const GROUPS: readonly Readonly<{ label?: MessageDescriptor; sections: readonly 
 		label: msg`扩展`,
 		sections: [
 			{ to: '/admin/plugins', label: msg`插件`, icon: Puzzle },
-			// One of these two at most, by the edition of the market this site has.
 			{ to: '/admin/market', label: msg`插件市场`, icon: Blocks },
-			{
-				to: '/admin/market/review',
-				label: msg`插件审核`,
-				icon: PackageCheck,
-			},
 		],
 	},
 	{
@@ -105,8 +97,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 	const safety = await fetchAdminRuntimeJson<PluginSafety>(request, '/admin/plugin-safety')
 	return {
 		manageRoles: viewer.can.manageRoles,
-		installsFromMarket: marketEdition() === 'client',
-		reviewsMarket: hasMarket(forum) && viewer.permissions.includes('market.review'),
+		installsFromMarket: hasClientMarket(),
 		pluginSafety: safety.ok ? safety.value : NO_PLUGIN_SAFETY,
 	}
 }
@@ -118,16 +109,10 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs): boolean {
 export default function AdminRoute({ loaderData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
 	const { pathname } = useLocation()
-	const { manageRoles, installsFromMarket, reviewsMarket, pluginSafety } = loaderData
+	const { manageRoles, installsFromMarket, pluginSafety } = loaderData
 	const groups = GROUPS.map(({ label, sections: all }) => ({
 		label,
-		sections: all.filter(({ to }) =>
-			to === '/admin/market'
-				? installsFromMarket
-				: to === '/admin/market/review'
-					? reviewsMarket
-					: true,
-		),
+		sections: all.filter(({ to }) => (to === '/admin/market' ? installsFromMarket : true)),
 	}))
 	const sections = groups.flatMap((group) => group.sections)
 	// Roles and checks need `roles.manage`; the list of accounts does not.

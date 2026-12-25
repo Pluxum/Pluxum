@@ -218,6 +218,7 @@ export {
 } from './installer/provenance.ts'
 export type { PluginOrigin, PluginOriginChange } from './installer/origin.ts'
 export {
+	clearMarketCatalogCache,
 	readMarketPlugin,
 	searchMarket,
 	type MarketEntry,
@@ -225,6 +226,10 @@ export {
 	type MarketPlugin,
 } from './installer/market-catalog.ts'
 export {
+	ADVISORY_LEVELS,
+	DEFAULT_SAFETY_LIST_KEYS,
+	DEFAULT_SAFETY_LIST_SOURCE,
+	DEFAULT_SAFETY_LIST_URL,
 	generateSafetyListKey,
 	parseSafetyListEnv,
 	PluginSafetyList,
