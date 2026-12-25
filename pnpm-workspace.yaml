@@ -86,7 +86,7 @@ catalogs:
     happy-dom: 21.0.4
     vitest: 5.1.2
   tooling:
-    '@babel/core': ^7.29.0
+    '@babel/core': ^8.1.9
     '@rolldown/plugin-babel': ^0.3.2
     '@types/npm-registry-fetch': ^8.0.9
     '@types/pg': ^8.23.1
