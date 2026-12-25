@@ -1982,6 +1982,15 @@
 	animation: stage-fade-out 100ms linear;
 	pointer-events: none;
 }
+/* Match HeroUI's modal/alert-dialog backdrop exit to the 140ms container exit; otherwise the
+   100ms backdrop animation finishes first with fill-mode:none and flashes back to opacity:1 while
+   useOverlayExitHold waits for the container. */
+:is(.modal__backdrop, .alert-dialog__backdrop):not(:has(.modal__container--full))[data-entering] {
+	animation: stage-fade-in 180ms linear both;
+}
+:is(.modal__backdrop, .alert-dialog__backdrop):not(:has(.modal__container--full))[data-exiting] {
+	animation: stage-fade-out 140ms linear forwards;
+}
 :is(.modal__container, .alert-dialog__container):not(.modal__container--full)[data-entering] {
 	animation: palette-in 220ms var(--stage-ease) both;
 }
