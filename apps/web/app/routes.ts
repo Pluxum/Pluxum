@@ -64,6 +64,7 @@ export default [
 			route('audit', 'routes/admin-audit.tsx'),
 		]),
 		route('settings/:section?', 'routes/settings.tsx'),
+		route('market', 'routes/market.tsx', [route('p/:id', 'routes/market-plugin.tsx')]),
 		route('login', 'routes/login.tsx'),
 		route('reset-password', 'routes/reset-password.tsx'),
 		route('verify-email', 'routes/verify-email.tsx'),

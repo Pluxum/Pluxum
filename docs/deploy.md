@@ -27,7 +27,8 @@ Fill in `.env`:
 - Plugin registry (`PLUXUM_MARKET_URL`, optional): defaults to `https://registry.pluxum.dev`, so
   admins can browse plugins in `/admin/market` and install from a plugin's page out of the box.
   Installs still download directly from npm, and nothing runs before the admin confirms the review.
-  Set to another registry URL to override, or `none` to disable.
+  Set to another registry URL to override, or `none` to disable. Set `PLUXUM_PUBLIC_MARKET=true`
+  to also expose a public read-only `/market` directory to all visitors (reads the same registry).
 - Plugin safety list (`PLUXUM_SAFETY_LIST_URL`, `PLUXUM_SAFETY_LIST_KEYS`, optional): defaults to
   the official signed list at `https://registry.pluxum.dev/safety-list.jws` verified against the
   built-in official keys. See [below](#plugin-safety-list).

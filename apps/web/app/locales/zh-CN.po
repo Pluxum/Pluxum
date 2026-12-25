@@ -904,6 +904,10 @@ msgstr "上传头像"
 msgid "上传帖子附件"
 msgstr "上传帖子附件"
 
+#: app/routes/market.tsx
+msgid "上架插件"
+msgstr "上架插件"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "上次使用："
 msgstr "上次使用："
@@ -1089,6 +1093,7 @@ msgid "个人访问令牌（仅显示一次）"
 msgstr "个人访问令牌（仅显示一次）"
 
 #: app/components/shell/user-menu.tsx
+#: app/routes/settings.tsx
 msgid "个人资料"
 msgstr "个人资料"
 
@@ -1192,6 +1197,7 @@ msgstr "主题锁定后不可"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
+#: app/routes/market-plugin.tsx
 msgid "举报"
 msgstr "举报"
 
@@ -1397,6 +1403,7 @@ msgstr "位置"
 
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
+#: app/routes/market-plugin.tsx
 msgid "体积"
 msgstr "体积"
 
@@ -1502,6 +1509,7 @@ msgstr "保存插件配置失败，请稍后再试"
 msgid "保存标题"
 msgstr "保存标题"
 
+#: app/routes/settings.tsx
 #: app/routes/user.tsx
 msgid "保存资料"
 msgstr "保存资料"
@@ -1671,6 +1679,10 @@ msgstr "全部"
 msgid "全部 (*)"
 msgstr "全部 (*)"
 
+#: app/routes/market-plugin.tsx
+msgid "全部 {count} 个版本"
+msgstr "全部 {count} 个版本"
+
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "全部已读"
 msgstr "全部已读"
@@ -1790,6 +1802,7 @@ msgstr "关注用户或版块后，新帖会出现在这里。"
 #: app/components/shell/shortcut-sheet.tsx
 #: app/lib/config-schema-i18n.ts
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/market-plugin.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "关闭"
@@ -1874,6 +1887,7 @@ msgid "内容已删除或不可见"
 msgstr "内容已删除或不可见"
 
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/market-plugin.tsx
 msgid "内容过长，到仓库查看完整 README"
 msgstr "内容过长，到仓库查看完整 README"
 
@@ -2582,6 +2596,7 @@ msgstr "发布第一个主题"
 
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
+#: app/routes/market-plugin.tsx
 msgid "发布者"
 msgstr "发布者"
 
@@ -2918,6 +2933,7 @@ msgstr "否"
 
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
+#: app/routes/market-plugin.tsx
 msgid "含前端代码"
 msgstr "含前端代码"
 
@@ -3195,6 +3211,14 @@ msgstr "备注（可选）"
 msgid "复制"
 msgstr "复制"
 
+#: app/components/market/public-market-parts.tsx
+msgid "复制包名"
+msgstr "复制包名"
+
+#: app/components/market/public-market-parts.tsx
+msgid "复制包名 {name}"
+msgstr "复制包名 {name}"
+
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "复制原文"
 msgstr "复制原文"
@@ -3204,6 +3228,7 @@ msgid "复制地址"
 msgstr "复制地址"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
+#: app/components/market/public-market-parts.tsx
 msgid "复制失败，请手动复制"
 msgstr "复制失败，请手动复制"
 
@@ -3347,6 +3372,7 @@ msgid "安全清单签名密钥"
 msgstr "安全清单签名密钥"
 
 #: app/components/admin/market-parts.tsx
+#: app/routes/market-plugin.tsx
 msgid "安装"
 msgstr "安装"
 
@@ -3705,6 +3731,7 @@ msgid "已举报，等待处理"
 msgstr "已举报，等待处理"
 
 #: app/components/admin/role-form.tsx
+#: app/routes/settings.tsx
 msgid "已保存"
 msgstr "已保存"
 
@@ -3791,6 +3818,7 @@ msgstr "已处理"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
+#: app/components/market/public-market-parts.tsx
 msgid "已复制"
 msgstr "已复制"
 
@@ -4545,6 +4573,7 @@ msgid "插件 {pluginId} 已卸载"
 msgstr "插件 {pluginId} 已卸载"
 
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/market-plugin.tsx
 msgid "插件 API"
 msgstr "插件 API"
 
@@ -4561,6 +4590,7 @@ msgid "插件依赖的服务没有运行"
 msgstr "插件依赖的服务没有运行"
 
 #: app/routes/admin-plugins.tsx
+#: app/routes/market.tsx
 msgid "插件列表"
 msgstr "插件列表"
 
@@ -4601,10 +4631,14 @@ msgid "插件已标记启用，但缺少依赖"
 msgstr "插件已标记启用，但缺少依赖"
 
 #: app/components/admin/market-browser.tsx
+#: app/components/shell/mobile-nav-drawer.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 #: app/routes/admin-plugins.tsx
 #: app/routes/admin.tsx
+#: app/routes/market-plugin.tsx
+#: app/routes/market.tsx
 msgid "插件市场"
 msgstr "插件市场"
 
@@ -4635,6 +4669,7 @@ msgstr "插入表格"
 #: app/lib/hotkeys.ts
 #: app/root.tsx
 #: app/routes/admin-users.tsx
+#: app/routes/market.tsx
 #: app/routes/search.tsx
 msgid "搜索"
 msgstr "搜索"
@@ -4681,6 +4716,7 @@ msgstr "搜索或输入命令"
 
 #: app/components/admin/market-browser.tsx
 #: app/routes/admin-plugins.tsx
+#: app/routes/market.tsx
 msgid "搜索插件"
 msgstr "搜索插件"
 
@@ -5132,6 +5168,7 @@ msgstr "无法读取该图片"
 
 #: app/components/admin/market-browser.tsx
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/market.tsx
 msgid "无法连接插件市场"
 msgstr "无法连接插件市场"
 
@@ -5178,6 +5215,7 @@ msgid "是"
 msgstr "是"
 
 #: app/routes/login.tsx
+#: app/routes/settings.tsx
 #: app/routes/user.tsx
 msgid "昵称"
 msgstr "昵称"
@@ -5451,6 +5489,10 @@ msgstr "未知的操作。"
 msgid "未知的角色"
 msgstr "未知的角色"
 
+#: app/routes/market-plugin.tsx
+msgid "未经人工审核"
+msgstr "未经人工审核"
+
 #: app/routes/admin-plugin-install.tsx
 msgid "未自动安装的依赖："
 msgstr "未自动安装的依赖："
@@ -5563,6 +5605,7 @@ msgstr "条回复"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
+#: app/routes/market-plugin.tsx
 msgid "来源"
 msgstr "来源"
 
@@ -5930,6 +5973,7 @@ msgid "没有找到"
 msgstr "没有找到"
 
 #: app/components/admin/market-browser.tsx
+#: app/routes/market.tsx
 msgid "没有找到插件"
 msgstr "没有找到插件"
 
@@ -6129,6 +6173,7 @@ msgid "清空 OG 缓存"
 msgstr "清空 OG 缓存"
 
 #: app/components/admin/market-browser.tsx
+#: app/routes/market.tsx
 msgid "清除"
 msgstr "清除"
 
@@ -6162,6 +6207,7 @@ msgid "游客和成员是自动拥有的角色，不能手动分配"
 msgstr "游客和成员是自动拥有的角色，不能手动分配"
 
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/market-plugin.tsx
 msgid "源代码"
 msgstr "源代码"
 
@@ -6290,6 +6336,7 @@ msgstr "版块类型已变化，请重试"
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-ops.tsx
+#: app/routes/market-plugin.tsx
 msgid "版本"
 msgstr "版本"
 
@@ -6358,6 +6405,7 @@ msgid "用户与权限"
 msgstr "用户与权限"
 
 #: app/lib/config-schema-i18n.ts
+#: app/routes/settings.tsx
 #: app/routes/user.tsx
 msgid "用户名"
 msgstr "用户名"
@@ -7306,6 +7354,7 @@ msgstr "胶囊解封失败"
 
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
+#: app/routes/market-plugin.tsx
 msgid "能力声明"
 msgstr "能力声明"
 
@@ -7999,6 +8048,10 @@ msgstr "返回首页"
 msgid "还没有取到"
 msgstr "还没有取到"
 
+#: app/routes/market.tsx
+msgid "还没有插件"
+msgstr "还没有插件"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "这一项已经被处理过了，请刷新页面"
 msgstr "这一项已经被处理过了，请刷新页面"
@@ -8459,6 +8512,7 @@ msgstr "重设链接格式无效或已损坏，请确认链接完整后重试或
 #: app/components/palette/command-palette.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/login.tsx
+#: app/routes/market.tsx
 #: app/routes/reset-password.tsx
 msgid "重试"
 msgstr "重试"

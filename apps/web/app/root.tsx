@@ -57,6 +57,7 @@ import {
 } from '@pluxum/ui'
 import { forumApi } from './lib/forum-api.server'
 import { loginHref } from './lib/login'
+import { publicMarketEnabled } from './lib/market.server'
 import { HydrationMark } from './lib/hydration'
 import { pageTitle, siteOf, threadCardsAvailable } from './lib/site'
 import { focusFromRequest } from './lib/focus'
@@ -111,6 +112,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		installedPlugins: installedPluginAssets(server.runtime),
 		unreadNotifications,
 		pendingReports,
+		publicMarket: publicMarketEnabled(),
 		locale,
 		timeZone: timeZoneFromRequest(request),
 		// The whole catalog rides along with the document, so the browser hydrates in the same

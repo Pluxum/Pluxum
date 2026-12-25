@@ -904,6 +904,10 @@ msgstr "Upload avatar"
 msgid "上传帖子附件"
 msgstr "Upload attachments"
 
+#: app/routes/market.tsx
+msgid "上架插件"
+msgstr "Submit plugin"
+
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "上次使用："
 msgstr "Last used: "
@@ -1089,6 +1093,7 @@ msgid "个人访问令牌（仅显示一次）"
 msgstr "Personal access token (shown once)"
 
 #: app/components/shell/user-menu.tsx
+#: app/routes/settings.tsx
 msgid "个人资料"
 msgstr "Profile"
 
@@ -1192,6 +1197,7 @@ msgstr "Unavailable when the thread is locked"
 
 #: ../../plugins/moderation/src/web/moderation/report-button.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
+#: app/routes/market-plugin.tsx
 msgid "举报"
 msgstr "Report"
 
@@ -1397,6 +1403,7 @@ msgstr "Breadcrumb"
 
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
+#: app/routes/market-plugin.tsx
 msgid "体积"
 msgstr "Size"
 
@@ -1502,6 +1509,7 @@ msgstr "Failed to save module config. Try again."
 msgid "保存标题"
 msgstr "Save title"
 
+#: app/routes/settings.tsx
 #: app/routes/user.tsx
 msgid "保存资料"
 msgstr "Save profile"
@@ -1671,6 +1679,10 @@ msgstr "All"
 msgid "全部 (*)"
 msgstr "All (*)"
 
+#: app/routes/market-plugin.tsx
+msgid "全部 {count} 个版本"
+msgstr "All {count} versions"
+
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "全部已读"
 msgstr "Mark all as read"
@@ -1790,6 +1802,7 @@ msgstr "Follow people or categories to see their posts here."
 #: app/components/shell/shortcut-sheet.tsx
 #: app/lib/config-schema-i18n.ts
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/market-plugin.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "关闭"
@@ -1874,6 +1887,7 @@ msgid "内容已删除或不可见"
 msgstr "Content removed or unavailable"
 
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/market-plugin.tsx
 msgid "内容过长，到仓库查看完整 README"
 msgstr "Truncated — view full README in repo"
 
@@ -2582,6 +2596,7 @@ msgstr "Start the first thread"
 
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
+#: app/routes/market-plugin.tsx
 msgid "发布者"
 msgstr "Publisher"
 
@@ -2918,6 +2933,7 @@ msgstr "No"
 
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
+#: app/routes/market-plugin.tsx
 msgid "含前端代码"
 msgstr "Includes frontend code"
 
@@ -3195,6 +3211,14 @@ msgstr "Note (optional)"
 msgid "复制"
 msgstr "Copy"
 
+#: app/components/market/public-market-parts.tsx
+msgid "复制包名"
+msgstr "Copy package name"
+
+#: app/components/market/public-market-parts.tsx
+msgid "复制包名 {name}"
+msgstr "Copy package name {name}"
+
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "复制原文"
 msgstr "Copy original text"
@@ -3204,6 +3228,7 @@ msgid "复制地址"
 msgstr "Copy URL"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
+#: app/components/market/public-market-parts.tsx
 msgid "复制失败，请手动复制"
 msgstr "Copy failed — copy manually."
 
@@ -3347,6 +3372,7 @@ msgid "安全清单签名密钥"
 msgstr "Safety list signing key"
 
 #: app/components/admin/market-parts.tsx
+#: app/routes/market-plugin.tsx
 msgid "安装"
 msgstr "Install"
 
@@ -3705,6 +3731,7 @@ msgid "已举报，等待处理"
 msgstr "Already reported"
 
 #: app/components/admin/role-form.tsx
+#: app/routes/settings.tsx
 msgid "已保存"
 msgstr "Saved"
 
@@ -3791,6 +3818,7 @@ msgstr "Resolved"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
+#: app/components/market/public-market-parts.tsx
 msgid "已复制"
 msgstr "Copied"
 
@@ -4545,6 +4573,7 @@ msgid "插件 {pluginId} 已卸载"
 msgstr "Module {pluginId} uninstalled"
 
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/market-plugin.tsx
 msgid "插件 API"
 msgstr "Module API"
 
@@ -4561,6 +4590,7 @@ msgid "插件依赖的服务没有运行"
 msgstr "Required service isn’t running"
 
 #: app/routes/admin-plugins.tsx
+#: app/routes/market.tsx
 msgid "插件列表"
 msgstr "Module list"
 
@@ -4601,10 +4631,14 @@ msgid "插件已标记启用，但缺少依赖"
 msgstr "Enabled, but missing dependencies"
 
 #: app/components/admin/market-browser.tsx
+#: app/components/shell/mobile-nav-drawer.tsx
+#: app/components/shell/rail/rail.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 #: app/routes/admin-plugins.tsx
 #: app/routes/admin.tsx
+#: app/routes/market-plugin.tsx
+#: app/routes/market.tsx
 msgid "插件市场"
 msgstr "Module market"
 
@@ -4635,6 +4669,7 @@ msgstr "Insert table"
 #: app/lib/hotkeys.ts
 #: app/root.tsx
 #: app/routes/admin-users.tsx
+#: app/routes/market.tsx
 #: app/routes/search.tsx
 msgid "搜索"
 msgstr "Search"
@@ -4681,6 +4716,7 @@ msgstr "Search or command"
 
 #: app/components/admin/market-browser.tsx
 #: app/routes/admin-plugins.tsx
+#: app/routes/market.tsx
 msgid "搜索插件"
 msgstr "Search modules"
 
@@ -5132,6 +5168,7 @@ msgstr "Couldn’t read image"
 
 #: app/components/admin/market-browser.tsx
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/market.tsx
 msgid "无法连接插件市场"
 msgstr "Can’t reach module market"
 
@@ -5178,6 +5215,7 @@ msgid "是"
 msgstr "Yes"
 
 #: app/routes/login.tsx
+#: app/routes/settings.tsx
 #: app/routes/user.tsx
 msgid "昵称"
 msgstr "Display name"
@@ -5451,6 +5489,10 @@ msgstr "Unknown action."
 msgid "未知的角色"
 msgstr "Unknown role"
 
+#: app/routes/market-plugin.tsx
+msgid "未经人工审核"
+msgstr "Not manually reviewed"
+
 #: app/routes/admin-plugin-install.tsx
 msgid "未自动安装的依赖："
 msgstr "Dependencies not installed automatically:"
@@ -5563,6 +5605,7 @@ msgstr "replies"
 
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-plugins.tsx
+#: app/routes/market-plugin.tsx
 msgid "来源"
 msgstr "Source"
 
@@ -5930,6 +5973,7 @@ msgid "没有找到"
 msgstr "No matches"
 
 #: app/components/admin/market-browser.tsx
+#: app/routes/market.tsx
 msgid "没有找到插件"
 msgstr "No modules found"
 
@@ -6129,6 +6173,7 @@ msgid "清空 OG 缓存"
 msgstr "Clear OG cache"
 
 #: app/components/admin/market-browser.tsx
+#: app/routes/market.tsx
 msgid "清除"
 msgstr "Clear"
 
@@ -6162,6 +6207,7 @@ msgid "游客和成员是自动拥有的角色，不能手动分配"
 msgstr "Guest and member are implied roles and cannot be assigned"
 
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/market-plugin.tsx
 msgid "源代码"
 msgstr "Source code"
 
@@ -6290,6 +6336,7 @@ msgstr "Category type changed. Try again."
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-ops.tsx
+#: app/routes/market-plugin.tsx
 msgid "版本"
 msgstr "Version"
 
@@ -6358,6 +6405,7 @@ msgid "用户与权限"
 msgstr "Users & roles"
 
 #: app/lib/config-schema-i18n.ts
+#: app/routes/settings.tsx
 #: app/routes/user.tsx
 msgid "用户名"
 msgstr "Username"
@@ -7306,6 +7354,7 @@ msgstr "Capsule could not be opened"
 
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
+#: app/routes/market-plugin.tsx
 msgid "能力声明"
 msgstr "Declared capabilities"
 
@@ -7999,6 +8048,10 @@ msgstr "Back to home"
 msgid "还没有取到"
 msgstr "Not fetched yet"
 
+#: app/routes/market.tsx
+msgid "还没有插件"
+msgstr "No plugins yet"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "这一项已经被处理过了，请刷新页面"
 msgstr "Already handled — refresh the page"
@@ -8459,6 +8512,7 @@ msgstr "Invalid reset link. Check the URL or request a new one."
 #: app/components/palette/command-palette.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/login.tsx
+#: app/routes/market.tsx
 #: app/routes/reset-password.tsx
 msgid "重试"
 msgstr "Retry"

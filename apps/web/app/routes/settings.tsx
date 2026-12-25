@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t as tm } from '@lingui/core/macro'
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
 	ArrowLeft,
 	Bell,
@@ -10,18 +10,27 @@ import {
 	User,
 	type LucideIcon,
 } from 'lucide-react'
-import { data } from 'react-router'
+import { data, Form, useNavigation, useRouteLoaderData } from 'react-router'
 
 import type { Route } from './+types/settings'
 import { SideNav } from '../components/stage/side-nav'
 import { SidePanes, StageLink } from '../components/stage/stage'
-import { EmptyState, PageHeader } from '@pluxum/ui'
-import { forumApi, orThrow } from '../lib/forum-api.server'
+import {
+	Button,
+	EmptyState,
+	FormError,
+	PageHeader,
+	Panel,
+	SectionLabel,
+	TextInputField,
+} from '@pluxum/ui'
+import { forumApi, orThrow, textField } from '../lib/forum-api.server'
 import { i18nOfRoot } from '../lib/i18n'
 import { i18nFromRequest } from '../lib/i18n.server'
 import { useSettingsSectionLabel } from '../lib/settings-sections'
 import { pageTitle } from '../lib/site'
 import { defineStage } from '../lib/stage'
+import type { loader as rootLoader } from '../root'
 import { ProfileSlots, useAvailableSettingsSections, type SettingsSection } from '../slots/slots'
 
 export const handle = defineStage({ layer: 'page', nav: true, aside: true })
@@ -48,11 +57,36 @@ export async function loader({ request }: Route.LoaderArgs) {
 	return orThrow(await forumApi.userProfile(request, user.handle))
 }
 
+type ActionResult = Readonly<{ ok: true }> | Readonly<{ ok: false; error: string }>
+
+export async function action({ request }: Route.ActionArgs) {
+	const { user } = orThrow(await forumApi.meta(request)).viewer
+	if (user === null) {
+		throw data(tm(await i18nFromRequest(request))`请先登录`, { status: 401 })
+	}
+	const form = await request.formData()
+	const displayName = textField(form, 'displayName')
+	const nextHandle = textField(form, 'handle').trim()
+	const result = await forumApi.updateProfile(request, user.handle, {
+		displayName,
+		...(nextHandle === '' ? {} : { handle: nextHandle }),
+	})
+	if (result.ok) return { ok: true } satisfies ActionResult
+	return data({ ok: false, error: result.error.message } satisfies ActionResult, {
+		status: result.status,
+	})
+}
+
 /**
- * `/settings/:section?`: the member's own settings, filled by running extensions. The sections are
- * the page's second column; a phone lists them first and opens one.
+ * `/settings/:section?`: the member's own settings, combining core profile fields with sections
+ * filled by running extensions. The sections are the page's second column; a phone lists them first
+ * and opens one.
  */
-export default function SettingsRoute({ loaderData: profile, params }: Route.ComponentProps) {
+export default function SettingsRoute({
+	loaderData: profile,
+	actionData,
+	params,
+}: Route.ComponentProps) {
 	const { t } = useLingui()
 	const sections = useAvailableSettingsSections(true, profile.can.edit)
 	const labelOf = useSettingsSectionLabel()
@@ -101,9 +135,71 @@ export default function SettingsRoute({ loaderData: profile, params }: Route.Com
 				</StageLink>
 				<PageHeader title={labelOf(shown)} />
 				<div className="flex flex-col gap-3.5 [&_section>div:first-child]:mb-1.5 [&_section>div:first-child]:min-h-0">
+					{shown === 'profile' && profile.can.edit && (
+						<ProfileIdentitySection
+							key={`${profile.user.handle}:${profile.user.displayName}`}
+							displayName={profile.user.displayName}
+							userHandle={profile.user.handle}
+							actionData={actionData}
+						/>
+					)}
 					<ProfileSlots profile={profile} section="settings" settingsSection={shown} />
 				</div>
 			</div>
 		</SidePanes>
+	)
+}
+
+function ProfileIdentitySection({
+	displayName,
+	userHandle,
+	actionData,
+}: {
+	displayName: string
+	userHandle: string
+	actionData: Route.ComponentProps['actionData']
+}) {
+	const { t } = useLingui()
+	const forum = useRouteLoaderData<typeof rootLoader>('root')?.meta
+	const submitting = useNavigation().state === 'submitting'
+	const error = actionData && !actionData.ok ? actionData.error : undefined
+	const saved = actionData?.ok === true
+	return (
+		<section>
+			<SectionLabel>
+				<Trans>个人资料</Trans>
+			</SectionLabel>
+			<Panel className="px-4 py-4">
+				<Form method="post" className="flex flex-col gap-3">
+					<FormError message={error} />
+					<div className="grid gap-3 sm:grid-cols-2">
+						<TextInputField
+							name="displayName"
+							label={t`昵称`}
+							required
+							maxLength={forum?.limits.displayNameMax}
+							defaultValue={displayName}
+						/>
+						<TextInputField
+							name="handle"
+							label={t`用户名`}
+							required
+							maxLength={forum?.limits.handleMax}
+							defaultValue={userHandle}
+						/>
+					</div>
+					<div className="flex items-center justify-end gap-3">
+						{saved && (
+							<span role="status" className="text-success text-meta">
+								<Trans>已保存</Trans>
+							</span>
+						)}
+						<Button tone="primary" size="sm" type="submit" isPending={submitting}>
+							<Trans>保存资料</Trans>
+						</Button>
+					</div>
+				</Form>
+			</Panel>
+		</section>
 	)
 }

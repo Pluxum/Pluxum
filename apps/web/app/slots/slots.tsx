@@ -463,6 +463,7 @@ export function useAvailableSettingsSections(isSelf: boolean, canEdit: boolean):
 	return SETTINGS_SECTION_ORDER.filter((sec) => {
 		if (sec === 'profile') {
 			if (!isSelf && !canEdit) return false
+			if (isSelf && canEdit) return true
 		} else if (!isSelf) {
 			return false
 		}

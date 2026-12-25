@@ -2,6 +2,10 @@
 import type { PluginReviewCapabilities } from './plugin-install'
 import type { PluginAdvisory, PluginAdvisoryLevel } from './plugin-safety'
 
+/** Public read-only plugin directory routes (`/market`, `/market/p/:id`). */
+export const isMarketPath = (pathname: string | undefined): boolean =>
+	pathname === '/market' || pathname?.startsWith('/market/') === true
+
 export interface MarketEntry {
 	readonly id: string
 	readonly package: string

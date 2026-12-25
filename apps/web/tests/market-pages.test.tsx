@@ -9,7 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MarketBrowser, MarketColumn } from '../app/components/admin/market-browser'
 import { createI18n } from '../app/lib/i18n'
 import type { MarketEntry, MarketPlugin } from '../app/lib/market'
-import { clientMarketUrl, DEFAULT_MARKET_URL, hasClientMarket } from '../app/lib/market.server'
+import {
+	clientMarketUrl,
+	DEFAULT_MARKET_URL,
+	hasClientMarket,
+	publicMarketEnabled,
+} from '../app/lib/market.server'
 import { MarketPluginView } from '../app/routes/admin-market-plugin'
 import { matchedIds } from './fixtures/page-harness'
 
@@ -90,7 +95,25 @@ describe('the registry address a site uses', () => {
 			vi.stubEnv('PLUXUM_MARKET_URL', disabled)
 			expect(clientMarketUrl()).toBeUndefined()
 			expect(hasClientMarket()).toBe(false)
+			expect(publicMarketEnabled()).toBe(false)
 		}
+
+		vi.stubEnv('PLUXUM_MARKET_URL', '')
+		vi.stubEnv('PLUXUM_PUBLIC_MARKET', '')
+		expect(publicMarketEnabled()).toBe(false)
+		vi.stubEnv('PLUXUM_PUBLIC_MARKET', 'true')
+		expect(publicMarketEnabled()).toBe(true)
+	})
+})
+
+describe('the public /market routes', () => {
+	it('matches the public catalogue and plugin detail routes', () => {
+		expect(matchedIds('/market')).toContain('routes/market')
+		expect(matchedIds('/market/p/guestbook')).toEqual([
+			'routes/forum-stage',
+			'routes/market',
+			'routes/market-plugin',
+		])
 	})
 })
 

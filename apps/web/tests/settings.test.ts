@@ -3,7 +3,7 @@ import type { UserDto } from '@pluxum/domain'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { setInProcessApiFetch } from '../app/lib/forum-api.server'
-import { loader as settingsLoader } from '../app/routes/settings'
+import { action as settingsAction, loader as settingsLoader } from '../app/routes/settings'
 import { loader as userLoader, shouldRevalidate } from '../app/routes/user'
 import { failureOf, matchedIds, ORIGIN, pageArgs, statusOf } from './fixtures/page-harness'
 
@@ -58,6 +58,36 @@ describe('/settings', () => {
 		viewer = { id: 'u2', handle: 'bob', displayName: 'Bob' }
 		expect(await call(userLoader, '/u/ann?tab=settings', { userId: 'ann' })).toMatchObject({
 			user: { handle: 'ann' },
+		})
+	})
+
+	it('updates displayName and handle from /settings/profile', async () => {
+		let patched: { path: string; body: unknown } | null = null
+		setInProcessApiFetch(async (request) => {
+			const { pathname } = new URL(request.url)
+			if (pathname === '/api/forum/meta') {
+				return Response.json({ viewer: { user: viewer, roles: [], permissions: [] } })
+			}
+			if (request.method === 'PATCH') {
+				patched = { path: pathname, body: await request.json() }
+				return Response.json({ user: { id: 'u1', handle: 'annie', displayName: 'Annie' } })
+			}
+			return Response.json({ user: ann, can: { edit: true } })
+		})
+		const body = new FormData()
+		body.set('displayName', 'Annie')
+		body.set('handle', 'annie')
+		const url = new URL('/settings/profile', ORIGIN)
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- action reads request only
+		const result = await (settingsAction as (args: unknown) => Promise<unknown>)({
+			request: new Request(url, { method: 'POST', body }),
+			url,
+			params: { section: 'profile' },
+		})
+		expect(result).toEqual({ ok: true })
+		expect(patched).toEqual({
+			path: '/api/forum/users/ann',
+			body: { displayName: 'Annie', handle: 'annie' },
 		})
 	})
 })
