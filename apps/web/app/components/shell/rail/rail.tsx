@@ -256,7 +256,7 @@ export function ForumRail({
 						<RailNavItem
 							to="/market"
 							icon={Blocks}
-							label={t`插件市场`}
+							label={t`模块`}
 							active={isMarketPath(pathname)}
 							pending={isMarketPath(pendingPathname)}
 							collapsed={visuallyCollapsed}

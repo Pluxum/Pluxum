@@ -34,7 +34,7 @@ export interface PublicMarketOutletContext {
 	readonly closeHref: string
 }
 
-const TITLE = msg`插件市场`
+const TITLE = msg`模块`
 
 export function meta({ matches }: Route.MetaArgs): Route.MetaDescriptors {
 	const root = matches[0].loaderData
@@ -103,7 +103,7 @@ export default function PublicMarketRoute({ loaderData }: Route.ComponentProps) 
 						<PageHeader
 							title={
 								<StageLink to={marketHref(q, page)} className="hover:text-accent">
-									<Trans>插件市场</Trans>
+									<Trans>模块</Trans>
 								</StageLink>
 							}
 						/>
@@ -138,7 +138,7 @@ export default function PublicMarketRoute({ loaderData }: Route.ComponentProps) 
 	return (
 		<SidePanes label={t`插件列表`} open aside={null}>
 			<PageHeader
-				title={t`插件市场`}
+				title={t`模块`}
 				actions={
 					<ButtonAnchor
 						href={REGISTRY_REPO_URL}

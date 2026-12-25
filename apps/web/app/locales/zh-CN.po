@@ -4631,14 +4631,10 @@ msgid "插件已标记启用，但缺少依赖"
 msgstr "插件已标记启用，但缺少依赖"
 
 #: app/components/admin/market-browser.tsx
-#: app/components/shell/mobile-nav-drawer.tsx
-#: app/components/shell/rail/rail.tsx
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-plugin-install.tsx
 #: app/routes/admin-plugins.tsx
 #: app/routes/admin.tsx
-#: app/routes/market-plugin.tsx
-#: app/routes/market.tsx
 msgid "插件市场"
 msgstr "插件市场"
 
@@ -5842,6 +5838,13 @@ msgstr "概览"
 #: app/routes/admin-overview.tsx
 msgid "概览加载失败：{0}"
 msgstr "概览加载失败：{0}"
+
+#: app/components/shell/mobile-nav-drawer.tsx
+#: app/components/shell/rail/rail.tsx
+#: app/routes/market-plugin.tsx
+#: app/routes/market.tsx
+msgid "模块"
+msgstr "模块"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "模型标签（可选）"

@@ -177,7 +177,7 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 											size={16}
 											className={onMarket ? 'text-accent shrink-0' : 'text-ink-weak shrink-0'}
 										/>
-										<span className="min-w-0 flex-1 truncate">{t`插件市场`}</span>
+										<span className="min-w-0 flex-1 truncate">{t`模块`}</span>
 									</StageLink>
 								</li>
 							)}

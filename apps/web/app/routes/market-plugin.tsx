@@ -72,7 +72,7 @@ export default function PublicMarketPluginRoute({ loaderData }: Route.ComponentP
 		<>
 			<Crumbs
 				className="mb-2 lg:hidden"
-				items={[{ label: t`插件市场`, to: closeHref }, { label: title }]}
+				items={[{ label: t`模块`, to: closeHref }, { label: title }]}
 			/>
 			<PageHeader
 				title={title}
