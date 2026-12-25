@@ -1,3 +1,17 @@
+## @pluxum/domain@0.5.0
+
+### Default avatars are pictures of the account
+
+The forum draws a member's default avatar once, when the account is created, and serves it as a PNG at
+`/api/forum/avatars/<user ID>.png`. `defaultAvatarUrlOf` names that address; `avatarUrlOf` still names
+the uploaded picture only.
+
+### Simpler plugin market and install screens
+
+Installing from the market, reviewing a plugin and running the review desk take fewer steps and less
+reading. Authors can look up the review status of a package on the market's listing page, and a recall
+with an invalid fixed version now answers `market.version_invalid`.
+
 ## @pluxum/domain@0.4.0
 
 ### Reliability, security hardening, and plugin management fixes

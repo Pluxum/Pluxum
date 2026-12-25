@@ -1,32 +1,36 @@
 core:changelogs:
-  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/runtime\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## Reliability, security hardening, and plugin management fixes\n\n- **Runtime lifecycle & admin API (`@pluxum/runtime`)**:\n  - Serialized plugin enable/disable/config/install mutations in a single queue and restarted\n    running/enabled dependents in topological order after `start` and config rollbacks.\n  - Protected `auth` and `api` alongside `host-ingress` and `core`, returning `protected`,\n    `dependents`, and `missing` in `GET /admin/plugins`, and reporting dependency-stopped plugins\n    as `missing-deps`.\n  - Required sudo for all plugin config updates (`PUT`), saved secrets before applying config,\n    reloaded running plugins on secret-only updates, and enforced `SECRET_REENTRY_REQUIRED` when a\n    `secretTarget` field changes while its secret is stored without re-entry.\n  - Enforced `Origin` checks on mutating runtime admin routes and computed `GET /admin/ops`\n    status using the shared health check.\n  - Added PostgreSQL pool/client `error` listeners, logged pg-boss job failures and Redis/cache/rate\n    fallbacks, made pg-boss start retryable, redacted SQL parameter values from error logs, and\n    restricted cross-origin redirect headers to a safe allowlist.\n  - Hardened migration SQL scanning to split statements identically to the runner and flag `DO`,\n    function bodies, and unrecognized statements for confirmation; reserved host config IDs\n    (`storage`, `plugin-safety`); used random keyring IDs on generation.\n  - Removed legacy Pluxel local storage layouts (`pluxel-local`, `pluxel-storage-local`),\n    `S3_BUCKETS`, `PLUXUM_STORAGE_LEGACY_*`, `legacyExtId`, and unused test-only exports/params.\n  - Fixed missing `./web/pages` entry in `publishConfig.exports`.\n- **SDK (`@pluxum/sdk`)**:\n  - Added optional `secretTarget` to `UiMeta`.\n  - Fixed `extractPluginMetadataFromSource` when `@pluxum/sdk` is imported across multiple\n    statements (e.g. value and `import type`).\n  - Removed `ctx.jobs.at`, `legacyExtId`, and unused web exports (`commands`, `hotkeys`,\n    `admin.pages`, `WebPluginProvider`, `WebPluginContext`, `useForum`, `usePluginConfig`,\n    `PluginSlot`).\n- **Domain & UI (`@pluxum/domain`, `@pluxum/ui`)**:\n  - Added the error texts `messages.blocked` and `request.too_large`, and `renameNoticeActor`;\n    removed `placeholderKindOf`.\n  - Updated shared types and admin UI support accompanying the runtime and plugin fixes.\n"
-    filename: audit-fixes-2026-12-23.md
+  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n---\n\n## Default avatars are pictures of the account\n\nThe forum draws a member's default avatar once, when the account is created, and serves it as a PNG at\n`/api/forum/avatars/<user ID>.png`. `defaultAvatarUrlOf` names that address; `avatarUrlOf` still names\nthe uploaded picture only.\n"
+    filename: default-avatars.md
     v: 0.0.0
-  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n  \"@pluxum/runtime\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## Install from a plugin's page in the market\n\n`GET /admin/plugin-market/:id` returns one plugin of the market that `PLUXUM_MARKET_URL` names.\nIt and the search now say which version is installed (`installedVersion`) and whether the market has a\nnewer one (`upgrade`). `readMarketPlugin` is exported.\n\nLinks a market sends are dropped unless they are `http` or `https`, and an answer with an invalid\nversion is refused.\n\n`market.outdated`, `market.range_invalid` and the rate limit for reports have their own error\nmessages in every language. `Timestamp` calls something made seconds ago \"just now\" instead of placing\nit in the future.\n"
-    filename: market-editions.md
+  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: patch\n---\n\n## Simpler plugin market and install screens\n\nInstalling from the market, reviewing a plugin and running the review desk take fewer steps and less\nreading. Authors can look up the review status of a package on the market's listing page, and a recall\nwith an invalid fixed version now answers `market.version_invalid`.\n"
+    filename: market-ux-cleanup.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@pluxum/runtime\":\n    type: minor\n---\n\n## Switch plugin market to static registry\n\n`searchMarket` and `readMarketPlugin` now consume static registry artifacts (`/index.json` with\nin-memory caching + ETag revalidation and local search/pagination, and `/plugins/<id>.json` with\nembedded README). `parseSafetyListEnv` and the host market settings now default to the official\n`https://registry.pluxum.dev` registry and built-in public keys (`reg-2026-1`, `spare-2026-1`),\nwith support for custom overrides or explicit `none`/`off` opt-out. The legacy in-process\n`@pluxum/market` server plugin and `PLUXUM_MARKET_SERVER` split have been removed.\n"
+    filename: static-plugin-registry.md
+    v: 0.0.0
+  - content: "---\npackages:\n  \"@pluxum/sdk\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## Plugin pages can use the second column\n\n`aside: true` with the new `SidePanes` component gives a plugin page a list or menu column beside its\nmain pane, and `panel` lets a page open beside whatever the member is reading (`useSetSidePanel`).\nMessages, notifications, moderation, administration, the plugin market and the new `/settings` page\nuse them. A thread opened from the overview keeps the overview's feed beside it, at `/home/t/:id`.\n\n`SegmentNav` is now a row of underlined words instead of a bordered box. Its choices can be buttons\n(`id` and `onSelect`) as well as links, `column` fits it under a side column's head, and `SegmentCount`\nshows how many a choice holds.\n\nEvery side column can be folded, with the button in its head or with `[`, and each page remembers its\nown. A pane's head and the line under it no longer move with the content when another page or item\nopens; a head that a plugin draws itself joins in with the class `lg:pane-head`.\n"
+    filename: secondary-sidebar.md
     v: 0.0.0
 core:packages:
   - changelogIds:
-      - audit-fixes-2026-12-23.md
-      - market-editions.md
+      - default-avatars.md
+      - market-ux-cleanup.md
     id: npm:@pluxum/domain
     updated: true
   - changelogIds:
-      - audit-fixes-2026-12-23.md
-      - market-editions.md
+      - static-plugin-registry.md
     id: npm:@pluxum/runtime
     updated: true
   - changelogIds:
-      - audit-fixes-2026-12-23.md
-    id: npm:@pluxum/sdk
+      - secondary-sidebar.md
+    id: npm:@pluxum/ui
     updated: true
   - changelogIds:
-      - audit-fixes-2026-12-23.md
-      - market-editions.md
-    id: npm:@pluxum/ui
+      - secondary-sidebar.md
+    id: npm:@pluxum/sdk
     updated: true
 npm:packages:
   - id: npm:@pluxum/domain
   - id: npm:@pluxum/runtime
-  - id: npm:@pluxum/sdk
   - id: npm:@pluxum/ui
+  - id: npm:@pluxum/sdk
