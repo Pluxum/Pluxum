@@ -227,126 +227,130 @@ export function ForumRail({
 				)}
 			</div>
 
-			<ul className="space-y-0.5 px-3 pb-3">
-				<RailNavItem
-					to="/"
-					icon={LayoutGrid}
-					label={t`概览`}
-					active={isHomePath(pathname)}
-					pending={isHomePath(pendingPathname)}
-					hotkey={hotkeys['go.home'].hotkey}
-					collapsed={visuallyCollapsed}
-				/>
-				{/* The stream is no category among the others: its notes are a destination of their own. */}
-				{stream !== null && (
+			{/* Scroll the primary links together with categories and hot tags so short viewports never
+			    crush the category list to zero height. */}
+			<div className="rail-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-3">
+				<ul className="space-y-0.5 pb-3">
 					<RailNavItem
-						to={`/c/${stream.slug}`}
-						icon={NotebookPen}
-						label={i18n._(STREAM_LABEL)}
-						active={activeSlug === stream.slug}
-						pending={pendingSlug === stream.slug}
-						trailing={<CategoryBadgeSlots categoryId={stream.id} />}
+						to="/"
+						icon={LayoutGrid}
+						label={t`概览`}
+						active={isHomePath(pathname)}
+						pending={isHomePath(pendingPathname)}
+						hotkey={hotkeys['go.home'].hotkey}
 						collapsed={visuallyCollapsed}
 					/>
-				)}
-				{hasMarket(meta) && (
-					<RailNavItem
-						to="/market"
-						icon={Blocks}
-						label={t`插件市场`}
-						active={isMarketPath(pathname)}
-						pending={isMarketPath(pendingPathname)}
-						collapsed={visuallyCollapsed}
-					/>
-				)}
-				{notificationsOn && (
-					<RailNavItem
-						to="/notifications"
-						icon={Bell}
-						label={t`通知`}
-						active={pathname === '/notifications'}
-						panel={
-							pathname === '/notifications' || sidePanelOf(meta, '/notifications') === null
-								? undefined
-								: {
-										open: panel?.path === '/notifications',
-										toggle: () => openSidePanel(panel === null ? '/notifications' : null),
-									}
-						}
-						pending={pendingPathname === '/notifications'}
-						badge={root?.unreadNotifications}
-						hotkey={hotkeys['go.notifications'].hotkey}
-						collapsed={visuallyCollapsed}
-						className="mt-2.5"
-					/>
-				)}
-				{messagesOn && (
-					<RailNavItem
-						to="/messages"
-						icon={MessageCircle}
-						label={t`私信`}
-						active={pathname.startsWith('/messages')}
-						pending={pendingPathname !== undefined && pendingPathname.startsWith('/messages')}
-						badge={unreadMessages}
-						hotkey={hotkeys['go.messages'].hotkey}
-						collapsed={visuallyCollapsed}
-						className={!notificationsOn ? 'mt-2.5' : undefined}
-					/>
-				)}
-				{moderationOn && (
-					<RailNavItem
-						to="/moderation"
-						icon={ShieldCheck}
-						label={t`审核`}
-						active={pathname === '/moderation' || pathname.startsWith('/moderation/')}
-						pending={pendingPathname === '/moderation'}
-						badge={root?.pendingReports}
-						badgeNoun={t`待处理`}
-						collapsed={visuallyCollapsed}
-						className={!notificationsOn && !messagesOn ? 'mt-2.5' : undefined}
-					/>
-				)}
-				{adminOn && (
-					<RailNavItem
-						to="/admin"
-						icon={Settings}
-						label={t`管理`}
-						active={pathname === '/admin' || pathname.startsWith('/admin/')}
-						pending={pendingPathname?.startsWith('/admin') === true}
-						collapsed={visuallyCollapsed}
-						className={!notificationsOn && !messagesOn && !moderationOn ? 'mt-2.5' : undefined}
-					/>
-				)}
-			</ul>
+					{/* The stream is no category among the others: its notes are a destination of their own. */}
+					{stream !== null && (
+						<RailNavItem
+							to={`/c/${stream.slug}`}
+							icon={NotebookPen}
+							label={i18n._(STREAM_LABEL)}
+							active={activeSlug === stream.slug}
+							pending={pendingSlug === stream.slug}
+							trailing={<CategoryBadgeSlots categoryId={stream.id} />}
+							collapsed={visuallyCollapsed}
+						/>
+					)}
+					{hasMarket(meta) && (
+						<RailNavItem
+							to="/market"
+							icon={Blocks}
+							label={t`插件市场`}
+							active={isMarketPath(pathname)}
+							pending={isMarketPath(pendingPathname)}
+							collapsed={visuallyCollapsed}
+						/>
+					)}
+					{notificationsOn && (
+						<RailNavItem
+							to="/notifications"
+							icon={Bell}
+							label={t`通知`}
+							active={pathname === '/notifications'}
+							panel={
+								pathname === '/notifications' || sidePanelOf(meta, '/notifications') === null
+									? undefined
+									: {
+											open: panel?.path === '/notifications',
+											toggle: () => openSidePanel(panel === null ? '/notifications' : null),
+										}
+							}
+							pending={pendingPathname === '/notifications'}
+							badge={root?.unreadNotifications}
+							hotkey={hotkeys['go.notifications'].hotkey}
+							collapsed={visuallyCollapsed}
+							className="mt-2.5"
+						/>
+					)}
+					{messagesOn && (
+						<RailNavItem
+							to="/messages"
+							icon={MessageCircle}
+							label={t`私信`}
+							active={pathname.startsWith('/messages')}
+							pending={pendingPathname !== undefined && pendingPathname.startsWith('/messages')}
+							badge={unreadMessages}
+							hotkey={hotkeys['go.messages'].hotkey}
+							collapsed={visuallyCollapsed}
+							className={!notificationsOn ? 'mt-2.5' : undefined}
+						/>
+					)}
+					{moderationOn && (
+						<RailNavItem
+							to="/moderation"
+							icon={ShieldCheck}
+							label={t`审核`}
+							active={pathname === '/moderation' || pathname.startsWith('/moderation/')}
+							pending={pendingPathname === '/moderation'}
+							badge={root?.pendingReports}
+							badgeNoun={t`待处理`}
+							collapsed={visuallyCollapsed}
+							className={!notificationsOn && !messagesOn ? 'mt-2.5' : undefined}
+						/>
+					)}
+					{adminOn && (
+						<RailNavItem
+							to="/admin"
+							icon={Settings}
+							label={t`管理`}
+							active={pathname === '/admin' || pathname.startsWith('/admin/')}
+							pending={pendingPathname?.startsWith('/admin') === true}
+							collapsed={visuallyCollapsed}
+							className={!notificationsOn && !messagesOn && !moderationOn ? 'mt-2.5' : undefined}
+						/>
+					)}
+				</ul>
 
-			<div className="border-line-soft mx-3 shrink-0 border-t" />
+				<div className="border-line-soft border-t" />
 
-			{/* Folding closes this head to nothing, so the categories glide up instead of jumping. */}
-			<div
-				inert={visuallyCollapsed}
-				className={`flex h-9 shrink-0 items-center justify-between gap-2 overflow-hidden px-3 pt-3 pb-1 whitespace-nowrap rail-mini:h-0 rail-mini:py-0 rail-mini:opacity-0 ${
-					settled ? 'transition-[height,opacity,padding] duration-300 ease-[var(--stage-ease)]' : ''
-				}`}
-			>
-				<span className="text-ink-weak/75 pl-2.5 text-meta font-bold tracking-[0.08em] uppercase">
-					{t`版块`}
-					<HeadingCount value={categories.length} />
-				</span>
-				{canManageCategories && (
-					<StageLink
-						to="/?new=1"
-						aria-label={t`新建版块`}
-						title={t`新建版块`}
-						tabIndex={visuallyCollapsed ? -1 : undefined}
-						className="text-ink-weak hover:bg-hover hover:text-ink-strong mr-0.5 inline-flex size-6 items-center justify-center rounded-[2px]"
-					>
-						<Plus aria-hidden size={14} />
-					</StageLink>
-				)}
-			</div>
+				{/* Folding closes this head to nothing, so the categories glide up instead of jumping. */}
+				<div
+					inert={visuallyCollapsed}
+					className={`flex h-9 items-center justify-between gap-2 overflow-hidden pt-3 pb-1 whitespace-nowrap rail-mini:h-0 rail-mini:py-0 rail-mini:opacity-0 ${
+						settled
+							? 'transition-[height,opacity,padding] duration-300 ease-[var(--stage-ease)]'
+							: ''
+					}`}
+				>
+					<span className="text-ink-weak/75 pl-2.5 text-meta font-bold tracking-[0.08em] uppercase">
+						{t`版块`}
+						<HeadingCount value={categories.length} />
+					</span>
+					{canManageCategories && (
+						<StageLink
+							to="/?new=1"
+							aria-label={t`新建版块`}
+							title={t`新建版块`}
+							tabIndex={visuallyCollapsed ? -1 : undefined}
+							className="text-ink-weak hover:bg-hover hover:text-ink-strong mr-0.5 inline-flex size-6 items-center justify-center rounded-[2px]"
+						>
+							<Plus aria-hidden size={14} />
+						</StageLink>
+					)}
+				</div>
 
-			<div className="rail-scroll flex-1 overflow-x-hidden overflow-y-auto px-3 pt-0.5 pb-3">
-				<ul className={richCategories ? 'space-y-1.5' : 'space-y-1'}>
+				<ul className={`pt-0.5 ${richCategories ? 'space-y-1.5' : 'space-y-1'}`}>
 					{categories.length === 0 ? (
 						<li className={`text-ink-weak py-4 pl-2.5 text-meta ${RAIL_LABEL}`}>{t`暂无版块`}</li>
 					) : (
