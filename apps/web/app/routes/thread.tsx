@@ -1,4 +1,10 @@
-import { parseFloorNumber, type PostDto, type ThreadDto } from '@pluxum/domain'
+import {
+	localizedCategory,
+	parseFloorNumber,
+	type CategoryI18n,
+	type PostDto,
+	type ThreadDto,
+} from '@pluxum/domain'
 import { Lock, MessageSquare, PanelRight, Reply, Trash2, X } from 'lucide-react'
 import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys'
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -343,7 +349,10 @@ export default function Thread({ loaderData, actionData }: Route.ComponentProps)
 	const { thread, category, posts, can } = loaderData
 	const noteAuthor = thread.author.displayName
 	// The stream is built in: it carries the interface's word for notes, not its stored name.
-	const categoryName = category.kind === 'stream' ? i18n._(STREAM_LABEL) : category.name
+	const categoryName =
+		category.kind === 'stream'
+			? i18n._(STREAM_LABEL)
+			: localizedCategory(category, i18n.locale).name
 	const replyCount = thread.replyCount
 	const forum = useRouteLoaderData<typeof rootLoader>('root')?.meta
 	const dock = useDock()
@@ -849,12 +858,12 @@ function MoveThread({
 	onCancel,
 }: {
 	thread: ThreadDto
-	boards: ReadonlyArray<Readonly<{ id: string; name: string }>>
+	boards: ReadonlyArray<Readonly<{ id: string; name: string; i18n?: CategoryI18n }>>
 	titleMax: number | undefined
 	error: string | undefined
 	onCancel: () => void
 }) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const submitting = useNavigation().formData?.get('intent') === 'move'
 	const isNote = thread.kind === 'note'
 	return (
@@ -868,7 +877,7 @@ function MoveThread({
 				<NativeSelect name="categoryId" required defaultValue={boards[0]?.id}>
 					{boards.map((board) => (
 						<option key={board.id} value={board.id}>
-							{board.name}
+							{localizedCategory(board, i18n.locale).name}
 						</option>
 					))}
 				</NativeSelect>

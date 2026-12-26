@@ -292,6 +292,23 @@ export function pickLocalizedFields<K extends string>(
 	return changed ? out : base
 }
 
+/**
+ * A category as a reader of `locale` sees it: its name and description swapped for the
+ * translations. For display only, never for what an admin form saves back.
+ */
+export function localizedCategory<
+	T extends Readonly<{ name: string; description?: string; i18n?: CategoryI18n }>,
+>(category: T, locale: string): T {
+	const base = { name: category.name, description: category.description ?? '' }
+	const shown = pickLocalizedFields(base, category.i18n, locale)
+	if (shown === base) return category
+	return {
+		...category,
+		name: shown.name,
+		...(category.description === undefined ? {} : { description: shown.description }),
+	}
+}
+
 /** Validates and normalizes a per-locale string map; omits empty values and returns null on invalid input. */
 export function sanitizeLocalizedStrings(input: unknown, maxLen: number): LocalizedStrings | null {
 	if (typeof input !== 'object' || input === null || Array.isArray(input)) return null

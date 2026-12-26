@@ -1,4 +1,11 @@
-import type { PostDto, ThreadDetailDto, UserDto, UserProfileDto } from '@pluxum/domain'
+import {
+	localizedCategory,
+	type CategorySummaryDto,
+	type PostDto,
+	type ThreadDetailDto,
+	type UserDto,
+	type UserProfileDto,
+} from '@pluxum/domain'
 import { MessageSquare } from 'lucide-react'
 import { useDebouncer } from '@tanstack/react-pacer'
 import { useQuery } from '@tanstack/react-query'
@@ -21,7 +28,7 @@ export type Card =
 			kind: 'thread'
 			/** Null for a note: it has no title and is named by its author. */
 			title: string | null
-			category: string | null
+			category: Pick<CategorySummaryDto, 'name' | 'i18n'> | null
 			author: string
 			replies: number
 			excerpt: string
@@ -102,7 +109,7 @@ export async function loadCard(target: PreviewTarget, signal: AbortSignal): Prom
 		kind: 'thread',
 		title: detail.thread.kind === 'note' ? null : detail.thread.title,
 		// The stream is shown by the interface's word for notes, in the reader's language.
-		category: detail.category.kind === 'stream' ? null : detail.category.name,
+		category: detail.category.kind === 'stream' ? null : detail.category,
 		author,
 		replies: detail.thread.replyCount,
 		excerpt: excerptOf(rawBody, EXCERPT_CHARS),
@@ -303,7 +310,11 @@ export function HoverCards() {
 						</p>
 						<MetaList className="text-ink-weak flex-wrap text-meta">
 							<MetaItem tone="primary">{shownCard.author}</MetaItem>
-							<MetaItem>{shownCard.category ?? i18n._(STREAM_LABEL)}</MetaItem>
+							<MetaItem>
+								{shownCard.category === null
+									? i18n._(STREAM_LABEL)
+									: localizedCategory(shownCard.category, i18n.locale).name}
+							</MetaItem>
 							<MetaItem tone="tertiary" className="flex items-center gap-1">
 								<MessageSquare aria-hidden size={12} />
 								{shownCard.replies}

@@ -50,6 +50,7 @@ import { CategoryBadgeSlots, CategoryHeaderSlots } from '../slots/slots'
 import { pageTitle } from '../lib/site'
 import { i18nOfRoot } from '../lib/i18n'
 import { STREAM_LABEL } from '../lib/stream'
+import { localizedCategory } from '@pluxum/domain'
 import { loginHref } from '../lib/login'
 
 export const handle = defineStage({ layer: 'list', nav: true, backLabel: msg`返回列表` })
@@ -57,7 +58,7 @@ export const handle = defineStage({ layer: 'list', nav: true, backLabel: msg`返
 export function meta({ loaderData, matches }: Route.MetaArgs): Route.MetaDescriptors {
 	const root = matches[0].loaderData
 	if (!loaderData) return [{ title: pageTitle(root) }]
-	const { category } = loaderData
+	const category = localizedCategory(loaderData.category, i18nOfRoot(root).locale)
 	// The stream carries the interface's word for notes and no blurb of its own.
 	const isStream = category.kind === 'stream'
 	return [
@@ -91,7 +92,8 @@ export const shouldRevalidate = listShouldRevalidate()
 
 export default function Category({ loaderData }: Route.ComponentProps) {
 	const { t, i18n } = useLingui()
-	const { category, threads, can } = loaderData
+	const { threads, can } = loaderData
+	const category = localizedCategory(loaderData.category, i18n.locale)
 	// The stream is built in: its name is the interface's word for notes, and it has no blurb.
 	const isStream = category.kind === 'stream'
 	const categoryName = isStream ? i18n._(STREAM_LABEL) : category.name

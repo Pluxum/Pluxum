@@ -1,4 +1,4 @@
-import type { RoleDto, UserRolesDto } from '@pluxum/domain'
+import { localizedCategory, type RoleDto, type UserRolesDto } from '@pluxum/domain'
 import type { ReplaceableComponentProps } from '@pluxum/sdk/web'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -147,7 +147,9 @@ export function RoleManager({ userId, roles }: { userId: string; roles: readonly
 	}
 	if (!held.data || (!held.data.canManage && held.data.roles.length === 0)) return null
 	const byId = new Map(roles.map((role) => [role.id, role]))
-	const categoryNames = new Map(categories.map((category) => [category.id, category.name]))
+	const categoryNames = new Map(
+		categories.map((category) => [category.id, localizedCategory(category, i18n.locale).name]),
+	)
 	const givable = held.data.canManage ? held.data.assignable : []
 	const assignable = new Set(givable.map((role) => role.id))
 	const durationLabel = (count: number) => (count === 0 ? t`永久` : t`${count} 天`)

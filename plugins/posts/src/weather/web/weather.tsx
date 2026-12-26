@@ -1,4 +1,4 @@
-import type { CategoryDto } from '@pluxum/domain'
+import { localizedCategory, type CategoryDto } from '@pluxum/domain'
 import { useQuery } from '@tanstack/react-query'
 import { Cloud, CloudSun, Flame, Snowflake, type LucideIcon } from 'lucide-react'
 import type { MessageDescriptor } from '@lingui/core'
@@ -178,7 +178,12 @@ export function WeatherSummary() {
 	for (const category of categories) {
 		const weather = weatherMap.get(category.id)
 		if (weather === undefined) continue
-		entries.push({ id: category.id, slug: category.slug, name: category.name, weather })
+		entries.push({
+			id: category.id,
+			slug: category.slug,
+			name: localizedCategory(category, i18n.locale).name,
+			weather,
+		})
 	}
 	if (entries.length === 0) return null
 

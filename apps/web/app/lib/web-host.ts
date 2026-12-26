@@ -9,6 +9,8 @@ import type {
 	ThreadHref,
 	WebHostBridge,
 } from '@pluxum/sdk/web'
+import { useLingui } from '@lingui/react/macro'
+import { localizedCategory } from '@pluxum/domain'
 import { useHotkey } from '@tanstack/react-hotkeys'
 import { useQuery } from '@tanstack/react-query'
 import { createElement, lazy, Suspense } from 'react'
@@ -91,7 +93,10 @@ function useHostQuotesPreview(target: QuotesPreviewTarget): QuotesPreviewCard | 
 		staleTime: CARD_STALE_MS,
 		retry: false,
 	}).data
-	return card?.kind === 'thread' ? card : undefined
+	const { i18n } = useLingui()
+	if (card?.kind !== 'thread') return undefined
+	const category = card.category && localizedCategory(card.category, i18n.locale).name
+	return { ...card, category }
 }
 
 /** The comment box is Tiptap's: it loads when a dialog first asks for it. */
