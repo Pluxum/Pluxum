@@ -1372,7 +1372,7 @@ export class ForumAgentsPlugin extends definePlugin({
 				const query = typeof args.query === 'string' ? args.query.trim() : ''
 				const limit = typeof args.limit === 'number' ? args.limit : 8
 				if (query === '') return mcpJsonRpcError(id, -32602, 'query is required')
-				const found = await this.findSimilarThreads(principal, { query, limit })
+				const found = await this.searchThreads(principal, { query, limit })
 				return found.isOk() ? respondOk(found.value) : respondErr(found.error)
 			}
 			case 'get_thread': {
@@ -1415,6 +1415,13 @@ export class ForumAgentsPlugin extends definePlugin({
 		if (!this.ctx.config.enableSimilarThreads) {
 			return Result.err(failure('unavailable', 'feature.disabled'))
 		}
+		return this.searchThreads(principal, input)
+	}
+
+	private async searchThreads(
+		principal: Principal,
+		input: z.infer<typeof SimilarInput>,
+	): Promise<ForumResult<z.infer<typeof SimilarOutput>>> {
 		const query = input.query.trim()
 		if (query === '') return Result.ok({ items: [] })
 		const limit = Math.min(Math.max(input.limit ?? 5, 1), 15)

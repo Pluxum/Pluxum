@@ -522,6 +522,61 @@ describe('ForumAgentsPlugin', () => {
 		expect(sumRes.status).toBe(200)
 	})
 
+	it('keeps MCP search_threads working when similar-thread suggestions are disabled', async () => {
+		await using harness = await createTestRuntime()
+		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
+		harness.register(FakeAuth)
+		harness.register(ForumApiPlugin)
+		harness.register(ForumAgentsPlugin, {
+			migrations: AGENTS_MIGRATIONS_DIR,
+			initialConfig: {
+				enableSimilarThreads: false,
+				enableMcp: true,
+			},
+		})
+		await harness.runtime.startAll()
+
+		const core = harness.runtime.getService('forum')
+		if (!core) throw new Error('the forum service is not active')
+		const adminUser = (
+			await core.ensureUser({ subject: 'test:admin', displayName: 'Admin' })
+		).unwrap()
+		;(await core.grantRole(adminUser.id, 'admin')).unwrap()
+		const adminP = await core.principalOf(adminUser.id)
+		const talk = (await core.createCategory(adminP, { name: 'Talk', slug: 'talk' })).unwrap()
+		const thread = (
+			await core.createThread(adminP, {
+				categoryId: talk.id,
+				title: 'MCP Search Independence',
+				body: 'Searching threads through MCP should not depend on composer suggestions.',
+			})
+		).unwrap()
+
+		const similarRes = await harness.request(
+			'/api/forum/ext/forum-agents/similar?query=Independence',
+		)
+		expect(similarRes.status).toBe(503)
+
+		const mcpSearchRes = await harness.request('/api/forum/mcp', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({
+				jsonrpc: '2.0',
+				id: 4,
+				method: 'tools/call',
+				params: {
+					name: 'search_threads',
+					arguments: { query: 'Independence', limit: 5 },
+				},
+			}),
+		})
+		expect(mcpSearchRes.status).toBe(200)
+		const mcpSearchJson = await mcpSearchRes.json()
+		expect(mcpSearchJson.result.isError).toBe(false)
+		const items: Array<{ id: string }> = JSON.parse(mcpSearchJson.result.content[0].text).items
+		expect(items.some((item) => item.id === thread.id)).toBe(true)
+	})
+
 	it('keeps bots from making bots, and ends them with their owner', async () => {
 		await using harness = await createTestRuntime()
 		harness.register(ForumCorePlugin, { migrations: CORE_MIGRATIONS_DIR })
