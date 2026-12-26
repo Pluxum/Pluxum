@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/ui",
-	"version": "0.5.0",
+	"version": "0.6.0",
 	"description": "Shared UI primitives and HeroUI wrappers for Pluxum host and frontend plugins.",
 	"license": "MIT",
 	"repository": {
