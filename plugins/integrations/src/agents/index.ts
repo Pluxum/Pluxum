@@ -66,23 +66,29 @@ export const ForumAgentsConfig = z.object({
 	enableBots: z
 		.boolean()
 		.default(true)
-		.meta({ title: '启用 AI Bot 账号', 'x-ui': { widget: 'switch' } }),
+		.meta({
+			title: '启用 AI Bot 账号',
+			'x-ui': { widget: 'switch', sudo: true, requires: ['enableTokens'] },
+		}),
 	enableTokens: z
 		.boolean()
 		.default(true)
 		.meta({
 			title: '启用个人访问令牌（PAT）',
 			description: '关闭后已创建的 Bot 令牌同步失效',
-			'x-ui': { widget: 'switch' },
+			'x-ui': { widget: 'switch', sudo: true },
 		}),
 	enableMcp: z
 		.boolean()
 		.default(true)
-		.meta({ title: '启用 MCP 接口', 'x-ui': { widget: 'switch' } }),
+		.meta({
+			title: '启用 MCP 接口',
+			'x-ui': { widget: 'switch', sudo: true, requires: ['enableTokens'] },
+		}),
 	enableWebhooks: z
 		.boolean()
 		.default(true)
-		.meta({ title: '启用事件 Webhook', 'x-ui': { widget: 'switch' } }),
+		.meta({ title: '启用事件 Webhook', 'x-ui': { widget: 'switch', sudo: true } }),
 	llmBaseUrl: z
 		.string()
 		.default('https://api.openai.com/v1')

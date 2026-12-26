@@ -27,6 +27,10 @@ export interface JsonSchemaUiHints {
 	readonly itemLabel?: string
 	readonly addLabel?: string
 	readonly secretTarget?: string
+	/** The module's own on/off, which the page's switch stands for. */
+	readonly moduleSwitch?: boolean
+	/** Switches (by field path) that must be on for this one. */
+	readonly requires?: readonly string[]
 }
 
 export interface JsonSchemaLocaleMeta {
@@ -77,6 +81,8 @@ export interface AdminPluginRecord {
 	readonly id: string
 	readonly status: AdminPluginStatus
 	readonly provides?: string
+	/** Services it cannot start without. */
+	readonly inject?: readonly string[]
 	readonly error?: string
 	readonly missingDependencies?: readonly string[]
 	readonly protected?: boolean
@@ -586,6 +592,10 @@ export function describeAdminRuntimeError(
 			return i18n._(msg`请先验证身份后再继续操作`)
 		case 'revision_conflict':
 			return i18n._(msg`配置已被他人修改，请重新检查后再保存`)
+		case 'layout_conflict':
+			return i18n._(msg`分组已被别处修改，请重试`)
+		case 'sign_in_lockout':
+			return i18n._(msg`请先接入外部账号登录，否则管理员会进不来`)
 		case 'SECRET_REENTRY_REQUIRED':
 			return i18n._(msg`请先重新填写受影响的密钥后再保存`)
 		case 'secret_write_failed':

@@ -240,6 +240,7 @@ export class ForumAuthPlugin
 		inject: ['forum'],
 		provides: 'auth',
 		config: ForumAuthConfig,
+		sudo: { config: true },
 	})
 	implements ForumAuth
 {

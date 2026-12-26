@@ -38,7 +38,7 @@ const href = z
 	.refine(isFooterHref, '链接须是论坛内路径（/ 开头）、http(s) 地址或 mailto:/tel:/sms: 链接')
 	.meta({
 		title: '链接',
-		description: '论坛内路径（/ 开头）、http(s) 地址，或 mailto:/tel:/sms: 链接',
+		description: '/ 开头的站内路径，或完整链接',
 		'x-ui': { placeholder: '/c/general、https://… 或 mailto:…' },
 	})
 

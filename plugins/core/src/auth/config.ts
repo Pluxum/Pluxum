@@ -77,7 +77,7 @@ const OidcSchema = z
 		/** After a local logout, also end the provider's own session (RP-initiated logout). */
 		providerLogout: z.boolean().default(false).meta({
 			title: '同时退出身份提供商',
-			description: '本地退出后同步结束 OIDC 端会话（需身份提供商支持）',
+			description: '需身份提供商支持',
 		}),
 	})
 	.meta({
@@ -154,7 +154,7 @@ export const ForumAuthConfig = z.object({
 		.default([])
 		.meta({
 			title: '管理员',
-			description: 'OIDC 用户标识（sub），登录即授管理员',
+			description: 'OIDC 的 sub',
 			'x-ui': { itemLabel: '用户 sub', addLabel: '添加管理员' },
 		}),
 })

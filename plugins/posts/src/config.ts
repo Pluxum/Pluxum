@@ -36,8 +36,7 @@ export const ForumReactionsConfig = z.object({
 		.default([])
 		.meta({
 			title: '开启「有用」的版块',
-			description: '填版块 slug，其余仅点赞',
-			'x-ui': { itemLabel: '版块标识', addLabel: '添加版块' },
+			'x-ui': { widget: 'boards', itemLabel: '版块标识', addLabel: '添加版块' },
 		}),
 })
 export type ForumReactionsConfig = z.infer<typeof ForumReactionsConfig>

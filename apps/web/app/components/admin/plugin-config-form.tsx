@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Eye, EyeOff, Plus, Trash2 } from 'lucide-react'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { createContext, use, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { Button, FormError, NativeSelect, Notice, Tag } from '@pluxum/ui'
 import {
@@ -14,6 +14,29 @@ import {
 	type PluginConfigSchema,
 } from '../../lib/admin-p4'
 import { localizeConfigSchema } from '../../lib/config-schema-i18n'
+import { BoardField, type BoardChoice } from './board-field'
+import { Toggle } from './toggle'
+
+/** What a `boards` field picks from; without it the field is typed. */
+const Boards = createContext<readonly BoardChoice[] | undefined>(undefined)
+
+/** By switch, the switches that must be on for it (`x-ui.requires`), all as field paths. */
+function requirementsOf(
+	schema: JsonSchemaProperty,
+	path = '',
+): Readonly<Record<string, readonly string[]>> {
+	const own = schema['x-ui']?.requires
+	return Object.assign(
+		own === undefined ? {} : { [path]: own },
+		...Object.entries(schema.properties ?? {}).map(([name, child]) =>
+			requirementsOf(child, path === '' ? name : `${path}.${name}`),
+		),
+	)
+}
+
+/** Fields sit side by side where there is room; sections and long inputs take the whole row. */
+const FIELD_GRID =
+	'grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] items-start gap-x-6 gap-y-4'
 
 export type PluginConfigSubmitResult =
 	| Readonly<{ ok: true }>
@@ -67,6 +90,8 @@ export interface PluginConfigFormProps {
 	onDirtyChange?: (dirty: boolean) => void
 	/** Receives a callback returning the current non-secret draft (used before an OIDC sudo redirect). */
 	draftGetterRef?: React.RefObject<(() => Record<string, unknown>) | null>
+	/** The boards a `boards` field picks from. */
+	boards?: readonly BoardChoice[]
 }
 
 function stripSecretsFromObject(
@@ -292,6 +317,7 @@ export function PluginConfigForm({
 	onSubmit,
 	onDirtyChange,
 	draftGetterRef,
+	boards,
 }: PluginConfigFormProps) {
 	const { t, i18n } = useLingui()
 	const formId = useId()
@@ -363,7 +389,19 @@ export function PluginConfigForm({
 	const updateField = (path: string, value: unknown) => {
 		setSavedNotice(false)
 		setSubmitError(undefined)
-		setDraft((prev) => setNestedValue(prev, path.split('.'), value))
+		setDraft((prev) => {
+			let next = setNestedValue(prev, path.split('.'), value)
+			// Turning one on turns on what it requires; turning one off turns off what requires it.
+			const requires = requirementsOf(schema)
+			const linked =
+				value === true
+					? (requires[path] ?? [])
+					: value === false
+						? Object.keys(requires).filter((other) => requires[other]?.includes(path))
+						: []
+			for (const other of linked) next = setNestedValue(next, other.split('.'), value)
+			return next
+		})
 		setFieldErrors((prev) => {
 			if (!(path in prev)) return prev
 			const next = { ...prev }
@@ -494,28 +532,30 @@ export function PluginConfigForm({
 					<Trans>无可编辑配置</Trans>
 				</Notice>
 			) : (
-				<div className="flex flex-col gap-4">
-					{entries.map(([key, prop]) => (
-						<SchemaField
-							key={key}
-							fieldId={`${formId}-${key}`}
-							name={key}
-							path={key}
-							schema={prop}
-							value={draft[key]}
-							secretValue={secretDraft.get(key) ?? ''}
-							required={requiredKeys.has(key)}
-							disabled={disabled || pending}
-							errors={fieldErrors}
-							configuredSecrets={configuredSecretSet}
-							onChange={updateField}
-							onSecretChange={updateSecret}
-							onJsonErrorChange={updateJsonError}
-							secretDraft={secretDraft}
-							resetToken={resetToken}
-						/>
-					))}
-				</div>
+				<Boards value={boards}>
+					<div className={FIELD_GRID}>
+						{entries.map(([key, prop]) => (
+							<SchemaField
+								key={key}
+								fieldId={`${formId}-${key}`}
+								name={key}
+								path={key}
+								schema={prop}
+								value={draft[key]}
+								secretValue={secretDraft.get(key) ?? ''}
+								required={requiredKeys.has(key)}
+								disabled={disabled || pending}
+								errors={fieldErrors}
+								configuredSecrets={configuredSecretSet}
+								onChange={updateField}
+								onSecretChange={updateSecret}
+								onJsonErrorChange={updateJsonError}
+								secretDraft={secretDraft}
+								resetToken={resetToken}
+							/>
+						))}
+					</div>
+				</Boards>
 			)}
 			<FormError message={submitError} />
 			{savedNotice && (
@@ -591,6 +631,23 @@ function SchemaField({
 	const primaryType = schemaPrimaryType(schema)
 	const secret = isSecretField(schema)
 	const isConfigured = configuredSecrets.has(path) || configuredSecrets.has(name)
+	const boards = use(Boards)
+
+	if (schema['x-ui']?.widget === 'boards' && boards !== undefined) {
+		return (
+			<div className="col-span-full">
+				<BoardField
+					boards={boards}
+					format={primaryType === 'array' ? 'list' : 'comma'}
+					label={label}
+					value={value}
+					disabled={disabled}
+					onChange={(next) => onChange(path, next)}
+				/>
+				{error && <p className="field-error text-danger">{error}</p>}
+			</div>
+		)
+	}
 
 	if (secret) {
 		return (
@@ -624,7 +681,7 @@ function SchemaField({
 				return false
 			})
 			return (
-				<details className="border-line-soft rounded-[2px] border px-3 py-2">
+				<details className="border-line-soft col-span-full rounded-[2px] border px-3 py-2">
 					<summary className="text-ink-weak hover:text-ink-strong cursor-pointer text-meta flex items-center gap-2 select-none">
 						<span className="font-medium">{label}</span>
 						{filledLocales.length > 0 && (
@@ -633,9 +690,9 @@ function SchemaField({
 							</span>
 						)}
 					</summary>
-					<div className="mt-3 flex flex-col gap-3">
+					<div className={`mt-3 ${FIELD_GRID}`}>
 						{schema.description && (
-							<p className="text-ink-faint text-micro">{schema.description}</p>
+							<p className="text-ink-faint col-span-full text-micro">{schema.description}</p>
 						)}
 						{orderedEntries(schema).map(([childKey, childSchema]) => {
 							const childPath = `${path}.${childKey}`
@@ -670,7 +727,7 @@ function SchemaField({
 		const objValue = isPlainObject(value) ? value : {}
 		const nestedRequired = new Set(schema.required ?? [])
 		return (
-			<fieldset className="border-line bg-page/40 flex flex-col gap-3 rounded-[2px] border p-3">
+			<fieldset className="border-line bg-page/40 col-span-full flex min-w-0 flex-col gap-3 rounded-[2px] border p-3">
 				<legend className="text-ink-strong flex items-center gap-2 px-1 text-ui font-bold">
 					{isOptional && (
 						<input
@@ -697,29 +754,31 @@ function SchemaField({
 					<p className="text-ink-weak -mt-1 text-meta">{schema.description}</p>
 				)}
 				{enabled ? (
-					orderedEntries(schema).map(([childKey, childSchema]) => {
-						const childPath = `${path}.${childKey}`
-						return (
-							<SchemaField
-								key={childPath}
-								fieldId={`${fieldId}-${childKey}`}
-								name={childKey}
-								path={childPath}
-								schema={childSchema}
-								value={objValue[childKey]}
-								secretValue={secretDraft.get(childPath) ?? ''}
-								secretDraft={secretDraft}
-								required={nestedRequired.has(childKey)}
-								disabled={disabled}
-								errors={errors}
-								configuredSecrets={configuredSecrets}
-								onChange={onChange}
-								onSecretChange={onSecretChange}
-								onJsonErrorChange={onJsonErrorChange}
-								resetToken={resetToken}
-							/>
-						)
-					})
+					<div className={FIELD_GRID}>
+						{orderedEntries(schema).map(([childKey, childSchema]) => {
+							const childPath = `${path}.${childKey}`
+							return (
+								<SchemaField
+									key={childPath}
+									fieldId={`${fieldId}-${childKey}`}
+									name={childKey}
+									path={childPath}
+									schema={childSchema}
+									value={objValue[childKey]}
+									secretValue={secretDraft.get(childPath) ?? ''}
+									secretDraft={secretDraft}
+									required={nestedRequired.has(childKey)}
+									disabled={disabled}
+									errors={errors}
+									configuredSecrets={configuredSecrets}
+									onChange={onChange}
+									onSecretChange={onSecretChange}
+									onJsonErrorChange={onJsonErrorChange}
+									resetToken={resetToken}
+								/>
+							)
+						})}
+					</div>
 				) : (
 					<p className="text-ink-faint text-meta">
 						<Trans>未启用</Trans>
@@ -732,40 +791,44 @@ function SchemaField({
 
 	if (primaryType === 'object' && schema.properties === undefined) {
 		return (
-			<JsonObjectField
-				fieldId={fieldId}
-				label={label}
-				description={schema.description}
-				required={required}
-				value={value}
-				disabled={disabled}
-				error={error}
-				path={path}
-				resetToken={resetToken}
-				onChange={(next) => onChange(path, next)}
-				onJsonErrorChange={onJsonErrorChange}
-			/>
+			<div className="col-span-full">
+				<JsonObjectField
+					fieldId={fieldId}
+					label={label}
+					description={schema.description}
+					required={required}
+					value={value}
+					disabled={disabled}
+					error={error}
+					path={path}
+					resetToken={resetToken}
+					onChange={(next) => onChange(path, next)}
+					onJsonErrorChange={onJsonErrorChange}
+				/>
+			</div>
 		)
 	}
 
 	if (primaryType === 'array') {
 		return (
-			<ArrayField
-				fieldId={fieldId}
-				label={label}
-				description={schema.description}
-				required={required}
-				itemsSchema={schema.items}
-				uiHints={schema['x-ui']}
-				value={Array.isArray(value) ? value : []}
-				disabled={disabled}
-				error={error}
-				errors={errors}
-				path={path}
-				resetToken={resetToken}
-				onChange={(next) => onChange(path, next)}
-				onJsonErrorChange={onJsonErrorChange}
-			/>
+			<div className="col-span-full">
+				<ArrayField
+					fieldId={fieldId}
+					label={label}
+					description={schema.description}
+					required={required}
+					itemsSchema={schema.items}
+					uiHints={schema['x-ui']}
+					value={Array.isArray(value) ? value : []}
+					disabled={disabled}
+					error={error}
+					errors={errors}
+					path={path}
+					resetToken={resetToken}
+					onChange={(next) => onChange(path, next)}
+					onJsonErrorChange={onJsonErrorChange}
+				/>
+			</div>
 		)
 	}
 
@@ -813,26 +876,20 @@ function SchemaField({
 	if (primaryType === 'boolean') {
 		return (
 			<div className="flex flex-col gap-1">
-				<label className="text-ink flex cursor-pointer items-center gap-2 text-ui select-none">
-					<input
-						id={fieldId}
-						name={path}
-						type="checkbox"
-						checked={value === true}
-						disabled={disabled}
-						aria-invalid={error !== undefined}
-						onChange={(event) => onChange(path, event.currentTarget.checked)}
-						className="size-3.5 accent-[var(--c-accent)]"
-					/>
-					<span className="text-ink-strong">
+				<div className="flex items-center justify-between gap-3">
+					<label htmlFor={fieldId} className="text-ink-strong cursor-pointer text-ui select-none">
 						{label}
-						{required && <span className="text-danger ml-1">*</span>}
-					</span>
-				</label>
-				{schema.description && (
-					<p className="description text-ink-faint pl-5.5">{schema.description}</p>
-				)}
-				{error && <p className="field-error text-danger pl-5.5">{error}</p>}
+					</label>
+					<Toggle
+						id={fieldId}
+						label={label}
+						on={value === true}
+						disabled={disabled}
+						onChange={(next) => onChange(path, next)}
+					/>
+				</div>
+				{schema.description && <p className="description text-ink-faint">{schema.description}</p>}
+				{error && <p className="field-error text-danger">{error}</p>}
 			</div>
 		)
 	}
@@ -882,7 +939,7 @@ function SchemaField({
 				: 'text'
 
 	return (
-		<div className="flex flex-col gap-1">
+		<div className={`flex flex-col gap-1 ${widget === 'textarea' ? 'col-span-full' : ''}`}>
 			<label htmlFor={fieldId} className="label">
 				{label}
 				{required && <span className="text-danger ml-1">*</span>}

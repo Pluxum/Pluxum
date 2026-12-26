@@ -2,17 +2,19 @@
 import { I18nProvider } from '@lingui/react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createI18n } from '../app/lib/i18n'
 import { keepNoticeAcrossReload, takeReloadNotice } from '../app/lib/reload-notice'
+import type { AdminOutlet } from '../app/routes/admin'
+import AdminPluginRoute from '../app/routes/admin-plugin'
 import AdminPluginsRoute from '../app/routes/admin-plugins'
 
-type PageProps = Parameters<typeof AdminPluginsRoute>[0]
-type Plugins = PageProps['loaderData']['plugins']
+type ModuleProps = Parameters<typeof AdminPluginRoute>[0]
+type ListProps = Parameters<typeof AdminPluginsRoute>[0]
 
-const greeter: Plugins[number] = {
+const greeter: ModuleProps['loaderData']['plugin'] = {
 	id: 'greeter',
 	status: 'running',
 	enabled: true,
@@ -25,6 +27,14 @@ const greeter: Plugins[number] = {
 		advisories: [],
 		quarantined: false,
 	},
+}
+
+const outlet: AdminOutlet = {
+	entries: [],
+	layout: { groups: [] },
+	saveLayout: () => {},
+	installAvailable: true,
+	installsFromMarket: false,
 }
 
 let container: HTMLDivElement
@@ -45,36 +55,53 @@ afterEach(async () => {
 	vi.unstubAllGlobals()
 })
 
-/** Opens the page; `refresh` stands for loading new data after the first load. */
-async function open(plugins: Plugins, refresh: () => Promise<void> | void = () => {}) {
+/**
+ * Opens a module's page or the list. A second load of anything never answers: that is the page
+ * reload taking over.
+ */
+async function open(path: '/admin/plugins/greeter' | '/admin/plugins') {
 	let loads = 0
-	const loaderData: PageProps['loaderData'] = {
+	const loader = () => {
+		loads += 1
+		return loads > 1 ? new Promise<null>(() => undefined) : null
+	}
+	const moduleData: ModuleProps['loaderData'] = {
+		plugin: greeter,
+		plugins: [greeter],
 		safeMode: false,
 		restartSuggested: false,
-		plugins,
+		boards: undefined,
 		pageConflicts: {},
-		installAvailable: true,
-		safetyList: null,
 		sudo: { active: true, remainingMs: 60_000, methods: ['password'] },
 		sudoCallback: null,
-		initialPlugin: '',
 	}
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page reads only `loaderData`
-	const props = { loaderData } as PageProps
+	const listData: ListProps['loaderData'] = { status: null }
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the pages read only `loaderData`
+	const moduleProps = { loaderData: moduleData } as ModuleProps
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- as above
+	const listProps = { loaderData: listData } as ListProps
 	const router = createMemoryRouter(
 		[
 			{
-				path: '/admin/plugins',
-				loader: async () => {
-					loads += 1
-					if (loads > 1) await refresh()
-					return null
-				},
-				HydrateFallback: () => null,
-				element: <AdminPluginsRoute {...props} />,
+				path: '/admin',
+				element: <Outlet context={outlet} />,
+				children: [
+					{
+						path: 'plugins',
+						loader,
+						HydrateFallback: () => null,
+						element: <AdminPluginsRoute {...listProps} />,
+					},
+					{
+						path: 'plugins/:pluginId',
+						loader,
+						HydrateFallback: () => null,
+						element: <AdminPluginRoute {...moduleProps} />,
+					},
+				],
 			},
 		],
-		{ initialEntries: ['/admin/plugins?plugin=greeter'] },
+		{ initialEntries: [path] },
 	)
 	await act(async () => {
 		root.render(
@@ -85,10 +112,10 @@ async function open(plugins: Plugins, refresh: () => Promise<void> | void = () =
 	})
 }
 
-async function reopen(plugins: Plugins) {
+async function reopen(path: Parameters<typeof open>[0]) {
 	await act(async () => root.unmount())
 	root = createRoot(container)
-	await open(plugins)
+	await open(path)
 }
 
 async function click(label: string) {
@@ -102,25 +129,22 @@ async function click(label: string) {
 
 const text = () => container.textContent
 
-/** The reload took over: the data request never answers. */
-const reloads = () => new Promise<void>(() => undefined)
-
 describe('messages across a plugin reload', () => {
 	it('reports a switched version once the page is back, and only once', async () => {
-		await open([greeter], reloads)
+		await open('/admin/plugins/greeter')
 		await click('切换到此版本')
 		await click('切换')
-		await reopen([greeter])
+		await reopen('/admin/plugins/greeter')
 		expect(text()).toContain('已切换到 v1.0.0')
-		await reopen([greeter])
+		await reopen('/admin/plugins/greeter')
 		expect(text()).not.toContain('已切换到 v1.0.0')
 	})
 
 	it('reports an uninstalled plugin above the list', async () => {
-		await open([greeter], reloads)
+		await open('/admin/plugins/greeter')
 		await click('卸载')
 		await click('卸载')
-		await reopen([])
+		await reopen('/admin/plugins')
 		expect(text()).toContain('模块 greeter 已卸载')
 	})
 
@@ -134,26 +158,5 @@ describe('messages across a plugin reload', () => {
 		expect(takeReloadNotice()).toBeNull()
 		window.sessionStorage.setItem('pluxum:admin-plugin-notice', 'nonsense')
 		expect(takeReloadNotice()).toBeNull()
-	})
-})
-
-describe('the plugin list beside a plugin', () => {
-	it('stays while plugins are switched and the open one is marked', async () => {
-		const cache: Plugins[number] = { id: 'cache', status: 'running', enabled: true }
-		await open([greeter, cache])
-		const list = container.querySelector('[data-nested-pane]')
-		const marked = () =>
-			list?.querySelector('[aria-current="true"]')?.getAttribute('data-plugin-row')
-		expect(list?.querySelectorAll('[data-plugin-row]')).toHaveLength(2)
-		expect(marked()).toBe('greeter')
-		await act(async () => list?.querySelector<HTMLElement>('[data-plugin-row="cache"]')?.click())
-		expect(container.querySelector('[data-nested-pane]')).toBe(list)
-		expect(marked()).toBe('cache')
-		// Escape closes the plugin and leaves the list.
-		await act(async () => {
-			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-		})
-		expect(marked()).toBeUndefined()
-		expect(list?.querySelectorAll('[data-plugin-row]')).toHaveLength(2)
 	})
 })

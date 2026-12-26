@@ -38,7 +38,6 @@ import {
 import { createI18n } from '../app/lib/i18n'
 import { AdminOpsView, describeOpsResult } from '../app/routes/admin-ops'
 import { AdminOverviewView } from '../app/routes/admin-overview'
-import { shouldRevalidate as adminPluginsShouldRevalidate } from '../app/routes/admin-plugins'
 
 const IN_PROCESS_API_FETCH = Symbol.for('pluxum.web.inProcessApiFetch')
 
@@ -278,34 +277,6 @@ describe('admin-p4 helpers', () => {
 		expect(isSudoRequiredError({ code: 'SUDO_REQUIRED' })).toBe(false)
 		expect(isSudoRequiredError(null)).toBe(false)
 		expect(isSudoRequiredError('SUDO_REQUIRED')).toBe(false)
-
-		expect(
-			adminPluginsShouldRevalidate({
-				currentUrl: new URL('http://localhost/admin/plugins'),
-				nextUrl: new URL('http://localhost/admin/plugins?plugin=cache'),
-				currentParams: {},
-				nextParams: {},
-				defaultShouldRevalidate: true,
-			}),
-		).toBe(false)
-		expect(
-			adminPluginsShouldRevalidate({
-				currentUrl: new URL('http://localhost/admin/plugins?plugin=cache'),
-				nextUrl: new URL('http://localhost/admin/plugins?plugin=cache'),
-				currentParams: {},
-				nextParams: {},
-				defaultShouldRevalidate: true,
-			}),
-		).toBe(true)
-		expect(
-			adminPluginsShouldRevalidate({
-				currentUrl: new URL('http://localhost/admin/plugins?plugin=cache'),
-				nextUrl: new URL('http://localhost/admin/plugins?plugin=cache&status=failed'),
-				currentParams: {},
-				nextParams: {},
-				defaultShouldRevalidate: true,
-			}),
-		).toBe(false)
 	})
 
 	it('handles fetchAdminRuntimeJson and mutateAdminRuntimeJson status mapping', async () => {
@@ -1070,9 +1041,9 @@ describe('admin-catalog helpers', () => {
 			{},
 		)
 		expect(configTarget).toMatchObject({
-			primary: '邮件投递',
+			primary: '邮件',
 			secondary: 'mail',
-			to: '/admin/plugins?plugin=mail',
+			to: '/admin/plugins/mail',
 		})
 	})
 })

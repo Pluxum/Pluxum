@@ -108,7 +108,7 @@ describe('recalled plugins', () => {
 	it('names a stopped malicious plugin and links to it', async () => {
 		await render(<MaliciousPlugins alerts={[ALERT]} />)
 		expect(text()).toContain('模块 问候 v1.1.0 被确认为恶意模块，已停用')
-		expect(container.querySelector('a')?.getAttribute('href')).toBe('/admin/plugins?plugin=greeter')
+		expect(container.querySelector('a')?.getAttribute('href')).toBe('/admin/plugins/greeter')
 	})
 
 	it('says when a malicious plugin still runs', async () => {

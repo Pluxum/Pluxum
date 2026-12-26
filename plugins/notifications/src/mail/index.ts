@@ -123,6 +123,7 @@ export class ForumMailPlugin extends definePlugin({
 	provides: 'mail',
 	config: ForumMailConfig,
 	database: mailTables,
+	sudo: { config: true },
 }) {
 	private transport: Transporter | undefined
 	private transactionalQueue!: MailQueue

@@ -31,7 +31,7 @@ function templateField(
 		.default(fallback)
 		.meta({
 			title: label,
-			description: `留空用默认。可用：${tokens}`,
+			description: `可用：${tokens}`,
 			'x-ui':
 				rows === undefined
 					? { placeholder: fallback }
@@ -54,7 +54,7 @@ function optionalTemplateField(
 		.optional()
 		.meta({
 			title: label,
-			description: `留空用默认。可用：${tokens}`,
+			description: `可用：${tokens}`,
 			'x-ui':
 				rows === undefined
 					? { placeholder: fallback }
@@ -119,7 +119,7 @@ export const ForumMailConfig = z.object({
 		.default(false)
 		.meta({
 			title: '发送邮件',
-			'x-ui': { widget: 'switch' },
+			'x-ui': { widget: 'switch', moduleSwitch: true },
 		}),
 	host: z
 		.string()

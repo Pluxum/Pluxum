@@ -206,7 +206,14 @@ export function AdminSudoButton({
 }
 
 /** Whether sensitive changes are unlocked, and the dialog that unlocks them. */
-export function AdminSudoPanel({ sudo }: { sudo: AdminSudoController }) {
+export function AdminSudoPanel({
+	sudo,
+	quiet = false,
+}: {
+	sudo: AdminSudoController
+	/** Only the dialog and what the last verification said, without the status line. */
+	quiet?: boolean
+}) {
 	const { t } = useLingui()
 	const [password, setPassword] = useState('')
 	const { canOidc, canPassword, oidcLabel, status } = sudo
@@ -215,102 +222,120 @@ export function AdminSudoPanel({ sudo }: { sudo: AdminSudoController }) {
 		if (await sudo.submitPassword(password)) setPassword('')
 	}
 
+	const statusLine = (
+		<div className="flex flex-wrap items-center gap-2">
+			<KeyRound aria-hidden size={14} className="text-ink-weak shrink-0" />
+			<Tag tone={status.active ? 'success' : 'neutral'}>
+				{status.active ? t`已解锁` : t`未解锁`}
+			</Tag>
+			{status.active && status.remainingMs > 0 && (
+				<span className="text-ink-faint text-meta tabular-nums">
+					{Math.max(1, Math.ceil(status.remainingMs / 60_000))} min
+				</span>
+			)}
+			<span className="text-ink-weak text-meta">
+				{status.active ? (
+					status.method === 'oidc' ? (
+						<Trans>{oidcLabel} 验证</Trans>
+					) : (
+						<Trans>密码验证</Trans>
+					)
+				) : canOidc && !canPassword ? (
+					<Trans>敏感改动需要经 {oidcLabel} 验证</Trans>
+				) : canPassword ? (
+					<Trans>敏感改动需要验证身份</Trans>
+				) : (
+					<Trans>无可用的验证方式</Trans>
+				)}
+			</span>
+			<AdminSudoButton sudo={sudo} className="ml-auto" />
+		</div>
+	)
+	const dialog = (
+		<DialogModal
+			isOpen={sudo.passwordOpen}
+			onOpenChange={(open) => {
+				if (!sudo.passwordPending) sudo.setPasswordOpen(open)
+			}}
+			title={t`验证身份`}
+			onSubmit={canPassword ? (event) => void submit(event) : undefined}
+			footer={
+				<>
+					<Button
+						type="button"
+						tone="ghost"
+						isDisabled={sudo.passwordPending}
+						onPress={() => sudo.setPasswordOpen(false)}
+					>
+						<Trans>取消</Trans>
+					</Button>
+					{canOidc && (
+						<Button
+							type="button"
+							tone="secondary"
+							isPending={sudo.oidcPending}
+							onPress={() => void sudo.startOidc()}
+						>
+							<Trans>通过 {oidcLabel} 验证</Trans>
+						</Button>
+					)}
+					{canPassword && (
+						<Button
+							type="submit"
+							tone="primary"
+							isPending={sudo.passwordPending}
+							isDisabled={password.length === 0}
+						>
+							<Trans>确认验证</Trans>
+						</Button>
+					)}
+				</>
+			}
+		>
+			<div className="flex flex-col gap-3">
+				{canPassword ? (
+					<input
+						type="password"
+						autoFocus
+						value={password}
+						autoComplete="current-password"
+						onChange={(event) => setPassword(event.currentTarget.value)}
+						aria-label={t`当前账号密码`}
+						placeholder={t`当前账号密码`}
+						className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent w-full border outline-none"
+					/>
+				) : (
+					<p className="text-ink-weak text-meta">
+						<Trans>
+							当前账号需要通过 {oidcLabel} 完成验证，未保存的非密钥配置会尝试暂存并在返回后恢复。
+						</Trans>
+					</p>
+				)}
+				{sudo.error && <span className="text-danger text-meta">{sudo.error}</span>}
+			</div>
+		</DialogModal>
+	)
+	if (quiet) {
+		return (
+			<>
+				{sudo.callbackNotice && (
+					<Notice tone={sudo.callbackNotice.tone}>
+						<span className="text-meta">{sudo.callbackNotice.message}</span>
+					</Notice>
+				)}
+				{dialog}
+			</>
+		)
+	}
 	return (
 		<Panel className="border-line-soft flex flex-col gap-2.5 border px-3.5 py-2.5">
-			<div className="flex flex-wrap items-center gap-2">
-				<KeyRound aria-hidden size={14} className="text-ink-weak shrink-0" />
-				<Tag tone={status.active ? 'success' : 'neutral'}>
-					{status.active ? t`已解锁` : t`未解锁`}
-				</Tag>
-				{status.active && status.remainingMs > 0 && (
-					<span className="text-ink-faint text-meta tabular-nums">
-						{Math.max(1, Math.ceil(status.remainingMs / 60_000))} min
-					</span>
-				)}
-				<span className="text-ink-weak text-meta">
-					{status.active ? (
-						status.method === 'oidc' ? (
-							<Trans>{oidcLabel} 验证</Trans>
-						) : (
-							<Trans>密码验证</Trans>
-						)
-					) : canOidc && !canPassword ? (
-						<Trans>改动配置、密钥和安装模块需经 {oidcLabel} 验证</Trans>
-					) : canPassword ? (
-						<Trans>改动配置、密钥和安装模块需验证身份</Trans>
-					) : (
-						<Trans>无可用的验证方式</Trans>
-					)}
-				</span>
-				<AdminSudoButton sudo={sudo} className="ml-auto" />
-			</div>
+			{statusLine}
 			{sudo.callbackNotice && (
 				<Notice tone={sudo.callbackNotice.tone}>
 					<span className="text-meta">{sudo.callbackNotice.message}</span>
 				</Notice>
 			)}
-			<DialogModal
-				isOpen={sudo.passwordOpen}
-				onOpenChange={(open) => {
-					if (!sudo.passwordPending) sudo.setPasswordOpen(open)
-				}}
-				title={t`验证身份`}
-				onSubmit={canPassword ? (event) => void submit(event) : undefined}
-				footer={
-					<>
-						<Button
-							type="button"
-							tone="ghost"
-							isDisabled={sudo.passwordPending}
-							onPress={() => sudo.setPasswordOpen(false)}
-						>
-							<Trans>取消</Trans>
-						</Button>
-						{canOidc && (
-							<Button
-								type="button"
-								tone="secondary"
-								isPending={sudo.oidcPending}
-								onPress={() => void sudo.startOidc()}
-							>
-								<Trans>通过 {oidcLabel} 验证</Trans>
-							</Button>
-						)}
-						{canPassword && (
-							<Button
-								type="submit"
-								tone="primary"
-								isPending={sudo.passwordPending}
-								isDisabled={password.length === 0}
-							>
-								<Trans>确认验证</Trans>
-							</Button>
-						)}
-					</>
-				}
-			>
-				<div className="flex flex-col gap-3">
-					{canPassword ? (
-						<input
-							type="password"
-							autoFocus
-							value={password}
-							autoComplete="current-password"
-							onChange={(event) => setPassword(event.currentTarget.value)}
-							aria-label={t`当前账号密码`}
-							placeholder={t`当前账号密码`}
-							className="input border-line bg-page text-ink-strong hover:border-ink-weak focus:border-accent w-full border outline-none"
-						/>
-					) : (
-						<p className="text-ink-weak text-meta">
-							<Trans>
-								当前账号需要通过 {oidcLabel} 完成验证，未保存的非密钥配置会尝试暂存并在返回后恢复。
-							</Trans>
-						</p>
-					)}
-					{sudo.error && <span className="text-danger text-meta">{sudo.error}</span>}
-				</div>
-			</DialogModal>
+			{dialog}
 			{!sudo.passwordOpen && sudo.error && (
 				<span className="text-danger w-full text-meta">{sudo.error}</span>
 			)}

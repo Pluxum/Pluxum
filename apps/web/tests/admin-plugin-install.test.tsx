@@ -199,7 +199,7 @@ describe('install review page', () => {
 				},
 			},
 		])
-		expect(address()).toBe('/admin/plugins?plugin=greeter')
+		expect(address()).toBe('/admin/plugins/greeter')
 	})
 
 	it('needs a consent for a fresh release and for SQL that can lose data', async () => {
@@ -310,7 +310,7 @@ describe('install review page', () => {
 			'/api/forum/admin/sudo',
 			'/api/forum/admin/plugin-reviews/r1/confirm',
 		])
-		expect(address()).toBe('/admin/plugins?plugin=greeter')
+		expect(address()).toBe('/admin/plugins/greeter')
 	})
 
 	it('returns to the review page unlocked after OIDC sudo re-authentication', async () => {

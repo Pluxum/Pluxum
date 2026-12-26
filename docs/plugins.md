@@ -104,16 +104,44 @@ export const ExampleConfig = z.object({
 })
 ```
 
-- Password fields declared with `'x-ui': { widget: 'password' }` appear directly in `/admin/plugins`
-  and are stored encrypted in `pluxum.secrets`.
+- Password fields declared with `'x-ui': { widget: 'password' }` appear on the module's page
+  (`/admin/plugins/<id>`) and are stored encrypted in `pluxum.secrets`.
 - Set `'x-ui': { secretTarget: '<secret-key>' }` on any field that controls where a secret is sent
   (e.g. SMTP host, OIDC issuer, LLM base URL). Changing that field while the secret is already stored
   requires re-entering the secret (`422 SECRET_REENTRY_REQUIRED`).
-- Updating any plugin config requires sudo (`SUDO_REQUIRED`). Secrets are saved before config is
-  applied, and secret-only updates reload running plugins.
+- Secrets are saved before config is applied, and secret-only updates reload running plugins.
 - Without `this.ctx.onConfigChange`, a config change restarts the plugin and its running dependents
   (and rolls back cleanly if startup fails). With a listener, read `this.ctx.config` dynamically
   instead of caching it in a field.
+- `'x-ui': { moduleSwitch: true }` marks a boolean that is the module's own on/off. It gets no field
+  of its own: the switch at the top of the module's page turns it together with the module.
+- `'x-ui': { requires: ['<field path>'] }` on a boolean lists booleans that must be on for it; the
+  form turns them on and off together. The plugin still has to check this itself.
+- `'x-ui': { widget: 'boards' }` picks boards by name. The field holds their slugs, as a list or as
+  `a,b` in a string.
+
+### Sudo and switching a module off
+
+Sudo is the admin verifying their identity again. Writing a secret always needs it, and so does any
+config change to an installed (not built-in) plugin or to one without a config schema. A built-in
+plugin says which of its other changes need it:
+
+```ts
+definePlugin({
+	id: 'forum-example',
+	config: ExampleConfig,
+	// Any config change, switching it on, switching it off. Leave out what needs none.
+	sudo: { config: true, enable: true, disable: true },
+})
+```
+
+- `'x-ui': { sudo: true }` asks only when that field changes. A `secretTarget` field asks without
+  saying so.
+- Switching off a plugin also needs sudo when a plugin it would stop along with it says
+  `sudo.disable`.
+- `this.ctx.onBeforeDisable(guard)` lets a plugin refuse to be switched off: the guard returns
+  `{ code, message }` to refuse (the admin sees it, `409`) or `null` to allow. It also stands when
+  the plugin would stop along with one it needs. Uninstalling and safety recalls do not ask.
 
 ## Actions and routes
 
@@ -214,7 +242,7 @@ defineWebPlugins({
 ```
 
 When multiple running extensions replace the same component, the site owner can select which one to
-use in `/admin/plugins`; otherwise the extension ID sorting first wins and the host logs a warning.
+use in `/admin/ops`; otherwise the extension ID sorting first wins and the host logs a warning.
 
 ## Testing
 

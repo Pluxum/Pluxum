@@ -246,6 +246,7 @@ export class ForumAccountsPlugin extends definePlugin({
 	provides: 'accounts',
 	config: ForumAccountsConfig,
 	database: accountsTables,
+	sudo: { config: true, enable: true, disable: true },
 }) {
 	/** Forum users whose address is not confirmed yet, so the permission policy stays synchronous. */
 	private unverified = new Set<string>()
@@ -276,6 +277,14 @@ export class ForumAccountsPlugin extends definePlugin({
 				throw new Error(guard.reason)
 			}
 			this.forceEnabledFallback = false
+		})
+
+		// Switching the whole module off takes password sign-in with it, like `enabled: false`.
+		this.ctx.onBeforeDisable(async () => {
+			const guard = await this.checkCanDisable()
+			return guard.ok
+				? null
+				: { code: 'sign_in_lockout', message: '请先接入外部账号登录，否则管理员会进不来' }
 		})
 
 		const auth = this.auth
