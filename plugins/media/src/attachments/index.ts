@@ -70,6 +70,7 @@ export const ForumAttachmentsConfig = z.object({
 		.meta({
 			title: '存储桶',
 			description: '保留以兼容旧配置',
+			'x-ui': { sudo: true },
 		}),
 	quotaMiB: z.number().int().min(1).max(100_000).default(DEFAULT_QUOTA_MIB).meta({
 		title: '每账号附件配额（MiB）',

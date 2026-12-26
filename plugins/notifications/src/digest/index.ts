@@ -42,11 +42,9 @@ const MAIL_BATCH = 5
 export const ForumDigestConfig = z.object({
 	awayThresholdHours: z.number().int().min(1).max(720).default(72).meta({
 		title: '触发回顾的离开小时数',
-		description: '离开超过该时长且有值得看的内容时，首页展示「你离开期间」',
 	}),
 	recapCooldownDays: z.number().int().min(0).max(90).default(7).meta({
 		title: '两次回顾的最短间隔天数',
-		description: '间隔内再次回来不展示',
 	}),
 	weeklyEnabled: z
 		.boolean()
@@ -54,7 +52,7 @@ export const ForumDigestConfig = z.object({
 		.meta({ title: '开启摘要邮件', 'x-ui': { widget: 'switch' } }),
 	emailAwayDays: z.number().int().min(1).max(90).default(7).meta({
 		title: '发送摘要邮件的离开天数',
-		description: '一直未回来时间隔逐次翻倍，连发 3 封后停止',
+		description: '最多连发 3 封',
 	}),
 	emailHour: z.number().int().min(0).max(23).default(9).meta({
 		title: '摘要邮件发送时刻',

@@ -58,12 +58,15 @@ Site administration lives at `https://<PLUXUM_DOMAIN>/admin` inside the forum it
   footer, and categories.
 - **Users & roles** (`/admin/users`, `/admin/roles/*`, `/admin/check`): user accounts, role
   assignments, permissions, and effective permission inspection.
-- **Plugins & secrets** (`/admin/plugins`): enable/disable plugins, edit plugin config, and set
-  encrypted secrets directly from the plugin config form (for example SMTP password in `mail`, OIDC
-  client secret in `auth`, and LLM API key in `agents`). Saving any plugin config requires a fresh
-  sudo check, and changing a field that targets a stored secret (such as SMTP host, OIDC issuer, or
-  LLM base URL) requires re-entering that secret so credentials are never silently sent to a new
-  endpoint.
+- **Modules & secrets** (`/admin/plugins/<id>`, each module listed in the admin sidebar, in groups
+  admins can arrange): switch the module on or off, edit its config, and set encrypted secrets
+  directly from the form (for example SMTP password in `mail`, OIDC client secret in `auth`, and LLM
+  API key in `agents`). Sensitive changes (secrets, server addresses, sign-in, admins, installed
+  plugins' config, switching off accounts, moderation or federation) ask for a fresh sudo check, and
+  changing a field that targets a stored secret (such as SMTP host, OIDC issuer, or LLM base URL)
+  requires re-entering that secret so credentials are never silently sent to a new endpoint.
+- **Operations** (`/admin/ops`): maintenance actions, which plugin draws a replaceable component, and
+  the safety list.
 
 Runtime configuration and encrypted plugin secrets (`pluxum.config`, `pluxum.secrets`) are stored
 in PostgreSQL; secrets are envelope-encrypted with X25519 JWE using the keyring file at
@@ -81,7 +84,7 @@ To use a different registry, set both `PLUXUM_SAFETY_LIST_URL` and `PLUXUM_SAFET
 Pluxum downloads the list at startup and every six hours and compares it with the installed plugins
 itself; it never tells the registry what is installed. When the registry is unreachable, the last
 list stays in use. A recalled version can no longer be installed. An installed plugin recalled as
-malicious is stopped and its data kept, unless an admin turned that off in `/admin/plugins`. It had
+malicious is stopped and its data kept, unless an admin turned that off in `/admin/ops`. It had
 access to the whole site while it ran: restart Pluxum afterwards and change the database password and
 the other secrets.
 

@@ -1,23 +1,14 @@
 import type { AdminRoleDto, AdminRolesDto, RoleI18n } from '@pluxum/domain'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { IMPLIED_ROLES, useAdminChange, useRoleName } from '../../lib/admin'
-import { Button, FormError, ConfirmDialog, Notice } from '@pluxum/ui'
+import { Button, FormError, ConfirmDialog, Notice, Tag } from '@pluxum/ui'
+import { RoleDot } from '../forum/role-manager'
 import { LeaveGuard } from '../leave-guard'
 import { Check } from './fields'
 import { equalI18n, LocalizedFieldsEditor, normalizeI18nPayload } from './localized-fields'
-
-const COLORS = [
-	'#e03131',
-	'#e8590c',
-	'#f08c00',
-	'#2f9e44',
-	'#0c8599',
-	'#1971c2',
-	'#6741d9',
-	'#868e96',
-] as const
+import { RoleColor } from './role-color'
 
 /** The role and every role that inherits it, none of which it may inherit. */
 function descendantsOf(roles: AdminRolesDto['roles'], rootId: string): Set<string> {
@@ -65,6 +56,8 @@ export function RoleForm({
 	const [removing, setRemoving] = useState(false)
 	const [savedNotice, setSavedNotice] = useState(false)
 	const [weightError, setWeightError] = useState<string | undefined>()
+	// Creating or deleting leaves the page with the fields still filled; that is not a loss.
+	const released = useRef(false)
 	const builtIn = role?.builtIn === true
 	const { min } = view.weightRange
 	const { viewer } = view
@@ -130,6 +123,7 @@ export function RoleForm({
 		// The API answers with the role it saved.
 		const saved = result.value
 		if (typeof saved === 'object' && saved !== null && 'id' in saved) {
+			if (role === undefined) released.current = true
 			onSaved?.(String(saved.id))
 		}
 	}
@@ -224,29 +218,16 @@ export function RoleForm({
 					<legend className="label mb-1">
 						<Trans>颜色</Trans>
 					</legend>
-					<div className="flex flex-wrap items-center gap-1.5">
-						<Button
-							size="sm"
-							type="button"
-							tone={color === null ? 'secondary' : 'ghost'}
-							aria-pressed={color === null}
-							onPress={() => setColor(null)}
-						>
-							<Trans>默认</Trans>
-						</Button>
-						{[...new Set([...COLORS, ...(color === null ? [] : [color])])].map((swatch) => (
-							<button
-								key={swatch}
-								type="button"
-								aria-label={swatch}
-								aria-pressed={color === swatch}
-								onClick={() => setColor(swatch)}
-								className={`size-6 cursor-pointer rounded-[2px] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--c-accent)] ${
-									color === swatch ? 'ring-ink-strong ring-2' : ''
-								}`}
-								style={{ backgroundColor: swatch }}
-							/>
-						))}
+					<RoleColor value={color} onChange={setColor} />
+					{/* How the badge reads beside a name, on the theme in use. */}
+					<div className="mt-2 flex items-center gap-2">
+						<span className="text-ink-faint text-micro">
+							<Trans>预览</Trans>
+						</span>
+						<Tag tone="accent">
+							<RoleDot role={{ color }} />
+							{name.trim() || t`角色名称`}
+						</Tag>
 					</div>
 				</fieldset>
 				<Check label={t`在用户名旁显示徽章`} checked={badge} onChange={setBadge} />
@@ -277,6 +258,7 @@ export function RoleForm({
 				)}
 				<LeaveGuard
 					dirty={dirty}
+					released={released}
 					onDiscard={() => {
 						setName(role?.name ?? '')
 						setDescription(role?.description ?? '')
@@ -324,7 +306,10 @@ export function RoleForm({
 							'DELETE',
 							`/admin/roles/${encodeURIComponent(role.id)}`,
 							undefined,
-							onDeleted,
+							async () => {
+								released.current = true
+								await onDeleted?.()
+							},
 						)
 					}
 				/>

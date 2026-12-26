@@ -35,7 +35,7 @@ export const ForumOgConfig = z.object({
 		.meta({
 			title: '字体文件',
 			description: '服务器路径，叠加 FONT_FILES 环境变量',
-			'x-ui': { itemLabel: '字体路径', addLabel: '添加字体' },
+			'x-ui': { itemLabel: '字体路径', addLabel: '添加字体', sudo: true },
 		}),
 })
 export type ForumOgConfig = z.infer<typeof ForumOgConfig>

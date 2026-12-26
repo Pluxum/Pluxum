@@ -304,10 +304,17 @@ export function sourceText(i18n: I18n, source: PermissionSource | null, names: N
 		return tm(i18n)`${role}的默认权限`
 	}
 	const scope = scopeName(i18n, source.categoryId, names)
-	const pattern = source.pattern
-	if (source.kind === 'user') return tm(i18n)`账号授权（${scope}，${pattern}）`
+	// A wildcard is something an operator typed; an exact node is the row itself, not repeated.
+	const pattern = source.pattern.endsWith('*') ? source.pattern : null
+	if (source.kind === 'user') {
+		return pattern === null
+			? tm(i18n)`账号授权（${scope}）`
+			: tm(i18n)`账号授权（${scope}，${pattern}）`
+	}
 	const role = names.role(source.roleId)
-	return tm(i18n)`${role}的授权（${scope}，${pattern}）`
+	return pattern === null
+		? tm(i18n)`${role}的授权（${scope}）`
+		: tm(i18n)`${role}的授权（${scope}，${pattern}）`
 }
 
 const TIER_NAMES = {

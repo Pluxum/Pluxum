@@ -12,6 +12,7 @@ import {
 	type PluginLogger,
 	type PluxumPluginClass,
 	type Services,
+	type DisableRefusal,
 } from '@pluxum/sdk'
 import type pino from 'pino'
 import { z } from 'zod'
@@ -252,10 +253,12 @@ interface InternalPluginEntry {
 	missingDependencies?: string[]
 	disposers: Array<() => void | Promise<void>>
 	configListeners: ConfigListener[]
+	disableGuards: DisableGuard[]
 	liveConfigRef?: { current: unknown }
 }
 
 type ConfigListener = (next: unknown, prev: unknown) => void | Promise<void>
+type DisableGuard = () => DisableRefusal | null | Promise<DisableRefusal | null>
 
 function requirePluginClass(
 	value: unknown,
@@ -437,6 +440,27 @@ function secretTargetsOf(schema: unknown, path: readonly string[] = []): SecretT
 			secretTargetsOf(child, [...path, name]),
 		),
 		...branches.flatMap((branch) => secretTargetsOf(branch, path)),
+	]
+}
+
+/** The paths of the fields that say `sudo` or `secretTarget`; `[]` is the whole config. */
+function sudoPathsOf(schema: unknown, path: readonly string[] = []): (readonly string[])[] {
+	const node = toPlainRecord(schema)
+	if (!node) return []
+	const hints = toPlainRecord(node['x-ui'])
+	if (hints?.sudo === true || typeof hints?.secretTarget === 'string') return [path]
+	// A list or a map is compared as a whole.
+	if ([node.items, node.additionalProperties].some((each) => sudoPathsOf(each).length > 0)) {
+		return [path]
+	}
+	const branches = [node.anyOf, node.oneOf, node.allOf].flatMap((list) =>
+		Array.isArray(list) ? list : [],
+	)
+	return [
+		...Object.entries(toPlainRecord(node.properties) ?? {}).flatMap(([name, child]) =>
+			sudoPathsOf(child, [...path, name]),
+		),
+		...branches.flatMap((branch) => sudoPathsOf(branch, path)),
 	]
 }
 
@@ -729,6 +753,63 @@ export class PluxumRuntime {
 		})
 	}
 
+	/**
+	 * The first refusal among the plugins switching `id` off would stop. Admin-initiated switching
+	 * asks this; a safety recall or an uninstall does not.
+	 */
+	async disableRefusal(id: string): Promise<DisableRefusal | null> {
+		const guards = [id, ...this.requiredDependents(id)].flatMap(
+			(each) => this.plugins.get(each)?.disableGuards ?? [],
+		)
+		let refusal: DisableRefusal | null = null
+		await runSequential(guards, async (guard) => {
+			refusal ??= await guard()
+		})
+		return refusal
+	}
+
+	/** Whether switching `id` on or off needs sudo. */
+	toggleNeedsSudo(id: string, on: boolean): boolean {
+		const touched = on ? [id] : [id, ...this.requiredDependents(id)]
+		return touched.some(
+			(each) => this.plugins.get(each)?.spec.sudo?.[on ? 'enable' : 'disable'] === true,
+		)
+	}
+
+	/**
+	 * Whether this config change needs sudo: it writes a secret, the plugin was installed (its config
+	 * may hold anything) or has no schema, or a `sudo` field changes.
+	 */
+	async configNeedsSudo(id: string, rawConfig: unknown, secretCount: number): Promise<boolean> {
+		const entry = this.requireEntry(id)
+		const { spec } = entry
+		if (secretCount > 0 || entry.source !== 'builtin' || spec.sudo?.config === true) {
+			return true
+		}
+		if (!spec.config) return true
+		if (rawConfig === undefined) return false
+		const jsonSchema = toJsonSchemaSafe(spec.config)
+		// Unreadable, so there is no telling which fields are sensitive.
+		if (!jsonSchema) return true
+		const paths = sudoPathsOf(jsonSchema)
+		if (paths.length === 0) return false
+		let next: unknown
+		try {
+			next = await validatePluginConfig(spec.config, rawConfig)
+		} catch {
+			// Refused before anything is written.
+			return false
+		}
+		const stored = await this.configStore.get(id)
+		let current: unknown
+		try {
+			current = stored ? await validatePluginConfig(spec.config, stored.value) : entry.parsedConfig
+		} catch {
+			return true
+		}
+		return paths.some((path) => !isDeepStrictEqual(valueAt(next, path), valueAt(current, path)))
+	}
+
 	async disablePlugin(id: string, actorId?: string | null): Promise<RegisteredPluginRecord> {
 		return this.serialize(async () => {
 			const entry = this.requireEntry(id)
@@ -1002,6 +1083,7 @@ export class PluxumRuntime {
 			web,
 			disposers: [],
 			configListeners: [],
+			disableGuards: [],
 		})
 	}
 
@@ -1511,6 +1593,13 @@ export class PluxumRuntime {
 					if (idx !== -1) entry.configListeners.splice(idx, 1)
 				}
 			},
+			onBeforeDisable(guard) {
+				entry.disableGuards.push(guard)
+				return () => {
+					const idx = entry.disableGuards.indexOf(guard)
+					if (idx !== -1) entry.disableGuards.splice(idx, 1)
+				}
+			},
 			secrets: {
 				get: (key) => secretStore.get(pluginId, key),
 				set: (key, plaintext) => secretStore.set(pluginId, key, plaintext),
@@ -1553,6 +1642,7 @@ export class PluxumRuntime {
 		entry.missingDependencies = undefined
 		entry.disposers = []
 		entry.configListeners = []
+		entry.disableGuards = []
 
 		try {
 			const missingReq = (entry.spec.inject ?? []).filter((service) => {
@@ -1653,6 +1743,7 @@ export class PluxumRuntime {
 		await this.jobsManager.disposePlugin(entry.id)
 		this.secretStore.clearPluginCache(entry.id)
 		entry.configListeners = []
+		entry.disableGuards = []
 		entry.liveConfigRef = undefined
 	}
 

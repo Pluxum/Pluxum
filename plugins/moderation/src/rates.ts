@@ -77,6 +77,7 @@ export class ForumRatesPlugin extends definePlugin({
 	id: 'rates',
 	inject: ['forum'],
 	config: ForumRatesConfig,
+	sudo: { disable: true },
 }) {
 	override setup(): void {
 		const forum: ForumApi = this.forum

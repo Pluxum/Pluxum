@@ -8,6 +8,7 @@ import {
 	type Logout,
 } from '../../src/index.ts'
 import type {
+	AdminPermissionCheckDto,
 	CategoryDto,
 	CategoryThreadsDto,
 	MetaDto,
@@ -750,13 +751,26 @@ describe('ext ingress', () => {
 			await admin.call('POST', '/admin/roles', { name: 'X' }, { origin: 'https://evil.test' }),
 		).toEqual({ status: 403, body: error('forbidden', 'request.cross_site') })
 
-		expect(
-			await admin.call('POST', '/admin/permissions/check', {
-				target: { kind: 'user', userId: moderator.id },
-				node: 'admin.access',
-				categoryId: null,
-			}),
-		).toMatchObject({ status: 200, body: { allowed: true, resolution: { value: true } } })
+		const checked = await admin.ok<AdminPermissionCheckDto>('POST', '/admin/permissions/check', {
+			target: { kind: 'user', userId: moderator.id },
+			categoryId: null,
+		})
+		expect(checked.subject.roles).toContain('moderator')
+		expect(checked.results.find((result) => result.node === 'admin.access')).toMatchObject({
+			allowed: true,
+			resolution: { value: true },
+		})
+		// A guest gets every node's answer too, with nothing that needs an account.
+		const guest = await admin.ok<AdminPermissionCheckDto>('POST', '/admin/permissions/check', {
+			target: { kind: 'guest' },
+			categoryId: null,
+		})
+		expect(guest.results.map((result) => result.node)).toEqual(
+			checked.results.map((result) => result.node),
+		)
+		expect(guest.results.filter((result) => result.allowed).map((result) => result.node)).toEqual([
+			'category.view',
+		])
 
 		// Anyone may fetch a default avatar, for good: the mail that shows one has no session.
 		const picture = (file: string) =>

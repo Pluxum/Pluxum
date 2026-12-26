@@ -214,26 +214,23 @@ const move = (current: string, next: string, formMethod?: 'GET' | 'POST') =>
 	onlyPanelChanged({ ...args(current, next), formMethod })
 
 describe('panels of a page', () => {
-	it('leaves the open plugin out of the page', () => {
-		expect(pageKeyOf('/admin/plugins', '?plugin=core')).toBe('/admin/plugins')
-		expect(pageKeyOf('/admin/plugins', '?q=a&plugin=core')).toBe('/admin/plugins')
+	it('leaves what only filters or opens a panel out of the page', () => {
+		expect(pageKeyOf('/admin/plugins', '?status=failed')).toBe('/admin/plugins')
 		expect(pageKeyOf('/market/p/hello', '?q=hi&page=2')).toBe('/market/p/hello')
 		expect(pageKeyOf('/search', '?plugin=core')).toBe('/search?plugin=core')
 	})
 
-	it('knows a navigation that only opens, switches or closes one', () => {
-		expect(move('/admin/plugins', '/admin/plugins?plugin=core')).toBe(true)
-		expect(move('/admin/plugins?plugin=core', '/admin/plugins?plugin=tags')).toBe(true)
-		expect(move('/admin/plugins?plugin=core', '/admin/plugins')).toBe(true)
-		// The list is filtered in the browser.
-		expect(move('/admin/plugins', '/admin/plugins?q=a&status=failed')).toBe(true)
+	it('knows a navigation that only filters the list', () => {
+		expect(move('/admin/plugins', '/admin/plugins?status=failed')).toBe(true)
+		expect(move('/admin/plugins?status=failed', '/admin/plugins?status=running')).toBe(true)
+		expect(move('/admin/plugins?status=failed', '/admin/plugins')).toBe(true)
 	})
 
 	it('still loads for anything else', () => {
-		expect(move('/admin/plugins?plugin=core', '/admin/plugins?page=2&plugin=core')).toBe(false)
-		expect(move('/admin/plugins?plugin=core', '/admin/plugins?plugin=core')).toBe(false)
-		expect(move('/admin/plugins', '/admin/plugins?plugin=core', 'POST')).toBe(false)
-		expect(move('/admin/site', '/admin/plugins?plugin=core')).toBe(false)
+		expect(move('/admin/plugins', '/admin/plugins?plugin=core')).toBe(false)
+		expect(move('/admin/plugins?status=failed', '/admin/plugins?status=failed')).toBe(false)
+		expect(move('/admin/plugins', '/admin/plugins?status=failed', 'POST')).toBe(false)
+		expect(move('/admin/site', '/admin/plugins?status=failed')).toBe(false)
 	})
 })
 

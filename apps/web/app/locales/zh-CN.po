@@ -222,10 +222,6 @@ msgstr "{entity, select, category {版块} user {用户} post {帖子} thread {�
 msgid "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 msgstr "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 
-#: app/routes/admin-plugins.tsx
-msgid "{filteredCount} / {totalCount} 个模块"
-msgstr "{filteredCount} / {totalCount} 个模块"
-
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "{floor} 楼"
 msgstr "{floor} 楼"
@@ -265,6 +261,10 @@ msgstr "{hours} 小时 {mins} 分钟"
 #: app/lib/notices.ts
 msgid "{kind, select, unknown {未知用户} member {论坛成员} other {未知用户}}"
 msgstr "{kind, select, unknown {未知用户} member {论坛成员} other {未知用户}}"
+
+#: app/components/admin/module-nav.tsx
+msgid "{label} 所在分组"
+msgstr "{label} 所在分组"
 
 #: app/routes/admin-overview.tsx
 msgid "{label}：{statusLabel}"
@@ -359,7 +359,7 @@ msgstr "{noteCount} 动态"
 msgid "{oidcLabel} 验证"
 msgstr "{oidcLabel} 验证"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "{overrides} 项权限覆盖"
 msgstr "{overrides} 项权限覆盖"
 
@@ -379,7 +379,7 @@ msgstr "{posts} 回复"
 msgid "{posts} 帖"
 msgstr "{posts} 帖"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "{posts} 帖子"
 msgstr "{posts} 帖子"
 
@@ -392,10 +392,14 @@ msgid "{role}的授权（{scope}，{pattern}）"
 msgstr "{role}的授权（{scope}，{pattern}）"
 
 #: app/lib/admin.ts
+msgid "{role}的授权（{scope}）"
+msgstr "{role}的授权（{scope}）"
+
+#: app/lib/admin.ts
 msgid "{role}的默认权限"
 msgstr "{role}的默认权限"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "{scoped} 位分区成员"
 msgstr "{scoped} 位分区成员"
 
@@ -436,7 +440,7 @@ msgid "{threadCount} 主题"
 msgstr "{threadCount} 主题"
 
 #: app/components/hover/hover-cards.tsx
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "{threads} 主题"
 msgstr "{threads} 主题"
 
@@ -531,6 +535,10 @@ msgid "@提及"
 msgstr "@提及"
 
 #: app/lib/config-schema-i18n.ts
+msgid "/ 开头的站内路径，或完整链接"
+msgstr "/ 开头的站内路径，或完整链接"
+
+#: app/lib/config-schema-i18n.ts
 msgid "/c/general、https://… 或 mailto:…"
 msgstr "/c/general、https://… 或 mailto:…"
 
@@ -576,6 +584,10 @@ msgid "90 天"
 msgstr "90 天"
 
 #: app/lib/admin-catalog.ts
+msgid "ActivityPub"
+msgstr "ActivityPub"
+
+#: app/lib/admin-catalog.ts
 msgid "ActivityPub 联邦互通"
 msgstr "ActivityPub 联邦互通"
 
@@ -584,8 +596,8 @@ msgid "AI Bot 账号"
 msgstr "AI Bot 账号"
 
 #: app/lib/admin-catalog.ts
-msgid "AI 与机器人"
-msgstr "AI 与机器人"
+msgid "AI 与开发接口"
+msgstr "AI 与开发接口"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "AI 摘要"
@@ -681,8 +693,8 @@ msgid "OIDC Client Secret"
 msgstr "OIDC Client Secret"
 
 #: app/lib/config-schema-i18n.ts
-msgid "OIDC 用户标识（sub），登录即授管理员"
-msgstr "OIDC 用户标识（sub），登录即授管理员"
+msgid "OIDC 的 sub"
+msgstr "OIDC 的 sub"
 
 #: app/lib/admin-catalog.ts
 msgid "Open Graph 分享图"
@@ -859,10 +871,6 @@ msgstr "一对一私信"
 msgid "一段时间没来时，把错过的内容发到邮箱"
 msgstr "一段时间没来时，把错过的内容发到邮箱"
 
-#: app/lib/config-schema-i18n.ts
-msgid "一直未回来时间隔逐次翻倍，连发 3 封后停止"
-msgstr "一直未回来时间隔逐次翻倍，连发 3 封后停止"
-
 #: app/lib/hotkeys.ts
 msgid "上一个主题"
 msgstr "上一个主题"
@@ -908,9 +916,13 @@ msgstr "上次来访 <0/>"
 msgid "上次检查失败，仍在使用已有的清单：{0}"
 msgstr "上次检查失败，仍在使用已有的清单：{0}"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "上移 {name}"
 msgstr "上移 {name}"
+
+#: app/components/admin/module-nav.tsx
+msgid "上移分组 {name}"
+msgstr "上移分组 {name}"
 
 #: app/lib/config-schema-i18n.ts
 msgid "上限 20 MiB"
@@ -932,9 +944,13 @@ msgstr "下一张"
 msgid "下一页"
 msgstr "下一页"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "下移 {name}"
 msgstr "下移 {name}"
+
+#: app/components/admin/module-nav.tsx
+msgid "下移分组 {name}"
+msgstr "下移分组 {name}"
 
 #: app/lib/plugin-install.ts
 msgid "下载内容与 npm 公布的校验值不一致，已拒绝"
@@ -968,6 +984,7 @@ msgstr "不受写入限频"
 msgid "不受对方「谁能私信我」设置的限制"
 msgstr "不受对方「谁能私信我」设置的限制"
 
+#: app/components/admin/module-facts.tsx
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
 msgid "不可用"
@@ -1084,7 +1101,7 @@ msgstr "个人访问令牌（仅显示一次）"
 msgid "个人资料"
 msgstr "个人资料"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "中文名称无法自动生成标识，请填写英文或数字"
 msgstr "中文名称无法自动生成标识，请填写英文或数字"
 
@@ -1175,8 +1192,8 @@ msgid "主题收藏合集"
 msgstr "主题收藏合集"
 
 #: app/lib/admin-catalog.ts
-msgid "主题模式"
-msgstr "主题模式"
+msgid "主题玩法"
+msgstr "主题玩法"
 
 #: app/lib/permission-labels.ts
 msgid "主题锁定后不可"
@@ -1253,10 +1270,6 @@ msgstr "仅切换代码，已执行的数据库迁移不会撤销。"
 msgid "仅删除收藏夹，不影响其中的帖子。"
 msgstr "仅删除收藏夹，不影响其中的帖子。"
 
-#: app/routes/admin-plugins.tsx
-msgid "仅可配置"
-msgstr "仅可配置"
-
 #: app/lib/permission-labels.ts
 msgid "仅在限频设置里开启「豁免」时生效"
 msgstr "仅在限频设置里开启「豁免」时生效"
@@ -1281,7 +1294,7 @@ msgstr "仅影响新通知"
 msgid "仅提交这一条私信的内容与发送者供审核，版主无法查看会话中的其他消息。"
 msgstr "仅提交这一条私信的内容与发送者供审核，版主无法查看会话中的其他消息。"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "仅支持小写字母、数字和连字符"
 msgstr "仅支持小写字母、数字和连字符"
 
@@ -1349,11 +1362,6 @@ msgstr "令牌有效期"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "令牌权限范围"
 msgstr "令牌权限范围"
-
-#. placeholder {0}: disablingPlugin.dependents!.join('、')
-#: app/routes/admin-plugins.tsx
-msgid "以下依赖它的运行中模块也会一并停止：{0}"
-msgstr "以下依赖它的运行中模块也会一并停止：{0}"
 
 #: app/lib/admin-catalog.ts
 msgid "任务队列"
@@ -1453,6 +1461,14 @@ msgstr "使用"
 msgid "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
 msgstr "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调用发帖与搜索工具。"
 
+#: app/components/admin/module-facts.tsx
+msgid "依赖"
+msgstr "依赖"
+
+#: app/components/admin/module-facts.tsx
+msgid "依赖它的模块"
+msgstr "依赖它的模块"
+
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/social/src/web/messages/conversation.tsx
@@ -1460,7 +1476,7 @@ msgstr "使用下方生成的 plx_... 访问令牌作为 Bearer Token 即可调�
 #: app/components/admin/rows.tsx
 #: app/components/admin/save-bar.tsx
 #: app/components/forum/post.tsx
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "保存"
 msgstr "保存"
 
@@ -1480,7 +1496,7 @@ msgstr "保存失败，请稍后再试"
 msgid "保存标题"
 msgstr "保存标题"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/module-config.tsx
 msgid "保存模块配置失败，请稍后再试"
 msgstr "保存模块配置失败，请稍后再试"
 
@@ -1545,7 +1561,7 @@ msgstr "修改密码后，其他已登录设备将自动退出登录。"
 msgid "修改封禁"
 msgstr "修改封禁"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "修改标识会导致旧 /c/ 链接失效"
 msgstr "修改标识会导致旧 /c/ 链接失效"
 
@@ -1562,7 +1578,6 @@ msgid "值得一看"
 msgstr "值得一看"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
-#: app/routes/admin-plugins.tsx
 msgid "停用"
 msgstr "停用"
 
@@ -1578,15 +1593,6 @@ msgstr "停用后将吊销该 Bot 的全部访问令牌，其账号与历史发�
 msgid "停用模块"
 msgstr "停用模块"
 
-#. placeholder {0}: disablingPlugin.id
-#: app/routes/admin-plugins.tsx
-msgid "停用模块 {0}？"
-msgstr "停用模块 {0}？"
-
-#: app/routes/admin-plugins.tsx
-msgid "停用模块？"
-msgstr "停用模块？"
-
 #: app/routes/admin-overview.tsx
 msgid "停用清理"
 msgstr "停用清理"
@@ -1601,6 +1607,19 @@ msgstr "偶发峰值"
 #: app/routes/admin-user.tsx
 msgid "允许"
 msgstr "允许"
+
+#: app/components/admin/permission-check.tsx
+msgctxt "result"
+msgid "允许"
+msgstr "允许"
+
+#: app/components/admin/permission-check.tsx
+msgid "允许 {allowed}"
+msgstr "允许 {allowed}"
+
+#: app/components/admin/permission-check.tsx
+msgid "允许 {held} / {count}"
+msgstr "允许 {held} / {count}"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "允许多选"
@@ -1658,6 +1677,10 @@ msgstr "全部 (*)"
 msgid "全部 {count} 个版本"
 msgstr "全部 {count} 个版本"
 
+#: app/components/admin/permission-check.tsx
+msgid "全部 {total}"
+msgstr "全部 {total}"
+
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "全部已读"
 msgstr "全部已读"
@@ -1677,10 +1700,6 @@ msgstr "全部正常"
 #: app/routes/search.tsx
 msgid "全部版块"
 msgstr "全部版块"
-
-#: app/routes/admin-plugins.tsx
-msgid "全部状态"
-msgstr "全部状态"
 
 #: app/routes/admin-audit.tsx
 msgid "全部目标"
@@ -1719,6 +1738,7 @@ msgstr "公开投票人"
 msgid "公开日志"
 msgstr "公开日志"
 
+#: app/lib/admin-catalog.ts
 #: app/lib/permission-labels.ts
 msgid "关注"
 msgstr "关注"
@@ -1738,10 +1758,6 @@ msgstr "关注"
 msgctxt "verb"
 msgid "关注"
 msgstr "关注"
-
-#: app/lib/admin-catalog.ts
-msgid "关注关系"
-msgstr "关注关系"
 
 #: app/lib/permission-labels.ts
 msgid "关注或取消关注其他用户与版块"
@@ -1777,11 +1793,16 @@ msgstr "关注用户或版块后，新帖会出现在这里。"
 #: app/components/shell/shortcut-sheet.tsx
 #: app/lib/config-schema-i18n.ts
 #: app/routes/admin-market-plugin.tsx
+#: app/routes/admin-plugin.tsx
 #: app/routes/market-plugin.tsx
 #: app/routes/thread.tsx
 #: app/routes/user.tsx
 msgid "关闭"
 msgstr "关闭"
+
+#: app/routes/admin-plugin.tsx
+msgid "关闭「{title}」？"
+msgstr "关闭「{title}」？"
 
 #: app/lib/hotkeys.ts
 #: app/routes/thread.tsx
@@ -1820,10 +1841,6 @@ msgstr "关闭提示"
 msgid "关闭自动停用"
 msgstr "关闭自动停用"
 
-#: app/routes/admin-plugins.tsx
-msgid "关闭详情（Esc）"
-msgstr "关闭详情（Esc）"
-
 #: ../../plugins/notifications/src/web/notifications/panel.tsx
 msgid "关闭通知"
 msgstr "关闭通知"
@@ -1853,10 +1870,6 @@ msgstr "内容不能超过 {maxLength} 个字符"
 msgid "内容含违禁词"
 msgstr "内容含违禁词"
 
-#: app/lib/admin-catalog.ts
-msgid "内容审核"
-msgstr "内容审核"
-
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "内容已删除或不可见"
 msgstr "内容已删除或不可见"
@@ -1866,9 +1879,9 @@ msgstr "内容已删除或不可见"
 msgid "内容过长，到仓库查看完整 README"
 msgstr "内容过长，到仓库查看完整 README"
 
+#: app/components/admin/module-facts.tsx
 #: app/components/admin/replacement-choices.tsx
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 #: app/routes/admin-role.tsx
 msgid "内置"
 msgstr "内置"
@@ -1888,6 +1901,10 @@ msgstr "最多创建 {max} 个收藏夹"
 #: ../../packages/ui/src/api-errors.ts
 msgid "最多只能有 {max} 个{what}"
 msgstr "最多只能有 {max} 个{what}"
+
+#: app/lib/config-schema-i18n.ts
+msgid "最多连发 3 封"
+msgstr "最多连发 3 封"
 
 #: app/lib/config-schema-i18n.ts
 msgid "最大悬赏积分"
@@ -1975,13 +1992,10 @@ msgstr "出现错误"
 msgid "出错了"
 msgstr "出错了"
 
+#: app/lib/admin-catalog.ts
 #: app/routes/admin-site.tsx
 msgid "分享图"
 msgstr "分享图"
-
-#: app/lib/admin-catalog.ts
-msgid "分享图缓存"
-msgstr "分享图缓存"
 
 #: app/components/forum/note-card.tsx
 msgid "分享点什么…"
@@ -2013,6 +2027,14 @@ msgstr "分叉主题："
 msgid "分叉自 <0>{0} #{1}</0>"
 msgstr "分叉自 <0>{0} #{1}</0>"
 
+#: app/components/admin/module-nav.tsx
+msgid "分组名称"
+msgstr "分组名称"
+
+#: app/lib/admin-p4.ts
+msgid "分组已被别处修改，请重试"
+msgstr "分组已被别处修改，请重试"
+
 #: app/components/composer/rich-editor.tsx
 msgid "分隔线"
 msgstr "分隔线"
@@ -2041,10 +2063,6 @@ msgstr "切换到富文本模式？"
 #: app/components/admin/installed-versions.tsx
 msgid "切换到此版本"
 msgstr "切换到此版本"
-
-#: app/routes/admin-plugins.tsx
-msgid "切换模块状态失败，请稍后再试"
-msgstr "切换模块状态失败，请稍后再试"
 
 #: app/components/shell/mobile-stage-bar.tsx
 msgid "切换版块"
@@ -2109,9 +2127,10 @@ msgstr "创建群聊"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
+#: app/components/admin/module-nav.tsx
 #: app/components/admin/role-form.tsx
 #: app/components/forum/post.tsx
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "删除"
 msgstr "删除"
 
@@ -2135,32 +2154,30 @@ msgstr "删除任何回复"
 msgid "删除内容"
 msgstr "删除内容"
 
+#: app/components/admin/module-nav.tsx
+msgid "删除分组 {name}"
+msgstr "删除分组 {name}"
+
+#: app/components/admin/module-nav.tsx
+msgid "删除分组「{doomedName}」？"
+msgstr "删除分组「{doomedName}」？"
+
 #: app/components/composer/rich-editor.tsx
 msgid "删除列"
 msgstr "删除列"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
 msgid "删除密钥"
 msgstr "删除密钥"
-
-#. placeholder {0}: deletingSecret.pluginId
-#. placeholder {1}: deletingSecret.key
-#: app/routes/admin-plugins.tsx
-msgid "删除密钥 {0}.{1}？"
-msgstr "删除密钥 {0}.{1}？"
 
 #: app/lib/admin-catalog.ts
 msgid "删除密钥 {key}"
 msgstr "删除密钥 {key}"
 
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
 msgid "删除密钥？"
 msgstr "删除密钥？"
-
-#: app/routes/admin-plugins.tsx
-msgid "删除密钥失败，请稍后再试"
-msgstr "删除密钥失败，请稍后再试"
 
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "删除批注"
@@ -2178,7 +2195,7 @@ msgstr "删除整个主题"
 msgid "删除整个主题（含 {replyCount} 条回复）"
 msgstr "删除整个主题（含 {replyCount} 条回复）"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "删除版块「{removingName}」？"
 msgstr "删除版块「{removingName}」？"
 
@@ -2270,7 +2287,8 @@ msgid "前往私信"
 msgstr "前往私信"
 
 #: app/routes/admin-overview.tsx
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
+#: app/routes/admin.tsx
 msgid "前往运维页"
 msgstr "前往运维页"
 
@@ -2437,6 +2455,10 @@ msgstr "单个收藏夹最多 {max} 帖"
 msgid "单独授权"
 msgstr "单独授权"
 
+#: app/components/admin/permission-check.tsx
+msgid "单独授权 {grants} 项"
+msgstr "单独授权 {grants} 项"
+
 #: app/components/palette/command-palette.tsx
 msgid "即时搜索至少需要 2 个字符，回车可前往完整搜索页。"
 msgstr "即时搜索至少需要 2 个字符，回车可前往完整搜索页。"
@@ -2599,6 +2621,10 @@ msgstr "发帖或编辑时携带外部 http(s) 链接（TL1 起自动解锁）"
 msgid "发帖超过 {minutes} 分钟，无法添加投票"
 msgstr "发帖超过 {minutes} 分钟，无法添加投票"
 
+#: app/lib/admin-catalog.ts
+msgid "发帖限频"
+msgstr "发帖限频"
+
 #: app/components/admin/plugin-safety.tsx
 msgid "发现恶意模块时自动停用"
 msgstr "发现恶意模块时自动停用"
@@ -2707,7 +2733,7 @@ msgstr "取关"
 #: app/components/composer/rich-editor.tsx
 #: app/components/forum/post.tsx
 #: app/components/shell/mobile-stage-bar.tsx
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 #: app/routes/home.tsx
 #: app/routes/thread-new.tsx
 #: app/routes/thread.tsx
@@ -2791,6 +2817,10 @@ msgstr "取消采纳"
 msgid "受影响的版本不是有效的 semver 范围，例如 <1.2.3"
 msgstr "受影响的版本不是有效的 semver 范围，例如 <1.2.3"
 
+#: app/components/admin/permission-check.tsx
+msgid "只持有这个角色的成员"
+msgstr "只持有这个角色的成员"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "只有主楼可以设为 Wiki 协作楼"
 msgstr "只有主楼可以设为 Wiki 协作楼"
@@ -2848,10 +2878,23 @@ msgstr "可在发帖或回复工具栏中设置定时发布或时间胶囊。"
 msgid "可在帖子「⋯」菜单中收藏"
 msgstr "可在帖子「⋯」菜单中收藏"
 
+#: app/components/admin/module-facts.tsx
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
 msgid "可用"
 msgstr "可用"
+
+#: app/lib/config-schema-i18n.ts
+msgid "可用：{siteName}"
+msgstr "可用：{siteName}"
+
+#: app/lib/config-schema-i18n.ts
+msgid "可用：{siteName}、{title}"
+msgstr "可用：{siteName}、{title}"
+
+#: app/lib/config-schema-i18n.ts
+msgid "可用：{siteName}、{title}、{body}"
+msgstr "可用：{siteName}、{title}、{body}"
 
 #: app/routes/admin-plugin-install.tsx
 msgid "可能丢失数据"
@@ -2860,10 +2903,6 @@ msgstr "可能丢失数据"
 #: app/routes/admin-plugin-install.tsx
 msgid "可选服务"
 msgstr "可选服务"
-
-#: app/routes/admin-plugins.tsx
-msgid "可配置"
-msgstr "可配置"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "吊销"
@@ -2889,6 +2928,10 @@ msgstr "同一内容另有 {otherOpenReports} 条待处理举报"
 msgid "同帖在线人数"
 msgstr "同帖在线人数"
 
+#: app/routes/admin-plugin.tsx
+msgid "同时停止：{stoppedText}"
+msgstr "同时停止：{stoppedText}"
+
 #: app/lib/config-schema-i18n.ts
 msgid "同时退出身份提供商"
 msgstr "同时退出身份提供商"
@@ -2897,7 +2940,7 @@ msgstr "同时退出身份提供商"
 #: app/components/admin/localized-fields.tsx
 #: app/components/admin/role-form.tsx
 #: app/lib/config-schema-i18n.ts
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 #: app/routes/home.tsx
 msgid "名称"
 msgstr "名称"
@@ -2916,7 +2959,7 @@ msgstr "含前端代码"
 msgid "含复杂语法，已保持源码模式"
 msgstr "含复杂语法，已保持源码模式"
 
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
 msgid "启动"
 msgstr "启动"
 
@@ -2924,13 +2967,22 @@ msgstr "启动"
 msgid "启动初始化"
 msgstr "启动初始化"
 
-#: app/routes/admin-plugins.tsx
+#: app/components/admin/status-dot.tsx
+#: app/routes/admin-plugin.tsx
+msgid "启动失败"
+msgstr "启动失败"
+
+#: app/routes/admin-plugin.tsx
 msgid "启用"
 msgstr "启用"
 
 #: app/components/admin/plugin-config-form.tsx
 msgid "启用 {label}"
 msgstr "启用 {label}"
+
+#: app/routes/admin-plugin.tsx
+msgid "启用 {title}"
+msgstr "启用 {title}"
 
 #: app/lib/config-schema-i18n.ts
 msgid "启用 ActivityPub 联邦"
@@ -3133,8 +3185,8 @@ msgid "在目录查看"
 msgstr "在目录查看"
 
 #: app/lib/admin-catalog.ts
-msgid "在线在场"
-msgstr "在线在场"
+msgid "在线人数"
+msgstr "在线人数"
 
 #: app/lib/permission-labels.ts
 msgid "在自己发布的主题或动态上附加投票"
@@ -3156,10 +3208,6 @@ msgstr "基础设施"
 #: app/components/composer/composer.tsx
 msgid "填入那份修改"
 msgstr "填入那份修改"
-
-#: app/lib/config-schema-i18n.ts
-msgid "填版块 slug，其余仅点赞"
-msgstr "填版块 slug，其余仅点赞"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 #: app/lib/permission-labels.ts
@@ -3228,7 +3276,6 @@ msgid "复制链接"
 msgstr "复制链接"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "外部"
 msgstr "外部"
 
@@ -3246,7 +3293,6 @@ msgid "多选"
 msgstr "多选"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "失败"
 msgstr "失败"
 
@@ -3305,24 +3351,19 @@ msgstr "存在卡顿"
 
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
 msgid "存在需重启生效的变更"
 msgstr "存在需重启生效的变更"
 
-#: app/routes/admin-plugins.tsx
-msgid "安全停用"
-msgstr "安全停用"
-
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "安全模式"
 msgstr "安全模式"
 
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
 msgid "安全模式：热变更受限"
 msgstr "安全模式：热变更受限"
 
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
 msgid "安全模式下不加载已安装的模块"
 msgstr "安全模式下不加载已安装的模块"
 
@@ -3343,6 +3384,10 @@ msgstr "安全清单"
 msgid "安全清单签名密钥"
 msgstr "安全清单签名密钥"
 
+#: app/routes/admin.tsx
+msgid "安全清单过期或读取失败"
+msgstr "安全清单过期或读取失败"
+
 #: app/components/admin/market-parts.tsx
 #: app/routes/market-plugin.tsx
 msgid "安装"
@@ -3358,7 +3403,6 @@ msgid "安装新版本"
 msgstr "安装新版本"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "安装模块"
 msgstr "安装模块"
 
@@ -3375,6 +3419,7 @@ msgid "安静"
 msgstr "安静"
 
 #: ../../plugins/posts/src/collections/web/collections.tsx
+#: app/routes/admin-plugins.tsx
 msgid "完成"
 msgstr "完成"
 
@@ -3458,6 +3503,10 @@ msgstr "实际禁止"
 msgid "审核"
 msgstr "审核"
 
+#: app/lib/admin-catalog.ts
+msgid "审核与封禁"
+msgstr "审核与封禁"
+
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "审核日志"
 msgstr "审核日志"
@@ -3517,9 +3566,9 @@ msgstr "密码验证"
 msgid "密钥"
 msgstr "密钥"
 
-#: app/routes/admin-plugins.tsx
-msgid "密钥 {secretKey} 已删除"
-msgstr "密钥 {secretKey} 已删除"
+#: app/routes/admin-plugin.tsx
+msgid "密钥 {key} 已删除"
+msgstr "密钥 {key} 已删除"
 
 #: app/lib/admin-p4.ts
 msgid "密钥保存失败，配置可能已更新，请重新核对"
@@ -3708,7 +3757,6 @@ msgid "已修正 {threads} 个主题、{categories} 个版块"
 msgstr "已修正 {threads} 个主题、{categories} 个版块"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "已停止"
 msgstr "已停止"
 
@@ -3725,6 +3773,10 @@ msgstr "已停止维护"
 msgid "已停用"
 msgstr "已停用"
 
+#: app/components/admin/status-dot.tsx
+msgid "已关"
+msgstr "已关"
+
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/social/src/web/follows/follow.tsx
 msgid "已关注"
@@ -3733,6 +3785,11 @@ msgstr "已关注"
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "已关注的远程账号"
 msgstr "已关注的远程账号"
+
+#: app/components/admin/module-facts.tsx
+#: app/routes/admin-plugin.tsx
+msgid "已关闭"
+msgstr "已关闭"
 
 #: app/components/admin/plugin-safety.tsx
 msgid "已关闭自动停用"
@@ -3847,6 +3904,10 @@ msgstr "已恢复上次没保存的修改"
 msgid "已截止"
 msgstr "已截止"
 
+#: app/routes/admin-plugin.tsx
+msgid "已打开"
+msgstr "已打开"
+
 #: app/routes/admin-plugin-install.tsx
 msgid "已执行过，不再执行"
 msgstr "已执行过，不再执行"
@@ -3872,7 +3933,6 @@ msgid "已检查安全清单"
 msgstr "已检查安全清单"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "已注册"
 msgstr "已注册"
 
@@ -3889,8 +3949,8 @@ msgid "已禁止安装"
 msgstr "已禁止安装"
 
 #: app/routes/admin-plugins.tsx
-msgid "已禁用"
-msgstr "已禁用"
+msgid "已筛选"
+msgstr "已筛选"
 
 #: app/routes/admin-ops.tsx
 msgid "已索引 {indexed} 条"
@@ -3934,7 +3994,6 @@ msgid "已设现场帖"
 msgstr "已设现场帖"
 
 #: app/components/admin/plugin-config-form.tsx
-#: app/routes/admin-plugins.tsx
 msgid "已设置"
 msgstr "已设置"
 
@@ -3951,7 +4010,7 @@ msgstr "已退回 {refunded} 个"
 msgid "已退订。想重新接收时，可以在个人主页的设置里打开。"
 msgstr "已退订。想重新接收时，可以在个人主页的设置里打开。"
 
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
 msgid "已配置密钥（只写）"
 msgstr "已配置密钥（只写）"
 
@@ -3966,6 +4025,10 @@ msgstr "已锁定"
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "已附加投票、悬赏或现场模式时不可设为定时或胶囊"
 msgstr "已附加投票、悬赏或现场模式时不可设为定时或胶囊"
+
+#: app/components/admin/status-dot.tsx
+msgid "已隔离"
+msgstr "已隔离"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "已驳回"
@@ -3985,8 +4048,8 @@ msgid "帖子举报"
 msgstr "帖子举报"
 
 #: app/lib/admin-catalog.ts
-msgid "帖子增强"
-msgstr "帖子增强"
+msgid "帖子功能"
+msgstr "帖子功能"
 
 #: app/components/palette/command-palette.tsx
 msgid "帖子搜索暂不可用"
@@ -4256,6 +4319,7 @@ msgstr "悬赏进行中"
 
 #: app/lib/roles.ts
 #: app/routes/admin-role.tsx
+#: app/routes/admin.tsx
 #: app/routes/home.tsx
 msgid "成员"
 msgstr "成员"
@@ -4398,6 +4462,10 @@ msgstr "报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms"
 msgid "拒绝"
 msgstr "拒绝"
 
+#: app/components/admin/permission-check.tsx
+msgid "拒绝 {denied}"
+msgstr "拒绝 {denied}"
+
 #: app/components/admin/role-form.tsx
 msgid "持有它的账号会失去这个角色。"
 msgstr "持有它的账号会失去这个角色。"
@@ -4428,7 +4496,6 @@ msgid "按版块筛选"
 msgstr "按版块筛选"
 
 #: app/components/admin/market-browser.tsx
-#: app/routes/admin-plugins.tsx
 msgid "按状态筛选"
 msgstr "按状态筛选"
 
@@ -4572,7 +4639,6 @@ msgid "搜索服务未启用"
 msgstr "搜索服务未启用"
 
 #: app/components/admin/market-browser.tsx
-#: app/routes/admin-plugins.tsx
 #: app/routes/market.tsx
 msgid "搜索模块"
 msgstr "搜索模块"
@@ -4764,14 +4830,6 @@ msgstr "收起或展开侧栏"
 msgid "收起真身记录"
 msgstr "收起真身记录"
 
-#: app/components/admin/sudo-panel.tsx
-msgid "改动配置、密钥和安装模块需经 {oidcLabel} 验证"
-msgstr "改动配置、密钥和安装模块需经 {oidcLabel} 验证"
-
-#: app/components/admin/sudo-panel.tsx
-msgid "改动配置、密钥和安装模块需验证身份"
-msgstr "改动配置、密钥和安装模块需验证身份"
-
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "改票"
 msgstr "改票"
@@ -4827,6 +4885,14 @@ msgstr "放弃未发送的回复？"
 msgid "放弃正在编写的回复？"
 msgstr "放弃正在编写的回复？"
 
+#: app/components/admin/sudo-panel.tsx
+msgid "敏感改动需要经 {oidcLabel} 验证"
+msgstr "敏感改动需要经 {oidcLabel} 验证"
+
+#: app/components/admin/sudo-panel.tsx
+msgid "敏感改动需要验证身份"
+msgstr "敏感改动需要验证身份"
+
 #: app/lib/config-schema-i18n.ts
 msgid "数值越大，新帖越靠前"
 msgstr "数值越大，新帖越靠前"
@@ -4847,6 +4913,10 @@ msgstr "数据库迁移失败，已恢复原来的模块"
 #: app/routes/admin-ops.tsx
 msgid "整体状态"
 msgstr "整体状态"
+
+#: app/routes/admin-plugins.tsx
+msgid "整理分组"
+msgstr "整理分组"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "文件内容无法解析"
@@ -4902,12 +4972,16 @@ msgstr "新密码"
 msgid "新建、编辑、排序和删除版块"
 msgstr "新建、编辑、排序和删除版块"
 
+#: app/components/admin/module-nav.tsx
+msgid "新建分组"
+msgstr "新建分组"
+
 #: ../../plugins/posts/src/collections/web/collections.tsx
 msgid "新建并收藏"
 msgstr "新建并收藏"
 
 #: app/components/shell/rail/rail.tsx
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 #: app/routes/home.tsx
 msgid "新建版块"
 msgstr "新建版块"
@@ -4951,7 +5025,6 @@ msgid "无可用的验证方式"
 msgstr "无可用的验证方式"
 
 #: app/components/admin/plugin-config-form.tsx
-#: app/routes/admin-plugins.tsx
 msgid "无可编辑配置"
 msgstr "无可编辑配置"
 
@@ -5069,6 +5142,10 @@ msgstr "昵称"
 msgid "显示「站内」栏"
 msgstr "显示「站内」栏"
 
+#: app/routes/admin-plugins.tsx
+msgid "显示全部"
+msgstr "显示全部"
+
 #: ../../packages/ui/src/field.tsx
 msgid "显示密码"
 msgstr "显示密码"
@@ -5155,8 +5232,9 @@ msgstr "暂无条目"
 msgid "暂无法读取"
 msgstr "暂无法读取"
 
+#: app/components/admin/board-field.tsx
 #: app/components/shell/rail/rail.tsx
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 #: app/routes/home.tsx
 msgid "暂无版块"
 msgstr "暂无版块"
@@ -5303,9 +5381,17 @@ msgstr "服务状态"
 msgid "期限"
 msgstr "期限"
 
+#: app/components/admin/status-dot.tsx
+msgid "未启动"
+msgstr "未启动"
+
 #: app/components/admin/plugin-config-form.tsx
 msgid "未启用"
 msgstr "未启用"
+
+#: app/components/admin/status-dot.tsx
+msgid "未填 API Key，翻译不可用"
+msgstr "未填 API Key，翻译不可用"
 
 #: ../../plugins/social/src/web/messages/people-picker.tsx
 msgid "未找到匹配成员"
@@ -5321,7 +5407,6 @@ msgstr "未登录"
 
 #: app/routes/admin-ops.tsx
 #: app/routes/admin-overview.tsx
-#: app/routes/admin-plugins.tsx
 msgid "未知"
 msgstr "未知"
 
@@ -5358,6 +5443,10 @@ msgstr "未读"
 msgid "未读标记"
 msgstr "未读标记"
 
+#: app/components/admin/status-dot.tsx
+msgid "未配置 SMTP，发不出邮件"
+msgstr "未配置 SMTP，发不出邮件"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "未配置邮件，请联系管理员重设"
 msgstr "未配置邮件，请联系管理员重设"
@@ -5377,10 +5466,6 @@ msgstr "本地密码"
 #: app/lib/admin-catalog.ts
 msgid "本地账号"
 msgstr "本地账号"
-
-#: app/lib/config-schema-i18n.ts
-msgid "本地退出后同步结束 OIDC 端会话（需身份提供商支持）"
-msgstr "本地退出后同步结束 OIDC 端会话（需身份提供商支持）"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "本帖 {amount} 积分悬赏已颁发给获胜回答"
@@ -5424,9 +5509,9 @@ msgstr "权重必须是 {min} 到 {max} 之间的整数"
 
 #: app/components/admin/fields.tsx
 #: app/components/admin/plugin-facts.tsx
+#: app/routes/admin-boards.tsx
 #: app/routes/admin-category.tsx
 #: app/routes/admin-role.tsx
-#: app/routes/admin-site.tsx
 msgid "权限"
 msgstr "权限"
 
@@ -5447,8 +5532,8 @@ msgstr "权限范围："
 msgid "条回复"
 msgstr "条回复"
 
+#: app/components/admin/module-facts.tsx
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 #: app/routes/market-plugin.tsx
 msgid "来源"
 msgstr "来源"
@@ -5565,12 +5650,12 @@ msgid "标志"
 msgstr "标志"
 
 #: app/lib/admin-catalog.ts
-msgid "标签分类与筛选"
-msgstr "标签分类与筛选"
+msgid "标签"
+msgstr "标签"
 
 #: app/lib/admin-catalog.ts
-msgid "标签系统"
-msgstr "标签系统"
+msgid "标签分类与筛选"
+msgstr "标签分类与筛选"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "标记已处理"
@@ -5580,7 +5665,7 @@ msgstr "标记已处理"
 msgid "标识"
 msgstr "标识"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "标识（地址）"
 msgstr "标识（地址）"
 
@@ -5615,9 +5700,12 @@ msgid "树洞马甲"
 msgstr "树洞马甲"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "核心"
 msgstr "核心"
+
+#: app/routes/admin-plugin.tsx
+msgid "核心模块，不能停用"
+msgstr "核心模块，不能停用"
 
 #: app/components/composer/rich-editor.tsx
 msgid "格式"
@@ -5636,8 +5724,8 @@ msgid "档案"
 msgstr "档案"
 
 #: app/components/admin/permission-check.tsx
-msgid "检查"
-msgstr "检查"
+msgid "检查中…"
+msgstr "检查中…"
 
 #: app/components/admin/plugin-safety.tsx
 msgid "检查于 <0/>"
@@ -5675,7 +5763,6 @@ msgstr "楼层时间线"
 #: app/components/palette/command-palette.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
-#: app/routes/admin-plugins.tsx
 #: app/routes/admin.tsx
 #: app/routes/home-list.tsx
 #: app/routes/home.tsx
@@ -5687,10 +5774,10 @@ msgstr "概览"
 msgid "概览加载失败：{0}"
 msgstr "概览加载失败：{0}"
 
+#: app/components/admin/module-nav.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 #: app/routes/admin.tsx
 msgid "模块"
 msgstr "模块"
@@ -5724,7 +5811,6 @@ msgstr "模块与当前 Pluxum 版本不兼容"
 msgid "模块依赖的服务没有运行"
 msgstr "模块依赖的服务没有运行"
 
-#: app/routes/admin-plugins.tsx
 #: app/routes/market.tsx
 msgid "模块列表"
 msgstr "模块列表"
@@ -5745,25 +5831,9 @@ msgstr "模块包超出大小限制"
 msgid "模块启动失败，已恢复原来的模块"
 msgstr "模块启动失败，已恢复原来的模块"
 
-#: app/routes/admin-plugins.tsx
-msgid "模块已停用"
-msgstr "模块已停用"
-
-#: app/routes/admin-plugins.tsx
-msgid "模块已启用"
-msgstr "模块已启用"
-
 #: app/routes/admin-plugin-install.tsx
 msgid "模块已安装"
 msgstr "模块已安装"
-
-#: app/routes/admin-plugins.tsx
-msgid "模块已标记启用，但启动失败"
-msgstr "模块已标记启用，但启动失败"
-
-#: app/routes/admin-plugins.tsx
-msgid "模块已标记启用，但缺少依赖"
-msgstr "模块已标记启用，但缺少依赖"
 
 #: app/lib/plugin-install.ts
 msgid "模块提供的服务已由其他模块提供"
@@ -5772,10 +5842,6 @@ msgstr "模块提供的服务已由其他模块提供"
 #: app/lib/plugin-install.ts
 msgid "模块文件在审阅后被改动，请重新获取"
 msgstr "模块文件在审阅后被改动，请重新获取"
-
-#: app/routes/admin-plugins.tsx
-msgid "模块版本"
-msgstr "模块版本"
 
 #. placeholder {0}: pluginsError ?? 'HTTP 404'
 #: app/routes/admin-overview.tsx
@@ -5904,6 +5970,10 @@ msgstr "沉睡天数"
 msgid "没有匹配的审计记录"
 msgstr "没有匹配的审计记录"
 
+#: app/components/admin/permission-check.tsx
+msgid "没有匹配的权限"
+msgstr "没有匹配的权限"
+
 #: app/routes/admin-plugins.tsx
 msgid "没有匹配的模块"
 msgstr "没有匹配的模块"
@@ -5954,6 +6024,10 @@ msgstr "没有权限访问审核队列"
 msgid "没有来源证明"
 msgstr "没有来源证明"
 
+#: app/components/admin/permission-check.tsx
+msgid "没有登录的访客"
+msgstr "没有登录的访客"
+
 #: app/routes/login.tsx
 msgid "没有账号？注册"
 msgstr "没有账号？注册"
@@ -5965,6 +6039,10 @@ msgstr "没有额外的角色。"
 #: app/routes/admin-user.tsx
 msgid "没有额外角色"
 msgstr "没有额外角色"
+
+#: app/components/admin/permission-check.tsx
+msgid "没有额外角色的成员"
+msgstr "没有额外角色的成员"
 
 #: app/lib/admin-catalog.ts
 msgid "治理"
@@ -6071,6 +6149,10 @@ msgstr "添加投票"
 msgid "添加栏目"
 msgstr "添加栏目"
 
+#: app/routes/admin.tsx
+msgid "添加模块"
+msgstr "添加模块"
+
 #: app/lib/config-schema-i18n.ts
 msgid "添加版块"
 msgstr "添加版块"
@@ -6150,6 +6232,10 @@ msgstr "渲染结果条数"
 msgid "游客"
 msgstr "游客"
 
+#: app/components/admin/permission-check.tsx
+msgid "游客不能执行这项操作"
+msgstr "游客不能执行这项操作"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "游客和成员是自动拥有的角色，不能手动分配"
 msgstr "游客和成员是自动拥有的角色，不能手动分配"
@@ -6213,7 +6299,9 @@ msgstr "版务"
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
 #: app/components/shell/site-footer.tsx
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
+#: app/routes/admin-category.tsx
+#: app/routes/admin.tsx
 #: app/routes/home.tsx
 #: app/routes/thread-new.tsx
 #: app/routes/thread.tsx
@@ -6273,7 +6361,7 @@ msgstr "版块热度"
 msgid "版块热度天气"
 msgstr "版块热度天气"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "版块简介"
 msgstr "版块简介"
 
@@ -6281,6 +6369,7 @@ msgstr "版块简介"
 msgid "版块类型已变化，请重试"
 msgstr "版块类型已变化，请重试"
 
+#: app/components/admin/module-facts.tsx
 #: app/lib/admin-catalog.ts
 #: app/routes/admin-market-plugin.tsx
 #: app/routes/admin-ops.tsx
@@ -6296,6 +6385,7 @@ msgstr "版本 {rev} 应用失败：{err}"
 msgid "版本（可不填）"
 msgstr "版本（可不填）"
 
+#: app/components/admin/module-facts.tsx
 #: app/lib/admin-catalog.ts
 msgid "状态"
 msgstr "状态"
@@ -6344,10 +6434,6 @@ msgstr "用户"
 msgid "用户 sub"
 msgstr "用户 sub"
 
-#: app/routes/admin.tsx
-msgid "用户与权限"
-msgstr "用户与权限"
-
 #: app/lib/config-schema-i18n.ts
 #: app/routes/settings.tsx
 #: app/routes/user.tsx
@@ -6377,6 +6463,10 @@ msgstr "由 <0>{resolverName}</0> 处理"
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由 <0>{resolverName}</0> 驳回"
 msgstr "由 <0>{resolverName}</0> 驳回"
+
+#: app/components/admin/permission-check.tsx
+msgid "由其他规则放行"
+msgstr "由其他规则放行"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由管理人员处理"
@@ -6438,18 +6528,6 @@ msgstr "留空沿用 Auth 公网地址"
 #: app/lib/config-schema-i18n.ts
 msgid "留空用站点名"
 msgstr "留空用站点名"
-
-#: app/lib/config-schema-i18n.ts
-msgid "留空用默认。可用：{siteName}"
-msgstr "留空用默认。可用：{siteName}"
-
-#: app/lib/config-schema-i18n.ts
-msgid "留空用默认。可用：{siteName}、{title}"
-msgstr "留空用默认。可用：{siteName}、{title}"
-
-#: app/lib/config-schema-i18n.ts
-msgid "留空用默认。可用：{siteName}、{title}、{body}"
-msgstr "留空用默认。可用：{siteName}、{title}、{body}"
 
 #: app/lib/config-schema-i18n.ts
 msgid "留空用默认文字"
@@ -6540,10 +6618,6 @@ msgctxt "screen-reader suffix after the newest reply's time"
 msgid "的回复"
 msgstr "的回复"
 
-#: app/routes/admin.tsx
-msgid "目录"
-msgstr "目录"
-
 #: app/components/admin/market-browser.tsx
 msgid "目录里还没有模块"
 msgstr "目录里还没有模块"
@@ -6584,6 +6658,10 @@ msgstr "目标语言"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "相似讨论关键词"
 msgstr "相似讨论关键词"
+
+#: app/components/admin/permission-check.tsx
+msgid "看不到这个版块"
+msgstr "看不到这个版块"
 
 #: app/lib/permission-labels.ts
 msgid "看到版块及其中的主题"
@@ -6733,7 +6811,6 @@ msgstr "确认验证邮箱"
 msgid "社交"
 msgstr "社交"
 
-#: app/routes/admin.tsx
 #: app/routes/home.tsx
 msgid "社区"
 msgstr "社区"
@@ -6749,14 +6826,11 @@ msgstr "禁止"
 msgid "离开回顾与摘要邮件"
 msgstr "离开回顾与摘要邮件"
 
-#: app/lib/config-schema-i18n.ts
-msgid "离开超过该时长且有值得看的内容时，首页展示「你离开期间」"
-msgstr "离开超过该时长且有值得看的内容时，首页展示「你离开期间」"
-
 #: ../../plugins/social/src/web/messages/messages-page.tsx
 #: ../../plugins/social/src/web/messages/messages.tsx
 #: app/components/shell/mobile-nav-drawer.tsx
 #: app/components/shell/rail/rail.tsx
+#: app/lib/admin-catalog.ts
 #: app/lib/permission-labels.ts
 msgid "私信"
 msgstr "私信"
@@ -6781,10 +6855,6 @@ msgstr "私信任何人"
 #: ../../packages/ui/src/api-errors.ts
 msgid "私信内容不能由审核队列删除"
 msgstr "私信内容不能由审核队列删除"
-
-#: app/lib/admin-catalog.ts
-msgid "私信对话"
-msgstr "私信对话"
 
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: ../../plugins/posts/src/collections/web/collections.tsx
@@ -6893,7 +6963,6 @@ msgstr "站内通知"
 msgid "站内通知与未读数"
 msgstr "站内通知与未读数"
 
-#: app/routes/admin-category.tsx
 #: app/routes/admin.tsx
 msgid "站点"
 msgstr "站点"
@@ -6938,6 +7007,10 @@ msgstr "第 {number} 版"
 msgid "第 {replyNumber} 楼的操作"
 msgstr "第 {replyNumber} 楼的操作"
 
+#: app/components/admin/module-facts.tsx
+msgid "第三方"
+msgstr "第三方"
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "等 {rest} 人"
 msgstr "等 {rest} 人"
@@ -6946,13 +7019,18 @@ msgstr "等 {rest} 人"
 msgid "筛选"
 msgstr "筛选"
 
+#: app/components/admin/permission-check.tsx
 #: app/routes/admin-role.tsx
 msgid "筛选权限"
 msgstr "筛选权限"
 
+#: app/components/admin/permission-check.tsx
+msgid "筛选结果"
+msgstr "筛选结果"
+
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: app/components/admin/localized-fields.tsx
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 #: app/routes/home.tsx
 msgid "简介"
 msgstr "简介"
@@ -7033,6 +7111,10 @@ msgstr "管理角色与权限"
 msgid "管理账号"
 msgstr "管理账号"
 
+#: app/components/admin/permission-check.tsx
+msgid "管理这个账号"
+msgstr "管理这个账号"
+
 #: app/lib/config-schema-i18n.ts
 msgid "类型"
 msgstr "类型"
@@ -7043,9 +7125,12 @@ msgstr "粗体"
 
 #: app/routes/admin-audit.tsx
 #: app/routes/admin-overview.tsx
-#: app/routes/admin.tsx
 msgid "系统"
 msgstr "系统"
+
+#: app/routes/admin-plugin.tsx
+msgid "系统自动生成"
+msgstr "系统自动生成"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "累计支出"
@@ -7092,6 +7177,7 @@ msgstr "继承"
 msgid "继承的角色不存在，或会形成循环继承"
 msgstr "继承的角色不存在，或会形成循环继承"
 
+#: app/components/admin/permission-check.tsx
 #: app/components/admin/role-form.tsx
 msgid "继承自"
 msgstr "继承自"
@@ -7100,7 +7186,7 @@ msgstr "继承自"
 msgid "维护任务与非核心模块已受限"
 msgstr "维护任务与非核心模块已受限"
 
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 #: app/routes/home.tsx
 msgid "综合讨论"
 msgstr "综合讨论"
@@ -7109,14 +7195,10 @@ msgstr "综合讨论"
 msgid "缓存"
 msgstr "缓存"
 
-#: app/lib/admin-catalog.ts
-msgid "缓存服务"
-msgstr "缓存服务"
-
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: app/components/forum/post.tsx
 #: app/lib/config-schema-i18n.ts
-#: app/routes/admin-site.tsx
+#: app/routes/admin-boards.tsx
 msgid "编辑"
 msgstr "编辑"
 
@@ -7176,8 +7258,9 @@ msgstr "编辑资料"
 msgid "缩小"
 msgstr "缩小"
 
+#: app/components/admin/status-dot.tsx
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
 msgid "缺依赖"
 msgstr "缺依赖"
 
@@ -7189,7 +7272,7 @@ msgstr "缺依赖 {missingDepsCount}"
 msgid "缺少举报目标"
 msgstr "缺少举报目标"
 
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
 msgid "缺少依赖：{missingText}"
 msgstr "缺少依赖：{missingText}"
 
@@ -7267,10 +7350,6 @@ msgstr "老帖被顶起"
 #: app/components/admin/plugin-facts.tsx
 msgid "联网地址"
 msgstr "联网地址"
-
-#: app/lib/admin-catalog.ts
-msgid "联邦互通"
-msgstr "联邦互通"
 
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "联邦关注者"
@@ -7354,23 +7433,23 @@ msgstr "自动计算"
 msgid "自定义词"
 msgstr "自定义词"
 
+#: app/components/admin/role-color.tsx
+msgid "自定义颜色"
+msgstr "自定义颜色"
+
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
 msgid "至少 {passwordMin} 个字符"
 msgstr "至少 {passwordMin} 个字符"
 
-#: app/components/admin/permission-check.tsx
-msgid "节点"
-msgstr "节点"
+#: app/components/admin/role-color.tsx
+msgid "色相"
+msgstr "色相"
 
 #: app/routes/reset-password.tsx
 msgid "若邮箱已注册，重设链接已发送。"
 msgstr "若邮箱已注册，重设链接已发送。"
-
-#: app/lib/config-schema-i18n.ts
-msgid "英文逗号分隔，对应版块自动匿名"
-msgstr "英文逗号分隔，对应版块自动匿名"
 
 #: app/components/admin/fields.tsx
 #: app/components/admin/permission-check.tsx
@@ -7421,13 +7500,13 @@ msgstr "被举报的私信内容"
 msgid "被关注时通知"
 msgstr "被关注时通知"
 
+#: app/components/admin/permission-check.tsx
+msgid "被其他限制拦下，例如封禁或邮箱未验证"
+msgstr "被其他限制拦下，例如封禁或邮箱未验证"
+
 #: ../../plugins/posts/src/quotes/web/quotes.tsx
 msgid "被引用"
 msgstr "被引用"
-
-#: app/components/admin/permission-check.tsx
-msgid "被策略改写"
-msgstr "被策略改写"
 
 #: app/components/forum/role-manager.tsx
 msgid "要授予的角色"
@@ -7454,6 +7533,10 @@ msgstr "角色不存在"
 #: app/components/forum/role-manager.tsx
 msgid "角色信息加载失败"
 msgstr "角色信息加载失败"
+
+#: app/components/admin/role-form.tsx
+msgid "角色名称"
+msgstr "角色名称"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "角色名称不能为空，且不能超过 32 个字符"
@@ -7553,6 +7636,7 @@ msgstr "设为 Wiki 协作楼"
 
 #: app/components/shell/user-menu.tsx
 #: app/routes/admin-role.tsx
+#: app/routes/admin-site.tsx
 #: app/routes/settings.tsx
 #: app/routes/user.tsx
 msgid "设置"
@@ -7660,7 +7744,7 @@ msgstr "说明为什么从该楼延伸讨论…"
 msgid "说点什么…"
 msgstr "说点什么…"
 
-#: app/routes/admin-plugins.tsx
+#: app/routes/admin-plugin.tsx
 msgid "请先保存或重置配置"
 msgstr "请先保存或重置配置"
 
@@ -7675,6 +7759,10 @@ msgstr "请先修正格式不正确的 JSON 配置项"
 #: app/components/admin/role-form.tsx
 msgid "请先取消勾选权重高于当前值的父角色，或调高当前权重。"
 msgstr "请先取消勾选权重高于当前值的父角色，或调高当前权重。"
+
+#: app/lib/admin-p4.ts
+msgid "请先接入外部账号登录，否则管理员会进不来"
+msgstr "请先接入外部账号登录，否则管理员会进不来"
 
 #: ../../packages/ui/src/api-errors.ts
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
@@ -7691,7 +7779,6 @@ msgstr "请先重新填写受影响的密钥后再保存"
 
 #: app/components/admin/plugin-safety.tsx
 #: app/lib/plugin-install.ts
-#: app/routes/admin-plugins.tsx
 msgid "请先验证身份，再重试"
 msgstr "请先验证身份，再重试"
 
@@ -7811,6 +7898,10 @@ msgstr "账号授权"
 #: app/lib/admin.ts
 msgid "账号授权（{scope}，{pattern}）"
 msgstr "账号授权（{scope}，{pattern}）"
+
+#: app/lib/admin.ts
+msgid "账号授权（{scope}）"
+msgstr "账号授权（{scope}）"
 
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
@@ -7938,8 +8029,8 @@ msgstr "运维操作：{action}"
 msgid "运维状态加载失败：{0}"
 msgstr "运维状态加载失败：{0}"
 
+#: app/components/admin/status-dot.tsx
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "运行中"
 msgstr "运行中"
 
@@ -7981,7 +8072,6 @@ msgid "返回列表"
 msgstr "返回列表"
 
 #: app/routes/admin-plugin-install.tsx
-#: app/routes/admin-plugins.tsx
 msgid "返回模块列表"
 msgstr "返回模块列表"
 
@@ -8161,9 +8251,9 @@ msgstr "选择"
 msgid "选择一个会话"
 msgstr "选择一个会话"
 
-#: app/routes/admin-plugins.tsx
-msgid "选择一个模块"
-msgstr "选择一个模块"
+#: app/components/admin/permission-check.tsx
+msgid "选择一个用户查看权限"
+msgstr "选择一个用户查看权限"
 
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "选择一条通知"
@@ -8250,6 +8340,7 @@ msgstr "通过 {method} 验证"
 msgid "通过 {oidcLabel} 验证"
 msgstr "通过 {oidcLabel} 验证"
 
+#: app/components/admin/permission-check.tsx
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
 msgid "通配符"
@@ -8260,16 +8351,9 @@ msgid "通配符…"
 msgstr "通配符…"
 
 #: app/lib/admin-catalog.ts
-msgid "速率限制"
-msgstr "速率限制"
-
 #: app/lib/config-schema-i18n.ts
 msgid "邮件"
 msgstr "邮件"
-
-#: app/lib/admin-catalog.ts
-msgid "邮件投递"
-msgstr "邮件投递"
 
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
 msgid "邮件提醒"
@@ -8321,17 +8405,16 @@ msgstr "邮箱注册、登录与找回密码"
 msgid "邮箱验证"
 msgstr "邮箱验证"
 
+#: app/components/admin/module-facts.tsx
+msgid "部分可用"
+msgstr "部分可用"
+
 #: app/lib/admin-catalog.ts
 msgid "配置"
 msgstr "配置"
 
-#: app/routes/admin.tsx
-msgctxt "admin nav"
-msgid "配置"
-msgstr "配置"
-
+#: app/components/admin/module-config.tsx
 #: app/components/admin/plugin-config-form.tsx
-#: app/routes/admin-plugins.tsx
 msgid "配置已保存"
 msgstr "配置已保存"
 
@@ -8377,6 +8460,10 @@ msgstr "采纳操作未成功"
 msgid "采纳答案"
 msgstr "采纳答案"
 
+#: app/components/admin/module-nav.tsx
+msgid "里面的模块移到 Ungrouped"
+msgstr "里面的模块移到 Ungrouped"
+
 #: app/components/composer/rich-editor.tsx
 msgid "重做"
 msgstr "重做"
@@ -8392,6 +8479,10 @@ msgstr "重发验证邮件（{cooldown}s）"
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "重命名"
 msgstr "重命名"
+
+#: app/components/admin/module-nav.tsx
+msgid "重命名分组 {name}"
+msgstr "重命名分组 {name}"
 
 #: ../../plugins/social/src/web/messages/conversation.tsx
 msgid "重命名群聊"
@@ -8452,6 +8543,10 @@ msgstr "重置缩放"
 #: app/routes/reset-password.tsx
 msgid "重设密码"
 msgstr "重设密码"
+
+#: app/lib/config-schema-i18n.ts
+msgid "重设邮件 / IP / 小时"
+msgstr "重设邮件 / IP / 小时"
 
 #: app/lib/config-schema-i18n.ts
 msgid "重设邮件 / 邮箱 / 小时"
@@ -8530,10 +8625,6 @@ msgstr "长度不能超过 {max}"
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "问题（可选）"
 msgstr "问题（可选）"
-
-#: app/lib/config-schema-i18n.ts
-msgid "间隔内再次回来不展示"
-msgstr "间隔内再次回来不展示"
 
 #: app/lib/hotkeys.ts
 msgid "阅读"
@@ -8662,6 +8753,10 @@ msgstr "需要达到信任等级 TL{minLevel} 后才能发送外部链接"
 msgid "需要选择是或否"
 msgstr "需要选择是或否"
 
+#: app/lib/config-schema-i18n.ts
+msgid "需身份提供商支持"
+msgstr "需身份提供商支持"
+
 #: app/lib/plugin-install.ts
 msgid "需重启 Pluxum 后才能安装这个版本"
 msgstr "需重启 Pluxum 后才能安装这个版本"
@@ -8702,6 +8797,10 @@ msgstr "页面不存在"
 msgid "颁发 {amount} 积分悬赏"
 msgstr "颁发 {amount} 积分悬赏"
 
+#: app/components/admin/role-form.tsx
+msgid "预览"
+msgstr "预览"
+
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "预计发布："
 msgstr "预计发布："
@@ -8714,9 +8813,17 @@ msgstr "预设会重置所有角色（含自定义角色）在该版块的查看
 msgid "颜色"
 msgstr "颜色"
 
+#: app/components/admin/role-color.tsx
+msgid "颜色代码"
+msgstr "颜色代码"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "颜色必须是 #rrggbb 格式"
 msgstr "颜色必须是 #rrggbb 格式"
+
+#: app/components/admin/role-color.tsx
+msgid "饱和度和亮度"
+msgstr "饱和度和亮度"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "首帖"
@@ -8794,7 +8901,7 @@ msgstr "验证链接无效或已过期，请重新发送"
 msgid "验证链接无效或缺少验证令牌。"
 msgstr "验证链接无效或缺少验证令牌。"
 
-#: app/components/admin/role-form.tsx
+#: app/components/admin/role-color.tsx
 #: app/routes/admin-site.tsx
 msgid "默认"
 msgstr "默认"
@@ -8816,8 +8923,8 @@ msgid "默认值"
 msgstr "默认值"
 
 #: app/lib/config-schema-i18n.ts
-msgid "默认匿名版块 Slug"
-msgstr "默认匿名版块 Slug"
+msgid "默认匿名版块"
+msgstr "默认匿名版块"
 
 #: app/routes/admin-category.tsx
 msgid "默认可"

@@ -8,6 +8,7 @@ import {
 	type AdminAuditEntry,
 	type AdminOpsComponentKey,
 } from './admin-p4'
+import { modulePath } from './admin-modules'
 
 export const ADMIN_COMPONENT_LABELS: Readonly<Record<AdminOpsComponentKey, MessageDescriptor>> = {
 	db: msg`数据库`,
@@ -78,7 +79,7 @@ export const PLUGIN_CATALOG: Readonly<Record<string, PluginCatalogEntry>> = {
 		category: 'core',
 	},
 	cache: {
-		title: msg`缓存服务`,
+		title: msg`缓存`,
 		description: msg`内存 / Redis 缓存`,
 		category: 'core',
 	},
@@ -88,17 +89,17 @@ export const PLUGIN_CATALOG: Readonly<Record<string, PluginCatalogEntry>> = {
 		category: 'content',
 	},
 	posts: {
-		title: msg`帖子增强`,
+		title: msg`帖子功能`,
 		description: msg`点赞、采纳、草稿、@提及与已读`,
 		category: 'content',
 	},
 	modes: {
-		title: msg`主题模式`,
+		title: msg`主题玩法`,
 		description: msg`投票、Wiki、现场帖、定时与树洞`,
 		category: 'content',
 	},
 	tags: {
-		title: msg`标签系统`,
+		title: msg`标签`,
 		description: msg`标签分类与筛选`,
 		category: 'content',
 	},
@@ -143,27 +144,27 @@ export const PLUGIN_CATALOG: Readonly<Record<string, PluginCatalogEntry>> = {
 		category: 'content',
 	},
 	messages: {
-		title: msg`私信对话`,
+		title: msg`私信`,
 		description: msg`一对一私信`,
 		category: 'social',
 	},
 	follows: {
-		title: msg`关注关系`,
+		title: msg`关注`,
 		description: msg`成员关注`,
 		category: 'social',
 	},
 	presence: {
-		title: msg`在线在场`,
+		title: msg`在线人数`,
 		description: msg`同帖在线人数`,
 		category: 'social',
 	},
 	moderation: {
-		title: msg`内容审核`,
+		title: msg`审核与封禁`,
 		description: msg`举报审核与封禁`,
 		category: 'moderation',
 	},
 	rates: {
-		title: msg`速率限制`,
+		title: msg`发帖限频`,
 		description: msg`写入频率限制`,
 		category: 'moderation',
 	},
@@ -178,7 +179,7 @@ export const PLUGIN_CATALOG: Readonly<Record<string, PluginCatalogEntry>> = {
 		category: 'notifications',
 	},
 	mail: {
-		title: msg`邮件投递`,
+		title: msg`邮件`,
 		description: msg`SMTP 邮件发送`,
 		category: 'notifications',
 	},
@@ -198,17 +199,17 @@ export const PLUGIN_CATALOG: Readonly<Record<string, PluginCatalogEntry>> = {
 		category: 'media',
 	},
 	og: {
-		title: msg`分享图缓存`,
+		title: msg`分享图`,
 		description: msg`Open Graph 分享图`,
 		category: 'media',
 	},
 	activitypub: {
-		title: msg`联邦互通`,
+		title: msg`ActivityPub`,
 		description: msg`ActivityPub 联邦互通`,
 		category: 'integrations',
 	},
 	agents: {
-		title: msg`AI 与机器人`,
+		title: msg`AI 与开发接口`,
 		description: msg`Bot、Webhook 与 AI 辅助`,
 		category: 'integrations',
 	},
@@ -558,7 +559,7 @@ export function formatAuditTarget(
 			kindLabel,
 			primary: meta ? i18n._(meta.title) : id || '—',
 			secondary: meta ? id : undefined,
-			to: id !== '' ? `/admin/plugins?plugin=${encodeURIComponent(id)}` : undefined,
+			to: id !== '' ? modulePath(id) : undefined,
 		}
 	}
 
@@ -571,7 +572,7 @@ export function formatAuditTarget(
 			kindLabel,
 			primary: `${meta ? i18n._(meta.title) : pluginId} / ${secretKey}`,
 			secondary: pluginId,
-			to: `/admin/plugins?plugin=${encodeURIComponent(pluginId)}`,
+			to: modulePath(pluginId),
 		}
 	}
 

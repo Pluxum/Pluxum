@@ -537,7 +537,9 @@ describe('forum accounts plugin', () => {
 		const localUserId: string = registered.body.userId
 		;(await env.core.grantRole(localUserId, 'admin')).unwrap()
 
-		// 1. Cannot disable without OIDC login available.
+		const switchOff = () => env.harness.runtime.disableRefusal('accounts')
+		// 1. Cannot disable without OIDC login available, neither the setting nor the module.
+		expect(await switchOff()).toMatchObject({ code: 'sign_in_lockout' })
 		await expect(env.harness.runtime.updateConfig('accounts', { enabled: false })).rejects.toThrow(
 			/OIDC/i,
 		)
@@ -552,6 +554,7 @@ describe('forum accounts plugin', () => {
 
 		// 3. Adding a configured OIDC admin (or permanent DB non-local admin) unlocks disabling.
 		env.auth.setAdminSubjects(['oidc:admin-1'])
+		expect(await switchOff()).toBeNull()
 		await env.harness.runtime.updateConfig('accounts', { enabled: false })
 		expect(env.auth.passwordLoginAvailable()).toBe(false)
 		expect(env.accounts.options().registration).toBe(false)

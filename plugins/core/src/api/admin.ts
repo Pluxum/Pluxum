@@ -76,7 +76,6 @@ const permissionCheckBody = z.object({
 		z.object({ kind: z.literal('user'), userId: id }),
 		z.object({ kind: z.literal('role'), roleId }),
 	]),
-	node: z.string().min(1).max(130),
 	categoryId: id.nullable(),
 })
 
@@ -338,19 +337,32 @@ export function adminRoutes({ forum, viewer, actor }: AdminRouteDeps): Hono<Admi
 		c.json(valueOf(await forum.roleMembers(c.get('principal'), c.req.param('role')))),
 	)
 
-	/** What a principal would be allowed, and which grant decided it. Needs `roles.manage`. */
+	/** What a principal would be allowed, and which grant decided each. Needs `roles.manage`. */
 	app.post('/permissions/check', validateJson(permissionCheckBody), async (c) => {
 		valueOf(forum.roleDetails(c.get('principal')))
-		const { target, node, categoryId } = c.req.valid('json')
+		const { target, categoryId } = c.req.valid('json')
 		const subject =
 			target.kind === 'guest'
 				? GUEST
 				: target.kind === 'user'
 					? await forum.principalOf(target.userId)
 					: previewPrincipal(target.roleId)
+		const resource = categoryId === null ? {} : { categoryId }
+		const nodes = forum
+			.permissionGroups()
+			.flatMap((group) => group.nodes)
+			.filter((def) => categoryId === null || def.contextual)
 		const dto: AdminPermissionCheckDto = {
-			allowed: forum.can(subject, node, categoryId === null ? {} : { categoryId }),
-			resolution: forum.explainPermission(subject, node, categoryId, true),
+			subject: {
+				roles: [...subject.roles],
+				scopedRoles: [...(subject.scopedRoles ?? [])],
+				grantCount: subject.grants?.length ?? 0,
+			},
+			results: nodes.map(({ node }) => ({
+				node,
+				allowed: forum.can(subject, node, resource),
+				resolution: forum.explainPermission(subject, node, categoryId, true),
+			})),
 		}
 		return c.json(dto)
 	})

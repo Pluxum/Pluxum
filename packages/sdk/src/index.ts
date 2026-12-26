@@ -29,8 +29,10 @@ export type * from './services.ts'
  *   `ownerId` on a bot's principal. Removed unused web exports (`commands`, `hotkeys`, `admin.pages`,
  *   `WebPluginProvider`, `WebPluginContext`, `useForum`, `usePluginConfig`, `PluginSlot`), which
  *   the host never mounted or read.
+ * - 1.3.0: `sudo` on a plugin definition, `ctx.onBeforeDisable`, and the `sudo`, `moduleSwitch`
+ *   and `requires` config hints with the `boards` widget.
  */
-export const PLUGIN_API_VERSION = '1.2.0'
+export const PLUGIN_API_VERSION = '1.3.0'
 
 export const PLUGIN_ID_RE: RegExp = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
@@ -98,6 +100,8 @@ export type UiWidget =
 	| 'number'
 	| 'switch'
 	| 'locale-group'
+	/** Boards picked by name; the field holds their slugs as a list, or as `a,b` in a string. */
+	| 'boards'
 
 export interface UiMeta {
 	readonly placeholder?: string
@@ -114,6 +118,15 @@ export interface UiMeta {
 	 * Changing the field while the secret is stored requires entering the secret again.
 	 */
 	readonly secretTarget?: string
+	/**
+	 * Changing this field asks the admin to verify their identity again; on the schema itself, so
+	 * does changing anything in it. A `secretTarget` field is one without saying so.
+	 */
+	readonly sudo?: boolean
+	/** A boolean that is the module's own on/off: the admin page's one switch turns it too. */
+	readonly moduleSwitch?: boolean
+	/** Booleans (by field path) that must be on for this one; the form turns them on and off together. */
+	readonly requires?: readonly string[]
 }
 
 export interface JsonSchemaLocaleMeta {
@@ -279,6 +292,11 @@ export interface PluginContext<
 	readonly log: PluginLogger
 	readonly config: TConfig
 	onConfigChange(listener: (next: TConfig, prev: TConfig) => void | Promise<void>): () => void
+	/**
+	 * Asked before an admin switches off this plugin, or one it cannot run without. Answering with a
+	 * refusal keeps it on, for when stopping would lock people out.
+	 */
+	onBeforeDisable(guard: () => DisableRefusal | null | Promise<DisableRefusal | null>): () => void
 	readonly secrets: PluginSecrets
 	readonly db: TDatabase extends Record<string, unknown> ? PluginDatabase<TDatabase> : undefined
 	readonly jobs: PluginJobs
@@ -324,7 +342,21 @@ export interface PluginSpec<
 	readonly provides?: TProvides
 	readonly config?: TConfig
 	readonly database?: TDatabase
+	readonly sudo?: PluginSudo
 }
+
+/**
+ * Which admin changes to a plugin need sudo (the admin verifying again). Fields can say it one by
+ * one with the `sudo` config hint. Changing an installed plugin's config always needs it.
+ */
+export type PluginSudo = Readonly<{
+	config?: boolean
+	enable?: boolean
+	disable?: boolean
+}>
+
+/** Why a plugin will not be switched off. `message` is shown to the admin who tried. */
+export type DisableRefusal = Readonly<{ code: string; message: string }>
 
 export type AnyPluginSpec = Readonly<{
 	id: string
@@ -333,6 +365,7 @@ export type AnyPluginSpec = Readonly<{
 	provides?: string
 	config?: ConfigSchema
 	database?: Record<string, unknown>
+	sudo?: PluginSudo
 }>
 
 export interface PluxumPluginInstanceBase<
@@ -453,6 +486,7 @@ export function definePlugin<
 		provides: spec.provides,
 		config: spec.config,
 		database: spec.database,
+		sudo: spec.sudo,
 	})
 
 	class DefinedPlugin {

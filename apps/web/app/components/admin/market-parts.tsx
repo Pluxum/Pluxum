@@ -5,6 +5,7 @@ import type { MarketEntry } from '../../lib/market'
 import { describeInstallFailure } from '../../lib/plugin-install'
 import { ADVISORY_LEVELS, type PluginAdvisoryLevel } from '../../lib/plugin-safety'
 import type { PluginReviewStarter } from './use-plugin-review'
+import { modulePath } from '../../lib/admin-modules'
 
 export function MarketMarks({
 	entry,
@@ -64,12 +65,7 @@ export function InstallAction({
 	const { installedVersion, version } = entry
 	if (installedVersion !== null && !entry.upgrade) {
 		return (
-			<ButtonLink
-				to={`/admin/plugins?plugin=${encodeURIComponent(entry.id)}`}
-				size={size}
-				tone="ghost"
-				className="relative z-10"
-			>
+			<ButtonLink to={modulePath(entry.id)} size={size} tone="ghost" className="relative z-10">
 				<Trans>已安装，去管理</Trans>
 			</ButtonLink>
 		)

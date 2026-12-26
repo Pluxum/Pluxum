@@ -65,7 +65,7 @@ export const ForumActivityPubConfig = z.object({
 	enabled: z
 		.boolean()
 		.default(true)
-		.meta({ title: '启用 ActivityPub 联邦', 'x-ui': { widget: 'switch' } }),
+		.meta({ title: '启用 ActivityPub 联邦', 'x-ui': { widget: 'switch', moduleSwitch: true } }),
 	publicOrigin: z.string().default('').meta({
 		title: '对外公网 Origin（可选）',
 		description: '留空沿用 Auth 公网地址',
@@ -113,6 +113,7 @@ export class ForumActivityPubPlugin extends definePlugin({
 	inject: ['forum', 'api', 'auth'],
 	config: ForumActivityPubConfig,
 	database: activitypubTables,
+	sudo: { config: true, enable: true, disable: true },
 }) {
 	private draining = false
 	/** Something was queued while the queue was being worked off. */

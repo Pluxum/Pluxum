@@ -1,15 +1,13 @@
-// The plugins page: who draws a replaceable component, and pages whose address is taken.
+// Who draws a replaceable component, on the ops page.
 import { I18nProvider } from '@lingui/react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import { ModuleUpkeep } from '../app/components/admin/module-upkeep'
 import { createI18n } from '../app/lib/i18n'
 import { registerWebPlugin } from '../app/lib/web-plugins'
-import AdminPluginsRoute from '../app/routes/admin-plugins'
-
-type PageProps = Parameters<typeof AdminPluginsRoute>[0]
 
 const requests: Array<{ url: string; body: unknown }> = []
 let container: HTMLDivElement
@@ -33,37 +31,7 @@ afterEach(async () => {
 	vi.unstubAllGlobals()
 })
 
-async function open(
-	extensions: string[],
-	replacements: Record<string, string | null> = {},
-	plugin?: string,
-) {
-	const loaderData = {
-		available: true,
-		epoch: 1,
-		safeMode: false,
-		restartSuggested: false,
-		plugins: [
-			{
-				id: 'core',
-				status: 'running',
-				enabled: true,
-				configValue: { site: { name: 'Mine' }, replacements },
-				configRevision: 7,
-			},
-			{ id: 'greeter', status: 'running', enabled: true },
-		],
-		pageConflicts: { greeter: [{ path: '/search', extId: null }] },
-		installAvailable: true,
-		safetyList: null,
-		sudo: { active: true, remainingMs: 60_000, methods: ['password'] },
-		sudoCallback: null,
-		initialStatus: '',
-		initialQuery: '',
-		initialPlugin: '',
-	}
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the page reads only `loaderData`
-	const props = { loaderData } as unknown as PageProps
+async function open(extensions: string[], replacements: Record<string, string | null> = {}) {
 	const router = createMemoryRouter(
 		[
 			{
@@ -71,10 +39,28 @@ async function open(
 				path: '/',
 				loader: () => ({ meta: { extensions, replacements } }),
 				HydrateFallback: () => null,
-				children: [{ path: 'admin/plugins', element: <AdminPluginsRoute {...props} /> }],
+				children: [
+					{
+						path: 'admin/ops',
+						element: (
+							<ModuleUpkeep
+								core={{
+									id: 'core',
+									status: 'running',
+									enabled: true,
+									configValue: { site: { name: 'Mine' }, replacements },
+									configRevision: 7,
+								}}
+								safetyList={null}
+								sudo={{ active: true, remainingMs: 60_000, methods: ['password'] }}
+								sudoCallback={null}
+							/>
+						),
+					},
+				],
 			},
 		],
-		{ initialEntries: [`/admin/plugins${plugin === undefined ? '' : `?plugin=${plugin}`}`] },
+		{ initialEntries: ['/admin/ops'] },
 	)
 	await act(async () => {
 		root.render(
@@ -127,15 +113,7 @@ it('keeps a chosen extension that stopped in the list', async () => {
 	expect(picker()?.selectedOptions[0]?.textContent).toBe('gone（未运行）')
 })
 
-it('leaves the pane to a plugin while one is open', async () => {
-	registerWebPlugin('choice-a', { replace: { Avatar: () => null } })
-	await open(['choice-a'], {}, 'greeter')
-	expect(picker()).toBeNull()
-})
-
-it('shows no choices without an offer, and warns about taken page addresses', async () => {
-	await open([], {}, 'greeter')
+it('shows no choices without an offer', async () => {
+	await open([])
 	expect(container.textContent).not.toContain('界面组件')
-	expect(container.textContent).toContain('这些页面地址已被占用')
-	expect(container.textContent).toContain('/search （站点自带页面）')
 })

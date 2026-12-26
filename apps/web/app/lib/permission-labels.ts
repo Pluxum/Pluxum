@@ -86,7 +86,7 @@ const NODE_LABELS: Readonly<
 		label: msg`私信任何人`,
 		description: msg`不受对方「谁能私信我」设置的限制`,
 	},
-	'follows.manage': { label: msg`关注用户和版块`, description: msg`关注或取消关注其他用户与版块` },
+	'follows.create': { label: msg`关注用户和版块`, description: msg`关注或取消关注其他用户与版块` },
 	'schedule.manage': { label: msg`管理定时发布`, description: msg`取消他人排队中的定时内容` },
 	'anonymous.reveal': {
 		label: msg`查看匿名真身`,

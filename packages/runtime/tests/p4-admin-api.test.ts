@@ -361,11 +361,11 @@ describe('Pluxum admin HTTP APIs (P4 Track D)', () => {
 				'content-type': 'application/json',
 			}
 
-			// 403 SUDO_REQUIRED for any config change without active sudo, secrets or not.
+			// 403 SUDO_REQUIRED for a secret without active sudo; which else do is in graded-sudo.
 			const plainRes = await app.request('/api/forum/admin/plugins/demo/config', {
 				method: 'PUT',
 				headers,
-				body: JSON.stringify({ value: { retries: 1 } }),
+				body: JSON.stringify({ value: { retries: 1 }, secrets: { apiKey: 'sk-denied' } }),
 			})
 			expect(plainRes.status).toBe(403)
 			expect(await plainRes.json()).toMatchObject({ error: { code: 'SUDO_REQUIRED' } })

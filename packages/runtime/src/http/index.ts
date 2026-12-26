@@ -32,6 +32,7 @@ import {
 } from '../lifecycle/container.ts'
 import { runSequential } from '../internal.ts'
 import { PLUGIN_EPOCH_HEADER } from './constants.ts'
+import { mountModuleLayoutRoutes } from './module-layout.ts'
 import {
 	isQuarantined,
 	mountPluginInstallRoutes,
@@ -69,6 +70,8 @@ export interface SerializedPluginSummary {
 	/** `quarantined`: installed from npm and stopped because the safety list calls it malicious. */
 	readonly status: PluginStatus | 'quarantined'
 	readonly provides?: string
+	/** Services it cannot start without. */
+	readonly inject?: readonly string[]
 	readonly error?: string
 	readonly missingDependencies?: readonly string[]
 	/** The host cannot run without it, so it cannot be disabled. */
@@ -237,6 +240,7 @@ async function serializePluginSummary(
 		id: record.id,
 		status: record.status,
 		provides: record.spec.provides,
+		inject: record.spec.inject,
 		error: record.error?.message,
 		missingDependencies: record.missingDependencies,
 		protected: PROTECTED_PLUGIN_IDS.has(record.id),
@@ -612,6 +616,7 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		`${adminBase}/ops`,
 		`${adminBase}/sudo`,
 		`${adminBase}/secrets`,
+		`${adminBase}/module-layout`,
 	] as const
 	const adminActors = new WeakMap<Request, string | null>()
 	const adminGuard: MiddlewareHandler = async (c, next) => {
@@ -666,6 +671,8 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 			components: options.runtime.getInfrastructureStatus(),
 		})
 	})
+
+	mountModuleLayoutRoutes(app, { path: `${adminBase}/module-layout`, runtime: options.runtime })
 
 	app.get(`${adminBase}/plugins`, async (c) => {
 		const records = options.runtime.list()
@@ -770,7 +777,10 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 			)
 		}
 
-		if (!(await hasRequiredSudo(c.req.raw, options))) {
+		if (
+			(await options.runtime.configNeedsSudo(id, body.value, secretEntries.length)) &&
+			!(await hasRequiredSudo(c.req.raw, options))
+		) {
 			return sudoRequiredResponse(c)
 		}
 
@@ -911,6 +921,9 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 		if (!options.runtime.getState(id)) {
 			return c.json({ error: { code: 'not_found', message: `Unknown plugin "${id}"` } }, 404)
 		}
+		if (options.runtime.toggleNeedsSudo(id, true) && !(await hasRequiredSudo(c.req.raw, options))) {
+			return sudoRequiredResponse(c)
+		}
 		const actorId = adminActors.get(c.req.raw) ?? null
 		const record = await options.runtime.enablePlugin(id, actorId)
 		const plugin = await serializePluginSummary(options.runtime, record)
@@ -933,6 +946,14 @@ export function createPluxumHttpApp(options: CreatePluxumHttpAppOptions): {
 				409,
 			)
 		}
+		if (
+			options.runtime.toggleNeedsSudo(id, false) &&
+			!(await hasRequiredSudo(c.req.raw, options))
+		) {
+			return sudoRequiredResponse(c)
+		}
+		const refusal = await options.runtime.disableRefusal(id)
+		if (refusal) return c.json({ error: refusal }, 409)
 		const actorId = adminActors.get(c.req.raw) ?? null
 		const record = await options.runtime.disablePlugin(id, actorId)
 		const plugin = await serializePluginSummary(options.runtime, record)

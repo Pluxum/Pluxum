@@ -291,6 +291,7 @@ export class ForumModerationPlugin extends definePlugin({
 	inject: ['forum', 'api', 'auth'],
 	config: ForumModerationConfig,
 	database: moderationTables,
+	sudo: { disable: true },
 }) {
 	private readonly activeBans = new Map<string, ActiveBan>()
 

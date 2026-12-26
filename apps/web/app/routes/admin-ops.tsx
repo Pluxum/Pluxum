@@ -23,7 +23,9 @@ import { data, useRevalidator } from 'react-router'
 
 import type { Route } from './+types/admin-ops'
 import { Button, ConfirmDialog, Notice, Panel, SectionLabel, Tag, type TagTone } from '@pluxum/ui'
+import { ModuleUpkeep } from '../components/admin/module-upkeep'
 import { ADMIN_COMPONENT_LABELS, adminHealthTone } from '../lib/admin-catalog'
+import { CORE_MODULE } from '../lib/admin-modules'
 import {
 	ADMIN_OPS_COMPONENT_KEYS,
 	describeAdminRuntimeError,
@@ -35,7 +37,10 @@ import {
 	type AdminOpsComponentKey,
 	type AdminOpsComponentStatus,
 	type AdminOpsResponse,
+	type AdminPluginsResponse,
+	type AdminSudoStatus,
 } from '../lib/admin-p4'
+import { NO_PLUGIN_SAFETY, type PluginSafety } from '../lib/plugin-safety'
 
 const OPS_ACTION_META: Readonly<
 	Record<
@@ -154,7 +159,12 @@ export function describeOpsResult(
 }
 
 export async function loader({ request }: Route.LoaderArgs) {
-	const result = await fetchAdminRuntimeJson<AdminOpsResponse>(request, '/admin/ops')
+	const [result, plugins, safety, sudo] = await Promise.all([
+		fetchAdminRuntimeJson<AdminOpsResponse>(request, '/admin/ops'),
+		fetchAdminRuntimeJson<AdminPluginsResponse>(request, '/admin/plugins'),
+		fetchAdminRuntimeJson<PluginSafety>(request, '/admin/plugin-safety'),
+		fetchAdminRuntimeJson<AdminSudoStatus>(request, '/admin/sudo'),
+	])
 	if (!result.ok && result.available && (result.status === 401 || result.status === 403)) {
 		throw data(result.message, { status: result.status })
 	}
@@ -162,6 +172,14 @@ export async function loader({ request }: Route.LoaderArgs) {
 		available: result.ok,
 		error: !result.ok ? (result.available ? result.message : `HTTP ${result.status}`) : undefined,
 		ops: result.ok ? result.value : null,
+		upkeep: {
+			core: plugins.ok
+				? plugins.value.plugins.find((plugin) => plugin.id === CORE_MODULE)
+				: undefined,
+			safetyList: (safety.ok ? safety.value : NO_PLUGIN_SAFETY).list,
+			sudo: sudo.ok ? sudo.value : { active: false, remainingMs: 0 },
+			sudoCallback: new URL(request.url).searchParams.get('sudo'),
+		},
 	}
 }
 
@@ -173,7 +191,14 @@ export interface AdminOpsViewProps {
 
 export default function AdminOpsRoute({ loaderData }: Route.ComponentProps) {
 	return (
-		<AdminOpsView available={loaderData.available} error={loaderData.error} ops={loaderData.ops} />
+		<div className="flex flex-col gap-8">
+			<AdminOpsView
+				available={loaderData.available}
+				error={loaderData.error}
+				ops={loaderData.ops}
+			/>
+			<ModuleUpkeep {...loaderData.upkeep} />
+		</div>
 	)
 }
 

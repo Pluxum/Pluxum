@@ -15,9 +15,9 @@ export type SideNavItem = Readonly<{
 
 export type SideNavGroup = Readonly<{ label?: string; items: readonly SideNavItem[] }>
 
-const ROW = 'flex rounded-[2px] text-ui transition-colors'
+export const ROW = 'flex rounded-[2px] text-ui transition-colors'
 const IDLE = 'text-ink hover:bg-hover hover:text-ink-strong active:bg-pressed'
-const tone = (active: boolean) => (active ? 'bg-selected text-ink-strong font-bold' : IDLE)
+export const tone = (active: boolean) => (active ? 'bg-selected text-ink-strong font-bold' : IDLE)
 const STAND_IN = `${IDLE} lg:bg-selected lg:text-ink-strong lg:font-bold`
 // While the column is folded to its icons.
 const GONE = 'side-icons:hidden'

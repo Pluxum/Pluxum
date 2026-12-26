@@ -45,6 +45,7 @@ const CONFIG_TEXT: Readonly<Record<string, MessageDescriptor>> = {
 	链接: msg`链接`,
 	添加链接: msg`添加链接`,
 	文字: msg`文字`,
+	'/ 开头的站内路径，或完整链接': msg`/ 开头的站内路径，或完整链接`,
 	'论坛内路径（/ 开头）、http(s) 地址，或 mailto:/tel:/sms: 链接': msg`论坛内路径（/ 开头）、http(s) 地址，或 mailto:/tel:/sms: 链接`,
 	'/c/general、https://… 或 mailto:…': msg`/c/general、https://… 或 mailto:…`,
 	图标链接: msg`图标链接`,
@@ -70,7 +71,7 @@ const CONFIG_TEXT: Readonly<Record<string, MessageDescriptor>> = {
 	留空用默认文字: msg`留空用默认文字`,
 	登录按钮多语言文字: msg`登录按钮多语言文字`,
 	同时退出身份提供商: msg`同时退出身份提供商`,
-	'本地退出后同步结束 OIDC 端会话（需身份提供商支持）': msg`本地退出后同步结束 OIDC 端会话（需身份提供商支持）`,
+	需身份提供商支持: msg`需身份提供商支持`,
 	会话: msg`会话`,
 	'Redis 连接': msg`Redis 连接`,
 	'需在 REDIS_CONNECTIONS 中声明': msg`需在 REDIS_CONNECTIONS 中声明`,
@@ -81,7 +82,7 @@ const CONFIG_TEXT: Readonly<Record<string, MessageDescriptor>> = {
 	'测试登录令牌（SHA-256）': msg`测试登录令牌（SHA-256）`,
 	留空关闭测试登录: msg`留空关闭测试登录`,
 	管理员: msg`管理员`,
-	'OIDC 用户标识（sub），登录即授管理员': msg`OIDC 用户标识（sub），登录即授管理员`,
+	'OIDC 的 sub': msg`OIDC 的 sub`,
 	'用户 sub': msg`用户 sub`,
 	添加管理员: msg`添加管理员`,
 	// Accounts
@@ -101,6 +102,7 @@ const CONFIG_TEXT: Readonly<Record<string, MessageDescriptor>> = {
 	'登录尝试 / IP / 15 分钟': msg`登录尝试 / IP / 15 分钟`,
 	'注册 / IP / 小时': msg`注册 / IP / 小时`,
 	'重设邮件 / 邮箱 / 小时': msg`重设邮件 / 邮箱 / 小时`,
+	'重设邮件 / IP / 小时': msg`重设邮件 / IP / 小时`,
 	// Mail
 	发送邮件: msg`发送邮件`,
 	'SMTP 服务器': msg`SMTP 服务器`,
@@ -126,19 +128,17 @@ const CONFIG_TEXT: Readonly<Record<string, MessageDescriptor>> = {
 	退订链接: msg`退订链接`,
 	测试邮件主题: msg`测试邮件主题`,
 	测试邮件正文: msg`测试邮件正文`,
-	'留空用默认。可用：{siteName}': msg`留空用默认。可用：{siteName}`,
-	'留空用默认。可用：{siteName}、{title}': msg`留空用默认。可用：{siteName}、{title}`,
-	'留空用默认。可用：{siteName}、{title}、{body}': msg`留空用默认。可用：{siteName}、{title}、{body}`,
+	'可用：{siteName}': msg`可用：{siteName}`,
+	'可用：{siteName}、{title}': msg`可用：{siteName}、{title}`,
+	'可用：{siteName}、{title}、{body}': msg`可用：{siteName}、{title}、{body}`,
 	// Notifications & Digest
 	回复摘要长度: msg`回复摘要长度`,
 	仅影响新通知: msg`仅影响新通知`,
 	触发回顾的离开小时数: msg`触发回顾的离开小时数`,
-	'离开超过该时长且有值得看的内容时，首页展示「你离开期间」': msg`离开超过该时长且有值得看的内容时，首页展示「你离开期间」`,
 	两次回顾的最短间隔天数: msg`两次回顾的最短间隔天数`,
-	间隔内再次回来不展示: msg`间隔内再次回来不展示`,
 	开启摘要邮件: msg`开启摘要邮件`,
 	发送摘要邮件的离开天数: msg`发送摘要邮件的离开天数`,
-	'一直未回来时间隔逐次翻倍，连发 3 封后停止': msg`一直未回来时间隔逐次翻倍，连发 3 封后停止`,
+	'最多连发 3 封': msg`最多连发 3 封`,
 	摘要邮件发送时刻: msg`摘要邮件发送时刻`,
 	'0 至 23 点': msg`0 至 23 点`,
 	摘要邮件时区: msg`摘要邮件时区`,
@@ -174,8 +174,7 @@ const CONFIG_TEXT: Readonly<Record<string, MessageDescriptor>> = {
 	定时与时间胶囊: msg`定时与时间胶囊`,
 	树洞马甲: msg`树洞马甲`,
 	最大提前定时天数: msg`最大提前定时天数`,
-	'默认匿名版块 Slug': msg`默认匿名版块 Slug`,
-	'英文逗号分隔，对应版块自动匿名': msg`英文逗号分隔，对应版块自动匿名`,
+	默认匿名版块: msg`默认匿名版块`,
 	允许成员发布普通主题时设为匿名树洞: msg`允许成员发布普通主题时设为匿名树洞`,
 	// Posts & Bounty
 	点赞的热度: msg`点赞的热度`,
@@ -183,7 +182,6 @@ const CONFIG_TEXT: Readonly<Record<string, MessageDescriptor>> = {
 	'「有用」的热度': msg`「有用」的热度`,
 	仅影响新操作: msg`仅影响新操作`,
 	'开启「有用」的版块': msg`开启「有用」的版块`,
-	'填版块 slug，其余仅点赞': msg`填版块 slug，其余仅点赞`,
 	版块标识: msg`版块标识`,
 	添加版块: msg`添加版块`,
 	沉睡天数: msg`沉睡天数`,
@@ -262,6 +260,9 @@ function pickMetaOverride(
 	return undefined
 }
 
+/** Hints name the tokens a template may use; the braces are part of the text. */
+const TOKENS = { siteName: '{siteName}', title: '{title}', body: '{body}' }
+
 function translateConfigText(
 	i18n: I18n,
 	raw: string | undefined,
@@ -270,7 +271,7 @@ function translateConfigText(
 	if (override !== undefined && override !== '') return override
 	if (raw === undefined) return undefined
 	const descriptor = CONFIG_TEXT[raw]
-	return descriptor ? i18n._(descriptor) : raw
+	return descriptor ? i18n._({ ...descriptor, values: TOKENS }) : raw
 }
 
 function localizeHints(

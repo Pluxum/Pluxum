@@ -47,6 +47,7 @@ import {
 	type PluginReviewMigration,
 } from '../lib/plugin-install'
 import { pluxumServerContext } from '../server-context'
+import { modulePath } from '../lib/admin-modules'
 
 /** After these the host has thrown the review away, so confirming it again cannot work. */
 const FINAL_FAILURES = new Set([
@@ -560,7 +561,7 @@ function ConfirmPanel({
 			setFailure(result)
 			return
 		}
-		const target = `/admin/plugins?plugin=${encodeURIComponent(result.data.pluginId)}`
+		const target = modulePath(result.data.pluginId)
 		await keepNoticeAcrossReload({ pluginId: result.data.pluginId, message: t`模块已安装` }, () =>
 			Promise.resolve(navigate(target)),
 		)

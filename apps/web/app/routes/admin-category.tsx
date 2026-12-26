@@ -49,7 +49,7 @@ export default function AdminCategoryRoute({ loaderData, params }: Route.Compone
 			<div>
 				<Crumbs
 					items={[
-						{ label: t`站点`, to: '/admin/site' },
+						{ label: t`版块`, to: '/admin/boards' },
 						{ label: localizedCategoryName(category, i18n.locale) },
 					]}
 				/>

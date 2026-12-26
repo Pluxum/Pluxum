@@ -184,6 +184,7 @@ export class ForumTrustPlugin extends definePlugin({
 	inject: ['forum', 'api', 'auth', 'posts'],
 	config: ForumTrustConfig,
 	database: trustTables,
+	sudo: { disable: true },
 }) {
 	/** Cached effective trust level per user so `permissionPolicy` and `beforeWrite` stay synchronous. */
 	private readonly levelCache = new Map<string, number>()

@@ -24,7 +24,7 @@ function isExplicitRevalidate({
  * page's scroll.
  */
 const PANEL_PARAMS: Readonly<Record<string, readonly string[]>> = {
-	'/admin/plugins': ['plugin', 'q', 'status', 'configurable'],
+	'/admin/plugins': ['status'],
 }
 
 /** The page's path and query without what only selects a panel of it. */

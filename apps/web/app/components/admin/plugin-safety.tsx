@@ -12,6 +12,7 @@ import {
 	type PluginSafety,
 } from '../../lib/plugin-safety'
 import { StageLink } from '../stage/stage'
+import { modulePath } from '../../lib/admin-modules'
 
 function AdvisoryText({
 	advisory,
@@ -122,10 +123,7 @@ export function MaliciousPlugins({ alerts }: { alerts: readonly PluginAlert[] })
 									</Trans>
 								)}
 							</span>
-							<StageLink
-								to={`/admin/plugins?plugin=${encodeURIComponent(pluginId)}`}
-								className="underline"
-							>
+							<StageLink to={modulePath(pluginId)} className="underline">
 								<Trans>查看处理办法</Trans>
 							</StageLink>
 						</li>

@@ -30,10 +30,10 @@ export const ANONYMOUS_PERMISSION_NODES: readonly PermissionNodeDef[] = Object.f
 ])
 
 export const ForumAnonymousConfig = z.object({
-	categories: z.string().default('').meta({
-		title: '默认匿名版块 Slug',
-		description: '英文逗号分隔，对应版块自动匿名',
-	}),
+	categories: z
+		.string()
+		.default('')
+		.meta({ title: '默认匿名版块', 'x-ui': { widget: 'boards' } }),
 	allowOptIn: z
 		.boolean()
 		.default(true)

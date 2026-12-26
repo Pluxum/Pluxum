@@ -29,7 +29,7 @@ const DURATIONS_DAYS = [0, 1, 7, 30, 90] as const
 const DAY_MS = 86_400_000
 
 /** A role's colour as a dot beside its name; nothing for the default colour. */
-export function RoleDot({ role }: { role: RoleDto | undefined }) {
+export function RoleDot({ role }: { role: Pick<RoleDto, 'color'> | undefined }) {
 	if (!role?.color) return null
 	return (
 		<span
