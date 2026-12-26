@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/sdk",
-	"version": "0.6.0",
+	"version": "1.0.0-alpha.0",
 	"description": "Plugin SDK, build helpers, and static isolation rules for Pluxum.",
 	"license": "MIT",
 	"repository": {

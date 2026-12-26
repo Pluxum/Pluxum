@@ -1,3 +1,14 @@
+## @pluxum/runtime@1.0.0-alpha.0 (alpha)
+
+### Pluxum 1.0 Alpha
+
+First public self-hosting pre-release of Pluxum v2:
+
+- Single-process forum server (`apps/web` + `@pluxum/runtime` + built-in plugins) ready to deploy with `compose.yaml` (PostgreSQL 19, Valkey, optional Caddy HTTPS).
+- Static plugin registry integration (`https://registry.pluxum.dev`) with Ed25519-signed safety lists and in-admin plugin review/installation.
+- Per-module admin console with draggable sidebar grouping, status indicators, and scoped sudo checks; MCP `search_threads` decoupled from composer similar-thread suggestions.
+- Mobile interaction polish: low-contrast touch reactions, compact narrow-screen reaction controls, and `CloseWatcher` back-to-close support on sheets, lightbox, and command palette.
+
 ## @pluxum/runtime@0.6.0
 
 ### One page per module, and sudo only for sensitive changes

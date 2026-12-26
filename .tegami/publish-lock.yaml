@@ -1,22 +1,30 @@
 core:changelogs:
-  - content: "---\npackages:\n  \"@pluxum/runtime\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: minor\n---\n\n## One page per module, and sudo only for sensitive changes\n\nThe admin area lists every module in the sidebar, in groups admins can drag into their own order, each\nwith a status light and a page of its own with one switch and its settings.\n\nVerifying again (sudo) is now asked only for changes that need it: secrets, server addresses, sign-in\nsettings, admins, installed plugins' config, and switching off accounts, moderation or federation.\n\nPlugin API 1.3.0 adds what the pages read from a plugin: `sudo` in the definition and the `sudo`,\n`moduleSwitch`, `requires` and `boards` config hints, plus `this.ctx.onBeforeDisable` to refuse being\nswitched off.\n"
-    filename: admin-modules.md
+  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: major\n  \"@pluxum/runtime\":\n    type: major\n  \"@pluxum/sdk\":\n    type: major\n  \"@pluxum/ui\":\n    type: major\n---\n\n## Pluxum 1.0 Alpha\n\nFirst public self-hosting pre-release of Pluxum v2:\n\n- Single-process forum server (`apps/web` + `@pluxum/runtime` + built-in plugins) ready to deploy with `compose.yaml` (PostgreSQL 19, Valkey, optional Caddy HTTPS).\n- Static plugin registry integration (`https://registry.pluxum.dev`) with Ed25519-signed safety lists and in-admin plugin review/installation.\n- Per-module admin console with draggable sidebar grouping, status indicators, and scoped sudo checks; MCP `search_threads` decoupled from composer similar-thread suggestions.\n- Mobile interaction polish: low-contrast touch reactions, compact narrow-screen reaction controls, and `CloseWatcher` back-to-close support on sheets, lightbox, and command palette.\n"
+    filename: 1.0-alpha.md
     v: 0.0.0
 core:packages:
-  - id: npm:@pluxum/domain
+  - changelogIds:
+      - 1.0-alpha.md
+    id: npm:@pluxum/domain
     updated: true
   - changelogIds:
-      - admin-modules.md
+      - 1.0-alpha.md
     id: npm:@pluxum/runtime
     updated: true
   - changelogIds:
-      - admin-modules.md
+      - 1.0-alpha.md
     id: npm:@pluxum/sdk
     updated: true
-  - id: npm:@pluxum/ui
+  - changelogIds:
+      - 1.0-alpha.md
+    id: npm:@pluxum/ui
     updated: true
 npm:packages:
-  - id: npm:@pluxum/domain
-  - id: npm:@pluxum/runtime
-  - id: npm:@pluxum/sdk
-  - id: npm:@pluxum/ui
+  - distTag: alpha
+    id: npm:@pluxum/domain
+  - distTag: alpha
+    id: npm:@pluxum/runtime
+  - distTag: alpha
+    id: npm:@pluxum/sdk
+  - distTag: alpha
+    id: npm:@pluxum/ui

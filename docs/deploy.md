@@ -114,15 +114,15 @@ keep a separate backup of the keyring file (`PLUXUM_SECRET_KEY_FILE`): encrypted
 docker compose pull && docker compose up -d
 ```
 
-Image tags are published to `ghcr.io/pluxum/pluxum` automatically:
+Image tags are published to `ghcr.io/pluxum/pluxum`:
 
-- `latest`, `<x.y>`, and `<x.y.z>`: built by `images.yml` when the `Release` workflow publishes a
-  `pluxum@<x.y.z>` release tag.
-- `edge` and `sha-<short>`: built after `CI` succeeds on pushes to `main`.
+- `latest`, `<x.y.z>` (and `<x.y>` for stable releases): built by `images.yml` when the `Release`
+  workflow publishes a `pluxum@<version>` release tag.
+- `edge`: built when `images.yml` is dispatched manually from `main`.
 
-The image bakes `PLUXUM_VERSION` in at build time (`latest` builds carry `<x.y.z>`, `main` builds
-carry `edge`), which `/admin/ops` and overview display. Pin a release with `PLUXUM_VERSION` in
-`.env` instead of `latest` to upgrade deliberately.
+The image bakes `PLUXUM_VERSION` in at build time (release builds carry `<version>`, manual `edge`
+builds carry `edge`), which `/admin/ops` and overview display. Pin a release with `PLUXUM_VERSION`
+in `.env` instead of `latest` to upgrade deliberately.
 
 ### Upgrading PostgreSQL (17 to 19)
 

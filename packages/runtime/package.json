@@ -1,6 +1,6 @@
 {
 	"name": "@pluxum/runtime",
-	"version": "0.6.0",
+	"version": "1.0.0-alpha.0",
 	"description": "Plugin runtime, shared-module loader, secrets, and lifecycle engine for Pluxum.",
 	"license": "AGPL-3.0-only",
 	"repository": {
