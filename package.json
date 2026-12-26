@@ -4,12 +4,12 @@
 	"scripts": {
 		"dev": "pnpm --dir apps/web dev",
 		"build": "pnpm -r run build",
-		"test": "pnpm -r run test",
+		"test": "vitest run",
 		"typecheck": "pnpm -r run typecheck",
 		"lint": "oxlint -c oxlint.config.ts --type-aware --type-check",
 		"check": "oxfmt -c oxfmt.config.ts --check && pnpm run lint",
 		"fix": "oxfmt -c oxfmt.config.ts && oxlint -c oxlint.config.ts --type-aware --type-check --fix",
-		"verify": "pnpm run lint && pnpm run build && pnpm run test",
+		"verify": "pnpm run build && pnpm run lint && pnpm run test",
 		"tegami": "node scripts/tegami.mjs",
 		"postinstall": "pnpm --filter \"@pluxum/runtime...\" run build && pnpm --dir apps/web exec react-router typegen"
 	},

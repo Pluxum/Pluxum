@@ -3234,6 +3234,9 @@ export class ForumCorePlugin extends definePlugin({
 	): Promise<ForumResult<ActivityCount>> {
 		const since = parseInstant(query.since)
 		if (since === null) return fail('invalid', 'request.invalid')
+		// DTO instants are formatted in milliseconds (`toISOString()`), while PostgreSQL `now()`
+		// carries microseconds; advance past the rest of `since`'s millisecond.
+		const after = new Date(since.getTime() + 1)
 		const visible = await this.visibleCategories(principal)
 		let categoryIds = visible.map((category) => category.id)
 		if (query.categorySlug !== undefined) {
@@ -3255,13 +3258,13 @@ export class ForumCorePlugin extends definePlugin({
 				query.sort === 'new'
 					? and(
 							listed,
-							gt(threads.createdAt, since),
+							gte(threads.createdAt, after),
 							viewerId === null ? undefined : ne(threads.authorId, viewerId),
 						)
 					: and(
 							listed,
 							// Every post bumps `last_post_at`, so this narrows to the threads worth checking.
-							gt(threads.lastPostAt, since),
+							gte(threads.lastPostAt, after),
 							hasRows(
 								db
 									.select({ id: posts.id })
@@ -3269,7 +3272,7 @@ export class ForumCorePlugin extends definePlugin({
 									.where(
 										and(
 											eq(posts.threadId, threads.id),
-											gt(posts.createdAt, since),
+											gte(posts.createdAt, after),
 											isNull(posts.deletedAt),
 											viewerId === null ? undefined : ne(posts.authorId, viewerId),
 										),
@@ -3300,6 +3303,7 @@ export class ForumCorePlugin extends definePlugin({
 		if (!parseThreadRef(threadRef)) return notFound('thread')
 		const since = parseInstant(sinceValue)
 		if (since === null) return fail('invalid', 'request.invalid')
+		const after = new Date(since.getTime() + 1)
 		const viewerId = principal.userId
 		return this.read(async (db): Promise<ForumResult<ThreadActivity>> => {
 			const found = await this.findThread(db, threadRef)
@@ -3317,7 +3321,7 @@ export class ForumCorePlugin extends definePlugin({
 				.where(
 					and(
 						eq(posts.threadId, found.thread.id),
-						gt(posts.createdAt, since),
+						gte(posts.createdAt, after),
 						isNull(posts.deletedAt),
 						viewerId === null ? undefined : ne(posts.authorId, viewerId),
 					),

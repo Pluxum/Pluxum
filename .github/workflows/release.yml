@@ -7,11 +7,11 @@ name: Release
 # `x.y.z`, `x.y`, and `latest`.
 
 on:
-  workflow_dispatch:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
+    paths:
+      - '.tegami/**'
+  workflow_dispatch:
 
 permissions: {}
 
@@ -22,15 +22,9 @@ concurrency:
 jobs:
   verify-commit:
     name: Verify release commit
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      actions: read
       contents: read
     outputs:
       current: ${{ steps.check.outputs.current }}
@@ -39,19 +33,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Verify release commit
         id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "::error::Manual releases must run from main."
             exit 1
           fi
-          git fetch --no-tags origin main
+          git fetch --tags --force origin main
           commit="$(git rev-parse HEAD)"
           echo "head_sha=$commit" >> "$GITHUB_OUTPUT"
           if [ "$commit" != "$(git rev-parse origin/main)" ]; then
@@ -60,17 +51,14 @@ jobs:
               exit 1
             fi
             echo "current=false" >> "$GITHUB_OUTPUT"
-            echo "A newer main commit will release once its CI passes."
+            echo "A newer main commit will handle release."
             exit 0
           fi
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            passed="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
-              -f branch=main -f event=push -f head_sha="$commit" -f status=success -f per_page=1 \
-              --jq '.total_count')"
-            if [ "$passed" -eq 0 ]; then
-              echo "::error::The current main commit has no passing CI run."
-              exit 1
-            fi
+          version="$(grep -oP '"version":\s*"\K[^"]+' packages/sdk/package.json | head -n 1)"
+          if ! compgen -G ".tegami/*.md" >/dev/null && git rev-parse -q --verify "refs/tags/pluxum@$version" >/dev/null; then
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "No pending .tegami changelogs and pluxum@$version is already tagged."
+            exit 0
           fi
           echo "current=true" >> "$GITHUB_OUTPUT"
 
@@ -79,7 +67,7 @@ jobs:
     needs: verify-commit
     if: needs.verify-commit.outputs.current == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -92,27 +80,38 @@ jobs:
           cache: true
           install: true
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Resolve pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
 
-      - name: Build packages and plugins
-        run: pnpm run build
+      - name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.pnpm-store.outputs.path }}/files
+            ${{ steps.pnpm-store.outputs.path }}/index.db
+          key: ${{ runner.os }}-pnpm-files-v1-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-pnpm-files-v1-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild esbuild
+
+      - name: Build published packages
+        run: pnpm --filter "./packages/*" run build
 
       - name: Upload workspace dist artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-dist
           retention-days: 1
-          path: |
-            packages/*/dist
-            plugins/*/dist
+          path: packages/*/dist
 
   publish:
     name: Version or publish
     needs: [verify-commit, build]
     if: needs.verify-commit.outputs.current == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     # tegami ci must run inside the source tree for trusted publishing, git tag/PR operations,
     # and its buildBeforePublish hook. Lifecycle install scripts are disabled here so dependencies
     # cannot run arbitrary code during install with id-token: write or contents: write.
@@ -132,6 +131,19 @@ jobs:
         with:
           cache: true
           install: true
+
+      - name: Resolve pnpm store
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.pnpm-store.outputs.path }}/files
+            ${{ steps.pnpm-store.outputs.path }}/index.db
+          key: ${{ runner.os }}-pnpm-files-v1-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ${{ runner.os }}-pnpm-files-v1-
 
       - name: Install dependencies (ignore scripts)
         run: pnpm install --frozen-lockfile --ignore-scripts

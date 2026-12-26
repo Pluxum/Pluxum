@@ -23,8 +23,7 @@ export default {
 	],
 	rules: {
 		...(pluxumOxlintRuleConfig as RuleMap),
-		// Sequential awaits are deliberate here: a transaction owns one client (see
-		// no-concurrent-tx-queries.test.ts).
+		// Sequential awaits are deliberate here: a transaction owns one client.
 		'eslint/no-await-in-loop': 'off',
 		'eslint/no-unused-vars': 'warn',
 		'import/no-unassigned-import': 'off',

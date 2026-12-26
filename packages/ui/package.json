@@ -22,8 +22,7 @@
 	},
 	"scripts": {
 		"build": "tsdown",
-		"typecheck": "tsc -p tsconfig.build.json --noEmit --pretty false && tsc -p tsconfig.json --noEmit --pretty false",
-		"test": "vitest run"
+		"typecheck": "tsc -p tsconfig.build.json --noEmit --pretty false && tsc -p tsconfig.json --noEmit --pretty false"
 	},
 	"dependencies": {
 		"@heroui/react": "catalog:frontend",

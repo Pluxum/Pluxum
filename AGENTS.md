@@ -21,8 +21,8 @@
   - `pnpm run fix`：格式化并修复 lint 问题，提交前运行。格式不在 CI 里检查。
   - `pnpm run lint`：Oxlint（含类型检查与 `@pluxum/sdk/oxlint` 跨插件隔离规则）。
   - `pnpm run build`：按依赖顺序编译全部 `packages/*` 与 `plugins/*`，最后执行 `apps/web` 的 `react-router build`。
-  - `pnpm run test`：各包 `vitest run`；需要先 `pnpm run build`（测试会加载依赖包的 `dist`）。
-  - `pnpm run verify`（CI 同样运行它）：依次执行 `lint`、`build`、`test`。
+  - `pnpm run test`：根级 `vitest run` 单一全局 worker 池并发执行各包测试；需要先 `pnpm run build`（测试会加载依赖包的 `dist`）。
+  - `pnpm run verify`（PR CI 同样运行它）：依次执行 `build`、`lint`、`test`。
   - 插件编写指南见 `docs/plugins.md`。
 
 ## 约束
@@ -32,6 +32,6 @@
 
 ## 提交流程
 
-- 迭代直接提交并推送到 `main`，不开 PR，也不等 CI；CI 在后台跑，变红了再修。
-- 推送前只验证改动波及的部分：`pnpm run fix && pnpm run build && pnpm --filter "...[origin/main]" run test`。
+- 迭代直接提交并推送到 `main`，不开 PR，也不触发 `main` 上的日常 CI / 镜像构建（`CI` 仅在 PR 与手动触发时运行，`Release` 仅在 `.tegami/**` 变更时运行）。
+- 推送前只验证改动波及的部分：`pnpm run fix && pnpm run build && pnpm test --changed origin/main`。
 - 在最终答复中报告实际验证结果与未验证边界。

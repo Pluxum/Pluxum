@@ -6,9 +6,15 @@ import { resolve } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
 import { definePlugin, type HttpIngress, type PluxumPluginClass } from '@pluxum/sdk'
 import type { Hono } from 'hono'
+import { Pool } from 'pg'
 import pino from 'pino'
-import { createPgliteRuntimeDatabase, type RuntimeDatabase } from '../db/driver.ts'
+import {
+	createPgRuntimeDatabase,
+	createPgliteRuntimeDatabase,
+	type RuntimeDatabase,
+} from '../db/driver.ts'
 import { createIngressPlugin, createPluxumHttpApp } from '../http/index.ts'
+import { RuntimeJobsManager } from '../infra/jobs.ts'
 import type { RedisManagerLike } from '../infra/redis.ts'
 import { RuntimeStorageManager } from '../infra/storage.ts'
 import { PluxumRuntime, type RegisterPluginOptions } from '../lifecycle/container.ts'
@@ -35,49 +41,97 @@ export interface TestRuntimeHarness extends AsyncDisposable {
 	close(): Promise<void>
 }
 
-/**
- * `initdb` costs over a second of CPU and every test database would repeat it. The first one dumps
- * its empty cluster to a file named after the installed PGlite build; later ones load that dump.
- */
-async function bootTestPGlite(): Promise<PGlite> {
+let defaultKeyringPromise: Promise<SecretKeyring> | undefined
+function getDefaultTestKeyring(): Promise<SecretKeyring> {
+	defaultKeyringPromise ??= generateSecretKeyPair('test-k1').then((pair) =>
+		createKeyring([pair], 'test-k1'),
+	)
+	return defaultKeyringPromise
+}
+
+let pgliteSnapshotPromise: Promise<Uint8Array<ArrayBuffer>> | undefined
+
+async function loadPgliteSnapshot(): Promise<Uint8Array<ArrayBuffer>> {
 	const { PGlite } = await import('@electric-sql/pglite')
 	const build = await stat(createRequire(import.meta.url).resolve('@electric-sql/pglite'))
 	const snapshot = resolve(tmpdir(), `pluxum-pglite-${build.size}-${Math.trunc(build.mtimeMs)}.tar`)
 	const saved = await readFile(snapshot).catch(() => undefined)
-	if (saved !== undefined) return new PGlite({ loadDataDir: new Blob([saved]) })
+	if (saved !== undefined) return new Uint8Array(saved)
 
 	const db = new PGlite()
 	await db.waitReady
 	const dump = await db.dumpDataDir('none')
-	// Test processes run side by side, so the file only ever appears whole.
+	await db.close()
+	const bytes = new Uint8Array(await dump.arrayBuffer())
 	const partial = `${snapshot}.${randomUUID()}`
-	await writeFile(partial, Buffer.from(await dump.arrayBuffer()))
+	await writeFile(partial, bytes)
 	await rename(partial, snapshot)
-	return db
+	return bytes
 }
 
-/** Creates an isolated in-memory test runtime backed by PGlite, local temp storage, and Hono. */
+/**
+ * `initdb` costs over a second of CPU and every test database would repeat it. The first one dumps
+ * its empty cluster to a file named after the installed PGlite build; each worker caches the bytes
+ * in memory so subsequent databases avoid both `initdb` and repeated 40 MB disk reads.
+ */
+async function bootTestPGlite(): Promise<PGlite> {
+	const { PGlite } = await import('@electric-sql/pglite')
+	pgliteSnapshotPromise ??= loadPgliteSnapshot()
+	const bytes = await pgliteSnapshotPromise
+	return new PGlite({ loadDataDir: new Blob([bytes]) })
+}
+
+let pgAdminPool: Pool | undefined
+let pgAdminUrl: string | undefined
+
+async function bootTestPostgres(adminUrl: string): Promise<RuntimeDatabase> {
+	if (!pgAdminPool || pgAdminUrl !== adminUrl) {
+		pgAdminPool = new Pool({ connectionString: adminUrl, max: 2, allowExitOnIdle: true })
+		pgAdminUrl = adminUrl
+	}
+	const admin = pgAdminPool
+	const dbName = `pluxum_t_${randomUUID().replaceAll('-', '')}`
+	await admin.query(`CREATE DATABASE "${dbName}"`)
+
+	const url = new URL(adminUrl)
+	url.pathname = `/${dbName}`
+	const pool = new Pool({ connectionString: url.toString(), max: 4, allowExitOnIdle: true })
+	const base = createPgRuntimeDatabase(pool, { ownsPool: true })
+	return {
+		...base,
+		async close() {
+			await base.close()
+			await admin.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`).catch(() => {})
+		},
+	}
+}
+
+/** Creates an isolated test runtime backed by `FORUM_TEST_DATABASE_URL` (CI) or PGlite, local temp storage, and Hono. */
 export async function createTestRuntime(
 	options: CreateTestRuntimeOptions = {},
 ): Promise<TestRuntimeHarness> {
+	const pgUrl = process.env.FORUM_TEST_DATABASE_URL?.trim()
 	const db =
 		options.db ??
-		(await createPgliteRuntimeDatabase(options.pglite ?? (await bootTestPGlite()), {
-			ownsClient: options.pglite === undefined,
-		}))
+		(options.pglite === undefined && pgUrl
+			? await bootTestPostgres(pgUrl)
+			: await createPgliteRuntimeDatabase(options.pglite ?? (await bootTestPGlite()), {
+					ownsClient: options.pglite === undefined,
+				}))
 	const ownsDb = options.db === undefined
-	const keyring =
-		options.keyring ?? createKeyring([await generateSecretKeyPair('test-k1')], 'test-k1')
+	const keyring = options.keyring ?? (await getDefaultTestKeyring())
 	const storageDir = await mkdtemp(resolve(tmpdir(), 'pluxum-test-storage-'))
 	const storage =
 		options.storage ?? new RuntimeStorageManager({ type: 'local', rootDir: storageDir })
+	const logger = pino({ level: 'silent' })
 
 	const runtime = new PluxumRuntime({
-		logger: pino({ level: 'silent' }),
+		logger,
 		db,
 		keyring,
 		redis: options.redis,
 		storage,
+		jobs: new RuntimeJobsManager({ db, enablePgBoss: false }),
 	})
 
 	const { app, ingress } = createPluxumHttpApp({ runtime })
