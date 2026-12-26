@@ -11,7 +11,9 @@ import { ForumPostsPlugin, POSTS_MIGRATIONS_DIR } from '@pluxum/posts'
 import { PgSecretStore } from '@pluxum/runtime'
 import { createTestRuntime } from '@pluxum/runtime/testing'
 import { definePlugin } from '@pluxum/sdk'
+import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { agentsTables, aiCache } from '../../src/agents/database.ts'
 import { AGENTS_MIGRATIONS_DIR, ForumAgentsPlugin, LLM_API_KEY_SECRET } from '../../src/index.ts'
 
 class FakeAuth extends definePlugin({ id: 'auth', provides: 'auth' }) {
@@ -59,9 +61,12 @@ describe('ForumAgentsPlugin', () => {
 			this.ctx.http.fetch = async (url, init) => {
 				if (url.endsWith('/chat/completions')) {
 					llmCalls += 1
-					return Response.json({
-						choices: [{ message: { content: 'Translated post text.' } }],
-					})
+					const summarizing =
+						typeof init?.body === 'string' && init.body.includes('You summarize forum threads')
+					const content = summarizing
+						? '· Asks how to migrate.\n- **One** reply helps.\n2. Still open.'
+						: 'Translated post text.'
+					return Response.json({ choices: [{ message: { content } }] })
 				}
 				const headers: Record<string, string> = {}
 				if (init?.headers && typeof init.headers === 'object') {
@@ -406,6 +411,25 @@ describe('ForumAgentsPlugin', () => {
 		expect(transOk2.status).toBe(200)
 		expect((await transOk2.json()).cached).toBe(true)
 		expect(llmCalls).toBe(1)
+
+		// 8. An LLM summary is one point per line, also from a row cached with bullets in it
+		const summarize = async () => {
+			const res = await apiFetch('/api/forum/ext/forum-agents/summarize', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', 'x-test-user': alice.id },
+				body: JSON.stringify({ threadId: restThread.id }),
+			})
+			return res.json()
+		}
+		const points = 'Asks how to migrate.\nOne reply helps.\nStill open.'
+		expect(await summarize()).toMatchObject({ source: 'llm', cached: false, summary: points })
+
+		await harness.db
+			.drizzle(agentsTables)
+			.update(aiCache)
+			.set({ resultText: '· Asks how to migrate.\n· One reply helps.\n· Still open.' })
+			.where(eq(aiCache.kind, 'summary:llm'))
+		expect(await summarize()).toMatchObject({ source: 'llm', cached: true, summary: points })
 	})
 
 	it('allows toggling bots, tokens, mcp, webhooks, similar threads, and AI assist independently', async () => {

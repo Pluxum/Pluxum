@@ -177,7 +177,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 		})
 	}
 	return {
-		epoch: result.value.epoch,
 		safeMode: result.value.safeMode === true,
 		restartSuggested: result.value.restartSuggested === true,
 		plugins: result.value.plugins,
@@ -205,7 +204,6 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 	const navigate = useNavigate()
 	const [searchParams, setSearchParams] = useSearchParams()
 	const {
-		epoch,
 		safeMode,
 		restartSuggested,
 		plugins,
@@ -620,12 +618,6 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 					<dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-meta sm:grid-cols-4">
 						<div>
 							<dt className="text-ink-faint text-micro">
-								<Trans>提供服务</Trans>
-							</dt>
-							<dd className="text-ink-strong truncate font-mono">{plugin.provides ?? '—'}</dd>
-						</div>
-						<div>
-							<dt className="text-ink-faint text-micro">
 								<Trans>来源</Trans>
 							</dt>
 							<dd className="text-ink-strong">
@@ -642,16 +634,6 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 							</dt>
 							<dd className="text-ink-strong font-mono">
 								{plugin.version ? `v${plugin.version}` : '—'}
-							</dd>
-						</div>
-						<div>
-							<dt className="text-ink-faint text-micro">
-								<Trans>配置版本</Trans>
-							</dt>
-							<dd className="text-ink-strong font-mono">
-								{plugin.configRevision !== undefined && plugin.configRevision !== null
-									? `r${plugin.configRevision}`
-									: '—'}
 							</dd>
 						</div>
 					</dl>
@@ -880,7 +862,7 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 								<Trans>仅可配置</Trans>
 							</button>
 							<p className="text-ink-faint w-full text-meta tabular-nums">
-								{t`${filteredCount} / ${totalCount} 个模块 · epoch ${epoch}`}
+								{t`${filteredCount} / ${totalCount} 个模块`}
 							</p>
 						</div>
 						{filtered.length === 0 ? (
@@ -926,9 +908,11 @@ export default function AdminPluginsRoute({ loaderData }: Route.ComponentProps) 
 															{plugin.id}
 														</span>
 													</span>
-													<span className="text-ink-weak mt-0.5 block truncate text-meta">
-														{catalog ? i18n._(catalog.description) : (plugin.provides ?? '')}
-													</span>
+													{catalog && (
+														<span className="text-ink-weak mt-0.5 block truncate text-meta">
+															{i18n._(catalog.description)}
+														</span>
+													)}
 												</span>
 												{hasIssue || plugin.status !== 'running' ? (
 													<Tag tone={hasIssue ? 'danger' : statusInfo.tone}>

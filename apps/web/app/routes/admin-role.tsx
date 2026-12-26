@@ -208,13 +208,11 @@ function Grants({
 							const description = permissionNodeDescription(i18n, node)
 							return (
 								<li key={node.node} className={ROW}>
-									<div className="min-w-0 flex-1 basis-52" title={description || undefined}>
-										<p className="flex min-w-0 items-baseline gap-2">
-											<span className="text-ink-strong">{label}</span>
-											<span className="text-ink-faint truncate font-mono text-micro">
-												{node.node}
-											</span>
-										</p>
+									<div
+										className="min-w-0 flex-1 basis-52"
+										title={[description, node.node].filter(Boolean).join('\n')}
+									>
+										<p className="text-ink-strong">{label}</p>
 										<MetaList className="text-micro">
 											<MetaItem tone="tertiary">
 												<span className={result.value ? 'text-success' : undefined}>

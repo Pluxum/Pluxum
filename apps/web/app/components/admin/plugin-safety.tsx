@@ -1,7 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
-import { Button, Notice, Panel, SectionLabel, Timestamp } from '@pluxum/ui'
+import { Button, MetaList, Notice, Panel, Timestamp } from '@pluxum/ui'
 
 import { mutateAdminRuntimeJson } from '../../lib/admin-p4'
 import { localizedTitle } from '../../lib/plugin-install'
@@ -185,26 +185,28 @@ export function SafetyListPanel({
 	return (
 		<Panel className="border-line-soft flex flex-col gap-3 border px-5 py-4">
 			<div className="flex flex-wrap items-center gap-2">
-				<SectionLabel>
+				{/* Not `SectionLabel`: its bottom margin would lift it off this row's centre line. */}
+				<h2 className="section-label">
 					<Trans>安全清单</Trans>
-				</SectionLabel>
-				<span className="text-ink-weak mr-auto text-meta">
-					{issuedAt === null ? (
-						<Trans>还没有取到</Trans>
-					) : (
-						<Trans>
-							发布于 <Timestamp iso={issuedAt} />
-						</Trans>
-					)}
+				</h2>
+				<MetaList as="span" className="text-ink-weak mr-auto flex-wrap text-meta">
+					<span>
+						{issuedAt === null ? (
+							<Trans>还没有取到</Trans>
+						) : (
+							<Trans>
+								发布于 <Timestamp iso={issuedAt} />
+							</Trans>
+						)}
+					</span>
 					{checkedAt !== null && (
-						<>
-							{' · '}
+						<span>
 							<Trans>
 								检查于 <Timestamp iso={checkedAt} />
 							</Trans>
-						</>
+						</span>
 					)}
-				</span>
+				</MetaList>
 				<Button
 					type="button"
 					size="sm"

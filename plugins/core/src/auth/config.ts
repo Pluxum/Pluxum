@@ -77,7 +77,7 @@ const OidcSchema = z
 		/** After a local logout, also end the provider's own session (RP-initiated logout). */
 		providerLogout: z.boolean().default(false).meta({
 			title: '同时退出身份提供商',
-			description: '本地退出后同步结束 OIDC 端会话（需提供方支持 RP-Initiated Logout）',
+			description: '本地退出后同步结束 OIDC 端会话（需身份提供商支持）',
 		}),
 	})
 	.meta({
@@ -146,7 +146,7 @@ export const ForumAuthConfig = z.object({
 		.optional()
 		.meta({
 			title: '测试登录令牌（SHA-256）',
-			description: '仅存 SHA-256；留空关闭 /auth/test-login',
+			description: '留空关闭测试登录',
 		}),
 	/** Provider subjects (`sub`) that receive the admin role when they log in. */
 	adminSubjects: z

@@ -453,7 +453,7 @@ describe('PluginConfigForm', () => {
 		expect(container.textContent).toContain('邮件配置')
 		expect(container.textContent).toContain('已设置')
 		expect(container.textContent).toContain('未设置')
-		expect(container.textContent).toContain('r4')
+		expect(container.textContent).not.toContain('r4')
 
 		const inputs = [...container.querySelectorAll('input')]
 		const passwordInputs = inputs.filter((input) => input.type === 'password')
@@ -763,8 +763,8 @@ describe('AdminOpsRoute', () => {
 		expect(container.textContent).toContain('PostgreSQL connected')
 		expect(container.textContent).toContain('Connection refused')
 		expect(container.textContent).toContain('In-memory fallback')
-		expect(container.textContent).toContain('db')
-		expect(container.textContent).toContain('1 / 8')
+		// no tally of wired actions
+		expect(container.textContent).not.toContain('1 / 8')
 		expect(container.textContent).toContain('暂未接入')
 
 		const fallbackTag = [...container.querySelectorAll('.tag, [data-tone]')].find(
@@ -890,7 +890,8 @@ describe('AdminOverviewView', () => {
 		expect(container.textContent).toContain('偶发峰值')
 		expect(container.textContent).toContain('启动初始化')
 		expect(container.textContent).toContain('55.0 ms / 40.0 ms')
-		expect(container.textContent).toContain('3 次 · 1 错误')
+		expect(container.textContent).toContain('3 次')
+		expect(container.textContent).toContain('1 错误')
 		expect(container.textContent).toContain('更新配置')
 		expect(container.textContent).toContain('配置版本 r2')
 		// Redundant top quick-nav shortcuts to 运维 / 模块 / 审计 are removed
@@ -990,7 +991,7 @@ describe('AdminOverviewView', () => {
 			)
 		})
 
-		expect(container.textContent).toContain('扣除 20 ms 采样基准后的额外等待时间')
+		expect(container.textContent).not.toContain('采样基准')
 		expect(container.textContent).toContain('0.1 ms')
 		expect(container.textContent).toContain('0.5 ms')
 		expect(container.textContent).toContain('流畅')
@@ -1033,10 +1034,9 @@ describe('admin-catalog helpers', () => {
 			createdAt: '2026-12-20T00:00:00.000Z',
 		}
 		const summary = formatAuditSummary(sudoEntry, i18n, 'UTC')
-		expect(summary).toContain('OIDC')
-		expect(summary).toContain('有效至')
-		expect(summary).not.toContain('1797728962')
-		expect(summary).not.toContain('1797729562567')
+		expect(summary).toEqual([expect.stringContaining('OIDC'), expect.stringContaining('有效至')])
+		expect(summary.join('\n')).not.toContain('1797728962')
+		expect(summary.join('\n')).not.toContain('1797729562567')
 
 		const pairs = formatAuditDetailPairs(sudoEntry, i18n, 'UTC')
 		expect(pairs.find((p) => p.key === 'method')?.value).toBe('OIDC')

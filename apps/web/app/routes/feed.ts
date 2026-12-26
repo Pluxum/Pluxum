@@ -96,7 +96,7 @@ async function buildFeed(
 		)
 		return {
 			...base,
-			title: `${category.name} · ${site.name}`,
+			title: `${category.name} - ${site.name}`,
 			subtitle: category.description || undefined,
 			pageUrl: `${origin}/c/${category.slug}`,
 			entries,
@@ -119,7 +119,7 @@ async function buildFeed(
 		)
 		return {
 			...base,
-			title: `${user.displayName} · ${site.name}`,
+			title: `${user.displayName} - ${site.name}`,
 			pageUrl: `${origin}/u/${user.handle}`,
 			entries,
 		}

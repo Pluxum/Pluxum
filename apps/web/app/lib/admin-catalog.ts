@@ -448,48 +448,55 @@ export function formatAuditDetailPairs(
 	})
 }
 
-/** Produces a concise natural-language summary for audit table rows and the overview feed. */
-export function formatAuditSummary(entry: AdminAuditEntry, i18n: I18n, timeZone: string): string {
+/**
+ * A concise natural-language summary for audit table rows and the overview feed, one string per
+ * fact; the page sets them apart.
+ */
+export function formatAuditSummary(entry: AdminAuditEntry, i18n: I18n, timeZone: string): string[] {
 	const detail = isPlainObject(entry.detail) ? entry.detail : null
 
 	if (entry.action === 'sudo.grant' && detail) {
 		const method =
 			typeof detail.method === 'string' ? formatMethodLabel(i18n, detail.method) : undefined
 		const expires = formatAuditTimestamp(detail.expiresAt, i18n.locale, timeZone)
-		if (method && expires) return t(i18n)`通过 ${method} 验证 · 有效至 ${expires}`
-		if (method) return t(i18n)`通过 ${method} 重新验证`
-		if (expires) return t(i18n)`有效至 ${expires}`
+		if (method && expires) {
+			return [t(i18n)`通过 ${method} 验证`, t(i18n)`有效至 ${expires}`]
+		}
+		if (method) return [t(i18n)`通过 ${method} 重新验证`]
+		if (expires) return [t(i18n)`有效至 ${expires}`]
 	}
 
 	if (entry.action === 'sudo.denied' && detail) {
 		const reason = typeof detail.reason === 'string' ? detail.reason : undefined
 		const method =
 			typeof detail.method === 'string' ? formatMethodLabel(i18n, detail.method) : undefined
-		if (method && reason) return t(i18n)`${method} 验证被拒（${reason}）`
-		if (reason) return t(i18n)`验证被拒（${reason}）`
-		if (method) return t(i18n)`${method} 验证未通过`
+		if (method && reason) return [t(i18n)`${method} 验证被拒（${reason}）`]
+		if (reason) return [t(i18n)`验证被拒（${reason}）`]
+		if (method) return [t(i18n)`${method} 验证未通过`]
 	}
 
 	if (entry.action === 'config.update' && detail && typeof detail.revision === 'number') {
-		return t(i18n)`配置版本 r${detail.revision}`
+		return [t(i18n)`配置版本 r${detail.revision}`]
 	}
 
 	if (entry.action === 'config.update_failed' && detail) {
 		const rev = typeof detail.revision === 'number' ? `r${detail.revision}` : undefined
 		const err = typeof detail.error === 'string' ? detail.error : undefined
-		if (rev && err) return t(i18n)`版本 ${rev} 应用失败：${err}`
-		if (err) return err
+		if (rev && err) return [t(i18n)`版本 ${rev} 应用失败：${err}`]
+		if (err) return [err]
 	}
 
 	if ((entry.action === 'secret.set' || entry.action === 'secret.delete') && detail) {
 		const key = typeof detail.key === 'string' ? detail.key : undefined
 		const encrypted = detail.encrypted === true
 		if (key) {
-			return entry.action === 'secret.set'
-				? encrypted
-					? t(i18n)`写入密钥 ${key}（客户端加密）`
-					: t(i18n)`写入密钥 ${key}`
-				: t(i18n)`删除密钥 ${key}`
+			return [
+				entry.action === 'secret.set'
+					? encrypted
+						? t(i18n)`写入密钥 ${key}（客户端加密）`
+						: t(i18n)`写入密钥 ${key}`
+					: t(i18n)`删除密钥 ${key}`,
+			]
 		}
 	}
 
@@ -500,15 +507,15 @@ export function formatAuditSummary(entry: AdminAuditEntry, i18n: I18n, timeZone:
 			parts.push(t(i18n)`来源：${formatSourceLabel(i18n, detail.source)}`)
 		}
 		if (detail.safeMode === true) parts.push(t(i18n)`安全模式`)
-		if (parts.length > 0) return parts.join(' · ')
+		if (parts.length > 0) return parts
 	}
 
 	const pairs = formatAuditDetailPairs(entry, i18n, timeZone)
 	if (pairs.length > 0) {
-		return pairs.map((pair) => `${pair.label}：${pair.value}`).join(' · ')
+		return pairs.map((pair) => `${pair.label}：${pair.value}`)
 	}
 
-	return '—'
+	return ['—']
 }
 
 export interface FormattedAuditTarget {

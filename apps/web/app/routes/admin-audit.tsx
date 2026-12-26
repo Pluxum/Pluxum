@@ -10,12 +10,12 @@ import {
 	Button,
 	EmptyState,
 	formatDateTime,
+	MetaList,
 	NativeSelect,
 	Notice,
 	Pager,
 	Panel,
 	Tag,
-	Timestamp,
 	useUiTimeZone,
 } from '@pluxum/ui'
 import { resolveAuditActors } from '../lib/admin-actors.server'
@@ -275,7 +275,6 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 										? actors[entry.actorId]
 										: undefined
 									const target = formatAuditTarget(entry, i18n, actors)
-									const exactTime = formatDateTime(entry.createdAt, i18n.locale, timeZone)
 									const detailPairs = formatAuditDetailPairs(entry, i18n, timeZone)
 									const hasRawDetail = entry.detail !== undefined && entry.detail !== null
 
@@ -283,15 +282,12 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 										<Fragment key={entry.id}>
 											<tr className={expanded ? 'bg-selected/25' : 'hover:bg-hover/50'}>
 												<td className="px-3.5 py-3 align-top whitespace-nowrap">
-													<Timestamp
-														iso={entry.createdAt}
-														className="text-ink-strong block text-meta"
-													/>
-													{exactTime && (
-														<span className="text-ink-faint mt-0.5 block text-micro tabular-nums">
-															{exactTime}
-														</span>
-													)}
+													<time
+														dateTime={entry.createdAt}
+														className="text-ink-strong block text-meta tabular-nums"
+													>
+														{formatDateTime(entry.createdAt, i18n.locale, timeZone)}
+													</time>
 												</td>
 												<td className="px-3.5 py-3 align-top whitespace-nowrap">
 													{entry.actorId ? (
@@ -332,11 +328,6 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 															{actionMeta.label}
 														</Tag>
 													</span>
-													{actionMeta.known && (
-														<span className="text-ink-faint mt-1 block font-mono text-micro">
-															{entry.action}
-														</span>
-													)}
 												</td>
 												<td className="px-3.5 py-3 align-top whitespace-nowrap">
 													{target ? (
@@ -368,87 +359,47 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 													)}
 												</td>
 												<td className="text-ink min-w-[220px] px-3.5 py-3 align-top text-ui">
-													{formatAuditSummary(entry, i18n, timeZone)}
+													<MetaList className="flex-wrap">
+														{formatAuditSummary(entry, i18n, timeZone).map((part) => (
+															<li key={part} className="min-w-0 break-words">
+																{part}
+															</li>
+														))}
+													</MetaList>
 												</td>
 												<td className="px-3.5 py-3 text-right align-top whitespace-nowrap">
-													<Button
-														type="button"
-														size="sm"
-														tone="ghost"
-														aria-expanded={expanded}
-														onPress={() => {
-															setExpandedId(expanded ? null : entry.id)
-															if (expanded && rawJsonId === entry.id) setRawJsonId(null)
-														}}
-													>
-														{expanded ? (
-															<>
-																<ChevronUp aria-hidden size={14} />
-																<Trans>收起</Trans>
-															</>
-														) : (
-															<>
-																<ChevronDown aria-hidden size={14} />
-																<Trans>详情</Trans>
-															</>
-														)}
-													</Button>
+													{hasRawDetail && (
+														<Button
+															type="button"
+															size="sm"
+															tone="ghost"
+															aria-expanded={expanded}
+															onPress={() => {
+																setExpandedId(expanded ? null : entry.id)
+																if (expanded && rawJsonId === entry.id) setRawJsonId(null)
+															}}
+														>
+															{expanded ? (
+																<>
+																	<ChevronUp aria-hidden size={14} />
+																	<Trans>收起</Trans>
+																</>
+															) : (
+																<>
+																	<ChevronDown aria-hidden size={14} />
+																	<Trans>详情</Trans>
+																</>
+															)}
+														</Button>
+													)}
 												</td>
 											</tr>
 											{expanded && (
 												<tr className="bg-page/45">
 													<td colSpan={6} className="px-4 py-4">
 														<div className="flex flex-col gap-3">
-															<dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 text-meta sm:grid-cols-2 lg:grid-cols-4">
-																<div>
-																	<dt className="text-ink-faint text-micro">
-																		<Trans>操作代码</Trans>
-																	</dt>
-																	<dd className="text-ink-strong font-mono">{entry.action}</dd>
-																</div>
-																<div>
-																	<dt className="text-ink-faint text-micro">
-																		<Trans>记录编号</Trans>
-																	</dt>
-																	<dd
-																		className="text-ink-strong truncate font-mono"
-																		title={entry.id}
-																	>
-																		{entry.id}
-																	</dd>
-																</div>
-																<div>
-																	<dt className="text-ink-faint text-micro">
-																		<Trans>操作人标识</Trans>
-																	</dt>
-																	<dd
-																		className="text-ink-strong truncate font-mono"
-																		title={entry.actorId ?? undefined}
-																	>
-																		{entry.actorId ?? t`系统`}
-																	</dd>
-																</div>
-																<div>
-																	<dt className="text-ink-faint text-micro">
-																		<Trans>目标标识</Trans>
-																	</dt>
-																	<dd
-																		className="text-ink-strong truncate font-mono"
-																		title={
-																			entry.targetType
-																				? `${entry.targetType}:${entry.targetId ?? ''}`
-																				: undefined
-																		}
-																	>
-																		{entry.targetType
-																			? `${entry.targetType}${entry.targetId ? `:${entry.targetId}` : ''}`
-																			: '—'}
-																	</dd>
-																</div>
-															</dl>
-
 															{detailPairs.length > 0 && (
-																<div className="border-line-soft border-t pt-3">
+																<div>
 																	<p className="text-ink-faint mb-2 text-micro">
 																		<Trans>详细信息</Trans>
 																	</p>
@@ -468,7 +419,7 @@ export default function AdminAuditRoute({ loaderData }: Route.ComponentProps) {
 															)}
 
 															{hasRawDetail && (
-																<div className="border-line-soft flex flex-col gap-2 border-t pt-2.5">
+																<div className="border-line-soft flex flex-col gap-2 border-t pt-2.5 first:border-t-0 first:pt-0">
 																	<div>
 																		<Button
 																			type="button"

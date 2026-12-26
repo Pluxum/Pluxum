@@ -17,6 +17,8 @@ export type ThreadCard = Readonly<{
 
 export const CARD_WIDTH = 1200
 export const CARD_HEIGHT = 630
+/** Raise when the drawing changes, so that cards already rendered are drawn again. */
+export const CARD_LAYOUT = 2
 
 /** Code points of a note's words kept on the card; three lines hold fewer anyway. */
 export const NOTE_CHARS = 140
@@ -131,10 +133,10 @@ export function threadCardNode(
 			},
 			{
 				type: 'container',
-				style: { display: 'flex', alignItems: 'center', gap: 16, fontSize: 28, color: INK_WEAK },
+				style: { display: 'flex', alignItems: 'center', gap: 32, fontSize: 28, color: INK_WEAK },
 				children: [
 					textNode(card.author, { color: INK, fontWeight: 700 }),
-					...meta.flatMap((part) => [textNode('·', { color: MUTED }), textNode(part, {})]),
+					...meta.map((part) => textNode(part, {})),
 				],
 			},
 			{

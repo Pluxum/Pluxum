@@ -525,9 +525,6 @@ export function PluginConfigForm({
 			)}
 			<div className="border-line-soft flex flex-wrap items-center justify-end gap-2 border-t pt-3">
 				<span className="text-ink-faint mr-auto text-meta tabular-nums">
-					{revision !== undefined && revision !== null && (
-						<span className="mr-3">{t`版本 r${revision}`}</span>
-					)}
 					{dirty && t`${changedCount} 项未保存`}
 				</span>
 				<Button
