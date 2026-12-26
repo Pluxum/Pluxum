@@ -4,15 +4,28 @@
 
 ARG NODE_IMAGE=node:24.22.0-bookworm-slim
 
-FROM ${NODE_IMAGE} AS build
+FROM ${NODE_IMAGE} AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=1
 RUN corepack enable
 WORKDIR /src/pluxum
+
+FROM base AS source
 COPY . .
 # Normalize modes so builds from restrictive-umask checkouts stay readable by `USER node`.
 RUN chmod -R a+rX .
+
+# Only what dependency resolution reads, so the install layer below is rebuilt when a manifest or
+# the lockfile changes and reused on every other build.
+FROM base AS manifests
+COPY --from=source /src/pluxum ./
+RUN find . -type f ! -name package.json ! -name pnpm-lock.yaml ! -name pnpm-workspace.yaml -delete
+
+FROM base AS build
+COPY --from=manifests /src/pluxum ./
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-	pnpm install --frozen-lockfile
+	pnpm install --frozen-lockfile --ignore-scripts
+COPY --from=source /src/pluxum ./
+RUN pnpm rebuild esbuild
 RUN pnpm run build
 # The single-process app's production dependencies and workspace packages only, resolved from the lockfile.
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
