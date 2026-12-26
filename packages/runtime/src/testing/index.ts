@@ -1,4 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
@@ -33,11 +35,36 @@ export interface TestRuntimeHarness extends AsyncDisposable {
 	close(): Promise<void>
 }
 
+/**
+ * `initdb` costs over a second of CPU and every test database would repeat it. The first one dumps
+ * its empty cluster to a file named after the installed PGlite build; later ones load that dump.
+ */
+async function bootTestPGlite(): Promise<PGlite> {
+	const { PGlite } = await import('@electric-sql/pglite')
+	const build = await stat(createRequire(import.meta.url).resolve('@electric-sql/pglite'))
+	const snapshot = resolve(tmpdir(), `pluxum-pglite-${build.size}-${Math.trunc(build.mtimeMs)}.tar`)
+	const saved = await readFile(snapshot).catch(() => undefined)
+	if (saved !== undefined) return new PGlite({ loadDataDir: new Blob([saved]) })
+
+	const db = new PGlite()
+	await db.waitReady
+	const dump = await db.dumpDataDir('none')
+	// Test processes run side by side, so the file only ever appears whole.
+	const partial = `${snapshot}.${randomUUID()}`
+	await writeFile(partial, Buffer.from(await dump.arrayBuffer()))
+	await rename(partial, snapshot)
+	return db
+}
+
 /** Creates an isolated in-memory test runtime backed by PGlite, local temp storage, and Hono. */
 export async function createTestRuntime(
 	options: CreateTestRuntimeOptions = {},
 ): Promise<TestRuntimeHarness> {
-	const db = options.db ?? (await createPgliteRuntimeDatabase(options.pglite))
+	const db =
+		options.db ??
+		(await createPgliteRuntimeDatabase(options.pglite ?? (await bootTestPGlite()), {
+			ownsClient: options.pglite === undefined,
+		}))
 	const ownsDb = options.db === undefined
 	const keyring =
 		options.keyring ?? createKeyring([await generateSecretKeyPair('test-k1')], 'test-k1')

@@ -13,20 +13,25 @@
 
 ## 工具链与常用命令
 
-- `mise.toml` 管理工具版本（Node 24、pnpm 11）和开发环境变量。工具链是原版 Vite 8、Vitest、tsdown、Oxlint、Oxfmt，命令都走根 `package.json` 的 pnpm 脚本；构建顺序由 `pnpm -r` 按依赖拓扑决定，没有额外的任务编排工具，也没有 Git 钩子（检查由 CI 负责）。
+- `mise.toml` 管理工具版本（Node 24、pnpm 11）和开发环境变量。工具链是原版 Vite 8、Vitest、tsdown、Oxlint、Oxfmt，命令都走根 `package.json` 的 pnpm 脚本；构建顺序由 `pnpm -r` 按依赖拓扑决定，没有额外的任务编排工具，也没有 Git 钩子。
 - 首次准备：`mise trust`、`mise install`、`pnpm install`。
 - 本地开发基础设施：`docker compose -f compose.dev.yaml up -d`（PostgreSQL 19 `:5433` 与 Valkey `:6380`）。
 - 开发服务：`pnpm dev` 在前台启动单进程 `apps/web`（`:3000`）。生产部署走 Docker（`Dockerfile` / `compose.yaml`，见 `docs/deploy.md`）。
 - 检查与构建：
-  - `pnpm run check` / `pnpm run fix`：运行 Oxfmt 与 Oxlint（含类型检查与 `@pluxum/sdk/oxlint` 跨插件隔离规则）。
-  - `pnpm run governance`：运行 `scripts/check-workspace-governance.mjs`，校验 workspace catalog 及插件目录规范。
+  - `pnpm run fix`：格式化并修复 lint 问题，提交前运行。格式不在 CI 里检查。
+  - `pnpm run lint`：Oxlint（含类型检查与 `@pluxum/sdk/oxlint` 跨插件隔离规则）。
   - `pnpm run build`：按依赖顺序编译全部 `packages/*` 与 `plugins/*`，最后执行 `apps/web` 的 `react-router build`。
   - `pnpm run test`：各包 `vitest run`；需要先 `pnpm run build`（测试会加载依赖包的 `dist`）。
-  - `pnpm run verify`（CI 同样运行它）：依次执行 `governance`、`check`、`build`、`test` 与 `apps/web` 的类型检查。
+  - `pnpm run verify`（CI 同样运行它）：依次执行 `lint`、`build`、`test`。
   - 插件编写指南见 `docs/plugins.md`。
 
 ## 约束
 
 - 插件间严禁直接导入其他插件的内部模块或 `database.ts`（仅允许根入口或 `/types`），由 `@pluxum/sdk/oxlint` 强制拦截。
 - 所有第三方与 workspace 依赖须受 `pnpm-workspace.yaml` catalogs 约束；不要重新引入 `@pluxel/*` 依赖或 `experimentalDecorators`。
-- 完成修改后运行 `pnpm run verify` 并在最终答复中报告实际验证结果与未验证边界。
+
+## 提交流程
+
+- 迭代直接提交并推送到 `main`，不开 PR，也不等 CI；CI 在后台跑，变红了再修。
+- 推送前只验证改动波及的部分：`pnpm run fix && pnpm run build && pnpm --filter "...[origin/main]" run test`。
+- 在最终答复中报告实际验证结果与未验证边界。

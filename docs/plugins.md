@@ -265,4 +265,4 @@ await harness.close()
 - Boot checks require a valid `https://` `FORUM_PUBLIC_ORIGIN` for `auth`.
 - Run tests and checks per package:
   - `pnpm --dir plugins/<name> test` and `pnpm --dir plugins/<name> typecheck`
-  - `pnpm run check` / `pnpm run governance`
+  - `pnpm run check`

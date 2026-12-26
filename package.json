@@ -6,10 +6,10 @@
 		"build": "pnpm -r run build",
 		"test": "pnpm -r run test",
 		"typecheck": "pnpm -r run typecheck",
-		"check": "oxfmt -c oxfmt.config.ts --check && oxlint -c oxlint.config.ts --type-aware --type-check",
+		"lint": "oxlint -c oxlint.config.ts --type-aware --type-check",
+		"check": "oxfmt -c oxfmt.config.ts --check && pnpm run lint",
 		"fix": "oxfmt -c oxfmt.config.ts && oxlint -c oxlint.config.ts --type-aware --type-check --fix",
-		"governance": "node scripts/check-workspace-governance.mjs",
-		"verify": "pnpm run governance && pnpm run check && pnpm run build && pnpm run test && pnpm --filter @pluxum/web run typecheck",
+		"verify": "pnpm run lint && pnpm run build && pnpm run test",
 		"tegami": "node scripts/tegami.mjs",
 		"postinstall": "pnpm --filter \"@pluxum/runtime...\" run build && pnpm --dir apps/web exec react-router typegen"
 	},

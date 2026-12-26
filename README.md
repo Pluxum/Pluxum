@@ -32,7 +32,7 @@ pnpm install
 pnpm dev
 ```
 
-Runs on `:3000`. `pnpm run verify` runs the checks.
+Runs on `:3000`. `pnpm run verify` runs the checks CI runs; `pnpm run fix` formats.
 
 ## Quality assurance
 
