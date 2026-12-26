@@ -188,7 +188,6 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 	const [feedbackByKey, setFeedbackByKey] = useState<Record<string, ActionFeedback>>({})
 
 	const actions = resolveAdminOpsActions(ops?.availableActions)
-	const availableActionCount = actions.filter((item) => item.available).length
 	const components = ops?.components ?? {}
 	const extraComponentKeys = Object.keys(components).filter(
 		(key) => !ADMIN_OPS_COMPONENT_KEYS.some((known) => known === key),
@@ -284,50 +283,32 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 				>
 					<Trans>运行摘要</Trans>
 				</SectionLabel>
-				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-					<Panel className="border-line-soft flex flex-col gap-1 border p-4">
-						<span className="text-ink-faint text-meta">
-							<Trans>整体状态</Trans>
-						</span>
-						<div className="mt-1">
-							<Tag tone={adminHealthTone(ops?.status)}>
-								{ops?.status === 'ok' || ops?.status === 'healthy'
-									? t`正常`
-									: ops?.status === 'degraded'
-										? t`降级`
-										: ops?.status === 'error'
-											? t`异常`
-											: t`未知`}
-							</Tag>
+				<Panel className="border-line-soft border p-4">
+					<dl className="flex flex-wrap items-center gap-x-10 gap-y-3">
+						<div className="flex items-center gap-2">
+							<dt className="text-ink-faint text-meta">
+								<Trans>整体状态</Trans>
+							</dt>
+							<dd>
+								<Tag tone={adminHealthTone(ops?.status)}>
+									{ops?.status === 'ok' || ops?.status === 'healthy'
+										? t`正常`
+										: ops?.status === 'degraded'
+											? t`降级`
+											: ops?.status === 'error'
+												? t`异常`
+												: t`未知`}
+								</Tag>
+							</dd>
 						</div>
-					</Panel>
-					<Panel className="border-line-soft flex flex-col gap-1 border p-4">
-						<span className="text-ink-faint text-meta">
-							<Trans>版本</Trans>
-						</span>
-						<span className="text-ink-strong font-mono text-heading font-bold">
-							{ops?.version ?? '—'}
-						</span>
-					</Panel>
-					<Panel className="border-line-soft flex flex-col gap-1 border p-4">
-						<span className="text-ink-faint text-meta">
-							<Trans>安全模式</Trans>
-						</span>
-						<div className="mt-1">
-							<Tag tone={ops?.safeMode === true ? 'warning' : 'neutral'}>
-								{ops ? (ops.safeMode ? t`已启用` : t`未启用`) : t`未知`}
-							</Tag>
+						<div className="flex items-center gap-2">
+							<dt className="text-ink-faint text-meta">
+								<Trans>版本</Trans>
+							</dt>
+							<dd className="text-ink-strong font-mono font-bold">{ops?.version ?? '—'}</dd>
 						</div>
-					</Panel>
-					<Panel className="border-line-soft flex flex-col gap-1 border p-4">
-						<span className="text-ink-faint text-meta">
-							<Trans>已接入操作</Trans>
-						</span>
-						<span className="text-ink-strong font-mono text-heading font-bold tabular-nums">
-							{availableActionCount} / {actions.length}
-						</span>
-					</Panel>
-				</div>
+					</dl>
+				</Panel>
 			</section>
 
 			<section>
@@ -351,7 +332,6 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 									<div className="flex items-center gap-2">
 										<Icon aria-hidden size={15} className="text-ink-weak" />
 										<span className="text-ink-strong font-bold">{labelOfComponent(key)}</span>
-										<span className="text-ink-faint font-mono text-micro">{key}</span>
 									</div>
 									<Tag tone={statusTag.tone}>{statusTag.label}</Tag>
 								</div>
@@ -386,7 +366,6 @@ export function AdminOpsView({ available, error, ops }: AdminOpsViewProps) {
 										{meta.description && (
 											<p className="text-ink-weak text-meta">{i18n._(meta.description)}</p>
 										)}
-										<span className="text-ink-faint font-mono text-micro">{action.key}</span>
 									</div>
 									<Button
 										type="button"

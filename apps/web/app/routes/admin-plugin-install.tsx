@@ -5,14 +5,13 @@ import { data } from 'react-router'
 import {
 	Button,
 	ButtonLink,
+	MetaList,
 	Notice,
 	Panel,
 	SectionLabel,
 	Tag,
 	Timestamp,
 	useStageNavigate,
-	useUiTimeZone,
-	formatDateTime,
 } from '@pluxum/ui'
 
 import type { Route } from './+types/admin-plugin-install'
@@ -257,8 +256,7 @@ function ReviewDetails({
 	review: PluginReview
 	pageConflicts: readonly PageConflict[]
 }) {
-	const { i18n } = useLingui()
-	const timeZone = useUiTimeZone()
+	const { t, i18n } = useLingui()
 	const dependencies = Object.entries(review.dependencies)
 	const pending = review.migrations.filter((migration) => !migration.applied).length
 	return (
@@ -306,12 +304,6 @@ function ReviewDetails({
 							)
 						})()}
 					</Fact>
-					<Fact label={<Trans>提供服务</Trans>}>{review.provides ?? '—'}</Fact>
-					<Fact label={<Trans>必需服务</Trans>}>{review.inject.join(', ') || '—'}</Fact>
-					<Fact label={<Trans>可选服务</Trans>}>{review.optional.join(', ') || '—'}</Fact>
-					<Fact label={<Trans>审阅有效至</Trans>}>
-						{formatDateTime(review.expiresAt, i18n.locale, timeZone)}
-					</Fact>
 				</dl>
 				{review.deprecated && (
 					<Notice tone="warning">
@@ -338,7 +330,14 @@ function ReviewDetails({
 				<p className="text-ink-weak text-meta">
 					<Trans>作者声明，仅供参考</Trans>
 				</p>
-				<Capabilities capabilities={review.capabilities} />
+				<Capabilities
+					capabilities={review.capabilities}
+					technical={[
+						[t`提供服务`, review.provides ? [review.provides] : []],
+						[t`必需服务`, review.inject],
+						[t`可选服务`, review.optional],
+					]}
+				/>
 				<PageConflicts conflicts={pageConflicts} />
 				{dependencies.length > 0 && (
 					<Notice tone="info">
@@ -392,11 +391,10 @@ function Provenance({ review }: { review: PluginReview }) {
 			<p className="font-bold">
 				<Trans>来源证明有效</Trans>
 			</p>
-			<p className="text-meta break-all">
-				{provenance.subject ?? '—'}
+			<MetaList className="flex-wrap text-meta">
+				<li className="min-w-0 break-all">{provenance.subject ?? '—'}</li>
 				{provenance.transparencyLogUrl && (
-					<>
-						{' · '}
+					<li>
 						<a
 							href={provenance.transparencyLogUrl}
 							target="_blank"
@@ -405,9 +403,9 @@ function Provenance({ review }: { review: PluginReview }) {
 						>
 							<Trans>公开日志</Trans>
 						</a>
-					</>
+					</li>
 				)}
-			</p>
+			</MetaList>
 		</Notice>
 	)
 }

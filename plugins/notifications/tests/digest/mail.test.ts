@@ -43,7 +43,7 @@ describe('digestMail', () => {
 		})
 		expect(mail.subject).toBe('「标题」有 3 条新回复，还有 1 个话题')
 		expect(mail.text).toContain('12月10日以来')
-		expect(mail.text).toContain('综合 · 3 条新回复 · 1 条回复你 · 2 人参与')
+		expect(mail.text).toContain('综合，3 条新回复，1 条回复你，2 人参与')
 		expect(mail.html).toContain('href="https://forum.example/t/1001/4"')
 		expect(mail.html).toContain('href="https://forum.example/settings"')
 		expect(mail.headers?.['List-Unsubscribe']).toBe(`<${BASE.unsubscribeUrl}>`)
@@ -109,9 +109,9 @@ describe('digestMail', () => {
 				highlights: [],
 			},
 		})
-		expect(mail.text).toContain('General · 3 new replies')
+		expect(mail.text).toContain('General, 3 new replies')
 		expect(mail.html).toContain('General')
-		expect(mail.text).not.toContain('综合 · 3 new replies')
+		expect(mail.text).not.toContain('综合, 3 new replies')
 	})
 })
 

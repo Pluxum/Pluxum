@@ -52,7 +52,6 @@ export default function AdminRolesRoute({ loaderData }: Route.ComponentProps) {
 								<span className="flex min-w-0 flex-1 basis-48 items-center gap-2">
 									<RoleDot role={role} />
 									<span className="text-ink-strong truncate font-bold">{roleName(role.id)}</span>
-									<span className="text-ink-faint truncate font-mono text-micro">{role.id}</span>
 								</span>
 								<MetaList as="span">
 									<MetaItem tone="tertiary">{t`权重 ${weight}`}</MetaItem>

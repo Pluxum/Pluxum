@@ -30,6 +30,8 @@ type Words = Readonly<{
 	replies: (count: number) => string
 	direct: (count: number) => string
 	people: (count: number) => string
+	/** Between the facts of one thread in the plain-text part, which has no layout to do it. */
+	factSeparator: string
 	untitled: string
 	says: (name: string, excerpt: string) => string
 	open: string
@@ -51,6 +53,7 @@ const WORDS: Partial<Record<string, Words>> & Record<'zh-CN' | 'en', Words> = {
 		replies: (count) => `${count} 条新回复`,
 		direct: (count) => `${count} 条回复你`,
 		people: (count) => `${count} 人参与`,
+		factSeparator: '，',
 		untitled: '动态',
 		says: (name, excerpt) => `${name}：${excerpt}`,
 		open: '打开论坛',
@@ -72,6 +75,7 @@ const WORDS: Partial<Record<string, Words>> & Record<'zh-CN' | 'en', Words> = {
 		replies: (count) => `${count} new ${count === 1 ? 'reply' : 'replies'}`,
 		direct: (count) => `${count} to you`,
 		people: (count) => `${count} ${count === 1 ? 'person' : 'people'}`,
+		factSeparator: ', ',
 		untitled: 'Note',
 		says: (name, excerpt) => `${name}: ${excerpt}`,
 		open: 'Open the forum',
@@ -129,7 +133,7 @@ export function digestMail(
 			item.people > 1 ? words.people(item.people) : '',
 		]
 			.filter(Boolean)
-			.join(' · ')
+			.join(words.factSeparator)
 	const sections = [
 		{ heading: words.involved, items: recap.involved },
 		{ heading: words.highlights, items: recap.highlights },
@@ -146,7 +150,7 @@ export function digestMail(
 	const settings = linkTo(site, '/settings')
 
 	const text = [
-		`${words.heading} · ${since}`,
+		`${words.heading}\n${since}`,
 		...sections.map(({ heading, items }) =>
 			[
 				`【${heading}】`,

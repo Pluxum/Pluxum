@@ -30,10 +30,10 @@ export function footerOf(root: RootData): FooterDto {
 	return root?.meta?.footer ?? DEFAULT_FOOTER
 }
 
-/** A page title ending in the site name: `title('通知', root)` → `通知 · Pluxum`. */
+/** A page title ending in the site name: `title('通知', root)` → `通知 - Pluxum`. */
 export function pageTitle(root: RootData, ...parts: ReadonlyArray<string | undefined>): string {
 	return [...parts.filter((part) => part !== undefined && part !== ''), siteOf(root).name].join(
-		' · ',
+		' - ',
 	)
 }
 

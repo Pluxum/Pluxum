@@ -160,7 +160,7 @@ export const ForumMailConfig = z.object({
 		.optional()
 		.meta({
 			title: 'SMTP 密码',
-			description: '仅保存在服务端密钥存储中；留空保留已存密码',
+			description: '留空保留已存密码',
 			'x-ui': { widget: 'password' },
 		}),
 	fromAddress: z

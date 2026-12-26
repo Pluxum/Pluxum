@@ -1063,6 +1063,22 @@ export function AgentsSettingsTab({ profile }: { profile: UserProfileDto }) {
 	)
 }
 
+/** An LLM summary is a list, one point per line; an extract keeps the layout it was written in. */
+function SummaryText({
+	summary,
+	source,
+	className = '',
+}: Readonly<{ summary: string; source: string; className?: string }>) {
+	if (source !== 'llm') return <p className={`whitespace-pre-wrap ${className}`}>{summary}</p>
+	return (
+		<ul className={`flex list-disc flex-col gap-1 pl-4 ${className}`}>
+			{summary.split('\n').map((point) => (
+				<li key={point}>{point}</li>
+			))}
+		</ul>
+	)
+}
+
 /** `thread.sidebar`: on-demand thread summary (LLM or deterministic extractive fallback). */
 export function ThreadSummarySidebar({ thread }: { thread: ThreadDto }) {
 	const { t, i18n } = useLingui()
@@ -1103,7 +1119,11 @@ export function ThreadSummarySidebar({ thread }: { thread: ThreadDto }) {
 			<FormError message={mutation.error?.message} />
 			{mutation.data && (
 				<div className="border-line-soft animate-notice-in flex flex-col gap-2 border-l-2 pl-2.5 text-meta">
-					<p className="text-ink whitespace-pre-wrap">{mutation.data.summary}</p>
+					<SummaryText
+						summary={mutation.data.summary}
+						source={mutation.data.source}
+						className="text-ink"
+					/>
 					<div className="text-ink-weak flex items-center justify-between text-meta">
 						<span>
 							{mutation.data.source === 'llm' ? (
@@ -1306,7 +1326,10 @@ export function TranslateAction({
 					)}
 					{summaryMutation.data && (
 						<div className="border-line bg-control/50 text-ink animate-notice-in flex flex-col gap-2 rounded-[2px] border p-3 text-ui">
-							<p className="whitespace-pre-wrap">{summaryMutation.data.summary}</p>
+							<SummaryText
+								summary={summaryMutation.data.summary}
+								source={summaryMutation.data.source}
+							/>
 							<div className="text-ink-weak flex items-center justify-between text-meta">
 								<span>
 									{summaryMutation.data.source === 'llm' ? (

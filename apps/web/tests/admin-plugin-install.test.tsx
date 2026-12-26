@@ -223,7 +223,9 @@ describe('install review page', () => {
 		expect(
 			[...container.querySelectorAll('[data-destructive]')].map((line) => line.textContent),
 		).toEqual(['DROP TABLE', '  notes;'])
+		// the technical details, then the applied and the pending migration
 		expect([...container.querySelectorAll('details')].map((entry) => entry.open)).toEqual([
+			false,
 			false,
 			true,
 		])

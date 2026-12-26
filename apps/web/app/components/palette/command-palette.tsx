@@ -21,7 +21,15 @@ import {
 	Search,
 	type LucideIcon,
 } from 'lucide-react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import {
+	createContext,
+	type ReactNode,
+	useCallback,
+	useContext,
+	useEffect,
+	useMemo,
+	useState,
+} from 'react'
 import { Dialog, Modal, ModalOverlay } from 'react-aria-components'
 import { useAppHotkeys, useHotkey } from '@tanstack/react-hotkeys'
 import { useDebouncedValue } from '@tanstack/react-pacer'
@@ -37,7 +45,7 @@ import { withThemeReveal } from '../../lib/view-transition'
 import { isHttpHref } from '../../lib/footer'
 import { loginHref } from '../../lib/login'
 import { appHotkeys, type HotkeyId } from '../../lib/hotkeys'
-import { KeyboardScope } from '@pluxum/ui'
+import { KeyboardScope, MetaList } from '@pluxum/ui'
 import { availableHotkeys, HotkeyKeys, openShortcutSheet } from '../shell/shortcut-sheet'
 
 /** What opens the palette from elsewhere in the page (the top bar's search field, shortcuts). */
@@ -53,7 +61,7 @@ type Item = Readonly<{
 	id: string
 	section: string
 	label: string
-	hint?: string
+	hint?: ReactNode
 	keywords?: readonly string[]
 	icon: LucideIcon
 	/** The shortcut that does the same, shown beside the entry. */
@@ -398,7 +406,14 @@ function CommandPalette({
 			const cat = categoryName.get(hit.categoryId)
 			const floorHint = !hit.opening && hit.postNumber > 1 ? `#${hit.postNumber}` : undefined
 			const hint =
-				cat !== undefined && floorHint !== undefined ? `${cat} · ${floorHint}` : (cat ?? floorHint)
+				cat !== undefined && floorHint !== undefined ? (
+					<MetaList as="span">
+						<span>{cat}</span>
+						<span>{floorHint}</span>
+					</MetaList>
+				) : (
+					(cat ?? floorHint)
+				)
 			const href =
 				hit.opening || hit.postNumber <= 1
 					? `/t/${hit.threadRef}`

@@ -7,6 +7,7 @@ import { data } from 'react-router'
 import type { Route } from './+types/admin-overview'
 import { StageLink } from '../components/stage/stage'
 import {
+	MetaList,
 	Notice,
 	Panel,
 	SectionLabel,
@@ -186,7 +187,6 @@ export function AdminOverviewView({
 	}`
 	const safeMode = overview?.safeMode === true || plugins?.safeMode === true
 	const restartSuggested = overview?.restartSuggested === true || plugins?.restartSuggested === true
-	const epoch = overview?.epoch ?? plugins?.epoch
 	const health = overview?.health
 	const eventLoop = overview?.eventLoop
 	const hasEventLoop = eventLoop !== null && eventLoop !== undefined && eventLoop.enabled !== false
@@ -239,8 +239,8 @@ export function AdminOverviewView({
 	if (overview?.uptimeSeconds !== undefined) {
 		systemMetaParts.push(t`已运行 ${formatUptime(overview.uptimeSeconds)}`)
 	}
-	if (epoch !== undefined) systemMetaParts.push(`epoch ${epoch}`)
-	const systemMetaLine = systemMetaParts.join(' · ')
+	const failedCount = counts.failed
+	const missingDepsCount = counts.missingDeps
 
 	return (
 		<div className="flex flex-col gap-6">
@@ -292,9 +292,13 @@ export function AdminOverviewView({
 							{health === 'ok' ? t`正常` : health === 'degraded' ? t`降级` : t`未知`}
 						</Tag>
 					</div>
-					<p className="text-ink-weak truncate font-mono text-micro tabular-nums">
-						{systemMetaLine || '—'}
-					</p>
+					<MetaList className="text-ink-weak flex-wrap font-mono text-micro tabular-nums">
+						{systemMetaParts.length === 0 ? (
+							<li>—</li>
+						) : (
+							systemMetaParts.map((part) => <li key={part}>{part}</li>)
+						)}
+					</MetaList>
 				</Panel>
 
 				<StageLink
@@ -346,13 +350,18 @@ export function AdminOverviewView({
 						</span>
 						{pluginsAvailable && (
 							<span className="text-ink-faint text-micro tabular-nums">
-								{quarantined > 0
-									? t`其中 ${quarantined} 个因安全问题停用`
-									: attentionCount > 0
-										? t`失败 ${counts.failed} · 缺依赖 ${counts.missingDeps}`
-										: counts.stopped > 0
-											? t`已停止 ${counts.stopped}`
-											: t`全部正常`}
+								{quarantined > 0 ? (
+									t`其中 ${quarantined} 个因安全问题停用`
+								) : attentionCount > 0 ? (
+									<MetaList as="span">
+										<span>{t`失败 ${failedCount}`}</span>
+										<span>{t`缺依赖 ${missingDepsCount}`}</span>
+									</MetaList>
+								) : counts.stopped > 0 ? (
+									t`已停止 ${counts.stopped}`
+								) : (
+									t`全部正常`
+								)}
 							</span>
 						)}
 					</div>
@@ -439,9 +448,16 @@ export function AdminOverviewView({
 											<Tag tone={actionMeta.tone} className={!actionMeta.known ? 'font-mono' : ''}>
 												{actionMeta.label}
 											</Tag>
-											<span className="text-ink-strong min-w-0 flex-1 basis-48 text-ui">
-												{formatAuditSummary(entry, i18n, timeZone)}
-											</span>
+											<MetaList
+												as="span"
+												className="text-ink-strong flex-1 basis-48 flex-wrap text-ui"
+											>
+												{formatAuditSummary(entry, i18n, timeZone).map((part) => (
+													<span key={part} className="min-w-0 break-words">
+														{part}
+													</span>
+												))}
+											</MetaList>
 											<span className="text-ink-weak shrink-0 text-meta">{actorLabel}</span>
 											<Timestamp
 												iso={entry.createdAt}
@@ -471,23 +487,16 @@ export function AdminOverviewView({
 									{hasEventLoop && (
 										<Panel className="border-line-soft border p-4">
 											<div className="mb-2.5 flex items-center justify-between gap-2">
-												<div>
-													<p className="text-ink-strong text-ui font-bold">
-														<Trans>服务响应延迟</Trans>
-													</p>
-													{loopBaselineMs > 0 && (
-														<p className="text-ink-faint mt-0.5 text-micro">
-															<Trans>扣除 {loopBaselineMs} ms 采样基准后的额外等待时间</Trans>
-														</p>
-													)}
-												</div>
+												<p className="text-ink-strong text-ui font-bold">
+													<Trans>服务响应延迟</Trans>
+												</p>
 												<Tag tone={lagStatus.tone}>{i18n._(lagStatus.label)}</Tag>
 											</div>
 											<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-												<MetricCell label={t`平时`} value={formatLagMs(lagP50)} hint="p50" />
-												<MetricCell label={t`平均`} value={formatLagMs(lagMean)} hint="mean" />
-												<MetricCell label={t`较慢时`} value={formatLagMs(lagP95)} hint="p95" />
-												<MetricCell label={t`偶发峰值`} value={formatLagMs(lagP99)} hint="p99" />
+												<MetricCell label={t`平时`} value={formatLagMs(lagP50)} />
+												<MetricCell label={t`平均`} value={formatLagMs(lagMean)} />
+												<MetricCell label={t`较慢时`} value={formatLagMs(lagP95)} />
+												<MetricCell label={t`偶发峰值`} value={formatLagMs(lagP99)} />
 											</div>
 										</Panel>
 									)}
@@ -541,11 +550,14 @@ export function AdminOverviewView({
 																</td>
 																<td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
 																	{metric.errorCount > 0 ? (
-																		<span className="text-danger font-medium">
-																			<Trans>
-																				{metric.count} 次 · {metric.errorCount} 错误
-																			</Trans>
-																		</span>
+																		<MetaList as="span" className="justify-end">
+																			<span className="text-ink-weak">
+																				<Trans>{metric.count} 次</Trans>
+																			</span>
+																			<span className="text-danger font-medium">
+																				<Trans>{metric.errorCount} 错误</Trans>
+																			</span>
+																		</MetaList>
 																	) : (
 																		<span className="text-ink-weak">
 																			<Trans>{metric.count} 次</Trans>
@@ -569,9 +581,9 @@ export function AdminOverviewView({
 	)
 }
 
-function MetricCell({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function MetricCell({ label, value }: { label: string; value: string }) {
 	return (
-		<div className="flex flex-col gap-0.5" title={hint}>
+		<div className="flex flex-col gap-0.5">
 			<span className="text-ink-faint text-micro">{label}</span>
 			<span className="text-ink-strong font-mono text-ui font-bold tabular-nums">{value}</span>
 		</div>

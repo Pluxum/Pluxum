@@ -6,6 +6,7 @@ import {
 	Button,
 	ButtonLink,
 	getForumJson,
+	MetaList,
 	Notice,
 	Pager,
 	PaneBar,
@@ -296,15 +297,14 @@ function MarketRow({
 					<MarketMarks entry={entry} />
 				</p>
 				{entry.description !== '' && <p className="text-meta break-words">{entry.description}</p>}
-				<p className="text-ink-weak text-micro">
-					<span className="font-mono break-all">{entry.package}</span>
+				<MetaList className="text-ink-weak flex-wrap text-micro">
+					<li className="min-w-0 font-mono break-all">{entry.package}</li>
 					{installedVersion !== null && (
-						<>
-							{' · '}
+						<li>
 							<Trans>已安装 v{installedVersion}</Trans>
-						</>
+						</li>
 					)}
-				</p>
+				</MetaList>
 			</div>
 			<InstallAction entry={entry} review={review} />
 			<InstallFailureNotice name={entry.package} review={review} />

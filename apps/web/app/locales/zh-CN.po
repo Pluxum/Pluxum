@@ -15,10 +15,6 @@ msgstr "、"
 msgid "“{name}”超过 {maxSize}"
 msgstr "“{name}”超过 {maxSize}"
 
-#: app/lib/config-schema-i18n.ts
-msgid "(回复+互动) / (小时+2)^n，越大新帖越靠前"
-msgstr "(回复+互动) / (小时+2)^n，越大新帖越靠前"
-
 #: app/components/admin/page-conflicts.tsx
 msgid "（扩展 {extId}）"
 msgstr "（扩展 {extId}）"
@@ -48,11 +44,10 @@ msgstr "{0} 已持有「{1}」（{existingUntil}），继续将更新为新设�
 msgid "{0} 次"
 msgstr "{0} 次"
 
-#. placeholder {0}: metric.count
-#. placeholder {1}: metric.errorCount
+#. placeholder {0}: metric.errorCount
 #: app/routes/admin-overview.tsx
-msgid "{0} 次 · {1} 错误"
-msgstr "{0} 次 · {1} 错误"
+msgid "{0} 错误"
+msgstr "{0} 错误"
 
 #. placeholder {0}: roleName(candidate.id)
 #: app/components/admin/role-form.tsx
@@ -228,8 +223,8 @@ msgid "{field, select, title {标题} category_name {版块名称} category_desc
 msgstr "{field, select, title {标题} category_name {版块名称} category_description {版块简介} display_name {昵称} search_query {搜索词} content {内容} slug {标识} handle {用户名} report_reason {举报原因} ban_reason {封禁原因} resolution_note {处理备注} unban_note {解封说明} collection_name {收藏夹名称} collection_description {收藏夹简介} poll_question {投票问题} poll_option {投票选项} annotation_quote {引用原文} annotation_body {批注内容} webhook_url {Webhook 地址} token_name {令牌名称} other {内容}}"
 
 #: app/routes/admin-plugins.tsx
-msgid "{filteredCount} / {totalCount} 个模块 · epoch {epoch}"
-msgstr "{filteredCount} / {totalCount} 个模块 · epoch {epoch}"
+msgid "{filteredCount} / {totalCount} 个模块"
+msgstr "{filteredCount} / {totalCount} 个模块"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "{floor} 楼"
@@ -534,10 +529,6 @@ msgstr "@user@mastodon.social"
 #: app/lib/config-schema-i18n.ts
 msgid "@提及"
 msgstr "@提及"
-
-#: app/lib/config-schema-i18n.ts
-msgid "/ 站内 · http(s) 外链 · mailto:/tel:/sms:"
-msgstr "/ 站内 · http(s) 外链 · mailto:/tel:/sms:"
 
 #: app/lib/config-schema-i18n.ts
 msgid "/c/general、https://… 或 mailto:…"
@@ -1254,14 +1245,6 @@ msgstr "人觉得有用"
 msgid "人身攻击或骚扰"
 msgstr "人身攻击或骚扰"
 
-#: app/lib/config-schema-i18n.ts
-msgid "仅保存在服务端密钥存储中；留空保留已存密码"
-msgstr "仅保存在服务端密钥存储中；留空保留已存密码"
-
-#: app/lib/config-schema-i18n.ts
-msgid "仅保存在服务端密钥存储中；留空保留已存密钥"
-msgstr "仅保存在服务端密钥存储中；留空保留已存密钥"
-
 #: app/components/admin/installed-versions.tsx
 msgid "仅切换代码，已执行的数据库迁移不会撤销。"
 msgstr "仅切换代码，已执行的数据库迁移不会撤销。"
@@ -1277,10 +1260,6 @@ msgstr "仅可配置"
 #: app/lib/permission-labels.ts
 msgid "仅在限频设置里开启「豁免」时生效"
 msgstr "仅在限频设置里开启「豁免」时生效"
-
-#: app/lib/config-schema-i18n.ts
-msgid "仅存 SHA-256；留空关闭 /auth/test-login"
-msgstr "仅存 SHA-256；留空关闭 /auth/test-login"
 
 #: app/routes/admin-role.tsx
 msgid "仅已设置"
@@ -3271,11 +3250,9 @@ msgstr "多选"
 msgid "失败"
 msgstr "失败"
 
-#. placeholder {0}: counts.failed
-#. placeholder {1}: counts.missingDeps
 #: app/routes/admin-overview.tsx
-msgid "失败 {0} · 缺依赖 {1}"
-msgstr "失败 {0} · 缺依赖 {1}"
+msgid "失败 {failedCount}"
+msgstr "失败 {failedCount}"
 
 #: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 #: app/components/admin/replacement-choices.tsx
@@ -3337,7 +3314,6 @@ msgid "安全停用"
 msgstr "安全停用"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-ops.tsx
 #: app/routes/admin-plugins.tsx
 msgid "安全模式"
 msgstr "安全模式"
@@ -3506,10 +3482,6 @@ msgstr "审计匿名树洞帖中的匿名马甲与真实成员对应关系"
 #: app/lib/plugin-install.ts
 msgid "审阅已过期，请重新获取"
 msgstr "审阅已过期，请重新获取"
-
-#: app/routes/admin-plugin-install.tsx
-msgid "审阅有效至"
-msgstr "审阅有效至"
 
 #: app/lib/admin-catalog.ts
 msgid "客户端加密"
@@ -3804,7 +3776,6 @@ msgid "已吊销"
 msgstr "已吊销"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
-#: app/routes/admin-ops.tsx
 msgid "已启用"
 msgstr "已启用"
 
@@ -3883,10 +3854,6 @@ msgstr "已执行过，不再执行"
 #: app/routes/search.tsx
 msgid "已按作者筛选"
 msgstr "已按作者筛选"
-
-#: app/routes/admin-ops.tsx
-msgid "已接入操作"
-msgstr "已接入操作"
 
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "已接受"
@@ -4358,10 +4325,6 @@ msgstr "手动指定或重置成员的信任等级"
 msgid "打开 /admin，查看用户列表并修改品牌图片"
 msgstr "打开 /admin，查看用户列表并修改品牌图片"
 
-#: app/routes/admin-overview.tsx
-msgid "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
-msgstr "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
-
 #: app/components/palette/command-palette.tsx
 #: app/routes/admin-ops.tsx
 msgid "执行"
@@ -4395,6 +4358,10 @@ msgstr "批注内容"
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "批注加载失败，请重试。"
 msgstr "批注加载失败，请重试。"
+
+#: app/components/admin/plugin-facts.tsx
+msgid "技术细节"
+msgstr "技术细节"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: app/lib/config-schema-i18n.ts
@@ -4530,7 +4497,6 @@ msgid "提交的内容过大，请精简后重试。"
 msgstr "提交的内容过大，请精简后重试。"
 
 #: app/routes/admin-plugin-install.tsx
-#: app/routes/admin-plugins.tsx
 msgid "提供服务"
 msgstr "提供服务"
 
@@ -4684,14 +4650,6 @@ msgstr "操作"
 #: app/routes/admin-audit.tsx
 msgid "操作人"
 msgstr "操作人"
-
-#: app/routes/admin-audit.tsx
-msgid "操作人标识"
-msgstr "操作人标识"
-
-#: app/routes/admin-audit.tsx
-msgid "操作代码"
-msgstr "操作代码"
 
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "操作失败"
@@ -4868,6 +4826,10 @@ msgstr "放弃未发送的回复？"
 #: app/components/shell/mobile-stage-bar.tsx
 msgid "放弃正在编写的回复？"
 msgstr "放弃正在编写的回复？"
+
+#: app/lib/config-schema-i18n.ts
+msgid "数值越大，新帖越靠前"
+msgstr "数值越大，新帖越靠前"
 
 #: app/components/admin/plugin-facts.tsx
 #: app/lib/admin-catalog.ts
@@ -5342,7 +5304,6 @@ msgid "期限"
 msgstr "期限"
 
 #: app/components/admin/plugin-config-form.tsx
-#: app/routes/admin-ops.tsx
 msgid "未启用"
 msgstr "未启用"
 
@@ -5418,8 +5379,8 @@ msgid "本地账号"
 msgstr "本地账号"
 
 #: app/lib/config-schema-i18n.ts
-msgid "本地退出后同步结束 OIDC 端会话（需提供方支持 RP-Initiated Logout）"
-msgstr "本地退出后同步结束 OIDC 端会话（需提供方支持 RP-Initiated Logout）"
+msgid "本地退出后同步结束 OIDC 端会话（需身份提供商支持）"
+msgstr "本地退出后同步结束 OIDC 端会话（需身份提供商支持）"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "本帖 {amount} 积分悬赏已颁发给获胜回答"
@@ -6331,10 +6292,6 @@ msgstr "版本"
 msgid "版本 {rev} 应用失败：{err}"
 msgstr "版本 {rev} 应用失败：{err}"
 
-#: app/components/admin/plugin-config-form.tsx
-msgid "版本 r{revision}"
-msgstr "版本 r{revision}"
-
 #: app/routes/admin-plugin-install.tsx
 msgid "版本（可不填）"
 msgstr "版本（可不填）"
@@ -6453,6 +6410,18 @@ msgstr "留空使用默认文字"
 #: app/components/admin/plugin-config-form.tsx
 msgid "留空保持不变"
 msgstr "留空保持不变"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空保留已存密码"
+msgstr "留空保留已存密码"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空保留已存密钥"
+msgstr "留空保留已存密钥"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空关闭测试登录"
+msgstr "留空关闭测试登录"
 
 #: app/routes/home.tsx
 msgid "留空则按名称生成"
@@ -6591,10 +6560,6 @@ msgstr "目标对象"
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "目标时间（{0}）"
 msgstr "目标时间（{0}）"
-
-#: app/routes/admin-audit.tsx
-msgid "目标标识"
-msgstr "目标标识"
 
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "目标版块"
@@ -7216,6 +7181,10 @@ msgstr "缩小"
 msgid "缺依赖"
 msgstr "缺依赖"
 
+#: app/routes/admin-overview.tsx
+msgid "缺依赖 {missingDepsCount}"
+msgstr "缺依赖 {missingDepsCount}"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "缺少举报目标"
 msgstr "缺少举报目标"
@@ -7561,13 +7530,13 @@ msgstr "认证时间"
 msgid "讨论"
 msgstr "讨论"
 
-#: app/routes/admin-audit.tsx
-msgid "记录编号"
-msgstr "记录编号"
-
 #: app/lib/config-schema-i18n.ts
 msgid "论坛公开地址"
 msgstr "论坛公开地址"
+
+#: app/lib/config-schema-i18n.ts
+msgid "论坛内路径（/ 开头）、http(s) 地址，或 mailto:/tel:/sms: 链接"
+msgstr "论坛内路径（/ 开头）、http(s) 地址，或 mailto:/tel:/sms: 链接"
 
 #: app/lib/forum-api.server.ts
 msgid "论坛服务暂时不可用"
@@ -8274,8 +8243,8 @@ msgid "通过 {method} 重新验证"
 msgstr "通过 {method} 重新验证"
 
 #: app/lib/admin-catalog.ts
-msgid "通过 {method} 验证 · 有效至 {expires}"
-msgstr "通过 {method} 验证 · 有效至 {expires}"
+msgid "通过 {method} 验证"
+msgstr "通过 {method} 验证"
 
 #: app/components/admin/sudo-panel.tsx
 msgid "通过 {oidcLabel} 验证"
@@ -8375,7 +8344,6 @@ msgid "配置更新失败"
 msgstr "配置更新失败"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "配置版本"
 msgstr "配置版本"
 
@@ -8779,12 +8747,12 @@ msgid "验证失败：无管理员权限"
 msgstr "验证失败：无管理员权限"
 
 #: app/components/admin/sudo-panel.tsx
-msgid "验证失败：缺少有效 auth_time"
-msgstr "验证失败：缺少有效 auth_time"
-
-#: app/components/admin/sudo-panel.tsx
 msgid "验证失败：账号不一致"
 msgstr "验证失败：账号不一致"
+
+#: app/components/admin/sudo-panel.tsx
+msgid "验证失败：身份提供商没有返回登录时间"
+msgstr "验证失败：身份提供商没有返回登录时间"
 
 #: app/components/admin/sudo-panel.tsx
 msgid "验证已过期，请重新验证后自动继续"

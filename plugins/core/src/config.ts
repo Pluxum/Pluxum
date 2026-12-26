@@ -97,7 +97,7 @@ export const ForumCoreConfig = z.object({
 				.default(1.5)
 				.meta({
 					title: '热门衰减',
-					description: '(回复+互动) / (小时+2)^n，越大新帖越靠前',
+					description: '数值越大，新帖越靠前',
 					'x-ui': { step: 0.1 },
 				}),
 		})

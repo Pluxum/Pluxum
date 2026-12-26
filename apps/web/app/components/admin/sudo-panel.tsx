@@ -87,7 +87,7 @@ export function useAdminSudo(
 			case 'mismatch':
 				return { tone: 'danger', message: t`验证失败：账号不一致` }
 			case 'stale':
-				return { tone: 'danger', message: t`验证失败：缺少有效 auth_time` }
+				return { tone: 'danger', message: t`验证失败：身份提供商没有返回登录时间` }
 			case 'expired':
 				return { tone: 'warning', message: t`验证已过期，请重试` }
 			case 'forbidden':

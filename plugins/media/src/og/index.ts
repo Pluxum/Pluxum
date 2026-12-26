@@ -9,6 +9,7 @@ import { Result } from 'better-result'
 import { z } from 'zod'
 import {
 	CARD_HEIGHT,
+	CARD_LAYOUT,
 	CARD_WIDTH,
 	clip,
 	NOTE_CHARS,
@@ -202,7 +203,7 @@ export class ForumOgPlugin extends definePlugin({
 		const fonts = await this.resolveFonts()
 		const mark = await this.loadMark()
 		const etag = `"${createHash('sha256')
-			.update(JSON.stringify([card, fonts.key, mark?.version ?? null]))
+			.update(JSON.stringify([CARD_LAYOUT, card, fonts.key, mark?.version ?? null]))
 			.digest('base64url')
 			.slice(0, 27)}"`
 		if (

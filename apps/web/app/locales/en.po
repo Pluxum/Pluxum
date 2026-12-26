@@ -15,10 +15,6 @@ msgstr ", "
 msgid "“{name}”超过 {maxSize}"
 msgstr "“{name}” exceeds {maxSize}"
 
-#: app/lib/config-schema-i18n.ts
-msgid "(回复+互动) / (小时+2)^n，越大新帖越靠前"
-msgstr "(replies + engagement) / (hours + 2)^n — higher favors newer threads"
-
 #: app/components/admin/page-conflicts.tsx
 msgid "（扩展 {extId}）"
 msgstr "(extension {extId})"
@@ -48,11 +44,10 @@ msgstr "{0} already holds “{1}” ({existingUntil}). Continuing replaces its e
 msgid "{0} 次"
 msgstr "{0, plural, one {# run} other {# runs}}"
 
-#. placeholder {0}: metric.count
-#. placeholder {1}: metric.errorCount
+#. placeholder {0}: metric.errorCount
 #: app/routes/admin-overview.tsx
-msgid "{0} 次 · {1} 错误"
-msgstr "{0, plural, one {# run} other {# runs}} · {1, plural, one {# error} other {# errors}}"
+msgid "{0} 错误"
+msgstr "{0, plural, one {# error} other {# errors}}"
 
 #. placeholder {0}: roleName(candidate.id)
 #: app/components/admin/role-form.tsx
@@ -228,8 +223,8 @@ msgid "{field, select, title {标题} category_name {版块名称} category_desc
 msgstr "{field, select, title {title} category_name {category name} category_description {category description} display_name {display name} search_query {search query} content {content} slug {slug} handle {username} report_reason {report reason} ban_reason {ban reason} resolution_note {resolution note} unban_note {unban note} collection_name {collection name} collection_description {collection description} poll_question {poll question} poll_option {poll option} annotation_quote {quoted text} annotation_body {annotation body} webhook_url {webhook URL} token_name {token name} other {content}}"
 
 #: app/routes/admin-plugins.tsx
-msgid "{filteredCount} / {totalCount} 个模块 · epoch {epoch}"
-msgstr "{filteredCount} / {totalCount} modules · epoch {epoch}"
+msgid "{filteredCount} / {totalCount} 个模块"
+msgstr "{filteredCount} / {totalCount} modules"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "{floor} 楼"
@@ -534,10 +529,6 @@ msgstr "@user@mastodon.social"
 #: app/lib/config-schema-i18n.ts
 msgid "@提及"
 msgstr "@mentions"
-
-#: app/lib/config-schema-i18n.ts
-msgid "/ 站内 · http(s) 外链 · mailto:/tel:/sms:"
-msgstr "/ internal · http(s) external · mailto:/tel:/sms:"
 
 #: app/lib/config-schema-i18n.ts
 msgid "/c/general、https://… 或 mailto:…"
@@ -1254,14 +1245,6 @@ msgstr "people found this helpful"
 msgid "人身攻击或骚扰"
 msgstr "Personal attacks or harassment"
 
-#: app/lib/config-schema-i18n.ts
-msgid "仅保存在服务端密钥存储中；留空保留已存密码"
-msgstr "Stored server-side only; leave blank to keep current password"
-
-#: app/lib/config-schema-i18n.ts
-msgid "仅保存在服务端密钥存储中；留空保留已存密钥"
-msgstr "Stored server-side only; leave blank to keep current secret"
-
 #: app/components/admin/installed-versions.tsx
 msgid "仅切换代码，已执行的数据库迁移不会撤销。"
 msgstr "Switches code only; applied migrations are not reverted."
@@ -1277,10 +1260,6 @@ msgstr "Configurable only"
 #: app/lib/permission-labels.ts
 msgid "仅在限频设置里开启「豁免」时生效"
 msgstr "Applies only when staff exemption is enabled in rate limits"
-
-#: app/lib/config-schema-i18n.ts
-msgid "仅存 SHA-256；留空关闭 /auth/test-login"
-msgstr "SHA-256 hex only; blank disables /auth/test-login"
 
 #: app/routes/admin-role.tsx
 msgid "仅已设置"
@@ -3271,11 +3250,9 @@ msgstr "Multiple choice"
 msgid "失败"
 msgstr "Failed"
 
-#. placeholder {0}: counts.failed
-#. placeholder {1}: counts.missingDeps
 #: app/routes/admin-overview.tsx
-msgid "失败 {0} · 缺依赖 {1}"
-msgstr "Failed {0} · Missing deps {1}"
+msgid "失败 {failedCount}"
+msgstr "Failed {failedCount}"
 
 #: ../../plugins/media/src/attachments/web/attachments/avatar.tsx
 #: app/components/admin/replacement-choices.tsx
@@ -3337,7 +3314,6 @@ msgid "安全停用"
 msgstr "Stopped for security"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-ops.tsx
 #: app/routes/admin-plugins.tsx
 msgid "安全模式"
 msgstr "Safe mode"
@@ -3506,10 +3482,6 @@ msgstr "View real authors behind anonymous aliases"
 #: app/lib/plugin-install.ts
 msgid "审阅已过期，请重新获取"
 msgstr "Review expired — fetch again"
-
-#: app/routes/admin-plugin-install.tsx
-msgid "审阅有效至"
-msgstr "Review valid until"
 
 #: app/lib/admin-catalog.ts
 msgid "客户端加密"
@@ -3804,7 +3776,6 @@ msgid "已吊销"
 msgstr "Revoked"
 
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
-#: app/routes/admin-ops.tsx
 msgid "已启用"
 msgstr "Enabled"
 
@@ -3883,10 +3854,6 @@ msgstr "Already applied, will not run again"
 #: app/routes/search.tsx
 msgid "已按作者筛选"
 msgstr "Filtered by author"
-
-#: app/routes/admin-ops.tsx
-msgid "已接入操作"
-msgstr "Wired actions"
 
 #: ../../plugins/integrations/src/activitypub/web/activitypub/activitypub.tsx
 msgid "已接受"
@@ -4358,10 +4325,6 @@ msgstr "Set or reset members’ trust levels"
 msgid "打开 /admin，查看用户列表并修改品牌图片"
 msgstr "Access /admin, view users, and update brand assets"
 
-#: app/routes/admin-overview.tsx
-msgid "扣除 {loopBaselineMs} ms 采样基准后的额外等待时间"
-msgstr "Extra wait above the {loopBaselineMs} ms baseline"
-
 #: app/components/palette/command-palette.tsx
 #: app/routes/admin-ops.tsx
 msgid "执行"
@@ -4395,6 +4358,10 @@ msgstr "Annotation content"
 #: ../../plugins/posts/src/annotations/web/annotations.tsx
 msgid "批注加载失败，请重试。"
 msgstr "Failed to load annotations."
+
+#: app/components/admin/plugin-facts.tsx
+msgid "技术细节"
+msgstr "Technical details"
 
 #: ../../plugins/modes/src/web/polls/polls.tsx
 #: app/lib/config-schema-i18n.ts
@@ -4530,7 +4497,6 @@ msgid "提交的内容过大，请精简后重试。"
 msgstr "Content too large. Shorten it and try again."
 
 #: app/routes/admin-plugin-install.tsx
-#: app/routes/admin-plugins.tsx
 msgid "提供服务"
 msgstr "Provides"
 
@@ -4684,14 +4650,6 @@ msgstr "Action"
 #: app/routes/admin-audit.tsx
 msgid "操作人"
 msgstr "Actor"
-
-#: app/routes/admin-audit.tsx
-msgid "操作人标识"
-msgstr "Actor ID"
-
-#: app/routes/admin-audit.tsx
-msgid "操作代码"
-msgstr "Action code"
 
 #: ../../plugins/modes/src/web/live/live.tsx
 msgid "操作失败"
@@ -4868,6 +4826,10 @@ msgstr "Discard unsent reply?"
 #: app/components/shell/mobile-stage-bar.tsx
 msgid "放弃正在编写的回复？"
 msgstr "Discard reply?"
+
+#: app/lib/config-schema-i18n.ts
+msgid "数值越大，新帖越靠前"
+msgstr "Higher values favor newer threads"
 
 #: app/components/admin/plugin-facts.tsx
 #: app/lib/admin-catalog.ts
@@ -5342,7 +5304,6 @@ msgid "期限"
 msgstr "Duration"
 
 #: app/components/admin/plugin-config-form.tsx
-#: app/routes/admin-ops.tsx
 msgid "未启用"
 msgstr "Disabled"
 
@@ -5418,8 +5379,8 @@ msgid "本地账号"
 msgstr "Local accounts"
 
 #: app/lib/config-schema-i18n.ts
-msgid "本地退出后同步结束 OIDC 端会话（需提供方支持 RP-Initiated Logout）"
-msgstr "Ends the OIDC session on sign-out (requires RP-Initiated Logout)"
+msgid "本地退出后同步结束 OIDC 端会话（需身份提供商支持）"
+msgstr "Also end the OIDC session on local sign-out (the identity provider must support it)"
 
 #: ../../plugins/posts/src/bounty/web/bounty.tsx
 msgid "本帖 {amount} 积分悬赏已颁发给获胜回答"
@@ -6331,10 +6292,6 @@ msgstr "Version"
 msgid "版本 {rev} 应用失败：{err}"
 msgstr "Revision {rev} failed to apply: {err}"
 
-#: app/components/admin/plugin-config-form.tsx
-msgid "版本 r{revision}"
-msgstr "Revision r{revision}"
-
 #: app/routes/admin-plugin-install.tsx
 msgid "版本（可不填）"
 msgstr "Version (optional)"
@@ -6453,6 +6410,18 @@ msgstr "Leave blank to use default"
 #: app/components/admin/plugin-config-form.tsx
 msgid "留空保持不变"
 msgstr "Leave blank to keep unchanged"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空保留已存密码"
+msgstr "Leave blank to keep the saved password"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空保留已存密钥"
+msgstr "Leave blank to keep the saved key"
+
+#: app/lib/config-schema-i18n.ts
+msgid "留空关闭测试登录"
+msgstr "Leave blank to turn off test login"
 
 #: app/routes/home.tsx
 msgid "留空则按名称生成"
@@ -6591,10 +6560,6 @@ msgstr "Target"
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "目标时间（{0}）"
 msgstr "Target time ({0})"
-
-#: app/routes/admin-audit.tsx
-msgid "目标标识"
-msgstr "Target ID"
 
 #: ../../plugins/posts/src/forks/web/forks.tsx
 msgid "目标版块"
@@ -7216,6 +7181,10 @@ msgstr "Zoom out"
 msgid "缺依赖"
 msgstr "Missing deps"
 
+#: app/routes/admin-overview.tsx
+msgid "缺依赖 {missingDepsCount}"
+msgstr "Missing deps {missingDepsCount}"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "缺少举报目标"
 msgstr "The report has no target"
@@ -7561,13 +7530,13 @@ msgstr "Auth time"
 msgid "讨论"
 msgstr "Discussions"
 
-#: app/routes/admin-audit.tsx
-msgid "记录编号"
-msgstr "Entry ID"
-
 #: app/lib/config-schema-i18n.ts
 msgid "论坛公开地址"
 msgstr "Public forum origin"
+
+#: app/lib/config-schema-i18n.ts
+msgid "论坛内路径（/ 开头）、http(s) 地址，或 mailto:/tel:/sms: 链接"
+msgstr "A forum path (starting with /), an http(s) URL, or a mailto:/tel:/sms: link"
 
 #: app/lib/forum-api.server.ts
 msgid "论坛服务暂时不可用"
@@ -8274,8 +8243,8 @@ msgid "通过 {method} 重新验证"
 msgstr "Re-authenticated via {method}"
 
 #: app/lib/admin-catalog.ts
-msgid "通过 {method} 验证 · 有效至 {expires}"
-msgstr "Verified via {method} · valid until {expires}"
+msgid "通过 {method} 验证"
+msgstr "Verified via {method}"
 
 #: app/components/admin/sudo-panel.tsx
 msgid "通过 {oidcLabel} 验证"
@@ -8375,7 +8344,6 @@ msgid "配置更新失败"
 msgstr "Config update failed"
 
 #: app/lib/admin-catalog.ts
-#: app/routes/admin-plugins.tsx
 msgid "配置版本"
 msgstr "Config revision"
 
@@ -8779,12 +8747,12 @@ msgid "验证失败：无管理员权限"
 msgstr "Verification failed: no admin access"
 
 #: app/components/admin/sudo-panel.tsx
-msgid "验证失败：缺少有效 auth_time"
-msgstr "Verification failed: missing valid auth_time"
-
-#: app/components/admin/sudo-panel.tsx
 msgid "验证失败：账号不一致"
 msgstr "Verification failed: account mismatch"
+
+#: app/components/admin/sudo-panel.tsx
+msgid "验证失败：身份提供商没有返回登录时间"
+msgstr "Verification failed: the identity provider did not return a sign-in time"
 
 #: app/components/admin/sudo-panel.tsx
 msgid "验证已过期，请重新验证后自动继续"
