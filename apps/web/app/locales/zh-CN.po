@@ -392,6 +392,10 @@ msgid "{role}的授权（{scope}，{pattern}）"
 msgstr "{role}的授权（{scope}，{pattern}）"
 
 #: app/lib/admin.ts
+msgid "{role}的授权（{scope}）"
+msgstr "{role}的授权（{scope}）"
+
+#: app/lib/admin.ts
 msgid "{role}的默认权限"
 msgstr "{role}的默认权限"
 
@@ -1602,6 +1606,19 @@ msgstr "偶发峰值"
 msgid "允许"
 msgstr "允许"
 
+#: app/components/admin/permission-check.tsx
+msgctxt "result"
+msgid "允许"
+msgstr "允许"
+
+#: app/components/admin/permission-check.tsx
+msgid "允许 {allowed}"
+msgstr "允许 {allowed}"
+
+#: app/components/admin/permission-check.tsx
+msgid "允许 {held} / {count}"
+msgstr "允许 {held} / {count}"
+
 #: ../../plugins/modes/src/web/polls/polls.tsx
 msgid "允许多选"
 msgstr "允许多选"
@@ -1657,6 +1674,10 @@ msgstr "全部 (*)"
 #: app/routes/market-plugin.tsx
 msgid "全部 {count} 个版本"
 msgstr "全部 {count} 个版本"
+
+#: app/components/admin/permission-check.tsx
+msgid "全部 {total}"
+msgstr "全部 {total}"
 
 #: ../../plugins/notifications/src/web/notifications/bell.tsx
 msgid "全部已读"
@@ -2437,6 +2458,10 @@ msgstr "单个收藏夹最多 {max} 帖"
 msgid "单独授权"
 msgstr "单独授权"
 
+#: app/components/admin/permission-check.tsx
+msgid "单独授权 {grants} 项"
+msgstr "单独授权 {grants} 项"
+
 #: app/components/palette/command-palette.tsx
 msgid "即时搜索至少需要 2 个字符，回车可前往完整搜索页。"
 msgstr "即时搜索至少需要 2 个字符，回车可前往完整搜索页。"
@@ -2790,6 +2815,10 @@ msgstr "取消采纳"
 #: ../../packages/ui/src/api-errors.ts
 msgid "受影响的版本不是有效的 semver 范围，例如 <1.2.3"
 msgstr "受影响的版本不是有效的 semver 范围，例如 <1.2.3"
+
+#: app/components/admin/permission-check.tsx
+msgid "只持有这个角色的成员"
+msgstr "只持有这个角色的成员"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "只有主楼可以设为 Wiki 协作楼"
@@ -4398,6 +4427,10 @@ msgstr "报错，或启动 ≥ 200 ms / 运行 ≥ 100 ms"
 msgid "拒绝"
 msgstr "拒绝"
 
+#: app/components/admin/permission-check.tsx
+msgid "拒绝 {denied}"
+msgstr "拒绝 {denied}"
+
 #: app/components/admin/role-form.tsx
 msgid "持有它的账号会失去这个角色。"
 msgstr "持有它的账号会失去这个角色。"
@@ -5636,8 +5669,8 @@ msgid "档案"
 msgstr "档案"
 
 #: app/components/admin/permission-check.tsx
-msgid "检查"
-msgstr "检查"
+msgid "检查中…"
+msgstr "检查中…"
 
 #: app/components/admin/plugin-safety.tsx
 msgid "检查于 <0/>"
@@ -5904,6 +5937,10 @@ msgstr "沉睡天数"
 msgid "没有匹配的审计记录"
 msgstr "没有匹配的审计记录"
 
+#: app/components/admin/permission-check.tsx
+msgid "没有匹配的权限"
+msgstr "没有匹配的权限"
+
 #: app/routes/admin-plugins.tsx
 msgid "没有匹配的模块"
 msgstr "没有匹配的模块"
@@ -5954,6 +5991,10 @@ msgstr "没有权限访问审核队列"
 msgid "没有来源证明"
 msgstr "没有来源证明"
 
+#: app/components/admin/permission-check.tsx
+msgid "没有登录的访客"
+msgstr "没有登录的访客"
+
 #: app/routes/login.tsx
 msgid "没有账号？注册"
 msgstr "没有账号？注册"
@@ -5965,6 +6006,10 @@ msgstr "没有额外的角色。"
 #: app/routes/admin-user.tsx
 msgid "没有额外角色"
 msgstr "没有额外角色"
+
+#: app/components/admin/permission-check.tsx
+msgid "没有额外角色的成员"
+msgstr "没有额外角色的成员"
 
 #: app/lib/admin-catalog.ts
 msgid "治理"
@@ -6149,6 +6194,10 @@ msgstr "渲染结果条数"
 #: app/lib/roles.ts
 msgid "游客"
 msgstr "游客"
+
+#: app/components/admin/permission-check.tsx
+msgid "游客不能执行这项操作"
+msgstr "游客不能执行这项操作"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "游客和成员是自动拥有的角色，不能手动分配"
@@ -6378,6 +6427,10 @@ msgstr "由 <0>{resolverName}</0> 处理"
 msgid "由 <0>{resolverName}</0> 驳回"
 msgstr "由 <0>{resolverName}</0> 驳回"
 
+#: app/components/admin/permission-check.tsx
+msgid "由其他规则放行"
+msgstr "由其他规则放行"
+
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "由管理人员处理"
 msgstr "由管理人员处理"
@@ -6584,6 +6637,10 @@ msgstr "目标语言"
 #: ../../plugins/integrations/src/agents/web/agents/agents.tsx
 msgid "相似讨论关键词"
 msgstr "相似讨论关键词"
+
+#: app/components/admin/permission-check.tsx
+msgid "看不到这个版块"
+msgstr "看不到这个版块"
 
 #: app/lib/permission-labels.ts
 msgid "看到版块及其中的主题"
@@ -6946,9 +7003,14 @@ msgstr "等 {rest} 人"
 msgid "筛选"
 msgstr "筛选"
 
+#: app/components/admin/permission-check.tsx
 #: app/routes/admin-role.tsx
 msgid "筛选权限"
 msgstr "筛选权限"
+
+#: app/components/admin/permission-check.tsx
+msgid "筛选结果"
+msgstr "筛选结果"
 
 #: ../../plugins/posts/src/collections/web/collection-page.tsx
 #: app/components/admin/localized-fields.tsx
@@ -7033,6 +7095,10 @@ msgstr "管理角色与权限"
 msgid "管理账号"
 msgstr "管理账号"
 
+#: app/components/admin/permission-check.tsx
+msgid "管理这个账号"
+msgstr "管理这个账号"
+
 #: app/lib/config-schema-i18n.ts
 msgid "类型"
 msgstr "类型"
@@ -7092,6 +7158,7 @@ msgstr "继承"
 msgid "继承的角色不存在，或会形成循环继承"
 msgstr "继承的角色不存在，或会形成循环继承"
 
+#: app/components/admin/permission-check.tsx
 #: app/components/admin/role-form.tsx
 msgid "继承自"
 msgstr "继承自"
@@ -7354,15 +7421,19 @@ msgstr "自动计算"
 msgid "自定义词"
 msgstr "自定义词"
 
+#: app/components/admin/role-color.tsx
+msgid "自定义颜色"
+msgstr "自定义颜色"
+
 #: ../../plugins/core/src/auth/web/accounts/account-settings.tsx
 #: app/routes/login.tsx
 #: app/routes/reset-password.tsx
 msgid "至少 {passwordMin} 个字符"
 msgstr "至少 {passwordMin} 个字符"
 
-#: app/components/admin/permission-check.tsx
-msgid "节点"
-msgstr "节点"
+#: app/components/admin/role-color.tsx
+msgid "色相"
+msgstr "色相"
 
 #: app/routes/reset-password.tsx
 msgid "若邮箱已注册，重设链接已发送。"
@@ -7421,13 +7492,13 @@ msgstr "被举报的私信内容"
 msgid "被关注时通知"
 msgstr "被关注时通知"
 
+#: app/components/admin/permission-check.tsx
+msgid "被其他限制拦下，例如封禁或邮箱未验证"
+msgstr "被其他限制拦下，例如封禁或邮箱未验证"
+
 #: ../../plugins/posts/src/quotes/web/quotes.tsx
 msgid "被引用"
 msgstr "被引用"
-
-#: app/components/admin/permission-check.tsx
-msgid "被策略改写"
-msgstr "被策略改写"
 
 #: app/components/forum/role-manager.tsx
 msgid "要授予的角色"
@@ -7454,6 +7525,10 @@ msgstr "角色不存在"
 #: app/components/forum/role-manager.tsx
 msgid "角色信息加载失败"
 msgstr "角色信息加载失败"
+
+#: app/components/admin/role-form.tsx
+msgid "角色名称"
+msgstr "角色名称"
 
 #: ../../packages/ui/src/api-errors.ts
 msgid "角色名称不能为空，且不能超过 32 个字符"
@@ -7812,6 +7887,10 @@ msgstr "账号授权"
 msgid "账号授权（{scope}，{pattern}）"
 msgstr "账号授权（{scope}，{pattern}）"
 
+#: app/lib/admin.ts
+msgid "账号授权（{scope}）"
+msgstr "账号授权（{scope}）"
+
 #: ../../plugins/notifications/src/web/digest/digest.tsx
 #: ../../plugins/notifications/src/web/mail/mail-settings.tsx
 msgid "账号未验证邮箱，无法接收邮件。"
@@ -8165,6 +8244,10 @@ msgstr "选择一个会话"
 msgid "选择一个模块"
 msgstr "选择一个模块"
 
+#: app/components/admin/permission-check.tsx
+msgid "选择一个用户查看权限"
+msgstr "选择一个用户查看权限"
+
 #: ../../plugins/notifications/src/web/notifications/notifications-page.tsx
 msgid "选择一条通知"
 msgstr "选择一条通知"
@@ -8250,6 +8333,7 @@ msgstr "通过 {method} 验证"
 msgid "通过 {oidcLabel} 验证"
 msgstr "通过 {oidcLabel} 验证"
 
+#: app/components/admin/permission-check.tsx
 #: app/routes/admin-role.tsx
 #: app/routes/admin-user.tsx
 msgid "通配符"
@@ -8702,6 +8786,10 @@ msgstr "页面不存在"
 msgid "颁发 {amount} 积分悬赏"
 msgstr "颁发 {amount} 积分悬赏"
 
+#: app/components/admin/role-form.tsx
+msgid "预览"
+msgstr "预览"
+
 #: ../../plugins/modes/src/web/schedule/schedule.tsx
 msgid "预计发布："
 msgstr "预计发布："
@@ -8714,9 +8802,17 @@ msgstr "预设会重置所有角色（含自定义角色）在该版块的查看
 msgid "颜色"
 msgstr "颜色"
 
+#: app/components/admin/role-color.tsx
+msgid "颜色代码"
+msgstr "颜色代码"
+
 #: ../../packages/ui/src/api-errors.ts
 msgid "颜色必须是 #rrggbb 格式"
 msgstr "颜色必须是 #rrggbb 格式"
+
+#: app/components/admin/role-color.tsx
+msgid "饱和度和亮度"
+msgstr "饱和度和亮度"
 
 #: ../../plugins/moderation/src/web/moderation/moderation-page.tsx
 msgid "首帖"
@@ -8794,7 +8890,7 @@ msgstr "验证链接无效或已过期，请重新发送"
 msgid "验证链接无效或缺少验证令牌。"
 msgstr "验证链接无效或缺少验证令牌。"
 
-#: app/components/admin/role-form.tsx
+#: app/components/admin/role-color.tsx
 #: app/routes/admin-site.tsx
 msgid "默认"
 msgstr "默认"

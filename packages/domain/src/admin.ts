@@ -135,12 +135,24 @@ export type AdminPermissionCheckTarget =
 	| Readonly<{ kind: 'role'; roleId: string }>
 
 /**
- * The outcome of a simulated check. `resolution` is what the grants say, with the full trace;
+ * One node of a simulated check. `resolution` is what the grants say, with the full trace;
  * `allowed` is the final answer after policies (bans, hidden categories, guest limits).
  */
-export type AdminPermissionCheckDto = Readonly<{
+export type AdminPermissionResultDto = Readonly<{
+	node: string
 	allowed: boolean
 	resolution: PermissionResolution
+}>
+
+/** Every registered node for one target; inside a category only the contextual ones. */
+export type AdminPermissionCheckDto = Readonly<{
+	/** What the target acts with: roles everywhere, roles inside one category, its own grants. */
+	subject: Readonly<{
+		roles: readonly string[]
+		scopedRoles: readonly Readonly<{ roleId: string; categoryId: string }>[]
+		grantCount: number
+	}>
+	results: readonly AdminPermissionResultDto[]
 }>
 
 export type AdminBrandAssetDto = Readonly<{
