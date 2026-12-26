@@ -1,36 +1,22 @@
 core:changelogs:
-  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: minor\n---\n\n## Default avatars are pictures of the account\n\nThe forum draws a member's default avatar once, when the account is created, and serves it as a PNG at\n`/api/forum/avatars/<user ID>.png`. `defaultAvatarUrlOf` names that address; `avatarUrlOf` still names\nthe uploaded picture only.\n"
-    filename: default-avatars.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@pluxum/domain\":\n    type: patch\n---\n\n## Simpler plugin market and install screens\n\nInstalling from the market, reviewing a plugin and running the review desk take fewer steps and less\nreading. Authors can look up the review status of a package on the market's listing page, and a recall\nwith an invalid fixed version now answers `market.version_invalid`.\n"
-    filename: market-ux-cleanup.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@pluxum/runtime\":\n    type: minor\n---\n\n## Switch plugin market to static registry\n\n`searchMarket` and `readMarketPlugin` now consume static registry artifacts (`/index.json` with\nin-memory caching + ETag revalidation and local search/pagination, and `/plugins/<id>.json` with\nembedded README). `parseSafetyListEnv` and the host market settings now default to the official\n`https://registry.pluxum.dev` registry and built-in public keys (`reg-2026-1`, `spare-2026-1`),\nwith support for custom overrides or explicit `none`/`off` opt-out. The legacy in-process\n`@pluxum/market` server plugin and `PLUXUM_MARKET_SERVER` split have been removed.\n"
-    filename: static-plugin-registry.md
-    v: 0.0.0
-  - content: "---\npackages:\n  \"@pluxum/sdk\":\n    type: minor\n  \"@pluxum/ui\":\n    type: minor\n---\n\n## Plugin pages can use the second column\n\n`aside: true` with the new `SidePanes` component gives a plugin page a list or menu column beside its\nmain pane, and `panel` lets a page open beside whatever the member is reading (`useSetSidePanel`).\nMessages, notifications, moderation, administration, the plugin market and the new `/settings` page\nuse them. A thread opened from the overview keeps the overview's feed beside it, at `/home/t/:id`.\n\n`SegmentNav` is now a row of underlined words instead of a bordered box. Its choices can be buttons\n(`id` and `onSelect`) as well as links, `column` fits it under a side column's head, and `SegmentCount`\nshows how many a choice holds.\n\nEvery side column can be folded, with the button in its head or with `[`, and each page remembers its\nown. A pane's head and the line under it no longer move with the content when another page or item\nopens; a head that a plugin draws itself joins in with the class `lg:pane-head`.\n"
-    filename: secondary-sidebar.md
+  - content: "---\npackages:\n  \"@pluxum/runtime\":\n    type: minor\n  \"@pluxum/sdk\":\n    type: minor\n---\n\n## One page per module, and sudo only for sensitive changes\n\nThe admin area lists every module in the sidebar, in groups admins can drag into their own order, each\nwith a status light and a page of its own with one switch and its settings.\n\nVerifying again (sudo) is now asked only for changes that need it: secrets, server addresses, sign-in\nsettings, admins, installed plugins' config, and switching off accounts, moderation or federation.\n\nPlugin API 1.3.0 adds what the pages read from a plugin: `sudo` in the definition and the `sudo`,\n`moduleSwitch`, `requires` and `boards` config hints, plus `this.ctx.onBeforeDisable` to refuse being\nswitched off.\n"
+    filename: admin-modules.md
     v: 0.0.0
 core:packages:
-  - changelogIds:
-      - default-avatars.md
-      - market-ux-cleanup.md
-    id: npm:@pluxum/domain
+  - id: npm:@pluxum/domain
     updated: true
   - changelogIds:
-      - static-plugin-registry.md
+      - admin-modules.md
     id: npm:@pluxum/runtime
     updated: true
   - changelogIds:
-      - secondary-sidebar.md
-    id: npm:@pluxum/ui
-    updated: true
-  - changelogIds:
-      - secondary-sidebar.md
+      - admin-modules.md
     id: npm:@pluxum/sdk
+    updated: true
+  - id: npm:@pluxum/ui
     updated: true
 npm:packages:
   - id: npm:@pluxum/domain
   - id: npm:@pluxum/runtime
-  - id: npm:@pluxum/ui
   - id: npm:@pluxum/sdk
+  - id: npm:@pluxum/ui
