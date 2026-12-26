@@ -1,5 +1,5 @@
 import {
-	pickLocalizedFields,
+	localizedCategory,
 	SECONDARY_LOCALES,
 	type CategoryI18n,
 	type RoleI18n,
@@ -116,11 +116,7 @@ export function localizedCategoryName(
 	category: Readonly<{ name: string; description?: string; i18n?: CategoryI18n }>,
 	locale: string,
 ): string {
-	return pickLocalizedFields(
-		{ name: category.name, description: category.description ?? '' },
-		category.i18n,
-		locale,
-	).name
+	return localizedCategory(category, locale).name
 }
 
 export function normalizeI18nPayload(

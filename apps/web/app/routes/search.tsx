@@ -1,4 +1,4 @@
-import { LIMITS, type CategoryDto, type SearchHitDto } from '@pluxum/domain'
+import { LIMITS, localizedCategory, type CategoryDto, type SearchHitDto } from '@pluxum/domain'
 import { msg } from '@lingui/core/macro'
 import { Search, SearchX, X } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -167,7 +167,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export const shouldRevalidate = listShouldRevalidate(SEARCH_CARRY)
 
 export default function SearchRoute({ loaderData }: Route.ComponentProps) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const { available, query, categoryId, authorId, threadsOnly, results, error } = loaderData
 	const categories = useRouteLoaderData<typeof stageLoader>('routes/forum-stage')?.categories ?? []
 	const navigation = useNavigation()
@@ -202,8 +202,9 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 		)
 	}
 
+	const shownCategories = categories.map((category) => localizedCategory(category, i18n.locale))
 	const categoriesById = new Map<string, CategoryDto>(
-		categories.map((category) => [category.id, category]),
+		shownCategories.map((category) => [category.id, category]),
 	)
 	const hiddenFilters = (
 		<>
@@ -293,7 +294,7 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 											className="max-w-full"
 										>
 											<option value="">{t`全部版块`}</option>
-											{categories.map((category) => (
+											{shownCategories.map((category) => (
 												<option key={category.id} value={category.id}>
 													{category.name}
 												</option>

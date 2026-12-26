@@ -1,7 +1,7 @@
 import type { I18n, MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import {
-	pickLocalizedFields,
+	localizedCategory,
 	pickLocalizedString,
 	type MetaDto,
 	type PaletteCommandDto,
@@ -284,11 +284,7 @@ function CommandPalette({
 	const sections = (() => {
 		const categories = (loaded?.categories ?? []).map((category) => ({
 			...category,
-			displayName: pickLocalizedFields(
-				{ name: category.name, description: category.description },
-				category.i18n,
-				i18n.locale,
-			).name,
+			displayName: localizedCategory(category, i18n.locale).name,
 		}))
 		const categoryName = new Map(categories.map((category) => [category.id, category.displayName]))
 		const signedIn = meta?.viewer.user != null

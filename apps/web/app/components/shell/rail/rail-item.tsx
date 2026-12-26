@@ -1,4 +1,4 @@
-import type { ViewerCategoryDto } from '@pluxum/domain'
+import { localizedCategory, type ViewerCategoryDto } from '@pluxum/domain'
 import type { AppHotkeyBinding } from '@tanstack/react-hotkeys'
 import { Hash, type LucideIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
@@ -178,7 +178,7 @@ export function RailNavItem({
  * smoothly to a single icon slot when folded.
  */
 export function RailCategoryItem({
-	category,
+	category: stored,
 	active,
 	pending = false,
 	collapsed,
@@ -190,6 +190,8 @@ export function RailCategoryItem({
 	collapsed: boolean
 	rich?: boolean
 }) {
+	const { i18n } = useLingui()
+	const category = localizedCategory(stored, i18n.locale)
 	const showDescription = rich && category.description.trim() !== ''
 	return (
 		<li>

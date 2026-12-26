@@ -1,4 +1,4 @@
-import type { CategoryDto, PostDto, ThreadDto } from '@pluxum/domain'
+import { localizedCategory, type CategoryDto, type PostDto, type ThreadDto } from '@pluxum/domain'
 import type { ReplaceableComponentProps } from '@pluxum/sdk/web'
 import { MessageSquare, Send } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -70,11 +70,11 @@ export function NoteCard({
 	/** Just posted from the box on this page: lit up for a moment where it landed. */
 	fresh?: boolean
 	/** Lists that mix categories name the stream, like a row names its category. */
-	category?: Pick<CategoryDto, 'slug' | 'name'>
+	category?: Pick<CategoryDto, 'slug' | 'name' | 'i18n'>
 	showAuthor?: boolean
 	trailingAction?: React.ReactNode
 }) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const navigate = useStageNavigate()
 	const lightbox = useLightbox()
 	const opening = thread.opening
@@ -146,7 +146,7 @@ export function NoteCard({
 										prefetch="intent"
 										className="hover:text-ink-strong hover:underline"
 									>
-										{category.name}
+										{localizedCategory(category, i18n.locale).name}
 									</StageLink>
 								</MetaItem>
 							)}

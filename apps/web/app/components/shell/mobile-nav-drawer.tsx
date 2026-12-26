@@ -1,4 +1,4 @@
-import type { MetaDto, ViewerCategoryDto } from '@pluxum/domain'
+import { localizedCategory, type MetaDto, type ViewerCategoryDto } from '@pluxum/domain'
 import { useLingui } from '@lingui/react/macro'
 import {
 	Bell,
@@ -307,7 +307,9 @@ export function MobileNavButton({ meta }: { meta: MetaDto | null }) {
 														size={15}
 														className={active ? 'text-accent shrink-0' : 'text-ink-weak shrink-0'}
 													/>
-													<span className="min-w-0 flex-1 truncate">{cat.name}</span>
+													<span className="min-w-0 flex-1 truncate">
+														{localizedCategory(cat, i18n.locale).name}
+													</span>
 													<CategoryBadgeSlots categoryId={cat.id} />
 													<span className="text-ink-weak shrink-0 text-meta tabular-nums">
 														{cat.threadCount}

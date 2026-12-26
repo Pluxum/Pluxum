@@ -1,4 +1,10 @@
-import type { CategoryDto, CommunityDto, UserDto, ViewerCategoryDto } from '@pluxum/domain'
+import {
+	localizedCategory,
+	type CategoryDto,
+	type CommunityDto,
+	type UserDto,
+	type ViewerCategoryDto,
+} from '@pluxum/domain'
 import { Dropdown } from '@heroui/react'
 import { LayoutList, MessagesSquare, NotebookPen, Plus, UserRoundPlus } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -464,7 +470,7 @@ function NewThreadMenu({
 	categories: readonly ViewerCategoryDto[]
 	tone?: 'primary' | 'secondary'
 }) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const navigate = useStageNavigate()
 	if (categories.length === 0) return null
 	return (
@@ -483,11 +489,14 @@ function NewThreadMenu({
 						if (slug !== undefined) void navigate(`/c/${slug}/new`)
 					}}
 				>
-					{categories.map((category) => (
-						<Dropdown.Item key={category.id} id={category.id} textValue={category.name}>
-							{category.name}
-						</Dropdown.Item>
-					))}
+					{categories.map((category) => {
+						const { name } = localizedCategory(category, i18n.locale)
+						return (
+							<Dropdown.Item key={category.id} id={category.id} textValue={name}>
+								{name}
+							</Dropdown.Item>
+						)
+					})}
 				</Dropdown.Menu>
 			</Dropdown.Popover>
 		</Dropdown>
@@ -566,8 +575,9 @@ function StreamItem({ stream }: { stream: { id: string; slug: string } }) {
 }
 
 /** A category in the phone tab: tile, name with its one-line description, and its thread count. */
-function CategoryItem({ category }: { category: CategoryDto }) {
-	const { t } = useLingui()
+function CategoryItem({ category: stored }: { category: CategoryDto }) {
+	const { t, i18n } = useLingui()
+	const category = localizedCategory(stored, i18n.locale)
 	const threadCount = category.threadCount
 	const postCount = category.postCount
 	return (

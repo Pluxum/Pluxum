@@ -1,4 +1,4 @@
-import type { CategoryDto } from '@pluxum/domain'
+import { localizedCategory, type CategoryDto } from '@pluxum/domain'
 import { buttonVariants } from '@heroui/react'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
@@ -93,7 +93,10 @@ export function MobileCategoryBar({
 	const { t, i18n } = useLingui()
 	const stageData = useRouteLoaderData<typeof forumStageLoader>('routes/forum-stage')
 	const categories = stageData?.categories ?? [category]
-	const categoryName = category.kind === 'stream' ? i18n._(STREAM_LABEL) : category.name
+	const categoryName =
+		category.kind === 'stream'
+			? i18n._(STREAM_LABEL)
+			: localizedCategory(category, i18n.locale).name
 	const [switcherOpen, setSwitcherOpen] = useState(false)
 
 	useEffect(() => {
@@ -176,7 +179,9 @@ export function MobileCategoryBar({
 											size={14}
 											className={isActive ? 'text-accent shrink-0' : 'text-ink-weak shrink-0'}
 										/>
-										<span className="min-w-0 flex-1 truncate">{cat.name}</span>
+										<span className="min-w-0 flex-1 truncate">
+											{localizedCategory(cat, i18n.locale).name}
+										</span>
 										<span className="text-ink-weak shrink-0 text-meta tabular-nums">
 											{cat.threadCount}
 										</span>

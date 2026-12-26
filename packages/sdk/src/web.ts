@@ -121,7 +121,7 @@ export interface ReplaceableComponentProps {
 		href: string
 		isActive: boolean
 		/** Set by lists that mix categories. */
-		category?: Pick<CategoryDto, 'slug' | 'name'>
+		category?: Pick<CategoryDto, 'slug' | 'name' | 'i18n'>
 		showAuthor: boolean
 		/** The one moment the row shows: the latest activity, or when the thread started. */
 		time: 'last' | 'created'

@@ -88,7 +88,7 @@ export interface ThreadListProps<T extends ThreadDto = ThreadDto> {
 	readonly hrefOf: (thread: T) => string
 	/** The thread open beside the list (`useOpenThreadRef()`), drawn as the current row. */
 	readonly activeRef?: string
-	readonly categoryOf?: (thread: T) => Pick<CategoryDto, 'slug' | 'name'> | undefined
+	readonly categoryOf?: (thread: T) => Pick<CategoryDto, 'slug' | 'name' | 'i18n'> | undefined
 	/** Also shows the category on notes (a row's category is always shown). */
 	readonly showNoteCategory?: boolean
 	/** Which time a row shows: the last reply's (default) or the thread's start. */

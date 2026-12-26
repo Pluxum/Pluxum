@@ -1,4 +1,4 @@
-import { isUnread, type CategoryDto, type ThreadDto } from '@pluxum/domain'
+import { isUnread, localizedCategory, type CategoryDto, type ThreadDto } from '@pluxum/domain'
 import type { ReplaceableComponentProps } from '@pluxum/sdk/web'
 import { Lock, MessageSquare, Pin } from 'lucide-react'
 import { Trans, useLingui } from '@lingui/react/macro'
@@ -88,7 +88,7 @@ function BuiltInThreadRow({
 	time,
 	trailingAction,
 }: ReplaceableComponentProps['ThreadListItem']) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const shownTime = time === 'created' ? thread.createdAt : thread.lastPostAt
 	const noteAuthor = thread.author.displayName
 	const meta = [
@@ -111,7 +111,7 @@ function BuiltInThreadRow({
 					prefetch="intent"
 					className="hover:text-ink-strong relative z-10 hover:underline"
 				>
-					{category.name}
+					{localizedCategory(category, i18n.locale).name}
 				</StageLink>
 			</MetaItem>
 		),
@@ -210,7 +210,7 @@ export function ThreadList<T extends ThreadDto>({
 	items: readonly T[]
 	hrefOf: (thread: T) => string
 	activeRef?: string
-	categoryOf?: (thread: T) => Pick<CategoryDto, 'slug' | 'name'> | undefined
+	categoryOf?: (thread: T) => Pick<CategoryDto, 'slug' | 'name' | 'i18n'> | undefined
 	showNoteCategory?: boolean
 	showAuthor?: boolean
 	time?: 'last' | 'created'

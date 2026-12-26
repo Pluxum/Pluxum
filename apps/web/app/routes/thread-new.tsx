@@ -1,3 +1,4 @@
+import { localizedCategory } from '@pluxum/domain'
 import { X } from 'lucide-react'
 import { useState } from 'react'
 import { data, Form, redirect, useNavigation, useRouteLoaderData } from 'react-router'
@@ -34,7 +35,13 @@ export const handle = defineStage({ layer: 'detail' })
 export function meta({ loaderData, matches }: Route.MetaArgs): Route.MetaDescriptors {
 	const i18n = i18nOfRoot(matches[0].loaderData)
 	return [
-		{ title: pageTitle(matches[0].loaderData, tm(i18n)`发布主题`, loaderData?.category.name) },
+		{
+			title: pageTitle(
+				matches[0].loaderData,
+				tm(i18n)`发布主题`,
+				loaderData && localizedCategory(loaderData.category, i18n.locale).name,
+			),
+		},
 	]
 }
 
@@ -108,7 +115,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function ThreadNew({ loaderData, actionData }: Route.ComponentProps) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const { category } = loaderData
 	const limits = useRouteLoaderData<typeof rootLoader>('root')?.meta?.limits
 	// This one (the loader checked it), and every other board the viewer may start a thread in.
@@ -150,7 +157,7 @@ export default function ThreadNew({ loaderData, actionData }: Route.ComponentPro
 							<NativeSelect key={category.slug} name="category" defaultValue={category.slug}>
 								{boards.map((board) => (
 									<option key={board.id} value={board.slug}>
-										{board.name}
+										{localizedCategory(board, i18n.locale).name}
 									</option>
 								))}
 							</NativeSelect>

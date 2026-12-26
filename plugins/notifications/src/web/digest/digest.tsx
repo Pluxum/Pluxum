@@ -1,4 +1,12 @@
-import { isRecord, isUnverified, type UserDto, type UserProfileDto } from '@pluxum/domain'
+import {
+	isLocalizedMap,
+	isRecord,
+	isUnverified,
+	localizedCategory,
+	type CategoryI18n,
+	type UserDto,
+	type UserProfileDto,
+} from '@pluxum/domain'
 import { t as tm } from '@lingui/core/macro'
 import { MailX, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -25,7 +33,7 @@ type RecapItem = Readonly<{
 	threadId: string
 	threadRef: string
 	title: string
-	category: Readonly<{ slug: string; name: string }>
+	category: Readonly<{ slug: string; name: string; i18n?: CategoryI18n }>
 	newReplies: number
 	directReplies: number
 	firstFloor: number
@@ -47,7 +55,7 @@ type PrefsData = Readonly<{
 function parseItem(raw: unknown): RecapItem[] {
 	if (!isRecord(raw) || !isRecord(raw.category) || !isRecord(raw.speaker)) return []
 	const { threadId, threadRef, title, newReplies, directReplies, firstFloor, excerpt } = raw
-	const { slug, name } = raw.category
+	const { slug, name, i18n } = raw.category
 	const { id, handle, displayName, ext } = raw.speaker
 	if (
 		typeof threadId !== 'string' ||
@@ -70,7 +78,7 @@ function parseItem(raw: unknown): RecapItem[] {
 			threadId,
 			threadRef,
 			title,
-			category: { slug, name },
+			category: { slug, name, ...(isLocalizedMap(i18n) ? { i18n } : {}) },
 			newReplies,
 			directReplies,
 			firstFloor,
@@ -170,7 +178,7 @@ export function PresenceReport(_props: object) {
 
 /** One thread: who said what on the left, how much is new and where on the right. */
 function RecapRow({ item }: { item: RecapItem }) {
-	const { t } = useLingui()
+	const { t, i18n } = useLingui()
 	const { directReplies, newReplies, firstFloor, speaker, excerpt, category } = item
 	const name = speaker.displayName
 	const floor = firstFloor > 1 ? `?floor=${firstFloor}#post-${firstFloor}` : ''
@@ -198,7 +206,9 @@ function RecapRow({ item }: { item: RecapItem }) {
 							? t`${newReplies} 条新回复`
 							: t`新话题`}
 				</span>
-				<span className="text-ink-faint max-w-full truncate">{category.name}</span>
+				<span className="text-ink-faint max-w-full truncate">
+					{localizedCategory(category, i18n.locale).name}
+				</span>
 			</div>
 		</li>
 	)
