@@ -58,8 +58,13 @@ export function useBackToClose(isOpen: boolean, close: () => void): void {
 		},
 	})
 	useEffect(() => {
-		if (!isOpen || !('CloseWatcher' in window)) return undefined
-		const watcher = new CloseWatcher()
+		if (!isOpen || typeof CloseWatcher !== 'function') return undefined
+		let watcher: InstanceType<typeof CloseWatcher>
+		try {
+			watcher = new CloseWatcher()
+		} catch {
+			return undefined
+		}
 		watcher.addEventListener('close', () => latest.current())
 		return () => watcher.destroy()
 	}, [isOpen])

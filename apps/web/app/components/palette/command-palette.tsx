@@ -45,7 +45,7 @@ import { withThemeReveal } from '../../lib/view-transition'
 import { isHttpHref } from '../../lib/footer'
 import { loginHref } from '../../lib/login'
 import { appHotkeys, type HotkeyId } from '../../lib/hotkeys'
-import { KeyboardScope, MetaList } from '@pluxum/ui'
+import { KeyboardScope, MetaList, useBackToClose } from '@pluxum/ui'
 import { availableHotkeys, HotkeyKeys, openShortcutSheet } from '../shell/shortcut-sheet'
 
 /** What opens the palette from elsewhere in the page (the top bar's search field, shortcuts). */
@@ -178,6 +178,7 @@ function CommandPalette({
 	onClose: () => void
 }) {
 	const { t, i18n } = useLingui()
+	useBackToClose(isOpen, onClose)
 	const meta: MetaDto | null | undefined = useRouteLoaderData<typeof rootLoader>('root')?.meta
 	const navigate = useStageNavigate()
 	const [trackedToken, setTrackedToken] = useState(openToken)

@@ -6,6 +6,7 @@ import { useLingui } from '@lingui/react/macro'
 
 import { Button, IconButton } from './button.tsx'
 import { KeyboardScope } from './keyboard-scope.tsx'
+import { useBackToClose } from './navigation-guard.tsx'
 
 export type LightboxImage = Readonly<{ src: string; alt: string }>
 
@@ -101,6 +102,7 @@ function Viewer({
 }) {
 	const { t } = useLingui()
 	const isOpen = state?.open === true
+	useBackToClose(isOpen, onClose)
 	const count = state?.images.length ?? 0
 	const current = state?.images[state.index]
 	const slideKey = `${isOpen}:${state?.index ?? -1}:${current?.src ?? ''}`

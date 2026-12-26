@@ -1205,7 +1205,8 @@
 	 * The end of a floor's head. A reaction nobody has used stays out of sight until the pointer or
 	 * the keyboard focus is on the floor; it keeps its room, so nothing moves when it shows. A floor
 	 * that shares the head of the one before is only text at rest: its number, reply button and menu
-	 * wait as well. Touch screens, which cannot hover, show everything.
+	 * wait as well. Touch screens cannot hover, so unused reactions stay one tap away at low contrast
+	 * until pressed or focused.
 	 */
 	@media (hover: hover) {
 		li[data-floor]:not(:hover, :focus-within)
@@ -1214,6 +1215,16 @@
 				.post-head-float :is([data-floor-number], .post-head-tools)
 			) {
 			opacity: 0;
+		}
+	}
+	@media (hover: none) {
+		li[data-floor] .post-head-end [data-reaction-unused] {
+			opacity: 0.45;
+		}
+		li[data-floor]
+			.post-head-end
+			[data-reaction-unused]:is(:active, :focus-visible, [data-pressed='true']) {
+			opacity: 1;
 		}
 	}
 

@@ -84,7 +84,7 @@ function ReactionButton({ post, kind, saved }: { post: PostDto; kind: Kind; save
 				data-reaction-unused={shown.count === 0 ? '' : undefined}
 				aria-label={i18n._(shown.reacted ? labels.on : labels.off)}
 				{...{ title: i18n._(shown.reacted ? labels.on : labels.off) }}
-				className={`${shown.count > 0 || showText ? 'px-2' : 'button--icon-only'} ${shown.reacted ? 'text-accent' : 'text-ink-weak'}`}
+				className={`${shown.count > 0 ? 'px-2' : showText ? 'sm:px-2 max-sm:button--icon-only' : 'button--icon-only'} ${shown.reacted ? 'text-accent' : 'text-ink-weak'}`}
 				onPress={toggle}
 			>
 				{/* Keep popping until the animation finishes so fast responses never cut it short. */}
